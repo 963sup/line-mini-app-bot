@@ -141,7 +141,7 @@ For implementation handoffs, preserve the goal, decisions, changed files, verifi
 
 ## Repository publication default
 
-When the user asks to follow the GitHub MCP push workflow (「走 GitHub MCP 推送流程」), follow the [release workflow](docs/workflows/release.md) using a direct pull request from a short-lived task branch and verifying the squash commit on `main`. Use GitHub MCP for pull request operations and follow the documented CLI fallback conditions. Honor any narrower endpoint the user specifies.
+Develop directly on `main` and follow the [release workflow](docs/workflows/release.md#在-main-開發與推送). Use GitHub MCP to verify the published commit.
 
 <a id="&#24037;&#31243;&#27770;&#31574;&#33287;&#20132;&#20184;&#35201;&#27714;"></a>
 
@@ -156,7 +156,7 @@ When the user asks to follow the GitHub MCP push workflow (「走 GitHub MCP 推
 
 For Mini App component work, follow the [shadcn MCP workflow](docs/workflows/shadcn_mcp.md). For Next.js runtime and routing diagnostics, follow the [Next.js MCP workflow](docs/workflows/nextjs_mcp.md).
 
-For failing pull request checks, use GitHub MCP and follow the [PR verification workflow](docs/workflows/verification.md#用-github-mcp-處理-pr-紅燈) through the final check result.
+For failing checks on `main`, follow the [CI verification workflow](docs/workflows/verification.md#用-github-檢查-main-的-ci) through the final result.
 
 For tasks requiring Google Cloud CLI or local Google Cloud credentials, follow the [Google Cloud CLI workflow](docs/workflows/gcloud.md). Run the installer when the CLI is missing and request browser authorization when required.
 

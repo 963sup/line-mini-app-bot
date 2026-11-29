@@ -12,5 +12,5 @@
 
 - 文件隨實作以 Git 追蹤，重大架構取捨依[決策紀錄索引](decisions/README.md)新增 ADR。
 - 需要獨立追蹤的規格或設計文件使用 YAML front matter，以 status 記錄 draft、active 或 deprecated，以 owner 記錄負責的團隊或角色。既有 ADR 依其決策狀態管理。
-- 所屬模組維護者負責審查文件與來源是否一致。草案經審查後轉為 active，停用時標記 deprecated 並連到替代文件。契約、行為或責任變更時，在同一個 PR 更新文件並請相關維護者審查。
-- 提交前以專案的 Prettier 與 markdownlint 設定檢查 Markdown，並驗證內部連結的檔案與標題錨點。PR 的 CI 應自動執行這三項檢查；檢查缺失或無法執行時，在驗證結果中明列。
+- 所屬模組維護者負責審查文件與來源是否一致。草案經審查後轉為 active，停用時標記 deprecated 並連到替代文件。契約、行為或責任變更時，在同一個變更更新文件並請相關維護者審查。
+- 提交前以專案的 Prettier 與 markdownlint 設定檢查 Markdown，並驗證內部連結的檔案與標題錨點。推送前須完成這三項檢查；檢查缺失或無法執行時，在驗證結果中明列。

@@ -9,14 +9,12 @@
 3. 執行必要的共用檢查。
 4. 需要外部系統或裝置時，分開取得環境證據。
 
-## 用 GitHub MCP 處理 PR 紅燈
+## 用 GitHub 檢查 main 的 CI
 
-1. 用 `fetch_pr` 確認儲存庫、PR 來源分支與最新 head SHA。用 `fetch_commit_workflow_runs` 找到對應的執行紀錄，核對 workflow、事件與提交。若是 PR 合併測試提交，另核對它對應的 PR 與 head。
-2. 用 `fetch_workflow_run_jobs` 找出失敗的 job，再用 `fetch_workflow_job_steps` 和 `fetch_workflow_job_logs` 讀取第一個失敗步驟的錯誤。若 job 在準備階段即終止而沒有步驟日誌，查看該次執行摘要的錯誤註記。
-3. 依錯誤修正根因，在來源分支提交並執行受影響的檢查。例如 PR #78 的 Action 無法解析時，從官方儲存庫核對同一主版本的完整 commit SHA，再更新 workflow。建置引用缺少的腳本時，核對目前的入口及用途，依證據修正失效的引用或補回仍需要的能力，再執行修正後的建置入口。只有確認是暫時性故障時，才用 `rerun_failed_workflow_run_jobs` 重跑。
-4. 再讀取 PR 的最新 head，追蹤對應的新 run，直到必要檢查完成。若仍失敗，從該次失敗步驟繼續排查。回報修正提交、檢查結論與 run 連結。若無法讀取日誌或取得最終結果，明列缺少的證據。
-
-[PR #78](https://github.com/963sup/line-mini-app-bot/pull/78) · [修正後的 CI 紀錄](https://github.com/963sup/line-mini-app-bot/actions/runs/45341591099)
+1. 用 GitHub MCP 核對遠端 `main` 的完整 SHA。以該 SHA 找到 `push` 觸發的 Repository checks。若 MCP 的執行紀錄查詢只回傳 PR，可用 `gh run list --branch main --event push --commit <SHA>` 取得 run ID。
+2. 透過 MCP 讀取該 run 的 jobs、步驟與日誌，確認結果及第一個失敗步驟。若尚未產生日誌，查執行摘要與錯誤註記。
+3. 確認根因後在 `main` 驗證並推送修正，按新 SHA 核對 CI。只有證據顯示為暫時性故障時，才重跑原 run。
+4. 回報提交、CI 結論與 run 連結。若無法取得最終結果，明列缺少的證據。
 
 ## 常用命令
 
