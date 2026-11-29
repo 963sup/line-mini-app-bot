@@ -48,5 +48,20 @@
     "operation": "DELETE /api/v1/repositories/{repositoryId}/projects/{id}/items/{itemId}",
     "before": "525368526f344963ce7a98973b2aab1155458f946cca06635ab2fde7b15a1404",
     "after": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  {
+    "operation": "PUT /api/v1/teams/{teamId}/management",
+    "before": "6a6217dcd02a20c1c3117dcf144891ceed2a328bd290ac03c2954265d0c5b2a1",
+    "after": "62e83f8b152e695fd45bbc7717fc1605c20b2abda6a26e5101cefa5981984528"
+  },
+  {
+    "operation": "PUT /api/v1/organizations/{organizationId}/enterprise-teams/{teamId}",
+    "before": "044cf1d80a47c8434e2afaa096f10d05f44d3be5a42e15ca8b1118fb85eabe3e",
+    "after": "19cd029418cee958df9012f1a9d6a5e66574fecfbbd9381e2e8d0f9d05328403"
+  },
+  {
+    "operation": "DELETE /api/v1/organizations/{organizationId}/enterprise-teams/{teamId}",
+    "before": "6733d4407c787f8c7c24c1fc0e8452cd5d94339d369c173cc7801df8de0542a3",
+    "after": "6c37dd96729cde265b94cb840f4da3974612d46a4f7145988c8dcbb4f8b95aa5"
   }
 ]

@@ -3,8 +3,6 @@ package membershipdb
 import (
 	"context"
 
-	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
-
 	"cloud.google.com/go/firestore"
 	"github.com/963sup/line-mini-app-bot/internal/business/membership/application"
 	"github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
@@ -14,7 +12,7 @@ import (
 )
 
 func (s Store) ChangeTeamMember(ctx context.Context, cmd application.TeamMemberChange, decide func(application.TeamMemberFacts, bool) (domain.TeamMembership, error)) error {
-	if !lineid.ValidGroup(cmd.TeamID) {
+	if !validTeamID(cmd.TeamID) {
 		return domain.ErrInvalidQualification
 	}
 	root := s.DB.Collection("channels").Doc(s.Channel)

@@ -82,7 +82,8 @@
             "name": "teamId",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
             },
             "in": "path"
           }
@@ -285,7 +286,8 @@
             "name": "teamId",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
             },
             "in": "path"
           }
@@ -380,7 +382,8 @@
             "name": "teamId",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
             },
             "in": "path"
           }
@@ -411,6 +414,11 @@
           "initialMaintainerUserId": {
             "type": "string",
             "description": "Grant this eligible parent member the initial maintainer role during activation."
+          },
+          "groupId": {
+            "type": "string",
+            "pattern": "^C[a-f0-9]{32}$",
+            "description": "Required to open a new Team. If supplied on replay, it must match the bound LINE chat."
           }
         }
       },
@@ -424,7 +432,8 @@
         ],
         "properties": {
           "teamId": {
-            "type": "string"
+            "type": "string",
+            "description": "Independent Team UUID."
           },
           "name": {
             "type": "string"

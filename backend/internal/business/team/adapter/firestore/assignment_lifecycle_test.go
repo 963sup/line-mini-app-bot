@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"os"
-	"strings"
 	"testing"
 	"time"
 
@@ -26,7 +25,7 @@ func TestTeamWritesRequireActiveLifecycle(t *testing.T) {
 	defer func() { _ = db.Close() }()
 	root := db.Collection("channels").NewDoc()
 	orgID, entID := "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
-	actor, teamID := "owner", "C"+strings.Repeat("a", 32)
+	actor, teamID := "owner", "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
 	for collection, id := range map[string]string{"organizations": orgID, "enterprises": entID} {
 		if _, err = root.Collection(collection).Doc(id).Set(ctx, map[string]any{"enterpriseId": entID}); err != nil {
 			t.Fatal(err)

@@ -31,7 +31,11 @@ func (h Handler) SetTeamManagement(w http.ResponseWriter, r *http.Request, teamI
 		if err := orghttp.Decode(r, w, &input); err != nil {
 			return nil, err
 		}
-		err := teamapp.Activate(ctx, h.Store, h.VerifyGroupMember, teamdomain.Activation{Actor: user, TeamID: teamId, Scope: string(input.ManagementScope), ManagementID: input.ManagementId, Maintainer: input.InitialMaintainerUserId})
+		groupID := ""
+		if input.GroupId != nil {
+			groupID = *input.GroupId
+		}
+		err := teamapp.Activate(ctx, h.Store, h.VerifyGroupMember, teamdomain.Activation{Actor: user, TeamID: teamId, GroupID: groupID, Scope: string(input.ManagementScope), ManagementID: input.ManagementId, Maintainer: input.InitialMaintainerUserId})
 		switch {
 		case errors.Is(err, teamdomain.ErrActivationDenied):
 			return nil, organizationmodel.ErrNotFound

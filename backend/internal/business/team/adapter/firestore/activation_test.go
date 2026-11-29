@@ -3,6 +3,8 @@ package teamdb
 import (
 	"context"
 	"errors"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"os"
 	"strings"
 	"testing"
@@ -29,20 +31,21 @@ func TestObservedTeamCanOpenWithLINEAndParentAuthority(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 	root := db.Collection("channels").NewDoc()
-	teamID := "C" + strings.Repeat("a", 32)
+	teamID := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	groupID := "C" + strings.Repeat("a", 32)
 	actor := "U" + strings.Repeat("a", 32)
 	parent := "a5b7ccea-49f7-4b64-b255-9a79ad22b81f"
 	lineMember := false
 	store := Store{
 		DB: db, Channel: root.ID, OpenMembership: membershipdb.OpenTeamMembership, TeamMember: membershipdb.TeamMember,
 	}
-	cmd := teamdomain.Activation{Actor: actor, TeamID: teamID, Scope: "enterprise", ManagementID: parent, Maintainer: actor}
+	cmd := teamdomain.Activation{Actor: actor, TeamID: teamID, GroupID: groupID, Scope: "enterprise", ManagementID: parent, Maintainer: actor}
 	check := func(_ context.Context, group, user string) (bool, error) {
-		return lineMember && group == teamID && user == actor, nil
+		return lineMember && group == groupID && user == actor, nil
 	}
 	joined := time.Now()
 	observer := LINEObservation{Store: store}
-	if err := observer.Observe(ctx, groupevent.Observation{GroupID: teamID, Status: "ACTIVE", EventID: "join", At: joined}); err != nil {
+	if err := observer.Observe(ctx, groupevent.Observation{GroupID: groupID, Status: "ACTIVE", EventID: "join", At: joined}); err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _, _ = root.Collection("teams").Doc(teamID).Delete(context.Background()) }()
@@ -60,27 +63,16 @@ func TestObservedTeamCanOpenWithLINEAndParentAuthority(t *testing.T) {
 		t.Fatalf("actor outside LINE group could open Team: %v", err)
 	}
 	teamRef := root.Collection("teams").Doc(teamID)
-	changeDuringLookup := func(ctx context.Context, _, _ string) (bool, error) {
-		_, err := teamRef.Update(ctx, []firestore.Update{{Path: "disabled", Value: true}})
-		return true, err
-	}
-	if err := teamapp.Activate(ctx, store, changeDuringLookup, cmd); !errors.Is(err, teamdomain.ErrActivationDenied) {
-		t.Fatalf("disabled during membership check: %v", err)
-	}
-	if _, err := teamRef.Update(ctx, []firestore.Update{{Path: "disabled", Value: false}}); err != nil {
-		t.Fatal(err)
-	}
-	observed, err := teamRef.Get(ctx)
-	if err != nil || observed.Data()["status"] != nil {
-		t.Fatalf("observation opened team: %v %v", observed, err)
+	if _, err := teamRef.Get(ctx); status.Code(err) != codes.NotFound {
+		t.Fatalf("LINE event created a business team: %v", err)
 	}
 	leaveDuringLookup := func(ctx context.Context, _, _ string) (bool, error) {
-		return true, observer.Observe(ctx, groupevent.Observation{GroupID: teamID, EventID: "leave-during-opening", Status: "INACTIVE", At: joined.Add(time.Millisecond)})
+		return true, observer.Observe(ctx, groupevent.Observation{GroupID: groupID, EventID: "leave-during-opening", Status: "INACTIVE", At: joined.Add(time.Millisecond)})
 	}
 	if err := teamapp.Activate(ctx, store, leaveDuringLookup, cmd); !errors.Is(err, teamdomain.ErrActivationDenied) {
 		t.Fatalf("disconnected before commit: %v", err)
 	}
-	if err := observer.Observe(ctx, groupevent.Observation{GroupID: teamID, EventID: "join-again", Status: "ACTIVE", At: joined.Add(2 * time.Millisecond)}); err != nil {
+	if err := observer.Observe(ctx, groupevent.Observation{GroupID: groupID, EventID: "join-again", Status: "ACTIVE", At: joined.Add(2 * time.Millisecond)}); err != nil {
 		t.Fatal(err)
 	}
 	lineMember = true
@@ -93,6 +85,25 @@ func TestObservedTeamCanOpenWithLINEAndParentAuthority(t *testing.T) {
 	defer func() {
 		_, _ = root.Collection("membershipAudits").Doc(firestorekey.Encode("team_opened", teamID)).Delete(context.Background())
 	}()
+	if _, err := teamRef.Update(ctx, []firestore.Update{{Path: "disabled", Value: true}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := teamapp.Activate(ctx, store, check, cmd); !errors.Is(err, teamdomain.ErrActivationDenied) {
+		t.Fatal("disabled team replay", err)
+	}
+	if _, err := teamRef.Update(ctx, []firestore.Update{{Path: "disabled", Value: false}}); err != nil {
+		t.Fatal(err)
+	}
+	duplicate := cmd
+	duplicate.TeamID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+	if err := teamapp.Activate(ctx, store, check, duplicate); !errors.Is(err, teamdomain.ErrActivationConflict) {
+		t.Fatal("room claimed twice", err)
+	}
+	wrongRoom := cmd
+	wrongRoom.GroupID = "C" + strings.Repeat("b", 32)
+	if err := teamapp.Activate(ctx, store, check, wrongRoom); !errors.Is(err, teamdomain.ErrActivationConflict) {
+		t.Fatal("existing team rebound to a different room", err)
+	}
 	lineMember = false
 	if err := teamapp.Activate(ctx, store, nil, cmd); err != nil {
 		t.Fatalf("exact replay required LINE: %v", err)
@@ -128,14 +139,14 @@ func TestObservedTeamCanOpenWithLINEAndParentAuthority(t *testing.T) {
 	checkMenu := func(user string, visible bool) {
 		t.Helper()
 		page, err := catalog.List(ctx, user, "")
-		if err != nil || visible && (len(page.Items) != 1 || page.Items[0].GroupID != teamID) || !visible && len(page.Items) != 0 {
+		if err != nil || visible && (len(page.Items) != 1 || page.Items[0].GroupID != groupID) || !visible && len(page.Items) != 0 {
 			t.Fatalf("group menu for %s: %+v, %v", user, page, err)
 		}
 	}
 	at := time.Now().Add(time.Second)
 	observe := func(id, status, name string, when time.Time) {
 		t.Helper()
-		if err := observer.Observe(ctx, groupevent.Observation{GroupID: teamID, EventID: id, Status: status, Name: name, At: when}); err != nil {
+		if err := observer.Observe(ctx, groupevent.Observation{GroupID: groupID, EventID: id, Status: status, Name: name, At: when}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -143,7 +154,9 @@ func TestObservedTeamCanOpenWithLINEAndParentAuthority(t *testing.T) {
 	observe("leave", "INACTIVE", "", at)
 	checkAccess(true)
 	checkMenu(target, false)
-	if err := teamapp.Activate(ctx, store, nil, cmd); err != nil {
+	replay := cmd
+	replay.GroupID = ""
+	if err := teamapp.Activate(ctx, store, nil, replay); err != nil {
 		t.Fatal("offline activation replay", err)
 	}
 	observe("stale", "ACTIVE", "Stale", at)

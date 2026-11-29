@@ -97,6 +97,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	root := db.Collection("channels").Doc(channel)
 	id := org.OrganizationId
 	var provisioned generated.EnterpriseLink
+	teamID := uuid.NewString()
 	gid := "C" + strings.Repeat("a", 32)
 	save := func(ref *firestore.DocumentRef, data map[string]any) {
 		t.Helper()
@@ -220,15 +221,18 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	if err = store.Observe(ctx, event); err != nil {
 		t.Fatal(err)
 	}
-	mgmt := "teams/" + gid + "/management"
-	payload := `{"managementScope":"enterprise","managementId":"` + enterprise + `","initialMaintainerUserId":"` + string(owner) + `"}`
+	mgmt := "teams/" + teamID + "/management"
+	payload := `{"groupId":"` + gid + `","managementScope":"enterprise","managementId":"` + enterprise + `","initialMaintainerUserId":"` + string(owner) + `"}`
 	call("PUT", mgmt, payload, 404)
 	verified = true
 	call("PUT", mgmt, payload, 204)
 	if err = store.Observe(ctx, event); err != nil {
 		t.Fatal(err)
 	}
-	link := "organizations/" + id + "/enterprise-teams/" + gid
+	if out := os.Getenv("MINIAPP_BROWSER_EXPORT"); out != "" {
+		t.Run("browser team opening and attendance selection", func(t *testing.T) { runTeamBrowser(t, out, mux, teams, store, &owner, id) })
+	}
+	link := "organizations/" + id + "/enterprise-teams/" + teamID
 	foreignID := uuid.NewString()
 	foreign := root.Collection("organizations").Doc(foreignID)
 	if _, err := membershipfixture.Organization(ctx, foreign, string(owner)); err != nil {
@@ -237,8 +241,8 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	if _, err := foreign.Update(ctx, []firestore.Update{{Path: "enterpriseId", Value: uuid.NewString()}}); err != nil {
 		t.Fatal(err)
 	}
-	call("PUT", "organizations/"+foreignID+"/enterprise-teams/"+gid, "", 404)
-	call("PUT", mgmt, `{"managementScope":"organization","managementId":"`+id+`","initialMaintainerUserId":"`+string(owner)+`"}`, 409)
+	call("PUT", "organizations/"+foreignID+"/enterprise-teams/"+teamID, "", 404)
+	call("PUT", mgmt, `{"groupId":"`+gid+`","managementScope":"organization","managementId":"`+id+`","initialMaintainerUserId":"`+string(owner)+`"}`, 409)
 	call("PUT", link, "", 204)
 	call("PUT", link, "", 204)
 	viewer := actor("U" + strings.Repeat("c", 32))
@@ -252,16 +256,16 @@ func TestWorkspaceLifecycle(t *testing.T) {
 		}
 	}
 	owner = viewer
-	if strings.Contains(string(call("GET", ep, "", 200)), gid) {
+	if strings.Contains(string(call("GET", ep, "", 200)), teamID) {
 		t.Fatal("unqualified viewer saw team")
 	}
 	owner = original
 	list := "organizations/" + id + "/teams"
-	if !strings.Contains(string(call("GET", list, "", 200)), gid) {
+	if !strings.Contains(string(call("GET", list, "", 200)), teamID) {
 		t.Fatal("team missing")
 	}
 	call("DELETE", link, "", 204)
-	if strings.Contains(string(call("GET", list, "", 200)), gid) {
+	if strings.Contains(string(call("GET", list, "", 200)), teamID) {
 		t.Fatal("assignment not revoked")
 	}
 	transfer := "organizations/" + id + "/owner"

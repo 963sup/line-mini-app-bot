@@ -28,6 +28,11 @@ import (
 	"google.golang.org/grpc/status"
 )
 
+func validTeamID(id string) bool {
+	parsed, err := uuid.Parse(id)
+	return err == nil && parsed != uuid.Nil && parsed.String() == id
+}
+
 type Store struct {
 	EnterpriseRole     func(*firestore.Transaction, *firestore.DocumentRef, string, string) (string, error)
 	OrganizationOwner  func(*firestore.Transaction, *firestore.DocumentRef, string) (string, error)
@@ -40,6 +45,9 @@ type Store struct {
 
 // IsTeamMember authorizes only an active team with formal membership.
 func (s Store) IsTeamMember(ctx context.Context, teamID, actor string) (bool, error) {
+	if !validTeamID(teamID) {
+		return false, nil
+	}
 	if s.TeamMember == nil {
 		return false, groupport.ErrUnavailable
 	}
@@ -82,7 +90,7 @@ func (s Store) managementAuthority(tx *firestore.Transaction, root *firestore.Do
 
 // CommitActivation checks current Team and Membership facts on each transaction attempt.
 func (s Store) CommitActivation(ctx context.Context, cmd teamdomain.Activation, verifiedGroupMember bool) error {
-	if !lineid.ValidGroup(cmd.TeamID) || len(cmd.ManagementID) != 36 || uuid.Validate(cmd.ManagementID) != nil || (cmd.Scope != "organization" && cmd.Scope != "enterprise") || !lineid.ValidUser(cmd.Maintainer) {
+	if !validTeamID(cmd.TeamID) || cmd.GroupID != "" && !lineid.ValidGroup(cmd.GroupID) || len(cmd.ManagementID) != 36 || uuid.Validate(cmd.ManagementID) != nil || (cmd.Scope != "organization" && cmd.Scope != "enterprise") || !lineid.ValidUser(cmd.Maintainer) {
 		return organizationDomainEntity.ErrInvalid
 	}
 	if s.OpenMembership == nil {
@@ -91,12 +99,30 @@ func (s Store) CommitActivation(ctx context.Context, cmd teamdomain.Activation, 
 	_, err := orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*struct{}, error) {
 		ref := root.Collection("teams").Doc(cmd.TeamID)
 		team, err := orgstore.Read(tx, ref)
-		if err != nil {
+		unopened := status.Code(err) == codes.NotFound
+		if !unopened && err != nil {
 			return nil, err
 		}
-		// Only an observed, unopened document can enter the lifecycle here.
-		unopened := team.Status == "" && team.LineEventID != "" && team.Scope == "" && team.Manager == "" && team.InitialMaintainer == ""
-		state := teamdomain.ActivationState{Active: !team.Disabled && (unopened || team.Status == "ACTIVE"), Disconnected: team.LineDisconnected, Scope: team.Scope, ManagementID: team.Manager, InitialMaintainer: team.InitialMaintainer}
+		state := teamdomain.ActivationState{Active: !team.Disabled && team.Status == "ACTIVE", Scope: team.Scope, ManagementID: team.Manager, InitialMaintainer: team.InitialMaintainer}
+		var roomRef *firestore.DocumentRef
+		var room orgstore.Document
+		if unopened {
+			if cmd.GroupID == "" {
+				return nil, organizationDomainEntity.ErrInvalid
+			}
+			roomRef = root.Collection("teamLineGroups").Doc(cmd.GroupID)
+			room, err = orgstore.Read(tx, roomRef)
+			if err != nil {
+				return nil, err
+			}
+			if room.TeamID != "" {
+				return nil, teamdomain.ErrActivationConflict
+			}
+			state.Active = true
+			state.Disconnected = room.LineDisconnected || room.LineEventID == ""
+		} else if !lineid.ValidGroup(team.GroupID) || team.Scope == "" || cmd.GroupID != "" && team.GroupID != cmd.GroupID {
+			return nil, teamdomain.ErrActivationConflict
+		}
 		replay, err := state.Check(cmd, verifiedGroupMember)
 		if err != nil {
 			return nil, err
@@ -110,12 +136,10 @@ func (s Store) CommitActivation(ctx context.Context, cmd teamdomain.Activation, 
 		if replay {
 			return nil, nil
 		}
-		return nil, tx.Update(ref, []firestore.Update{
-			{Path: "managementScope", Value: cmd.Scope},
-			{Path: "managementId", Value: cmd.ManagementID},
-			{Path: "initialMaintainerUserId", Value: cmd.Maintainer},
-			{Path: "status", Value: "ACTIVE"},
-		})
+		if err := tx.Update(roomRef, []firestore.Update{{Path: "teamId", Value: cmd.TeamID}}); err != nil {
+			return nil, err
+		}
+		return nil, tx.Create(ref, map[string]any{"managementScope": cmd.Scope, "managementId": cmd.ManagementID, "initialMaintainerUserId": cmd.Maintainer, "status": "ACTIVE", "groupId": cmd.GroupID, "name": room.Name})
 	})
 	if status.Code(err) == codes.AlreadyExists {
 		return organizationDomainEntity.ErrConflict
@@ -125,7 +149,7 @@ func (s Store) CommitActivation(ctx context.Context, cmd teamdomain.Activation, 
 
 func (s Store) RunAssignment(ctx context.Context, organizationID, teamID string, apply func(teamapp.AssignmentWork) error) error {
 	_, err := orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*struct{}, error) {
-		if uuid.Validate(organizationID) != nil || !lineid.ValidGroup(teamID) {
+		if uuid.Validate(organizationID) != nil || !validTeamID(teamID) {
 			return nil, organizationDomainEntity.ErrInvalid
 		}
 		return nil, apply(assignmentWork{store: s, tx: tx, root: root, organization: root.Collection("organizations").Doc(organizationID), teamID: teamID})
@@ -226,7 +250,7 @@ func (s Store) List(ctx context.Context, user string, organizationId string) (*t
 		}
 		result := teamApplicationDto.Listing{Teams: []teamApplicationDto.Option{}, CanBindTeam: authority.AllowsAssignment()}
 		for id, team := range candidates {
-			if team.Disabled || team.Status != "ACTIVE" || s.TeamMember == nil {
+			if !validTeamID(id) || team.Disabled || team.Status != "ACTIVE" || s.TeamMember == nil {
 				continue
 			}
 			allowed, err := s.TeamMember(tx, root, id, team.Scope, team.Manager, user)

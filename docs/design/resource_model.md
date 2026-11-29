@@ -109,7 +109,7 @@ flowchart TD
   Organization -->|管理 Binding| Team
   Enterprise -->|管理 Binding| Team
   Team -->|企業團隊可指派多個同企業組織| Organization
-  LINEGroup["LINE Group"] -->|事件投影；現行 Team 鍵沿用 groupId| Team
+  LINEGroup["LINE Group"] -->|外部 groupId 對應獨立 Team UUID| Team
   LINEGroup -->|Binding 每個群組一份文件| LineBinding
   LineBinding -->|指向一庫；可停用| Repository
   User -->|個人 Ownership| Repository

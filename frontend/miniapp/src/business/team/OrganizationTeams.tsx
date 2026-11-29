@@ -49,6 +49,7 @@ export function OrganizationTeams({ organizationId }: { organizationId: string }
             {data.teams.map((team) => (
               <li key={team.teamId}>
                 <TeamSummary
+                  teamId={team.teamId}
                   name={team.name || team.teamId}
                   management={team.managementScope === "enterprise" ? "企業團隊" : "團隊"}
                   auditStatus={team.auditHistoryStatus}

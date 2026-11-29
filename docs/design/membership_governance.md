@@ -2,7 +2,7 @@
 
 Identity 確認 Cookie、Bearer 或已驗簽 LINE 事件中的本人。Organization 擁有組織歸屬與單一 Owner；Enterprise 決定企業治理；Team 決定啟用、管理範圍及指派。Membership 保存這些決策所需的成員關係、世代與異動收據。前端根據後端查詢結果顯示操作，寫入時後端再次確認。
 
-Team 文件鍵沿用 GroupID。LINE 觀察只更新聊天室名稱、`lineDisconnected` 與外部事件水位 `lineEventAt`、`lineEventId`。首次觀察不設定業務 `status`；正式啟用交易才寫入 ACTIVE、管理歸屬與初始維護資格。既有 INACTIVE 保持停用，即使收到新的入群事件也不能開通。既有有效 Team 在沒有離群標記時維持原群組選單行為；離群後選單隱藏，正式 Team 資格仍按上層與自身關係判定，重新加入時選單會再次核對當前資格。
+Team 使用獨立 UUID。開通時用 TeamID 定位 `teams/{teamId}`，用 GroupID 定位同一 channel 的 `teamLineGroups/{groupId}` 並查證 LINE 成員資格。交易核對聊天室連線與上層資格後，一次建立 Team、記下雙向識別、管理歸屬與首位 Maintainer。相同命令可重送；同一聊天室不能再開通另一個 Team。Membership 文件鍵、候選及指派都使用 TeamID。LINE 事件在聊天室文件保存連線與水位，改名時同步 Team 顯示名稱。群組選單核對正式資格及聊天室可用性，回傳實際 GroupID 供出勤補正使用。
 
 ## 權威與狀態
 

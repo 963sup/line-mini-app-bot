@@ -15,11 +15,13 @@ def fixtures():
     user = "U" + "1" * 32
     enterprise = "10000000-0000-4000-8000-000000000001"
     organization = "10000000-0000-4000-8000-000000000002"
-    team = "C" + "1" * 32
+    team = "10000000-0000-4000-8000-000000000003"
+    group = "C" + "1" * 32
     records = {
         f"enterprises/{enterprise}": dict(name="Development enterprise", createdBy=user),
         f"organizations/{organization}": dict(name="Development organization", enterpriseId=enterprise, createdBy=user),
-        f"teams/{team}": dict(name="Development team", status="ACTIVE", initialMaintainerUserId=user, managementScope="organization", managementId=organization),
+        f"teamLineGroups/{group}": dict(teamId=team, name="Development team", lineEventAt="2026-01-01T00:00:00Z", lineEventId="development-join", lineDisconnected=False),
+        f"teams/{team}": dict(groupId=group, name="Development team", status="ACTIVE", initialMaintainerUserId=user, managementScope="organization", managementId=organization),
         "resourceMembershipStates/" + key("organization", organization): dict(ownerUserId=user, membershipOwnerVersion=1),
     }
     for kind, rid, role in (("enterprise", enterprise, "owner"), ("organization", organization, "member"), ("team", team, "maintainer")):
@@ -39,7 +41,16 @@ def main():
     writes = []
     for path, record in fixtures().items():
         path = "channels/development/" + path
-        fields = {k: {"integerValue" if isinstance(v, int) else "stringValue": str(v)} for k, v in record.items()}
+        fields = {}
+        for name, value in record.items():
+            if name == "lineEventAt":
+                fields[name] = {"timestampValue": value}
+            elif isinstance(value, bool):
+                fields[name] = {"booleanValue": value}
+            elif isinstance(value, int):
+                fields[name] = {"integerValue": str(value)}
+            else:
+                fields[name] = {"stringValue": value}
         try:
             with urllib.request.urlopen(base + "/" + path) as response:
                 existing = json.load(response)

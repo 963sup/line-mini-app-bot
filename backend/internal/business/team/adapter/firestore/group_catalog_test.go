@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
+	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"os"
 	"strings"
 	"testing"
@@ -29,14 +30,18 @@ func TestGroupCatalogUsesFormalTeamQualification(t *testing.T) {
 	defer func() { _ = client.Close() }()
 	root := client.Collection("channels").NewDoc()
 	id := "C" + strings.Repeat("a", 32)
-	team := root.Collection("teams").Doc(id)
-	candidate := root.Collection("memberships").NewDoc()
-	defer func() { _, _ = team.Delete(context.Background()) }()
-	defer func() { _, _ = candidate.Delete(context.Background()) }()
-	if _, err := candidate.Set(ctx, map[string]any{"userId": "actor", "resourceType": "team", "resourceId": id}); err != nil {
+	teamID := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	team := root.Collection("teams").Doc(teamID)
+	if _, err := root.Collection("teamLineGroups").Doc(id).Set(ctx, map[string]any{"teamId": teamID}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := team.Set(ctx, map[string]any{"name": "Team", "status": "ACTIVE"}); err != nil {
+	candidate := root.Collection("memberships").Doc(firestorekey.Encode("team", teamID, "actor"))
+	defer func() { _, _ = team.Delete(context.Background()) }()
+	defer func() { _, _ = candidate.Delete(context.Background()) }()
+	if _, err := candidate.Set(ctx, map[string]any{"userId": "actor", "resourceType": "team", "resourceId": teamID}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := team.Set(ctx, map[string]any{"groupId": id, "name": "Team", "status": "ACTIVE"}); err != nil {
 		t.Fatal(err)
 	}
 	allowed := true
@@ -46,6 +51,13 @@ func TestGroupCatalogUsesFormalTeamQualification(t *testing.T) {
 	page, err := catalog.List(ctx, "actor", "")
 	if err != nil || len(page.Items) != 1 || page.Items[0].ID != id || page.Items[0].Name != "Team" {
 		t.Fatalf("formal team missing: %+v %v", page, err)
+	}
+	detail, err := catalog.Get(ctx, "actor", id)
+	if err != nil || detail.GroupID != id || detail.ID != id {
+		t.Fatalf("external chat lookup: %+v %v", detail, err)
+	}
+	if _, err := catalog.Get(ctx, "actor", teamID); !errors.Is(err, groupentity.ErrNotFound) {
+		t.Fatalf("team UUID accepted as LINE chat: %v", err)
 	}
 	allowed = false
 	page, err = catalog.List(ctx, "actor", "")
@@ -57,7 +69,7 @@ func TestGroupCatalogUsesFormalTeamQualification(t *testing.T) {
 	}
 }
 
-func TestLINEObservationWritesOnlyTeamAndRejectsOlderEvents(t *testing.T) {
+func TestLINEObservationWritesOnlyRoomAndRejectsOlderEvents(t *testing.T) {
 	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
 		t.Skip("requires FIRESTORE_EMULATOR_HOST")
 	}
@@ -71,30 +83,28 @@ func TestLINEObservationWritesOnlyTeamAndRejectsOlderEvents(t *testing.T) {
 	root := client.Collection("channels").NewDoc()
 	id := "C" + strings.Repeat("a", 32)
 	store := LINEObservation{Store: Store{DB: client, Channel: root.ID}}
-	ref := root.Collection("teams").Doc(id)
+	ref := root.Collection("teamLineGroups").Doc(id)
 	defer func() { _, _ = ref.Delete(context.Background()) }()
-	legacy, err := ref.Set(ctx, map[string]any{"status": "INACTIVE", "name": "Existing Team"})
+	at := time.Now().UTC().Truncate(time.Millisecond)
+	_, err = ref.Set(ctx, map[string]any{"lineEventId": "first-leave", "lineEventAt": at, "lineDisconnected": true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	stale := groupevent.Observation{GroupID: id, Status: "ACTIVE", EventID: "old-redelivery", At: legacy.UpdateTime.Add(-time.Second)}
+	stale := groupevent.Observation{GroupID: id, Status: "ACTIVE", EventID: "old-redelivery", At: at.Add(-time.Second)}
 	if err := store.Observe(ctx, stale); err != nil {
 		t.Fatal(err)
 	}
 	before, err := ref.Get(ctx)
-	if err != nil || before.Data()["status"] != "INACTIVE" || before.Data()["lineEventId"] != nil {
-		t.Fatalf("first delayed event changed a legacy Team: %v %v", before, err)
+	if err != nil || before.Data()["lineDisconnected"] != true || before.Data()["lineEventId"] != "first-leave" {
+		t.Fatalf("delayed event changed the room watermark: %v %v", before, err)
 	}
-	at := legacy.UpdateTime.Add(time.Second)
+	at = at.Add(time.Second)
 	event := groupevent.Observation{GroupID: id, Status: "ACTIVE", EventID: "join", Name: "Team", At: at, Users: []string{"actor"}}
 	if err := store.Observe(ctx, event); err != nil {
 		t.Fatal(err)
 	}
-	if accepted, err := ref.Get(ctx); err != nil || accepted.Data()["lineEventId"] != "join" || accepted.Data()["status"] != "INACTIVE" || accepted.Data()["lineDisconnected"] != false {
+	if accepted, err := ref.Get(ctx); err != nil || accepted.Data()["lineEventId"] != "join" || accepted.Data()["status"] != nil || accepted.Data()["lineDisconnected"] != false {
 		t.Fatalf("fresh event did not establish its watermark: %v %v", accepted, err)
-	}
-	if _, err := ref.Update(ctx, []firestore.Update{{Path: "managementId", Value: "owner"}}); err != nil {
-		t.Fatal(err)
 	}
 	leave := event
 	leave.EventID, leave.Status, leave.At = "leave", "INACTIVE", at.Add(time.Second)
@@ -105,7 +115,7 @@ func TestLINEObservationWritesOnlyTeamAndRejectsOlderEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 	team, err := ref.Get(ctx)
-	if err != nil || team.Data()["status"] != "INACTIVE" || team.Data()["managementId"] != "owner" || team.Data()["lineDisconnected"] != true {
+	if err != nil || team.Data()["lineDisconnected"] != true {
 		t.Fatalf("observation changed accepted state or ownership: %v %v", team, err)
 	}
 	if _, err := root.Collection("groups").Doc(id).Get(ctx); status.Code(err) != codes.NotFound {
@@ -125,12 +135,14 @@ func TestCatalogContinuesPastOtherMemberships(t *testing.T) {
 	defer client.Close()
 	root := client.Collection("channels").NewDoc()
 	id := "C" + strings.Repeat("4", 32)
+	teamID := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	batch := client.Batch()
+	batch.Set(root.Collection("teamLineGroups").Doc(id), map[string]any{"teamId": teamID})
 	for _, key := range []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j"} {
-		batch.Set(root.Collection("memberships").Doc(key), map[string]any{"userId": "reader", "resourceType": "organization"})
+		batch.Set(root.Collection("memberships").Doc("0"+key), map[string]any{"userId": "reader", "resourceType": "organization"})
 	}
-	batch.Set(root.Collection("memberships").Doc("k"), map[string]any{"userId": "reader", "resourceType": "team", "resourceId": id})
-	batch.Set(root.Collection("teams").Doc(id), map[string]any{"name": "Team", "status": "ACTIVE"})
+	batch.Set(root.Collection("memberships").Doc(firestorekey.Encode("team", teamID, "reader")), map[string]any{"userId": "reader", "resourceType": "team", "resourceId": teamID})
+	batch.Set(root.Collection("teams").Doc(teamID), map[string]any{"groupId": id, "name": "Team", "status": "ACTIVE"})
 	if _, err = batch.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}

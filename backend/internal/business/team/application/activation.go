@@ -22,7 +22,7 @@ func Activate(ctx context.Context, store ActivationStore, check MembershipCheck,
 	if check == nil {
 		return errors.New("group membership verification unavailable")
 	}
-	member, err := check(ctx, cmd.TeamID, cmd.Actor)
+	member, err := check(ctx, cmd.GroupID, cmd.Actor)
 	if err != nil {
 		return err
 	}

@@ -19,6 +19,9 @@ func OrganizationMember(tx *firestore.Transaction, root *firestore.DocumentRef, 
 // qualification from which it derives. Team supplies the management scope
 // from the same transaction.
 func TeamMember(tx *firestore.Transaction, root *firestore.DocumentRef, teamID, parentKind, parentID, actor string) (bool, error) {
+	if !validTeamID(teamID) {
+		return false, nil
+	}
 	q, err := readQualification(tx, root, "team", teamID, actor)
 	if err != nil || !q.ActiveFor("team") || q.ParentKind != parentKind || q.ParentID != parentID {
 		return false, err
@@ -90,6 +93,11 @@ func readRelationship(tx *firestore.Transaction, root *firestore.DocumentRef, ki
 	}}, nil
 }
 
+func validTeamID(id string) bool {
+	parsed, err := uuid.Parse(id)
+	return err == nil && parsed != uuid.Nil && parsed.String() == id
+}
+
 // TeamCandidates pages over the same ten relationship documents as the group
 // catalog cursor. Candidate IDs still require a current Team qualification.
 func TeamCandidates(tx *firestore.Transaction, root *firestore.DocumentRef, actor, after string) ([]string, string, error) {
@@ -116,7 +124,7 @@ func TeamCandidates(tx *firestore.Transaction, root *firestore.DocumentRef, acto
 		if err := doc.DataTo(&candidate); err != nil {
 			return nil, "", err
 		}
-		if candidate.Kind == "team" {
+		if candidate.Kind == "team" && validTeamID(candidate.ID) && doc.Ref.ID == relationshipRef(root, "team", candidate.ID, actor).ID {
 			ids = append(ids, candidate.ID)
 		}
 	}

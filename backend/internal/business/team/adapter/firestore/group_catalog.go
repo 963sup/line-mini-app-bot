@@ -27,7 +27,17 @@ func (s GroupCatalog) Get(ctx context.Context, actor, id string) (groupentity.Gr
 		return groupentity.Group{}, groupentity.ErrNotFound
 	}
 	result, err := orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*groupentity.Group, error) {
-		return s.readGroup(tx, root, actor, id)
+		room, err := orgstore.Read(tx, root.Collection("teamLineGroups").Doc(id))
+		if status.Code(err) == codes.NotFound {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		if !validTeamID(room.TeamID) || room.LineDisconnected {
+			return nil, nil
+		}
+		return s.readGroup(tx, root, actor, room.TeamID, id)
 	})
 	if err != nil {
 		return groupentity.Group{}, err
@@ -38,7 +48,7 @@ func (s GroupCatalog) Get(ctx context.Context, actor, id string) (groupentity.Gr
 	return *result, nil
 }
 
-func (s GroupCatalog) readGroup(tx *firestore.Transaction, root *firestore.DocumentRef, actor, id string) (*groupentity.Group, error) {
+func (s GroupCatalog) readGroup(tx *firestore.Transaction, root *firestore.DocumentRef, actor, id, groupID string) (*groupentity.Group, error) {
 	if s.TeamMember == nil {
 		return nil, groupport.ErrUnavailable
 	}
@@ -53,7 +63,22 @@ func (s GroupCatalog) readGroup(tx *firestore.Transaction, root *firestore.Docum
 	if err := snap.DataTo(&team); err != nil {
 		return nil, err
 	}
-	if team.LineDisconnected || team.Disabled || team.Status != "ACTIVE" {
+	if !lineid.ValidGroup(team.GroupID) || groupID != "" && team.GroupID != groupID {
+		return nil, nil
+	}
+	if groupID == "" {
+		room, err := orgstore.Read(tx, root.Collection("teamLineGroups").Doc(team.GroupID))
+		if status.Code(err) == codes.NotFound {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		if room.LineDisconnected || room.TeamID != id {
+			return nil, nil
+		}
+	}
+	if team.Disabled || team.Status != "ACTIVE" {
 		return nil, nil
 	}
 	ok, err := s.TeamMember(tx, root, id, team.Scope, team.Manager, actor)
@@ -61,7 +86,7 @@ func (s GroupCatalog) readGroup(tx *firestore.Transaction, root *firestore.Docum
 		return nil, err
 	}
 	return &groupentity.Group{
-		ID: id, GroupID: id, Name: team.Name, Status: team.Status,
+		ID: team.GroupID, GroupID: team.GroupID, Name: team.Name, Status: team.Status,
 		Version: snap.UpdateTime.UnixMicro(), CreatedAt: snap.CreateTime, UpdatedAt: snap.UpdateTime,
 	}, nil
 }
@@ -70,7 +95,7 @@ func (s GroupCatalog) List(ctx context.Context, actor, cursor string) (groupdto.
 	if actor == "" {
 		return groupdto.Page{}, groupentity.ErrNotFound
 	}
-	scope := firestorekey.JSONDigest([]string{s.Channel, actor})
+	scope := firestorekey.JSONDigest([]string{"teamMemberships", s.Channel, actor})
 	var after string
 	if cursor != "" {
 		raw, err := base64.RawURLEncoding.DecodeString(cursor)
@@ -93,10 +118,10 @@ func (s GroupCatalog) List(ctx context.Context, actor, cursor string) (groupdto.
 			page.NextCursor = base64.RawURLEncoding.EncodeToString([]byte(scope + ":" + next))
 		}
 		for _, id := range ids {
-			if !lineid.ValidGroup(id) {
+			if !validTeamID(id) {
 				continue
 			}
-			group, err := s.readGroup(tx, root, actor, id)
+			group, err := s.readGroup(tx, root, actor, id, "")
 			if err != nil {
 				return nil, err
 			}

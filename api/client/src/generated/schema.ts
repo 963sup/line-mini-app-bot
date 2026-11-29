@@ -2429,8 +2429,11 @@ export interface components {
             managementId: string;
             /** @description Grant this eligible parent member the initial maintainer role during activation. */
             initialMaintainerUserId: string;
+            /** @description Required to open a new Team. If supplied on replay, it must match the bound LINE chat. */
+            groupId?: string;
         };
         OrganizationTeamOption: {
+            /** @description Independent Team UUID. */
             teamId: string;
             name: string;
             managementScope: string;

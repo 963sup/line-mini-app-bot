@@ -29,7 +29,7 @@ func (s Store) EnterpriseTeams(tx *firestore.Transaction, root *firestore.Docume
 		if e := d.DataTo(&team); e != nil {
 			return nil, e
 		}
-		if team.Scope != "enterprise" || team.Disabled {
+		if !validTeamID(d.Ref.ID) || team.Scope != "enterprise" || team.Disabled {
 			continue
 		}
 		if (!admin && !assigned[d.Ref.ID]) || team.Status != "ACTIVE" || s.TeamMember == nil {

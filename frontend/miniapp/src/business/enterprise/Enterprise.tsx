@@ -247,6 +247,7 @@ export function Enterprise({
                     {view.teams.map((t) => (
                       <li key={t.id}>
                         <TeamSummary
+                          teamId={t.id}
                           name={t.name || t.id}
                           management="企業團隊"
                           auditStatus={t.auditHistoryStatus}

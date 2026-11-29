@@ -3,12 +3,13 @@ import { AuditPanel, AuditTab } from "@/shared/AuditTab";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 
 type Props = {
+  teamId: string;
   name: string;
   management: string;
   auditStatus?: components["schemas"]["AuditHistoryStatus"];
 };
 
-export function TeamSummary({ name, management, auditStatus }: Props) {
+export function TeamSummary({ teamId, name, management, auditStatus }: Props) {
   return (
     <details>
       <summary className="cursor-pointer break-words py-2">{name}</summary>
@@ -17,7 +18,10 @@ export function TeamSummary({ name, management, auditStatus }: Props) {
           <TabsTrigger value="overview">團隊資料</TabsTrigger>
           {auditStatus === "unavailable" && <AuditTab />}
         </TabsList>
-        <TabsContent value="overview">{management}</TabsContent>
+        <TabsContent value="overview">
+          {management}
+          <p>團隊 ID：{teamId}</p>
+        </TabsContent>
         {auditStatus === "unavailable" && <AuditPanel scope={name} />}
       </Tabs>
     </details>

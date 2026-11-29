@@ -1150,12 +1150,13 @@ test("organization team binding uses the selected scope and reloads its list", a
   let bound = false,
     reads = 0;
   const f = await fixture(<OrganizationTeams organizationId="org1" />, "", async (r, next) => {
-    if (r.url.endsWith("/teams/group1/management")) {
+    if (r.url.endsWith("/teams/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/management")) {
       assert.equal(r.method, "PUT");
       assert.deepEqual(await r.json(), {
         managementScope: "organization",
         managementId: "org1",
         initialMaintainerUserId: "maintainer",
+        groupId: "C" + "a".repeat(32),
       });
       bound = true;
       return new Response(null, { status: 204 });
@@ -1164,14 +1165,24 @@ test("organization team binding uses the selected scope and reloads its list", a
       reads++;
       return Response.json({
         canBindTeam: true,
-        teams: bound ? [{ teamId: "group1", name: "排班組", managementScope: "organization" }] : [],
+        teams: bound
+          ? [
+              {
+                teamId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                name: "排班組",
+                managementScope: "organization",
+              },
+            ]
+          : [],
       });
     }
     return next(r);
   });
   try {
     const form = document.querySelector("form")!;
-    form.querySelector("input")!.value = "group1";
+    form.querySelector("input")!.value = "C" + "a".repeat(32);
+    form.querySelector<HTMLInputElement>('[name="teamId"]')!.value =
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
     form.querySelector<HTMLInputElement>('[name="maintainer"]')!.value = "maintainer";
     await act(async () => {
       form.requestSubmit();
@@ -1202,10 +1213,10 @@ test("enterprise teams bind, assign and remove through existing APIs and retain 
           { id: "org1", name: "台灣" },
           { id: "org2", name: "日本" },
         ],
-        teams: [{ id: "group1", name: "資安組" }],
+        teams: [{ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name: "資安組" }],
       });
     }
-    if (r.url.endsWith("/teams/group1/management")) {
+    if (r.url.endsWith("/teams/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/management")) {
       calls.push({ method: r.method, path: new URL(r.url).pathname, body: await r.json() });
       return new Response(null, { status: 204 });
     }
@@ -1235,7 +1246,9 @@ test("enterprise teams bind, assign and remove through existing APIs and retain 
       await flush();
     });
     const binding = document.querySelector("form")!;
-    binding.querySelector("input")!.value = "group1";
+    binding.querySelector("input")!.value = "C" + "a".repeat(32);
+    binding.querySelector<HTMLInputElement>('[name="teamId"]')!.value =
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
     binding.querySelector<HTMLInputElement>('[name="maintainer"]')!.value = "maintainer";
     await act(async () => {
       binding.requestSubmit();
@@ -1245,6 +1258,7 @@ test("enterprise teams bind, assign and remove through existing APIs and retain 
       managementScope: "enterprise",
       managementId: "hq",
       initialMaintainerUserId: "maintainer",
+      groupId: "C" + "a".repeat(32),
     });
     const assignment = [...document.querySelectorAll("form")].find((f) =>
       f.textContent?.includes("送出指派設定"),
@@ -1272,14 +1286,20 @@ test("enterprise teams bind, assign and remove through existing APIs and retain 
     });
     assert.deepEqual(calls[1], calls[3]);
     assert.deepEqual(calls[1], calls[2]);
-    assert.equal(calls[2].path, "/api/v1/organizations/org1/enterprise-teams/group1");
+    assert.equal(
+      calls[2].path,
+      "/api/v1/organizations/org1/enterprise-teams/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    );
     assignment.querySelector<HTMLSelectElement>('[name="action"]')!.value = "remove";
     await act(async () => {
       assignment.requestSubmit();
       await flush();
     });
     assert.equal(calls[4].method, "DELETE");
-    assert.equal(calls[4].path, "/api/v1/organizations/org2/enterprise-teams/group1");
+    assert.equal(
+      calls[4].path,
+      "/api/v1/organizations/org2/enterprise-teams/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    );
     assert.equal(reads, 4);
   } finally {
     await f.dispose();
@@ -1293,7 +1313,7 @@ test("team binding denial stays visible and enterprise permissions refresh", asy
     finishRefresh = resolve;
   });
   const f = await fixture(<Enterprise id="hq" onSaved={() => {}} />, "", async (r, next) => {
-    if (r.url.endsWith("/teams/group1/management")) {
+    if (r.url.endsWith("/teams/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/management")) {
       denied = true;
       return Response.json(
         { error: { code: "forbidden", message: "團隊管理權限已變更", retrySameRequest: false } },
@@ -1323,7 +1343,9 @@ test("team binding denial stays visible and enterprise permissions refresh", asy
       await flush();
     });
     const form = document.querySelector("form")!;
-    form.querySelector("input")!.value = "group1";
+    form.querySelector("input")!.value = "C" + "a".repeat(32);
+    form.querySelector<HTMLInputElement>('[name="teamId"]')!.value =
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
     form.querySelector<HTMLInputElement>('[name="maintainer"]')!.value = "maintainer";
     await act(async () => {
       form.requestSubmit();
