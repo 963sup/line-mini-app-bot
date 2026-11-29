@@ -136,29 +136,14 @@ func (s *Summary) unsendOperation(ctx context.Context, g, id string) error {
 	if err != nil {
 		return err
 	}
-	// Drop any cached result containing the withdrawn source. Generation checks
-	// in mutate also prevent an in-flight model call from restoring the result.
-	for {
-		docs, e := root.Collection("summaryJobs").Where("Sources", "array-contains", id).Limit(100).Documents(ctx).GetAll()
-		if e != nil {
-			return e
-		}
-		if len(docs) == 0 {
-			return nil
-		}
-		// Keep each page atomic without the deprecated WriteBatch API.
-		e = s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
-			for _, d := range docs {
-				if err := tx.Update(d.Ref, []db.Update{{Path: "Result", Value: ""}, {Path: "Sources", Value: []string{}}, {Path: "SourceEdits", Value: []int64{}}, {Path: "Status", Value: "done"}}); err != nil {
-					return err
-				}
-			}
-			return nil
+	// Saving a result checks the tombstone in its own transaction.
+	query := root.Collection("summaryJobs").Where("Sources", "array-contains", id).Limit(100)
+	return s.cleanPages(ctx, query, func(tx *db.Transaction, ref *db.DocumentRef) error {
+		return tx.Update(ref, []db.Update{
+			{Path: "Result", Value: ""}, {Path: "Sources", Value: []string{}},
+			{Path: "SourceEdits", Value: []int64{}}, {Path: "Status", Value: "done"},
 		})
-		if e != nil {
-			return e
-		}
-	}
+	})
 }
 
 func (s *Summary) commandOperation(ctx context.Context, g, event, command string, timestamp int64) (summaryDomainEntitySummarization.Job, error) {
@@ -195,7 +180,6 @@ func (s *Summary) claimOperation(ctx context.Context, g, id string) (summaryDoma
 	claimed := false
 	root := s.group(g)
 	ref := root.Collection("summaryJobs").Doc(id)
-	now := time.Now()
 	lease := uuid.NewString()
 	err := s.Client.RunTransaction(ctx, func(ctx context.Context, tx *db.Transaction) error {
 		claimed = false
@@ -212,6 +196,7 @@ func (s *Summary) claimOperation(ctx context.Context, g, id string) (summaryDoma
 		if j.Status == "done" || j.Status == "disabled" || j.Status == "expired" {
 			return nil
 		}
+		now := time.Now()
 		if !j.ExpireAt.After(now) {
 			return tx.Update(ref, []db.Update{{Path: "Status", Value: "expired"}, {Path: "Result", Value: ""}})
 		}
@@ -379,26 +364,35 @@ func (s *Summary) currentOperation(ctx context.Context, j summaryDomainEntitySum
 func (s *Summary) purgeOperation(ctx context.Context, j summaryDomainEntitySummarization.Job) error {
 	root := s.group(j.GroupID)
 	for _, collection := range []string{"summaryMessages", "summaryJobs"} {
-		for {
-			docs, e := root.Collection(collection).Where("Epoch", "<", j.Epoch).Limit(200).Documents(ctx).GetAll()
-			if e != nil {
-				return e
-			}
-			if len(docs) == 0 {
-				break
-			}
-			e = s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
-				for _, d := range docs {
-					if err := tx.Delete(d.Ref); err != nil {
-						return err
-					}
-				}
-				return nil
-			})
-			if e != nil {
-				return e
-			}
+		query := root.Collection(collection).Where("Epoch", "<", j.Epoch).Limit(200)
+		if err := s.cleanPages(ctx, query, func(tx *db.Transaction, ref *db.DocumentRef) error {
+			return tx.Delete(ref)
+		}); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+// cleanPages retries selection and mutation together when a matching document changes.
+func (s *Summary) cleanPages(ctx context.Context, query db.Query, apply func(*db.Transaction, *db.DocumentRef) error) error {
+	for {
+		var empty bool
+		err := s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+			docs, err := tx.Documents(query).GetAll()
+			if err != nil {
+				return err
+			}
+			empty = len(docs) == 0
+			for _, doc := range docs {
+				if err := apply(tx, doc.Ref); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		if err != nil || empty {
+			return err
+		}
+	}
 }

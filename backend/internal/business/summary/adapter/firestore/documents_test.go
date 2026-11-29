@@ -7,6 +7,7 @@ import (
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"reflect"
@@ -262,5 +263,50 @@ func TestSummaryLeaseTakeoverAndExpiryBlockPublication(t *testing.T) {
 	}
 	if current, err := s.Current(ctx, second); err != nil || current {
 		t.Fatalf("expired job reached the publication gate: %v, %v", current, err)
+	}
+}
+
+func TestCleanupPageFailureIsAtomicAndReplayUsesCurrentSelection(t *testing.T) {
+	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
+		t.Skip("requires Firestore emulator")
+	}
+	ctx := t.Context()
+	client, err := db.NewClient(ctx, "summary-cleanup-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = client.Close() })
+	s := Summary{Client: client, ChannelID: fmt.Sprint(time.Now().UnixNano())}
+	jobs := s.group("group").Collection("summaryJobs")
+	for _, id := range []string{"a", "b", "c"} {
+		if _, err := jobs.Doc(id).Set(ctx, map[string]any{"Epoch": 1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	query := jobs.Where("Epoch", "<", 2).Limit(2)
+	failure := errors.New("stop after scheduling a deletion")
+	count := 0
+	err = s.cleanPages(ctx, query, func(tx *db.Transaction, ref *db.DocumentRef) error {
+		count++
+		if count == 2 {
+			return failure
+		}
+		return tx.Delete(ref)
+	})
+	if !errors.Is(err, failure) {
+		t.Fatalf("cleanup returned %v", err)
+	}
+	if docs, err := jobs.Documents(ctx).GetAll(); err != nil || len(docs) != 3 {
+		t.Fatalf("aborted page left %d jobs: %v", len(docs), err)
+	}
+	if _, err := jobs.Doc("b").Update(ctx, []db.Update{{Path: "Epoch", Value: 2}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Purge(ctx, summaryDomainEntitySummarization.Job{GroupID: "group", Epoch: 2}); err != nil {
+		t.Fatal(err)
+	}
+	docs, err := jobs.Documents(ctx).GetAll()
+	if err != nil || len(docs) != 1 || docs[0].Ref.ID != "b" {
+		t.Fatalf("cleanup did not preserve the current job: %v, %v", docs, err)
 	}
 }
