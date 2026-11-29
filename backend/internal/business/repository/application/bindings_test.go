@@ -28,12 +28,12 @@ func (*bindingStore) GetByGroupID(context.Context, string) (repositoryDomainEnti
 	return repositoryDomainEntity.Repository{}, repositoryDomainEntity.ErrNotFound
 }
 
-func TestBindingPassesActorAndStoreFailure(t *testing.T) {
+func TestBindingPassesChatAndStoreFailure(t *testing.T) {
 	want := errors.New("store unavailable")
 	store := &bindingStore{err: want}
 	service := Bindings{Store: store}
-	actor := "U" + strings.Repeat("a", 32)
-	if err := service.ObserveGroup(t.Context(), actor, "C"+strings.Repeat("b", 32), "", "ACTIVE", "join", time.Now(), nil); !errors.Is(err, want) || store.group.ActorID != actor {
+	group := "C" + strings.Repeat("a", 32)
+	if err := service.ObserveGroup(t.Context(), group, "ACTIVE", "join", time.Now(), nil); !errors.Is(err, want) || store.group.GroupID != group {
 		t.Fatal(store.group, err)
 	}
 }

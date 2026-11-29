@@ -39,60 +39,12 @@ func (s *observerStore) GetByGroupID(context.Context, string) (repositoryDomainE
 	return repositoryDomainEntity.Repository{OwnerType: repositoryDomainEntity.OwnerUser, OwnerID: "U" + strings.Repeat("1", 32), Name: s.name}, s.lookupErr
 }
 
-func TestObserverPreservesDomainNameLifecycleAndFailures(t *testing.T) {
-	gid := "C" + strings.Repeat("a", 32)
-	actor := "U" + strings.Repeat("1", 32)
-	source := webhook.GroupSource{GroupId: gid, UserId: actor}
-	message := webhook.MessageEvent{Source: source, Timestamp: 1700000000123, Mode: "active", WebhookEventId: "message"}
-	join := webhook.JoinEvent{Source: source, Timestamp: message.Timestamp, Mode: "active", WebhookEventId: "join"}
-	leave := webhook.LeaveEvent{Source: source, Timestamp: message.Timestamp, Mode: "active", WebhookEventId: "leave"}
-	failure := errors.New("domain storage failure")
-	for _, tc := range []struct {
-		name                  string
-		event                 webhook.EventInterface
-		current               string
-		lookupErr, saveErr    error
-		lookups, names, saves int
-		state                 string
-		failed                bool
-	}{
-		{"join refreshes name", join, "stored", nil, nil, 0, 1, 1, "ACTIVE", false},
-		{"message retains name", message, "stored", nil, nil, 1, 0, 1, "ACTIVE", false},
-		{"new group looks up name", message, "", repositoryDomainEntity.ErrNotFound, nil, 1, 1, 1, "ACTIVE", false},
-		{"leave updates binding without resolving repository owner", leave, "stored", nil, nil, 0, 0, 1, "INACTIVE", false},
-		{"lookup failure propagates", message, "", failure, nil, 1, 0, 0, "", true},
-		{"save failure propagates", message, "stored", nil, failure, 1, 0, 1, "ACTIVE", true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			store := &observerStore{name: tc.current, lookupErr: tc.lookupErr, saveErr: tc.saveErr}
-			names := 0
-			o := Observer{Bindings: &repositoryApplication.Bindings{Store: store}, GroupName: func(_ context.Context, id string) string {
-				names++
-				if id != gid {
-					t.Fatal("wrong group")
-				}
-				return "current name"
-			}}
-			group, ok := transport.DecodeGroupEvent(tc.event)
-			if !ok {
-				t.Fatal("invalid test group event")
-			}
-			err := o.Observe(context.Background(), tc.event, &group)
-			if errors.Is(err, failure) != tc.failed || store.lookups != tc.lookups || names != tc.names || len(store.saved) != tc.saves {
-				t.Fatalf("err=%v lookups=%d names=%d saves=%d", err, store.lookups, names, len(store.saved))
-			}
-			if tc.saves > 0 {
-				got := store.saved[0]
-				activeOwner := got.ActorID == actor
-				inactiveOwner := got.ActorID == ""
-				if (got.Status == "ACTIVE" && !activeOwner || got.Status == "INACTIVE" && !inactiveOwner) || got.GroupID != gid || got.Status != tc.state || !got.At.Equal(time.UnixMilli(message.Timestamp)) || len(got.Users) != 1 || got.Users[0] != actor {
-					t.Fatalf("domain observation changed: %+v", got)
-				}
-				if (got.Name == "current name") != (tc.names > 0) {
-					t.Fatalf("name lookup changed: %+v", got)
-				}
-			}
-		})
+func TestActorlessJoinRecordsChat(t *testing.T) {
+	group := transport.GroupEvent{GroupID: "C" + strings.Repeat("a", 32), Kind: transport.GroupBotJoined, At: time.Now(), EventID: "join"}
+	store := &observerStore{saveErr: errors.New("failed")}
+	observer := Observer{Bindings: &repositoryApplication.Bindings{Store: store}}
+	if err := observer.Observe(t.Context(), nil, &group); err != store.saveErr || len(store.saved) != 1 || store.saved[0].GroupID != group.GroupID || store.saved[0].Status != "ACTIVE" {
+		t.Fatal(store.saved, err)
 	}
 }
 

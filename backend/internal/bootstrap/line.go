@@ -64,9 +64,6 @@ func registerLINE(mux *http.ServeMux, config messagingConfig, bot *lineplatform.
 			navigation.Menu{StickerPackageID: os.Getenv("LINE_MENU_STICKER_PACKAGE_ID"), StickerID: os.Getenv("LINE_MENU_STICKER_ID"), PrivateActions: attendance.NavigationActions()}.Handler(appURL, endpointURL, repositoryID),
 		},
 	}
-	if repositories != nil {
-		repositories.GroupName = lookup
-	}
 	if groups != nil {
 		groups.GroupName = lookup
 	}

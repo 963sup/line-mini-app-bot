@@ -76,11 +76,43 @@ func TestGroupObservationSeparatesOwnerAndBindingLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = client.Close() })
-	store := &Store{Client: client, ChannelID: "binding-channel", SelectedOrganization: (orgdb.Store{OrganizationMember: membershipdb.OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).SelectedOrganization}
+	store := &Store{Client: client, ChannelID: client.Collection("channels").NewDoc().ID}
 	owner := "U" + strings.Repeat("1", 32)
 	group := "C" + strings.Repeat("2", 32)
 	at := time.Now().UTC()
-	if err := store.ObserveGroup(ctx, repositoryDomainEntity.GroupObservation{ActorID: owner, GroupID: group, Name: "工程群組", Status: "ACTIVE", EventID: "join", At: at, Users: []string{owner}}); err != nil {
+	event := repositoryDomainEntity.GroupObservation{GroupID: group, Status: "INACTIVE", EventID: "leave-first", At: at}
+	if err := store.ObserveGroup(ctx, event); err != nil {
+		t.Fatal(err)
+	}
+	event.Status, event.EventID = "ACTIVE", "stale"
+	if err := store.ObserveGroup(ctx, event); err != nil {
+		t.Fatal(err)
+	}
+	room, err := store.lineBindingRef(group).Get(ctx)
+	if err != nil || room.Data()["status"] != "INACTIVE" {
+		t.Fatal(room, err)
+	}
+	event.At, event.EventID = at.Add(time.Millisecond), "join"
+	event.Users = []string{owner}
+	if err := store.ObserveGroup(ctx, event); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.GetByGroupID(ctx, group); !errors.Is(err, repositoryDomainEntity.ErrNotFound) {
+		t.Fatal(err)
+	}
+	repos, err := store.channel().Collection("repositories").Documents(ctx).GetAll()
+	if err != nil || len(repos) != 0 {
+		t.Fatal("observation created a repository", repos, err)
+	}
+	rid := strings.Repeat("b", 32)
+	if _, err = store.repositoryRef(rid).Set(ctx, document{ID: rid, OwnerID: owner, OwnerType: "USER", Status: "ACTIVE", Version: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = store.lineBindingRef(group).Update(ctx, []db.Update{{Path: "repositoryId", Value: rid}}); err != nil {
+		t.Fatal(err)
+	}
+	event.At, event.EventID = at.Add(2*time.Millisecond), "activity"
+	if err := store.ObserveGroup(ctx, event); err != nil {
 		t.Fatal(err)
 	}
 	repository, err := store.GetByGroupID(ctx, group)
@@ -238,108 +270,5 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 	after, err := repo.Get(ctx)
 	if err != nil || !after.UpdateTime.Equal(before.UpdateTime) {
 		t.Fatalf("denied write changed repository: %v", err)
-	}
-}
-
-func TestFirstGroupEventsCommitOneAuthorizedBinding(t *testing.T) {
-	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
-		t.Skip("requires Firestore emulator")
-	}
-	ctx := t.Context()
-	client, err := db.NewClient(ctx, "binding-commit-test")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer client.Close()
-	root := client.Collection("channels").NewDoc()
-	orgs := orgdb.Store{OrganizationMember: membershipdb.OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs, DB: client, Channel: root.ID}
-	store := Store{Client: client, ChannelID: root.ID, SelectedOrganization: orgs.SelectedOrganization}
-	actor := "U" + strings.Repeat("3", 32)
-	org := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
-	at := time.Now().UTC().Truncate(time.Microsecond)
-	event := repositoryDomainEntity.GroupObservation{GroupID: "C" + strings.Repeat("3", 32), ActorID: actor, Status: "ACTIVE", EventID: "first", At: at}
-	pref := root.Collection("organizationPreferences").Doc(firestorekey.Digest([]byte(actor)))
-	if _, err = pref.Set(ctx, map[string]any{"organizationId": "invalid"}); err != nil {
-		t.Fatal(err)
-	}
-	if err = store.ObserveGroup(ctx, event); err == nil {
-		t.Fatal("invalid preference accepted")
-	}
-	for _, collection := range []string{"repositoryLineBindings", "repositories"} {
-		docs, e := root.Collection(collection).Documents(ctx).GetAll()
-		if e != nil || len(docs) != 0 {
-			t.Fatal("partial group creation", collection, e)
-		}
-	}
-	if _, err = pref.Set(ctx, map[string]any{"organizationId": org}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = membershipfixture.Organization(ctx, root.Collection("organizations").Doc(org), actor); err != nil {
-		t.Fatal(err)
-	}
-	results := make(chan error, 2)
-	for _, id := range []string{"first", "concurrent"} {
-		go func() { attempt := event; attempt.EventID = id; results <- store.ObserveGroup(ctx, attempt) }()
-	}
-	for range 2 {
-		if err = <-results; err != nil {
-			t.Fatal(err)
-		}
-	}
-	item, err := store.GetByGroupID(ctx, event.GroupID)
-	if err != nil || item.OwnerID != org {
-		t.Fatal(item, err)
-	}
-	docs, err := root.Collection("repositories").Documents(ctx).GetAll()
-	if err != nil || len(docs) != 1 {
-		t.Fatal("duplicate repositories", err)
-	}
-	if _, err = membershipfixture.SetActive(ctx, root.Collection("organizations").Doc(org), actor, false); err != nil {
-		t.Fatal(err)
-	}
-	event.GroupID = "C" + strings.Repeat("4", 32)
-	if err = store.ObserveGroup(ctx, event); err != nil {
-		t.Fatal(err)
-	}
-	item, err = store.GetByGroupID(ctx, event.GroupID)
-	if err != nil || item.OwnerID != actor {
-		t.Fatal("stale preference selected", item, err)
-	}
-}
-
-func TestDepartureBeforeFirstActivity(t *testing.T) {
-	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
-		t.Skip("requires Firestore emulator")
-	}
-	ctx := t.Context()
-	client, err := db.NewClient(ctx, "binding-ordering-test")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer client.Close()
-	root := client.Collection("channels").NewDoc()
-	s := Store{Client: client, ChannelID: root.ID, SelectedOrganization: (orgdb.Store{OrganizationMember: membershipdb.OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).SelectedOrganization}
-	at := time.Now().UTC().Truncate(time.Microsecond)
-	event := repositoryDomainEntity.GroupObservation{ActorID: "U" + strings.Repeat("3", 32), GroupID: "C" + strings.Repeat("4", 32)}
-	for _, step := range []struct {
-		offset     time.Duration
-		status, id string
-	}{{0, "INACTIVE", "leave"}, {0, "INACTIVE", "leave"}, {-time.Second, "ACTIVE", "old"}, {0, "ACTIVE", "tie"}} {
-		event.At, event.Status, event.EventID = at.Add(step.offset), step.status, step.id
-		if err := s.ObserveGroup(ctx, event); err != nil {
-			t.Fatal(err)
-		}
-	}
-	docs, err := root.Collection("repositories").Documents(ctx).GetAll()
-	if err != nil || len(docs) != 0 {
-		t.Fatal("earlier activity created a repository", len(docs), err)
-	}
-	event.At, event.EventID = at.Add(time.Second), "rejoined"
-	if err := s.ObserveGroup(ctx, event); err != nil {
-		t.Fatal(err)
-	}
-	item, err := s.GetByGroupID(ctx, event.GroupID)
-	if err != nil || item.OwnerID != event.ActorID {
-		t.Fatal(item, err)
 	}
 }

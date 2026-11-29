@@ -26,14 +26,13 @@ import (
 )
 
 type Store struct {
-	FormalOwner          func(*db.Transaction, *db.DocumentRef, string) (string, error)
-	SelectedOrganization func(*db.Transaction, *db.DocumentRef, string) (string, error)
-	OrganizationVisible  func(*db.Transaction, *db.DocumentRef, string, string) (bool, error)
-	CountIssues          func(func(db.Query) *db.DocumentIterator, *db.DocumentRef, string) (issuedto.StateCounts, error)
-	CountDiscussions     func(*db.Transaction, *db.DocumentRef) (int64, error)
-	CountProjects        func(*db.Transaction, string, string) (int64, error)
-	Client               *db.Client
-	ChannelID            string
+	FormalOwner         func(*db.Transaction, *db.DocumentRef, string) (string, error)
+	OrganizationVisible func(*db.Transaction, *db.DocumentRef, string, string) (bool, error)
+	CountIssues         func(func(db.Query) *db.DocumentIterator, *db.DocumentRef, string) (issuedto.StateCounts, error)
+	CountDiscussions    func(*db.Transaction, *db.DocumentRef) (int64, error)
+	CountProjects       func(*db.Transaction, string, string) (int64, error)
+	Client              *db.Client
+	ChannelID           string
 }
 
 type document struct {
@@ -162,97 +161,43 @@ func (s *Store) lineBindingRef(group string) *db.DocumentRef {
 	return s.channel().Collection("repositoryLineBindings").Doc(firestorekey.Digest([]byte(group)))
 }
 
-// ObserveGroup atomically creates or advances the lifecycle of the sole LINE
-// group binding. The repository lifecycle and ownership remain independent.
+// ObserveGroup records connectivity even when the chat has no business binding.
 func (s *Store) ObserveGroup(ctx context.Context, o repositoryDomainEntity.GroupObservation) error {
-	if o.At.IsZero() || o.EventID == "" || !lineid.ValidGroup(o.GroupID) || (o.Status != "ACTIVE" && o.Status != "INACTIVE") || o.Status == "ACTIVE" && !lineid.ValidUser(o.ActorID) {
+	if o.At.IsZero() || o.EventID == "" || !lineid.ValidGroup(o.GroupID) || (o.Status != "ACTIVE" && o.Status != "INACTIVE") {
 		return repositoryDomainEntity.ErrUnavailable
 	}
-	var random [16]byte
-	if _, err := rand.Read(random[:]); err != nil {
-		return err
-	}
-	newID, now := hex.EncodeToString(random[:]), time.Now().UTC()
-	binding := s.lineBindingRef(o.GroupID)
+	ref := s.lineBindingRef(o.GroupID)
+	o.At = o.At.Truncate(time.Microsecond)
 	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
-		id := newID
-		snap, err := tx.Get(binding)
-		if status.Code(err) == codes.NotFound {
-			// Keep unmatched departures separate so existing binding documents
-			// always identify a repository, including for older readers.
-			departure := s.channel().Collection("repositoryLineDepartures").Doc(binding.ID)
-			prior, readErr := tx.Get(departure)
-			hasDeparture := readErr == nil
-			if hasDeparture {
-				var watermark struct {
-					At time.Time `firestore:"eventAt"`
-				}
-				if err := prior.DataTo(&watermark); err != nil {
-					return err
-				}
-				if watermark.At.IsZero() {
-					return repositoryDomainEntity.ErrUnavailable
-				}
-				if !o.At.After(watermark.At) {
-					return nil
-				}
-			} else if status.Code(readErr) != codes.NotFound {
-				return readErr
-			}
-			if o.Status == "INACTIVE" {
-				return tx.Set(departure, map[string]any{"eventAt": o.At})
-			}
-			if s.SelectedOrganization == nil {
-				return repositoryDomainEntity.ErrUnavailable
-			}
-			org, err := s.SelectedOrganization(tx, s.channel(), o.ActorID)
-			if err != nil {
+		var current lineBindingDocument
+		snap, err := tx.Get(ref)
+		if err == nil {
+			if err := snap.DataTo(&current); err != nil {
 				return err
 			}
-			ownerType, owner := repositoryDomainEntity.OwnerUser, o.ActorID
-			if org != "" {
-				ownerType, owner = repositoryDomainEntity.OwnerOrganization, org
-			}
-			if !repositoryDomainEntity.ValidTypedOwner(ownerType, owner) {
+			if current.GroupID != o.GroupID || current.RepositoryID != "" && !repositoryDomainEntity.ValidID(current.RepositoryID) {
 				return repositoryDomainEntity.ErrUnavailable
 			}
-			if hasDeparture {
-				if err := tx.Delete(departure); err != nil {
-					return err
-				}
-			}
-			if err := tx.Create(binding, lineBindingDocument{GroupID: o.GroupID, RepositoryID: id, Status: o.Status, EventAt: o.At, EventID: o.EventID}); err != nil {
-				return err
-			}
-			if err := tx.Create(s.repositoryRef(id), document{ID: id, OwnerType: string(ownerType), OwnerID: owner, Name: o.Name, Status: "ACTIVE", Version: 1, CreatedAt: now, UpdatedAt: now}); err != nil {
-				return err
-			}
-		} else if err != nil {
-			return err
-		} else {
-			var current lineBindingDocument
-			if err := snap.DataTo(&current); err != nil || current.GroupID != o.GroupID || !repositoryDomainEntity.ValidID(current.RepositoryID) {
-				return repositoryDomainEntity.ErrUnavailable
-			}
-			id = current.RepositoryID
 			if o.At.Before(current.EventAt) || o.At.Equal(current.EventAt) && (o.EventID == current.EventID || current.Status == "INACTIVE") {
 				return nil
 			}
-			if err := tx.Update(binding, []db.Update{{Path: "status", Value: o.Status}, {Path: "eventAt", Value: o.At}, {Path: "eventId", Value: o.EventID}}); err != nil {
-				return err
-			}
+		} else if status.Code(err) != codes.NotFound {
+			return err
 		}
-		if o.Status != "ACTIVE" {
+		if err := tx.Set(ref, map[string]any{"groupId": o.GroupID, "status": o.Status, "eventAt": o.At, "eventId": o.EventID}, db.MergeAll); err != nil {
+			return err
+		}
+		if current.RepositoryID == "" || o.Status != "ACTIVE" {
 			return nil
 		}
 		seen := map[string]bool{}
-		for _, user := range append(o.Users, o.ActorID) {
-			if user == "" || seen[user] {
+		for _, user := range o.Users {
+			if !lineid.ValidUser(user) || seen[user] {
 				continue
 			}
 			seen[user] = true
-			candidate := s.channel().Collection("repositoryUsers").Doc(firestorekey.Digest([]byte(user))).Collection("repositories").Doc(id)
-			if err := tx.Set(candidate, map[string]any{"repositoryId": id}); err != nil {
+			candidate := s.channel().Collection("repositoryUsers").Doc(firestorekey.Digest([]byte(user))).Collection("repositories").Doc(current.RepositoryID)
+			if err := tx.Set(candidate, map[string]any{"repositoryId": current.RepositoryID}); err != nil {
 				return err
 			}
 		}

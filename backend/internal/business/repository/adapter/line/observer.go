@@ -15,8 +15,7 @@ import (
 )
 
 type Observer struct {
-	Bindings  *repositoryApplication.Bindings
-	GroupName func(context.Context, string) string
+	Bindings *repositoryApplication.Bindings
 }
 
 // Observe uses the group facts parsed by the webhook dispatcher.
@@ -32,30 +31,9 @@ func (o *Observer) Observe(ctx context.Context, event webhook.EventInterface, gr
 	if group == nil {
 		return nil
 	}
-	if !lineid.ValidUser(group.ActorID) && group.Kind != transport.GroupBotLeft {
-		return nil
-	}
 	status := group.Kind.InteractionStatus()
 	if status == "" {
 		return nil
 	}
-	actor := group.ActorID
-	if status == "INACTIVE" {
-		actor = ""
-	}
-	name := ""
-	if status == "ACTIVE" && o.GroupName != nil {
-		lookupName := group.Kind == transport.GroupBotJoined
-		if !lookupName {
-			var err error
-			lookupName, err = o.Bindings.NeedsName(ctx, group.GroupID)
-			if err != nil {
-				return err
-			}
-		}
-		if lookupName {
-			name = group.ResolveName(ctx, o.GroupName)
-		}
-	}
-	return o.Bindings.ObserveGroup(ctx, actor, group.GroupID, name, status, group.EventID, group.At, group.Users)
+	return o.Bindings.ObserveGroup(ctx, group.GroupID, status, group.EventID, group.At, group.Users)
 }
