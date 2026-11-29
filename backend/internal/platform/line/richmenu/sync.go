@@ -11,7 +11,9 @@ import (
 	"image"
 	_ "image/jpeg"
 	_ "image/png"
+	"io"
 	"net/http"
+	"reflect"
 	"regexp"
 
 	"github.com/line/line-bot-sdk-go/v8/linebot/messaging_api"
@@ -168,6 +170,23 @@ func Sync(ctx context.Context, api *messaging_api.MessagingApiAPI, blob *messagi
 		}
 	}
 	for _, menu := range desired {
+		remote, err := api.GetRichMenu(ids[menu.Alias])
+		if err != nil {
+			return err
+		}
+		want := menu.Request
+		if remote == nil || remote.RichMenuId != ids[menu.Alias] || remote.Name != want.Name || remote.Selected != want.Selected || remote.ChatBarText != want.ChatBarText || !reflect.DeepEqual(remote.Size, want.Size) || !reflect.DeepEqual(remote.Areas, want.Areas) {
+			return fmt.Errorf("rich menu definition mismatch: %s", menu.Alias)
+		}
+		res, err := blob.GetRichMenuImage(ids[menu.Alias])
+		if err != nil {
+			return err
+		}
+		data, err := io.ReadAll(io.LimitReader(res.Body, int64(len(menu.Image))+1))
+		res.Body.Close()
+		if err != nil || !bytes.Equal(data, menu.Image) {
+			return fmt.Errorf("rich menu image mismatch: %s", menu.Alias)
+		}
 		actual, err := api.GetRichMenuAlias(menu.Alias)
 		if err != nil || actual.RichMenuId != ids[menu.Alias] {
 			return errors.New("alias readback mismatch")
@@ -181,6 +200,9 @@ func Sync(ctx context.Context, api *messaging_api.MessagingApiAPI, blob *messagi
 }
 
 func removeOldMenus(api *messaging_api.MessagingApiAPI, list *messaging_api.RichMenuListResponse, aliases *messaging_api.RichMenuAliasListResponse, desired []Menu, managedIDs, desiredAliases map[string]bool, allowReset bool) (bool, error) {
+	if !allowReset {
+		return false, nil
+	}
 	wanted := make(map[string]bool, len(desired))
 	for _, menu := range desired {
 		wanted[menu.Request.Name] = true
@@ -196,9 +218,6 @@ func removeOldMenus(api *messaging_api.MessagingApiAPI, list *messaging_api.Rich
 		if managedIDs[alias.RichMenuId] && (old[alias.RichMenuId] || !desiredAliases[alias.RichMenuAliasId]) {
 			obsoleteAliases = append(obsoleteAliases, alias.RichMenuAliasId)
 		}
-	}
-	if (len(old) > 0 || len(obsoleteAliases) > 0) && !allowReset {
-		return false, errors.New("rich menu reset requires authorization for this channel")
 	}
 	for _, alias := range obsoleteAliases {
 		if _, err := api.DeleteRichMenuAlias(alias); err != nil {

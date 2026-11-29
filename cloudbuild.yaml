@@ -27,6 +27,7 @@ steps:
     args:
       - -ceu
       - |
+        [[ '${_PROMOTE}' == true || '${_PROMOTE}' == false ]] || exit 2
         [[ "$$RELEASE_BUCKET" =~ ^[a-z0-9][a-z0-9.-]+[a-z0-9]$ ]] || { echo "Configure release lock bucket"; exit 2; }
         [[ "$${LINE_MESSAGING_API_CHANNEL_ID}" =~ ^[0-9]+$ ]] || {
           echo 'Set _MESSAGING_API_CHANNEL_ID to the Messaging API Channel ID.' >&2; exit 2;
@@ -150,7 +151,7 @@ steps:
     entrypoint: bash
     args:
       - -ceu
-      - 'exec gcloud "$$@" "--image=$$(cat /workspace/release-image)"'
+      - '[[ "${_PROMOTE}" == true ]] || exit 0; exec gcloud "$$@" "--image=$$(cat /workspace/release-image)"'
       - sync-navigation
       - run
       - jobs
@@ -179,14 +180,18 @@ steps:
     args:
       - -ceu
       - |
+        [[ "${_PROMOTE}" == true ]] || exit 0
         revision=$$(cat /workspace/candidate-revision)
         gcloud run services update-traffic "${_SERVICE}" --region="${_REGION}" --project="$PROJECT_ID" --to-revisions="$$revision=100" --quiet
         gcloud run services update-traffic "${_SERVICE}" --region="${_REGION}" --project="$PROJECT_ID" --remove-tags="candidate-$BUILD_ID" --quiet
 
   - id: remove-completed-navigation-job
     name: gcr.io/google.com/cloudsdktool/google-cloud-cli:592.0.0-slim
-    entrypoint: gcloud
+    entrypoint: bash
     args:
+      - -ceu
+      - '[[ "${_PROMOTE}" == true ]] || exit 0; exec gcloud "$$@"'
+      - cleanup
       - run
       - jobs
       - delete
@@ -202,7 +207,9 @@ steps:
       - -ceu
       - |
         gcloud run services describe "${_SERVICE}" --region="${_REGION}" --project="$PROJECT_ID" --format=json > /workspace/service.json
-        python3 -c 'import json,pathlib; revision=pathlib.Path("/workspace/candidate-revision").read_text(); traffic=json.load(open("/workspace/service.json"))["status"]["traffic"]; assert sum(t.get("percent",0) for t in traffic if t.get("revisionName")==revision)==100'
+        expected=0
+        if [[ "${_PROMOTE}" == true ]]; then expected=100; fi
+        python3 -c 'import json,pathlib,sys; revision=pathlib.Path("/workspace/candidate-revision").read_text(); traffic=json.load(open("/workspace/service.json"))["status"]["traffic"]; assert sum(t.get("percent",0) for t in traffic if t.get("revisionName")==revision)==int(sys.argv[1])' "$$expected"
         printf 'Build and SHA: %s; image: %s; revision: %s\n' "$$(cat /workspace/release-owner)" "$$(cat /workspace/release-image)" "$$(cat /workspace/candidate-revision)"
         generation=$$(cat /workspace/lock-generation)
         [[ "$$generation" =~ ^[0-9]+$ ]]
@@ -214,6 +221,7 @@ images:
 serviceAccount: 'projects/$PROJECT_ID/serviceAccounts/${_BUILD_SERVICE_ACCOUNT}@$PROJECT_ID.iam.gserviceaccount.com'
 
 substitutions:
+  _PROMOTE: 'false'
   _ALLOW_RICH_MENU_RESET: 'false'
   _RELEASE_LOCK_BUCKET: ''  # Required: approved bucket with conditional object writes.
   _SERVICE: line-mini-app-bot

@@ -16,6 +16,8 @@ import (
 )
 
 type publication struct {
+	defs                  map[string]json.RawMessage
+	data                  map[string]string
 	menus                 map[string]string
 	images                map[string]bool
 	aliases               map[string]string
@@ -59,9 +61,11 @@ func (p *publication) RoundTrip(r *http.Request) (*http.Response, error) {
 		var menu struct {
 			Name string `json:"name"`
 		}
-		_ = json.NewDecoder(r.Body).Decode(&menu)
+		raw, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(raw, &menu)
 		p.creates++
 		id := fmt.Sprint(p.creates)
+		p.defs[id] = raw
 		p.menus[id] = menu.Name
 		body = `{"richMenuId":"` + id + `"}`
 	case strings.HasSuffix(path, "/content"):
@@ -70,11 +74,22 @@ func (p *publication) RoundTrip(r *http.Request) (*http.Response, error) {
 			if p.failUpload {
 				code = 500
 			} else {
+				raw, _ := io.ReadAll(r.Body)
+				p.data[id] = string(raw)
 				p.images[id] = true
 			}
 		} else if !p.images[id] {
 			code = 404
+		} else {
+			body = p.data[id]
 		}
+	case r.Method == "GET" && strings.HasPrefix(path, "richmenu/") && !strings.Contains(path, "alias"):
+		id := strings.TrimPrefix(path, "richmenu/")
+		var m map[string]any
+		_ = json.Unmarshal(p.defs[id], &m)
+		m["richMenuId"] = id
+		raw, _ := json.Marshal(m)
+		body = string(raw)
 	case path == "richmenu/alias" || strings.HasPrefix(path, "richmenu/alias/"):
 		alias := strings.TrimPrefix(path, "richmenu/alias/")
 		if r.Method == "DELETE" {
@@ -123,7 +138,7 @@ func (p *publication) RoundTrip(r *http.Request) (*http.Response, error) {
 
 func publicationFixture(t *testing.T) (*publication, *messaging_api.MessagingApiAPI, *messaging_api.MessagingApiBlobAPI, []Menu) {
 	t.Helper()
-	p := &publication{menus: map[string]string{}, images: map[string]bool{}, aliases: map[string]string{}}
+	p := &publication{defs: map[string]json.RawMessage{}, data: map[string]string{}, menus: map[string]string{}, images: map[string]bool{}, aliases: map[string]string{}}
 	client := &http.Client{Transport: p}
 	api, err := messaging_api.NewMessagingApiAPI("test", messaging_api.WithHTTPClient(client))
 	if err != nil {
@@ -224,11 +239,11 @@ func TestSyncRemovesOldManagedMenusBeforePublishing(t *testing.T) {
 	}
 }
 
-func TestSyncRequiresResetAuthorizationBeforeWrites(t *testing.T) {
+func TestSyncPreservesSupersededMenu(t *testing.T) {
 	p, api, blob, menus := publicationFixture(t)
 	p.menus["old"] = "managed-rich-menu-tab-one-" + strings.Repeat("a", 64)
 	p.aliases["rich-menu-tab-one"] = "old"
-	if err := Sync(context.Background(), api, blob, menus, false); err == nil || p.writes != 0 || p.menus["old"] == "" {
+	if err := Sync(context.Background(), api, blob, menus, false); err != nil || p.aliases["rich-menu-tab-one"] == "old" || p.menus["old"] == "" {
 		t.Fatal("unapproved reset changed managed resources")
 	}
 }
@@ -240,7 +255,7 @@ func TestSyncRemovesObsoleteAliasWithoutRebuildingCurrentMenus(t *testing.T) {
 	}
 	p.aliases["obsolete-entry"] = p.aliases["rich-menu-tab-one"]
 	writes, creates := p.writes, p.creates
-	if err := Sync(context.Background(), api, blob, menus, false); err == nil || p.writes != writes {
+	if err := Sync(context.Background(), api, blob, menus, false); err != nil || p.writes != writes || p.aliases["obsolete-entry"] == "" {
 		t.Fatal("unapproved alias removal caused a write")
 	}
 	if err := Sync(context.Background(), api, blob, menus, true); err != nil || p.aliases["obsolete-entry"] != "" || p.creates != creates {
