@@ -7,7 +7,7 @@ import (
 type (
 	Activation      struct{ Actor, TeamID, Scope, ManagementID, Maintainer string }
 	ActivationState struct {
-		Active                                 bool
+		Active, Disconnected                   bool
 		Scope, ManagementID, InitialMaintainer string
 	}
 )
@@ -27,6 +27,9 @@ func (s ActivationState) Check(cmd Activation, verifiedGroupMember bool) (replay
 	unbound := s.Scope == "" && s.ManagementID == "" && s.InitialMaintainer == ""
 	if !replay && !unbound {
 		return false, ErrActivationConflict
+	}
+	if unbound && s.Disconnected {
+		return false, ErrActivationDenied
 	}
 	if unbound && !verifiedGroupMember {
 		return false, ErrGroupMembershipRequired

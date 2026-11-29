@@ -31,13 +31,20 @@ func (s LINEObservation) GetByID(ctx context.Context, id string) (groupentity.Gr
 		return groupentity.Group{}, err
 	}
 	var team struct {
-		Name   string `firestore:"name"`
-		Status string `firestore:"status"`
+		Name         string `firestore:"name"`
+		Disconnected *bool  `firestore:"lineDisconnected"`
 	}
 	if err := snap.DataTo(&team); err != nil {
 		return groupentity.Group{}, err
 	}
-	return groupentity.Group{ID: id, GroupID: id, Name: team.Name, Status: team.Status}, nil
+	connection := ""
+	if team.Disconnected != nil {
+		connection = "ACTIVE"
+		if *team.Disconnected {
+			connection = "INACTIVE"
+		}
+	}
+	return groupentity.Group{ID: id, GroupID: id, Name: team.Name, Status: connection}, nil
 }
 
 func (s LINEObservation) Observe(ctx context.Context, event groupevent.Observation) error {
@@ -45,14 +52,16 @@ func (s LINEObservation) Observe(ctx context.Context, event groupevent.Observati
 		(event.Status != "ACTIVE" && event.Status != "INACTIVE") {
 		return groupport.ErrUnavailable
 	}
+	// Firestore timestamps retain microseconds. Compare at the stored precision on replay.
+	event.At = event.At.Truncate(time.Microsecond)
 	ref := s.ref(event.GroupID)
 	return s.DB.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		snap, err := tx.Get(ref)
 		if err == nil {
 			var previous struct {
-				At     time.Time `firestore:"lineEventAt"`
-				ID     string    `firestore:"lineEventId"`
-				Status string    `firestore:"status"`
+				At           time.Time `firestore:"lineEventAt"`
+				ID           string    `firestore:"lineEventId"`
+				Disconnected *bool     `firestore:"lineDisconnected"`
 			}
 			if err := snap.DataTo(&previous); err != nil {
 				return err
@@ -67,14 +76,17 @@ func (s LINEObservation) Observe(ctx context.Context, event groupevent.Observati
 					return nil
 				}
 			}
-			if event.At.Before(previous.At) || event.At.Equal(previous.At) &&
-				(event.EventID == previous.ID || previous.Status == "INACTIVE") {
+			// At equal timestamps a leave wins. A pre-split watermark without
+			// connection state also requires a newer event to establish a join.
+			departed := previous.Disconnected != nil && *previous.Disconnected
+			unknownJoin := previous.Disconnected == nil && event.Status == "ACTIVE"
+			if event.At.Before(previous.At) || event.At.Equal(previous.At) && (event.EventID == previous.ID || departed || unknownJoin) {
 				return nil
 			}
 		} else if status.Code(err) != codes.NotFound {
 			return err
 		}
-		fields := map[string]any{"lineEventAt": event.At, "lineEventId": event.EventID, "status": event.Status}
+		fields := map[string]any{"lineEventAt": event.At, "lineEventId": event.EventID, "lineDisconnected": event.Status == "INACTIVE"}
 		if event.Name != "" {
 			fields["name"] = event.Name
 		}

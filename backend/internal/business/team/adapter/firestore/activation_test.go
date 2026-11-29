@@ -40,7 +40,9 @@ func TestObservedTeamCanOpenWithLINEAndParentAuthority(t *testing.T) {
 	check := func(_ context.Context, group, user string) (bool, error) {
 		return lineMember && group == teamID && user == actor, nil
 	}
-	if err := (LINEObservation{Store: store}).Observe(ctx, groupevent.Observation{GroupID: teamID, Status: "ACTIVE", EventID: "join", At: time.Now()}); err != nil {
+	joined := time.Now()
+	observer := LINEObservation{Store: store}
+	if err := observer.Observe(ctx, groupevent.Observation{GroupID: teamID, Status: "ACTIVE", EventID: "join", At: joined}); err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _, _ = root.Collection("teams").Doc(teamID).Delete(context.Background()) }()
@@ -66,6 +68,19 @@ func TestObservedTeamCanOpenWithLINEAndParentAuthority(t *testing.T) {
 		t.Fatalf("disabled during membership check: %v", err)
 	}
 	if _, err := teamRef.Update(ctx, []firestore.Update{{Path: "disabled", Value: false}}); err != nil {
+		t.Fatal(err)
+	}
+	observed, err := teamRef.Get(ctx)
+	if err != nil || observed.Data()["status"] != nil {
+		t.Fatalf("observation opened team: %v %v", observed, err)
+	}
+	leaveDuringLookup := func(ctx context.Context, _, _ string) (bool, error) {
+		return true, observer.Observe(ctx, groupevent.Observation{GroupID: teamID, EventID: "leave-during-opening", Status: "INACTIVE", At: joined.Add(time.Millisecond)})
+	}
+	if err := teamapp.Activate(ctx, store, leaveDuringLookup, cmd); !errors.Is(err, teamdomain.ErrActivationDenied) {
+		t.Fatalf("disconnected before commit: %v", err)
+	}
+	if err := observer.Observe(ctx, groupevent.Observation{GroupID: teamID, EventID: "join-again", Status: "ACTIVE", At: joined.Add(2 * time.Millisecond)}); err != nil {
 		t.Fatal(err)
 	}
 	lineMember = true
@@ -109,11 +124,39 @@ func TestObservedTeamCanOpenWithLINEAndParentAuthority(t *testing.T) {
 			t.Fatalf("access=%v want=%v err=%v", got, want, err)
 		}
 	}
+	catalog := GroupCatalog{Store: store, Candidates: membershipdb.TeamCandidates}
+	checkMenu := func(user string, visible bool) {
+		t.Helper()
+		page, err := catalog.List(ctx, user, "")
+		if err != nil || visible && (len(page.Items) != 1 || page.Items[0].GroupID != teamID) || !visible && len(page.Items) != 0 {
+			t.Fatalf("group menu for %s: %+v, %v", user, page, err)
+		}
+	}
+	at := time.Now().Add(time.Second)
+	observe := func(id, status, name string, when time.Time) {
+		t.Helper()
+		if err := observer.Observe(ctx, groupevent.Observation{GroupID: teamID, EventID: id, Status: status, Name: name, At: when}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	checkMenu(target, true)
+	observe("leave", "INACTIVE", "", at)
+	checkAccess(true)
+	checkMenu(target, false)
+	if err := teamapp.Activate(ctx, store, nil, cmd); err != nil {
+		t.Fatal("offline activation replay", err)
+	}
+	observe("stale", "ACTIVE", "Stale", at)
+	checkMenu(actor, false)
 	checkAccess(true)
 	if _, err := targetParent.Update(ctx, []firestore.Update{{Path: "status", Value: "removed"}, {Path: "version", Value: 2}}); err != nil {
 		t.Fatal(err)
 	}
 	checkAccess(false)
+	observe("rejoin", "ACTIVE", "Renamed room", at.Add(time.Second))
+	checkAccess(false)
+	checkMenu(target, false)
+	checkMenu(actor, true)
 	if _, err := targetParent.Update(ctx, []firestore.Update{{Path: "status", Value: "active"}, {Path: "generation", Value: 2}, {Path: "version", Value: 3}}); err != nil {
 		t.Fatal(err)
 	}
@@ -124,6 +167,20 @@ func TestObservedTeamCanOpenWithLINEAndParentAuthority(t *testing.T) {
 	checkAccess(false)
 	change.RequestID = "regrant"
 	change.ExpectedVersion = 1
+	if err := service.Change(ctx, change); err != nil {
+		t.Fatal(err)
+	}
+	checkAccess(true)
+	observe("leave-again", "INACTIVE", "", at.Add(2*time.Second))
+	change.RequestID, change.Role, change.ExpectedVersion = "remove", "", 2
+	if err := service.Change(ctx, change); err != nil {
+		t.Fatal(err)
+	}
+	observe("return", "ACTIVE", "New room name", at.Add(3*time.Second))
+	checkAccess(false)
+	checkMenu(target, false)
+	checkMenu(actor, true)
+	change.RequestID, change.Role, change.ExpectedVersion = "grant-again", "member", 3
 	if err := service.Change(ctx, change); err != nil {
 		t.Fatal(err)
 	}

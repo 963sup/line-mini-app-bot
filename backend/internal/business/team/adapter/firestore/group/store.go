@@ -8,7 +8,6 @@ import (
 
 	db "cloud.google.com/go/firestore"
 
-	teamdb "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/firestore"
 	groupdto "github.com/963sup/line-mini-app-bot/internal/business/team/application/dto"
 	groupport "github.com/963sup/line-mini-app-bot/internal/business/team/application/port"
 	groupentity "github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
@@ -82,10 +81,6 @@ func (s *Store) Observe(ctx context.Context, o groupevent.Observation) error {
 			if err := tx.Set(ref, d); err != nil {
 				return err
 			}
-		}
-		// Apply the accepted observation even on replay to backfill existing teams.
-		if err := teamdb.ApplyGroupObservation(tx, s.channel(), id, d.Name, d.Status); err != nil {
-			return err
 		}
 		seen := map[string]bool{}
 		for _, user := range o.Users {

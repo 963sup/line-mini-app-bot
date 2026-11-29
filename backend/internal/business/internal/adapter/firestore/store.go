@@ -23,6 +23,8 @@ func Run[T any](ctx context.Context, db *firestore.Client, channel string, op fu
 }
 
 type Document struct {
+	LineDisconnected  bool   `firestore:"lineDisconnected"`
+	LineEventID       string `firestore:"lineEventId"`
 	MembershipVersion int64  `firestore:"membershipVersion"`
 	InitialMaintainer string `firestore:"initialMaintainerUserId"`
 	Status            string `firestore:"status"`

@@ -90,7 +90,7 @@ func TestLINEObservationWritesOnlyTeamAndRejectsOlderEvents(t *testing.T) {
 	if err := store.Observe(ctx, event); err != nil {
 		t.Fatal(err)
 	}
-	if accepted, err := ref.Get(ctx); err != nil || accepted.Data()["lineEventId"] != "join" {
+	if accepted, err := ref.Get(ctx); err != nil || accepted.Data()["lineEventId"] != "join" || accepted.Data()["status"] != "INACTIVE" || accepted.Data()["lineDisconnected"] != false {
 		t.Fatalf("fresh event did not establish its watermark: %v %v", accepted, err)
 	}
 	if _, err := ref.Update(ctx, []firestore.Update{{Path: "managementId", Value: "owner"}}); err != nil {
@@ -105,7 +105,7 @@ func TestLINEObservationWritesOnlyTeamAndRejectsOlderEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 	team, err := ref.Get(ctx)
-	if err != nil || team.Data()["status"] != "INACTIVE" || team.Data()["managementId"] != "owner" {
+	if err != nil || team.Data()["status"] != "INACTIVE" || team.Data()["managementId"] != "owner" || team.Data()["lineDisconnected"] != true {
 		t.Fatalf("observation changed accepted state or ownership: %v %v", team, err)
 	}
 	if _, err := root.Collection("groups").Doc(id).Get(ctx); status.Code(err) != codes.NotFound {

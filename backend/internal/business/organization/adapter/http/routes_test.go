@@ -22,7 +22,6 @@ import (
 	membership "github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 	teamdb "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/firestore"
-	groupdb "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/firestore/group"
 	groupevent "github.com/963sup/line-mini-app-bot/internal/business/team/domain/event"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"github.com/963sup/line-mini-app-bot/internal/testutil/membershipfixture"
@@ -57,7 +56,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	channel := uuid.NewString()
 	owner := actor("U" + strings.Repeat("a", 32))
 	other := "U" + strings.Repeat("b", 32)
-	store := &groupdb.Store{Client: db, ChannelID: channel}
+	store := teamdb.LINEObservation{Store: teamdb.Store{DB: db, Channel: channel}}
 	mux := http.NewServeMux()
 	invitations := &membershipapp.Service{
 		Store: membershipdb.Store{DB: db, Channel: channel},

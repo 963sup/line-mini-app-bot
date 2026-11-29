@@ -38,12 +38,6 @@ type Store struct {
 	OpenMembership     func(*firestore.Transaction, *firestore.DocumentRef, string, string, string, string, string, bool) error
 }
 
-// ApplyGroupObservation keeps the existing Team lifecycle linked to the accepted
-// LINE group state. It preserves Team management and membership fields.
-func ApplyGroupObservation(tx *firestore.Transaction, channel *firestore.DocumentRef, teamID, name, status string) error {
-	return tx.Set(channel.Collection("teams").Doc(teamID), map[string]any{"name": name, "status": status}, firestore.MergeAll)
-}
-
 // IsTeamMember authorizes only an active team with formal membership.
 func (s Store) IsTeamMember(ctx context.Context, teamID, actor string) (bool, error) {
 	if s.TeamMember == nil {
@@ -100,7 +94,9 @@ func (s Store) CommitActivation(ctx context.Context, cmd teamdomain.Activation, 
 		if err != nil {
 			return nil, err
 		}
-		state := teamdomain.ActivationState{Active: !team.Disabled && team.Status == "ACTIVE", Scope: team.Scope, ManagementID: team.Manager, InitialMaintainer: team.InitialMaintainer}
+		// Only an observed, unopened document can enter the lifecycle here.
+		unopened := team.Status == "" && team.LineEventID != "" && team.Scope == "" && team.Manager == "" && team.InitialMaintainer == ""
+		state := teamdomain.ActivationState{Active: !team.Disabled && (unopened || team.Status == "ACTIVE"), Disconnected: team.LineDisconnected, Scope: team.Scope, ManagementID: team.Manager, InitialMaintainer: team.InitialMaintainer}
 		replay, err := state.Check(cmd, verifiedGroupMember)
 		if err != nil {
 			return nil, err
@@ -118,6 +114,7 @@ func (s Store) CommitActivation(ctx context.Context, cmd teamdomain.Activation, 
 			{Path: "managementScope", Value: cmd.Scope},
 			{Path: "managementId", Value: cmd.ManagementID},
 			{Path: "initialMaintainerUserId", Value: cmd.Maintainer},
+			{Path: "status", Value: "ACTIVE"},
 		})
 	})
 	if status.Code(err) == codes.AlreadyExists {

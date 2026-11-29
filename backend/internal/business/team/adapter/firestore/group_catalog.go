@@ -53,7 +53,7 @@ func (s GroupCatalog) readGroup(tx *firestore.Transaction, root *firestore.Docum
 	if err := snap.DataTo(&team); err != nil {
 		return nil, err
 	}
-	if team.Disabled || team.Status != "ACTIVE" {
+	if team.LineDisconnected || team.Disabled || team.Status != "ACTIVE" {
 		return nil, nil
 	}
 	ok, err := s.TeamMember(tx, root, id, team.Scope, team.Manager, actor)
