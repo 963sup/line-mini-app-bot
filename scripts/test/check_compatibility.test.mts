@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { incompatibleOperations } from "../contract/check_compatibility.mts";
+import { contractFingerprint, incompatibleOperations } from "../contract/check_compatibility.mts";
 
 const original = {
   paths: {
@@ -68,4 +68,32 @@ test("new inherited request obligations and server overrides require review", ()
   const servers = [{ url: "https://example.com" }];
   const after = { paths: { "/items": { get: {}, parameters, servers } } };
   assert.deepEqual(incompatibleOperations(before, after), ["PARAMETERS /items", "SERVERS /items"]);
+});
+
+test("an approved transition matches only the exact before and after operation", () => {
+  const after = structuredClone(original);
+  after.paths["/items"].post.requestBody.schema.required.push("other");
+  const approvals = [
+    {
+      operation: "POST /items",
+      before: contractFingerprint(original.paths["/items"].post),
+      after: contractFingerprint(after.paths["/items"].post),
+    },
+  ];
+  const accepted: string[] = [];
+  assert.deepEqual(
+    incompatibleOperations(original, after, approvals, (key) => accepted.push(key)),
+    [],
+  );
+  assert.deepEqual(accepted, ["POST /items"]);
+  assert.deepEqual(incompatibleOperations(original, after), ["POST /items"]);
+  const changedAgain = structuredClone(after);
+  changedAgain.paths["/items"].post.responses["200"].schema.enum.pop();
+  assert.deepEqual(incompatibleOperations(original, changedAgain, approvals), ["POST /items"]);
+  const differentBaseline = structuredClone(original);
+  differentBaseline.paths["/items"].post.responses["200"].schema.enum.push("c");
+  assert.deepEqual(incompatibleOperations(differentBaseline, after, approvals), ["POST /items"]);
+  assert.deepEqual(incompatibleOperations(original, { ...after, security: [] }, approvals), [
+    "security",
+  ]);
 });

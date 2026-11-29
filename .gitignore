@@ -31,7 +31,7 @@ __pycache__/
 /.claude/
 /agent/
 /server
-.cache/
+.cache
 .npm-cache/
 node_modules/
 vendor/

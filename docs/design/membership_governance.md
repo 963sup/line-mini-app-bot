@@ -49,3 +49,15 @@ Identity 確認 Cookie、Bearer 或已驗簽 LINE 事件中的本人。Organizat
 對本機隔離的 Firestore Emulator 執行 `FIRESTORE_EMULATOR_HOST=127.0.0.1:18080 python3 scripts/db/seed_membership.py`。固定的 `demo-membership` 專案與 `development` channel 會取得一組企業、組織、Team 及對應資格。重跑會驗證內容；遇到同 ID 異值時會停止。舊開發資料應在經核准的環境重新建立。
 
 本版刻意移除 `addEnterpriseOwner`，由 `getEnterpriseMembershipState` 搭配 `setEnterpriseMemberRole` 接替。`transferOrganization` 只接受 `memberId` 並回傳 204。`setTeamManagement` 要求 `initialMaintainerUserId`。以核准新版契約的提交設定相容性基準，後續改動繼續通過既有 public 與 worker 相容性檢查。
+
+### 開發環境重建範圍
+
+以新的隔離 Firestore project／database，或經核准的開發 channel 初始化。需要重建的是企業、組織、Team 資源及其成員關係、Organization Owner 狀態與現行 Team 管理歸屬。舊邀請、退出紀錄、異動收據、選擇偏好及組織下的企業 Team 指派都綁定原資源與世代，應由現行操作重新產生。開通權益須指向本次環境的企業或由開通流程重新兌現。
+
+先確認 project、database、channel 和 LINE 測試身分，再套用該環境的 Firestore 索引。測試可直接執行前述 Seed。開發環境以現行操作依序開通企業、建立組織、連結組織、建立上層資格、觀察 LINE 群組、啟用 Team 並指派初始 Maintainer，再產生邀請及成員異動。Repository、Project、Journal 以測試操作建立或連到新建的組織，由新組織的現行資格驗收讀寫。既有產品資料與獨立稽核紀錄須保留，任何原地清除須另外核准目標與範圍。
+
+驗收包含 Seed 重跑、Organization Owner 移轉、Enterprise 最後 Owner 保護、Team 上層撤權與重新加入、外部使用者遭拒，以及三種下游資源的讀寫。部署前還須確認新舊 revision 的資料隔離與回退條件。
+
+### 合併驗收
+
+[Public 契約核准清單](../../api/contract/approved-public-changes.json) 固定這次三項操作的前後內容指紋。Public 檢查仍比對事件基準、設定的支援基準及可達的正式 Tag 中由工作流程選定的版本。只有操作、舊內容和新版內容全部一致才套用核准，Worker 不套用這份核准清單。基準更新應指向已進入 main 的完整 SHA；使用 squash 或 rebase 時，採實際合併後的 SHA。
