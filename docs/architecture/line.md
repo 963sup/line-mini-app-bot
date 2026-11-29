@@ -11,7 +11,7 @@
 | 回覆、推送、重送結果                 | [Messaging](../../backend/internal/platform/line/messaging.go)         | 每次呼叫複製 SDK client 再設定 context。推送沿用 retry key；409 視為已接受。無效 reply token 轉為具名錯誤，由 transport 判斷重送策略。                                                                       |
 | Webhook 路由、驗簽、群組事件、分派   | [transport/line](../../backend/internal/transport/line/)               | 先限制原始 body 為 1 MiB 並驗簽，整批共用五秒 deadline。依序執行優先指令、觀測者、一般指令。只有對應處理器可要求重送。                                                                                       |
 | 共用選單、導覽、貼圖、Rich Menu 定義 | [navigation](../../backend/internal/transport/line/navigation/)        | 保留順序、精確貼圖配對與行動／桌面雙入口。MINI App 永久網址由平台產生。                                                                                                                                      |
-| Rich Menu 發布                       | [richmenu](../../backend/internal/platform/line/richmenu/)             | 狀態比對、圖片上傳、切換 alias、舊 alias 遷移與租約；獨立部署工作擁有發布期限。                                                                                                                              |
+| Rich Menu 發布                       | [richmenu](../../backend/internal/platform/line/richmenu/)             | 狀態比對、清除舊 managed 選單、圖片上傳、切換 alias 與租約；獨立部署工作擁有發布期限。                                                                                                                       |
 | 環境設定、HTTP client、依賴注入      | [bootstrap](../../backend/internal/bootstrap/)                         | LINE 登入、Messaging API、Rich Menu 發布使用各自的憑證與啟用條件。查核不得把部分設定當成完整啟用。                                                                                                           |
 | 領域指令與用例轉換                   | [business](../../backend/internal/business/) 下各領域的 `adapter/line` | Attendance 處理打卡、看板與紀錄；Membership 處理邀請；Organization 處理建立對話；Object 處理物件入口；Repository 處理工程入口與觀測；Team 處理團隊觀測；Summary 處理收集、指令與交付；Weather 處理地點預報。 |
 
@@ -40,7 +40,7 @@ Compact 與展開頁使用 Rich Menu Alias 切換，切換事件只帶 `tab`。�
 - **Team 與 Repository 的觀測者**各自讀寫其領域文件。Repository 另處理個人 follow；群組觀測建立獨立 LINE Binding，首次建立的 Repository 使用已驗證 Actor 當下有效的組織選擇，否則由 Actor 個人擁有。Bot 離群只停用 Binding，不停用 Repository。共用的是已驗簽事件與群名查詢；合併寫入會改變重送時各領域的狀態邊界。
 - **各消費者的小型 Membership port**表達各自的授權需求，Go 的隱式介面讓同一平台實作可直接注入。將 port 提升為全域授權服務會把「是 LINE 群組成員」誤作「能操作特定業務資源」。
 - **能力專屬期限**來自原有行為。群名最多 400 ms，Webhook 整批五秒，摘要推送的 HTTP 上限十秒，Rich Menu 每次 HTTP 呼叫上限二十秒。發布工作額外持有八分鐘的總期限。這些用途共用標準 context 取消機制。
-- **Rich Menu 舊 alias**可能已連結至個別使用者，保留遷移與擁有權檢查。群組、Session、摘要與 Rich Menu 的 Firestore 路徑、欄位及序列化維持原格式。
+- **Rich Menu 舊 alias**在發布時與淘汰的 managed 選單一併清除；發布器仍檢查擁有權，不刪除其他來源的選單。群組、Session、摘要與 Rich Menu 的 Firestore 路徑、欄位及序列化維持原格式。
 - **間接引用**包含 Enterprise、Membership、Organization、Project、Repository、Team 的 ID 驗證、查詢與 Firestore 程式。格式由 `lineid` 提供，判斷誰能操作資源由領域維護。共用 OpenAPI 產物及 HTTP 契約只描述欄位；文字生成提示中出現 LINE 字樣也不構成 LINE API 整合。
 
 ## 結構與量測

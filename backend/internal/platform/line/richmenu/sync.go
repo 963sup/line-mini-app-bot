@@ -11,10 +11,8 @@ import (
 	"image"
 	_ "image/jpeg"
 	_ "image/png"
-	"log/slog"
 	"net/http"
 	"regexp"
-	"time"
 
 	"github.com/line/line-bot-sdk-go/v8/linebot/messaging_api"
 )
@@ -30,10 +28,10 @@ var (
 	managedMenuName = regexp.MustCompile(`^managed-([a-z0-9-]+)-[0-9a-f]{64}$`)
 )
 
-// Sync stages every image before switching aliases. The caller must serialize
-// publications for the channel; aliases are separate, non-atomic LINE calls.
+// Sync replaces superseded managed menus before publishing the desired set.
+// The caller must serialize publications for the channel.
 // menus[0] becomes the default. Clients are copied before setting their context.
-// The legacy map retains aliases referenced by already-linked LINE users.
+// The legacy map identifies retired aliases owned by this publisher.
 func Sync(ctx context.Context, api *messaging_api.MessagingApiAPI, blob *messaging_api.MessagingApiBlobAPI, menus []Menu, legacy map[string]string) error {
 	if api == nil || blob == nil || len(menus) == 0 {
 		return errors.New("rich menu clients and menus are required")
@@ -98,6 +96,17 @@ func Sync(ctx context.Context, api *messaging_api.MessagingApiAPI, blob *messagi
 			!ownsDesiredManagedMenu(list, seen, existing.RichMenuId) {
 			return fmt.Errorf("legacy rich menu alias %q points to an unmanaged menu", old)
 		}
+	}
+	if err := removeOldMenus(api, list, aliases, desired, legacy); err != nil {
+		return err
+	}
+	list, err = api.GetRichMenuList()
+	if err != nil {
+		return err
+	}
+	aliases, err = api.GetRichMenuAliasList()
+	if err != nil {
+		return err
 	}
 	ids := map[string]string{}
 	for _, menu := range desired {
@@ -174,24 +183,7 @@ func Sync(ctx context.Context, api *messaging_api.MessagingApiAPI, blob *messagi
 	if err != nil || actual.RichMenuId != defaultID {
 		return errors.New("default readback mismatch")
 	}
-	for _, existing := range aliases.Aliases {
-		old := existing.RichMenuAliasId
-		target, retired := legacy[old]
-		if !retired || existing.RichMenuId == ids[target] {
-			continue
-		}
-		if _, err := api.UpdateRichMenuAlias(old, &messaging_api.UpdateRichMenuAliasRequest{RichMenuId: ids[target]}); err != nil {
-			return fmt.Errorf("update legacy rich menu alias %q: %w", old, err)
-		}
-		actual, err := api.GetRichMenuAlias(old)
-		if err != nil || actual == nil || actual.RichMenuId != ids[target] {
-			return fmt.Errorf("legacy rich menu alias %q readback mismatch", old)
-		}
-	}
-	for old, target := range legacy {
-		ids[old] = ids[target]
-	}
-	return cleanupMenus(ctx, api, ids)
+	return nil
 }
 
 func ownsManagedMenu(list *messaging_api.RichMenuListResponse, alias, id string) bool {
@@ -222,73 +214,41 @@ func ownsLegacyManagedMenu(list *messaging_api.RichMenuListResponse, legacy map[
 	return false
 }
 
-func cleanupMenus(ctx context.Context, api *messaging_api.MessagingApiAPI, current map[string]string) error {
-	list, err := api.GetRichMenuList()
-	if err != nil {
-		return err
+func removeOldMenus(api *messaging_api.MessagingApiAPI, list *messaging_api.RichMenuListResponse, aliases *messaging_api.RichMenuAliasListResponse, desired []Menu, legacy map[string]string) error {
+	wanted := make(map[string]bool, len(desired))
+	for _, menu := range desired {
+		wanted[menu.Request.Name] = true
 	}
-	aliases, err := api.GetRichMenuAliasList()
-	if err != nil {
-		return err
-	}
+	old := make(map[string]bool)
 	for _, menu := range list.Richmenus {
-		match := managedMenuName.FindStringSubmatch(menu.Name)
-		if match == nil {
+		if managedMenuName.MatchString(menu.Name) && !wanted[menu.Name] {
+			old[menu.RichMenuId] = true
+		}
+	}
+	for _, alias := range aliases.Aliases {
+		if !old[alias.RichMenuId] && legacy[alias.RichMenuAliasId] == "" {
 			continue
 		}
-		target, managed := current[match[1]]
-		if !managed || menu.RichMenuId == target {
-			continue
+		if _, err := api.DeleteRichMenuAlias(alias.RichMenuAliasId); err != nil {
+			return fmt.Errorf("delete old rich menu alias %q: %w", alias.RichMenuAliasId, err)
 		}
-		isCurrent := false
-		for _, id := range current {
-			if id == menu.RichMenuId {
-				isCurrent = true
-			}
-		}
-		if isCurrent {
-			continue
-		}
-		for _, alias := range aliases.Aliases {
-			if alias.RichMenuId == menu.RichMenuId {
-				return errors.New("cleanup blocked: another alias still references an old managed menu")
-			}
-		}
-		// Rich-menu switching can leave per-user links; migrate all of them first.
-		response, _, err := api.RichMenuBatchWithHttpInfo(&messaging_api.RichMenuBatchRequest{Operations: []messaging_api.RichMenuBatchOperationInterface{&messaging_api.RichMenuBatchLinkOperation{From: menu.RichMenuId, To: target}}})
-		if err != nil {
-			if response != nil && response.StatusCode == http.StatusTooManyRequests {
-				slog.Warn("rich menu cleanup deferred by LINE batch rate limit", "id", menu.RichMenuId)
-				return nil
-			}
+	}
+	if len(old) == 0 {
+		return nil
+	}
+	response, current, err := api.GetDefaultRichMenuIdWithHttpInfo()
+	if err != nil && (response == nil || response.StatusCode != http.StatusNotFound) {
+		return err
+	}
+	if current != nil && old[current.RichMenuId] {
+		if _, err := api.CancelDefaultRichMenu(); err != nil {
 			return err
 		}
-		requestID := response.Header.Get("x-line-request-id")
-		if requestID == "" {
-			return errors.New("migration returned no request ID; old menu retained")
+	}
+	for id := range old {
+		if _, err := api.DeleteRichMenu(id); err != nil {
+			return fmt.Errorf("delete old rich menu %s: %w", id, err)
 		}
-		deadline := time.Now().Add(45 * time.Second)
-		for {
-			progress, err := api.GetRichMenuBatchProgress(requestID)
-			if err != nil {
-				return err
-			}
-			if progress.Phase == "succeeded" {
-				break
-			}
-			if progress.Phase == "failed" || time.Now().After(deadline) {
-				return errors.New("user migration incomplete; old menu retained; rerun sync")
-			}
-			select {
-			case <-ctx.Done():
-				return ctx.Err()
-			case <-time.After(time.Second):
-			}
-		}
-		if _, err := api.DeleteRichMenu(menu.RichMenuId); err != nil {
-			return errors.New("publication verified; old menu deletion failed; rerun sync")
-		}
-		slog.Info("removed superseded managed menu", "id", menu.RichMenuId)
 	}
 	return nil
 }

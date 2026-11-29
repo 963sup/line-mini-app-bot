@@ -22,10 +22,8 @@ type publication struct {
 	defaultID             string
 	writes, creates       int
 	failUpload, failAlias bool
+	requireOldGone        bool
 	defaultStatus         int
-	migrationPhase        string
-	migrations            map[string]string
-	batchLimited          bool
 }
 
 func (p *publication) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -50,33 +48,14 @@ func (p *publication) RoundTrip(r *http.Request) (*http.Response, error) {
 		}
 		data, _ := json.Marshal(map[string]any{"aliases": aliases})
 		body = string(data)
-	case path == "richmenu/batch":
-		if p.batchLimited {
-			code = http.StatusTooManyRequests
-			break
-		}
-		var batch struct {
-			Operations []struct{ From, To string }
-		}
-		if err := json.NewDecoder(r.Body).Decode(&batch); err != nil || len(batch.Operations) != 1 {
-			return nil, fmt.Errorf("invalid migration request")
-		}
-		op := batch.Operations[0]
-		if p.migrations == nil {
-			p.migrations = make(map[string]string)
-		}
-		p.migrations[op.From] = op.To
-		header.Set("X-Line-Request-Id", "migration-test")
-	case path == "richmenu/progress/batch":
-		body = `{"phase":"` + p.migrationPhase + `"}`
-	case r.Method == "DELETE" && strings.HasPrefix(path, "richmenu/"):
+	case r.Method == "DELETE" && strings.HasPrefix(path, "richmenu/") && !strings.HasPrefix(path, "richmenu/alias/"):
 		id := strings.TrimPrefix(path, "richmenu/")
-		if p.migrationPhase != "succeeded" || p.migrations[id] == "" {
-			return nil, fmt.Errorf("deleted %s before migration succeeded", id)
-		}
 		delete(p.menus, id)
 		delete(p.images, id)
 	case path == "richmenu" && r.Method == "POST":
+		if p.requireOldGone && p.menus["old"] != "" {
+			return nil, fmt.Errorf("new menu created before old menu was deleted")
+		}
 		var menu struct {
 			Name string `json:"name"`
 		}
@@ -98,6 +77,10 @@ func (p *publication) RoundTrip(r *http.Request) (*http.Response, error) {
 		}
 	case path == "richmenu/alias" || strings.HasPrefix(path, "richmenu/alias/"):
 		alias := strings.TrimPrefix(path, "richmenu/alias/")
+		if r.Method == "DELETE" {
+			delete(p.aliases, alias)
+			break
+		}
 		if r.Method == "GET" {
 			body = `{"richMenuAliasId":"` + alias + `","richMenuId":"` + p.aliases[alias] + `"}`
 			break
@@ -116,6 +99,10 @@ func (p *publication) RoundTrip(r *http.Request) (*http.Response, error) {
 		}
 		p.aliases[alias] = value.ID
 	case path == "user/all/richmenu":
+		if r.Method == "DELETE" {
+			p.defaultID = ""
+			break
+		}
 		if p.defaultStatus != 0 {
 			code = p.defaultStatus
 		} else if p.defaultID == "" {
@@ -216,55 +203,23 @@ func TestSyncRejectsRequestSizeMismatchBeforePublishing(t *testing.T) {
 	}
 }
 
-func TestSyncMigratesRetiredAliasesAndRetriesSafely(t *testing.T) {
+func TestSyncRemovesOldManagedMenusBeforePublishing(t *testing.T) {
 	p, api, blob, menus := publicationFixture(t)
-	p.menus["legacy"] = "managed-attendance-in-" + strings.Repeat("a", 64)
-	p.aliases["attendance-in"] = "legacy"
-	p.migrationPhase = "failed"
-	legacy := map[string]string{"attendance-in": "tab-one", "attendance-out": "tab-two"}
-	if err := Sync(context.Background(), api, blob, menus, legacy); err == nil {
-		t.Fatal("failed migration was accepted")
+	p.menus["old"] = "managed-attendance-in-" + strings.Repeat("a", 64)
+	p.requireOldGone = true
+	p.menus["foreign"] = "other-tool"
+	p.images["old"] = true
+	p.aliases["attendance-in"] = "old"
+	p.defaultID = "old"
+	if err := Sync(context.Background(), api, blob, menus, map[string]string{"attendance-in": "tab-one"}); err != nil {
+		t.Fatal(err)
 	}
-	target := p.aliases["tab-one"]
-	if target == "" || p.aliases["attendance-in"] != target || p.menus["legacy"] == "" || p.migrations["legacy"] != target {
-		t.Fatalf("expected the old menu to survive with its alias redirected: %+v", p)
-	}
-	if _, exists := p.aliases["attendance-out"]; exists {
-		t.Fatal("created an unused retired alias")
-	}
-	p.migrationPhase = "succeeded"
-	if err := Sync(context.Background(), api, blob, menus, legacy); err != nil || p.menus["legacy"] != "" {
-		t.Fatalf("retry did not finish the migration: %v", err)
-	}
-	menus[0].Request.Name = "new revision"
-	if err := Sync(context.Background(), api, blob, menus, legacy); err != nil {
-		t.Fatalf("later publication failed to keep the retired alias current: %v", err)
-	}
-	if p.aliases["attendance-in"] != p.aliases["tab-one"] || p.migrations[target] != p.aliases["tab-one"] {
-		t.Fatal("compatibility alias or existing users remained on the previous release")
+	if p.menus["old"] != "" || p.menus["foreign"] == "" || p.aliases["attendance-in"] != "" || p.defaultID != p.aliases["tab-one"] {
+		t.Fatalf("old menu reset or new publication incomplete: %+v", p)
 	}
 	writes := p.writes
-	if err := Sync(context.Background(), api, blob, menus, legacy); err != nil || p.writes != writes {
-		t.Fatalf("converged publication wrote again: %v", err)
-	}
-}
-
-func TestSyncDefersCleanupWhenLINEBatchIsRateLimited(t *testing.T) {
-	p, api, blob, menus := publicationFixture(t)
-	p.menus["legacy"] = "managed-attendance-in-" + strings.Repeat("a", 64)
-	p.aliases["attendance-in"] = "legacy"
-	p.batchLimited = true
-	legacy := map[string]string{"attendance-in": "tab-one"}
-	if err := Sync(context.Background(), api, blob, menus, legacy); err != nil {
-		t.Fatalf("published navigation should survive deferred cleanup: %v", err)
-	}
-	if p.aliases["attendance-in"] != p.aliases["tab-one"] || p.defaultID != p.aliases["tab-one"] || p.menus["legacy"] == "" {
-		t.Fatal("rate limit did not retain the old menu after publishing new aliases")
-	}
-	p.batchLimited = false
-	p.migrationPhase = "succeeded"
-	if err := Sync(context.Background(), api, blob, menus, legacy); err != nil || p.menus["legacy"] != "" {
-		t.Fatalf("later sync did not finish deferred cleanup: %v", err)
+	if err := Sync(context.Background(), api, blob, menus, map[string]string{"attendance-in": "tab-one"}); err != nil || p.writes != writes {
+		t.Fatalf("unchanged publication wrote again: %v", err)
 	}
 }
 
@@ -289,17 +244,17 @@ func TestSyncDoesNotRedirectUnmanagedDesiredAlias(t *testing.T) {
 	}
 }
 
-func TestSyncRetiresPrivateGridAndMigratesLinkedUsers(t *testing.T) {
+func TestSyncRemovesPrivateGridAndItsAliases(t *testing.T) {
 	p, api, blob, menus := publicationFixture(t)
 	p.menus["private"] = "managed-rich-menu-private-" + strings.Repeat("a", 64)
 	p.images["private"] = true
 	p.aliases["rich-menu-private"] = "private"
 	p.aliases["rich-menu-functions"] = "private"
 	p.aliases["attendance-in"] = "private"
-	p.migrationPhase = "succeeded"
-
-	err := Sync(context.Background(), api, blob, menus, map[string]string{"attendance-in": "tab-one", "rich-menu-private": "tab-one", "rich-menu-functions": "tab-one"})
-	if err != nil || p.aliases["attendance-in"] != p.aliases["tab-one"] || p.aliases["rich-menu-private"] != p.aliases["tab-one"] || p.aliases["rich-menu-functions"] != p.aliases["tab-one"] || p.menus["private"] != "" {
-		t.Fatalf("retired private grid did not migrate: %v, %+v", err, p.aliases)
+	if err := Sync(context.Background(), api, blob, menus, map[string]string{"attendance-in": "tab-one", "rich-menu-private": "tab-one", "rich-menu-functions": "tab-one"}); err != nil {
+		t.Fatal(err)
+	}
+	if p.menus["private"] != "" || p.aliases["attendance-in"] != "" || p.aliases["rich-menu-private"] != "" || p.aliases["rich-menu-functions"] != "" {
+		t.Fatalf("old private grid or alias retained: %+v", p)
 	}
 }
