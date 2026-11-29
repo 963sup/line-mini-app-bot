@@ -2,11 +2,17 @@
 set -euo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
-package=$(<"$root/scripts/tooling/graphify-package.txt")
-mkdir -p "$root/.cache/uv" "$root/.cache/uv-tools"
-printf -v launch 'cd %q && exec uv tool run --from %q graphify-mcp --graph %q' \
-  "$root" "$package" "$root/graphify-out/graph.json"
-codex mcp add graphify \
-  --env "UV_CACHE_DIR=$root/.cache/uv" \
-  --env "UV_TOOL_DIR=$root/.cache/uv-tools" \
-  -- bash -lc "$launch"
+graphify_mcp="$root/.cache/codex-mcp/graphify/bin/graphify-mcp"
+if [[ ! -x $graphify_mcp ]]; then
+  echo 'graphify-mcp is required. Run scripts/setup/install_graphify.sh first.' >&2
+  exit 1
+fi
+graphify_python=$(sed -n '1s/^#!//p' "$graphify_mcp")
+if [[ ! -x $graphify_python ]]; then
+  echo 'Graphify Python environment is invalid. Re-run scripts/setup/install_graphify.sh.' >&2
+  exit 1
+fi
+printf -v launch 'cd %q && exec %q %q --graph %q' \
+  "$root" "$graphify_python" "$root/scripts/tooling/graphify_mcp.py" \
+  "$root/graphify-out/graph.json"
+codex mcp add graphify -- bash -lc "$launch"
