@@ -61,7 +61,9 @@ Open issues｜阻礙、待決事項、下一個動作
 | 框架行為、路由、建置、靜態匯出、開發伺服器或執行期診斷                          | [Next.js MCP](nextjs_mcp.md)                           |
 | 外部套件、框架、API 版本文件                                                    | Context7 MCP                                           |
 | OpenAI API、SDK 或官方文件                                                      | OpenAI Docs MCP                                        |
-| Google Cloud 資源、設定、部署或運行狀態                                         | [gcloud CLI](gcloud.md)                                |
+| Google Cloud CLI 安裝、登入與共通操作                                           | [gcloud CLI](gcloud.md)                                |
+| Cloud Build trigger、build、來源 SHA 與映像證據                                 | [Cloud Build](cloud_build.md)                          |
+| Cloud Run revision、設定、流量與回退                                            | [Cloud Run](cloud_run.md)                              |
 
 符合 MCP 條件時優先調用本工作階段提供的原生工具。原生操作缺失或失效時，可用同一授權下能提供等效證據的 CLI 或直接查閱來源。只有缺失能力影響驗收時才排查設定或恢復工具；記錄尚未驗證的部分。遇到權限拒絕須遵循原限制。在原 Issue 一次記錄受阻操作、所需最小能力、可用的官方替代入口與恢復條件；重用仍有效的結果。憑證與私人帳號資訊留在受控環境。
 

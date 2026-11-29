@@ -43,7 +43,7 @@ go -C backend test -count=1 architecture_test.go architecture_regression_test.go
 
 - Firestore 案例必須確認 emulator 已啟動、目標 test 實際執行且沒有 skip。
 - LINE 驗證需區分 mock、測試 channel 與真實裝置。
-- Cloud Run 驗證讀取服務 JSON，逐筆核對 status.traffic 的 revisionName、percent 與 tag，再由承接流量的 revision 核對映像 digest、來源 SHA 與觀察時間。保留每筆資料的對應關係；具名標籤本身不能證明承接預設流量。
+- Cloud Run 驗證依[執行環境流程](cloud_run.md#驗收與回退)讀取並核對 service、revision、映像與流量，保留同一觀察時間的對應關係。
 - 安全驗證需包含拒絕案例，不能只測 happy path。
 
 ## 報告

@@ -19,7 +19,7 @@ flowchart LR
 
 ## 部署路徑
 
-正式發布沿用 [cloudbuild.yaml](../../cloudbuild.yaml) 與 Dockerfile。GitHub 的 main push 啟動 Repository checks，Cloud Build 的 GitHub trigger 等待同一個完整 SHA 通過 CI，並確認仍是 main 最新提交，才建置映像及部署零流量候選。日常開發的發布目標為 Published。候選及正式網址都須回傳設定的 Published LIFF ID。
+正式發布沿用 [cloudbuild.yaml](../../cloudbuild.yaml) 與 Dockerfile。GitHub 的 main push 啟動 Repository checks，Cloud Build 的 GitHub trigger 等待同一個完整 SHA 通過 CI，並確認仍是 main 最新提交，才建置映像及部署零流量候選。操作分別依 [Cloud Build](../workflows/cloud_build.md) 與 [Cloud Run](../workflows/cloud_run.md) 流程，端到端決策依[發布流程](../workflows/release.md)。日常開發的發布目標為 Published。候選及正式網址都須回傳設定的 Published LIFF ID。
 
 發布鎖涵蓋候選、LINE 選單及切流。發布前保存舊版 Job 設定與 revision。入口切換失敗時回切流量並還原舊版選單。正式流量與服務驗證完成後才清除舊選單；清理失敗時保留已上線版本，從 Cloud Build 的 Job 結果追查。Firestore 索引、TTL 與 IAM 依專項授權管理。
 

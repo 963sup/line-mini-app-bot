@@ -30,7 +30,7 @@ Token、channel secret 與 API key 只透過 Secret Manager 或受控本機環�
 
 ## 驗證與優先序
 
-設定在 bootstrap 邊界解析；缺少成組值、型別錯誤或不支援的 environment 必須啟動失敗並指出設定名稱。映像內預設只可用於非機密且安全的值。Cloud Run service configuration 可能與儲存庫部署檔不同，正式操作前必須讀取目標 revision 的實際 metadata。
+設定在 bootstrap 邊界解析；缺少成組值、型別錯誤或不支援的 environment 必須啟動失敗並指出設定名稱。映像內預設只可用於非機密且安全的值。Cloud Run service configuration 可能與儲存庫部署檔不同，正式操作前依 [Cloud Run 流程](../workflows/cloud_run.md)讀取目標 revision 的實際 metadata。
 
 ## 安全
 

@@ -54,7 +54,9 @@
 ## 工作流程
 
 - [開發流程](workflows/development.md)
-- [Google Cloud CLI 安裝與登入](workflows/gcloud.md)
+- [gcloud CLI 共通流程](workflows/gcloud.md)
+- [Cloud Build 操作流程](workflows/cloud_build.md)
+- [Cloud Run 執行環境流程](workflows/cloud_run.md)
 - [重構流程](workflows/refactoring.md)
 - [shadcn MCP 元件實作](workflows/shadcn_mcp.md)
 - [Next.js MCP 診斷](workflows/nextjs_mcp.md)
