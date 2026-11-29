@@ -15,6 +15,12 @@
 | 環境設定、HTTP client、依賴注入      | [bootstrap](../../backend/internal/bootstrap/)                         | LINE 登入、Messaging API、Rich Menu 發布使用各自的憑證與啟用條件。查核不得把部分設定當成完整啟用。                                                                                                           |
 | 領域指令與用例轉換                   | [business](../../backend/internal/business/) 下各領域的 `adapter/line` | Attendance 處理打卡、看板與紀錄；Membership 處理邀請；Organization 處理建立對話；Object 處理物件入口；Repository 處理工程入口與觀測；Team 處理團隊觀測；Summary 處理收集、指令與交付；Weather 處理地點預報。 |
 
+## 團隊首次連結聊天室
+
+建立獨立 Team 可以省略 `groupId`。首次建立並連結時，產品管理者透過獨立管道核實聊天室與設定人的身分，使用受 IAM 控制的管理管道，在 `channels/{channelId}/lineGroupSetupOperators/{groupId}` 指定 `userId`。可在使用前刪除指定或更換設定人。Webhook 及 MINI App 皆無權簽發指定。
+
+操作者須同時具備父資源管理資格及當前 LINE 群組成員資格。交易重新讀取指定、聊天室連線及佔用狀態，並一起提交 Team、正式 Membership、聊天室連結與指定的消耗。失敗保留原先指定；成功後以同一 Team ID 重送可核對原結果。
+
 ## 聊天室底部選單
 
 Compact 與展開頁使用 Rich Menu Alias 切換，切換事件只帶 `tab`。個別綁定優先於預設選單。`selected=true` 只指定初始展開；使用者仍可透過 LINE 原生聊天列隱藏整張圖，此時兩個圖片入口都不可見。 [官方不同高度切換範例](https://developers.line.biz/en/docs/messaging-api/try-rich-menu/)

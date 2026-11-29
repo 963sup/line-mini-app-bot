@@ -66,6 +66,22 @@ func TestObservedTeamCanOpenWithLINEAndParentAuthority(t *testing.T) {
 	if _, err := teamRef.Get(ctx); status.Code(err) != codes.NotFound {
 		t.Fatalf("LINE event created a business team: %v", err)
 	}
+	standalone := cmd
+	standalone.GroupID = ""
+	standalone.TeamID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+	if err := teamapp.Activate(ctx, store, nil, standalone); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := store.IsTeamMember(ctx, standalone.TeamID, actor); err != nil || !ok {
+		t.Fatalf("standalone membership: %v %v", ok, err)
+	}
+	lineMember = true
+	if err := teamapp.Activate(ctx, store, check, cmd); !errors.Is(err, teamdomain.ErrActivationDenied) {
+		t.Fatalf("ordinary member linked group: %v", err)
+	}
+	if _, err := root.Collection("lineGroupSetupOperators").Doc(groupID).Set(ctx, map[string]any{"userId": actor}); err != nil {
+		t.Fatal(err)
+	}
 	leaveDuringLookup := func(ctx context.Context, _, _ string) (bool, error) {
 		return true, observer.Observe(ctx, groupevent.Observation{GroupID: groupID, EventID: "leave-during-opening", Status: "INACTIVE", At: joined.Add(time.Millisecond)})
 	}

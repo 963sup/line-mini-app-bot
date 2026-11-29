@@ -31,7 +31,7 @@ func (s ActivationState) Check(cmd Activation, verifiedGroupMember bool) (replay
 	if unbound && s.Disconnected {
 		return false, ErrActivationDenied
 	}
-	if unbound && !verifiedGroupMember {
+	if unbound && cmd.GroupID != "" && !verifiedGroupMember {
 		return false, ErrGroupMembershipRequired
 	}
 	return replay, nil

@@ -22,7 +22,7 @@ with sync_playwright() as playwright:
     page.locator("input[name=groupId]").fill(group)
     page.locator("input[name=maintainer]").fill(actor)
     with page.expect_response(lambda response: response.url.endswith("/management")) as write:
-        page.get_by_role("button", name="綁定團隊").click()
+        page.get_by_role("button", name="設定團隊").click()
     assert write.value.status == 204, write.value.text()
     team_id = write.value.url.split("/")[-2]
     assert str(UUID(team_id)) == team_id and write.value.request.post_data_json["groupId"] == group

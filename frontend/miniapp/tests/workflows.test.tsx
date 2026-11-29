@@ -1352,13 +1352,13 @@ test("team binding denial stays visible and enterprise permissions refresh", asy
       await flush();
     });
     assert.ok(denied);
-    assert.doesNotMatch(document.body.textContent!, /綁定團隊|送出指派設定/);
+    assert.doesNotMatch(document.body.textContent!, /設定團隊|送出指派設定/);
     await act(async () => {
       finishRefresh();
       await flush();
     });
     assert.match(document.body.textContent!, /團隊管理權限已變更/);
-    assert.doesNotMatch(document.body.textContent!, /綁定團隊|送出指派設定|企業管理/);
+    assert.doesNotMatch(document.body.textContent!, /設定團隊|送出指派設定|企業管理/);
   } finally {
     await f.dispose();
   }

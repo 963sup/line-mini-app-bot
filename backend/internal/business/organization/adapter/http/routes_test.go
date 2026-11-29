@@ -225,6 +225,8 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	payload := `{"groupId":"` + gid + `","managementScope":"enterprise","managementId":"` + enterprise + `","initialMaintainerUserId":"` + string(owner) + `"}`
 	call("PUT", mgmt, payload, 404)
 	verified = true
+	call("PUT", mgmt, payload, 404)
+	save(root.Collection("lineGroupSetupOperators").Doc(gid), map[string]any{"userId": string(owner)})
 	call("PUT", mgmt, payload, 204)
 	if err = store.Observe(ctx, event); err != nil {
 		t.Fatal(err)

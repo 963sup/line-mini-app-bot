@@ -2429,7 +2429,7 @@ export interface components {
             managementId: string;
             /** @description Grant this eligible parent member the initial maintainer role during activation. */
             initialMaintainerUserId: string;
-            /** @description Required to open a new Team. If supplied on replay, it must match the bound LINE chat. */
+            /** @description Optional. To link during creation, the actor must be the nominated setup operator and a current group member. If supplied on replay, it must match the bound chat. */
             groupId?: string;
         };
         OrganizationTeamOption: {

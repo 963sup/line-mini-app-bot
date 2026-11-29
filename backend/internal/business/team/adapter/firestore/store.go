@@ -106,10 +106,9 @@ func (s Store) CommitActivation(ctx context.Context, cmd teamdomain.Activation, 
 		state := teamdomain.ActivationState{Active: !team.Disabled && team.Status == "ACTIVE", Scope: team.Scope, ManagementID: team.Manager, InitialMaintainer: team.InitialMaintainer}
 		var roomRef *firestore.DocumentRef
 		var room orgstore.Document
-		if unopened {
-			if cmd.GroupID == "" {
-				return nil, organizationDomainEntity.ErrInvalid
-			}
+		state.Active = state.Active || unopened
+		var nomination *firestore.DocumentRef
+		if unopened && cmd.GroupID != "" {
 			roomRef = root.Collection("teamLineGroups").Doc(cmd.GroupID)
 			room, err = orgstore.Read(tx, roomRef)
 			if err != nil {
@@ -118,9 +117,19 @@ func (s Store) CommitActivation(ctx context.Context, cmd teamdomain.Activation, 
 			if room.TeamID != "" {
 				return nil, teamdomain.ErrActivationConflict
 			}
-			state.Active = true
+			nomination = root.Collection("lineGroupSetupOperators").Doc(cmd.GroupID)
+			grant, err := tx.Get(nomination)
+			if status.Code(err) == codes.NotFound {
+				return nil, teamdomain.ErrActivationDenied
+			}
+			if err != nil {
+				return nil, err
+			}
+			if grant.Data()["userId"] != cmd.Actor {
+				return nil, teamdomain.ErrActivationDenied
+			}
 			state.Disconnected = room.LineDisconnected || room.LineEventID == ""
-		} else if !lineid.ValidGroup(team.GroupID) || team.Scope == "" || cmd.GroupID != "" && team.GroupID != cmd.GroupID {
+		} else if !unopened && (team.Scope == "" || cmd.GroupID != "" && team.GroupID != cmd.GroupID) {
 			return nil, teamdomain.ErrActivationConflict
 		}
 		replay, err := state.Check(cmd, verifiedGroupMember)
@@ -136,8 +145,13 @@ func (s Store) CommitActivation(ctx context.Context, cmd teamdomain.Activation, 
 		if replay {
 			return nil, nil
 		}
-		if err := tx.Update(roomRef, []firestore.Update{{Path: "teamId", Value: cmd.TeamID}}); err != nil {
-			return nil, err
+		if roomRef != nil {
+			if err := tx.Delete(nomination); err != nil {
+				return nil, err
+			}
+			if err := tx.Update(roomRef, []firestore.Update{{Path: "teamId", Value: cmd.TeamID}}); err != nil {
+				return nil, err
+			}
 		}
 		return nil, tx.Create(ref, map[string]any{"managementScope": cmd.Scope, "managementId": cmd.ManagementID, "initialMaintainerUserId": cmd.Maintainer, "status": "ACTIVE", "groupId": cmd.GroupID, "name": room.Name})
 	})

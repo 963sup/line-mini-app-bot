@@ -30,6 +30,9 @@ func runTeamBrowser(t *testing.T, out string, mux *http.ServeMux, teams teamdb.S
 	if err := observer.Observe(t.Context(), groupevent.Observation{GroupID: group, EventID: "browser-join", Status: "ACTIVE", Name: "Browser room", At: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := teams.DB.Collection("channels").Doc(teams.Channel).Collection("lineGroupSetupOperators").Doc(group).Set(t.Context(), map[string]any{"userId": string(*user)}); err != nil {
+		t.Fatal(err)
+	}
 	grouphttp.Register(mux, teamdb.GroupCatalog{Store: teams, Candidates: membershipdb.TeamCandidates}, user)
 	attendancehttp.RegisterAttendanceAPI(mux, attendancehttp.NewAttendance(&attendancedb.Attendance{Client: teams.DB, ChannelID: teams.Channel}, time.FixedZone("Taipei", 8*3600), chatMember(group), nil), user)
 	for _, path := range []string{"/miniapp", "/miniapp/missing-punch"} {

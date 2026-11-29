@@ -89,11 +89,10 @@ export function TeamManagement({
   onDenied?: (error: unknown) => void;
 }) {
   const { request } = useSession();
-  const [existingTeam, setExistingTeam] = useState("");
   return (
     <TeamAction
       key={`${scope}:${managementId}`}
-      label="綁定團隊"
+      label="設定團隊"
       onChanged={onChanged}
       onDenied={onDenied}
       execute={(data, signal) => {
@@ -118,12 +117,12 @@ export function TeamManagement({
       }}
     >
       <FormField>
-        LINE 群組 ID（新建時必填）
-        <Input name="groupId" required={!existingTeam.trim()} pattern="C[0-9a-f]{32}" />
+        LINE 群組 ID（選填，連結時須由指定設定人操作）
+        <Input name="groupId" pattern="C[0-9a-f]{32}" />
       </FormField>
       <FormField>
         既有團隊 ID（新建時留空）
-        <Input name="teamId" onChange={(event) => setExistingTeam(event.target.value)} />
+        <Input name="teamId" />
       </FormField>
       <FormField>
         初始維護者 LINE 使用者 ID
