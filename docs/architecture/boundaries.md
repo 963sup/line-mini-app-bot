@@ -36,7 +36,7 @@ OpenAPI 定義跨 HTTP 邊界的資料與錯誤。Adapter 可轉換契約型別�
 
 [邊界測試](../../backend/architecture_test.go)掃描 `backend/internal/` 的 Go 生產程式碼，依賴白名單以該目錄為基準。[回歸測試](../../backend/architecture_regression_test.go)在暫存 Go module 執行同一支掃描器，驗證允許與拒絕案例。執行方式見[驗證流程](../workflows/verification.md#後端架構測試)。
 
-新增 import、共用型別或跨模組呼叫時，先回答：
+審查影響架構邊界的變更時，以下問題可用來定位風險：
 
 1. 規則由哪個 bounded context 擁有？
 2. 消費端真正需要的最小能力是什麼？

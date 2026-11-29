@@ -1,157 +1,40 @@
-# 工程執行規範
+# 工程決策與執行規範
 
-本規範適用於所有貢獻者、Agent、模組與工程工作。執行發布或部署時，另依[發布流程](../workflows/release.md)。
-
-## 任務執行
-
-- MUST identify the task objective, scope, constraints, dependencies, and acceptance criteria before implementation.
-- MUST read all applicable AGENTS.md files and authoritative specifications before modifying files.
-- MUST inspect the current implementation before making engineering decisions.
-- MUST protect unrelated user changes and behavior outside the authorized scope.
-- MUST complete all authorized and feasible requirements before declaring completion.
-- MUST explicitly report unresolved blockers and incomplete requirements.
-
-- MUST NOT fabricate implementation results, verification evidence, tool usage, or subagent activity.
-- MUST NOT conceal errors, regressions, incomplete work, or verification failures.
-- MUST NOT silently omit required tasks or acceptance criteria.
-- MUST NOT declare completion while authorized and feasible requirements remain unfinished.
-- MUST NOT substitute recommendations for requested and feasible implementation.
-- MUST NOT simulate unavailable tools or independent reviewers.
-- MUST NOT repeatedly execute failed operations without investigating their cause.
-
-- SHOULD prefer reversible and independently verifiable changes.
-- SHOULD validate uncertain assumptions through small experiments.
-- SHOULD address related issues sharing the same root cause together.
-
-- SHOULD NOT perform repository-wide exploration for narrowly scoped tasks.
-- SHOULD NOT repeatedly generate unchanged repository snapshots.
-- SHOULD NOT reread unchanged evidence without a concrete verification need.
-- SHOULD NOT delegate simple tasks when direct execution is clearer and faster.
-- SHOULD NOT assign overlapping work that creates avoidable conflicts or duplicate effort.
-- SHOULD NOT continue exploration after sufficient evidence supports the decision.
-- SHOULD NOT redefine task scope or acceptance criteria to justify incomplete work.
-- SHOULD NOT present partial completion or a temporary implementation as the final result.
-- SHOULD NOT use TODOs, placeholders, or hardcoded responses to claim that functional requirements are satisfied.
-- SHOULD NOT treat subagent conclusions as verified facts without cross-validation.
-- SHOULD NOT treat generated summaries, code graphs, or cached analysis as substitutes for current source evidence.
-
-- MAY evaluate multiple implementation alternatives.
-- MAY create a proof of concept to validate uncertain assumptions.
-- MAY use incremental implementation to reduce integration risk.
-- MAY defer nonessential improvements that do not affect acceptance criteria.
-- MAY propose alternative solutions when existing assumptions are unsupported.
+本文件是全庫共通工程決策的唯一權威來源。領域特有約束由[各專題規範](../README.md#規範)定義，操作依[開發、驗證及發布流程](../README.md)執行。
 
 ## 第一性原理與根因修復
 
-- MUST 從根本問題、可核對的事實、業務語意、因果關係及必要約束推導方案，並用證據區分已確認的根因與待驗證的假設。
-- MUST 修正產生問題的根因，並驗證原始失敗情境和受影響的行為。
-- MUST 在設計存在根本錯誤時，直接修正或重構有因果關係的領域模型、架構邊界、資料模型、API 契約、依賴與實作。架構歸屬及變更程序依[架構規範](architecture.md)。
-- MUST 依正確性、可靠性、整體複雜度、維護成本與長期價值選擇方案。用影響範圍規劃驗證、遷移與回退；修改範圍及程式碼變更量不得作為方案優先順序。
-- MUST 保留安全、授權、資料完整性、受支援契約的相容性與回歸驗證。跨版本修正須規劃必要的相容與遷移。變更須在授權範圍內，業務需求變更須另有授權。
-- MUST NOT 為維持既有實作或縮小修改範圍而保留錯誤設計。
-- MUST NOT 以補丁、額外判斷、轉送層、特殊處理、重複實作或不必要的抽象掩蓋根因。
-- MUST NOT 把既有架構、實作、歷史決策或測試視為不可修正的前提。
-- SHOULD 優先修正、合併、替換或移除既有實作，避免持續疊加程式碼。
-- SHOULD 遵循第一性原理、KISS、YAGNI、DRY、Single Source of Truth、DDD、Hexagonal Architecture 與 Go Idioms。
+- MUST 以真正目標、業務語意、驗收條件及必要約束界定問題，區分可核對事實、假設、推論與未知事項。
+- MUST 依因果證據定位並修正根因。根因涉及領域模型、架構邊界、資料、API 契約、依賴、狀態或責任時，在授權範圍內直接修正；必要時跨模組。範圍依因果、業務需求、相容性與驗證結果決定。
+- MUST 保護授權、安全、資料完整性、交易一致性、受支援契約及不相關的工作區修改。業務需求變更、外部寫入、高風險或不可逆操作須有對應授權及必要的恢復措施。
+- MUST NOT 為保留既有設計、縮小 diff 或減少短期工作量而留下錯誤。既有架構、實作、測試與 ADR 都是可重新驗證的證據。
+- MUST NOT 用補丁、額外判斷、轉送層、重複規則或冗餘介面掩蓋根因。暫時緩解須說明未解問題與移除條件。
 
-## 實作原則
+## 依風險選擇思考方法
 
-- MUST follow the established language, naming, directory, and dependency conventions.
-- MUST reuse authoritative types, contracts, components, and configurations where applicable.
-- MUST keep implementation, contracts, tests, and documentation synchronized.
-- MUST preserve supported runtime and deployment compatibility.
-- MUST NOT add a platform capability, interaction type, endpoint, abstraction, or extension point solely for completeness or symmetry.
+簡單、低風險且證據明確的任務直接執行與驗證。下表是可按問題取用的思考工具，適用深度取決於決策的複雜度、影響與可逆性。重大決策在現有設計文件或 ADR 記錄事實、主要取捨與證據。
 
-- SHOULD apply KISS, YAGNI, DRY, and separation of concerns.
-- SHOULD prefer composition over inheritance or unnecessary indirection.
-- SHOULD prefer explicit dependencies and behavior over implicit mechanisms.
-- SHOULD favor standard solutions over custom implementations.
-- SHOULD optimize for correctness, reliability, readability, and maintainability.
-- SHOULD preserve reasonable extensibility without speculative implementation.
+| 要回答的問題                       | 可用的思考方法                                                                                                                              |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| 哪些條件必須成立？實際上如何運作？ | 用第一性原理從目標、業務不變條件與必要約束推導。用底層邏輯及逆向工程從可觀察結果回查入口、契約、依賴、狀態、資料與副作用。                  |
+| 哪個機制解釋了結果？什麼會推翻它？ | 用逆向思維列出反例與失敗模式。用貝氏思維依新證據調整假設可信度與下一步，不為未量測的判斷填入任意機率。                                      |
+| 變更會影響誰？之後還會發生什麼？   | 用系統思維檢查所有權、上下游與回饋；用二階思維評估重送、併發、跨版本、維運與長期後果。                                                      |
+| 哪個選項值得先做？                 | 用 80/20 法則優先調查最可能改變決策的瓶頸；比較成熟方案、官方標準與已驗證實作。用機會成本比較投入、遞延與維護代價。                         |
+| 怎樣最快取得足以做決策的證據？     | 用奧卡姆剃刀在同樣能解釋事實並滿足約束的方案中選擇較簡單者。用 MVP 驗證思維設計低成本、可逆、可重現的實驗，依實際結果修正判斷、方案與驗收。 |
 
-- SHOULD NOT introduce speculative functionality.
-- SHOULD NOT design for hypothetical requirements without supporting evidence.
-- SHOULD NOT introduce abstractions before concrete shared requirements exist.
-- SHOULD NOT introduce additional layers solely to satisfy a reference directory structure.
-- SHOULD NOT replace straightforward implementations with generic frameworks without demonstrated benefit.
-- SHOULD NOT introduce configuration options for behavior that does not require variability.
-- SHOULD NOT optimize for theoretical scalability at the expense of current correctness and maintainability.
+## 最低必要複雜度
 
-- SHOULD NOT duplicate equivalent functions, components, or utilities without justified differences.
-- SHOULD NOT introduce interfaces with only speculative consumers.
-- SHOULD NOT introduce wrapper functions that add no semantic or technical value.
-- SHOULD NOT create unnecessary mapping layers between equivalent representations.
-- SHOULD NOT use reflection, dynamic dispatch, or metaprogramming where explicit code is sufficient.
-- SHOULD NOT retain obsolete compatibility code after its supported consumers have been retired.
-- SHOULD NOT introduce dependencies for capabilities adequately provided by existing dependencies or standard libraries.
+- MUST 比較業務正確性、可靠性、整體複雜度、認知負擔、風險、維護成本與長期價值。以證據選擇足以解決根因且整體複雜度最低的方案；行數、檔案、層數與測試數量不得單獨代表品質。
+- SHOULD 優先修正、合併、替換或移除既有實作；採用 KISS、YAGNI、DRY、Single Source of Truth、DDD、Hexagonal Architecture 與 Go Idioms，並依[架構規範](architecture.md)判定責任與邊界。
+- SHOULD 優先採用適用的標準及成熟工具；保留業務或安全所需的複雜度，為新抽象、依賴、設定選項或延伸點提出已觀察到的需求。
+- MUST NOT 為符合目錄、設計模式、架構形式或假設性需求而增加複雜度。
 
-- MAY introduce helper functions for meaningful reuse or readability.
-- MAY introduce interfaces for established capability boundaries.
-- MAY introduce adapters for additional external providers.
-- MAY introduce configuration options for legitimate environment or operational differences.
-- MAY introduce dependencies when existing capabilities cannot adequately satisfy requirements.
+## 證據、工具與交付
 
-- MAY remove obsolete abstractions, dependencies, and compatibility mechanisms within authorized scope.
-- MAY improve nonfunctional behavior when existing acceptance criteria remain satisfied.
-- MAY propose future improvements without implementing them outside the authorized task scope.
+- MUST 同步受影響的實作、契約、測試與文件，依[測試規範](testing.md)驗證原始問題與受影響行為。報告實際結果、失敗、跳過與未驗證範圍。
+- MUST NOT 捏造、隱瞞或誇大工具、驗證或獨立審查結果。不得以既有測試、成功編譯、AI 分析或工具輸出單獨證明業務正確性。
+- SHOULD 依問題選擇可用工具：直接搜尋與符號分析定位程式，Graphify 或 Repomix 確認跨檔案關係，Context7 或官方文件查證適用版本，GitHub MCP 優先用於儲存庫與 PR 操作。將派生結果回到現行來源核對；只有使用者或驗收確實需要時才要求特定能力。
+- SHOULD 依風險安排獨立審查；只有具獨立工作範圍且能力可用時採用委派。主責者整合結果並核對證據。
+- MUST 依[發布流程](../workflows/release.md)處理外部寫入與部署。MUST NOT 繞過支援的保護規則、必要審核或安全門檻。
 
-## 交付與發布
-
-- MUST distinguish completed, verified, unverified, and blocked work.
-- MUST provide evidence for material implementation and verification claims.
-- MUST preserve a recoverable state before authorized high-risk operations.
-- MUST follow applicable publication, deployment, and recovery workflows.
-
-- MUST NOT bypass branch protection, required approvals, or publication workflows.
-- MUST NOT publish unverified artifacts as verified releases.
-- MUST NOT deploy to an unauthorized environment.
-- MUST NOT perform irreversible migrations or publication without required recovery safeguards.
-- MUST NOT conceal deployment failures or unresolved production risks.
-
-## 授權與範圍
-
-- MUST obtain explicit authorization for external or destructive operations.
-- MUST NOT exceed the authorized task scope.
-- MUST NOT overwrite, revert, or discard unrelated user changes.
-- MUST NOT perform unauthorized external writes, deletions, commits, pushes, merges, or deployments.
-- MUST NOT modify protected specifications or acceptance criteria without authorization.
-- MUST NOT treat tool availability as authorization.
-
-## 工具選擇
-
-- SHOULD use Graphify for architectural relationships and dependency exploration.
-- SHOULD use Repomix for scoped repository and documentation analysis.
-- SHOULD use gopls for Go symbol-aware navigation and diagnostics.
-- SHOULD use Context7 for version-specific dependency documentation.
-- SHOULD use official OpenAI developer documentation for OpenAI and Codex behavior.
-- SHOULD use GitHub MCP for repository and pull request operations.
-- SHOULD use existing Skills and repository scripts before introducing new workflows.
-- SHOULD corroborate tool-derived findings against current authoritative sources.
-
-- SHOULD NOT treat AI-generated output or model confidence as verified evidence.
-- SHOULD NOT publish generated content as authoritative knowledge without traceable evidence and applicable review.
-- SHOULD NOT overwrite original evidence during knowledge extraction, consolidation, or distillation.
-- SHOULD NOT resolve conflicting evidence by silently discarding contradictory sources.
-- SHOULD NOT reuse knowledge outside its authorized resource or tenant scope.
-- SHOULD NOT use revoked, expired, or superseded knowledge as active guidance.
-
-- MAY use Graphify, Repomix, direct source search, or language-aware tools according to the exploration question.
-- MAY use additional MCP servers when they provide distinct relevant capabilities.
-- MAY use local scripts for repetitive engineering operations.
-- MAY use alternative verification tools when required capabilities are unavailable and acceptance requirements remain satisfied.
-- MAY reuse current and applicable evidence instead of repeating equivalent investigations.
-
-## 協作與審查
-
-- SHOULD delegate independent complex tasks when supported.
-- SHOULD execute independent tasks in parallel.
-- SHOULD execute dependent tasks in dependency order.
-- SHOULD assign explicit scope, deliverables, and acceptance criteria to subagents.
-- SHOULD use independent review for high-risk or cross-module changes.
-- SHOULD consolidate evidence before making final engineering decisions.
-
-- MAY execute simple tasks directly.
-- MAY delegate independent research, implementation, or verification tasks when supported.
-- MAY use multiple agents for complex cross-module investigations.
-- MAY request independent review for material architectural or security decisions.
-- MAY adjust task decomposition according to discovered dependencies and risks.
+最高工程原則：從事實出發，以因果關係定位根因，以系統思維評估影響，以最低必要複雜度重建解法，以實際證據驗證成果，並持續修正決策。

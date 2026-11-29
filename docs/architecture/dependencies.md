@@ -1,13 +1,13 @@
 # 依賴方向
 
-依賴必須由外向內，核心不認識技術入口。
+箭頭表示來源依賴目標。依賴規則見[架構規範](../standards/architecture.md)。
 
 ```mermaid
 flowchart LR
   HTTP["HTTP / LINE / Jobs"] --> Adapter
   Adapter --> Application
   Application --> Domain
-  DB["Firestore / Cloud APIs"] --> Adapter
+  Adapter --> DB["Firestore / Cloud APIs"]
   Bootstrap --> HTTP
   Bootstrap --> Adapter
   Bootstrap --> Application
@@ -15,7 +15,7 @@ flowchart LR
 
 ## 允許方向
 
-- Domain 只依賴標準庫或同一 bounded context 的純核心。
+- Domain 以標準庫與同一 bounded context 的純核心為主。跨領域依賴須符合[架構規範](../standards/architecture.md#架構與所有權)的具名契約。既有例外以架構檢查的明列清單為準，例如 Issue 目前使用 Repository 擁有的範圍與標籤型別；新增依賴前先驗證所有權與實際語意。
 - Application 可以依賴 Domain，並定義自身需要的 port。
 - Adapter 可以依賴 Application／Domain 契約及供應端 SDK。
 - Bootstrap 可以依賴所有組裝目標。

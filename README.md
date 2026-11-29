@@ -79,6 +79,7 @@ git diff --check
 
 ## 工程規範
 
+- [共通工程決策](docs/standards/engineering.md)
 - [文件](docs/standards/documentation.md)
 - [架構](docs/standards/architecture.md)
 - [後端](docs/standards/backend.md)
@@ -87,7 +88,7 @@ git diff --check
 - [安全](docs/standards/security.md)
 - [測試](docs/standards/testing.md)
 
-根 [AGENTS.md](AGENTS.md) 定義共通工程規則；`api/`、`backend/`、`frontend/` 與 `assets/` 的 AGENTS.md 只補充各模組限制。
+根 [AGENTS.md](AGENTS.md) 提供 Agent 執行入口；各模組指引只補充當地要求。
 
 ## 儲存庫分析
 

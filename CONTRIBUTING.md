@@ -1,7 +1,7 @@
 # 貢獻指南
 
 1. 直接在 `main` 開發，開始前核對遠端版本及工作樹。
-2. 更新相關文件，依[工程決策與交付要求](AGENTS.md#工程決策與交付要求)定義驗收並處理回歸證據缺口。
+2. 更新相關文件，依[工程決策規範](docs/standards/engineering.md)定義驗收並處理回歸證據缺口。
 3. 依變更範圍執行[驗證流程](docs/workflows/verification.md)，實際結果、失敗與證據缺口須如實回報。
 4. 每次提交與推送都須通過[發布流程](docs/workflows/release.md)的階段門檻。
 

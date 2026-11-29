@@ -30,7 +30,7 @@ README 只負責導覽，不複製專題規格。歷史文件位於 `docs-old/`�
 
 ## 撰寫方式
 
-- 工程規範使用[規範關鍵字](AGENTS.md#normative-language)表達約束強度。其他文件可使用對應的中文用語。
+- 工程規範使用[規範關鍵字](#規範關鍵字)表達約束強度。其他文件可使用對應的中文用語。
 - 區分現行事實、提案、範例與待確認事項。
 - 步驟使用清單，比較使用表格，可執行內容使用有語言標記的程式碼區塊。
 - 圖只用於狀態、時序或依賴比文字更清楚的情況；圖前標示它描述現行實作或目標設計。
@@ -57,36 +57,30 @@ README 只負責導覽，不複製專題規格。歷史文件位於 `docs-old/`�
 
 ## 文件維護與證據
 
-- MUST preserve valid requirements, constraints, semantics, and decision rationale during documentation changes.
-- MUST update affected references when files or responsibilities change.
-- MUST distinguish implemented behavior, approved specifications, proposals, and assumptions.
+- MUST 保留仍有效的需求、限制、語意及決策理由，並同步更新受影響的引用。
+- MUST 區分已實作行為、已核准規格、提案、歷史與待驗證假設。ADR 依[決策索引](../decisions/README.md)保留脈絡。
+- SHOULD 以引用共用權威內容。只有獨立目的、讀者或所有權需要時才新增文件。
 
-- MUST NOT silently change business semantics during documentation consolidation.
-- MUST NOT discard valid constraints, requirements, exceptions, or decision rationale.
-- MUST NOT present assumptions, drafts, or proposals as approved specifications.
-- MUST NOT describe unimplemented functionality as implemented.
-- MUST NOT overwrite historical architectural decisions to conceal subsequent changes.
-- MUST NOT leave superseded specifications active as competing authority.
+## 規範關鍵字
 
-- SHOULD organize specifications by authority, responsibility, and subject.
-- SHOULD prefer concise, declarative, and verifiable requirements.
-- SHOULD use references instead of duplicating authoritative content.
-- SHOULD use diagrams when they materially improve understanding.
-- SHOULD consolidate related documentation without losing semantics.
+規範關鍵字遵循 RFC 2119 與 RFC 8174。
 
-- SHOULD NOT duplicate authoritative requirements in navigation or overview documents.
-- SHOULD NOT create documents without distinct ownership, purpose, and audience.
-- SHOULD NOT use diagrams when concise prose communicates the same relationship more clearly.
-- SHOULD NOT retain superseded guidance after its references and consumers have migrated.
-- SHOULD NOT mix approved requirements, proposals, examples, and historical notes without clear labels.
+| 關鍵字     | 規範作用               |
+| ---------- | ---------------------- |
+| MUST       | 定義必要條件與強制成果 |
+| MUST NOT   | 定義不可逾越的邊界     |
+| SHOULD     | 定義預設採用的合理方案 |
+| SHOULD NOT | 定義原則上應避免的方案 |
+| MAY        | 定義明確允許的選擇     |
 
-- SHOULD NOT introduce local exceptions that weaken repository-wide guidance without recording their scope, rationale, impact, owner, and approval.
-- SHOULD NOT modify governing rules merely to legitimize a noncompliant implementation.
-- SHOULD NOT introduce contradictory requirements without explicitly resolving their authority.
-- SHOULD NOT treat examples, generated artifacts, or implementation details as overriding authoritative specifications.
+各關鍵字用於[對應責任領域的規範](../README.md#規範)。
 
-- MAY use Mermaid diagrams when they clarify architecture, relationships, flows, or states.
-- MAY create ADRs for material decisions requiring durable rationale.
-- MAY use YAML front matter for documents requiring independent lifecycle tracking.
-- MAY consolidate closely related documents when their authority and semantics remain intact.
-- MAY create reference examples when they improve reproducibility.
+MUST 與 MUST NOT 具有相同約束強度。SHOULD 與 SHOULD NOT 具有相同約束強度。MAY 不授予額外權限，也不覆蓋其他約束。
+
+## 規範維護與驗證
+
+- MUST 按目的、適用條件、責任、實際風險與可驗證性判定約束強度。必要成果及不可越界的限制使用 MUST 或 MUST NOT；一般偏好使用 SHOULD 或 SHOULD NOT；有價值的可選方式可用 MAY。
+- MUST 合併重複規則、撤除失效規則並修正矛盾。Agent 指引只保留作用域與執行入口；模組文件保留其特有約束。經授權替換規則時同步處理引用與強制檢查。
+- MUST 保留仍有效的安全、資料、契約與授權約束。例外如涉及風險或權責變動，記錄適用範圍、依據及核准。
+- SHOULD 對可機械判定的條件沿用適用的自動化檢查，其他條件依語意及實際風險審查。
+- 驗證權威來源、規範強度、適用範圍、相對連結及現行檢查一致；執行 `pnpm docs:check`、`git diff --check` 及受影響的自動化檢查。

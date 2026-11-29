@@ -12,7 +12,7 @@
 
 ## 規範
 
-- [規範治理](standards/AGENTS.md)
+- [規範治理](standards/documentation.md#規範維護與驗證)
 - [工程執行規範](standards/engineering.md)
 - [文件規範](standards/documentation.md)
 - [架構規範](standards/architecture.md)
