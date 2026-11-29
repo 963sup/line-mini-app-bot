@@ -27,7 +27,7 @@ func TestCreationConversation(t *testing.T) {
 			t.Error(e)
 		}
 	})
-	s := Store{DB: db, Channel: uuid.NewString(), CanCreateEnterprise: enterprisedb.CanStartCreation, CreateEnterprise: enterprisedb.CreateFromConversation}
+	s := Store{DB: db, Channel: uuid.NewString(), CanCreateEnterprise: enterprisedb.CanStartCreation, CreateEnterprise: (enterprisedb.Store{}).CreateFromConversation}
 	root := db.Collection("channels").Doc(s.Channel)
 	user := "U" + strings.Repeat("a", 32)
 	at := time.Now().Add(-time.Minute)

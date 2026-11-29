@@ -116,7 +116,7 @@ func (s Store) Conversation(ctx context.Context, user, eventID, text string, at 
 					return nil, err
 				}
 			} else {
-				if _, err := createOrganization(tx, root, user, id, text); err != nil {
+				if _, err := s.createOrganization(tx, root, user, id, text); err != nil {
 					return nil, err
 				}
 			}

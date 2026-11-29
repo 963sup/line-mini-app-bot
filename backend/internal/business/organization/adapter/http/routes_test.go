@@ -44,6 +44,11 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
 		t.Skip("requires local Firestore emulator")
 	}
+	t.Run("legacy", func(t *testing.T) { workspaceLifecycle(t, false) })
+	t.Run("membership", func(t *testing.T) { workspaceLifecycle(t, true) })
+}
+
+func workspaceLifecycle(t *testing.T, formal bool) {
 	ctx := t.Context()
 	db, err := firestore.NewClient(ctx, "org-test-local")
 	if err != nil {
@@ -65,9 +70,19 @@ func TestWorkspaceLifecycle(t *testing.T) {
 		Code:  func(_, eventID string) string { return eventID },
 	}
 	httpapi.RegisterMembership(mux, membershiphttp.Handler{Auth: &owner, Service: invitations})
-	httpapi.RegisterOrganizations(mux, Handler{Auth: &owner, Store: orgdb.Store{DB: db, Channel: channel, EnterpriseNavigation: enterprisedb.NavigationFacts}})
-	httpapi.RegisterEnterprises(mux, enterprisehttp.Handler{Auth: &owner, Store: enterprisedb.Store{DB: db, Channel: channel, Groups: groups, Organizations: (orgdb.Store{}).EnterpriseOrganizations, Teams: (teamdb.Store{}).EnterpriseTeams, AttachOrganization: orgdb.AttachEnterprise}})
-	httpapi.RegisterTeams(mux, teamhttp.Handler{Auth: &owner, Store: teamdb.Store{DB: db, Channel: channel, Groups: groups}})
+	ent := enterprisedb.Store{DB: db, Channel: channel, Groups: groups}
+	orgs := orgdb.Store{DB: db, Channel: channel}
+	teams := teamdb.Store{DB: db, Channel: channel, Groups: groups}
+	if formal {
+		ent.Role, ent.ParentIDs, ent.OpenEnterprise, ent.GrantOwner = membershipdb.EnterpriseRole, membershipdb.ParentIDs, membershipdb.OpenEnterprise, membershipdb.GrantEnterpriseOwner
+		orgs.OrganizationMember, orgs.OpenOrganization, orgs.ParentIDs, orgs.FormalRoster = membershipdb.OrganizationMember, membershipdb.OpenOrganization, membershipdb.ParentIDs, membershipdb.OrganizationRoster
+		teams.OrganizationMember, teams.OrganizationOwner, teams.EnterpriseRole = membershipdb.OrganizationMember, orgs.FormalOwner, membershipdb.EnterpriseRole
+	}
+	orgs.EnterpriseNavigation = ent.NavigationFacts
+	ent.Organizations, ent.Teams, ent.AttachOrganization = orgs.EnterpriseOrganizations, teams.EnterpriseTeams, orgs.AttachEnterprise
+	httpapi.RegisterOrganizations(mux, Handler{Auth: &owner, Store: orgs})
+	httpapi.RegisterEnterprises(mux, enterprisehttp.Handler{Auth: &owner, Store: ent})
+	httpapi.RegisterTeams(mux, teamhttp.Handler{Auth: &owner, Store: teams})
 	call := func(method, path, body string, code int) []byte {
 		t.Helper()
 		w := httptest.NewRecorder()
@@ -170,6 +185,15 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	call("PUT", link, "", 204)
 	viewer := actor("U" + strings.Repeat("c", 32))
 	save(root.Collection("organizations").Doc(id), map[string]any{"memberUserIds": []string{other, string(viewer)}})
+	if formal {
+		code, err := invitations.Invite(ctx, string(owner), "viewer", id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := invitations.Accept(ctx, string(viewer), "viewer-accepted", code); err != nil {
+			t.Fatal(err)
+		}
+	}
 	owner = viewer
 	if !strings.Contains(string(call("GET", ep, "", 200)), gid) {
 		t.Fatal("assigned team missing for member")

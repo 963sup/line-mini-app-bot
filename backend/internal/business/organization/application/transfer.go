@@ -22,11 +22,11 @@ type OwnershipStore interface {
 
 func TransferOwnership(ctx context.Context, store OwnershipStore, actor, organizationID, target string) (*entity.Organization, error) {
 	return store.RunOwnershipTransfer(ctx, organizationID, func(work OwnershipWork) (*entity.Organization, error) {
-		org, members, legacyEnabled, err := work.Load()
+		org, members, active, err := work.Load()
 		if err != nil {
 			return nil, err
 		}
-		if org.OwnerUserID != actor || !legacyEnabled {
+		if org.OwnerUserID != actor || !active {
 			return nil, entity.ErrNotFound
 		}
 		successor := target

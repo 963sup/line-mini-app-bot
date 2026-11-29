@@ -7,13 +7,24 @@ import (
 )
 
 // AttachEnterprise joins the enterprise owner's transaction.
-func AttachEnterprise(tx *firestore.Transaction, root *firestore.DocumentRef, actor, organizationID, enterpriseID string) error {
+func (s Store) AttachEnterprise(tx *firestore.Transaction, root *firestore.DocumentRef, actor, organizationID, enterpriseID string) error {
 	ref := root.Collection("organizations").Doc(organizationID)
 	doc, err := orgstore.Read(tx, ref)
 	if err != nil {
 		return err
 	}
-	org, err := doc.LegacyOrganization().AttachEnterprise(actor, enterpriseID)
+	resource := doc.LegacyOrganization()
+	owner := resource.OwnerUserID
+	if doc.MembershipMode == "membership" && !doc.Disabled {
+		owner, err = s.FormalOwner(tx, root, organizationID)
+		if err != nil {
+			return err
+		}
+	}
+	if doc.MembershipMode != "membership" && !resource.LegacyEnabled() {
+		owner = ""
+	}
+	org, err := resource.AttachForOwner(actor, owner, enterpriseID)
 	if err != nil || doc.Enterprise == org.EnterpriseID {
 		return err
 	}
@@ -38,7 +49,7 @@ func (s Store) EnterpriseOrganizations(tx *firestore.Transaction, root *firestor
 				return nil, nil, e
 			}
 		}
-		if admin && org.LegacyOrganizationEnabled() {
+		if admin && (org.LegacyOrganizationEnabled() || (!org.Disabled && org.MembershipMode == "membership")) {
 			assignable = append(assignable, dto.Link{ID: d.Ref.ID, Name: org.Name})
 		}
 		if canView {

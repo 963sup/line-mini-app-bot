@@ -10,6 +10,7 @@ import (
 
 	"cloud.google.com/go/firestore"
 	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
+	membershipapp "github.com/963sup/line-mini-app-bot/internal/business/membership/application"
 	teamapp "github.com/963sup/line-mini-app-bot/internal/business/team/application"
 	teamdomain "github.com/963sup/line-mini-app-bot/internal/business/team/domain"
 	groupevent "github.com/963sup/line-mini-app-bot/internal/business/team/domain/event"
@@ -20,7 +21,7 @@ func TestObservedTeamCanOpenWithLINEAndParentAuthority(t *testing.T) {
 	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
 		t.Skip("requires FIRESTORE_EMULATOR_HOST")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 	db, err := firestore.NewClient(ctx, "team-activation-test")
 	if err != nil {
@@ -84,4 +85,51 @@ func TestObservedTeamCanOpenWithLINEAndParentAuthority(t *testing.T) {
 	if ok, err := store.IsTeamMember(ctx, teamID, actor); err != nil || !ok {
 		t.Fatalf("formal qualification missing: %v %v", ok, err)
 	}
+	target := "U" + strings.Repeat("b", 32)
+	targetParent := root.Collection("memberships").Doc(firestorekey.Encode("enterprise", parent, target))
+	if _, err := targetParent.Set(ctx, map[string]any{"role": "member", "status": "active", "version": 1, "generation": 1}); err != nil {
+		t.Fatal(err)
+	}
+	service := membershipapp.TeamMembers{Store: membershipdb.Store{DB: db, Channel: root.ID}, CanManage: teamdomain.CanManageMember}
+	change := membershipapp.TeamMemberChange{ActorID: actor, TargetID: target, TeamID: teamID, Role: "member", RequestID: "grant"}
+	// Simultaneous delivery of the same command must produce one relationship version.
+	errs := make(chan error, 2)
+	for range 2 {
+		go func() { errs <- service.Change(ctx, change) }()
+	}
+	for range 2 {
+		if err := <-errs; err != nil {
+			t.Fatal(err)
+		}
+	}
+	checkAccess := func(want bool) {
+		t.Helper()
+		got, err := store.IsTeamMember(ctx, teamID, target)
+		if err != nil || got != want {
+			t.Fatalf("access=%v want=%v err=%v", got, want, err)
+		}
+	}
+	checkAccess(true)
+	if _, err := targetParent.Update(ctx, []firestore.Update{{Path: "status", Value: "removed"}, {Path: "version", Value: 2}}); err != nil {
+		t.Fatal(err)
+	}
+	checkAccess(false)
+	if _, err := targetParent.Update(ctx, []firestore.Update{{Path: "status", Value: "active"}, {Path: "generation", Value: 2}, {Path: "version", Value: 3}}); err != nil {
+		t.Fatal(err)
+	}
+	checkAccess(false)
+	if err := service.Change(ctx, change); err != nil {
+		t.Fatal(err)
+	}
+	checkAccess(false)
+	change.RequestID = "regrant"
+	change.ExpectedVersion = 1
+	if err := service.Change(ctx, change); err != nil {
+		t.Fatal(err)
+	}
+	checkAccess(true)
+	if _, err := teamRef.Update(ctx, []firestore.Update{{Path: "managementId", Value: "66596fe8-abf0-4a55-8799-89d60b3cafbd"}}); err != nil {
+		t.Fatal(err)
+	}
+	checkAccess(false)
 }

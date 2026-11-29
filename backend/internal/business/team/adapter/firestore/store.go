@@ -30,9 +30,11 @@ import (
 )
 
 type Store struct {
-	DB      *firestore.Client
-	Channel string
-	Groups  interface {
+	EnterpriseRole    func(*firestore.Transaction, *firestore.DocumentRef, string, string) (string, error)
+	OrganizationOwner func(*firestore.Transaction, *firestore.DocumentRef, string) (string, error)
+	DB                *firestore.Client
+	Channel           string
+	Groups            interface {
 		Get(context.Context, string, string) (groupentity.Group, error)
 	}
 	OrganizationMember func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
@@ -75,6 +77,35 @@ func assignmentAuthority(target orgstore.Document, owner bool, user string) team
 	}
 }
 
+func (s Store) managementAuthority(tx *firestore.Transaction, root *firestore.DocumentRef, kind, id, user string, doc orgstore.Document) (teamdomain.AssignmentAuthority, error) {
+	if doc.MembershipMode != "membership" {
+		owner := doc.Owner == user
+		if kind == "enterprise" {
+			owner = doc.IsOwner(user)
+		} else if !doc.LegacyOrganizationEnabled() {
+			return teamdomain.AssignmentAuthority{}, nil
+		}
+		return assignmentAuthority(doc, owner, user), nil
+	}
+	a := teamdomain.AssignmentAuthority{Disabled: doc.Disabled, MembershipMode: doc.MembershipMode}
+	if doc.Disabled {
+		return a, nil
+	}
+	if kind == "enterprise" && s.EnterpriseRole != nil {
+		role, err := s.EnterpriseRole(tx, root, id, user)
+		a.FormalRole = role
+		return a, err
+	}
+	if kind == "organization" && s.OrganizationOwner != nil {
+		owner, err := s.OrganizationOwner(tx, root, id)
+		if user != "" && owner == user {
+			a.FormalRole = "owner"
+		}
+		return a, err
+	}
+	return a, nil
+}
+
 func (s Store) Manage(ctx context.Context, user string, teamId, scope, managementId string) error {
 	_, err := orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*struct{}, error) {
 		if !lineid.ValidGroup(teamId) || uuid.Validate(managementId) != nil || (scope != "organization" && scope != "enterprise") {
@@ -84,14 +115,11 @@ func (s Store) Manage(ctx context.Context, user string, teamId, scope, managemen
 		if e != nil {
 			return nil, e
 		}
-		if scope == "organization" && !target.LegacyOrganizationEnabled() {
-			return nil, organizationDomainEntity.ErrNotFound
+		authority, err := s.managementAuthority(tx, root, scope, managementId, user, target)
+		if err != nil {
+			return nil, err
 		}
-		owner := target.Owner == user
-		if scope == "enterprise" {
-			owner = target.IsOwner(user)
-		}
-		if !assignmentAuthority(target, owner, user).AllowsAssignment() {
+		if !authority.AllowsAssignment() {
 			return nil, organizationDomainEntity.ErrNotFound
 		}
 		ref := root.Collection("teams").Doc(teamId)
@@ -156,12 +184,13 @@ func (s Store) RunAssignment(ctx context.Context, organizationID, teamID string,
 		if uuid.Validate(organizationID) != nil || !lineid.ValidGroup(teamID) {
 			return nil, organizationDomainEntity.ErrInvalid
 		}
-		return nil, apply(assignmentWork{tx: tx, root: root, organization: root.Collection("organizations").Doc(organizationID), teamID: teamID})
+		return nil, apply(assignmentWork{store: s, tx: tx, root: root, organization: root.Collection("organizations").Doc(organizationID), teamID: teamID})
 	})
 	return err
 }
 
 type assignmentWork struct {
+	store              Store
 	tx                 *firestore.Transaction
 	root, organization *firestore.DocumentRef
 	teamID             string
@@ -176,7 +205,7 @@ func (w assignmentWork) Scope() (teamdomain.AssignmentScope, error) {
 	if err != nil {
 		return teamdomain.AssignmentScope{}, err
 	}
-	return teamdomain.AssignmentScope{OrganizationActive: org.LegacyOrganizationEnabled(), TeamActive: team.Status == "ACTIVE", TeamDisabled: team.Disabled, EnterpriseID: org.Enterprise, TeamScope: team.Scope, TeamManagerID: team.Manager}, nil
+	return teamdomain.AssignmentScope{OrganizationActive: org.LegacyOrganizationEnabled() || (!org.Disabled && org.MembershipMode == "membership"), TeamActive: team.Status == "ACTIVE", TeamDisabled: team.Disabled, EnterpriseID: org.Enterprise, TeamScope: team.Scope, TeamManagerID: team.Manager}, nil
 }
 
 func (w assignmentWork) Authority(enterpriseID, actor string) (teamdomain.AssignmentAuthority, error) {
@@ -184,7 +213,7 @@ func (w assignmentWork) Authority(enterpriseID, actor string) (teamdomain.Assign
 	if err != nil {
 		return teamdomain.AssignmentAuthority{}, err
 	}
-	return assignmentAuthority(ent, ent.IsOwner(actor), actor), nil
+	return w.store.managementAuthority(w.tx, w.root, "enterprise", enterpriseID, actor, ent)
 }
 
 func (w assignmentWork) Save(assigned bool) error {
@@ -251,7 +280,11 @@ func (s Store) List(ctx context.Context, user string, organizationId string) (*t
 				candidates[doc.Ref.ID] = team
 			}
 		}
-		result := teamApplicationDto.Listing{Teams: []teamApplicationDto.Option{}, CanBindTeam: org.LegacyOrganizationEnabled() && assignmentAuthority(org, org.Owner == user, user).AllowsAssignment()}
+		authority, e := s.managementAuthority(tx, root, "organization", organizationId, user, org)
+		if e != nil {
+			return nil, e
+		}
+		result := teamApplicationDto.Listing{Teams: []teamApplicationDto.Option{}, CanBindTeam: authority.AllowsAssignment()}
 		var pending []teamApplicationDto.Option
 		for id, team := range candidates {
 			switch team.MembershipMode {

@@ -124,3 +124,69 @@ func TeamCandidates(tx *firestore.Transaction, root *firestore.DocumentRef, acto
 	}
 	return ids, next, nil
 }
+
+// ParentIDs enumerates active canonical relationships. Resource consumers
+// validate the lifecycle and membership mode before exposing a candidate.
+func ParentIDs(tx *firestore.Transaction, root *firestore.DocumentRef, kind, user string) ([]string, error) {
+	docs, err := tx.Documents(root.Collection("memberships").Where("userId", "==", user)).GetAll()
+	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	for _, doc := range docs {
+		var row struct {
+			Kind string `firestore:"resourceType"`
+			ID   string `firestore:"resourceId"`
+		}
+		if err := doc.DataTo(&row); err != nil {
+			return nil, err
+		}
+		if row.Kind != kind || len(row.ID) != 36 || uuid.Validate(row.ID) != nil || doc.Ref.ID != relationshipRef(root, kind, row.ID, user).ID {
+			continue
+		}
+		var r relationshipRecord
+		if err := doc.DataTo(&r); err != nil {
+			return nil, err
+		}
+		if (domain.Qualification{Status: r.Status, Role: r.Role, Generation: r.Generation}).ActiveFor(kind) {
+			ids = append(ids, row.ID)
+		}
+	}
+	return ids, nil
+}
+
+func EnterpriseRole(tx *firestore.Transaction, root *firestore.DocumentRef, id, user string) (string, error) {
+	q, err := parentQualification(tx, root, "enterprise", id, user)
+	if !q.ActiveFor("enterprise") {
+		return "", err
+	}
+	return q.Role, err
+}
+
+func OpenOrganization(tx *firestore.Transaction, root *firestore.DocumentRef, id, owner string) error {
+	if err := tx.Create(root.Collection("resourceMembershipStates").Doc(firestorekey.Encode("organization", id)), map[string]any{"ownerUserId": owner, "membershipOwnerVersion": 1}); err != nil {
+		return err
+	}
+	return tx.Create(relationshipRef(root, "organization", id, owner), map[string]any{"resourceType": "organization", "resourceId": id, "userId": owner, "status": "active", "role": "member", "version": 1, "generation": 1})
+}
+
+func OpenEnterprise(tx *firestore.Transaction, root *firestore.DocumentRef, id, owner string) error {
+	return tx.Create(relationshipRef(root, "enterprise", id, owner), map[string]any{"resourceType": "enterprise", "resourceId": id, "userId": owner, "status": "active", "role": "owner", "version": 1, "generation": 1})
+}
+
+func GrantEnterpriseOwner(tx *firestore.Transaction, root *firestore.DocumentRef, id, user string) error {
+	r, err := readRelationship(tx, root, "enterprise", id, user)
+	if err != nil {
+		return err
+	}
+	if r.ActiveFor("enterprise") && r.Role == "owner" {
+		return nil
+	}
+	if !r.ActiveFor("enterprise") {
+		if r.Status != "" && r.Status != "removed" {
+			return domain.ErrInvalidQualification
+		}
+		r.Generation++
+	}
+	return tx.Set(relationshipRef(root, "enterprise", id, user), map[string]any{"resourceType": "enterprise", "resourceId": id, "userId": user, "status": "active", "role": "owner", "version": r.Version + 1, "generation": r.Generation}, firestore.MergeAll)
+}

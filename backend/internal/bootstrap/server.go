@@ -179,20 +179,23 @@ func Run() (resultErr error) {
 	teamHandler := teamhttp.Handler{Auth: auth}
 	if sessions != nil && lineConfig.channel != "" {
 		channel := lineConfig.channel
+		enterpriseStore := enterprisedb.Store{
+			DB: db, Channel: channel,
+			Role: membershipdb.EnterpriseRole, OpenEnterprise: membershipdb.OpenEnterprise, GrantOwner: membershipdb.GrantEnterpriseOwner, ParentIDs: membershipdb.ParentIDs,
+		}
 		organizationStore := organizationdb.Store{
 			DB: db, Channel: channel,
-			EnterpriseNavigation: enterprisedb.NavigationFacts,
+			OpenOrganization: membershipdb.OpenOrganization, FormalRoster: membershipdb.OrganizationRoster, ParentIDs: membershipdb.ParentIDs,
+			EnterpriseNavigation: enterpriseStore.NavigationFacts,
 			OrganizationMember:   membershipdb.OrganizationMember,
 			CanCreateEnterprise:  enterprisedb.CanStartCreation,
-			CreateEnterprise:     enterprisedb.CreateFromConversation,
+			CreateEnterprise:     enterpriseStore.CreateFromConversation,
 		}
 		organizationHandler.Store = organizationStore
-		enterpriseStore := enterprisedb.Store{
-			AttachOrganization: organizationdb.AttachEnterprise,
-			DB:                 db, Channel: channel,
-			Organizations: organizationStore.EnterpriseOrganizations,
-		}
+		enterpriseStore.AttachOrganization = organizationStore.AttachEnterprise
+		enterpriseStore.Organizations = organizationStore.EnterpriseOrganizations
 		teamStore := teamdb.Store{
+			EnterpriseRole: membershipdb.EnterpriseRole, OrganizationOwner: organizationStore.FormalOwner,
 			DB: db, Channel: channel,
 			OrganizationMember: membershipdb.OrganizationMember,
 			TeamMember:         membershipdb.TeamMember,
