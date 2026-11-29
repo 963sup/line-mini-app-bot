@@ -6,3 +6,5 @@
 - 外部操作與推送依[發布流程](docs/workflows/release.md)。使用 GitHub MCP 核對已發布提交；正式部署另依授權與環境驗收。
 
 依[任務工具](docs/workflows/development.md#任務工具)依任務主動選用 MCP、Skills、CLI 或分析工具，無須使用者點名。只在條件符合時調用，依表中規則重用證據，所有操作遵循既有授權。
+
+Codex 負責依[產品版本與驗收](docs/standards/engineering.md#產品版本與驗收)判定版本，並依[產品工作管理](docs/workflows/release.md#產品工作管理)在任務開始、驗收及發布時維護對應 GitHub 資源與 Wiki。

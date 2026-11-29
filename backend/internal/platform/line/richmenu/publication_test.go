@@ -294,11 +294,12 @@ func TestSyncRetiresPrivateGridAndMigratesLinkedUsers(t *testing.T) {
 	p.menus["private"] = "managed-rich-menu-private-" + strings.Repeat("a", 64)
 	p.images["private"] = true
 	p.aliases["rich-menu-private"] = "private"
+	p.aliases["rich-menu-functions"] = "private"
 	p.aliases["attendance-in"] = "private"
 	p.migrationPhase = "succeeded"
 
-	err := Sync(context.Background(), api, blob, menus, map[string]string{"attendance-in": "tab-one", "rich-menu-private": "tab-one"})
-	if err != nil || p.aliases["attendance-in"] != p.aliases["tab-one"] || p.aliases["rich-menu-private"] != p.aliases["tab-one"] || p.menus["private"] != "" {
+	err := Sync(context.Background(), api, blob, menus, map[string]string{"attendance-in": "tab-one", "rich-menu-private": "tab-one", "rich-menu-functions": "tab-one"})
+	if err != nil || p.aliases["attendance-in"] != p.aliases["tab-one"] || p.aliases["rich-menu-private"] != p.aliases["tab-one"] || p.aliases["rich-menu-functions"] != p.aliases["tab-one"] || p.menus["private"] != "" {
 		t.Fatalf("retired private grid did not migrate: %v, %+v", err, p.aliases)
 	}
 }

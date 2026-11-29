@@ -28,7 +28,8 @@ type chatState struct {
 }
 
 // Edit only updates a retained original, preserving its original expiry and
-// rejecting reordered edits. Revision invalidates in-flight summary results.
+// rejecting reordered edits. A revision change triggers source revalidation
+// before delivery of a cached result.
 func (s *Summary) editOperation(ctx context.Context, g, id, text string, timestamp int64) error {
 	if id == "" || timestamp <= 0 || timestamp > time.Now().Add(time.Minute).UnixMilli() {
 		return nil
