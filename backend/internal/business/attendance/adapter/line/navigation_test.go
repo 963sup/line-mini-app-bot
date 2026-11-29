@@ -18,6 +18,9 @@ func TestPublishedAttendanceActionsDispatch(t *testing.T) {
 				continue
 			}
 			data := action.Data
+			if data == "action=menu" {
+				continue // Navigation owns the function menu, not Attendance.
+			}
 			e := webhook.PostbackEvent{Mode: "active", ReplyToken: "reply", Source: webhook.UserSource{UserId: "user"}, Postback: &webhook.PostbackContent{Data: data}}
 			reply, handled, err := h.Handle(t.Context(), e)
 			message, ok := reply.Message.(*messaging_api.TextMessage)

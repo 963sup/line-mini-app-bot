@@ -65,7 +65,7 @@ func (trigger Menu) parseMenu(event webhook.EventInterface, menuRoutes routes) m
 		if !exists {
 			return menuRequest{}
 		}
-		if entry.privatePostback {
+		if entry.privatePostback || entry.command == "/menu" {
 			if _, ok := e.Source.(webhook.UserSource); !ok {
 				return menuRequest{}
 			}
