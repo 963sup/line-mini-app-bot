@@ -24,7 +24,7 @@ type publication struct {
 	defaultID             string
 	writes, creates       int
 	failUpload, failAlias bool
-	requireOldGone        bool
+	requireNewDefault     bool
 	defaultStatus         int
 }
 
@@ -52,12 +52,13 @@ func (p *publication) RoundTrip(r *http.Request) (*http.Response, error) {
 		body = string(data)
 	case r.Method == "DELETE" && strings.HasPrefix(path, "richmenu/") && !strings.HasPrefix(path, "richmenu/alias/"):
 		id := strings.TrimPrefix(path, "richmenu/")
+		if p.requireNewDefault && p.defaultID == "old" {
+			return nil, fmt.Errorf("deleted old menu before default switched")
+		}
 		delete(p.menus, id)
 		delete(p.images, id)
 	case path == "richmenu" && r.Method == "POST":
-		if p.requireOldGone && p.menus["old"] != "" {
-			return nil, fmt.Errorf("new menu created before old menu was deleted")
-		}
+
 		var menu struct {
 			Name string `json:"name"`
 		}
@@ -218,10 +219,10 @@ func TestSyncRejectsRequestSizeMismatchBeforePublishing(t *testing.T) {
 	}
 }
 
-func TestSyncRemovesOldManagedMenusBeforePublishing(t *testing.T) {
+func TestSyncRemovesOldManagedMenusAfterPublishing(t *testing.T) {
 	p, api, blob, menus := publicationFixture(t)
 	p.menus["old"] = "managed-rich-menu-tab-one-" + strings.Repeat("a", 64)
-	p.requireOldGone = true
+	p.requireNewDefault = true
 	p.menus["foreign"] = "other-tool"
 	p.menus["foreignManaged"] = "managed-other-" + strings.Repeat("b", 64)
 	p.images["old"] = true

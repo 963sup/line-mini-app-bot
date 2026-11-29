@@ -28,6 +28,9 @@ steps:
       - -ceu
       - |
         [[ '${_PROMOTE}' == true || '${_PROMOTE}' == false ]] || exit 2
+        if [[ '${_PROMOTE}' == true && "$$LINE_MINI_APP_ENV" != published ]]; then
+          echo 'Production promotion requires the published MINI App.' >&2; exit 2
+        fi
         [[ "$$RELEASE_BUCKET" =~ ^[a-z0-9][a-z0-9._-]+[a-z0-9]$ ]] || { echo "Configure release lock bucket"; exit 2; }
         [[ "$${LINE_MESSAGING_API_CHANNEL_ID}" =~ ^[0-9]+$ ]] || {
           echo 'Set _MESSAGING_API_CHANNEL_ID to the Messaging API Channel ID.' >&2; exit 2;
@@ -64,7 +67,7 @@ steps:
       - -ceu
       - |
         gcloud builds describe "$BUILD_ID" --project="$PROJECT_ID" --region="$LOCATION" --format=json > /workspace/release-build.json
-        "$$(gcloud info --format='value(basic.python_location)')" scripts/release/check_release.py "$COMMIT_SHA" /workspace/release-build.json
+        "$$(gcloud info --format='value(basic.python_location)')" scripts/release/check_release.py "$COMMIT_SHA" /workspace/release-build.json --wait
 
   - id: build
     name: gcr.io/cloud-builders/docker
@@ -85,6 +88,7 @@ steps:
       - '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPOSITORY}/${_SERVICE}:$BUILD_ID'
 
   - id: lock-release
+    allowFailure: true
     name: gcr.io/google.com/cloudsdktool/google-cloud-cli:592.0.0-slim
     entrypoint: bash
     args:
@@ -99,18 +103,22 @@ steps:
         gcloud run services describe "${_SERVICE}" --project="$PROJECT_ID" --region="${_REGION}" --format=json > /workspace/prior-service.json
         "$$(gcloud info --format='value(basic.python_location)')" -c 'import json; traffic=json.load(open("/workspace/prior-service.json"))["status"]["traffic"]; revisions=[t["revisionName"] for t in traffic if t.get("percent")==100]; assert len(revisions)==1, "Expected one rollback revision"; print("Rollback revision:",revisions[0])'
         "$$(gcloud info --format='value(basic.python_location)')" scripts/release/check_release.py "$COMMIT_SHA" /workspace/release-build.json
+        touch /workspace/release-locked
 
   - id: deploy
+    allowFailure: true
     name: gcr.io/google.com/cloudsdktool/google-cloud-cli:592.0.0-slim
     entrypoint: bash
     args:
       - -ceu
       - |
+        test -f /workspace/release-locked
         secrets='LINE_MINI_APP_CHANNEL_SECRET=line_mini_app_channel_secret:${_MINI_APP_CHANNEL_SECRET_VERSION},LINE_MESSAGING_API_CHANNEL_SECRET=${_CHANNEL_SECRET_NAME}:${_CHANNEL_SECRET_VERSION},LINE_MESSAGING_API_CHANNEL_ACCESS_TOKEN=${_CHANNEL_ACCESS_TOKEN_NAME}:${_CHANNEL_ACCESS_TOKEN_VERSION},OPENAI_API_KEY=openai-api-key:${_OPENAI_API_KEY_VERSION},CWA_API_KEY=cwa-api-key:${_CWA_API_KEY_VERSION}'
         if [[ -n '${_GEMINI_API_KEY_VERSION}' ]]; then secrets="$$secrets,GEMINI_API_KEY=gemini-api-key:${_GEMINI_API_KEY_VERSION}"; fi
         # Encode all UUID bits in a DNS-safe tag (27 characters including the prefix).
         "$$(gcloud info --format='value(basic.python_location)')" -c 'import base64,sys,uuid; print("c"+base64.b32encode(uuid.UUID(sys.argv[1]).bytes).decode().rstrip("=").lower())' "$BUILD_ID" > /workspace/candidate-tag
-        exec gcloud "$$@" "--image=$$(cat /workspace/release-image)" "--update-secrets=$$secrets" "--tag=$$(cat /workspace/candidate-tag)"
+        gcloud "$$@" "--image=$$(cat /workspace/release-image)" "--update-secrets=$$secrets" "--tag=$$(cat /workspace/candidate-tag)"
+        touch /workspace/release-deployed
       - deploy-candidate
       - run
       - deploy
@@ -132,37 +140,42 @@ steps:
       - --quiet
 
   - id: verify-candidate
+    allowFailure: true
     name: gcr.io/google.com/cloudsdktool/google-cloud-cli:592.0.0-slim
     entrypoint: bash
     args:
       - -ceu
       - |
+        test -f /workspace/release-deployed
         gcloud run services describe "${_SERVICE}" --region="${_REGION}" --project="$PROJECT_ID" --format=json > /workspace/service.json
-        "$$(gcloud info --format='value(basic.python_location)')" scripts/release/verify_candidate.py /workspace/service.json "$$(cat /workspace/candidate-tag)" /workspace/candidate-revision
+        case "${_MINI_APP_ENV}" in
+          developing) expected_liff="${_MINI_APP_DEVELOPING_LIFF_ID}" ;;
+          review) expected_liff="${_MINI_APP_REVIEW_LIFF_ID}" ;;
+          published) expected_liff="${_MINI_APP_PUBLISHED_LIFF_ID}" ;;
+        esac
+        "$$(gcloud info --format='value(basic.python_location)')" scripts/release/verify_candidate.py /workspace/service.json "$$(cat /workspace/candidate-tag)" /workspace/candidate-revision "$$expected_liff"
         revision=$$(cat /workspace/candidate-revision)
         actual=$$(gcloud run revisions describe "$$revision" --region="${_REGION}" --project="$PROJECT_ID" --format='value(status.imageDigest)')
         test "$$actual" = "$$(cat /workspace/release-image)"
         "$$(gcloud info --format='value(basic.python_location)')" scripts/release/check_release.py "$COMMIT_SHA" /workspace/release-build.json
+        touch /workspace/release-verified
 
   - id: sync-line-navigation
+    allowFailure: true
     name: gcr.io/google.com/cloudsdktool/google-cloud-cli:592.0.0-slim
     entrypoint: bash
     args:
       - -ceu
       - |
-        [[ "${_PROMOTE}" == true ]] || exit 0
-        image=$$(cat /workspace/release-image)
-        gcloud "$$@" "--image=$$image"
-        actual=$$(gcloud run jobs describe line-navigation-publisher --project="$PROJECT_ID" --region="${_REGION}" --format='value(spec.template.spec.template.spec.containers[0].image)')
-        [[ "$$actual" == "$$image" ]]
-        gcloud run jobs execute line-navigation-publisher --project="$PROJECT_ID" --region="${_REGION}" --update-env-vars="LINE_RICH_MENU_RESET_ALLOWED=${_ALLOW_RICH_MENU_RESET}" --wait --quiet
+        test -f /workspace/release-verified
+        if [[ "${_PROMOTE}" != true ]]; then touch /workspace/release-published; exit 0; fi
+        "$$(gcloud info --format='value(basic.python_location)')" scripts/release/promote.py "$PROJECT_ID" "${_REGION}" "${_SERVICE}" "${_ALLOW_RICH_MENU_RESET}" "${_MINI_APP_PUBLISHED_LIFF_ID}" "$$@"
+        touch /workspace/release-published
       - sync-navigation
       - run
       - jobs
       - update
       - line-navigation-publisher
-      - '--project=$PROJECT_ID'
-      - '--region=${_REGION}'
       - '--service-account=${_RUNTIME_SERVICE_ACCOUNT}@$PROJECT_ID.iam.gserviceaccount.com'
       - --command=/server
       - --args=sync-line-navigation
@@ -176,23 +189,19 @@ steps:
       - '--set-secrets=LINE_MESSAGING_API_CHANNEL_ACCESS_TOKEN=${_CHANNEL_ACCESS_TOKEN_NAME}:${_CHANNEL_ACCESS_TOKEN_VERSION}'
       - --quiet
 
-  - id: promote-verified-revision
-    name: gcr.io/google.com/cloudsdktool/google-cloud-cli:592.0.0-slim
-    entrypoint: bash
-    args:
-      - -ceu
-      - |
-        [[ "${_PROMOTE}" == true ]] || exit 0
-        revision=$$(cat /workspace/candidate-revision)
-        gcloud run services update-traffic "${_SERVICE}" --region="${_REGION}" --project="$PROJECT_ID" --to-revisions="$$revision=100" --quiet
-        gcloud run services update-traffic "${_SERVICE}" --region="${_REGION}" --project="$PROJECT_ID" --remove-tags="$$(cat /workspace/candidate-tag)" --quiet
-
   - id: confirm-and-unlock
     name: gcr.io/google.com/cloudsdktool/google-cloud-cli:592.0.0-slim
     entrypoint: bash
     args:
       - -ceu
       - |
+        if [[ ! -f /workspace/release-published ]]; then
+          if [[ -s /workspace/lock-generation && ! -e /workspace/rollback-incomplete ]]; then
+            "$$(gcloud info --format='value(basic.python_location)')" scripts/release/release_lock.py release "${_RELEASE_LOCK_BUCKET}" "releases/$PROJECT_ID/${_REGION}/${_SERVICE}.lock"
+          fi
+          echo 'Release incomplete. See candidate, navigation and rollback results above.' >&2
+          exit 1
+        fi
         gcloud run services describe "${_SERVICE}" --region="${_REGION}" --project="$PROJECT_ID" --format=json > /workspace/service.json
         expected=0
         if [[ "${_PROMOTE}" == true ]]; then expected=100; fi
@@ -251,4 +260,4 @@ options:
   logging: CLOUD_LOGGING_ONLY
   dynamicSubstitutions: true
 
-timeout: 2400s
+timeout: 4200s

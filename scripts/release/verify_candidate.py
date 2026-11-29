@@ -6,7 +6,7 @@ from urllib.error import HTTPError
 from urllib.request import urlopen
 
 
-def verify(service, tag):
+def verify(service, tag, expected_liff_id=None):
     targets = [t for t in service["status"]["traffic"] if t.get("tag") == tag]
     if len(targets) != 1:
         raise ValueError("Expected one candidate traffic tag")
@@ -14,9 +14,16 @@ def verify(service, tag):
     if any(t.get("revisionName") == candidate["revisionName"] and t.get("percent", 0)
            for t in service["status"]["traffic"]):
         raise ValueError("Candidate already receives production traffic")
-    url = candidate["url"]
+    verify_url(candidate["url"], expected_liff_id)
+    return candidate["revisionName"]
+
+
+def verify_url(url, expected_liff_id=None):
     with urlopen(url + "/api/v1/miniapp/config", timeout=15) as response:
-        if not json.load(response).get("liffId"):
+        actual = json.load(response).get("liffId")
+        if expected_liff_id and actual != expected_liff_id:
+            raise ValueError("Live LIFF ID differs from the configured environment")
+        if not actual:
             raise ValueError("Candidate has no LIFF configuration")
     with urlopen(url + "/miniapp/object-recognition", timeout=15) as response:
         if response.status != 200 or "text/html" not in response.headers["Content-Type"]:
@@ -27,9 +34,8 @@ def verify(service, tag):
     except HTTPError as error:
         if error.code != 401:
             raise
-    return candidate["revisionName"]
 
 
 if __name__ == "__main__":
-    source, tag, target = sys.argv[1:]
-    Path(target).write_text(verify(json.loads(Path(source).read_text()), tag))
+    source, tag, target, expected_id = sys.argv[1:]
+    Path(target).write_text(verify(json.loads(Path(source).read_text()), tag, expected_id))

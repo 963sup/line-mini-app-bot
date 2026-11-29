@@ -90,20 +90,6 @@ func Sync(ctx context.Context, api *messaging_api.MessagingApiAPI, blob *messagi
 			return fmt.Errorf("rich menu alias %q points to an unmanaged menu", existing.RichMenuAliasId)
 		}
 	}
-	changed, err := removeOldMenus(api, list, aliases, desired, managedIDs, seen, allowReset)
-	if err != nil {
-		return err
-	}
-	if changed {
-		list, err = api.GetRichMenuList()
-		if err != nil {
-			return err
-		}
-		aliases, err = api.GetRichMenuAliasList()
-		if err != nil {
-			return err
-		}
-	}
 	ids := map[string]string{}
 	for _, menu := range desired {
 		hasImage := false
@@ -141,6 +127,35 @@ func Sync(ctx context.Context, api *messaging_api.MessagingApiAPI, blob *messagi
 		}
 	}
 	for _, menu := range desired {
+		remote, err := api.GetRichMenu(ids[menu.Alias])
+		if err != nil {
+			return err
+		}
+		// Decode both sides using the response model: SDK request and response
+		// actions can represent the same wire fields with different Go types.
+		payload, err := json.Marshal(menu.Request)
+		if err != nil {
+			return err
+		}
+		var want messaging_api.RichMenuResponse
+		if err := json.Unmarshal(payload, &want); err != nil {
+			return err
+		}
+		want.RichMenuId = ids[menu.Alias]
+		if !reflect.DeepEqual(remote, &want) {
+			return fmt.Errorf("rich menu definition mismatch: %s", menu.Alias)
+		}
+		res, err := blob.GetRichMenuImage(ids[menu.Alias])
+		if err != nil {
+			return err
+		}
+		data, err := io.ReadAll(io.LimitReader(res.Body, int64(len(menu.Image))+1))
+		res.Body.Close()
+		if err != nil || !bytes.Equal(data, menu.Image) {
+			return fmt.Errorf("rich menu image mismatch: %s", menu.Alias)
+		}
+	}
+	for _, menu := range desired {
 		found := false
 		for _, existing := range aliases.Aliases {
 			if existing.RichMenuAliasId != menu.Alias {
@@ -170,33 +185,6 @@ func Sync(ctx context.Context, api *messaging_api.MessagingApiAPI, blob *messagi
 		}
 	}
 	for _, menu := range desired {
-		remote, err := api.GetRichMenu(ids[menu.Alias])
-		if err != nil {
-			return err
-		}
-		// Decode both sides using the response model: SDK request and response
-		// actions can represent the same wire fields with different Go types.
-		payload, err := json.Marshal(menu.Request)
-		if err != nil {
-			return err
-		}
-		var want messaging_api.RichMenuResponse
-		if err := json.Unmarshal(payload, &want); err != nil {
-			return err
-		}
-		want.RichMenuId = ids[menu.Alias]
-		if !reflect.DeepEqual(remote, &want) {
-			return fmt.Errorf("rich menu definition mismatch: %s", menu.Alias)
-		}
-		res, err := blob.GetRichMenuImage(ids[menu.Alias])
-		if err != nil {
-			return err
-		}
-		data, err := io.ReadAll(io.LimitReader(res.Body, int64(len(menu.Image))+1))
-		res.Body.Close()
-		if err != nil || !bytes.Equal(data, menu.Image) {
-			return fmt.Errorf("rich menu image mismatch: %s", menu.Alias)
-		}
 		actual, err := api.GetRichMenuAlias(menu.Alias)
 		if err != nil || actual.RichMenuId != ids[menu.Alias] {
 			return errors.New("alias readback mismatch")
@@ -206,7 +194,15 @@ func Sync(ctx context.Context, api *messaging_api.MessagingApiAPI, blob *messagi
 	if err != nil || actual.RichMenuId != defaultID {
 		return errors.New("default readback mismatch")
 	}
-	return nil
+	if !allowReset {
+		return nil
+	}
+	aliases, err = api.GetRichMenuAliasList()
+	if err != nil {
+		return err
+	}
+	_, err = removeOldMenus(api, list, aliases, desired, managedIDs, seen, allowReset)
+	return err
 }
 
 func removeOldMenus(api *messaging_api.MessagingApiAPI, list *messaging_api.RichMenuListResponse, aliases *messaging_api.RichMenuAliasListResponse, desired []Menu, managedIDs, desiredAliases map[string]bool, allowReset bool) (bool, error) {
@@ -225,7 +221,10 @@ func removeOldMenus(api *messaging_api.MessagingApiAPI, list *messaging_api.Rich
 	}
 	var obsoleteAliases []string
 	for _, alias := range aliases.Aliases {
-		if managedIDs[alias.RichMenuId] && (old[alias.RichMenuId] || !desiredAliases[alias.RichMenuAliasId]) {
+		if desiredAliases[alias.RichMenuAliasId] && old[alias.RichMenuId] {
+			return false, errors.New("current alias still references obsolete menu")
+		}
+		if managedIDs[alias.RichMenuId] && !desiredAliases[alias.RichMenuAliasId] {
 			obsoleteAliases = append(obsoleteAliases, alias.RichMenuAliasId)
 		}
 	}
@@ -242,13 +241,20 @@ func removeOldMenus(api *messaging_api.MessagingApiAPI, list *messaging_api.Rich
 		return false, err
 	}
 	if current != nil && old[current.RichMenuId] {
-		if _, err := api.CancelDefaultRichMenu(); err != nil {
-			return false, err
-		}
+		return false, errors.New("obsolete rich menu is still the default")
 	}
 	for id := range old {
 		if _, err := api.DeleteRichMenu(id); err != nil {
 			return false, fmt.Errorf("delete old rich menu %s: %w", id, err)
+		}
+	}
+	remaining, err := api.GetRichMenuList()
+	if err != nil {
+		return false, err
+	}
+	for _, menu := range remaining.Richmenus {
+		if old[menu.RichMenuId] {
+			return false, fmt.Errorf("old rich menu still present: %s", menu.RichMenuId)
 		}
 	}
 	return true, nil

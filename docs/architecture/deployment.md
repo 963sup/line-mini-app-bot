@@ -19,9 +19,9 @@ flowchart LR
 
 ## 部署路徑
 
-正式發布的目標配置只有 [cloudbuild.yaml](../../cloudbuild.yaml)。GitHub 的 push 只啟動 Repository checks；取得正式授權後，以手動 trigger 選取同一個 main SHA。建置先比對 Cloud Build 解析的來源與 GitHub push run，再建置映像。部署者持有該服務的 Storage 條件式物件鎖後，記錄回退 revision，以同一個映像 digest 建立無流量候選與 LINE 發布 job。驗收、選單同步及切流量依序執行。Firestore 索引、TTL 與 IAM 是另行核准的基礎設施變更。
+正式發布沿用 [cloudbuild.yaml](../../cloudbuild.yaml) 與 Dockerfile。GitHub 的 main push 啟動 Repository checks，Cloud Build 的 GitHub trigger 等待同一個完整 SHA 通過 CI，並確認仍是 main 最新提交，才建置映像及部署零流量候選。日常開發的發布目標為 Published。候選及正式網址都須回傳設定的 Published LIFF ID。
 
-切換前仍使用 GitHub managed push trigger 的內嵌 Build、Push、Deploy、SyncRichMenus。其 Deploy 在選單同步前即可接流量，且與 GitHub CI 獨立。平台實際狀態與切換證據記在發布 Issue。
+發布鎖涵蓋候選、LINE 選單及切流。發布前保存舊版 Job 設定與 revision。入口切換失敗時回切流量並還原舊版選單。正式流量與服務驗證完成後才清除舊選單；清理失敗時保留已上線版本，從 Cloud Build 的 Job 結果追查。Firestore 索引、TTL 與 IAM 依專項授權管理。
 
 ## Runtime 設定
 
