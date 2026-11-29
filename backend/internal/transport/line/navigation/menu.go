@@ -87,6 +87,10 @@ func featureURL(appURL, feature, groupID string) string {
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil {
 		return ""
 	}
+	if feature == "" {
+		u.RawQuery, u.Fragment, u.ForceQuery = "", "", false
+		return u.String()
+	}
 	q := u.Query()
 	q.Set("menu", feature)
 	q.Del("group")

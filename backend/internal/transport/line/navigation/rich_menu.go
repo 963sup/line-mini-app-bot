@@ -63,7 +63,7 @@ func AttendanceRichMenuAliases() []string {
 
 func AttendanceRichMenus(appURL string) map[string]*messaging_api.RichMenuRequest {
 	layout := attendanceMenu
-	miniAppURL := featureURL(appURL, "attendance", "")
+	miniAppURL := featureURL(appURL, "", "")
 	if miniAppURL == "" {
 		return nil
 	}

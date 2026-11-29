@@ -84,7 +84,6 @@ async function main() {
             >
               <span style={{ fontSize: 72, fontWeight: current.alias === page.alias ? 700 : 500 }}>
                 {page.label}
-                {page.alias === current.alias ? " · " + layout.privateLabel : ""}
               </span>
             </div>
           ))}

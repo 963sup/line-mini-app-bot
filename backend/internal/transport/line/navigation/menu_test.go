@@ -83,7 +83,7 @@ func TestAttendanceRichMenuArtworkLayoutAndActions(t *testing.T) {
 	}
 	menus := AttendanceRichMenus("https://miniapp.line.me/example")
 	compact := menus[aliases[0]]
-	if !compact.Selected || compact.Size.Height != 250 || len(compact.Areas) != 2 || compact.Areas[0].Action.(*messaging_api.RichMenuSwitchAction).RichMenuAliasId != aliases[1] || compact.Areas[1].Action.(*messaging_api.UriAction).Uri != "https://miniapp.line.me/example?menu=attendance" {
+	if !compact.Selected || compact.Size.Height != 250 || len(compact.Areas) != 2 || compact.Areas[0].Action.(*messaging_api.RichMenuSwitchAction).RichMenuAliasId != aliases[1] || compact.Areas[1].Action.(*messaging_api.UriAction).Uri != "https://miniapp.line.me/example" {
 		t.Fatal("invalid compact entry")
 	}
 	for i, alias := range aliases[1:] {
@@ -114,7 +114,7 @@ func TestAttendanceRichMenuArtworkLayoutAndActions(t *testing.T) {
 			t.Fatalf("invalid function menu entrance: %+v", menu.Areas[4])
 		}
 		app, ok := menu.Areas[5].Action.(*messaging_api.UriAction)
-		if !ok || app.Uri != "https://miniapp.line.me/example?menu=attendance" || menu.Areas[5].Bounds.X != 1250 || menu.Areas[5].Bounds.Y != 1326 {
+		if !ok || app.Uri != "https://miniapp.line.me/example" || menu.Areas[5].Bounds.X != 1250 || menu.Areas[5].Bounds.Y != 1326 {
 			t.Fatalf("invalid MINI App exit: %+v", menu.Areas[5])
 		}
 	}
