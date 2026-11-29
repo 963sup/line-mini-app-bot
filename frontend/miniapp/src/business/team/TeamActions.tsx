@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ResourceAction as TeamAction } from "@/shared/ResourceAction";
 import type { components } from "@repo/api-client";
 import { useSession } from "@/identity/Session";
@@ -22,6 +23,7 @@ export function TeamManagement({
   onDenied?: (error: unknown) => void;
 }) {
   const { request } = useSession();
+  const [current, setCurrent] = useState("");
   return (
     <>
       <TeamAction
@@ -52,7 +54,15 @@ export function TeamManagement({
       >
         <FormField>
           LINE 群組 ID（選填，連結時須由指定設定人操作）
-          <Input name="groupId" pattern="C[0-9a-f]{32}" />
+          <Input
+            defaultValue={
+              typeof window !== "undefined"
+                ? new URLSearchParams(window.location.search).get("setupGroup") || ""
+                : ""
+            }
+            name="groupId"
+            pattern="C[0-9a-f]{32}"
+          />
         </FormField>
         <FormField>
           既有團隊 ID（新建時留空）
@@ -64,9 +74,32 @@ export function TeamManagement({
         </FormField>
       </TeamAction>
       <TeamAction
+        label="查詢團隊連結"
+        onChanged={() => {}}
+        execute={(data, signal) =>
+          request(
+            (api, s) =>
+              api.GET("/api/v1/teams/{teamId}/line-binding", {
+                params: { path: { teamId: String(data.get("lookupTeam")).trim() } },
+                signal: s,
+              }),
+            { signal },
+          ).then((value) => setCurrent(value.groupId || "尚未連結"))
+        }
+      >
+        <FormField>
+          查詢團隊 ID
+          <Input name="lookupTeam" required />
+        </FormField>
+        {current && <p>{current}</p>}
+      </TeamAction>
+      <TeamAction
         key={`chat:${scope}:${managementId}`}
         label="更新聊天室連結"
-        onChanged={onChanged}
+        onChanged={() => {
+          setCurrent("");
+          onChanged();
+        }}
         onDenied={onDenied}
         execute={(data, signal) => {
           if (!data.has("requestId")) data.set("requestId", crypto.randomUUID());
@@ -93,7 +126,16 @@ export function TeamManagement({
         </FormField>
         <FormField>
           要連結或解除的 LINE 群組 ID
-          <Input name="bindingGroup" required pattern="C[0-9a-f]{32}" />
+          <Input
+            defaultValue={
+              typeof window !== "undefined"
+                ? new URLSearchParams(window.location.search).get("setupGroup") || ""
+                : ""
+            }
+            name="bindingGroup"
+            required
+            pattern="C[0-9a-f]{32}"
+          />
         </FormField>
         <FormField>
           聊天室操作

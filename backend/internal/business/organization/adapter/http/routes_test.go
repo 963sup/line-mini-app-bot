@@ -231,6 +231,12 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	if err = store.Observe(ctx, event); err != nil {
 		t.Fatal(err)
 	}
+	if !strings.Contains(string(call("GET", "groups/"+gid+"/team", "", 200)), teamID) {
+		t.Fatal("group did not resolve its independent team")
+	}
+	verified = false
+	call("GET", "groups/"+gid+"/team", "", 404)
+	verified = true
 	if out := os.Getenv("MINIAPP_BROWSER_EXPORT"); out != "" {
 		t.Run("browser team opening and attendance selection", func(t *testing.T) { runTeamBrowser(t, out, mux, teams, store, &owner, id) })
 	}
@@ -275,6 +281,8 @@ func TestWorkspaceLifecycle(t *testing.T) {
 		unlink := `{"groupId":"` + gid + `","linked":false,"requestId":"` + uuid.NewString() + `"}`
 		linkAgain := `{"groupId":"` + gid + `","linked":true,"requestId":"` + uuid.NewString() + `"}`
 		owner = viewer
+		call("GET", "groups/"+gid+"/team", "", 404)
+		call("GET", path, "", 404)
 		call("PUT", path, unlink, 404)
 		owner = original
 		verified = false

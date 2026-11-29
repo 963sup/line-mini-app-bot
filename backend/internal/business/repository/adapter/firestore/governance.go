@@ -57,6 +57,9 @@ func (s *Store) CreateRepository(ctx context.Context, actor, id, name string, ki
 		if err := tx.Create(ref, d); err != nil {
 			return err
 		}
+		if err := tx.Create(ref.Collection("changes").Doc("1"), map[string]any{"action": "created", "actorUserId": actor, "ownerType": string(kind), "ownerId": owner, "at": db.ServerTimestamp, "version": int64(1)}); err != nil {
+			return err
+		}
 		candidate := s.channel().Collection("repositoryUsers").Doc(firestorekey.Digest([]byte(actor))).Collection("repositories").Doc(id)
 		return tx.Set(candidate, map[string]any{"repositoryId": id})
 	})
@@ -147,4 +150,75 @@ func (s *Store) ChangeLineBinding(ctx context.Context, actor, id, group, request
 		}
 		return tx.Create(receipt, map[string]any{"actorUserId": actor, "groupId": group, "linked": linked, "at": db.ServerTimestamp})
 	})
+}
+
+func (s *Store) GetLineBinding(ctx context.Context, actor, id string) (*string, error) {
+	if !entity.ValidID(id) {
+		return nil, entity.ErrInput
+	}
+	var group *string
+	err := s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+		group = nil
+		repo, err := decode(tx.Get(s.repositoryRef(id)))
+		if err != nil {
+			return err
+		}
+		if err := s.requireManager(tx, actor, repo); err != nil {
+			return err
+		}
+		docs, err := tx.Documents(s.channel().Collection("repositoryLineBindings").Where("repositoryId", "==", id).Limit(2)).GetAll()
+		if err != nil {
+			return err
+		}
+		if len(docs) == 0 {
+			return nil
+		}
+		if len(docs) != 1 {
+			return entity.ErrUnavailable
+		}
+		var b lineBindingDocument
+		if err := docs[0].DataTo(&b); err != nil {
+			return err
+		}
+		if !lineid.ValidGroup(b.GroupID) {
+			return entity.ErrUnavailable
+		}
+		group = &b.GroupID
+		return nil
+	})
+	return group, err
+}
+
+func (s *Store) GroupRepository(ctx context.Context, actor, group string) (string, error) {
+	var id string
+	err := s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+		snap, err := tx.Get(s.lineBindingRef(group))
+		if status.Code(err) == codes.NotFound {
+			return entity.ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		var binding lineBindingDocument
+		if err := snap.DataTo(&binding); err != nil {
+			return err
+		}
+		if binding.GroupID != group || binding.Status != "ACTIVE" || !entity.ValidID(binding.RepositoryID) {
+			return entity.ErrNotFound
+		}
+		repo, err := decode(tx.Get(s.repositoryRef(binding.RepositoryID)))
+		if err != nil {
+			return err
+		}
+		allowed, err := repositoryapp.CanRead(actor, repo, s.organizationCheck(tx))
+		if err != nil {
+			return err
+		}
+		if !allowed {
+			return entity.ErrNotFound
+		}
+		id = repo.ID
+		return nil
+	})
+	return id, err
 }

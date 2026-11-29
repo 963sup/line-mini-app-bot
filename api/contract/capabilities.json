@@ -1756,6 +1756,62 @@
       "consumers": [
         "frontend/miniapp/src/business/repository/Governance.tsx"
       ]
+    },
+    {
+      "operationId": "getTeamLineBinding",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/teams/{teamId}/line-binding",
+      "owner": "team",
+      "adapter": "backend/internal/business/team/adapter/http/routes.go",
+      "handler": "GetTeamLineBinding",
+      "core": "backend/internal/business/team/adapter/firestore/store.go",
+      "specification": "docs/design/domain_rules.md",
+      "consumers": [
+        "frontend/miniapp/src/business/team/TeamActions.tsx"
+      ]
+    },
+    {
+      "operationId": "getRepositoryLineBinding",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/repositories/{id}/line-binding",
+      "owner": "repository",
+      "adapter": "backend/internal/business/repository/adapter/http/routes.go",
+      "handler": "GetRepositoryLineBinding",
+      "core": "backend/internal/business/repository/adapter/firestore/governance.go",
+      "specification": "docs/design/domain_rules.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/Governance.tsx"
+      ]
+    },
+    {
+      "operationId": "getGroupTeam",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/groups/{groupId}/team",
+      "owner": "team",
+      "adapter": "backend/internal/business/team/adapter/http/routes.go",
+      "handler": "GetGroupTeam",
+      "core": "backend/internal/business/team/adapter/firestore/store.go",
+      "specification": "docs/design/domain_rules.md",
+      "consumers": [
+        "frontend/miniapp/src/navigation/home/ResourceSection.tsx"
+      ]
+    },
+    {
+      "operationId": "getGroupRepository",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/groups/{groupId}/repository",
+      "owner": "repository",
+      "adapter": "backend/internal/business/repository/adapter/http/routes.go",
+      "handler": "GetGroupRepository",
+      "core": "backend/internal/business/repository/adapter/firestore/governance.go",
+      "specification": "docs/design/domain_rules.md",
+      "consumers": [
+        "frontend/miniapp/src/navigation/home/ResourceSection.tsx"
+      ]
     }
   ],
   "events": [
@@ -1978,6 +2034,8 @@
     "/api/v1/me/organization-context": "Current user organization selection.",
     "/api/v1/teams/{teamId}/management": "Singleton management scope of a LINE team.",
     "/api/v1/teams/{teamId}/line-binding": "Singleton LINE chat link for a Team.",
-    "/api/v1/repositories/{id}/line-binding": "Singleton LINE chat link for a Repository."
+    "/api/v1/repositories/{id}/line-binding": "Singleton LINE chat link for a Repository.",
+    "/api/v1/groups/{groupId}/team": "Singleton team linked to the external group.",
+    "/api/v1/groups/{groupId}/repository": "Singleton repository linked to the external group."
   }
 }

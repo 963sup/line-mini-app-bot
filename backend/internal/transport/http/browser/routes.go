@@ -30,6 +30,18 @@ func serveMiniApp(w http.ResponseWriter, r *http.Request) {
 			menu = nested.Query().Get("menu")
 		}
 		switch menu {
+		case "home", "enterprises", "organizations", "teams", "account", "group-setup":
+			target := url.Values{"section": []string{menu}}
+			if menu == "group-setup" {
+				group := query.Get("group")
+				if group == "" && nested != nil {
+					group = nested.Query().Get("group")
+				}
+				target.Set("setupGroup", group)
+			}
+			r.URL.RawQuery = target.Encode()
+			redirectMiniAppPath(w, r, "/miniapp")
+			return
 		case "attendance", "missing-punch", "correction", "leave", "review", "repositories":
 			query.Del("menu")
 			if menu == "attendance" {

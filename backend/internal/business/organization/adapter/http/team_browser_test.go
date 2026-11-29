@@ -2,10 +2,14 @@ package organizationhttp
 
 import (
 	"context"
+	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
+	repohttp "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/http"
+	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
+	repoentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	browser "github.com/963sup/line-mini-app-bot/internal/transport/http/browser"
 	"net/http"
 	"net/http/httptest"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -35,13 +39,22 @@ func runTeamBrowser(t *testing.T, out string, mux *http.ServeMux, teams teamdb.S
 	}
 	grouphttp.Register(mux, teamdb.GroupCatalog{Store: teams, Candidates: membershipdb.TeamCandidates}, user)
 	attendancehttp.RegisterAttendanceAPI(mux, attendancehttp.NewAttendance(&attendancedb.Attendance{Client: teams.DB, ChannelID: teams.Channel}, time.FixedZone("Taipei", 8*3600), chatMember(group), nil), user)
-	for _, path := range []string{"/miniapp", "/miniapp/missing-punch"} {
-		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) { http.ServeFile(w, r, filepath.Join(out, path+".html")) })
+	repoGroup := "C" + strings.Repeat("d", 32)
+	repos := &repodb.Store{Client: teams.DB, ChannelID: teams.Channel}
+	if err := repos.ObserveGroup(t.Context(), repoentity.GroupObservation{GroupID: repoGroup, Status: "ACTIVE", At: time.Now(), EventID: "repo-join"}); err != nil {
+		t.Fatal(err)
 	}
-	mux.Handle("/", http.FileServer(http.Dir(out)))
+	if _, err := teams.DB.Collection("channels").Doc(teams.Channel).Collection("lineGroupSetupOperators").Doc(repoGroup).Set(t.Context(), map[string]any{"userId": string(*user)}); err != nil {
+		t.Fatal(err)
+	}
+	repohttp.Register(mux, &repoapp.Service{Store: repos, Governance: repos, VerifyGroupMember: chatMember(repoGroup).IsMember}, user)
+	t.Setenv("FRONTEND_DIR", out)
+	if err := browser.Register(mux); err != nil {
+		t.Fatal(err)
+	}
 	server := httptest.NewServer(mux)
 	defer server.Close()
-	cmd := exec.CommandContext(t.Context(), "python3", "testdata/team_browser.py", server.URL, string(*user), org, group)
+	cmd := exec.CommandContext(t.Context(), "python3", "testdata/team_browser.py", server.URL, string(*user), org, group, repoGroup)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, output)
 	}

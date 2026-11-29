@@ -146,6 +146,9 @@ func (s Store) CommitActivation(ctx context.Context, cmd teamdomain.Activation, 
 			return nil, nil
 		}
 		if roomRef != nil {
+			if err := tx.Create(ref.Collection("lineBindingChanges").Doc("activation"), map[string]any{"actorUserId": cmd.Actor, "groupId": cmd.GroupID, "linked": true, "at": firestore.ServerTimestamp}); err != nil {
+				return nil, err
+			}
 			if err := tx.Delete(nomination); err != nil {
 				return nil, err
 			}
@@ -294,17 +297,7 @@ func (s Store) CommitLineBinding(ctx context.Context, cmd teamdomain.LineBinding
 	}
 	_, err := orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*struct{}, error) {
 		ref := root.Collection("teams").Doc(cmd.TeamID)
-		team, err := orgstore.Read(tx, ref)
-		if err != nil {
-			return nil, err
-		}
-		if team.Disabled || team.Status != "ACTIVE" {
-			return nil, teamdomain.ErrActivationDenied
-		}
-		err = s.OpenMembership(tx, root, cmd.TeamID, team.Scope, team.Manager, cmd.Actor, "", true)
-		if errors.Is(err, membershipapp.ErrForbidden) {
-			return nil, teamdomain.ErrActivationDenied
-		}
+		team, err := s.managedTeam(tx, root, ref, cmd.Actor)
 		if err != nil {
 			return nil, err
 		}
@@ -363,4 +356,71 @@ func (s Store) CommitLineBinding(ctx context.Context, cmd teamdomain.LineBinding
 		return nil, tx.Create(receipt, map[string]any{"actorUserId": cmd.Actor, "groupId": cmd.GroupID, "linked": cmd.Linked, "at": firestore.ServerTimestamp})
 	})
 	return err
+}
+
+func (s Store) managedTeam(tx *firestore.Transaction, root, ref *firestore.DocumentRef, actor string) (orgstore.Document, error) {
+	team, err := orgstore.Read(tx, ref)
+	if err != nil {
+		return team, err
+	}
+	if team.Disabled || team.Status != "ACTIVE" {
+		return team, teamdomain.ErrActivationDenied
+	}
+	if s.OpenMembership == nil {
+		return team, groupport.ErrUnavailable
+	}
+	err = s.OpenMembership(tx, root, ref.ID, team.Scope, team.Manager, actor, "", true)
+	if errors.Is(err, membershipapp.ErrForbidden) {
+		return team, teamdomain.ErrActivationDenied
+	}
+	if err != nil {
+		return team, err
+	}
+
+	return team, nil
+}
+func (s Store) GetLineBinding(ctx context.Context, actor, id string) (*string, error) {
+	if !validTeamID(id) {
+		return nil, organizationDomainEntity.ErrInvalid
+	}
+	return orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*string, error) {
+		team, err := s.managedTeam(tx, root, root.Collection("teams").Doc(id), actor)
+		if err != nil || team.GroupID == "" {
+			return nil, err
+		}
+		return &team.GroupID, nil
+	})
+}
+
+func (s Store) GroupTeam(ctx context.Context, actor, group string) (*teamApplicationDto.LinkedTeam, error) {
+	if !lineid.ValidGroup(group) {
+		return nil, organizationDomainEntity.ErrInvalid
+	}
+	if s.TeamMember == nil {
+		return nil, groupport.ErrUnavailable
+	}
+	return orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*teamApplicationDto.LinkedTeam, error) {
+		room, err := orgstore.Read(tx, root.Collection("teamLineGroups").Doc(group))
+		if err != nil {
+			return nil, err
+		}
+		if !validTeamID(room.TeamID) || room.LineDisconnected || room.LineEventID == "" {
+			return nil, organizationDomainEntity.ErrNotFound
+		}
+		team, err := orgstore.Read(tx, root.Collection("teams").Doc(room.TeamID))
+		if err != nil {
+			return nil, err
+		}
+		if team.Disabled || team.Status != "ACTIVE" || team.GroupID != group {
+			return nil, organizationDomainEntity.ErrNotFound
+		}
+		visible, err := s.TeamMember(tx, root, room.TeamID, team.Scope, team.Manager, actor)
+		if err != nil {
+			return nil, err
+		}
+		if !visible {
+			return nil, organizationDomainEntity.ErrNotFound
+		}
+		return &teamApplicationDto.LinkedTeam{TeamID: room.TeamID, Name: team.Name, ManagementScope: team.Scope, ManagementID: team.Manager}, nil
+	})
 }

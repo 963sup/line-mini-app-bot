@@ -18,11 +18,11 @@ owner: LINE integration
 | Interaction | Trigger                                                  | Context | Owner                                                                | 行為                                          | 回覆或輸出                        |
 | ----------- | -------------------------------------------------------- | ------- | -------------------------------------------------------------------- | --------------------------------------------- | --------------------------------- |
 | Transport   | `POST /webhooks/line/{channel}`                          | 全部    | `transport/line`                                                     | 限制 body、驗簽、設定批次期限並依序分派       | HTTP 狀態                         |
-| Chat        | `FollowEvent`                                            | 私聊    | Repository                                                           | 觀測個人身分並建立或恢復個人 Repository       | 無                                |
+| Chat        | `FollowEvent`                                            | 私聊    | Repository                                                           | 觀測個人身分並建立或恢復個人 Repository       | 個人功能 Quick Reply              |
 | Chat        | 已登錄文字指令                                           | 私聊    | Navigation、Attendance、Organization、Membership、Repository、Object | 執行對應用例或產生入口                        | Text／Quick Reply／Template／Flex |
 | Chat        | 未知文字                                                 | 私聊    | Navigation                                                           | 保持安靜                                      | 無                                |
 | Chat        | `menu`、`help`、`miniapp`、`attendance-history` postback | 私聊    | Navigation、Attendance                                               | 提供功能 Quick Reply、MINI App 入口或我的出勤 | Quick Reply／Template／Flex       |
-| Group       | `JoinEvent`                                              | 群組    | Team、Repository                                                     | 建立群組觀測                                  | 無                                |
+| Group       | `JoinEvent`                                              | 群組    | Team、Repository                                                     | 建立群組觀測並提供協作入口                    | Flex                              |
 | Group       | `LeaveEvent`                                             | 群組    | Team、Repository                                                     | 將群組觀測標記為非啟用                        | 無                                |
 | Group       | `MemberJoinedEvent`                                      | 群組    | Team、Repository                                                     | 更新群組成員觀測                              | 無                                |
 | Group       | 一般文字訊息                                             | 群組    | Team、Repository、Summary                                            | 更新群組觀測並靜默收集可摘要訊息              | 無                                |
@@ -34,6 +34,33 @@ owner: LINE integration
 | Publication | Rich Menu 部署工作                                       | 私聊    | Navigation、`platform/line/richmenu`                                 | 比對定義、圖片、Alias，同步並設定預設選單     | Compact 與三個出勤頁              |
 
 文字指令的完整字面值與用途見 [LINE Bot 聊天指令](../references/line_commands.md)。Observer 只記錄已驗簽的平台事實，不宣稱 LINE 群組、成員資格或外部 ID 是業務授權。
+
+## 聊天室與業務資源
+
+```mermaid
+flowchart LR
+    Identity --> Actor
+    Actor -->|本人擁有| Repository
+    Organization -->|擁有| Repository
+    Organization -->|管理| Team
+    Enterprise -->|管理| Team
+    Group[LINE Group] -->|teamLineGroups| Team
+    Group -->|repositoryLineBindings| Repository
+```
+
+每個聊天室最多連結一個 Team 和一個 Repository，每個資源同時最多連結一個聊天室。兩種用途各自獨立。聊天室離線後保留連結及業務資料；換群先解除再重新指定。建立 Repository 時必須明選 User 或 Organization，使用獨立資源 ID 重送。
+
+| Actor 與情境                     | 資源及操作              | 交易內資格與規則                                             | 狀態、紀錄與結果                                             |
+| -------------------------------- | ----------------------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
+| 個人或組織 Owner，MINI App       | 建立 Repository         | 重新核對指定 Owner 的管理資格及同 ID 的內容                  | 建立資源、建立紀錄與列表索引；重送取得原結果                 |
+| 上層管理者，MINI App             | 建立 Team               | P0 上層資格與初始維護者資格                                  | 建立 Team、Membership 與開通稽核                             |
+| 被指定的設定人，從私聊或群組進入 | 連結 Team 或 Repository | 當前資源管理權、當前群組資格、已觀察的連線、未占用與獨立指定 | 消耗一次指定並原子更新連結；既有資源變更寫入請求收據         |
+| 當前資源管理者，MINI App         | 查詢或解除連結          | 重新核對資源方資格；解除時比對兩端                           | 離群後仍可查詢及解除；解除保留業務資料及正式 Membership      |
+| LINE Webhook，群組               | 觀察加入、離群及重入    | 驗簽並比較領域自己的事件水位                                 | 更新連線狀態；加入時提供通用入口，結果及私有內容於登入後顯示 |
+
+`PUT /api/v1/repositories/{id}` 建立 Repository。`GET`、`PUT /api/v1/repositories/{id}/line-binding` 及 `GET`、`PUT /api/v1/teams/{teamId}/line-binding` 查詢及變更聊天室連結。群組入口以 `GET /api/v1/groups/{groupId}/team` 解析團隊，同時檢查當前 LINE 成員與正式 Team 資格。對應的 `GET /api/v1/groups/{groupId}/repository` 在交易內重查有效連結與 Repository 讀取資格。群組共用連結只攜帶外部聊天室識別。請求收據位於各資源的 `lineBindingChanges/{requestId}`，保存操作者、聊天室、連結方向及伺服器時間。指定程序見 [LINE 後端責任](../architecture/line.md)。
+
+從群組建立 Repository 採兩個可分別確認的步驟。成功建立後開啟已有永久 ID 的資源，再確認群組連結；第二步失敗時，已建立的資源可再次開啟。群組名稱、前端傳入的 ID 與使用者的導覽偏好均不授予資格。
 
 ## 十種介面現況
 
@@ -234,31 +261,14 @@ Calendar、Kanban、Tabs、Dialog、Sheet 等是 Web 設計選項，畫面與資
 
 ## Quick Reply 完整登錄
 
-`/menu`、`選單`、`功能`、`/help`、群組加入事件與一對一未知文字均收斂到相同 Quick Reply。`appURL` 由 Bootstrap 注入；只有可解析且具有 host 的 HTTPS URL 可產生日誌與空間 URI。Quick Reply 的 MINI App postback 只在 `appURL` 非空時顯示，點擊後再由 Buttons Template 回覆正式入口。
+`/menu`、`選單`、`功能` 與 `/help` 依聊天室類型回覆 Quick Reply。一般文字維持靜默。首次收到可回覆的 JoinEvent 時，群組收到一張協作卡；重送事件略過重複回覆。
 
-### 一對一聊天室
-
-| 順序 | 功能 ID               | 顯示名稱 | Action   | Payload／目的地         | 出現條件              |
-| ---: | --------------------- | -------- | -------- | ----------------------- | --------------------- |
-|    1 | `attendance-history`  | 我的出勤 | Message  | `出勤紀錄`              | 一對一選單固定顯示    |
-|    2 | `create-organization` | 建立組織 | Message  | `建立組織`              | 一對一選單固定顯示    |
-|    3 | `create-enterprise`   | 建立企業 | Message  | `建立企業`              | 一對一選單固定顯示    |
-|    4 | `repository-space`    | 空間     | URI      | `appURL?repositories=1` | `appURL` 是有效 HTTPS |
-|    5 | `open-mini-app`       | MINI App | Postback | `action=miniapp`        | `appURL` 非空         |
-
-### 群組聊天室
-
-| 順序 | 功能 ID                 | 顯示名稱 | Action   | Payload／目的地                                                | 出現條件                                                                              |
-| ---: | ----------------------- | -------- | -------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-|    1 | `attendance-punch`      | 打卡     | Message  | `打卡`                                                         | 群組選單固定顯示                                                                      |
-|    2 | `journal-compose`       | 日誌     | URI      | `appURL` + `journal=1&journalCompose=1&journalRepository=<ID>` | `appURL` 是有效 HTTPS；只有恰好一個有效 repository ID 時附 ID，否則仍可開啟未綁定日誌 |
-|    3 | `attendance-board`      | 出勤     | Message  | `出勤`                                                         | 群組選單固定顯示                                                                      |
-|    4 | `leave-registration`    | 請假     | Message  | `請假`                                                         | 群組選單固定顯示                                                                      |
-|    5 | `missing-punch-request` | 補卡     | Message  | `補卡`                                                         | 群組選單固定顯示                                                                      |
-|    6 | `time-correction`       | 更正     | Message  | `更正`                                                         | 群組選單固定顯示                                                                      |
-|    7 | `conversation-summary`  | 摘要     | Message  | `摘要`                                                         | 群組選單固定顯示                                                                      |
-|    8 | `repository-space`      | 空間     | URI      | `appURL?repositories=1&repository=<ID>`                        | `appURL` 是有效 HTTPS，且恰好一個 ID 符合 32 位小寫十六進位格式                       |
-|    9 | `open-mini-app`         | MINI App | Postback | `action=miniapp`                                               | `appURL` 非空                                                                         |
+| 情境           | Quick Reply 入口                     | 目的地                                                        |
+| -------------- | ------------------------------------ | ------------------------------------------------------------- |
+| 一對一功能選單 | 補卡、更正、請假、審核、儲存庫       | 對應既有 MINI App 流程                                        |
+| 一對一個人導覽 | 我的首頁、企業、組織、團隊、個人設定 | 登入後顯示個人資源、可用治理範圍或帳號操作                    |
+| 群組           | 本群組出勤                           | 既有出勤入口，帶外部聊天室識別                                |
+| 群組           | 開啟群組協作／設定群組連結           | 傳入外部聊天室識別，登入後重新解析可讀取的 Team 與 Repository |
 
 ### 打卡流程
 
@@ -266,20 +276,20 @@ Calendar、Kanban、Tabs、Dialog、Sheet 等是 Web 設計選項，畫面與資
 
 ## 重構前後分配矩陣
 
-| 互動語意                          | 重構前                  | 重構後            | 統一理由                     |
-| --------------------------------- | ----------------------- | ----------------- | ---------------------------- |
-| `/help`、加入與未知文字的功能導航 | Flex                    | Quick Reply       | 暫時性功能引導               |
-| MINI App 單一入口                 | Flex                    | Buttons Template  | 單一資源入口                 |
-| 打卡五項選擇                      | Flex                    | Quick Reply       | 當前流程選項                 |
-| 本人出勤群組／月份                | Flex                    | Carousel Template | 多筆同類資源                 |
-| 本人月度出勤結果                  | Flex                    | Flex              | 統計、明細與分頁的結構化內容 |
-| 群組出勤統計                      | Text                    | Flex              | 統計看板需要清楚資訊層級     |
-| 物件範本入口                      | 含裸 URL 的 Text        | Buttons Template  | 單一資源入口                 |
-| 組織／企業建立結果入口            | Text + 單項 Quick Reply | Buttons Template  | 單一新建資源入口             |
-| 我的工程                          | 含多個裸 URL 的 Text    | Carousel Template | 多筆同類資源                 |
-| 請假、補卡、更正與漏下班入口      | 混用單一補正入口        | Buttons Template  | 依使用者目的拆分入口與引導   |
-| 通知、摘要、天氣、邀請、錯誤      | Text                    | Text              | 原分配正確                   |
-| 固定出勤入口                      | Rich Menu               | Rich Menu         | 原分配正確                   |
+| 互動語意                     | 重構前                  | 重構後            | 統一理由                     |
+| ---------------------------- | ----------------------- | ----------------- | ---------------------------- |
+| `/help` 功能導航             | Flex                    | Quick Reply       | 暫時性功能引導               |
+| MINI App 單一入口            | Flex                    | Buttons Template  | 單一資源入口                 |
+| 打卡五項選擇                 | Flex                    | Quick Reply       | 當前流程選項                 |
+| 本人出勤群組／月份           | Flex                    | Carousel Template | 多筆同類資源                 |
+| 本人月度出勤結果             | Flex                    | Flex              | 統計、明細與分頁的結構化內容 |
+| 群組出勤統計                 | Text                    | Flex              | 統計看板需要清楚資訊層級     |
+| 物件範本入口                 | 含裸 URL 的 Text        | Buttons Template  | 單一資源入口                 |
+| 組織／企業建立結果入口       | Text + 單項 Quick Reply | Buttons Template  | 單一新建資源入口             |
+| 我的工程                     | 含多個裸 URL 的 Text    | Carousel Template | 多筆同類資源                 |
+| 請假、補卡、更正與漏下班入口 | 混用單一補正入口        | Buttons Template  | 依使用者目的拆分入口與引導   |
+| 通知、摘要、天氣、邀請、錯誤 | Text                    | Text              | 原分配正確                   |
+| 固定出勤入口                 | Rich Menu               | Rich Menu         | 原分配正確                   |
 
 ## 指令、Postback 與適用規則
 

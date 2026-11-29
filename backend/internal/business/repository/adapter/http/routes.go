@@ -3,6 +3,7 @@ package repositoryhttp
 import (
 	repositoryApplication "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
 	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
 )
 
 import (
@@ -150,7 +151,7 @@ func writeError(w http.ResponseWriter, err error) bool {
 	case errors.Is(err, repositoryDomainEntity.ErrCursor):
 		transport.WriteServiceError(w, 400, "invalid_cursor", "分頁已失效，請重新查詢。", err)
 	case errors.Is(err, repositoryDomainEntity.ErrInput):
-		transport.WriteServiceError(w, 400, "invalid_input", "地址內容無效。", err)
+		transport.WriteServiceError(w, 400, "invalid_input", "儲存庫操作內容無效。", err)
 	case errors.Is(err, repositoryDomainEntity.ErrConflict):
 		transport.WriteServiceError(w, 409, "conflict", "空間資料已更新，請重新載入。", err)
 	default:
@@ -200,4 +201,48 @@ func (s *repositoryServer) SetRepositoryLineBinding(w http.ResponseWriter, r *ht
 		}
 		return s.service.ChangeLineBinding(ctx, actor, id, input.GroupId, input.RequestId.String(), input.Action == "link")
 	})
+}
+
+func (s *repositoryServer) GetRepositoryLineBinding(w http.ResponseWriter, r *http.Request, id string) {
+	actor, _, ok := s.auth.Authenticate(w, r)
+	if !ok {
+		return
+	}
+	if s.service == nil || s.service.Governance == nil {
+		writeError(w, repositoryDomainEntity.ErrUnavailable)
+		return
+	}
+	group, err := s.service.Governance.GetLineBinding(r.Context(), actor, id)
+	if !writeError(w, err) {
+		transport.WriteJSON(w, 200, map[string]any{"groupId": group})
+	}
+}
+
+func (s *repositoryServer) GetGroupRepository(w http.ResponseWriter, r *http.Request, groupId string) {
+	actor, _, ok := s.auth.Authenticate(w, r)
+	if !ok {
+		return
+	}
+	if !lineid.ValidGroup(groupId) {
+		writeError(w, repositoryDomainEntity.ErrInput)
+		return
+	}
+	if s.service == nil || s.service.Governance == nil || s.service.VerifyGroupMember == nil {
+		writeError(w, repositoryDomainEntity.ErrUnavailable)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
+	defer cancel()
+	member, err := s.service.VerifyGroupMember(ctx, groupId, actor)
+	if writeError(w, err) {
+		return
+	}
+	if !member {
+		writeError(w, repositoryDomainEntity.ErrNotFound)
+		return
+	}
+	id, err := s.service.Governance.GroupRepository(ctx, actor, groupId)
+	if !writeError(w, err) {
+		transport.WriteJSON(w, 200, map[string]string{"repositoryId": id})
+	}
 }

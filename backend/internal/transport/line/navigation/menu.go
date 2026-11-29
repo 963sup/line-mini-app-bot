@@ -60,16 +60,8 @@ func miniAppAction(appURL, desktopURL string) *messaging_api.UriAction {
 }
 
 // MiniApp opens one configured form or resource through the native buttons template.
-func MiniApp(appURL, desktopURL string, repositoryIDs ...string) messaging_api.MessageInterface {
+func MiniApp(appURL, desktopURL string) messaging_api.MessageInterface {
 	action := miniAppAction(appURL, desktopURL)
-	if link := RepositoryURL(appURL, true, repositoryIDs...); link != "" {
-		action.Uri = link
-		if action.AltUri != nil {
-			if desktop := RepositoryURL(action.AltUri.Desktop, true, repositoryIDs...); desktop != "" {
-				action.AltUri.Desktop = desktop
-			}
-		}
-	}
 	text := "手機開啟 LINE MINI App；電腦開啟網頁版，並依畫面登入 LINE。"
 	if action.AltUri == nil {
 		text = "此入口目前供手機 LINE 使用；電腦版入口尚未設定。"
@@ -105,6 +97,7 @@ func privateMenu(appURL string) messaging_api.MessageInterface {
 	entries := [...]struct{ label, feature string }{
 		{"補卡", "missing-punch"}, {"更正", "correction"}, {"請假", "leave"},
 		{"審核", "review"}, {"儲存庫", "repositories"},
+		{"我的首頁", "home"}, {"企業", "enterprises"}, {"組織", "organizations"}, {"團隊", "teams"}, {"個人設定", "account"},
 	}
 	items := make([]messaging_api.QuickReplyItem, 0, len(entries))
 	for _, entry := range entries {
@@ -125,8 +118,22 @@ func groupMenu(appURL, groupID string, repositoryIDs ...string) messaging_api.Me
 	items := []messaging_api.QuickReplyItem{
 		{Type: "action", Action: &messaging_api.UriAction{Label: "本群組出勤", Uri: attendance}},
 	}
-	if link := RepositoryURL(appURL, true, repositoryIDs...); link != "" {
-		items = append(items, messaging_api.QuickReplyItem{Type: "action", Action: &messaging_api.UriAction{Label: "本群組儲存庫", Uri: link}})
-	}
+	items = append(items, messaging_api.QuickReplyItem{Type: "action", Action: &messaging_api.UriAction{Label: groupActionLabel(repositoryIDs), Uri: featureURL(appURL, "group-setup", groupID)}})
 	return &messaging_api.TextMessage{Text: "本群組可用功能", QuickReply: &messaging_api.QuickReply{Items: items}}
+}
+
+func groupWelcome(appURL, group string, ids ...string) messaging_api.MessageInterface {
+	link := featureURL(appURL, "group-setup", group)
+	if link == "" {
+		return &messaging_api.TextMessage{Text: "MINI App 尚未設定。"}
+	}
+	buttons := []messaging_api.FlexComponentInterface{&messaging_api.FlexButton{Action: &messaging_api.UriAction{Label: groupActionLabel(ids), Uri: link}}}
+	return &messaging_api.FlexMessage{AltText: "群組協作入口", Contents: &messaging_api.FlexBubble{Body: &messaging_api.FlexBox{Layout: "vertical", Contents: []messaging_api.FlexComponentInterface{&messaging_api.FlexText{Text: "群組協作", Weight: "bold"}, &messaging_api.FlexText{Text: "登入後可依資格操作。輸入「功能」可再次開啟選單。", Wrap: true}}}, Footer: &messaging_api.FlexBox{Layout: "vertical", Contents: buttons}}}
+}
+
+func groupActionLabel(ids []string) string {
+	if len(ids) == 1 && repositoryIDPattern.MatchString(ids[0]) {
+		return "開啟群組協作"
+	}
+	return "設定群組連結"
 }

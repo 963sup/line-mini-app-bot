@@ -217,7 +217,15 @@ export function OrganizationPage({
             </h2>
             <Badge variant="secondary">{roster.isOwner ? "擁有者" : "成員"}</Badge>
           </header>
-          <Tabs key={organizationId} defaultValue="members">
+          <Tabs
+            key={organizationId}
+            defaultValue={
+              typeof window !== "undefined" &&
+              new URLSearchParams(window.location.search).get("teams") === "1"
+                ? "teams"
+                : "members"
+            }
+          >
             <TabsList aria-label="組織功能" className="h-auto w-full flex-wrap">
               <TabsTrigger value="members">成員</TabsTrigger>
               <TabsTrigger value="teams">團隊</TabsTrigger>

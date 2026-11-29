@@ -1,3 +1,4 @@
+import { ResourceSection } from "@/navigation/home/ResourceSection";
 import { Shell } from "../../shell/Shell";
 import { View } from "../../navigation/home/View";
 import { useRouter } from "next/router";
@@ -34,6 +35,11 @@ export default function Page() {
         >
           <OrganizationTeams organizationId={id} />
         </OrganizationPage>
+      ) : typeof query.section === "string" &&
+        ["group-setup", "account", "organizations", "enterprises", "teams"].includes(
+          query.section,
+        ) ? (
+        <ResourceSection section={query.section} group={String(query.setupGroup || "")} />
       ) : (
         <View />
       )}

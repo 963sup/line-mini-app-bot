@@ -315,11 +315,24 @@ func TestRepositorySetupWithoutTeam(t *testing.T) {
 	if got, err := store.GetByGroupID(ctx, group); err != nil || got.ID != id {
 		t.Fatal(got, err)
 	}
+	if got, err := store.GroupRepository(ctx, actor, group); err != nil || got != id {
+		t.Fatalf("current owner cannot resolve: %q %v", got, err)
+	}
+	stranger := "U" + strings.Repeat("1", 32)
+	if _, err := store.GroupRepository(ctx, stranger, group); err != repositoryDomainEntity.ErrNotFound {
+		t.Fatal("LINE member saw private repository", err)
+	}
+	if _, err := store.GetLineBinding(ctx, stranger, id); err != repositoryDomainEntity.ErrNotFound {
+		t.Fatal("unauthorized binding query", err)
+	}
 	o.Status = "INACTIVE"
 	o.EventID = "leave"
 	o.At = o.At.Add(time.Second)
 	if err := store.ObserveGroup(ctx, o); err != nil {
 		t.Fatal(err)
+	}
+	if got, err := store.GetLineBinding(ctx, actor, id); err != nil || got == nil || *got != group {
+		t.Fatal("manager lost offline link", got, err)
 	}
 	app.VerifyGroupMember = nil
 	if err := app.ChangeLineBinding(ctx, actor, id, group, unlinkID, false); err != nil {
@@ -332,4 +345,30 @@ func TestRepositorySetupWithoutTeam(t *testing.T) {
 	if err != nil || snap.Data()["repositoryId"] != nil {
 		t.Fatal(snap, err)
 	}
+	o.Status, o.EventID, o.At = "ACTIVE", "rejoin", o.At.Add(time.Second)
+	if err := store.ObserveGroup(ctx, o); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.channel().Collection("lineGroupSetupOperators").Doc(group).Set(ctx, map[string]any{"userId": actor}); err != nil {
+		t.Fatal(err)
+	}
+	other := strings.Repeat("e", 32)
+	if err := store.CreateRepository(ctx, actor, other, "Other", repositoryDomainEntity.OwnerUser, actor); err != nil {
+		t.Fatal(err)
+	}
+	app.VerifyGroupMember = func(context.Context, string, string) (bool, error) { return true, nil }
+	results := make(chan error, 2)
+	for _, rid := range []string{id, other} {
+		go func() {
+			results <- app.ChangeLineBinding(ctx, actor, rid, group, "cccccccc-cccc-4ccc-8ccc-cccccccccccc", true)
+		}()
+	}
+	first, second := <-results, <-results
+	if first != nil {
+		first, second = second, first
+	}
+	if first != nil || !errors.Is(second, repositoryDomainEntity.ErrConflict) {
+		t.Fatal("competing links", first, second)
+	}
+
 }

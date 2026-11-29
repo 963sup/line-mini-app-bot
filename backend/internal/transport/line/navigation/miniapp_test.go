@@ -24,7 +24,7 @@ func TestMiniAppPostbackReturnsDualEntryButtonsTemplate(t *testing.T) {
 		t.Fatal("MINI App postback must return a buttons template")
 	}
 	action := card.Template.(*messaging_api.ButtonsTemplate).Actions[0].(*messaging_api.UriAction)
-	if action.Uri != "https://miniapp.line.me/123-test?route=projects" || action.AltUri == nil || action.AltUri.Desktop != "https://app.example/miniapp?view=desktop" {
+	if action.Uri != "https://miniapp.line.me/123-test?group=group&menu=group-setup&route=projects" || action.AltUri == nil || action.AltUri.Desktop != "https://app.example/miniapp?group=group&menu=group-setup&view=desktop" {
 		t.Fatal("mobile and desktop destinations must remain separate")
 	}
 }
@@ -90,14 +90,14 @@ func TestChatAndGroupMenu(t *testing.T) {
 		}
 		switch source.(type) {
 		case webhook.UserSource:
-			if message.QuickReply == nil || len(message.QuickReply.Items) != 5 || lookups != 0 {
+			if message.QuickReply == nil || len(message.QuickReply.Items) != 10 || lookups != 0 {
 				t.Fatal("private help should expose function shortcuts")
 			}
 		case webhook.GroupSource:
 			if message.QuickReply == nil || len(message.QuickReply.Items) != 2 || lookups != 1 {
 				t.Fatal("group help should expose two group links")
 			}
-			for i, want := range []string{app + "?group=group&menu=attendance", app + "?repositories=1&repository=" + repositoryID} {
+			for i, want := range []string{app + "?group=group&menu=attendance", app + "?group=group&menu=group-setup"} {
 				if got := message.QuickReply.Items[i].Action.(*messaging_api.UriAction).Uri; got != want {
 					t.Fatalf("group link = %q, want %q", got, want)
 				}
@@ -105,8 +105,8 @@ func TestChatAndGroupMenu(t *testing.T) {
 		}
 	}
 	event := webhook.JoinEvent{Source: group, Mode: "active", ReplyToken: "reply"}
-	if reply, handled, err := handler.Handle(t.Context(), event); err != nil || handled || reply.Message != nil || lookups != 1 {
-		t.Fatalf("group join must remain quiet: %+v, %v", reply, err)
+	if reply, handled, err := handler.Handle(t.Context(), event); err != nil || !handled || reply.Message == nil || lookups != 2 {
+		t.Fatalf("group join must offer a setup entrance: %+v, %v", reply, err)
 	}
 }
 
@@ -114,8 +114,8 @@ func TestRichMenuFunctionPostbackOpensQuickReply(t *testing.T) {
 	event := webhook.PostbackEvent{Mode: "active", ReplyToken: "reply", Source: webhook.UserSource{UserId: "user"}, Postback: &webhook.PostbackContent{Data: "action=menu"}}
 	reply := (Menu{}).ReplyForEvent(event, "https://miniapp.line.me/example", "")
 	message, ok := reply.Message.(*messaging_api.TextMessage)
-	if !ok || reply.Token != "reply" || message.QuickReply == nil || len(message.QuickReply.Items) != 5 {
-		t.Fatalf("function entrance must reply with five shortcuts: %+v", reply)
+	if !ok || reply.Token != "reply" || message.QuickReply == nil || len(message.QuickReply.Items) != 10 {
+		t.Fatalf("function entrance must reply with personal shortcuts: %+v", reply)
 	}
 	for _, source := range []webhook.SourceInterface{
 		webhook.GroupSource{GroupId: "group", UserId: "user"},
@@ -125,5 +125,18 @@ func TestRichMenuFunctionPostbackOpensQuickReply(t *testing.T) {
 		if reply := (Menu{}).ReplyForEvent(event, "https://miniapp.line.me/example", ""); reply.Message != nil || reply.Token != "" {
 			t.Errorf("function entrance must ignore %T postback: %+v", source, reply)
 		}
+	}
+}
+
+func TestFollowOpensPersonalNavigationOnce(t *testing.T) {
+	event := webhook.FollowEvent{Source: webhook.UserSource{UserId: "user"}, Mode: "active", ReplyToken: "reply"}
+	handler := (Menu{}).Handler("https://miniapp.line.me/example", "", nil)
+	reply, handled, err := handler.Handle(t.Context(), event)
+	if err != nil || !handled || reply.Token != "reply" {
+		t.Fatal(reply, handled, err)
+	}
+	event.DeliveryContext = &webhook.DeliveryContext{IsRedelivery: true}
+	if _, handled, err := handler.Handle(t.Context(), event); err != nil || handled {
+		t.Fatal("redelivered follow sent another welcome", err)
 	}
 }

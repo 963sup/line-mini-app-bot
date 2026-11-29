@@ -24,7 +24,7 @@ func TestLINEFlexUsesAreDocumentedExceptions(t *testing.T) {
 	}
 	exceptions, _, _ = strings.Cut(exceptions, "\n## ")
 	for _, row := range strings.Split(exceptions, "\n") {
-		if strings.HasPrefix(row, "| `business/") {
+		if strings.HasPrefix(row, "| `business/") || strings.HasPrefix(row, "| `transport/") {
 			fields := strings.Split(row, "`")
 			if len(fields) >= 3 {
 				allowed[fields[1]] = true

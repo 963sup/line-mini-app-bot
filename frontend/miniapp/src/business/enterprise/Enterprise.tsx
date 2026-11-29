@@ -220,7 +220,15 @@ export function Enterprise({
       {view && (
         <>
           <h2>{view.name}</h2>
-          <Tabs key={`${id}:${view.canManage}`} defaultValue="organizations">
+          <Tabs
+            key={`${id}:${view.canManage}`}
+            defaultValue={
+              typeof window !== "undefined" &&
+              new URLSearchParams(window.location.search).get("teams") === "1"
+                ? "teams"
+                : "organizations"
+            }
+          >
             <TabsList aria-label="企業功能" className="h-auto w-full flex-wrap">
               <TabsTrigger value="organizations">旗下組織</TabsTrigger>
               <TabsTrigger value="teams">企業團隊</TabsTrigger>

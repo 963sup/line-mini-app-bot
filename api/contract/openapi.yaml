@@ -244,6 +244,12 @@
     },
     "/api/v1/repositories/{id}/line-binding": {
       "$ref": "./repository/repositories.yaml#/paths/~1api~1v1~1repositories~1{id}~1line-binding"
+    },
+    "/api/v1/groups/{groupId}/team": {
+      "$ref": "./team/teams.yaml#/paths/~1api~1v1~1groups~1{groupId}~1team"
+    },
+    "/api/v1/groups/{groupId}/repository": {
+      "$ref": "./repository/repositories.yaml#/paths/~1api~1v1~1groups~1{groupId}~1repository"
     }
   },
   "components": {

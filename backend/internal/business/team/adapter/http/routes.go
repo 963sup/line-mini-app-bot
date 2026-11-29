@@ -3,6 +3,7 @@ package teamhttp
 import (
 	"context"
 	"errors"
+	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
 	"net/http"
 
 	"github.com/963sup/line-mini-app-bot/internal/business/internal/adapter/http"
@@ -16,6 +17,8 @@ import (
 type Store interface {
 	teamapp.ActivationStore
 	teamapp.BindingStore
+	GroupTeam(context.Context, string, string) (*teamApplicationDto.LinkedTeam, error)
+	GetLineBinding(context.Context, string, string) (*string, error)
 	teamapp.AssignmentStore
 	List(ctx context.Context, user string, organizationId string) (*teamApplicationDto.Listing, error)
 }
@@ -94,5 +97,35 @@ func (h Handler) changeAssignment(w http.ResponseWriter, r *http.Request, organi
 func (h Handler) ListOrganizationTeams(w http.ResponseWriter, r *http.Request, organizationId string) {
 	orghttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
 		return teamResponse(h.Store.List(ctx, user, organizationId))
+	})
+}
+
+func (h Handler) GetTeamLineBinding(w http.ResponseWriter, r *http.Request, teamId string) {
+	orghttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
+		group, err := h.Store.GetLineBinding(ctx, user, teamId)
+		if errors.Is(err, teamdomain.ErrActivationDenied) {
+			return nil, organizationmodel.ErrNotFound
+		}
+		return map[string]any{"groupId": group}, err
+	})
+}
+
+func (h Handler) GetGroupTeam(w http.ResponseWriter, r *http.Request, groupId string) {
+	orghttp.Serve(w, r, h.Auth, h.Store != nil && h.VerifyGroupMember != nil, func(ctx context.Context, user string) (any, error) {
+		if !lineid.ValidGroup(groupId) {
+			return nil, organizationmodel.ErrInvalid
+		}
+		member, err := h.VerifyGroupMember(ctx, groupId, user)
+		if err != nil {
+			return nil, err
+		}
+		if !member {
+			return nil, organizationmodel.ErrNotFound
+		}
+		team, err := h.Store.GroupTeam(ctx, user, groupId)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]string{"teamId": team.TeamID, "name": team.Name, "managementScope": team.ManagementScope, "managementId": team.ManagementID}, nil
 	})
 }

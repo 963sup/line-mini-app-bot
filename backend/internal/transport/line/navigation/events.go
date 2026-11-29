@@ -35,6 +35,18 @@ func (trigger Menu) parseMenu(event webhook.EventInterface, menuRoutes routes) m
 	var source webhook.SourceInterface
 	var command, token string
 	switch e := event.(type) {
+	case webhook.FollowEvent:
+		user, ok := e.Source.(webhook.UserSource)
+		if !ok || user.UserId == "" || !transport.CanReply(e.Mode, e.ReplyToken, e.DeliveryContext) {
+			return menuRequest{}
+		}
+		return menuRequest{token: e.ReplyToken, command: "/menu"}
+	case webhook.JoinEvent:
+		group, ok := e.Source.(webhook.GroupSource)
+		if !ok || group.GroupId == "" || !transport.CanReply(e.Mode, e.ReplyToken, e.DeliveryContext) {
+			return menuRequest{}
+		}
+		return menuRequest{token: e.ReplyToken, command: "join", groupID: group.GroupId}
 	case webhook.MessageEvent:
 		if !transport.CanReply(e.Mode, e.ReplyToken, e.DeliveryContext) {
 			return menuRequest{}
@@ -101,6 +113,8 @@ func (trigger Menu) parseMenu(event webhook.EventInterface, menuRoutes routes) m
 func (m menuRequest) reply(appURL, endpointURL string, ids ...string) transport.Reply {
 	reply := transport.Reply{Token: m.token}
 	switch m.command {
+	case "join":
+		reply.Message = groupWelcome(appURL, m.groupID, ids...)
 	case "/menu", "/help":
 		if m.groupID == "" {
 			reply.Message = privateMenu(appURL)
@@ -108,7 +122,11 @@ func (m menuRequest) reply(appURL, endpointURL string, ids ...string) transport.
 			reply.Message = groupMenu(appURL, m.groupID, ids...)
 		}
 	case "/miniapp":
-		reply.Message = MiniApp(appURL, endpointURL, ids...)
+		if m.groupID != "" {
+			appURL = featureURL(appURL, "group-setup", m.groupID)
+			endpointURL = featureURL(endpointURL, "group-setup", m.groupID)
+		}
+		reply.Message = MiniApp(appURL, endpointURL)
 	default:
 		if m.textReply != "" {
 			reply.Message = &messaging_api.TextMessage{Text: m.textReply}

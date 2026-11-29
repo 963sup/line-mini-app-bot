@@ -15,7 +15,9 @@ type EnterpriseServer interface {
 }
 
 type TeamServer interface {
+	GetGroupTeam(w http.ResponseWriter, r *http.Request, groupId string)
 	SetTeamLineBinding(w http.ResponseWriter, r *http.Request, teamId string)
+	GetTeamLineBinding(w http.ResponseWriter, r *http.Request, teamId string)
 	RemoveEnterpriseTeam(w http.ResponseWriter, r *http.Request, organizationId string, teamId string)
 	AssignEnterpriseTeam(w http.ResponseWriter, r *http.Request, organizationId string, teamId string)
 	ListOrganizationTeams(w http.ResponseWriter, r *http.Request, organizationId string)
@@ -75,8 +77,10 @@ type IdentityServer interface {
 
 // RepositoryServer is the generated operation subset owned by this capability.
 type RepositoryServer interface {
+	GetGroupRepository(w http.ResponseWriter, r *http.Request, groupId string)
 	CreateRepository(w http.ResponseWriter, r *http.Request, id string)
 	SetRepositoryLineBinding(w http.ResponseWriter, r *http.Request, id string)
+	GetRepositoryLineBinding(w http.ResponseWriter, r *http.Request, id string)
 	ListRepositories(w http.ResponseWriter, r *http.Request, params generated.ListRepositoriesParams)
 	GetRepository(w http.ResponseWriter, r *http.Request, id string)
 	UpdateRepositoryAddress(w http.ResponseWriter, r *http.Request, id string)

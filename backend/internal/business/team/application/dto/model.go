@@ -10,3 +10,10 @@ type Listing struct {
 	Teams       []Option
 	CanBindTeam bool
 }
+
+type LinkedTeam struct {
+	TeamID          string
+	Name            string
+	ManagementScope string
+	ManagementID    string
+}

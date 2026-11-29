@@ -69,41 +69,72 @@ export function CreateRepository({ actor, open }: { actor: string; open: (id: st
 
 export function RepositoryChat({ id, onChanged }: { id: string; onChanged: () => void }) {
   const { request } = useSession();
+  const [current, setCurrent] = useState("");
   return (
-    <ResourceAction
-      key={id}
-      label="更新儲存庫聊天室"
-      onChanged={onChanged}
-      execute={(data, signal) => {
-        if (!data.has("requestId")) data.set("requestId", crypto.randomUUID());
-        return request(
-          (api, s) =>
-            api
-              .PUT("/api/v1/repositories/{id}/line-binding", {
-                signal: s,
+    <>
+      <ResourceAction
+        label="查詢儲存庫連結"
+        onChanged={() => {}}
+        execute={(_, signal) =>
+          request(
+            (api, s) =>
+              api.GET("/api/v1/repositories/{id}/line-binding", {
                 params: { path: { id } },
-                body: {
-                  action: data.get("action") === "unlink" ? "unlink" : "link",
-                  requestId: String(data.get("requestId")),
-                  groupId: String(data.get("groupId")).trim(),
-                },
-              })
-              .then(completed),
-          { signal },
-        );
-      }}
-    >
-      <FormField>
-        LINE 群組 ID
-        <Input name="groupId" required pattern="C[0-9a-f]{32}" />
-      </FormField>
-      <FormField>
-        聊天室操作
-        <NativeSelect name="action">
-          <NativeSelectOption value="link">連結聊天室</NativeSelectOption>
-          <NativeSelectOption value="unlink">解除連結</NativeSelectOption>
-        </NativeSelect>
-      </FormField>
-    </ResourceAction>
+                signal: s,
+              }),
+            { signal },
+          ).then((value) => setCurrent(value.groupId || "尚未連結"))
+        }
+      >
+        {current && <p>{current}</p>}
+      </ResourceAction>
+      <ResourceAction
+        key={id}
+        label="更新儲存庫聊天室"
+        onChanged={() => {
+          setCurrent("");
+          onChanged();
+        }}
+        execute={(data, signal) => {
+          if (!data.has("requestId")) data.set("requestId", crypto.randomUUID());
+          return request(
+            (api, s) =>
+              api
+                .PUT("/api/v1/repositories/{id}/line-binding", {
+                  signal: s,
+                  params: { path: { id } },
+                  body: {
+                    action: data.get("action") === "unlink" ? "unlink" : "link",
+                    requestId: String(data.get("requestId")),
+                    groupId: String(data.get("groupId")).trim(),
+                  },
+                })
+                .then(completed),
+            { signal },
+          );
+        }}
+      >
+        <FormField>
+          LINE 群組 ID
+          <Input
+            defaultValue={
+              typeof window !== "undefined"
+                ? new URLSearchParams(window.location.search).get("setupGroup") || ""
+                : ""
+            }
+            name="groupId"
+            required
+            pattern="C[0-9a-f]{32}"
+          />
+        </FormField>
+        <FormField>
+          聊天室操作
+          <NativeSelect name="action">
+            <NativeSelectOption value="link">連結聊天室</NativeSelectOption>
+            <NativeSelectOption value="unlink">解除連結</NativeSelectOption>
+          </NativeSelect>
+        </FormField>
+      </ResourceAction>
+    </>
   );
 }

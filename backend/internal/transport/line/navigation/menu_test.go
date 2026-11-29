@@ -55,15 +55,13 @@ func TestMiniAppDesktopEncodedURLLimit(t *testing.T) {
 	}
 }
 
-func TestMiniAppGroupRepositoryOnBothEntrances(t *testing.T) {
+func TestGroupEntrancesKeepInternalRepositoryIDPrivate(t *testing.T) {
 	const id = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-	const mobile = "https://miniapp.line.me/example"
-	const desktop = "https://app.example.com/miniapp"
-	message := MiniApp(mobile, desktop, id).(*messaging_api.TemplateMessage)
-	action := message.Template.(*messaging_api.ButtonsTemplate).Actions[0].(*messaging_api.UriAction)
-	const query = "?repositories=1&repository=" + id
-	if action.Uri != mobile+query || action.AltUri == nil || action.AltUri.Desktop != desktop+query {
-		t.Fatalf("group repository was lost between entry points: %+v", action)
+	for _, msg := range []messaging_api.MessageInterface{groupWelcome("https://example.org", "chat", id), groupMenu("https://example.org", "chat", id)} {
+		payload, err := json.Marshal(msg)
+		if err != nil || strings.Contains(string(payload), id) || !strings.Contains(string(payload), "group-setup") {
+			t.Fatalf("public entrance contained private resource or lost context: %s %v", payload, err)
+		}
 	}
 }
 
@@ -168,8 +166,8 @@ func TestPublishedArtworkAndSwitchEvents(t *testing.T) {
 func TestPrivateFunctionMenuQuickReply(t *testing.T) {
 	const app = "https://miniapp.line.me/example"
 	message, ok := privateMenu(app).(*messaging_api.TextMessage)
-	pages := []string{"missing-punch", "correction", "leave", "review", "repositories"}
-	labels := []string{"補卡", "更正", "請假", "審核", "儲存庫"}
+	pages := []string{"missing-punch", "correction", "leave", "review", "repositories", "home", "enterprises", "organizations", "teams", "account"}
+	labels := []string{"補卡", "更正", "請假", "審核", "儲存庫", "我的首頁", "企業", "組織", "團隊", "個人設定"}
 	if !ok || message.QuickReply == nil || len(message.QuickReply.Items) != len(pages) {
 		t.Fatalf("invalid function menu: %+v", message)
 	}

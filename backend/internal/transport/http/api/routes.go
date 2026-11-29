@@ -51,6 +51,8 @@ func RegisterRepositories(public *http.ServeMux, handler RepositoryServer) {
 	public.Handle("PATCH /api/v1/repositories/{id}", routes)
 	public.Handle("PUT /api/v1/repositories/{id}", routes)
 	public.Handle("PUT /api/v1/repositories/{id}/line-binding", routes)
+	public.Handle("GET /api/v1/repositories/{id}/line-binding", routes)
+	public.Handle("GET /api/v1/groups/{groupId}/repository", routes)
 }
 
 func RegisterExplore(public *http.ServeMux, handler ExploreServer) {
@@ -196,6 +198,8 @@ func RegisterTeams(public *http.ServeMux, handler TeamServer) {
 	routes := routeHandler(contractServer{TeamServer: handler})
 	public.Handle("PUT /api/v1/teams/{teamId}/management", routes)
 	public.Handle("PUT /api/v1/teams/{teamId}/line-binding", routes)
+	public.Handle("GET /api/v1/teams/{teamId}/line-binding", routes)
+	public.Handle("GET /api/v1/groups/{groupId}/team", routes)
 	public.Handle("GET /api/v1/organizations/{organizationId}/teams", routes)
 	public.Handle("PUT /api/v1/organizations/{organizationId}/enterprise-teams/{teamId}", routes)
 	public.Handle("DELETE /api/v1/organizations/{organizationId}/enterprise-teams/{teamId}", routes)
