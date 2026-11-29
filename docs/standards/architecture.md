@@ -90,3 +90,10 @@
 - SHOULD NOT retroactively modify instantiated objects solely because their source template changed.
 - SHOULD NOT infer missing quantities, units, or contractual requirements as verified source facts.
 - SHOULD NOT remove source provenance from derived business objects without an explicit retention decision.
+
+## 寫入決定與提交
+
+- MUST 指出使這筆寫入合法的可變事實、各自的權威來源及判定時點。Firestore 能在同一交易觀察的授權、資源歸屬、業務狀態與版本，須在每次交易嘗試中重新判定。前置查詢可供導覽或提早拒絕；它取得的布林值不能取代提交判定。
+- MUST 以操作者及具名資源範圍調用擁有者的交易內操作，讓資料、收據、必要稽核與待送紀錄一起成功或失敗。依用例定義重送要重查的資格、可重用的結果，以及結果未知時可安全重試的識別鍵。
+- MUST 區分服務收到請求的時間、外部資格觀察時間、事件發生時間與資料提交時間。外部查驗需說明無法取得結果時的行為與查驗後的撤權窗口；外部發布需說明確認遺失時的去重及恢復方式。交易 callback 不執行外部寫入或傳送。
+- SHOULD 以受控測試資料在相關邊界改變資格、順序或版本。除回傳錯誤外，對照主資源版本、子文件、索引、收據及待送紀錄；可重試操作應驗證同鍵重送與競爭結果。[驗證流程](../workflows/verification.md)

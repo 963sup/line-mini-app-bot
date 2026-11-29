@@ -59,6 +59,6 @@ flowchart LR
   weather
 ```
 
-此圖的雙向邊表示不同套件在業務層級互相認識。Go 套件本身仍可無環編譯。以 Repository 與 Issue 為例，Issue 使用庫範圍與標籤型別，反向則使用 Issue 的計數結果。Journal 更直接匯入 Object 與 Space 的 Firestore adapter；雖然來源查詢由供應端實作且保留交易，呼叫端仍綁定具體 adapter。[Journal 快照](../../backend/internal/business/journal/adapter/firestore/store.go) · [架構檢查範圍](../../backend/architecture_test.go)
+此圖的雙向邊表示不同套件在業務層級互相認識。Go 套件本身仍可無環編譯。以 Repository 與 Issue 為例，Issue 使用庫範圍與標籤型別，反向則使用 Issue 的計數結果。基準版 Journal 直接匯入 Object 與 Space 的 Firestore adapter。後續修正已改由 bootstrap 提供兩個交易內名稱查詢；Object 的 Space 指派檢查亦採相同接線。[Journal 快照](../../backend/internal/business/journal/adapter/firestore/store.go) · [架構檢查範圍](../../backend/architecture_test.go)
 
 從基準提交重算時，用 `git ls-tree -r --name-only b224924a -- backend/internal/business` 列出以 .go 結尾且非 _test.go 的檔案；以父目錄計算套件。從該版每檔的 import 中擷取 module/internal/business/ 之後第一個目錄，排除自身，對來源與目標目錄去重。此口徑不包含平台、測試、前端或執行期注入。
