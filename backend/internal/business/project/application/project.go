@@ -136,9 +136,6 @@ func (s *Service) Create(ctx context.Context, actor, rid, key string, c projectD
 		if r.Legacy || c.SourceRepositoryID != "" || !projectDomainEntity.ValidID(c.CopyProjectID) || !lineid.ValidUser(c.CopyOwnerID) && !projectDomainEntity.IsOrganizationOwner(c.CopyOwnerID) {
 			return projectDomainEntity.Project{}, projectDomainEntity.ErrInput
 		}
-		if _, err := s.resolveProjectScope(ctx, actor, c.CopyOwnerID); err != nil {
-			return projectDomainEntity.Project{}, err
-		}
 	}
 	if r.Legacy {
 		c.SourceRepositoryID = r.SourceRepositoryID

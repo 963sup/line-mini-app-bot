@@ -10,10 +10,11 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"strconv"
 	"time"
 
-	repostore "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
+	objectentity "github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
 
 	"github.com/963sup/line-mini-app-bot/internal/platform/grpcstatus"
 
@@ -28,7 +29,14 @@ import (
 )
 
 type (
+	SourceReaders struct {
+		ActiveRepository func(*db.Transaction, *db.DocumentRef, string, string) (bool, error)
+		Issue            func(*db.Transaction, *db.DocumentRef, string, string) (string, string, error)
+		Discussion       func(*db.Transaction, *db.DocumentRef, string, string) (string, error)
+		Object           func(*db.Transaction, *db.DocumentRef, string, string) (objectentity.ReferenceSnapshot, error)
+	}
 	Store struct {
+		Sources             SourceReaders
 		OrganizationVisible func(*db.Transaction, *db.DocumentRef, string, string) (bool, error)
 		Client              *db.Client
 		ChannelID           string
@@ -89,8 +97,8 @@ func (s *Store) ownerDoc(id string) *db.DocumentRef {
 	return s.Client.Collection("channels").Doc(s.ChannelID).Collection(collection).Doc(id)
 }
 
-func (s *Store) repositoryRef(id string) *db.DocumentRef {
-	return s.Client.Collection("channels").Doc(s.ChannelID).Collection("repositories").Doc(id)
+func (s *Store) channel() *db.DocumentRef {
+	return s.Client.Collection("channels").Doc(s.ChannelID)
 }
 
 func (s *Store) ready() bool { return s != nil && s.Client != nil && s.ChannelID != "" }
@@ -254,21 +262,6 @@ func (s *Store) Create(ctx context.Context, r projectApplicationPort.Scope, acto
 				return e
 			}
 		}
-		var settings projectDomainEntity.Settings
-		if c.CopyProjectID != "" {
-			sourceOwner := s.ownerDoc(c.CopyOwnerID)
-			sourceScope := projectApplicationPort.Scope{OwnerID: c.CopyOwnerID, Actor: actor}
-			if err := s.checkProjectOwner(tx, sourceScope, sourceOwner); err != nil {
-				return err
-			}
-			sourceProject := sourceOwner.Collection("projects").Doc(c.CopyProjectID)
-			snapshot, err := tx.Get(sourceProject)
-			source, err := decodeProject(snapshot, err, sourceScope)
-			if err != nil {
-				return err
-			}
-			settings = source.Settings
-		}
 		snap, e := tx.Get(receipt)
 		if e == nil {
 			var d projectReceipt
@@ -286,6 +279,24 @@ func (s *Store) Create(ctx context.Context, r projectApplicationPort.Scope, acto
 		}
 		if status.Code(e) != codes.NotFound {
 			return e
+		}
+		var settings projectDomainEntity.Settings
+		if c.CopyProjectID != "" {
+			sourceOwner := s.ownerDoc(c.CopyOwnerID)
+			sourceScope := projectApplicationPort.Scope{OwnerID: c.CopyOwnerID, Actor: actor}
+			if err := s.checkProjectOwner(tx, sourceScope, sourceOwner); err != nil {
+				if errors.Is(err, projectDomainEntity.ErrForbidden) {
+					return projectDomainEntity.ErrNotFound
+				}
+				return err
+			}
+			sourceProject := sourceOwner.Collection("projects").Doc(c.CopyProjectID)
+			snapshot, err := tx.Get(sourceProject)
+			source, err := decodeProject(snapshot, err, sourceScope)
+			if err != nil {
+				return err
+			}
+			settings = source.Settings
 		}
 		i := projectDomainEntity.Project{ID: id, DefaultRepositoryID: r.SourceRepositoryID, OwnerID: r.OwnerID, Title: c.Title, Body: c.Body, CreatorID: actor, Version: 1, CreatedAt: now, UpdatedAt: now}
 		i.Settings = settings
@@ -388,7 +399,10 @@ func (w projectUpdateWork) RepositoryLinked(id string) (bool, error) {
 }
 
 func (w projectUpdateWork) CheckLinkSource(id string) error {
-	ok, err := repostore.ActiveOwner(w.tx, w.store.Client.Collection("channels").Doc(w.store.ChannelID), id, w.scope.SelectedSource.OwnerID)
+	if w.store.Sources.ActiveRepository == nil {
+		return projectDomainEntity.ErrUnavailable
+	}
+	ok, err := w.store.Sources.ActiveRepository(w.tx, w.store.channel(), id, w.scope.SelectedSource.OwnerID)
 	if err != nil {
 		return err
 	}

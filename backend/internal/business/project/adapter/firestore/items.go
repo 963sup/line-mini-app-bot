@@ -35,27 +35,18 @@ func (s *Store) sourceIssue(tx *db.Transaction, source projectDomainEntity.Sourc
 	if err := s.checkSourceRepository(tx, source); err != nil {
 		return projectDomainEntity.Item{}, err
 	}
-	snap, e := tx.Get(s.repositoryRef(source.ID).Collection("issues").Doc(id))
-	if status.Code(e) == codes.NotFound {
-		return projectDomainEntity.Item{}, projectDomainEntity.ErrInput
-	}
-	if e != nil {
-		return projectDomainEntity.Item{}, e
-	}
-	var d struct {
-		SchemaVersion int64  `firestore:"schemaVersion"`
-		ID            string `firestore:"id"`
-		RepositoryID  string `firestore:"repositoryId"`
-		Title         string `firestore:"title"`
-		State         string `firestore:"state"`
-	}
-	if e := snap.DataTo(&d); e != nil {
-		return projectDomainEntity.Item{}, e
-	}
-	if d.SchemaVersion != 1 || d.ID != id || d.RepositoryID != source.ID || d.Title == "" || (d.State != "open" && d.State != "in_progress" && d.State != "completed") {
+	return s.readIssue(tx, source.ID, id)
+}
+
+func (s *Store) readIssue(tx *db.Transaction, repositoryID, id string) (projectDomainEntity.Item, error) {
+	if s.Sources.Issue == nil {
 		return projectDomainEntity.Item{}, projectDomainEntity.ErrUnavailable
 	}
-	return projectDomainEntity.Item{IssueID: id, Title: d.Title, State: d.State}, nil
+	title, state, err := s.Sources.Issue(tx, s.channel(), repositoryID, id)
+	if status.Code(err) == codes.NotFound {
+		return projectDomainEntity.Item{}, projectDomainEntity.ErrInput
+	}
+	return projectDomainEntity.Item{IssueID: id, Title: title, State: state}, err
 }
 
 func decodeItem(snap *db.DocumentSnapshot, pid string) (itemDocument, error) {
@@ -114,6 +105,7 @@ func (s *Store) Progress(ctx context.Context, r projectApplicationPort.Scope, re
 		if e != nil {
 			return e
 		}
+		source := projectDomainEntity.Source{ID: r.SourceRepositoryID, OwnerID: r.OwnerID}
 		for _, snap := range snaps {
 			d, e := decodeItem(snap, result.ID)
 			if e != nil {
@@ -122,7 +114,14 @@ func (s *Store) Progress(ctx context.Context, r projectApplicationPort.Scope, re
 			if d.SourceRepositoryID != r.SourceRepositoryID || itemReference(d).SourceType != "issue" {
 				continue
 			}
-			i, e := s.sourceIssue(tx, projectDomainEntity.Source{ID: r.SourceRepositoryID, OwnerID: r.OwnerID}, d.SourceID)
+			// All matching references share one repository and transaction snapshot.
+			if result.IssueCount == 0 {
+				e = s.checkSourceRepository(tx, source)
+			}
+			var i projectDomainEntity.Item
+			if e == nil {
+				i, e = s.readIssue(tx, source.ID, d.SourceID)
+			}
 			if e != nil {
 				if r.Legacy || errors.Is(e, context.Canceled) || errors.Is(e, context.DeadlineExceeded) || status.Code(e) == codes.Canceled || status.Code(e) == codes.DeadlineExceeded {
 					return e

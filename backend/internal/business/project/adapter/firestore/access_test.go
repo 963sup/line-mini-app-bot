@@ -1,5 +1,7 @@
 package firestore_test
 
+import objectdb "github.com/963sup/line-mini-app-bot/internal/business/object/adapter/firestore"
+
 import (
 	projectgroup "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/group"
 	repositoryApplication "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
@@ -115,7 +117,7 @@ func TestSourceHydrationFailurePreservesProjectMetadata(t *testing.T) {
 	if _, err = issue.Set(ctx, issueData); err != nil {
 		t.Fatal(err)
 	}
-	store := &projectDB.Store{Client: client, ChannelID: channel}
+	store := &projectDB.Store{Sources: projectSourceReaders, Client: client, ChannelID: channel}
 	svc := &projectApplication.Service{Groups: projectgroup.Access{Groups: &groupquery.Service{Store: groups, Membership: membership{}}}, Sources: &sourceAccess{root: root}, Store: store}
 	created, err := svc.Create(ctx, "owner", gid, "source-failure-key-001", projectDomainEntity.Content{Title: "owned metadata", SourceRepositoryID: rid})
 	if err != nil {
@@ -199,7 +201,7 @@ func TestOwnerProjectStorageRightsAndLegacyAlias(t *testing.T) {
 		t.Fatal(err)
 	}
 	source := &sourceAccess{root: root}
-	store := &projectDB.Store{Client: client, ChannelID: channel}
+	store := &projectDB.Store{Sources: projectSourceReaders, Client: client, ChannelID: channel}
 	svc := &projectApplication.Service{Groups: projectgroup.Access{Groups: &groupquery.Service{Store: ss, Membership: membership{}}}, Sources: source, Store: store}
 	content := projectDomainEntity.Content{Title: "Group project", SourceRepositoryID: rid}
 	key := "stable-create-key-0001"
@@ -392,7 +394,7 @@ func TestPersonalRepositoryAndProject(t *testing.T) {
 		t.Fatal("foreign repository read", err)
 	}
 	access := &sourceAccess{root: root}
-	svc := projectApplication.Service{Groups: projectgroup.Access{Groups: &groupquery.Service{}}, Sources: access, Store: &projectDB.Store{Client: client, ChannelID: channel}}
+	svc := projectApplication.Service{Groups: projectgroup.Access{Groups: &groupquery.Service{}}, Sources: access, Store: &projectDB.Store{Sources: projectSourceReaders, Client: client, ChannelID: channel}}
 	value, err := svc.Create(ctx, owner, owner, "personal-project-0001", projectDomainEntity.Content{Title: "工程", SourceRepositoryID: rid})
 	if err != nil {
 		t.Fatal(err)
@@ -497,7 +499,7 @@ func TestCopyPersonalProjectToOrganization(t *testing.T) {
 			t.Errorf("close Firestore client: %v", err)
 		}
 	})
-	store := &projectDB.Store{Client: client, ChannelID: "copy-" + strconv.FormatInt(time.Now().UnixNano(), 10), OrganizationVisible: (orgdb.Store{}).VisibleTo}
+	store := &projectDB.Store{Sources: projectSourceReaders, Client: client, ChannelID: "copy-" + strconv.FormatInt(time.Now().UnixNano(), 10), OrganizationVisible: (orgdb.Store{}).VisibleTo}
 	root := client.Collection("channels").Doc(store.ChannelID)
 	actor := "U" + strings.Repeat("a", 32)
 	org := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
@@ -558,6 +560,17 @@ func TestCopyPersonalProjectToOrganization(t *testing.T) {
 	if _, err = svc.Create(ctx, outsider, outsider, "project-copy-denied", input); !errors.Is(err, projectDomainEntity.ErrNotFound) {
 		t.Fatal("source read should be denied", err)
 	}
+	if _, err = from.Delete(ctx); err != nil {
+		t.Fatal(err)
+	}
+	again, err = svc.Create(ctx, actor, org, "project-copy-0001", input)
+	if err != nil || again.ID != copy.ID {
+		t.Fatal("replay must recover the committed copy after source removal", again.ID, err)
+	}
+	if _, err = svc.Create(ctx, actor, org, "project-copy-new-0001", input); !errors.Is(err, projectDomainEntity.ErrNotFound) {
+		t.Fatal("a new copy requires an existing source", err)
+	}
+
 	input.Title = "Changed"
 	if _, err = svc.Create(ctx, actor, org, "project-copy-0001", input); !errors.Is(err, projectDomainEntity.ErrCreationConflict) {
 		t.Fatal(err)
@@ -565,4 +578,23 @@ func TestCopyPersonalProjectToOrganization(t *testing.T) {
 	if _, err = svc.Create(ctx, "U"+strings.Repeat("b", 32), org, "project-copy-0002", input); !errors.Is(err, projectDomainEntity.ErrNotFound) {
 		t.Fatal(err)
 	}
+	// The destination remains readable after the source organization revokes access.
+	orgSource := projectDomainEntity.Content{Title: "Personal copy", CopyOwnerID: org, CopyProjectID: copy.ID}
+	personalCopy, err := svc.Create(ctx, actor, actor, "project-copy-org-0001", orgSource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = orgRef.Set(ctx, map[string]any{"ownerUserId": outsider}); err != nil {
+		t.Fatal(err)
+	}
+	again, err = svc.Create(ctx, actor, actor, "project-copy-org-0001", orgSource)
+	if err != nil || again.ID != personalCopy.ID {
+		t.Fatal("replay must recover from the destination after source access is revoked", again.ID, err)
+	}
+	if _, err = svc.Create(ctx, actor, actor, "project-copy-org-0002", orgSource); !errors.Is(err, projectDomainEntity.ErrNotFound) {
+		t.Fatal("new copy must still authorize the source", err)
+	}
+
 }
+
+var projectSourceReaders = projectDB.SourceReaders{ActiveRepository: repoDB.ActiveOwner, Issue: issuedb.ProjectReference, Discussion: discussiondb.ProjectReference, Object: objectdb.ProjectReference}

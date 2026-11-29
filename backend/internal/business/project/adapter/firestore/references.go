@@ -7,10 +7,6 @@ import (
 )
 
 import (
-	objectDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
-)
-
-import (
 	"context"
 	"errors"
 	"time"
@@ -37,15 +33,14 @@ func referenceID(pid string, r projectDomainEntity.Reference) string {
 }
 
 func (s *Store) checkSourceRepository(tx *db.Transaction, source projectDomainEntity.Source) error {
-	repository, e := tx.Get(s.repositoryRef(source.ID))
-	if e != nil {
-		return e
+	if s.Sources.ActiveRepository == nil {
+		return projectDomainEntity.ErrUnavailable
 	}
-	var repo struct{ ID, OwnerID, Status string }
-	if e = repository.DataTo(&repo); e != nil {
-		return e
+	active, err := s.Sources.ActiveRepository(tx, s.channel(), source.ID, source.OwnerID)
+	if err != nil {
+		return err
 	}
-	if repo.ID != source.ID || repo.OwnerID != source.OwnerID || repo.Status != "ACTIVE" {
+	if !active {
 		return projectDomainEntity.ErrNotFound
 	}
 	return nil
@@ -53,82 +48,34 @@ func (s *Store) checkSourceRepository(tx *db.Transaction, source projectDomainEn
 
 func (s *Store) sourceReference(tx *db.Transaction, source projectDomainEntity.Source, ref projectDomainEntity.Reference) (projectDomainEntity.Reference, error) {
 	ref.SourceRepositoryID = source.ID
-	root := s.repositoryRef(source.ID)
 	if ref.SourceType == "issue" {
-		i, e := s.sourceIssue(tx, source, ref.SourceID)
-		if e != nil {
-			return projectDomainEntity.Reference{}, e
+		i, err := s.sourceIssue(tx, source, ref.SourceID)
+		if err != nil {
+			return projectDomainEntity.Reference{}, err
 		}
-		ref.SourceTitle = i.Title
-		ref.SourceState = i.State
+		ref.SourceTitle, ref.SourceState = i.Title, i.State
 		return ref, nil
 	}
 	if err := s.checkSourceRepository(tx, source); err != nil {
 		return projectDomainEntity.Reference{}, err
 	}
 	if ref.SourceType == "discussion" {
-		snap, e := tx.Get(root.Collection("discussions").Doc(ref.SourceID))
-		if e != nil {
-			return projectDomainEntity.Reference{}, e
+		if s.Sources.Discussion == nil {
+			return projectDomainEntity.Reference{}, projectDomainEntity.ErrUnavailable
 		}
-		var d struct {
-			SchemaVersion int64  `firestore:"schemaVersion"`
-			ID            string `firestore:"id"`
-			RepositoryID  string `firestore:"repositoryId"`
-			Title         string `firestore:"title"`
-		}
-		if e = snap.DataTo(&d); e != nil {
-			return projectDomainEntity.Reference{}, e
-		}
-		if d.SchemaVersion != 1 || d.ID != ref.SourceID || d.RepositoryID != source.ID || d.Title == "" {
-			return projectDomainEntity.Reference{}, projectDomainEntity.ErrSourceUnavailable
-		}
-		ref.SourceTitle = d.Title
-		return ref, nil
+		title, err := s.Sources.Discussion(tx, s.channel(), source.ID, ref.SourceID)
+		ref.SourceTitle = title
+		return ref, err
 	}
-	collection := root.Collection("objects")
-	snap, e := tx.Get(collection.Doc(ref.SourceID))
-	if e != nil {
-		return projectDomainEntity.Reference{}, e
+	if s.Sources.Object == nil {
+		return projectDomainEntity.Reference{}, projectDomainEntity.ErrUnavailable
 	}
-	var d struct {
-		SchemaVersion int64  `firestore:"schemaVersion"`
-		ID            string `firestore:"id"`
-		RepositoryID  string `firestore:"repositoryId"`
-
-		Name              string `firestore:"name"`
-		Type              string `firestore:"type"`
-		Quantity          string `firestore:"quantity"`
-		Unit              string `firestore:"unit"`
-		Version           int64  `firestore:"version"`
-		CompletedQuantity string `firestore:"completedQuantity"`
-		Status            string `firestore:"status"`
+	obj, err := s.Sources.Object(tx, s.channel(), source.ID, ref.SourceID)
+	if err != nil {
+		return projectDomainEntity.Reference{}, err
 	}
-	if e = snap.DataTo(&d); e != nil {
-		return projectDomainEntity.Reference{}, e
-	}
-	if d.SchemaVersion != 1 || d.ID != ref.SourceID || d.RepositoryID != source.ID || d.Name == "" || d.Quantity == "" || d.Unit == "" {
-		return projectDomainEntity.Reference{}, projectDomainEntity.ErrSourceUnavailable
-	}
-
-	raw := objectDomainEntity.Content{Name: d.Name, Type: d.Type, Quantity: d.Quantity, Unit: d.Unit, CompletedQuantity: d.CompletedQuantity}
-	normalized, normalizeError := objectDomainEntity.Normalize(raw)
-	if normalizeError != nil || normalized != raw || !objectDomainEntity.ValidStatus(d.Status) {
-		return projectDomainEntity.Reference{}, projectDomainEntity.ErrSourceUnavailable
-	}
-	if d.Type == objectDomainEntity.TypeWork && d.CompletedQuantity != "" {
-		derived, e := objectDomainEntity.WorkStatus(d.Quantity, d.CompletedQuantity)
-		if e != nil || derived != d.Status {
-			return projectDomainEntity.Reference{}, projectDomainEntity.ErrSourceUnavailable
-		}
-	}
-	ref.SourceVersion = d.Version
-	ref.SourceTitle = d.Name
-	ref.SourceState = d.Status
-	ref.Quantity = d.Quantity
-	ref.Unit = d.Unit
-	ref.CompletedQuantity = d.CompletedQuantity
-	ref.Type = d.Type
+	ref.SourceVersion, ref.SourceTitle, ref.SourceState = obj.Version, obj.Name, obj.Status
+	ref.Quantity, ref.Unit, ref.CompletedQuantity, ref.Type = obj.Quantity, obj.Unit, obj.CompletedQuantity, obj.Type
 	return ref, nil
 }
 

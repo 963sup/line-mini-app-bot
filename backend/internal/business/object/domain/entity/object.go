@@ -46,6 +46,12 @@ type Content struct {
 	CompletedQuantity string
 }
 
+// ReferenceSnapshot is the Object-owned data exposed to references in other contexts.
+type ReferenceSnapshot struct {
+	Name, Type, Quantity, Unit, CompletedQuantity, Status string
+	Version                                               int64
+}
+
 type Object struct {
 	TemplateID, TemplateNodeID string
 	TemplateVersion            int64

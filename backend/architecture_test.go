@@ -124,6 +124,28 @@ func TestDependencyBoundaries(t *testing.T) {
 		if err != nil {
 			return err
 		}
+		if dir == "business/project/adapter/firestore" {
+			ast.Inspect(file, func(node ast.Node) bool {
+				call, ok := node.(*ast.CallExpr)
+				if !ok || len(call.Args) != 1 {
+					return true
+				}
+				fn, ok := call.Fun.(*ast.SelectorExpr)
+				if !ok || fn.Sel.Name != "Collection" {
+					return true
+				}
+				name, ok := call.Args[0].(*ast.BasicLit)
+				if !ok || name.Kind != token.STRING {
+					return true
+				}
+				collection, _ := strconv.Unquote(name.Value)
+				switch collection {
+				case "repositories", "issues", "discussions", "objects":
+					t.Errorf("%s accesses %s directly; use the source owner's transaction reader", rel, collection)
+				}
+				return true
+			})
+		}
 		for _, spec := range file.Imports {
 			dependency, err := strconv.Unquote(spec.Path.Value)
 			if err != nil {

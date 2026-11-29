@@ -82,14 +82,11 @@ func decode(snap *db.DocumentSnapshot, err error, rid string) (objectDomainEntit
 	}
 	raw := objectDomainEntity.Content{ParentID: d.ParentID, SpaceID: d.SpaceID, CompletedQuantity: d.CompletedQuantity, Name: d.Name, Description: d.Description, Type: d.Type, Quantity: d.Quantity, Unit: d.Unit, SourceDocument: d.SourceDocument, SourceRevision: d.SourceRevision, SourceItemNo: d.SourceItemNo, SourcePages: d.SourcePages, MaterialCode: d.MaterialCode}
 	c, e := objectDomainEntity.Normalize(raw)
-	if e != nil || c != raw || d.SchemaVersion != 1 || d.ID == d.ParentID || d.ID != snap.Ref.ID || !repositoryDomainEntity.ValidID(d.ID) || d.RepositoryID != rid || d.CreatorID == "" || !objectDomainEntity.ValidStatus(d.Status) || d.Version < 1 || d.Version > repositoryDomainEntity.MaxResourceNumber || d.CreatedAt.IsZero() || d.UpdatedAt.Before(d.CreatedAt) {
+	if e != nil || c != raw || d.SchemaVersion != 1 || d.ID == d.ParentID || d.ID != snap.Ref.ID || !repositoryDomainEntity.ValidID(d.ID) || d.RepositoryID != rid || d.CreatorID == "" || d.Version < 1 || d.Version > repositoryDomainEntity.MaxResourceNumber || d.CreatedAt.IsZero() || d.UpdatedAt.Before(d.CreatedAt) {
 		return objectDomainEntity.Object{}, objectDomainEntity.ErrUnavailable
 	}
-	if c.Type == objectDomainEntity.TypeWork && c.CompletedQuantity != "" {
-		derived, e := objectDomainEntity.WorkStatus(c.Quantity, c.CompletedQuantity)
-		if e != nil || derived != d.Status {
-			return objectDomainEntity.Object{}, objectDomainEntity.ErrUnavailable
-		}
+	if !storedProgressValid(c, d.Status) {
+		return objectDomainEntity.Object{}, objectDomainEntity.ErrUnavailable
 	}
 	return objectDomainEntity.Object{TemplateID: d.TemplateID, TemplateNodeID: d.TemplateNodeID, TemplateVersion: d.TemplateVersion, Content: c, ID: d.ID, RepositoryID: d.RepositoryID, CreatorID: d.CreatorID, Status: d.Status, Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt}, nil
 }
@@ -428,4 +425,33 @@ func ReferenceName(tx *db.Transaction, channel *db.DocumentRef, repositoryID, id
 		return "", status.Error(codes.NotFound, "object reference")
 	}
 	return d.Name, nil
+}
+
+func storedProgressValid(c objectDomainEntity.Content, status string) bool {
+	if !objectDomainEntity.ValidStatus(status) {
+		return false
+	}
+	if c.Type != objectDomainEntity.TypeWork || c.CompletedQuantity == "" {
+		return true
+	}
+	derived, err := objectDomainEntity.WorkStatus(c.Quantity, c.CompletedQuantity)
+	return err == nil && derived == status
+}
+
+// ProjectReference reads Object-owned progress and version in the caller's transaction.
+func ProjectReference(tx *db.Transaction, channel *db.DocumentRef, repositoryID, id string) (objectDomainEntity.ReferenceSnapshot, error) {
+	snap, err := tx.Get(channel.Collection("repositories").Doc(repositoryID).Collection("objects").Doc(id))
+	if err != nil {
+		return objectDomainEntity.ReferenceSnapshot{}, err
+	}
+	var d document
+	if err := snap.DataTo(&d); err != nil {
+		return objectDomainEntity.ReferenceSnapshot{}, err
+	}
+	raw := objectDomainEntity.Content{Name: d.Name, Type: d.Type, Quantity: d.Quantity, Unit: d.Unit, CompletedQuantity: d.CompletedQuantity}
+	normalized, err := objectDomainEntity.Normalize(raw)
+	if err != nil || normalized != raw || d.SchemaVersion != 1 || d.ID != id || d.RepositoryID != repositoryID || !storedProgressValid(normalized, d.Status) {
+		return objectDomainEntity.ReferenceSnapshot{}, objectDomainEntity.ErrUnavailable
+	}
+	return objectDomainEntity.ReferenceSnapshot{Name: normalized.Name, Type: normalized.Type, Quantity: normalized.Quantity, Unit: normalized.Unit, CompletedQuantity: normalized.CompletedQuantity, Status: d.Status, Version: d.Version}, nil
 }
