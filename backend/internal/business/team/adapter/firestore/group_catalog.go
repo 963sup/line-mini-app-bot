@@ -27,7 +27,7 @@ func (s GroupCatalog) Get(ctx context.Context, actor, id string) (groupentity.Gr
 		return groupentity.Group{}, groupentity.ErrNotFound
 	}
 	result, err := orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*groupentity.Group, error) {
-		room, err := orgstore.Read(tx, root.Collection("teamLineGroups").Doc(id))
+		room, err := orgstore.Read[roomDocument](tx, root.Collection("teamLineGroups").Doc(id))
 		if status.Code(err) == codes.NotFound {
 			return nil, nil
 		}
@@ -59,7 +59,7 @@ func (s GroupCatalog) readGroup(tx *firestore.Transaction, root *firestore.Docum
 	if err != nil {
 		return nil, err
 	}
-	var team orgstore.Document
+	var team teamDocument
 	if err := snap.DataTo(&team); err != nil {
 		return nil, err
 	}
@@ -67,7 +67,7 @@ func (s GroupCatalog) readGroup(tx *firestore.Transaction, root *firestore.Docum
 		return nil, nil
 	}
 	if groupID == "" {
-		room, err := orgstore.Read(tx, root.Collection("teamLineGroups").Doc(team.GroupID))
+		room, err := orgstore.Read[roomDocument](tx, root.Collection("teamLineGroups").Doc(team.GroupID))
 		if status.Code(err) == codes.NotFound {
 			return nil, nil
 		}

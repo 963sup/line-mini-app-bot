@@ -10,7 +10,7 @@ import (
 // AttachEnterprise joins the enterprise owner's transaction.
 func (s Store) AttachEnterprise(tx *firestore.Transaction, root *firestore.DocumentRef, actor, organizationID, enterpriseID string) error {
 	ref := root.Collection("organizations").Doc(organizationID)
-	doc, err := orgstore.Read(tx, ref)
+	doc, err := orgstore.Read[organizationDocument](tx, ref)
 	if err != nil {
 		return err
 	}
@@ -33,7 +33,7 @@ func (s Store) EnterpriseOrganizations(tx *firestore.Transaction, root *firestor
 		return nil, nil, e
 	}
 	for _, d := range docs {
-		var org orgstore.Document
+		var org organizationDocument
 		if e := d.DataTo(&org); e != nil {
 			return nil, nil, e
 		}

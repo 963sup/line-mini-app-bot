@@ -22,6 +22,12 @@ import (
 	"google.golang.org/grpc/status"
 )
 
+type organizationDocument struct {
+	Name       string `firestore:"name"`
+	Disabled   bool   `firestore:"disabled"`
+	Enterprise string `firestore:"enterpriseId"`
+}
+
 type Store struct {
 	OpenOrganization func(*firestore.Transaction, *firestore.DocumentRef, string, string) error
 	FormalRoster     func(*firestore.Transaction, *firestore.DocumentRef, string) ([]string, error)
@@ -54,7 +60,7 @@ func (s Store) CanAccessOwner(ctx context.Context, ownerType, ownerID, actor str
 
 // VisibleTo can participate in a repository read or write transaction.
 func (s Store) VisibleTo(tx *firestore.Transaction, root *firestore.DocumentRef, organizationID, actor string) (bool, error) {
-	doc, err := orgstore.Read(tx, root.Collection("organizations").Doc(organizationID))
+	doc, err := orgstore.Read[organizationDocument](tx, root.Collection("organizations").Doc(organizationID))
 	if status.Code(err) == codes.NotFound {
 		return false, nil
 	}
@@ -64,7 +70,7 @@ func (s Store) VisibleTo(tx *firestore.Transaction, root *firestore.DocumentRef,
 	return s.organizationVisible(tx, root, organizationID, actor, doc)
 }
 
-func (s Store) organizationVisible(tx *firestore.Transaction, root *firestore.DocumentRef, id, actor string, doc orgstore.Document) (bool, error) {
+func (s Store) organizationVisible(tx *firestore.Transaction, root *firestore.DocumentRef, id, actor string, doc organizationDocument) (bool, error) {
 	if !doc.Disabled && s.OrganizationMember != nil {
 		return s.OrganizationMember(tx, root, id, actor)
 	}
@@ -123,7 +129,7 @@ func (s Store) Context(ctx context.Context, user string, preference string, writ
 		rows := make([]organizationApplicationDto.VisibleOrganization, 0, len(docs))
 		labels := map[string]*string{}
 		for _, d := range docs {
-			var o orgstore.Document
+			var o organizationDocument
 			if err := d.DataTo(&o); err != nil {
 				return nil, err
 			}
@@ -134,7 +140,7 @@ func (s Store) Context(ctx context.Context, user string, preference string, writ
 			if o.Enterprise != "" {
 				label, known := labels[o.Enterprise]
 				if !known {
-					ent, err := orgstore.Read(tx, root.Collection("enterprises").Doc(o.Enterprise))
+					ent, err := orgstore.Read[organizationDocument](tx, root.Collection("enterprises").Doc(o.Enterprise))
 					if err != nil && status.Code(err) != codes.NotFound {
 						return nil, err
 					}
@@ -230,7 +236,7 @@ type ownershipWork struct {
 }
 
 func (w *ownershipWork) Load() (organizationDomainEntity.Organization, []string, bool, error) {
-	doc, err := orgstore.Read(w.tx, w.ref)
+	doc, err := orgstore.Read[organizationDocument](w.tx, w.ref)
 	if err != nil {
 		return organizationDomainEntity.Organization{}, nil, false, err
 	}

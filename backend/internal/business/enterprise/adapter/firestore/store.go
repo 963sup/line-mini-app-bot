@@ -26,6 +26,12 @@ import (
 	"google.golang.org/grpc/status"
 )
 
+type enterpriseDocument struct {
+	Name              string `firestore:"name"`
+	Disabled          bool   `firestore:"disabled"`
+	MembershipVersion int64  `firestore:"membershipVersion"`
+}
+
 type Store struct {
 	WriteRole          func(*firestore.Transaction, *firestore.DocumentRef, string, string, string) error
 	OtherOwner         func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
@@ -83,7 +89,7 @@ func (s Store) NavigationFacts(tx *firestore.Transaction, root *firestore.Docume
 			return nil, false, err
 		}
 		for _, id := range ids {
-			ent, err := orgstore.Read(tx, root.Collection("enterprises").Doc(id))
+			ent, err := orgstore.Read[enterpriseDocument](tx, root.Collection("enterprises").Doc(id))
 			if status.Code(err) == codes.NotFound {
 				continue
 			}
@@ -117,7 +123,7 @@ func (s Store) CreateInTransaction(tx *firestore.Transaction, root *firestore.Do
 		return nil, organizationDomainEntity.ErrForbidden
 	}
 	if g.EnterpriseID != "" {
-		existing, e := orgstore.Read(tx, root.Collection("enterprises").Doc(g.EnterpriseID))
+		existing, e := orgstore.Read[enterpriseDocument](tx, root.Collection("enterprises").Doc(g.EnterpriseID))
 		if e != nil {
 			return nil, e
 		}
@@ -143,7 +149,7 @@ func (s Store) CreateInTransaction(tx *firestore.Transaction, root *firestore.Do
 	return &dto.Link{ID: id, Name: name}, tx.Update(ref, []firestore.Update{{Path: "enterpriseId", Value: id}})
 }
 
-func (s Store) actorRole(tx *firestore.Transaction, root *firestore.DocumentRef, id, user string, ent orgstore.Document) (string, error) {
+func (s Store) actorRole(tx *firestore.Transaction, root *firestore.DocumentRef, id, user string, ent enterpriseDocument) (string, error) {
 	if user == "" || ent.Disabled {
 		return "", nil
 	}
@@ -161,7 +167,7 @@ func (s Store) Enterprise(ctx context.Context, user, id string) (*dto.Detail, er
 		return nil, errors.New("enterprise directory unavailable")
 	}
 	return orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*dto.Detail, error) {
-		ent, e := orgstore.Read(tx, root.Collection("enterprises").Doc(id))
+		ent, e := orgstore.Read[enterpriseDocument](tx, root.Collection("enterprises").Doc(id))
 		if e != nil {
 			return nil, e
 		}
@@ -218,7 +224,7 @@ type enterpriseWork struct {
 }
 
 func (w enterpriseWork) Enterprise(actor string) (port.EnterpriseFacts, error) {
-	ent, err := orgstore.Read(w.tx, w.ref)
+	ent, err := orgstore.Read[enterpriseDocument](w.tx, w.ref)
 	if err != nil {
 		return port.EnterpriseFacts{}, err
 	}
@@ -243,7 +249,7 @@ func (s Store) SetMemberRole(ctx context.Context, c command.MemberChange) error 
 	root := s.DB.Collection("channels").Doc(s.Channel)
 	ref := root.Collection("enterprises").Doc(c.EnterpriseID)
 	return s.DB.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		ent, err := orgstore.Read(tx, ref)
+		ent, err := orgstore.Read[enterpriseDocument](tx, ref)
 		if status.Code(err) == codes.NotFound {
 			return enterprise.ErrNotFound
 		}

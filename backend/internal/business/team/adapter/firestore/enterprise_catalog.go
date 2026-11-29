@@ -3,7 +3,6 @@ package teamdb
 import (
 	"cloud.google.com/go/firestore"
 	dto "github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/dto"
-	orgstore "github.com/963sup/line-mini-app-bot/internal/business/internal/adapter/firestore"
 )
 
 func (s Store) EnterpriseTeams(tx *firestore.Transaction, root *firestore.DocumentRef, user, id string, admin bool, organizations []dto.Link) ([]dto.Link, error) {
@@ -25,7 +24,7 @@ func (s Store) EnterpriseTeams(tx *firestore.Transaction, root *firestore.Docume
 		return nil, e
 	}
 	for _, d := range docs {
-		var team orgstore.Document
+		var team teamDocument
 		if e := d.DataTo(&team); e != nil {
 			return nil, e
 		}

@@ -22,27 +22,13 @@ func Run[T any](ctx context.Context, db *firestore.Client, channel string, op fu
 	return result, err
 }
 
-type Document struct {
-	GroupID           string `firestore:"groupId"`
-	TeamID            string `firestore:"teamId"`
-	LineDisconnected  bool   `firestore:"lineDisconnected"`
-	LineEventID       string `firestore:"lineEventId"`
-	MembershipVersion int64  `firestore:"membershipVersion"`
-	InitialMaintainer string `firestore:"initialMaintainerUserId"`
-	Status            string `firestore:"status"`
-	Disabled          bool   `firestore:"disabled"`
-	Name              string `firestore:"name"`
-	Enterprise        string `firestore:"enterpriseId"`
-	Scope             string `firestore:"managementScope"`
-	Manager           string `firestore:"managementId"`
-}
-
-func Read(tx *firestore.Transaction, ref *firestore.DocumentRef) (Document, error) {
-	snap, e := tx.Get(ref)
-	if e != nil {
-		return Document{}, e
+// Read decodes a transaction snapshot into the caller's persistence projection.
+func Read[T any](tx *firestore.Transaction, ref *firestore.DocumentRef) (T, error) {
+	var value T
+	snap, err := tx.Get(ref)
+	if err != nil {
+		return value, err
 	}
-	var d Document
-	e = snap.DataTo(&d)
-	return d, e
+	err = snap.DataTo(&value)
+	return value, err
 }
