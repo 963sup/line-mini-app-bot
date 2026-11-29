@@ -2,6 +2,7 @@ package dto
 
 // VisibleOrganization is supplied after membership and owner authorization.
 type VisibleOrganization struct {
+	HiddenEnterprise                       bool
 	ID, Name, EnterpriseID, EnterpriseName string
 }
 

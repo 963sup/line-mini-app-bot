@@ -174,6 +174,15 @@ func workspaceLifecycle(t *testing.T, formal bool) {
 	call("POST", ep+"/owners", `{"userId":"`+other+`"}`, 404)
 	owner = original
 	call("POST", ep+"/organizations", `{"organizationId":"`+id+`"}`, 200)
+	if formal {
+		entRef := root.Collection("enterprises").Doc(enterprise)
+		save(entRef, map[string]any{"disabled": true})
+		ctxView := string(call("GET", "me/organization-context", "", 200))
+		if strings.Contains(ctxView, enterprise) || strings.Contains(ctxView, "HQ") || !strings.Contains(ctxView, id) {
+			t.Fatalf("disabled enterprise or missing organization in navigation: %s", ctxView)
+		}
+		save(entRef, map[string]any{"disabled": false})
+	}
 	linked := root.Collection("organizations").Doc(id)
 	before, err := linked.Get(ctx)
 	if err != nil {

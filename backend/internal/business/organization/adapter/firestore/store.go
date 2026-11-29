@@ -128,7 +128,7 @@ func (s Store) Context(ctx context.Context, user string, preference string, writ
 		}
 		seen := map[string]bool{}
 		rows := make([]organizationApplicationDto.VisibleOrganization, 0, len(docs))
-		labels := map[string]string{}
+		labels := map[string]*string{}
 		for _, d := range docs {
 			var o orgstore.Document
 			if err := d.DataTo(&o); err != nil {
@@ -145,14 +145,26 @@ func (s Store) Context(ctx context.Context, user string, preference string, writ
 			if !visible {
 				continue
 			}
-			if _, ok := labels[o.Enterprise]; !ok && o.Enterprise != "" {
-				ent, err := orgstore.Read(tx, root.Collection("enterprises").Doc(o.Enterprise))
-				if err != nil {
-					return nil, err
+			row := organizationApplicationDto.VisibleOrganization{ID: d.Ref.ID, Name: o.Name}
+			if o.Enterprise != "" {
+				label, known := labels[o.Enterprise]
+				if !known {
+					ent, err := orgstore.Read(tx, root.Collection("enterprises").Doc(o.Enterprise))
+					if err != nil && status.Code(err) != codes.NotFound {
+						return nil, err
+					}
+					if err == nil && !ent.Disabled && (ent.MembershipMode == "" || ent.MembershipMode == "legacy" || ent.MembershipMode == "membership") {
+						label = &ent.Name
+					}
+					labels[o.Enterprise] = label
 				}
-				labels[o.Enterprise] = ent.Name
+				if label == nil {
+					row.HiddenEnterprise = true
+				} else {
+					row.EnterpriseID, row.EnterpriseName = o.Enterprise, *label
+				}
 			}
-			rows = append(rows, organizationApplicationDto.VisibleOrganization{ID: d.Ref.ID, Name: o.Name, EnterpriseID: o.Enterprise, EnterpriseName: labels[o.Enterprise]})
+			rows = append(rows, row)
 		}
 		selected := preference
 		if !write {
