@@ -90,45 +90,87 @@ export function TeamManagement({
 }) {
   const { request } = useSession();
   return (
-    <TeamAction
-      key={`${scope}:${managementId}`}
-      label="設定團隊"
-      onChanged={onChanged}
-      onDenied={onDenied}
-      execute={(data, signal) => {
-        const groupId = String(data.get("groupId") || "").trim();
-        if (!String(data.get("teamId") || "").trim()) data.set("teamId", crypto.randomUUID());
-        return request(
-          (api, s) =>
-            teamWrite(
-              api.PUT("/api/v1/teams/{teamId}/management", {
-                params: { path: { teamId: String(data.get("teamId")).trim() } },
-                body: {
-                  groupId: groupId || undefined,
-                  managementScope: scope,
-                  managementId,
-                  initialMaintainerUserId: String(data.get("maintainer")).trim(),
-                },
-                signal: s,
-              }),
-            ),
-          { signal },
-        );
-      }}
-    >
-      <FormField>
-        LINE 群組 ID（選填，連結時須由指定設定人操作）
-        <Input name="groupId" pattern="C[0-9a-f]{32}" />
-      </FormField>
-      <FormField>
-        既有團隊 ID（新建時留空）
-        <Input name="teamId" />
-      </FormField>
-      <FormField>
-        初始維護者 LINE 使用者 ID
-        <Input name="maintainer" required />
-      </FormField>
-    </TeamAction>
+    <>
+      <TeamAction
+        key={`${scope}:${managementId}`}
+        label="設定團隊"
+        onChanged={onChanged}
+        onDenied={onDenied}
+        execute={(data, signal) => {
+          const groupId = String(data.get("groupId") || "").trim();
+          if (!String(data.get("teamId") || "").trim()) data.set("teamId", crypto.randomUUID());
+          return request(
+            (api, s) =>
+              teamWrite(
+                api.PUT("/api/v1/teams/{teamId}/management", {
+                  params: { path: { teamId: String(data.get("teamId")).trim() } },
+                  body: {
+                    groupId: groupId || undefined,
+                    managementScope: scope,
+                    managementId,
+                    initialMaintainerUserId: String(data.get("maintainer")).trim(),
+                  },
+                  signal: s,
+                }),
+              ),
+            { signal },
+          );
+        }}
+      >
+        <FormField>
+          LINE 群組 ID（選填，連結時須由指定設定人操作）
+          <Input name="groupId" pattern="C[0-9a-f]{32}" />
+        </FormField>
+        <FormField>
+          既有團隊 ID（新建時留空）
+          <Input name="teamId" />
+        </FormField>
+        <FormField>
+          初始維護者 LINE 使用者 ID
+          <Input name="maintainer" required />
+        </FormField>
+      </TeamAction>
+      <TeamAction
+        key={`chat:${scope}:${managementId}`}
+        label="更新聊天室連結"
+        onChanged={onChanged}
+        onDenied={onDenied}
+        execute={(data, signal) => {
+          if (!data.has("requestId")) data.set("requestId", crypto.randomUUID());
+          return request(
+            (api, s) =>
+              teamWrite(
+                api.PUT("/api/v1/teams/{teamId}/line-binding", {
+                  params: { path: { teamId: String(data.get("bindingTeam")).trim() } },
+                  body: {
+                    groupId: String(data.get("bindingGroup")).trim(),
+                    linked: data.get("operation") === "link",
+                    requestId: String(data.get("requestId")),
+                  },
+                  signal: s,
+                }),
+              ),
+            { signal },
+          );
+        }}
+      >
+        <FormField>
+          要變更連結的團隊 ID
+          <Input name="bindingTeam" required />
+        </FormField>
+        <FormField>
+          要連結或解除的 LINE 群組 ID
+          <Input name="bindingGroup" required pattern="C[0-9a-f]{32}" />
+        </FormField>
+        <FormField>
+          聊天室操作
+          <NativeSelect name="operation">
+            <NativeSelectOption value="link">連結聊天室</NativeSelectOption>
+            <NativeSelectOption value="unlink">解除連結</NativeSelectOption>
+          </NativeSelect>
+        </FormField>
+      </TeamAction>
+    </>
   );
 }
 

@@ -238,6 +238,9 @@
     },
     "/api/v1/enterprises/{enterpriseId}/membership": {
       "$ref": "./enterprise/enterprises.yaml#/paths/~1api~1v1~1enterprises~1{enterpriseId}~1membership"
+    },
+    "/api/v1/teams/{teamId}/line-binding": {
+      "$ref": "./team/teams.yaml#/paths/~1api~1v1~1teams~1{teamId}~1line-binding"
     }
   },
   "components": {

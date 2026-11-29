@@ -270,6 +270,27 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	if strings.Contains(string(call("GET", list, "", 200)), teamID) {
 		t.Fatal("assignment not revoked")
 	}
+	t.Run("manager can disconnect offline and old receipt cannot undo a later link", func(t *testing.T) {
+		path := "teams/" + teamID + "/line-binding"
+		unlink := `{"groupId":"` + gid + `","linked":false,"requestId":"` + uuid.NewString() + `"}`
+		linkAgain := `{"groupId":"` + gid + `","linked":true,"requestId":"` + uuid.NewString() + `"}`
+		owner = viewer
+		call("PUT", path, unlink, 404)
+		owner = original
+		verified = false
+		call("PUT", path, unlink, 204)
+		call("PUT", path, unlink, 204)
+		call("PUT", path, linkAgain, 404)
+		save(root.Collection("lineGroupSetupOperators").Doc(gid), map[string]any{"userId": string(owner)})
+		call("PUT", path, linkAgain, 404)
+		verified = true
+		call("PUT", path, linkAgain, 204)
+		call("PUT", path, unlink, 204)
+		doc, err := root.Collection("teams").Doc(teamID).Get(ctx)
+		if err != nil || doc.Data()["groupId"] != gid {
+			t.Fatalf("replayed unlink changed new binding: %v %v", doc, err)
+		}
+	})
 	transfer := "organizations/" + id + "/owner"
 	memberTarget := `{"memberId":"` + membership.MemberRef(id, other) + `"}`
 	call("PUT", transfer, `{"memberId":"`+membership.MemberRef(id, string(original))+`"}`, 204)

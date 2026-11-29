@@ -36,3 +36,8 @@ func (s ActivationState) Check(cmd Activation, verifiedGroupMember bool) (replay
 	}
 	return replay, nil
 }
+
+type LineBindingChange struct {
+	TeamID, GroupID, Actor, RequestID string
+	Linked                            bool
+}

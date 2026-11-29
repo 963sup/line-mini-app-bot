@@ -15,6 +15,7 @@ import (
 
 type Store interface {
 	teamapp.ActivationStore
+	teamapp.BindingStore
 	teamapp.AssignmentStore
 	List(ctx context.Context, user string, organizationId string) (*teamApplicationDto.Listing, error)
 }
@@ -44,6 +45,31 @@ func (h Handler) SetTeamManagement(w http.ResponseWriter, r *http.Request, teamI
 		default:
 			return nil, err
 		}
+	})
+}
+
+func (h Handler) SetTeamLineBinding(w http.ResponseWriter, r *http.Request, teamId string) {
+	orghttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
+		var input struct {
+			GroupID   string `json:"groupId"`
+			RequestID string `json:"requestId"`
+			Linked    *bool  `json:"linked"`
+		}
+		if err := orghttp.Decode(r, w, &input); err != nil {
+			return nil, err
+		}
+		if input.Linked == nil {
+			return nil, organizationmodel.ErrInvalid
+		}
+		cmd := teamdomain.LineBindingChange{TeamID: teamId, Actor: user, GroupID: input.GroupID, RequestID: input.RequestID, Linked: *input.Linked}
+		err := teamapp.ChangeLineBinding(ctx, h.Store, h.VerifyGroupMember, cmd)
+		if errors.Is(err, teamdomain.ErrActivationDenied) {
+			return nil, organizationmodel.ErrNotFound
+		}
+		if errors.Is(err, teamdomain.ErrActivationConflict) {
+			return nil, organizationmodel.ErrConflict
+		}
+		return nil, err
 	})
 }
 

@@ -15,6 +15,7 @@ type EnterpriseServer interface {
 }
 
 type TeamServer interface {
+	SetTeamLineBinding(w http.ResponseWriter, r *http.Request, teamId string)
 	RemoveEnterpriseTeam(w http.ResponseWriter, r *http.Request, organizationId string, teamId string)
 	AssignEnterpriseTeam(w http.ResponseWriter, r *http.Request, organizationId string, teamId string)
 	ListOrganizationTeams(w http.ResponseWriter, r *http.Request, organizationId string)

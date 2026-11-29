@@ -31,3 +31,25 @@ func Activate(ctx context.Context, store ActivationStore, check MembershipCheck,
 	}
 	return store.CommitActivation(ctx, cmd, true)
 }
+
+type BindingStore interface {
+	CommitLineBinding(context.Context, domain.LineBindingChange, bool) error
+}
+
+func ChangeLineBinding(ctx context.Context, store BindingStore, check MembershipCheck, cmd domain.LineBindingChange) error {
+	err := store.CommitLineBinding(ctx, cmd, false)
+	if !errors.Is(err, domain.ErrGroupMembershipRequired) {
+		return err
+	}
+	if check == nil {
+		return errors.New("group membership verification unavailable")
+	}
+	ok, err := check(ctx, cmd.GroupID, cmd.Actor)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return domain.ErrActivationDenied
+	}
+	return store.CommitLineBinding(ctx, cmd, true)
+}

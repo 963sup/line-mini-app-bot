@@ -193,6 +193,7 @@ func RegisterMembership(public *http.ServeMux, handler MembershipServer) {
 func RegisterTeams(public *http.ServeMux, handler TeamServer) {
 	routes := routeHandler(contractServer{TeamServer: handler})
 	public.Handle("PUT /api/v1/teams/{teamId}/management", routes)
+	public.Handle("PUT /api/v1/teams/{teamId}/line-binding", routes)
 	public.Handle("GET /api/v1/organizations/{organizationId}/teams", routes)
 	public.Handle("PUT /api/v1/organizations/{organizationId}/enterprise-teams/{teamId}", routes)
 	public.Handle("DELETE /api/v1/organizations/{organizationId}/enterprise-teams/{teamId}", routes)

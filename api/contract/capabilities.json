@@ -1714,6 +1714,20 @@
       "consumers": [
         "frontend/miniapp/src/business/object/QuantityHistory.tsx"
       ]
+    },
+    {
+      "operationId": "setTeamLineBinding",
+      "audience": "public",
+      "method": "PUT",
+      "path": "/api/v1/teams/{teamId}/line-binding",
+      "owner": "team",
+      "adapter": "backend/internal/business/team/adapter/http/routes.go",
+      "handler": "SetTeamLineBinding",
+      "core": "backend/internal/business/team/adapter/firestore/store.go",
+      "specification": "docs/design/domain_rules.md",
+      "consumers": [
+        "frontend/miniapp/src/business/team/TeamActions.tsx"
+      ]
     }
   ],
   "events": [
@@ -1934,6 +1948,7 @@
     "/api/v1/attendance/monthly/summary": "Existing monthly summary query.",
     "/internal/summary": "Existing internal worker action; do not rename task URL.",
     "/api/v1/me/organization-context": "Current user organization selection.",
-    "/api/v1/teams/{teamId}/management": "Singleton management scope of a LINE team."
+    "/api/v1/teams/{teamId}/management": "Singleton management scope of a LINE team.",
+    "/api/v1/teams/{teamId}/line-binding": "Singleton LINE chat link for a Team."
   }
 }

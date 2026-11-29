@@ -283,3 +283,84 @@ func (s Store) List(ctx context.Context, user string, organizationId string) (*t
 	slices.SortFunc(snapshot.Teams, func(a, b teamApplicationDto.Option) int { return strings.Compare(a.ID, b.ID) })
 	return snapshot, nil
 }
+
+// CommitLineBinding records the receipt with both ends of the link.
+func (s Store) CommitLineBinding(ctx context.Context, cmd teamdomain.LineBindingChange, verified bool) error {
+	if !validTeamID(cmd.TeamID) || !validTeamID(cmd.RequestID) || !lineid.ValidGroup(cmd.GroupID) || !lineid.ValidUser(cmd.Actor) {
+		return organizationDomainEntity.ErrInvalid
+	}
+	if s.OpenMembership == nil {
+		return groupport.ErrUnavailable
+	}
+	_, err := orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*struct{}, error) {
+		ref := root.Collection("teams").Doc(cmd.TeamID)
+		team, err := orgstore.Read(tx, ref)
+		if err != nil {
+			return nil, err
+		}
+		if team.Disabled || team.Status != "ACTIVE" {
+			return nil, teamdomain.ErrActivationDenied
+		}
+		err = s.OpenMembership(tx, root, cmd.TeamID, team.Scope, team.Manager, cmd.Actor, "", true)
+		if errors.Is(err, membershipapp.ErrForbidden) {
+			return nil, teamdomain.ErrActivationDenied
+		}
+		if err != nil {
+			return nil, err
+		}
+		receipt := ref.Collection("lineBindingChanges").Doc(cmd.RequestID)
+		previous, err := tx.Get(receipt)
+		if err == nil {
+			d := previous.Data()
+			if d["actorUserId"] != cmd.Actor || d["groupId"] != cmd.GroupID || d["linked"] != cmd.Linked {
+				return nil, teamdomain.ErrActivationConflict
+			}
+			return nil, nil
+		}
+		if status.Code(err) != codes.NotFound {
+			return nil, err
+		}
+		roomRef := root.Collection("teamLineGroups").Doc(cmd.GroupID)
+		room, err := orgstore.Read(tx, roomRef)
+		if err != nil {
+			return nil, err
+		}
+		groupID, teamID := "", ""
+		if cmd.Linked {
+			if room.TeamID != "" || team.GroupID != "" {
+				return nil, teamdomain.ErrActivationConflict
+			}
+			if room.LineDisconnected || room.LineEventID == "" {
+				return nil, teamdomain.ErrActivationDenied
+			}
+			grant := root.Collection("lineGroupSetupOperators").Doc(cmd.GroupID)
+			snapshot, err := tx.Get(grant)
+			if status.Code(err) == codes.NotFound {
+				return nil, teamdomain.ErrActivationDenied
+			}
+			if err != nil {
+				return nil, err
+			}
+			if snapshot.Data()["userId"] != cmd.Actor {
+				return nil, teamdomain.ErrActivationDenied
+			}
+			if !verified {
+				return nil, teamdomain.ErrGroupMembershipRequired
+			}
+			if err := tx.Delete(grant); err != nil {
+				return nil, err
+			}
+			groupID, teamID = cmd.GroupID, cmd.TeamID
+		} else if room.TeamID != cmd.TeamID || team.GroupID != cmd.GroupID {
+			return nil, teamdomain.ErrActivationConflict
+		}
+		if err := tx.Update(ref, []firestore.Update{{Path: "groupId", Value: groupID}}); err != nil {
+			return nil, err
+		}
+		if err := tx.Update(roomRef, []firestore.Update{{Path: "teamId", Value: teamID}}); err != nil {
+			return nil, err
+		}
+		return nil, tx.Create(receipt, map[string]any{"actorUserId": cmd.Actor, "groupId": cmd.GroupID, "linked": cmd.Linked, "at": firestore.ServerTimestamp})
+	})
+	return err
+}
