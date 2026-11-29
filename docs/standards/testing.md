@@ -64,4 +64,4 @@ Firestore emulator 不證明正式 IAM、索引、TTL 或負載；本機 HTTP sm
 - SHOULD NOT rely only on snapshots, type checks, or mocks for behavior requiring integration evidence.
 - SHOULD NOT optimize without a measurable baseline and acceptance target.
 - SHOULD NOT retain an optimization whose complexity exceeds its demonstrated value.
-- SHOULD NOT expand a fix into unrelated cleanup without authorization or a shared root cause.
+- MUST derive regression assertions from the governing business rules and contracts. When an existing expectation encodes a confirmed defect, correct it and retain coverage for the intended behavior.

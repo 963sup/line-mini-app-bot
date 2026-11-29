@@ -27,9 +27,8 @@
 
 ## 架構與所有權
 
-- MUST preserve approved bounded contexts, ownership, and dependency directions.
+- MUST apply the approved ownership and dependency rules until an authorized architecture decision replaces them. If an existing boundary or dependency causes the defect, use the change process above to correct it under the [engineering standard](engineering.md#第一性原理與根因修復).
 - MUST maintain Single Source of Truth for every business rule, contract, data model, and configuration.
-- MUST preserve the approved DDD and Hexagonal Architecture boundaries.
 - MUST define cross-context interactions through explicit capability boundaries.
 - MUST follow the authoritative architecture specifications.
 - MUST document material architectural decisions and their trade-offs.
@@ -39,7 +38,7 @@
 - MUST NOT access another bounded context's internal implementation or persistence directly.
 - MUST NOT write data owned by another bounded context; cross-context changes MUST use an explicit capability contract owned by the responsible context.
 - MUST NOT introduce competing architectures for existing capabilities.
-- MUST NOT relocate responsibilities without preserving their ownership and contracts.
+- MUST NOT move responsibilities without establishing their owning context and protecting supported consumers through a compatible contract or an authorized migration.
 - MUST NOT introduce infrastructure, transport, framework, or external SDK dependencies into domain models.
 - MUST NOT place authoritative business rules in transport adapters or infrastructure.
 - MUST NOT create parallel implementations of authoritative business rules.

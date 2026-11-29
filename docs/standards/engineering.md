@@ -7,8 +7,7 @@
 - MUST identify the task objective, scope, constraints, dependencies, and acceptance criteria before implementation.
 - MUST read all applicable AGENTS.md files and authoritative specifications before modifying files.
 - MUST inspect the current implementation before making engineering decisions.
-- MUST preserve existing user changes and unrelated behavior.
-- MUST identify the root cause before implementing corrective changes.
+- MUST protect unrelated user changes and behavior outside the authorized scope.
 - MUST complete all authorized and feasible requirements before declaring completion.
 - MUST explicitly report unresolved blockers and incomplete requirements.
 
@@ -20,10 +19,6 @@
 - MUST NOT simulate unavailable tools or independent reviewers.
 - MUST NOT repeatedly execute failed operations without investigating their cause.
 
-- SHOULD reason from first principles.
-- SHOULD identify the underlying problem rather than its symptoms.
-- SHOULD prioritize high-impact changes according to evidence, risk, and cost.
-- SHOULD choose the simplest solution that satisfies all requirements.
 - SHOULD prefer reversible and independently verifiable changes.
 - SHOULD validate uncertain assumptions through small experiments.
 - SHOULD address related issues sharing the same root cause together.
@@ -45,6 +40,19 @@
 - MAY use incremental implementation to reduce integration risk.
 - MAY defer nonessential improvements that do not affect acceptance criteria.
 - MAY propose alternative solutions when existing assumptions are unsupported.
+
+## 第一性原理與根因修復
+
+- MUST 從根本問題、可核對的事實、業務語意、因果關係及必要約束推導方案，並用證據區分已確認的根因與待驗證的假設。
+- MUST 修正產生問題的根因，並驗證原始失敗情境和受影響的行為。
+- MUST 在設計存在根本錯誤時，直接修正或重構有因果關係的領域模型、架構邊界、資料模型、API 契約、依賴與實作。架構歸屬及變更程序依[架構規範](architecture.md)。
+- MUST 依正確性、可靠性、整體複雜度、維護成本與長期價值選擇方案。用影響範圍規劃驗證、遷移與回退；修改範圍及程式碼變更量不得作為方案優先順序。
+- MUST 保留安全、授權、資料完整性、受支援契約的相容性與回歸驗證。跨版本修正須規劃必要的相容與遷移。變更須在授權範圍內，業務需求變更須另有授權。
+- MUST NOT 為維持既有實作或縮小修改範圍而保留錯誤設計。
+- MUST NOT 以補丁、額外判斷、轉送層、特殊處理、重複實作或不必要的抽象掩蓋根因。
+- MUST NOT 把既有架構、實作、歷史決策或測試視為不可修正的前提。
+- SHOULD 優先修正、合併、替換或移除既有實作，避免持續疊加程式碼。
+- SHOULD 遵循第一性原理、KISS、YAGNI、DRY、Single Source of Truth、DDD、Hexagonal Architecture 與 Go Idioms。
 
 ## 實作原則
 
@@ -83,7 +91,6 @@
 - MAY introduce configuration options for legitimate environment or operational differences.
 - MAY introduce dependencies when existing capabilities cannot adequately satisfy requirements.
 
-- MAY refactor implementations when measurable maintainability or reliability benefits exist.
 - MAY remove obsolete abstractions, dependencies, and compatibility mechanisms within authorized scope.
 - MAY improve nonfunctional behavior when existing acceptance criteria remain satisfied.
 - MAY propose future improvements without implementing them outside the authorized task scope.

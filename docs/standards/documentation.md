@@ -16,6 +16,8 @@
 | 不易逆轉的選擇          | `docs/decisions/`                       |
 | 操作步驟                | `docs/workflows/` 或 `docs/operations/` |
 
+`docs/standards/` 是工程規範的唯一權威來源。AGENTS.md 指向適用規範並說明 Agent 的執行方式；架構文件描述系統現況，流程文件說明操作與驗證步驟。這些入口不可複製、改寫或削弱權威規範。
+
 README 只負責導覽，不複製專題規格。歷史文件位於 `docs-old/`，不得用來推翻新版文件、契約或實作。
 
 ## 結構與命名
