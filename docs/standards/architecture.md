@@ -70,7 +70,7 @@
 
 ## 業務與資源建模
 
-- MUST identify the Actor, Resource, Action or Query, Authorization, relevant State, result, and Event where applicable according to the [use-case design concepts](../design/domain_rules.md#用例設計概念).
+- MUST identify the Actor, Resource, Action (including queries), Authorization, Policy, State and Event (or its absence), together with the observable result according to the [use-case design concepts](../design/domain_rules.md#用例設計概念). These dimensions describe each use case. A new package or bounded context requires separate evidence of ownership and an independent reason to change.
 - MUST model concepts with different authority, lifecycle, or semantics separately.
 - MUST assign each business rule to its owning bounded context.
 - MUST enforce business invariants before changing resource state.

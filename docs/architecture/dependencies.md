@@ -36,3 +36,29 @@ Go 模組版本以 `backend/go.mod`／`go.sum` 為準；Node 套件以各 `packa
 ## 變更依賴
 
 有意更新依賴時，必須檢查 changelog、契約相容性、產生碼差異、執行環境與鎖檔。下載成功只證明套件可取得，不證明整合行為正確。
+
+## 業務套件的實際匯入
+
+以下是 b224924a 中 backend/internal/business 下 271 個非測試 Go 檔案的直接跨目錄匯入，以業務目錄合併節點。共 145 個有生產碼的套件，其中 96 個只有一個生產檔；檔案數只用於定位，不能據此認定應合併。執行期合作也可能完全透過 bootstrap 注入，參見 [Context Map](boundaries.md#context-map)。
+
+```mermaid
+flowchart LR
+  discussion --> repository
+  issue --> repository
+  repository --> issue
+  enterprise --> organization & team & sharedDoc
+  organization --> membership & enterprise & sharedDoc
+  team --> membership & enterprise & organization & sharedDoc
+  sharedDoc["business/internal 共用持久化"] --> organization
+  journal --> repository & project & team & object
+  object --> repository
+  project --> repository & team & object
+  explore --> repository
+  attendance
+  summary
+  weather
+```
+
+此圖的雙向邊表示不同套件在業務層級互相認識。Go 套件本身仍可無環編譯。以 Repository 與 Issue 為例，Issue 使用庫範圍與標籤型別，反向則使用 Issue 的計數結果。Journal 更直接匯入 Object 與 Space 的 Firestore adapter；雖然來源查詢由供應端實作且保留交易，呼叫端仍綁定具體 adapter。[Journal 快照](../../backend/internal/business/journal/adapter/firestore/store.go) · [架構檢查範圍](../../backend/architecture_test.go)
+
+從基準提交重算時，用 `git ls-tree -r --name-only b224924a -- backend/internal/business` 列出以 .go 結尾且非 _test.go 的檔案；以父目錄計算套件。從該版每檔的 import 中擷取 module/internal/business/ 之後第一個目錄，排除自身，對來源與目標目錄去重。此口徑不包含平台、測試、前端或執行期注入。

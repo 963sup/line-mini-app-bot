@@ -58,11 +58,11 @@
 
 ## 儲存庫空間與物件分配
 
-| 操作                                                                                                                        | Result／重送                                                                                                  |
-| --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| 成員讀取列表／單筆Context／Authority／Policy：可信 actor、目前 repository 成員；容器 ACTIVE；不另設 Space 成員              | GET /api/v1/repositories/{repositoryId}/spaces[/id]，列表每頁 20 筆，游標綁 actor/channel/repository。        |
-| 成員建立空間Context／Authority／Policy：同上；名稱 trim 後 1–120 字；寫入交易核 repository ID/GroupID/ACTIVE                | POST collection；Idempotency-Key 綁 actor/repository 與名稱。同鍵同內容回原空間，異內容衝突；不使用共用編號。 |
-| 物件建立／修改分配Context／Authority／Policy：沿物件既有權限與 expectedVersion；同交易核業務空間屬於目前 channel/repository | 可選 spaceId：建立省略為未分配；PATCH 省略保留、空字串解除。失敗不寫物件或收據。                              |
+| 操作                                                                                                                           | Result／重送                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| 成員讀取列表／單筆Context／Authority／Policy：可信 actor、目前 repository 成員；容器 ACTIVE；不另設 Space 成員                 | GET /api/v1/repositories/{repositoryId}/spaces[/id]，列表每頁 20 筆，游標綁 actor/channel/repository。        |
+| 成員建立空間Context／Authority／Policy：同上；名稱 trim 後 1–120 字；寫入交易核 repository ID、Owner、actor 資格與 ACTIVE 狀態 | POST collection；Idempotency-Key 綁 actor/repository 與名稱。同鍵同內容回原空間，異內容衝突；不使用共用編號。 |
+| 物件建立／修改分配Context／Authority／Policy：沿物件既有權限與 expectedVersion；同交易核業務空間屬於目前 channel/repository    | 可選 spaceId：建立省略為未分配；PATCH 省略保留、空字串解除。失敗不寫物件或收據。                              |
 
 [空間契約](../../api/contract/repository/spaces.yaml)
 
@@ -91,3 +91,66 @@ Space 是 Repository 內的業務分類空間，具有獨立的 32 位小寫十�
 | SpaceID      | 本功能的 repository-owned 業務空間 ID；同一空間不能掛到其他 repository 或 channel。                                                 |
 
 [工區契約](../../api/contract/repository/spaces.yaml)
+
+## 資源關係圖
+
+下圖描述七要素矩陣基準版本的業務關係。箭頭依標籤讀取；同一 channel 的 Firestore 路徑只提供隔離範圍。Ownership 決定資源屬於誰，Membership 記錄誰以何種資格參與，Binding 把外部入口或管理範圍接到資源，Reference 讓來源保有自己的生命週期，Containment 表示子資源的識別或生命週期依附容器。
+
+```mermaid
+flowchart TD
+  Session -->|驗證出 Actor| User
+  User -->|Ownership 一至多位 Owner| Enterprise
+  User -->|Ownership 每個組織一位 Owner| Organization
+  Organization -->|可選企業歸屬 enterpriseId| Enterprise
+  User -->|Membership 含角色與世代| Qualification
+  Qualification -->|企業資格| Enterprise
+  Qualification -->|組織資格| Organization
+  Qualification -->|衍生團隊資格| Team
+  Organization -->|管理 Binding| Team
+  Enterprise -->|管理 Binding| Team
+  Team -->|企業團隊可指派多個同企業組織| Organization
+  LINEGroup["LINE Group"] -->|事件投影；現行 Team 鍵沿用 groupId| Team
+  LINEGroup -->|Binding 每個群組一份文件| LineBinding
+  LineBinding -->|指向一庫；可停用| Repository
+  User -->|個人 Ownership| Repository
+  Organization -->|組織 Ownership| Repository
+  User -->|個人 Ownership| Project
+  Organization -->|組織 Ownership| Project
+  Repository -->|Containment| Wiki & Issue & Discussion & Object & Space & Label & Milestone & RepoTemplate
+  Wiki -->|Containment| Revision
+  Discussion -->|Containment| Comment
+  Issue -->|Reference| Label & Milestone
+  Discussion -->|Reference| Label
+  Object -->|可引用同庫父物件| ParentObject["Object 父節點"]
+  Object -->|可選分配| Space
+  User -->|Ownership| PersonalTemplate["個人範本"]
+  PersonalTemplate -->|Containment| TemplateRevision["範本版本"]
+  Object -->|可保留版本來源| TemplateRevision
+  RepoTemplate["庫範本"] -->|可套用建立| Object
+  Project -->|Reference 零至多庫| Repository
+  Project -->|Containment| Item & Field & View
+  View -->|Reference| Field
+  Item -->|來源 Reference| Issue & Discussion & Object
+  Item -->|工程引用包含| Inspection
+  Repository -->|新日誌的主庫| Journal
+  Journal -->|Reference 或名稱快照| Project & Object & Space
+  User -->|本人紀錄依群組分範圍| Shift & Leave & Correction
+  Shift -->|打卡與休息事實| Punch
+  Review["群組配置的獨立審核者"] -->|決定| Correction
+  Correction -->|核准才作用於班次| Shift
+  LINEGroup -->|群聊範圍| Messages & SummaryJob
+  SummaryJob -->|Reference 來源訊息| Messages
+  Location["群組位置訊息"] -->|查外部預報| Weather
+  Explore -->|讀啟用且同意曝光的摘要| Repository
+```
+
+| 關係的權威位置                                                  | 可驗證的判別                                                                                                                                                                                                                                                                                                                    |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Identity 的 Session／LINE 驗證                                  | actor 是本人或服務身分。組織偏好、LINE 名字與前端選單均不能給予角色。[Session](../../backend/internal/platform/identity/session/)                                                                                                                                                                                               |
+| Organization 的 ownerUserId、Enterprise 的 ownerUserIds         | 組織移轉保留 createdBy；企業可有多名 Owner。企業與組織連結須雙方資格，不授予雙方全部內容權。[組織連結](../../backend/internal/business/organization/adapter/firestore/enterprise_link.go)                                                                                                                                       |
+| Membership 關係與 legacy 文件                                   | legacy 組織由 Owner 和 memberUserIds 判定；獨立模式讀 memberships，Team 資格還須匹配管理上層的類型、ID 與世代。模式由資源決定，撤權不靠同步清空所有子資格。[資格讀取](../../backend/internal/business/membership/adapter/firestore/qualification.go)                                                                            |
+| Team 的 managementScope／managementId、組織下的 enterpriseTeams | 管理歸屬至多一個；對組織的指派可多筆。正式 Group 目錄從 Team 資料投影，legacy 觀察器另可查 LINE 成員。這三種關係應分別測試。[Group 查詢](../../backend/internal/business/team/adapter/firestore/group_catalog.go) · [啟用測試](../../backend/internal/business/team/adapter/firestore/activation_test.go)                       |
+| Repository 的 ownerType／ownerId、repositoryLineBindings        | Owner 決定內容存取。Binding 的狀態與事件水位決定聊天室入口。repositoryUsers 僅列候選；首次建庫才決定 Owner，後續觀察沿用同一庫。[讀寫判定](../../backend/internal/business/repository/application/repository.go) · [綁定交易](../../backend/internal/business/repository/adapter/firestore/store.go)                            |
+| Project 的 Owner 路徑、linkedRepositories、items                | 建立者編輯權與來源讀權分判。defaultRepositoryId 表示初始來源；相容的庫路由與舊 groups 路徑保留各自語意。複製專案產生新 ID，來源移除權限時仍能顯示可見專案的基本資料。[所有權測試](../../backend/internal/business/project/adapter/firestore/ownership_test.go) · [前端專案測試](../../frontend/miniapp/tests/projects.test.tsx) |
+
+收據、唯一名稱索引、查詢游標、候選清單、稽核與 outbox 均服務於具體操作，其生命週期依[資料模型](data_model.md)與[事件模型](event_model.md)。逐項讀寫資格和提交結果見[七要素矩陣](business_capability_model.md#七要素用例矩陣)。

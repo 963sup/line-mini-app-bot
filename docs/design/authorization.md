@@ -31,7 +31,7 @@ flowchart LR
 
 若權限、資源狀態與寫入必須針對同一版本判斷，adapter 應在同一 Firestore transaction 內讀取並提交。外部 LINE 資格無法納入 Firestore 原子快照時，必須說明觀察時點、失敗方式與可接受風險。
 
-群組庫操作使用本次請求取得的 LINE 成員查詢結果，查詢失敗時拒絕操作。成功查詢至 Firestore 提交之間可能發生撤權，包含交易重試所花的時間；LINE 查詢的 timeout 只限制查詢時間。產品若要求撤權與寫入具備相同提交順序，資格須由能參與該交易的權威來源提供。
+出勤等明確依 LINE 群組資格授權的操作使用本次請求取得的 LINE 成員查詢結果，查詢失敗時拒絕操作。成功查詢至 Firestore 提交之間可能發生撤權，包含交易重試所花的時間；LINE 查詢的 timeout 只限制查詢時間。產品若要求撤權與寫入具備相同提交順序，資格須由能參與該交易的權威來源提供。
 
 ## 拒絕與記錄
 
@@ -55,7 +55,7 @@ flowchart LR
 
 分類操作只更新同庫的標籤引用，以及 Issue 可選的里程碑。Go 重新核驗操作者資格、資源歸屬與版本。只有分類權的操作者若同時修改正文或問題狀態，整筆拒絕。Discussion 沿用同一套標籤規則。
 
-授權改名時保留 Label ID；新名稱仍需在同庫唯一，名稱綁定與標籤在同一交易更新。以原建立鍵重送原請求，應取回同一 ID 與目前名稱。改名不需要逐筆更新 Issue 或 Discussion。群組 Repository 的所有目前成員均可分類及改名；個人 Repository 僅限本人。改名須提交讀到的原名稱，名稱過期回 409。
+授權改名時保留 Label ID；新名稱仍需在同庫唯一，名稱綁定與標籤在同一交易更新。以原建立鍵重送原請求，應取回同一 ID 與目前名稱。改名不需要逐筆更新 Issue 或 Discussion。Organization-owned Repository 依組織可見資格授權分類及改名；個人 Repository 僅限本人。改名須提交讀到的原名稱，名稱過期回 409。
 
 [標籤契約](../../api/contract/repository/labels.yaml) · [改名及重送案例](../../backend/internal/business/repository/adapter/firestore/labels_test.go)
 

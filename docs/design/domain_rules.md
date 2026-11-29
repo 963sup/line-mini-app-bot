@@ -4,14 +4,15 @@
 
 所有業務領域以相同概念檢查用例是否完整，但各 bounded context 仍擁有自己的模型、規則、授權與狀態轉移。這組概念不是新的領域、共用資料模型或通用互動框架，也不要求建立對應的共用型別、介面或服務。
 
-| 概念          | 設計問題                         | 責任邊界                                                                  |
-| ------------- | -------------------------------- | ------------------------------------------------------------------------- |
-| Actor         | 誰正在提出操作或查詢？           | 行為主體由可信身分解析；Role、Membership 只可作為授權事實，不等同 Actor。 |
-| Resource      | 操作或查詢的業務對象是什麼？     | 由所屬 bounded context 定義身分、生命週期與權威資料。                     |
-| Action        | Actor 想執行什麼業務操作？       | 表達意圖；不等同操作成功後才成立的 Event。                                |
-| Authorization | Actor 是否可以對 Resource 操作？ | 由後端依操作、資源與目前關係明確判定，不接受客戶端自行宣告。              |
-| State         | Resource 目前是否允許這項操作？  | 描述業務狀態與合法轉移；不等同 Actor 的 Permission。                      |
-| Event         | 哪個已提交的業務事實值得記錄？   | 只描述已成立的事實；唯讀查詢或無事件需求的操作不必為形式完整而產生事件。  |
+| 概念          | 設計問題                                 | 責任邊界                                                                  |
+| ------------- | ---------------------------------------- | ------------------------------------------------------------------------- |
+| Actor         | 誰正在提出操作或查詢？                   | 行為主體由可信身分解析；Role、Membership 只可作為授權事實，不等同 Actor。 |
+| Resource      | 操作或查詢的業務對象是什麼？             | 由所屬 bounded context 定義身分、生命週期與權威資料。                     |
+| Action        | Actor 想執行什麼業務操作？               | 表達意圖；不等同操作成功後才成立的 Event。                                |
+| Authorization | Actor 是否可以對 Resource 操作？         | 由後端依操作、資源與目前關係明確判定，不接受客戶端自行宣告。              |
+| Policy        | 已獲授權後，內容與操作仍須滿足哪些條件？ | 由資源擁有者核對業務不變條件，例如補正禁止不合法的班次時間。              |
+| State         | Resource 目前是否允許這項操作？          | 描述業務狀態與合法轉移；不等同 Actor 的 Permission。                      |
+| Event         | 哪個已提交的業務事實值得記錄？           | 只描述已成立的事實；唯讀查詢或無事件需求的操作不必為形式完整而產生事件。  |
 
 狀態變更用例依下列順序分析：
 
@@ -35,7 +36,7 @@ Actor + Resource + Query
        Projection
 ```
 
-用例設計至少應能回答 Actor、Resource、Action 或 Query、Authorization、相關 State、結果，以及適用時的 Event。此要求適用於 HTTP、LINE Messaging API、LINE MINI App、背景工作及其他 delivery channel。Delivery channel、Handler、Controller、LINE 群組或 MINI App 畫面只提供互動情境，不得取代資源歸屬、授權或狀態判斷。相同用例從不同入口觸發時共用業務規則，由各 Adapter 轉譯輸入與呈現結果。
+用例設計至少應能回答 Actor、Resource、Action 或 Query、Authorization、Policy、相關 State、結果，以及適用時的 Event。此要求適用於 HTTP、LINE Messaging API、LINE MINI App、背景工作及其他 delivery channel。Delivery channel、Handler、Controller、LINE 群組或 MINI App 畫面只提供互動情境，不得取代資源歸屬、授權或狀態判斷。相同用例從不同入口觸發時共用業務規則，由各 Adapter 轉譯輸入與呈現結果。
 
 下列概念不得混同：Actor 與 Role、Identity 與 Membership、Resource 與 Capability、Action 與 Event、State 與 Permission、Projection 與 Aggregate、External ID 與 Domain Identity、Authentication 與 Authorization。這些區分用於審查設計，不要求以一套跨領域基底型別實作。
 
@@ -132,7 +133,7 @@ Repository 提供資源範圍，Issue 維護自己的開啟與關閉狀態。問
 
 ## Journal
 
-新版已支援從儲存庫建立與查閱。首版以啟用儲存庫既有存取判定核驗操作者：個人庫限本人，群組庫限即時核驗的成員。保存前交易會再檢查庫狀態及擁有者。舊群組日誌保留歷史查閱。建立 API 只接受 `repositoryId`，傳入 `groupId` 或缺少主庫會被拒絕。Feed 與 Dashboard 可切換為儲存庫和工作日期。日誌可複製僅含入口的連結，直接發送群組摘要與正式渠道驗收仍待接線。撰寫時可另選群組查詢[出勤參考](#attendance)。
+新版已支援從儲存庫建立與查閱。首版以啟用儲存庫既有存取判定核驗操作者：個人庫限本人，組織庫依組織的成員模式核驗。保存前交易會再檢查庫狀態及擁有者。舊群組日誌保留歷史查閱。建立 API 只接受 `repositoryId`，傳入 `groupId` 或缺少主庫會被拒絕。Feed 與 Dashboard 可切換為儲存庫和工作日期。日誌可複製僅含入口的連結，直接發送群組摘要與正式渠道驗收仍待接線。撰寫時可另選群組查詢[出勤參考](#attendance)。
 
 [Journal 實作](../../backend/internal/business/journal/)
 
@@ -204,7 +205,7 @@ Repository Owner 只能是 User 或 Organization。LINE Group 是可選的互動
 
 首版提供目錄、建立、閱讀、修改及版本歷史。每頁有固定 page ID、庫內唯一標題、Markdown 內容及目前版本。首頁可由目錄進入；頁面互引使用固定 ID，改名後舊連結仍可開啟。每次有效修改由 Go 在同一交易更新頁面與修訂，保存作者、時間、標題和內容。提交時核對預期版本，過期回 409 並保留編輯草稿供使用者比對；建立請求重送沿用同一識別鍵。首版以文字與連結為主。
 
-成員甲建立 SOP，成員乙修改標題與步驟後，原連結可開啟新版，歷史仍可查看舊版及修訂作者。兩人從同版提交，僅第一筆成功。離群者持有舊連結也無法取得正文或歷史；相同標題可分別存在不同 Repository。由 OpenAPI 定義正式操作與資料格式，Go 負責存取與版本規則，React 負責閱讀及編輯。
+成員甲建立 SOP，成員乙修改標題與步驟後，原連結可開啟新版，歷史仍可查看舊版及修訂作者。兩人從同版提交，僅第一筆成功。失去庫權者持有舊連結也無法取得正文或歷史；相同標題可分別存在不同 Repository。由 OpenAPI 定義正式操作與資料格式，Go 負責存取與版本規則，React 負責閱讀及編輯。
 
 目錄與歷史每頁最多 20 筆，歷史依版本由新到舊。目錄只傳標題與修訂資訊，開啟頁面才取得正文。首版標記支援標題、段落與 HTTP(S) 連結。操作格式見 [Wiki OpenAPI](../../api/contract/repository/wiki.yaml)。
 
@@ -213,7 +214,7 @@ Repository Owner 只能是 User 或 Organization。LINE Group 是可選的互動
 | 項目                    | 規則                                                                |
 | ----------------------- | ------------------------------------------------------------------- |
 | Actor／Resource／Action | Session／Bearer 核驗本人，讀取所屬儲存庫的完整統計                  |
-| Context／Authority      | 啟用儲存庫與當下群組成員資格；只可讀取有權範圍                      |
+| Context／Authority      | 啟用儲存庫及其 Owner 範圍資格；只可讀取有權範圍                     |
 | Policy／Decision        | 統計完整集合，不以單頁筆數作總數；沿用各功能自己的狀態              |
 | Result                  | 真實數量與觀察時間；讀取失敗顯示錯誤，不偽裝為 0 或沿用過期成功數字 |
 | 併發／一致性            | 即時查詢，無快取或背景工作；不提供跨請求統計快照保證                |

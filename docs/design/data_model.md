@@ -102,6 +102,6 @@ Firestore adapter 在交易內重新檢查 Repository 的有效容器、範本�
 
 ## 標籤名稱與建立收據
 
-- 資料位於既有 channels/{channelId}/repositories/{repositoryId} 下的 labels/{id}；labelNames/{hash} 保存名稱唯一綁定，labelCreationReceipts/{hash} 保存本空間、本人及建立鍵的收據。建立以同一交易保存標籤、名稱綁定與收據，所有讀取先於寫入。 Bot 停用保留資料、拒絕新讀寫；再次啟用沿用標籤。LINE 成員核驗是外部資格觀察，不宣稱與 Firestore 原子一致。錯誤只公開領域分類，SDK 原因保留在 adapter 私有值。
+- 資料位於既有 channels/{channelId}/repositories/{repositoryId} 下的 labels/{id}；labelNames/{hash} 保存名稱唯一綁定，labelCreationReceipts/{hash} 保存本空間、本人及建立鍵的收據。建立以同一交易保存標籤、名稱綁定與收據，所有讀取先於寫入。 Bot 離群停用互動綁定；標籤隨庫保存，寫入交易依庫權判定。錯誤只公開領域分類，SDK 原因保留在 adapter 私有值。
 
 [標籤交易](../../backend/internal/business/repository/adapter/firestore/labels.go)
