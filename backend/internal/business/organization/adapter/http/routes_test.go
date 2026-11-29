@@ -124,6 +124,32 @@ func workspaceLifecycle(t *testing.T, formal bool) {
 	if !strings.Contains(string(call("GET", "me/organization-context", "", 200)), enterprise) {
 		t.Fatal("empty enterprise not discoverable")
 	}
+	if formal {
+		stranger := actor("U" + strings.Repeat("d", 32))
+		ownerID := owner
+		ref := root.Collection("memberships").Doc(firestorekey.Encode("enterprise", enterprise, string(stranger)))
+		owner = stranger
+		for _, role := range []string{"member", "manager"} {
+			save(ref, map[string]any{"resourceType": "enterprise", "resourceId": enterprise, "userId": string(stranger), "role": role, "generation": 1, "version": 1, "status": "active"})
+			var detail struct{ CanManage, CanManageTeams bool }
+			if err := json.Unmarshal(call("GET", ep, "", 200), &detail); err != nil {
+				t.Fatal(err)
+			}
+			if detail.CanManage || detail.CanManageTeams != (role == "manager") {
+				t.Fatalf("role %s: %+v", role, detail)
+			}
+			call("POST", ep+"/owners", `{"userId":"`+other+`"}`, 404)
+		}
+		save(root.Collection("enterprises").Doc(enterprise), map[string]any{"disabled": true})
+		call("GET", ep, "", 404)
+		save(root.Collection("enterprises").Doc(enterprise), map[string]any{"disabled": false, "managerUserIds": []string{string(stranger)}})
+		save(ref, map[string]any{"status": "removed", "version": 2})
+		call("GET", ep, "", 404)
+		if strings.Contains(string(call("GET", "me/organization-context", "", 200)), enterprise) {
+			t.Fatal("revoked manager appears in navigation")
+		}
+		owner = ownerID
+	}
 	original := owner
 	owner = actor(other)
 	call("GET", ep, "", 404)

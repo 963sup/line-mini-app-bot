@@ -1213,7 +1213,7 @@ export interface paths {
         put?: never;
         /**
          * Create an enterprise or return the one already provisioned for this account
-         * @description Provisioning eligibility must remain enabled. A repeated request returns the existing enterprise only when it is not disabled, its membershipMode is empty or legacy, and the caller still owns it. Revoked eligibility, changed ownership, disabled enterprises and other membership modes return 403 forbidden without creating another enterprise or modifying the entitlement. The submitted name applies only on initial creation.
+         * @description Provisioning eligibility must remain enabled. A repeated request returns the existing enterprise only when it is enabled and the caller is an owner under its current authority (legacy owner fields or an active enterprise owner qualification). Revoked eligibility, changed ownership, disabled enterprises and unknown membership modes return 403 forbidden without creating another enterprise or modifying the entitlement. The submitted name applies only on initial creation.
          */
         post: operations["createEnterprise"];
         delete?: never;
@@ -2518,9 +2518,9 @@ export interface components {
             name: string;
             organizations: components["schemas"]["EnterpriseLink"][];
             teams: components["schemas"]["EnterpriseLink"][];
-            /** @description Organizations eligible for legacy enterprise team assignment by the current actor. */
+            /** @description Organizations eligible for enterprise team assignment by the current actor. */
             assignableOrganizations: components["schemas"]["EnterpriseLink"][];
-            /** @description Whether the actor has legacy enterprise authority for team binding and assignment. Writes also check the requested targets. */
+            /** @description Whether the actor has enterprise management authority for team binding and assignment. Writes also check the requested targets. */
             canManageTeams: boolean;
             canManage: boolean;
             auditHistoryStatus: components["schemas"]["AuditHistoryStatus"];
