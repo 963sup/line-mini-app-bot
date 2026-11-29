@@ -154,11 +154,9 @@ func Run() (resultErr error) {
 	}
 	membershipLookup := lineMembership(lineConfig.token, time.Second)
 	var repositoryOwners *organizationdb.Store
-	var resolveRepositoryOwner func(context.Context, string) (string, string, error)
 	if sessions != nil && lineConfig.channel != "" {
 		ownerContext := &organizationdb.Store{DB: db, Channel: lineConfig.channel, OrganizationMember: membershipdb.OrganizationMember}
 		repositoryOwners = ownerContext
-		resolveRepositoryOwner = ownerContext.ResolveRepositoryOwner
 	}
 	repositories, repositoryStore, err := newRepositories(firestoreConfigured, getFirestore, lineConfig.channel, repositoryOwners)
 	if err != nil {
@@ -243,7 +241,7 @@ func Run() (resultErr error) {
 	discussionhttp.Register(mux, newDiscussions(repositories, repositoryStore), auth)
 	var repositoryObserver *repositoryline.Observer
 	if repositories != nil && repositoryStore != nil {
-		repositoryObserver = &repositoryline.Observer{Bindings: &repositoryApplication.Bindings{Store: repositoryStore, ResolveOwner: resolveRepositoryOwner}}
+		repositoryObserver = &repositoryline.Observer{Bindings: &repositoryApplication.Bindings{Store: repositoryStore}}
 	}
 	var groupObserver *groupline.Observer
 	if lineTeams != nil {

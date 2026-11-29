@@ -67,48 +67,29 @@ func (s Store) organizationVisible(tx *firestore.Transaction, root *firestore.Do
 	return doc.VisibleLegacyOrganization(actor), nil
 }
 
-// ResolveRepositoryOwner returns the actor's explicit, still-visible
-// organization preference; absence falls back to personal ownership.
-func (s Store) ResolveRepositoryOwner(ctx context.Context, actor string) (string, string, error) {
-	if actor == "" {
-		return "", "", organizationDomainEntity.ErrInvalid
-	}
-	selected, err := orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*string, error) {
-		pref, err := tx.Get(root.Collection("organizationPreferences").Doc(firestorekey.Digest([]byte(actor))))
-		if status.Code(err) == codes.NotFound {
-			value := ""
-			return &value, nil
-		}
-		if err != nil {
-			return nil, err
-		}
-		value, err := pref.DataAt("organizationId")
-		if err != nil {
-			return nil, err
-		}
-		organizationID, _ := value.(string)
-		if uuid.Validate(organizationID) != nil {
-			return nil, organizationDomainEntity.ErrInvalid
-		}
-		visible, err := s.VisibleTo(tx, root, organizationID, actor)
-		if err != nil {
-			return nil, err
-		}
-		if !visible {
-			return nil, organizationDomainEntity.ErrNotFound
-		}
-		return &organizationID, nil
-	})
-	if errors.Is(err, organizationDomainEntity.ErrNotFound) {
-		return "USER", actor, nil
+// SelectedOrganization reads the actor's preference and qualification in the
+// caller's transaction. An empty result selects personal ownership.
+func (s Store) SelectedOrganization(tx *firestore.Transaction, root *firestore.DocumentRef, actor string) (string, error) {
+	pref, err := tx.Get(root.Collection("organizationPreferences").Doc(firestorekey.Digest([]byte(actor))))
+	if status.Code(err) == codes.NotFound {
+		return "", nil
 	}
 	if err != nil {
-		return "", "", err
+		return "", err
 	}
-	if selected == nil || *selected == "" {
-		return "USER", actor, nil
+	value, err := pref.DataAt("organizationId")
+	if err != nil {
+		return "", err
 	}
-	return "ORGANIZATION", *selected, nil
+	id, _ := value.(string)
+	if uuid.Validate(id) != nil {
+		return "", organizationDomainEntity.ErrInvalid
+	}
+	visible, err := s.VisibleTo(tx, root, id, actor)
+	if !visible || err != nil {
+		return "", err
+	}
+	return id, nil
 }
 
 func (s Store) Context(ctx context.Context, user string, preference string, write bool) (*organizationApplicationDto.Context, error) {

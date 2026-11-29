@@ -88,8 +88,7 @@ type PersonalObservation struct {
 // GroupObservation records a LINE interaction binding. Users are discovery
 // candidates, never an authorization grant.
 type GroupObservation struct {
-	OwnerID, GroupID, Name, Status, EventID string
-	OwnerType                               OwnerType
+	ActorID, GroupID, Name, Status, EventID string
 	At                                      time.Time
 	Users                                   []string
 }

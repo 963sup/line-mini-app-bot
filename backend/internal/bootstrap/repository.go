@@ -63,7 +63,7 @@ func newRepositories(firestoreConfigured bool, getFirestore func() (*firestore.C
 		return nil, nil, fmt.Errorf("cannot initialize repository database")
 	}
 	projects := &projectdb.Store{Client: client, ChannelID: channel}
-	store := &repositorydb.Store{OrganizationVisible: ownerAccess.VisibleTo, Client: client, ChannelID: channel, CountIssues: issuedb.CountRepositoryIssues, CountDiscussions: discussiondb.CountRepositoryDiscussions, CountProjects: projects.CountRepositoryProjects}
+	store := &repositorydb.Store{SelectedOrganization: ownerAccess.SelectedOrganization, OrganizationVisible: ownerAccess.VisibleTo, Client: client, ChannelID: channel, CountIssues: issuedb.CountRepositoryIssues, CountDiscussions: discussiondb.CountRepositoryDiscussions, CountProjects: projects.CountRepositoryProjects}
 	return &repositoryApplication.Service{Store: store, AddressWriter: store, OwnerAccess: ownerAccess}, store, nil
 }
 

@@ -75,11 +75,11 @@ func TestGroupObservationSeparatesOwnerAndBindingLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = client.Close() })
-	store := &Store{Client: client, ChannelID: "binding-channel"}
+	store := &Store{Client: client, ChannelID: "binding-channel", SelectedOrganization: (orgdb.Store{}).SelectedOrganization}
 	owner := "U" + strings.Repeat("1", 32)
 	group := "C" + strings.Repeat("2", 32)
 	at := time.Now().UTC()
-	if err := store.ObserveGroup(ctx, repositoryDomainEntity.GroupObservation{OwnerType: repositoryDomainEntity.OwnerUser, OwnerID: owner, GroupID: group, Name: "工程群組", Status: "ACTIVE", EventID: "join", At: at, Users: []string{owner}}); err != nil {
+	if err := store.ObserveGroup(ctx, repositoryDomainEntity.GroupObservation{ActorID: owner, GroupID: group, Name: "工程群組", Status: "ACTIVE", EventID: "join", At: at, Users: []string{owner}}); err != nil {
 		t.Fatal(err)
 	}
 	repository, err := store.GetByGroupID(ctx, group)
@@ -190,5 +190,71 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 	after, err := repo.Get(ctx)
 	if err != nil || !after.UpdateTime.Equal(before.UpdateTime) {
 		t.Fatalf("denied write changed repository: %v", err)
+	}
+}
+
+func TestFirstGroupEventsCommitOneAuthorizedBinding(t *testing.T) {
+	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
+		t.Skip("requires Firestore emulator")
+	}
+	ctx := t.Context()
+	client, err := db.NewClient(ctx, "binding-commit-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	root := client.Collection("channels").NewDoc()
+	orgs := orgdb.Store{DB: client, Channel: root.ID}
+	store := Store{Client: client, ChannelID: root.ID, SelectedOrganization: orgs.SelectedOrganization}
+	actor := "U" + strings.Repeat("3", 32)
+	org := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	at := time.Now().UTC().Truncate(time.Microsecond)
+	event := repositoryDomainEntity.GroupObservation{GroupID: "C" + strings.Repeat("3", 32), ActorID: actor, Status: "ACTIVE", EventID: "first", At: at}
+	pref := root.Collection("organizationPreferences").Doc(firestorekey.Digest([]byte(actor)))
+	if _, err = pref.Set(ctx, map[string]any{"organizationId": "invalid"}); err != nil {
+		t.Fatal(err)
+	}
+	if err = store.ObserveGroup(ctx, event); err == nil {
+		t.Fatal("invalid preference accepted")
+	}
+	for _, collection := range []string{"repositoryLineBindings", "repositories"} {
+		docs, e := root.Collection(collection).Documents(ctx).GetAll()
+		if e != nil || len(docs) != 0 {
+			t.Fatal("partial group creation", collection, e)
+		}
+	}
+	if _, err = pref.Set(ctx, map[string]any{"organizationId": org}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = root.Collection("organizations").Doc(org).Set(ctx, map[string]any{"ownerUserId": actor}); err != nil {
+		t.Fatal(err)
+	}
+	results := make(chan error, 2)
+	for _, id := range []string{"first", "concurrent"} {
+		go func() { attempt := event; attempt.EventID = id; results <- store.ObserveGroup(ctx, attempt) }()
+	}
+	for range 2 {
+		if err = <-results; err != nil {
+			t.Fatal(err)
+		}
+	}
+	item, err := store.GetByGroupID(ctx, event.GroupID)
+	if err != nil || item.OwnerID != org {
+		t.Fatal(item, err)
+	}
+	docs, err := root.Collection("repositories").Documents(ctx).GetAll()
+	if err != nil || len(docs) != 1 {
+		t.Fatal("duplicate repositories", err)
+	}
+	if _, err = root.Collection("organizations").Doc(org).Update(ctx, []db.Update{{Path: "ownerUserId", Value: "another"}}); err != nil {
+		t.Fatal(err)
+	}
+	event.GroupID = "C" + strings.Repeat("4", 32)
+	if err = store.ObserveGroup(ctx, event); err != nil {
+		t.Fatal(err)
+	}
+	item, err = store.GetByGroupID(ctx, event.GroupID)
+	if err != nil || item.OwnerID != actor {
+		t.Fatal("stale preference selected", item, err)
 	}
 }

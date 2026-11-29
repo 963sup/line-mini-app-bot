@@ -83,8 +83,8 @@ func TestObserverPreservesDomainNameLifecycleAndFailures(t *testing.T) {
 			}
 			if tc.saves > 0 {
 				got := store.saved[0]
-				activeOwner := got.OwnerType == repositoryDomainEntity.OwnerUser && got.OwnerID == actor
-				inactiveOwner := got.OwnerType == "" && got.OwnerID == ""
+				activeOwner := got.ActorID == actor
+				inactiveOwner := got.ActorID == ""
 				if (got.Status == "ACTIVE" && !activeOwner || got.Status == "INACTIVE" && !inactiveOwner) || got.GroupID != gid || got.Status != tc.state || !got.At.Equal(time.UnixMilli(message.Timestamp)) || len(got.Users) != 1 || got.Users[0] != actor {
 					t.Fatalf("domain observation changed: %+v", got)
 				}
@@ -108,26 +108,5 @@ func TestFollowCreatesPersonalRepositoryObservation(t *testing.T) {
 	saved := store.personal[0]
 	if saved.OwnerID != owner || store.lookups != 0 {
 		t.Fatal(saved)
-	}
-}
-
-func TestGroupObservationUsesResolvedOrganizationOwner(t *testing.T) {
-	groupID := "C" + strings.Repeat("2", 32)
-	actor := "U" + strings.Repeat("3", 32)
-	organizationID := "11111111-1111-4111-8111-111111111111"
-	event := webhook.MessageEvent{Source: webhook.GroupSource{GroupId: groupID, UserId: actor}, Timestamp: 1700000000123, Mode: "active", WebhookEventId: "message"}
-	group, ok := transport.DecodeGroupEvent(event)
-	if !ok {
-		t.Fatal("invalid group event")
-	}
-	store := &observerStore{lookupErr: repositoryDomainEntity.ErrNotFound}
-	observer := Observer{Bindings: &repositoryApplication.Bindings{Store: store, ResolveOwner: func(context.Context, string) (string, string, error) {
-		return string(repositoryDomainEntity.OwnerOrganization), organizationID, nil
-	}}}
-	if err := observer.Observe(t.Context(), event, &group); err != nil {
-		t.Fatal(err)
-	}
-	if len(store.saved) != 1 || store.saved[0].OwnerType != repositoryDomainEntity.OwnerOrganization || store.saved[0].OwnerID != organizationID || store.saved[0].GroupID != groupID {
-		t.Fatalf("observation = %+v", store.saved)
 	}
 }

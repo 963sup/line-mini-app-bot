@@ -26,12 +26,13 @@ import (
 )
 
 type Store struct {
-	OrganizationVisible func(*db.Transaction, *db.DocumentRef, string, string) (bool, error)
-	CountIssues         func(func(db.Query) *db.DocumentIterator, *db.DocumentRef, string) (issuedto.StateCounts, error)
-	CountDiscussions    func(*db.Transaction, *db.DocumentRef) (int64, error)
-	CountProjects       func(*db.Transaction, string, string) (int64, error)
-	Client              *db.Client
-	ChannelID           string
+	SelectedOrganization func(*db.Transaction, *db.DocumentRef, string) (string, error)
+	OrganizationVisible  func(*db.Transaction, *db.DocumentRef, string, string) (bool, error)
+	CountIssues          func(func(db.Query) *db.DocumentIterator, *db.DocumentRef, string) (issuedto.StateCounts, error)
+	CountDiscussions     func(*db.Transaction, *db.DocumentRef) (int64, error)
+	CountProjects        func(*db.Transaction, string, string) (int64, error)
+	Client               *db.Client
+	ChannelID            string
 }
 
 type document struct {
@@ -163,7 +164,7 @@ func (s *Store) lineBindingRef(group string) *db.DocumentRef {
 // ObserveGroup atomically creates or advances the lifecycle of the sole LINE
 // group binding. The repository lifecycle and ownership remain independent.
 func (s *Store) ObserveGroup(ctx context.Context, o repositoryDomainEntity.GroupObservation) error {
-	if o.At.IsZero() || o.EventID == "" || !lineid.ValidGroup(o.GroupID) || (o.Status != "ACTIVE" && o.Status != "INACTIVE") || o.Status == "ACTIVE" && !repositoryDomainEntity.ValidTypedOwner(o.OwnerType, o.OwnerID) {
+	if o.At.IsZero() || o.EventID == "" || !lineid.ValidGroup(o.GroupID) || (o.Status != "ACTIVE" && o.Status != "INACTIVE") || o.Status == "ACTIVE" && !lineid.ValidUser(o.ActorID) {
 		return repositoryDomainEntity.ErrUnavailable
 	}
 	var random [16]byte
@@ -179,10 +180,24 @@ func (s *Store) ObserveGroup(ctx context.Context, o repositoryDomainEntity.Group
 			if o.Status == "INACTIVE" {
 				return nil
 			}
+			if s.SelectedOrganization == nil {
+				return repositoryDomainEntity.ErrUnavailable
+			}
+			org, err := s.SelectedOrganization(tx, s.channel(), o.ActorID)
+			if err != nil {
+				return err
+			}
+			ownerType, owner := repositoryDomainEntity.OwnerUser, o.ActorID
+			if org != "" {
+				ownerType, owner = repositoryDomainEntity.OwnerOrganization, org
+			}
+			if !repositoryDomainEntity.ValidTypedOwner(ownerType, owner) {
+				return repositoryDomainEntity.ErrUnavailable
+			}
 			if err := tx.Create(binding, lineBindingDocument{GroupID: o.GroupID, RepositoryID: id, Status: o.Status, EventAt: o.At, EventID: o.EventID}); err != nil {
 				return err
 			}
-			if err := tx.Create(s.repositoryRef(id), document{ID: id, OwnerType: string(o.OwnerType), OwnerID: o.OwnerID, Name: o.Name, Status: "ACTIVE", Version: 1, CreatedAt: now, UpdatedAt: now}); err != nil {
+			if err := tx.Create(s.repositoryRef(id), document{ID: id, OwnerType: string(ownerType), OwnerID: owner, Name: o.Name, Status: "ACTIVE", Version: 1, CreatedAt: now, UpdatedAt: now}); err != nil {
 				return err
 			}
 		} else if err != nil {
@@ -204,7 +219,7 @@ func (s *Store) ObserveGroup(ctx context.Context, o repositoryDomainEntity.Group
 			return nil
 		}
 		seen := map[string]bool{}
-		for _, user := range append(o.Users, o.OwnerID) {
+		for _, user := range append(o.Users, o.ActorID) {
 			if user == "" || seen[user] {
 				continue
 			}
