@@ -37,10 +37,8 @@ func (s *memoryStore) Messages(context.Context, summaryDomainEntitySummarization
 	return s.messages, nil
 }
 
-func (s *memoryStore) SaveResult(_ context.Context, j summaryDomainEntitySummarization.Job, text string, ids []string) error {
+func (s *memoryStore) SaveResult(_ context.Context, j summaryDomainEntitySummarization.Job) error {
 	s.job = j
-	s.job.Result = text
-	s.job.Sources = ids
 	s.saved++
 	return nil
 }
@@ -120,13 +118,23 @@ func TestRunDuplicateAndCancelledJobsDoNotCallModel(t *testing.T) {
 }
 
 func TestInputPreservesActorAndSourcesWithoutRawIDs(t *testing.T) {
-	text, ids := modelInput([]summaryDomainEntityMessagecollection.Message{{ID: "m1", UserID: "secret-user", Text: "一"}, {ID: "m2", UserID: "other-user", Text: "二"}, {ID: "m3", UserID: "secret-user", Text: "三"}, {ID: "m4", Text: "撤回", Deleted: true}})
+	text, ids, _ := modelInput([]summaryDomainEntityMessagecollection.Message{{ID: "m1", UserID: "secret-user", Text: "一"}, {ID: "m2", UserID: "other-user", Text: "二"}, {ID: "m3", UserID: "secret-user", Text: "三"}, {ID: "m4", Text: "撤回", Deleted: true}})
 	if len(ids) != 3 || ids[2] != "m3" || strings.Contains(text, "secret-user") || strings.Count(text, "成員1") != 2 || !strings.Contains(text, "S3") || strings.Contains(text, "撤回") {
 		t.Fatal("actor aliases or citations are inconsistent")
 	}
-	_, ids = modelInput([]summaryDomainEntityMessagecollection.Message{{ID: "huge", Text: strings.Repeat("x", 25000)}})
-	if len(ids) != 0 {
+	_, ids, overBudget := modelInput([]summaryDomainEntityMessagecollection.Message{{ID: "huge", Text: strings.Repeat("x", 25000)}})
+	if len(ids) != 0 || !overBudget {
 		t.Fatal("input budget must be bounded")
+	}
+}
+
+func TestInputSkipsOversizedMessageAndKeepsLaterSources(t *testing.T) {
+	text, ids, _ := modelInput([]summaryDomainEntityMessagecollection.Message{
+		{ID: "huge", Text: strings.Repeat("x", 25000)},
+		{ID: "short", Text: "保留這則"},
+	})
+	if len(ids) != 1 || ids[0] != "short" || !strings.Contains(text, "保留這則") {
+		t.Fatalf("eligible source was lost: %v", ids)
 	}
 }
 

@@ -36,8 +36,8 @@ func (s *Summary) Messages(ctx context.Context, j summaryDomainEntitySummarizati
 	return value0, translateError(err, nil)
 }
 
-func (s *Summary) SaveResult(ctx context.Context, j summaryDomainEntitySummarization.Job, text string, sources []string) error {
-	return translateError(s.saveResultOperation(ctx, j, text, sources), nil)
+func (s *Summary) SaveResult(ctx context.Context, j summaryDomainEntitySummarization.Job) error {
+	return translateError(s.saveResultOperation(ctx, j), nil)
 }
 
 func (s *Summary) Done(ctx context.Context, j summaryDomainEntitySummarization.Job) error {

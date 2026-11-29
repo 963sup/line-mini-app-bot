@@ -34,7 +34,8 @@ type jobDocument struct {
 	Cutoff, ExpireAt, LeaseUntil                time.Time
 	Lease                                       string
 	// Sources contain identifiers only; no additional copy of chat content.
-	Sources []string
+	Sources     []string
+	SourceEdits []int64 // Positional versions of Sources; nil for legacy results.
 }
 
 func decodeJob(snap *db.DocumentSnapshot, target *summaryDomainEntitySummarization.Job) error {

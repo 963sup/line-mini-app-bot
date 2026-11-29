@@ -14,7 +14,7 @@ type CommandStore interface {
 type Store interface {
 	Claim(context.Context, string, string) (summaryDomainEntitySummarization.Job, bool, error)
 	Messages(context.Context, summaryDomainEntitySummarization.Job) ([]summaryDomainEntityMessagecollection.Message, error)
-	SaveResult(context.Context, summaryDomainEntitySummarization.Job, string, []string) error
+	SaveResult(context.Context, summaryDomainEntitySummarization.Job) error
 	Current(context.Context, summaryDomainEntitySummarization.Job) (bool, error)
 	Done(context.Context, summaryDomainEntitySummarization.Job) error
 	Purge(context.Context, summaryDomainEntitySummarization.Job) error

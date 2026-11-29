@@ -40,8 +40,12 @@ func (s *Service) Run(ctx context.Context, group, id string) error {
 		if err != nil {
 			return err
 		}
-		input, sources := modelInput(messages)
-		if input == "" {
+		input, sources, overBudget := modelInput(messages)
+		j.Sources = sources
+		j.SourceEdits = make([]int64, 0, len(sources))
+		if input == "" && overBudget {
+			j.Result = "最近 24 小時的群組文字超出摘要處理限制。"
+		} else if input == "" {
 			j.Result = "最近 24 小時沒有可摘要的群組文字。"
 		} else {
 			byID := map[string]summaryDomainEntityMessagecollection.Message{}
@@ -49,8 +53,10 @@ func (s *Service) Run(ctx context.Context, group, id string) error {
 				byID[m.ID] = m
 			}
 			for _, id := range sources {
-				if byID[id].ExpireAt.Before(j.ExpireAt) {
-					j.ExpireAt = byID[id].ExpireAt
+				m := byID[id]
+				j.SourceEdits = append(j.SourceEdits, m.EditedAt)
+				if m.ExpireAt.Before(j.ExpireAt) {
+					j.ExpireAt = m.ExpireAt
 				}
 			}
 			j.Result, err = s.Model.Summarize(ctx, input)
@@ -63,7 +69,7 @@ func (s *Service) Run(ctx context.Context, group, id string) error {
 			}
 			j.Result = fmt.Sprintf("摘要｜最近24小時，採用%d則（最多100則）\n%s\n\n僅整理群聊說法，未做事實查核。", len(sources), j.Result)
 		}
-		if err := s.Store.SaveResult(ctx, j, j.Result, sources); err != nil {
+		if err := s.Store.SaveResult(ctx, j); err != nil {
 			return err
 		}
 	}
@@ -82,11 +88,12 @@ func (s *Service) Run(ctx context.Context, group, id string) error {
 
 // modelInput aliases users without losing the source-message association held by the job.
 // The byte budget also bounds the maximum possible input token count.
-func modelInput(messages []summaryDomainEntityMessagecollection.Message) (string, []string) {
+func modelInput(messages []summaryDomainEntityMessagecollection.Message) (string, []string, bool) {
 	people := map[string]int{}
 	lines := make([]string, 0, len(messages))
 	sources := make([]string, 0, len(messages))
 	budget := 24000
+	overBudget := false
 	for _, m := range messages {
 		if len(sources) == 100 {
 			break
@@ -98,12 +105,17 @@ func modelInput(messages []summaryDomainEntityMessagecollection.Message) (string
 			people[m.UserID] = len(people) + 1
 		}
 		b, _ := json.Marshal(struct{ Source, Speaker, Time, Text string }{fmt.Sprintf("S%d", len(sources)+1), fmt.Sprintf("成員%d", people[m.UserID]), m.OccurredAt.UTC().Format(time.RFC3339), m.Text})
-		if len(b) > budget {
-			break
+		size := len(b)
+		if len(lines) > 0 {
+			size++ // newline between serialized messages
 		}
-		budget -= len(b)
+		if size > budget {
+			overBudget = true
+			continue
+		}
+		budget -= size
 		lines = append(lines, string(b))
 		sources = append(sources, m.ID)
 	}
-	return strings.Join(lines, "\n"), sources
+	return strings.Join(lines, "\n"), sources, overBudget
 }

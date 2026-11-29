@@ -8,7 +8,6 @@ import (
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	db "cloud.google.com/go/firestore"
@@ -68,15 +67,11 @@ func (s *Summary) group(g string) *db.DocumentRef {
 }
 
 func state(tx *db.Transaction, r *db.DocumentRef) (chatState, error) {
-	var st chatState
-	d, e := tx.Get(r)
-	if status.Code(e) == codes.NotFound {
+	st, err := existingState(tx, r)
+	if status.Code(err) == codes.NotFound {
 		return st, nil
 	}
-	if e != nil {
-		return st, e
-	}
-	return st, d.DataTo(&st)
+	return st, err
 }
 
 func (s *Summary) collectOperation(ctx context.Context, g string, m summaryDomainEntityMessagecollection.Message) error {
@@ -153,7 +148,7 @@ func (s *Summary) unsendOperation(ctx context.Context, g, id string) error {
 		// Keep each page atomic without the deprecated WriteBatch API.
 		e = s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
 			for _, d := range docs {
-				if err := tx.Update(d.Ref, []db.Update{{Path: "Result", Value: ""}, {Path: "Sources", Value: []string{}}, {Path: "Status", Value: "done"}}); err != nil {
+				if err := tx.Update(d.Ref, []db.Update{{Path: "Result", Value: ""}, {Path: "Sources", Value: []string{}}, {Path: "SourceEdits", Value: []int64{}}, {Path: "Status", Value: "done"}}); err != nil {
 					return err
 				}
 			}
@@ -250,61 +245,134 @@ func (s *Summary) messagesOperation(ctx context.Context, j summaryDomainEntitySu
 	return result, nil
 }
 
-func (s *Summary) mutate(ctx context.Context, j summaryDomainEntitySummarization.Job, update func(*summaryDomainEntitySummarization.Job)) error {
-	ref := s.group(j.GroupID).Collection("summaryJobs").Doc(j.ID)
-	return s.Client.RunTransaction(ctx, func(ctx context.Context, tx *db.Transaction) error {
-		st, e := state(tx, s.group(j.GroupID))
-		if e != nil {
-			return e
+func existingState(tx *db.Transaction, root *db.DocumentRef) (chatState, error) {
+	var st chatState
+	doc, err := tx.Get(root)
+	if err == nil {
+		err = doc.DataTo(&st)
+	}
+	return st, err
+}
+
+// Read the exact source versions inside the same snapshot as the job.
+func sourcesCurrent(tx *db.Transaction, root *db.DocumentRef, j summaryDomainEntitySummarization.Job, now time.Time) (bool, error) {
+	if j.SourceEdits == nil || len(j.SourceEdits) != len(j.Sources) {
+		return false, nil
+	}
+	if len(j.Sources) == 0 {
+		return true, nil
+	}
+	refs := make([]*db.DocumentRef, len(j.Sources))
+	for i, id := range j.Sources {
+		refs[i] = root.Collection("summaryMessages").Doc(firestorekey.Encode(id))
+	}
+	docs, err := tx.GetAll(refs)
+	if err != nil {
+		return false, err
+	}
+	for i, doc := range docs {
+		if !doc.Exists() {
+			return false, nil
 		}
-		d, e := tx.Get(ref)
-		if e != nil {
-			return e
+		var m summaryDomainEntityMessagecollection.Message
+		if err := decodeMessage(doc, &m); err != nil {
+			return false, err
 		}
-		var current summaryDomainEntitySummarization.Job
-		if e = decodeJob(d, &current); e != nil {
-			return e
+		if m.ID != j.Sources[i] || m.Epoch != j.Epoch || m.Deleted || m.EditedAt != j.SourceEdits[i] || !m.ExpireAt.After(now) {
+			return false, nil
 		}
-		if current.Lease != j.Lease {
-			return fmt.Errorf("summary lease changed")
+	}
+	return true, nil
+}
+
+func (s *Summary) saveResultOperation(ctx context.Context, j summaryDomainEntitySummarization.Job) error {
+	root := s.group(j.GroupID)
+	ref := root.Collection("summaryJobs").Doc(j.ID)
+	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+		st, err := existingState(tx, root)
+		if err != nil {
+			return err
 		}
-		if current.Kind == "summary" && (st.Epoch != current.Epoch || st.Revision != current.Revision) {
-			current.Status = "done"
-			current.Result = ""
-			current.Sources = nil
-		} else {
-			update(&current)
+		stored, err := transactionJob(tx, ref)
+		if err != nil {
+			return err
 		}
-		return tx.Set(ref, jobDocument(current))
+		now := time.Now()
+		if stored.Lease != j.Lease || !stored.LeaseUntil.After(now) {
+			return errors.New("summary lease changed")
+		}
+		if !publishable(stored, st, now) || !j.ExpireAt.After(now) {
+			return nil
+		}
+		ok, err := sourcesCurrent(tx, root, j, now)
+		if err != nil || !ok {
+			return err
+		}
+		stored.Result, stored.Sources, stored.SourceEdits = j.Result, j.Sources, j.SourceEdits
+		stored.Revision, stored.ExpireAt = st.Revision, j.ExpireAt
+		return tx.Set(ref, jobDocument(stored))
 	})
 }
 
-func (s *Summary) saveResultOperation(ctx context.Context, j summaryDomainEntitySummarization.Job, text string, sources []string) error {
-	return s.mutate(ctx, j, func(v *summaryDomainEntitySummarization.Job) {
-		v.Result = text
-		v.Sources = sources
-		v.ExpireAt = j.ExpireAt
-	})
+func transactionJob(tx *db.Transaction, ref *db.DocumentRef) (summaryDomainEntitySummarization.Job, error) {
+	var job summaryDomainEntitySummarization.Job
+	snap, err := tx.Get(ref)
+	if err != nil {
+		return job, err
+	}
+	err = decodeJob(snap, &job)
+	return job, err
+}
+
+func publishable(j summaryDomainEntitySummarization.Job, st chatState, now time.Time) bool {
+	return j.Status == "pending" && j.Epoch == st.Epoch && j.ExpireAt.After(now)
 }
 
 func (s *Summary) doneOperation(ctx context.Context, j summaryDomainEntitySummarization.Job) error {
-	return s.mutate(ctx, j, func(v *summaryDomainEntitySummarization.Job) {
-		v.Status = "done"
-		v.LeaseUntil = time.Time{}
-		v.Result = ""
+	ref := s.group(j.GroupID).Collection("summaryJobs").Doc(j.ID)
+	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+		stored, err := transactionJob(tx, ref)
+		if err != nil {
+			return err
+		}
+		if stored.Lease != j.Lease {
+			return errors.New("summary lease changed")
+		}
+		return tx.Update(ref, []db.Update{{Path: "Status", Value: "done"}, {Path: "Result", Value: ""}, {Path: "LeaseUntil", Value: time.Time{}}})
 	})
 }
 
 func (s *Summary) currentOperation(ctx context.Context, j summaryDomainEntitySummarization.Job) (bool, error) {
-	d, e := s.group(j.GroupID).Get(ctx)
-	if e != nil {
-		return false, e
-	}
-	var st chatState
-	if e = d.DataTo(&st); e != nil {
-		return false, e
-	}
-	return st.Epoch == j.Epoch && st.Revision == j.Revision && j.ExpireAt.After(time.Now()), nil
+	root := s.group(j.GroupID)
+	ref := root.Collection("summaryJobs").Doc(j.ID)
+	var current bool
+	err := s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+		current = false
+		st, err := existingState(tx, root)
+		if err != nil {
+			return err
+		}
+		stored, err := transactionJob(tx, ref)
+		if err != nil {
+			return err
+		}
+		now := time.Now()
+		if stored.Status == "pending" && stored.Lease != "" && !stored.LeaseUntil.After(now) {
+			return errors.New("summary lease expired")
+		}
+		if !publishable(stored, st, now) || stored.Lease != j.Lease || stored.Result != j.Result {
+			return nil
+		}
+		// Unstarted jobs have no sources yet. The revision is a fast path for
+		// verified results and a conservative fence for legacy cached results.
+		if stored.Result == "" || stored.Revision == st.Revision {
+			current = true
+			return nil
+		}
+		current, err = sourcesCurrent(tx, root, stored, now)
+		return err
+	}, db.ReadOnly)
+	return current, err
 }
 
 func (s *Summary) purgeOperation(ctx context.Context, j summaryDomainEntitySummarization.Job) error {
