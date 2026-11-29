@@ -102,22 +102,29 @@ func teamMemberFacts(tx *firestore.Transaction, root *firestore.DocumentRef, cmd
 	return facts, err
 }
 
-// OpenTeamMembership prepares the first maintainer inside Team's activation
-// transaction. Team remains responsible for binding the resource.
-func OpenTeamMembership(tx *firestore.Transaction, root *firestore.DocumentRef, teamID, kind, parentID, actor, maintainer string, replay bool) error {
+// qualifiedParentManager reads the effective parent qualification and its management authority.
+func qualifiedParentManager(tx *firestore.Transaction, root *firestore.DocumentRef, kind, parentID, actor string) (domain.Qualification, error) {
 	parent, err := parentQualification(tx, root, kind, parentID, actor)
 	if err != nil {
-		return err
+		return parent, err
 	}
 	allowed, err := managesParent(tx, root, kind, parentID, actor, parent)
+	if err == nil && !allowed {
+		err = application.ErrForbidden
+	}
+	return parent, err
+}
+
+func RequireTeamParentManager(tx *firestore.Transaction, root *firestore.DocumentRef, kind, parentID, actor string) error {
+	_, err := qualifiedParentManager(tx, root, kind, parentID, actor)
+	return err
+}
+
+// OpenTeamMembership grants the initial maintainer in the Team creation transaction.
+func OpenTeamMembership(tx *firestore.Transaction, root *firestore.DocumentRef, teamID, kind, parentID, actor, maintainer string) error {
+	parent, err := qualifiedParentManager(tx, root, kind, parentID, actor)
 	if err != nil {
 		return err
-	}
-	if !allowed {
-		return application.ErrForbidden
-	}
-	if replay {
-		return nil
 	}
 	target := parent
 	if maintainer != actor {

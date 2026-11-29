@@ -76,6 +76,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	ent.Organizations, ent.Teams, ent.AttachOrganization = orgs.EnterpriseOrganizations, teams.EnterpriseTeams, orgs.AttachEnterprise
 	httpapi.RegisterOrganizations(mux, Handler{Auth: &owner, Store: orgs})
 	httpapi.RegisterEnterprises(mux, enterprisehttp.Handler{Auth: &owner, Store: ent, Governance: ent})
+	teams.RequireParentManager = membershipdb.RequireTeamParentManager
 	teams.TeamMember, teams.OpenMembership = membershipdb.TeamMember, membershipdb.OpenTeamMembership
 	verified := false
 	httpapi.RegisterTeams(mux, teamhttp.Handler{Auth: &owner, Store: teams, VerifyGroupMember: func(context.Context, string, string) (bool, error) { return verified, nil }})

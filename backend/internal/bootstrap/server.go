@@ -201,7 +201,7 @@ func Run() (resultErr error) {
 			DB: db, Channel: channel,
 			OrganizationMember: membershipdb.OrganizationMember,
 			TeamMember:         membershipdb.TeamMember,
-			OpenMembership:     membershipdb.OpenTeamMembership,
+			OpenMembership:     membershipdb.OpenTeamMembership, RequireParentManager: membershipdb.RequireTeamParentManager,
 		}
 		if lineTeams != nil {
 			teamHandler.VerifyGroupMember = membershipLookup.IsMember

@@ -37,7 +37,7 @@ func TestObservedTeamCanOpenWithLINEAndParentAuthority(t *testing.T) {
 	parent := "a5b7ccea-49f7-4b64-b255-9a79ad22b81f"
 	lineMember := false
 	store := Store{
-		DB: db, Channel: root.ID, OpenMembership: membershipdb.OpenTeamMembership, TeamMember: membershipdb.TeamMember,
+		DB: db, Channel: root.ID, OpenMembership: membershipdb.OpenTeamMembership, RequireParentManager: membershipdb.RequireTeamParentManager, TeamMember: membershipdb.TeamMember,
 	}
 	cmd := teamdomain.Activation{Actor: actor, TeamID: teamID, GroupID: groupID, Scope: "enterprise", ManagementID: parent, Maintainer: actor}
 	check := func(_ context.Context, group, user string) (bool, error) {

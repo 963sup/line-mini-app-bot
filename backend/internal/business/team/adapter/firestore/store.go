@@ -34,13 +34,14 @@ func validTeamID(id string) bool {
 }
 
 type Store struct {
-	EnterpriseRole     func(*firestore.Transaction, *firestore.DocumentRef, string, string) (string, error)
-	OrganizationOwner  func(*firestore.Transaction, *firestore.DocumentRef, string) (string, error)
-	DB                 *firestore.Client
-	Channel            string
-	OrganizationMember func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
-	TeamMember         func(*firestore.Transaction, *firestore.DocumentRef, string, string, string, string) (bool, error)
-	OpenMembership     func(*firestore.Transaction, *firestore.DocumentRef, string, string, string, string, string, bool) error
+	EnterpriseRole       func(*firestore.Transaction, *firestore.DocumentRef, string, string) (string, error)
+	OrganizationOwner    func(*firestore.Transaction, *firestore.DocumentRef, string) (string, error)
+	DB                   *firestore.Client
+	Channel              string
+	OrganizationMember   func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
+	TeamMember           func(*firestore.Transaction, *firestore.DocumentRef, string, string, string, string) (bool, error)
+	OpenMembership       func(*firestore.Transaction, *firestore.DocumentRef, string, string, string, string, string) error
+	RequireParentManager func(*firestore.Transaction, *firestore.DocumentRef, string, string, string) error
 }
 
 // IsTeamMember authorizes only an active team with formal membership.
@@ -93,7 +94,7 @@ func (s Store) CommitActivation(ctx context.Context, cmd teamdomain.Activation, 
 	if !validTeamID(cmd.TeamID) || cmd.GroupID != "" && !lineid.ValidGroup(cmd.GroupID) || len(cmd.ManagementID) != 36 || uuid.Validate(cmd.ManagementID) != nil || (cmd.Scope != "organization" && cmd.Scope != "enterprise") || !lineid.ValidUser(cmd.Maintainer) {
 		return organizationDomainEntity.ErrInvalid
 	}
-	if s.OpenMembership == nil {
+	if s.OpenMembership == nil || s.RequireParentManager == nil {
 		return groupport.ErrUnavailable
 	}
 	_, err := orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*struct{}, error) {
@@ -136,7 +137,12 @@ func (s Store) CommitActivation(ctx context.Context, cmd teamdomain.Activation, 
 		if err != nil {
 			return nil, err
 		}
-		if err := s.OpenMembership(tx, root, cmd.TeamID, cmd.Scope, cmd.ManagementID, cmd.Actor, cmd.Maintainer, replay); err != nil {
+		if replay {
+			err = s.RequireParentManager(tx, root, cmd.Scope, cmd.ManagementID, cmd.Actor)
+		} else {
+			err = s.OpenMembership(tx, root, cmd.TeamID, cmd.Scope, cmd.ManagementID, cmd.Actor, cmd.Maintainer)
+		}
+		if err != nil {
 			if errors.Is(err, membershipapp.ErrForbidden) {
 				return nil, organizationDomainEntity.ErrNotFound
 			}
@@ -292,9 +298,6 @@ func (s Store) CommitLineBinding(ctx context.Context, cmd teamdomain.LineBinding
 	if !validTeamID(cmd.TeamID) || !validTeamID(cmd.RequestID) || !lineid.ValidGroup(cmd.GroupID) || !lineid.ValidUser(cmd.Actor) {
 		return organizationDomainEntity.ErrInvalid
 	}
-	if s.OpenMembership == nil {
-		return groupport.ErrUnavailable
-	}
 	_, err := orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*struct{}, error) {
 		ref := root.Collection("teams").Doc(cmd.TeamID)
 		team, err := s.managedTeam(tx, root, ref, cmd.Actor)
@@ -366,10 +369,10 @@ func (s Store) managedTeam(tx *firestore.Transaction, root, ref *firestore.Docum
 	if team.Disabled || team.Status != "ACTIVE" {
 		return team, teamdomain.ErrActivationDenied
 	}
-	if s.OpenMembership == nil {
+	if s.RequireParentManager == nil {
 		return team, groupport.ErrUnavailable
 	}
-	err = s.OpenMembership(tx, root, ref.ID, team.Scope, team.Manager, actor, "", true)
+	err = s.RequireParentManager(tx, root, team.Scope, team.Manager, actor)
 	if errors.Is(err, membershipapp.ErrForbidden) {
 		return team, teamdomain.ErrActivationDenied
 	}
