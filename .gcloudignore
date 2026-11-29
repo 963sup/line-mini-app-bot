@@ -12,6 +12,7 @@
 !scripts/
 !scripts/release/
 !scripts/release/check_release.py
+!scripts/release/release_lock.py
 !scripts/release/verify_candidate.py
 !scripts/db/
 !scripts/db/ensure_firestore.py

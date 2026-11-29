@@ -1,9 +1,15 @@
 """Regression cases for selecting an immutable production candidate."""
+import io
+import json
 import sys
+import tempfile
+from urllib.error import HTTPError
+from urllib.parse import parse_qs, urlsplit
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "release"))
+from release_lock import change_lock
 from check_release import REPO, WORKFLOW, verify
 from verify_candidate import verify as smoke
 
@@ -16,6 +22,44 @@ class ReleaseGate(unittest.TestCase):
         build = {"buildTriggerId": "trigger", "sourceProvenance": {"resolvedGitSource": source}}
         return verify(self.sha, build, lambda path: {"object": {"sha": main or self.sha}}
                       if path.startswith("git/ref/") else {"workflow_runs": runs})
+
+    def test_lock_generation_guards_competing_owners(self):
+        name = "releases/project/region/service.lock"
+        current = None
+        serial = 0
+
+        def storage(request, timeout):
+            nonlocal current, serial
+            url = urlsplit(request.full_url)
+            query = parse_qs(url.query)
+            if request.get_method() == "POST":
+                self.assertEqual(url.path, "/upload/storage/v1/b/bucket/o")
+                self.assertEqual(query, {"uploadType": ["media"], "name": [name], "ifGenerationMatch": ["0"]})
+                if current is None:
+                    serial += 1
+                    current = str(serial)
+                    return io.BytesIO(json.dumps({"name": name, "generation": current}).encode())
+            else:
+                self.assertEqual(request.get_method(), "DELETE")
+                self.assertEqual(url.path, "/storage/v1/b/bucket/o/releases%2Fproject%2Fregion%2Fservice.lock")
+                if query["ifGenerationMatch"] == [current]:
+                    current = None
+                    return io.BytesIO()
+            raise HTTPError(request.full_url, 412, "Precondition Failed", {}, None)
+
+        with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
+            a, b = Path(first), Path(second)
+            for directory in (a, b):
+                (directory / "release-owner").write_text(directory.name)
+            change_lock("acquire", "bucket", name, a, "test", storage)
+            with self.assertRaises(HTTPError):
+                change_lock("acquire", "bucket", name, b, "test", storage)
+            self.assertFalse((b / "lock-generation").exists())
+            change_lock("release", "bucket", name, a, "test", storage)
+            change_lock("acquire", "bucket", name, b, "test", storage)
+            with self.assertRaises(HTTPError):
+                change_lock("release", "bucket", name, a, "test", storage)
+            self.assertEqual(current, "2")
 
     def test_candidate_selection(self):
         run = dict(head_sha=self.sha, head_branch="main", event="push", path=WORKFLOW,

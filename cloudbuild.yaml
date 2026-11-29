@@ -95,8 +95,7 @@ steps:
         [[ "$$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
         printf '%s@%s' "$$image" "$$digest" > /workspace/release-image
         printf '%s %s' "$BUILD_ID" "$COMMIT_SHA" > /workspace/release-owner
-        gcloud storage cp --if-generation-match=0 /workspace/release-owner 'gs://${_RELEASE_LOCK_BUCKET}/releases/$PROJECT_ID/${_REGION}/${_SERVICE}.lock'
-        gcloud storage objects describe 'gs://${_RELEASE_LOCK_BUCKET}/releases/$PROJECT_ID/${_REGION}/${_SERVICE}.lock' --format='value(generation)' > /workspace/lock-generation
+        "$$(gcloud info --format='value(basic.python_location)')" scripts/release/release_lock.py acquire "${_RELEASE_LOCK_BUCKET}" "releases/$PROJECT_ID/${_REGION}/${_SERVICE}.lock"
         gcloud run services describe "${_SERVICE}" --project="$PROJECT_ID" --region="${_REGION}" --format=json > /workspace/prior-service.json
         "$$(gcloud info --format='value(basic.python_location)')" -c 'import json; traffic=json.load(open("/workspace/prior-service.json"))["status"]["traffic"]; revisions=[t["revisionName"] for t in traffic if t.get("percent")==100]; assert len(revisions)==1, "Expected one rollback revision"; print("Rollback revision:",revisions[0])'
         "$$(gcloud info --format='value(basic.python_location)')" scripts/release/check_release.py "$COMMIT_SHA" /workspace/release-build.json
@@ -211,9 +210,7 @@ steps:
         if [[ "${_PROMOTE}" == true ]]; then expected=100; fi
         "$$(gcloud info --format='value(basic.python_location)')" -c 'import json,pathlib,sys; revision=pathlib.Path("/workspace/candidate-revision").read_text(); traffic=json.load(open("/workspace/service.json"))["status"]["traffic"]; assert sum(t.get("percent",0) for t in traffic if t.get("revisionName")==revision)==int(sys.argv[1])' "$$expected"
         printf 'Build and SHA: %s; image: %s; revision: %s\n' "$$(cat /workspace/release-owner)" "$$(cat /workspace/release-image)" "$$(cat /workspace/candidate-revision)"
-        generation=$$(cat /workspace/lock-generation)
-        [[ "$$generation" =~ ^[0-9]+$ ]]
-        gcloud storage rm --if-generation-match="$$generation" 'gs://${_RELEASE_LOCK_BUCKET}/releases/$PROJECT_ID/${_REGION}/${_SERVICE}.lock'
+        "$$(gcloud info --format='value(basic.python_location)')" scripts/release/release_lock.py release "${_RELEASE_LOCK_BUCKET}" "releases/$PROJECT_ID/${_REGION}/${_SERVICE}.lock"
 
 images:
   - '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPOSITORY}/${_SERVICE}:$BUILD_ID'
