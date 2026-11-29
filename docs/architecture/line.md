@@ -50,7 +50,7 @@ Compact 與展開頁使用 Rich Menu Alias 切換，切換事件只帶 `tab`。�
 `backend/line_interaction_architecture_test.go` 將下列邊界固定為自動驗收：
 
 - LINE 回覆、推送與 Rich Menu 發布操作只能位於 `platform/line`。
-- Postback query 只能由 `transport/line/postback.go` 解析。
+- Postback query 只能由 `transport/line.ParsePostback` 解析。
 - `platform/line` 不得反向依賴 transport 或 business；`transport/line` 不得依賴 business。
 - 各業務領域的 `adapter/line` 不得直接依賴另一個業務領域。
 

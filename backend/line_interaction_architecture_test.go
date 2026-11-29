@@ -5,6 +5,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -12,12 +13,26 @@ import (
 )
 
 func TestLINEFlexUsesAreDocumentedExceptions(t *testing.T) {
-	allowed := map[string]bool{
-		"business/attendance/adapter/line/attendance_history.go": true,
-		"business/attendance/adapter/line/board.go":              true,
+	policy, err := os.ReadFile("../docs/standards/line_interactions.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	allowed := map[string]bool{}
+	_, exceptions, ok := strings.Cut(string(policy), "\n## Flex 例外\n")
+	if !ok {
+		t.Fatal("missing Flex exception table")
+	}
+	exceptions, _, _ = strings.Cut(exceptions, "\n## ")
+	for _, row := range strings.Split(exceptions, "\n") {
+		if strings.HasPrefix(row, "| `business/") {
+			fields := strings.Split(row, "`")
+			if len(fields) >= 3 {
+				allowed[fields[1]] = true
+			}
+		}
 	}
 	root := filepath.Join("internal")
-	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+	err = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return err
 		}
@@ -30,17 +45,24 @@ func TestLINEFlexUsesAreDocumentedExceptions(t *testing.T) {
 			return err
 		}
 		rel = filepath.ToSlash(rel)
-		ast.Inspect(file, func(node ast.Node) bool {
-			literal, ok := node.(*ast.CompositeLit)
-			if !ok {
+		for _, decl := range file.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			name := ""
+			if ok {
+				name = fn.Name.Name
+			}
+			ast.Inspect(decl, func(node ast.Node) bool {
+				literal, ok := node.(*ast.CompositeLit)
+				if !ok {
+					return true
+				}
+				selector, ok := literal.Type.(*ast.SelectorExpr)
+				if ok && selector.Sel.Name == "FlexMessage" && !allowed[filepath.ToSlash(filepath.Dir(rel))+"."+name] {
+					t.Errorf("%s: undocumented Flex message in %s", rel, name)
+				}
 				return true
-			}
-			selector, ok := literal.Type.(*ast.SelectorExpr)
-			if ok && selector.Sel.Name == "FlexMessage" && !allowed[rel] {
-				t.Errorf("%s creates an undocumented Flex message; use a native template or record the concrete limitation in docs/standards/line_interactions.md", rel)
-			}
-			return true
-		})
+			})
+		}
 		return nil
 	})
 	if err != nil {
@@ -72,10 +94,18 @@ func TestLINEResponsibilitiesHaveSingleAuthorities(t *testing.T) {
 		rel = filepath.ToSlash(rel)
 		dir := filepath.ToSlash(filepath.Dir(rel))
 		parts := strings.Split(dir, "/")
+		parserNames := map[string]bool{}
 		for _, spec := range file.Imports {
 			dependency, err := strconv.Unquote(spec.Path.Value)
 			if err != nil {
 				return err
+			}
+			if dependency == module+"transport/line" {
+				alias := "line"
+				if spec.Name != nil {
+					alias = spec.Name.Name
+				}
+				parserNames[alias] = true
 			}
 			target := strings.TrimPrefix(dependency, module)
 			if strings.HasPrefix(dir+"/", "platform/line/") && (strings.HasPrefix(target, "transport/") || strings.HasPrefix(target, "business/")) {
@@ -91,7 +121,13 @@ func TestLINEResponsibilitiesHaveSingleAuthorities(t *testing.T) {
 				}
 			}
 		}
+		parsed := map[ast.Expr]bool{}
 		ast.Inspect(file, func(node ast.Node) bool {
+			if field, ok := node.(*ast.SelectorExpr); ok && field.Sel.Name == "Data" {
+				if owner, ok := field.X.(*ast.SelectorExpr); ok && owner.Sel.Name == "Postback" && !parsed[field] {
+					t.Errorf("%s consumes raw postback data without the shared parser", rel)
+				}
+			}
 			call, ok := node.(*ast.CallExpr)
 			if !ok {
 				return true
@@ -103,8 +139,8 @@ func TestLINEResponsibilitiesHaveSingleAuthorities(t *testing.T) {
 			if outbound[selector.Sel.Name] && !strings.HasPrefix(dir+"/", "platform/line/") {
 				t.Errorf("%s performs LINE outbound operation %s outside platform/line", rel, selector.Sel.Name)
 			}
-			if selector.Sel.Name == "ParseQuery" && rel != "transport/line/postback.go" {
-				t.Errorf("%s parses postback query data outside transport/line/postback.go", rel)
+			if ident, ok := selector.X.(*ast.Ident); ok && parserNames[ident.Name] && selector.Sel.Name == "ParsePostback" && len(call.Args) == 1 {
+				parsed[call.Args[0]] = true
 			}
 			return true
 		})

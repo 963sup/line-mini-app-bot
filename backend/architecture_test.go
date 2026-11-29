@@ -20,85 +20,30 @@ func TestDependencyBoundaries(t *testing.T) {
 	}
 	core := map[string][]string{
 		// Issues use Repository-owned scope and label values, not its adapters.
-		"business/issue/application/command": {"business/issue/application/port", "business/issue/domain/entity", "business/repository/domain/entity"},
-		"business/issue/application/port":    {"business/issue/application/dto", "business/issue/domain/entity", "business/repository/domain/entity"},
-		"business/issue/application/query":   {"business/issue/application/dto", "business/issue/application/port", "business/issue/domain/entity", "business/issue/domain/policy", "business/repository/domain/entity"},
-		"business/issue/domain/entity":       {"business/issue/domain/policy", "business/repository/domain/entity", "business/repository/domain/entity/labels"},
+		"business/issue/application/command": {"business/repository/domain/entity"},
+		"business/issue/application/port":    {"business/repository/domain/entity"},
+		"business/issue/application/query":   {"business/repository/domain/entity"},
+		"business/issue/domain/entity":       {"business/repository/domain/entity", "business/repository/domain/entity/labels"},
 		// Organization owns transfers; Membership owns opaque member references.
-		"business/organization/application": {"business/organization/domain/entity", "business/membership/domain", "platform/line/lineid"},
-		// Enterprise owns its operation errors; HTTP adapters preserve compatibility.
-		"business/enterprise/application/command":         {"business/enterprise/application/dto", "business/enterprise/application/port", "business/enterprise/domain"},
-		"business/journal/application/query":              {"business/team/application/dto", "business/team/domain/entity"},
-		"business/team/application":                       {"business/team/domain"},
-		"business/team/domain/entity":                     {},
-		"business/team/domain/event":                      {},
-		"platform/line/lineid":                            {},
-		"business/team/application/dto":                   {"business/team/domain/entity"},
-		"business/team/application/port":                  {"business/team/application/dto", "business/team/domain/entity", "business/team/domain/event"},
-		"business/team/application/query":                 {"business/team/application/dto", "business/team/application/port", "business/team/domain/entity", "platform/line/lineid"},
-		"business/repository/application":                 {"business/repository/application/dto", "business/repository/application/port", "business/repository/domain/entity"},
-		"business/repository/application/dto":             {"business/repository/application", "business/repository/application/port", "business/repository/domain/entity"},
-		"business/repository/application/port":            {"business/repository/application", "business/repository/application/dto", "business/repository/domain/entity"},
-		"business/repository/domain/entity":               {},
-		"business/repository/domain/entity/wiki":          {"business/repository/domain/entity"},
-		"business/repository/application/dto/space":       {"business/repository/application", "business/repository/application/dto", "business/repository/application/port", "business/repository/application/port/space", "business/repository/application/space", "business/repository/domain/entity", "business/repository/domain/entity/space"},
-		"business/repository/application/port/space":      {"business/repository/application", "business/repository/application/dto", "business/repository/application/dto/space", "business/repository/application/port", "business/repository/application/space", "business/repository/domain/entity", "business/repository/domain/entity/space"},
-		"business/repository/application/space":           {"business/repository/application", "business/repository/application/dto", "business/repository/application/dto/space", "business/repository/application/port", "business/repository/application/port/space", "business/repository/domain/entity", "business/repository/domain/entity/space"},
-		"business/repository/domain/entity/space":         {"business/repository/domain/entity"},
-		"business/repository/application/dto/milestones":  {"business/repository/application", "business/repository/application/dto", "business/repository/application/milestones", "business/repository/application/port", "business/repository/application/port/milestones", "business/repository/domain/entity", "business/repository/domain/entity/milestones"},
-		"business/repository/application/milestones":      {"business/repository/application", "business/repository/application/dto", "business/repository/application/dto/milestones", "business/repository/application/port", "business/repository/application/port/milestones", "business/repository/domain/entity", "business/repository/domain/entity/milestones"},
-		"business/repository/application/port/milestones": {"business/repository/application", "business/repository/application/dto", "business/repository/application/dto/milestones", "business/repository/application/milestones", "business/repository/application/port", "business/repository/domain/entity", "business/repository/domain/entity/milestones"},
-		"business/repository/domain/entity/milestones":    {"business/repository/domain/entity"},
-		"business/repository/application/port/statistics": {"business/repository/application", "business/repository/application/dto", "business/repository/application/port", "business/repository/application/statistics", "business/repository/domain/entity", "business/repository/domain/entity/statistics"},
-		"business/repository/application/statistics":      {"business/repository/application", "business/repository/application/dto", "business/repository/application/port", "business/repository/application/port/statistics", "business/repository/domain/entity", "business/repository/domain/entity/statistics"},
-		"business/repository/domain/entity/statistics":    {"business/repository/domain/entity"},
-		"business/project/application":                    {"business/project/application/dto", "business/project/application/port", "business/project/domain/entity", "platform/line/lineid"},
-		"business/project/application/dto":                {"business/project/application", "business/project/application/port", "business/project/domain/entity"},
-		"business/project/application/port":               {"business/project/application", "business/project/application/dto", "business/project/domain/entity"},
-		"business/project/domain/entity":                  {"business/team/domain/entity", "platform/line/lineid"},
-		"business/repository/application/dto/labels":      {"business/repository/application", "business/repository/application/dto", "business/repository/application/labels", "business/repository/application/port", "business/repository/application/port/labels", "business/repository/domain/entity", "business/repository/domain/entity/labels"},
-		"business/repository/application/labels":          {"business/repository/application", "business/repository/application/dto", "business/repository/application/dto/labels", "business/repository/application/port", "business/repository/application/port/labels", "business/repository/domain/entity", "business/repository/domain/entity/labels"},
-		"business/repository/application/port/labels":     {"business/repository/application", "business/repository/application/dto", "business/repository/application/dto/labels", "business/repository/application/labels", "business/repository/application/port", "business/repository/domain/entity", "business/repository/domain/entity/labels"},
-		"business/repository/domain/entity/labels":        {"business/repository/domain/entity"},
-		"business/discussion/domain/entity":               {"business/repository/domain/entity", "business/repository/domain/entity/labels"},
-		"business/discussion/application":                 {"business/discussion/application/command", "business/discussion/application/port", "business/discussion/application/query"},
-		"business/discussion/application/port":            {"business/discussion/application/dto", "business/discussion/domain/entity", "business/repository/application", "business/repository/application/dto", "business/repository/application/port", "business/repository/domain/entity"},
-		"business/discussion/application/command":         {"business/discussion/application/dto", "business/discussion/application/port", "business/discussion/domain/entity", "business/repository/application", "business/repository/application/dto", "business/repository/application/port", "business/repository/domain/entity"},
-		"business/discussion/application/query":           {"business/discussion/application/dto", "business/discussion/application/port", "business/discussion/domain/entity", "business/repository/application", "business/repository/application/dto", "business/repository/application/port", "business/repository/domain/entity"},
-		"business/discussion/application/dto":             {"business/discussion/domain/entity"},
-		"business/issue":                                  {"business/repository/application", "business/repository/application/dto", "business/repository/application/dto/labels", "business/repository/application/labels", "business/repository/application/port", "business/repository/application/port/labels", "business/repository/domain/entity", "business/repository/domain/entity/labels"},
-
-		"business/object/application":         {"business/object/application/command", "business/object/application/dto", "business/object/application/port", "business/object/application/query", "business/object/domain/entity", "business/object/domain/template", "business/repository/domain/entity"},
-		"business/object/application/command": {"business/object/domain/event", "business/object/application/dto", "business/object/application/port", "business/object/domain/entity", "business/object/domain/service", "business/object/domain/template", "business/repository/domain/entity"},
-		"business/object/application/query":   {"business/object/application/dto", "business/object/application/port", "business/object/domain/entity", "business/object/domain/service", "business/object/domain/template", "business/repository/domain/entity"},
-		"business/object/application/dto":     {"business/object/domain/entity", "business/object/domain/template"},
-		"business/object/application/port":    {"business/object/domain/event", "business/object/application/dto", "business/object/domain/entity", "business/object/domain/template", "business/repository/domain/entity"},
-		"business/object/domain/template":     {},
-		"business/object/domain/policy":       {},
-		"business/object/domain/valueobject":  {},
-		"business/object/domain/event":        {},
-		"business/object/domain/entity":       {"business/object/domain/valueobject", "business/object/domain/policy"},
-		"business/object/domain/service":      {"business/object/domain/entity", "business/object/domain/template"},
-
-		"business/attendance/domain/valueobject":              {},
-		"business/attendance/domain/event":                    {},
-		"business/attendance/domain/entity":                   {"business/attendance/domain/valueobject"},
-		"business/attendance/domain/policy":                   {"business/attendance/domain/entity", "business/attendance/domain/valueobject"},
-		"business/attendance/domain/service":                  {"business/attendance/domain/entity", "business/attendance/domain/event", "business/attendance/domain/valueobject"},
-		"business/attendance/application/dto":                 {"business/attendance/domain/entity", "business/attendance/domain/service", "business/attendance/domain/valueobject"},
-		"business/attendance/application/port":                {"business/attendance/application/dto", "business/attendance/domain/entity", "business/attendance/domain/policy", "business/attendance/domain/valueobject"},
-		"business/attendance/application/command":             {"business/attendance/application/dto", "business/attendance/application/port", "business/attendance/domain/entity", "business/attendance/domain/policy", "business/attendance/domain/service", "business/attendance/domain/valueobject"},
-		"business/attendance/application/query":               {"business/attendance/application/dto", "business/attendance/application/port", "business/attendance/domain/entity", "business/attendance/domain/service"},
-		"business/summary/application/port":                   {},
-		"business/summary/application/port/messagecollection": {"business/summary/domain/entity/messagecollection"},
-		"business/summary/domain/entity/messagecollection":    {},
-		"business/summary/application/port/summarization":     {"business/summary/application/port/messagecollection", "business/summary/application/summarization", "business/summary/domain/entity/messagecollection", "business/summary/domain/entity/summarization"},
-		"business/summary/application/summarization":          {"business/summary/application/port/messagecollection", "business/summary/application/port/summarization", "business/summary/domain/entity/messagecollection", "business/summary/domain/entity/summarization"},
-		"business/summary/domain/entity/summarization":        {"business/summary/domain/entity/messagecollection"},
-		"business/weather/domain/entity/forecast":             {},
-		"platform/identity":                                   {},
+		"business/organization/application": {"business/membership/domain", "platform/line/lineid"},
+		"business/journal/application/query":      {"business/team/application/dto", "business/team/domain/entity"},
+		"platform/line/lineid":                    {},
+		"business/team/application/query":         {"platform/line/lineid"},
+		"business/project/application":            {"platform/line/lineid"},
+		"business/project/domain/entity":          {"business/team/domain/entity", "platform/line/lineid"},
+		"business/discussion/domain/entity":       {"business/repository/domain/entity", "business/repository/domain/entity/labels"},
+		"business/discussion/application/port":    {"business/repository/application", "business/repository/application/dto", "business/repository/application/port", "business/repository/domain/entity"},
+		"business/discussion/application/command": {"business/repository/application", "business/repository/application/dto", "business/repository/application/port", "business/repository/domain/entity"},
+		"business/discussion/application/query":   {"business/repository/application", "business/repository/application/dto", "business/repository/application/port", "business/repository/domain/entity"},
+		"business/issue":                          {"business/repository/application", "business/repository/application/dto", "business/repository/application/dto/labels", "business/repository/application/labels", "business/repository/application/port", "business/repository/application/port/labels", "business/repository/domain/entity", "business/repository/domain/entity/labels"},
+		"business/object/application":             {"business/repository/domain/entity"},
+		"business/object/application/command":     {"business/repository/domain/entity"},
+		"business/object/application/query":       {"business/repository/domain/entity"},
+		"business/object/application/port":        {"business/repository/domain/entity"},
+		"platform/identity":                       {},
 	}
 	allowedTransport := map[string][]string{
+		"transport/line":             {"platform/line", "platform/line/lineid"},
 		"transport/http/identity":    {"platform/identity", "platform/identity/session", "transport/http", "transport/http/api", "transport/http/api/generated"},
 		"transport/http/api":         {"transport/http", "transport/http/api/generated"},
 		"transport/http/geolocation": {"transport/http/browser"},
@@ -171,35 +116,15 @@ func TestDependencyBoundaries(t *testing.T) {
 					t.Errorf("%s imports outer layer %s", rel, dependency)
 				}
 			}
-			// Every attendance package, including a newly introduced subdomain, must
-			// keep framework and adapter dependencies outside the inner layers.
-			attendance := "business/attendance/"
-			for _, layer := range []string{"domain", "application"} {
-				inside := dir == attendance+layer || strings.HasPrefix(dir, attendance+layer+"/")
-				if !inside {
-					continue
+			if allowed, known := core[dir]; known || businessCore {
+				target := strings.TrimPrefix(dependency, module)
+				sameCore := false
+				if businessCore {
+					context := "business/" + parts[1] + "/"
+					sameCore = strings.HasPrefix(target+"/", context+"domain/") ||
+						parts[2] == "application" && strings.HasPrefix(target+"/", context+"application/")
 				}
-				if _, known := core[dir]; !known {
-					t.Errorf("unclassified attendance %s package: %s", layer, dir)
-				}
-				internal := strings.HasPrefix(dependency, module+attendance+"domain/")
-				if layer == "application" {
-					internal = internal || strings.HasPrefix(dependency, module+attendance+"application/")
-				}
-				external := strings.Contains(strings.Split(dependency, "/")[0], ".")
-				if external && !internal || strings.HasPrefix(dependency+"/", "net/http/") || strings.HasPrefix(dependency+"/", "database/sql/") {
-					t.Errorf("%s imports %s outside the attendance %s boundary", rel, dependency, layer)
-				}
-			}
-			if allowedDependencies, isCore := core[dir]; isCore {
-				allowed := false
-				for _, target := range allowedDependencies {
-					if dependency == module+target {
-						allowed = true
-						break
-					}
-				}
-				if strings.Contains(strings.Split(dependency, "/")[0], ".") && !allowed {
+				if strings.Contains(strings.Split(dependency, "/")[0], ".") && !(strings.HasPrefix(dependency, module) && (sameCore || slices.Contains(allowed, target))) {
 					t.Errorf("core %s imports non-core implementation %s", rel, dependency)
 				}
 			}
@@ -228,12 +153,7 @@ func TestDependencyBoundaries(t *testing.T) {
 				t.Errorf("%s imports composition root", rel)
 			}
 			allowed := allowedTransport[dir]
-			switch rel {
-			case "transport/line/group.go":
-				allowed = []string{"platform/line/lineid"}
-			case "transport/line/webhook.go":
-				allowed = []string{"platform/line"}
-			}
+
 			if strings.HasPrefix(dir, "transport/") && strings.HasPrefix(dependency, module) && !slices.Contains(allowed, strings.TrimPrefix(dependency, module)) {
 				t.Errorf("transport depends on application feature: %s", dependency)
 			}

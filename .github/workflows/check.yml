@@ -31,10 +31,13 @@ jobs:
       - run: npm install --global pnpm@12.18.0
       - run: pnpm install --frozen-lockfile
       - run: pnpm api:check
-      - name: Check contracts against the incoming change base
+      - name: Check supported contracts
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: pnpm api:compat --base "$BASE_SHA"
+          BASE_SHA: ${{ vars.SUPPORTED_CONTRACT_SHA || github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$BASE_SHA" HEAD
+          pnpm api:compat --base "$BASE_SHA"
       - run: python3 scripts/check/check_config.py --only build
       - run: python3 scripts/test/test_release_gate.py
       - run: pnpm --filter @repo/miniapp check

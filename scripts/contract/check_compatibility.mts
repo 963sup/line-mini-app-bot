@@ -33,6 +33,35 @@ function normalize(value: unknown, preserveKeys = false): unknown {
     );
   return value;
 }
+type QueryParameter = {
+  in?: string;
+  name?: string;
+  required?: boolean;
+  schema?: { type?: string; default?: unknown };
+  content?: unknown;
+};
+// Existing callers may omit a newly introduced optional query parameter.
+function existingRequestSurface(before: unknown, after: unknown): unknown {
+  if (!before || typeof before !== "object" || !after || typeof after !== "object") return after;
+  const previous = (before as { parameters?: QueryParameter[] }).parameters ?? [];
+  const next = (after as { parameters?: QueryParameter[] }).parameters;
+  if (!Array.isArray(next) || !Array.isArray(previous)) return after;
+  const parameters = next.filter(
+    (param) =>
+      !param ||
+      param.in !== "query" ||
+      typeof param.name !== "string" ||
+      param.required === true ||
+      !["string", "number", "integer", "boolean"].includes(param.schema?.type ?? "") ||
+      param.schema?.default !== undefined ||
+      param.content !== undefined ||
+      previous.some((old) => old?.in === "query" && old.name === param.name),
+  );
+  const result: { parameters?: QueryParameter[] } = { ...after, parameters };
+  if (!parameters.length && !("parameters" in before)) delete result.parameters;
+  return result;
+}
+
 type Document = {
   paths?: Record<string, Record<string, unknown>>;
   security?: unknown;
@@ -49,7 +78,8 @@ export function incompatibleOperations(before: Document, after: Document): strin
     changes.push("securitySchemes");
   for (const [path, item] of Object.entries(before.paths || {})) {
     for (const [method, operation] of Object.entries(item)) {
-      if (!same(operation, after.paths?.[path]?.[method]))
+      const next = after.paths?.[path]?.[method];
+      if (!same(operation, item.parameters ? next : existingRequestSurface(operation, next)))
         changes.push(`${method.toUpperCase()} ${path}`);
     }
   }
@@ -103,7 +133,7 @@ function main() {
         );
     }
     console.log(
-      `PASS: existing public/internal operations unchanged against ${sha}; additive operations and documentation permitted`,
+      `PASS: supported public/internal operation checks passed against ${sha}; additive operations and documentation permitted`,
     );
   } finally {
     rmSync(temporary, { recursive: true, force: true });

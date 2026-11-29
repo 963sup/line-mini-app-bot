@@ -42,3 +42,17 @@ test("authentication changes are compared even without operation changes", () =>
     ["securitySchemes"],
   );
 });
+
+test("optional query input permits old requests while required or defaulted input needs review", () => {
+  const doc = (param?: object) => ({
+    paths: { "/items": { get: param ? { parameters: [param] } : {} } },
+  });
+  const query = { in: "query", name: "filter", schema: { type: "string" } };
+  assert.deepEqual(incompatibleOperations(doc(), doc(query)), []);
+  for (const param of [
+    { ...query, required: true },
+    { ...query, schema: { type: "string", default: "active" } },
+  ])
+    assert.deepEqual(incompatibleOperations(doc(), doc(param)), ["GET /items"]);
+  assert.deepEqual(incompatibleOperations(doc(query), doc()), ["GET /items"]);
+});
