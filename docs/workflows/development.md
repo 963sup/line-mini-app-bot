@@ -44,3 +44,28 @@ Open issues｜阻礙、待決事項、下一個動作
 ### Repomix 來源範圍
 
 跨檔探索或審查時，用 `--include` 限定來源。先查已有參考包的版本、工作樹變更與檔案清單；涵蓋本次問題即可重用，關鍵片段須與目前來源比對。
+
+## 任務工具
+
+符合下表條件時主動呼叫工具。已有涵蓋當前工作樹與問題的分析產物時依上節重用；單檔簡單修改只查相關來源。
+
+| 任務條件                                                                        | 優先入口                                               |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| GitHub 遠端庫、檔案、分支、commit、tree、issue、PR、Actions、CI、日誌與發布結果 | GitHub MCP                                             |
+| 全庫架構、依賴、跨領域、結構審查或大型重構                                      | `scripts/tooling/graphify_ready.sh` 或已驗證的有效產物 |
+| 大範圍探索、跨檔比對或整合審查                                                  | repomix-explorer Skill，限定 include/exclude           |
+| Go 符號、定義、引用、型別、介面、呼叫、重新命名或診斷                           | gopls MCP                                              |
+| UI 元件選擇、新增、替換、Registry、依賴或官方實作                               | [shadcn MCP](shadcn_mcp.md)                            |
+| 框架行為、路由、建置、靜態匯出、開發伺服器或執行期診斷                          | [Next.js MCP](nextjs_mcp.md)                           |
+| 外部套件、框架、API 版本文件                                                    | Context7 MCP                                           |
+| OpenAI API、SDK 或官方文件                                                      | OpenAI Docs MCP                                        |
+| Google Cloud 資源、設定、部署或運行狀態                                         | [gcloud CLI](gcloud.md)                                |
+
+符合 MCP 條件時優先調用本工作階段提供的原生工具。原生操作缺失或失效時，先查設定、工作階段載入狀態及既有 setup 流程；在授權內恢復後重試。仍不可用時記錄原因、替代方式及驗證限制。遇到權限拒絕須遵循原限制。
+
+- Installed：本地執行檔已安裝；遠端 HTTP server 可直接使用 URL。
+- Registered／Enabled：既有註冊腳本以 `codex mcp add` 管理使用者 config.toml 的 `[mcp_servers.<id>]`。stdio 使用 `command` 與必要的 `args`，HTTP 使用 `url`。另查有效設定的 `enabled`（預設 true）；專案層設定只在受信任專案載入。
+- Available：確認本工作階段提供所需操作。權限另查 `enabled_tools`、優先套用拒絕的 `disabled_tools`、approval 設定、服務端身分與授權。工具清單僅能證明操作可見。
+- Invoked／Verified：分別記錄實際呼叫結果，以及對照原始碼、設定、契約或測試的證據。
+
+`required = true` 控制已啟用 server 的啟動就緒要求；任務選用依上表判斷。MCP server 在初始化時傳回的 `instructions` 提供該服務跨工具流程、限制及速率指引，使用時仍遵循專案與使用者授權。
