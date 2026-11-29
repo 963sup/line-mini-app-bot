@@ -64,7 +64,7 @@ steps:
       - -ceu
       - |
         gcloud builds describe "$BUILD_ID" --project="$PROJECT_ID" --region="$LOCATION" --format=json > /workspace/release-build.json
-        python3 scripts/release/check_release.py "$COMMIT_SHA" /workspace/release-build.json
+        "$$(gcloud info --format='value(basic.python_location)')" scripts/release/check_release.py "$COMMIT_SHA" /workspace/release-build.json
 
   - id: build
     name: gcr.io/cloud-builders/docker
@@ -98,8 +98,8 @@ steps:
         gcloud storage cp --if-generation-match=0 /workspace/release-owner 'gs://${_RELEASE_LOCK_BUCKET}/releases/$PROJECT_ID/${_REGION}/${_SERVICE}.lock'
         gcloud storage objects describe 'gs://${_RELEASE_LOCK_BUCKET}/releases/$PROJECT_ID/${_REGION}/${_SERVICE}.lock' --format='value(generation)' > /workspace/lock-generation
         gcloud run services describe "${_SERVICE}" --project="$PROJECT_ID" --region="${_REGION}" --format=json > /workspace/prior-service.json
-        python3 -c 'import json; traffic=json.load(open("/workspace/prior-service.json"))["status"]["traffic"]; revisions=[t["revisionName"] for t in traffic if t.get("percent")==100]; assert len(revisions)==1, "Expected one rollback revision"; print("Rollback revision:",revisions[0])'
-        python3 scripts/release/check_release.py "$COMMIT_SHA" /workspace/release-build.json
+        "$$(gcloud info --format='value(basic.python_location)')" -c 'import json; traffic=json.load(open("/workspace/prior-service.json"))["status"]["traffic"]; revisions=[t["revisionName"] for t in traffic if t.get("percent")==100]; assert len(revisions)==1, "Expected one rollback revision"; print("Rollback revision:",revisions[0])'
+        "$$(gcloud info --format='value(basic.python_location)')" scripts/release/check_release.py "$COMMIT_SHA" /workspace/release-build.json
 
   - id: deploy
     name: gcr.io/google.com/cloudsdktool/google-cloud-cli:592.0.0-slim
@@ -138,11 +138,11 @@ steps:
       - -ceu
       - |
         gcloud run services describe "${_SERVICE}" --region="${_REGION}" --project="$PROJECT_ID" --format=json > /workspace/service.json
-        python3 scripts/release/verify_candidate.py /workspace/service.json "candidate-$BUILD_ID" /workspace/candidate-revision
+        "$$(gcloud info --format='value(basic.python_location)')" scripts/release/verify_candidate.py /workspace/service.json "candidate-$BUILD_ID" /workspace/candidate-revision
         revision=$$(cat /workspace/candidate-revision)
         actual=$$(gcloud run revisions describe "$$revision" --region="${_REGION}" --project="$PROJECT_ID" --format='value(status.imageDigest)')
         test "$$actual" = "$$(cat /workspace/release-image)"
-        python3 scripts/release/check_release.py "$COMMIT_SHA" /workspace/release-build.json
+        "$$(gcloud info --format='value(basic.python_location)')" scripts/release/check_release.py "$COMMIT_SHA" /workspace/release-build.json
 
   # A separate job publishes once per build, before exposing the new service.
   # Each build has its own immutable job template; the release lock serializes publication.
@@ -209,7 +209,7 @@ steps:
         gcloud run services describe "${_SERVICE}" --region="${_REGION}" --project="$PROJECT_ID" --format=json > /workspace/service.json
         expected=0
         if [[ "${_PROMOTE}" == true ]]; then expected=100; fi
-        python3 -c 'import json,pathlib,sys; revision=pathlib.Path("/workspace/candidate-revision").read_text(); traffic=json.load(open("/workspace/service.json"))["status"]["traffic"]; assert sum(t.get("percent",0) for t in traffic if t.get("revisionName")==revision)==int(sys.argv[1])' "$$expected"
+        "$$(gcloud info --format='value(basic.python_location)')" -c 'import json,pathlib,sys; revision=pathlib.Path("/workspace/candidate-revision").read_text(); traffic=json.load(open("/workspace/service.json"))["status"]["traffic"]; assert sum(t.get("percent",0) for t in traffic if t.get("revisionName")==revision)==int(sys.argv[1])' "$$expected"
         printf 'Build and SHA: %s; image: %s; revision: %s\n' "$$(cat /workspace/release-owner)" "$$(cat /workspace/release-image)" "$$(cat /workspace/candidate-revision)"
         generation=$$(cat /workspace/lock-generation)
         [[ "$$generation" =~ ^[0-9]+$ ]]
