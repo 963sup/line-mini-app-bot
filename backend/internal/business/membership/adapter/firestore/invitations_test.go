@@ -1,6 +1,7 @@
 package membershipdb
 
 import (
+	"context"
 	"os"
 	"testing"
 
@@ -27,7 +28,12 @@ func TestAcceptRedeliveryPreservesMembershipAndAudit(t *testing.T) {
 	store := Store{DB: db, Channel: uuid.NewString()}
 	root := db.Collection("channels").Doc(store.Channel)
 	org := root.Collection("organizations").Doc(uuid.NewString())
-	if _, err := org.Create(ctx, map[string]any{"ownerUserId": "owner"}); err != nil {
+	if _, err := org.Create(ctx, map[string]any{"name": "Org"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		return OpenOrganization(tx, root, org.ID, "owner")
+	}); err != nil {
 		t.Fatal(err)
 	}
 	service := application.Service{Store: store, Code: func(_, event string) string { return event }}
@@ -49,12 +55,8 @@ func TestAcceptRedeliveryPreservesMembershipAndAudit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var record organizationRecord
-	if err := after.DataTo(&record); err != nil {
-		t.Fatal(err)
-	}
-	if !before.UpdateTime.Equal(after.UpdateTime) || len(record.Members) != 1 || record.Members[0] != "member" {
-		t.Fatalf("unexpected replay write or roster: %v", record.Members)
+	if !before.UpdateTime.Equal(after.UpdateTime) {
+		t.Fatal("replayed acceptance changed organization")
 	}
 	audits, err := root.Collection("membershipAudits").Documents(ctx).GetAll()
 	if err != nil || len(audits) != 1 {
@@ -75,7 +77,7 @@ func TestFormalInvitationDepartureAndRejoin(t *testing.T) {
 	store := Store{DB: db, Channel: uuid.NewString()}
 	root := db.Collection("channels").Doc(store.Channel)
 	org := root.Collection("organizations").Doc(uuid.NewString())
-	if _, err := org.Create(ctx, map[string]any{"membershipMode": "membership", "ownerUserId": "owner", "memberUserIds": []string{"stale"}}); err != nil {
+	if _, err := org.Create(ctx, map[string]any{"ownerUserId": "owner", "memberUserIds": []string{"stale"}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := root.Collection("resourceMembershipStates").Doc(firestorekey.Encode("organization", org.ID)).Create(ctx, map[string]any{"ownerUserId": "owner", "membershipOwnerVersion": 1}); err != nil {

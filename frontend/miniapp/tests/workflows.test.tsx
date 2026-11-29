@@ -1094,7 +1094,9 @@ test("enterprise creation retains its original name after a lost response and la
 test("enterprise management denial refreshes permissions and removes stale data", async () => {
   let denied = false;
   const f = await fixture(<Enterprise id="hq" onSaved={() => {}} />, "", async (r, next) => {
-    if (r.url.endsWith("/enterprises/hq/owners")) {
+    if (r.url.endsWith("/enterprises/hq/membership") && r.method === "GET")
+      return Response.json({ version: 1 });
+    if (r.url.endsWith("/enterprises/hq/membership") && r.method === "PUT") {
       denied = true;
       return Response.json(
         { error: { code: "forbidden", message: "權限已變更" } },
@@ -1120,8 +1122,14 @@ test("enterprise management denial refreshes permissions and removes stale data"
       pressButton(management as HTMLButtonElement);
       await flush();
     });
+    await act(async () => {
+      pressButton(
+        [...document.querySelectorAll("button")].find((b) => b.textContent === "管理正式成員角色")!,
+      );
+      await flush();
+    });
     const owner = [...document.querySelectorAll("form")].find((form) =>
-      form.textContent?.includes("新增企業 Owner"),
+      form.textContent?.includes("更新企業資格"),
     )!;
     owner.querySelector("input")!.value = "member";
     await act(async () => {
@@ -1132,7 +1140,7 @@ test("enterprise management denial refreshes permissions and removes stale data"
     assert.ok(
       [...document.querySelectorAll("h2")].some((heading) => heading.textContent === "企業"),
     );
-    assert.doesNotMatch(document.body.textContent!, /新增企業 Owner|加入組織|過期組織/);
+    assert.doesNotMatch(document.body.textContent!, /更新企業資格|加入組織|過期組織/);
   } finally {
     await f.dispose();
   }
@@ -1144,7 +1152,11 @@ test("organization team binding uses the selected scope and reloads its list", a
   const f = await fixture(<OrganizationTeams organizationId="org1" />, "", async (r, next) => {
     if (r.url.endsWith("/teams/group1/management")) {
       assert.equal(r.method, "PUT");
-      assert.deepEqual(await r.json(), { managementScope: "organization", managementId: "org1" });
+      assert.deepEqual(await r.json(), {
+        managementScope: "organization",
+        managementId: "org1",
+        initialMaintainerUserId: "maintainer",
+      });
       bound = true;
       return new Response(null, { status: 204 });
     }
@@ -1160,6 +1172,7 @@ test("organization team binding uses the selected scope and reloads its list", a
   try {
     const form = document.querySelector("form")!;
     form.querySelector("input")!.value = "group1";
+    form.querySelector<HTMLInputElement>('[name="maintainer"]')!.value = "maintainer";
     await act(async () => {
       form.requestSubmit();
       await flush();
@@ -1223,11 +1236,16 @@ test("enterprise teams bind, assign and remove through existing APIs and retain 
     });
     const binding = document.querySelector("form")!;
     binding.querySelector("input")!.value = "group1";
+    binding.querySelector<HTMLInputElement>('[name="maintainer"]')!.value = "maintainer";
     await act(async () => {
       binding.requestSubmit();
       await flush();
     });
-    assert.deepEqual(calls[0].body, { managementScope: "enterprise", managementId: "hq" });
+    assert.deepEqual(calls[0].body, {
+      managementScope: "enterprise",
+      managementId: "hq",
+      initialMaintainerUserId: "maintainer",
+    });
     const assignment = [...document.querySelectorAll("form")].find((f) =>
       f.textContent?.includes("送出指派設定"),
     )!;
@@ -1306,6 +1324,7 @@ test("team binding denial stays visible and enterprise permissions refresh", asy
     });
     const form = document.querySelector("form")!;
     form.querySelector("input")!.value = "group1";
+    form.querySelector<HTMLInputElement>('[name="maintainer"]')!.value = "maintainer";
     await act(async () => {
       form.requestSubmit();
       await flush();
@@ -1387,40 +1406,26 @@ for (const scope of ["企業", "組織"]) {
 }
 
 test("enterprise management retries only the original action and target", async () => {
-  const owners: string[] = [];
-  let saved = "";
-  const f = await fixture(
-    <Enterprise
-      id="hq"
-      onSaved={(id) => {
-        saved = id;
-      }}
-    />,
-    "",
-    async (r, next) => {
-      if (r.url.endsWith("/enterprises/hq"))
-        return Response.json({
-          id: "hq",
-          name: "企業",
-          canManage: true,
-          teams: [],
-          organizations: [],
-        });
-      if (!r.url.endsWith("/owners")) return next(r);
-      owners.push((await r.json()).userId);
-      if (owners.length === 1)
-        return Response.json(
-          { error: { code: "unavailable", message: "待確認", retrySameRequest: true } },
-          { status: 503 },
-        );
-      if (owners.length === 2)
-        return Response.json(
-          { error: { code: "invalid_input", message: "拒絕", retrySameRequest: false } },
-          { status: 400 },
-        );
-      return Response.json({ id: "hq", name: "企業" });
-    },
-  );
+  const changes: unknown[] = [];
+  const f = await fixture(<Enterprise id="hq" onSaved={() => {}} />, "", async (r, next) => {
+    if (r.url.endsWith("/enterprises/hq"))
+      return Response.json({
+        id: "hq",
+        name: "企業",
+        canManage: true,
+        teams: [],
+        organizations: [],
+      });
+    if (!r.url.endsWith("/membership")) return next(r);
+    if (r.method === "GET") return Response.json({ version: 1 });
+    changes.push(await r.json());
+    if (changes.length === 1)
+      return Response.json(
+        { error: { code: "unavailable", message: "待確認", retrySameRequest: true } },
+        { status: 503 },
+      );
+    return new Response(null, { status: 204 });
+  });
   try {
     const tab = [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find(
       (t) => t.textContent === "企業管理",
@@ -1429,7 +1434,13 @@ test("enterprise management retries only the original action and target", async 
       pressButton(tab as HTMLButtonElement);
       await flush();
     });
-    const owner = [...document.forms].find((form) => form.textContent?.includes("新增企業 Owner"))!;
+    await act(async () => {
+      pressButton(
+        [...document.querySelectorAll("button")].find((b) => b.textContent === "管理正式成員角色")!,
+      );
+      await flush();
+    });
+    const owner = [...document.forms].find((form) => form.textContent?.includes("更新企業資格"))!;
     const org = [...document.forms].find((form) => form.textContent?.includes("加入組織"))!;
     const input = owner.querySelector("input")!;
     input.value = "member-A";
@@ -1442,10 +1453,9 @@ test("enterprise management retries only the original action and target", async 
     assert.equal(org.querySelector("button")!.disabled, true);
     input.value = "member-B";
     await submit();
-    assert.equal(input.readOnly, true);
-    await submit();
-    assert.deepEqual(owners, ["member-A", "member-A", "member-A"]);
-    assert.equal(saved, "hq");
+    assert.equal(changes.length, 2);
+    assert.equal((changes[0] as { userId: string }).userId, "member-A");
+    assert.deepEqual(changes, [changes[0], changes[0]]);
   } finally {
     await f.dispose();
   }

@@ -1582,20 +1582,6 @@
       ]
     },
     {
-      "operationId": "addEnterpriseOwner",
-      "audience": "public",
-      "method": "POST",
-      "path": "/api/v1/enterprises/{enterpriseId}/owners",
-      "owner": "enterprise",
-      "adapter": "backend/internal/business/enterprise/adapter/http/routes.go",
-      "handler": "AddEnterpriseOwner",
-      "core": "backend/internal/business/enterprise/adapter/firestore/store.go",
-      "specification": "docs/design/domain_rules.md",
-      "consumers": [
-        "frontend/miniapp/src/business/enterprise/Enterprise.tsx"
-      ]
-    },
-    {
       "operationId": "getEnterpriseMembershipState",
       "audience": "public",
       "method": "GET",

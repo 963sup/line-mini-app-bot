@@ -58,19 +58,10 @@ func (h Handler) TransferOrganization(w http.ResponseWriter, r *http.Request, or
 		if err := orghttp.Decode(r, w, &input); err != nil {
 			return nil, err
 		}
-		if (input.UserId == nil) == (input.MemberId == nil) {
+		if len(input.MemberId) != 64 {
 			return nil, organizationDomainEntity.ErrInvalid
 		}
-		if input.MemberId != nil {
-			if len(*input.MemberId) != 64 {
-				return nil, organizationDomainEntity.ErrInvalid
-			}
-			_, err := organizationapp.TransferOwnership(ctx, h.Store, user, organizationId, *input.MemberId)
-			return nil, err
-		}
-		if len(*input.UserId) != 33 {
-			return nil, organizationDomainEntity.ErrInvalid
-		}
-		return organizationResponse(organizationapp.TransferOwnership(ctx, h.Store, user, organizationId, *input.UserId))
+		_, err := organizationapp.TransferOwnership(ctx, h.Store, user, organizationId, input.MemberId)
+		return nil, err
 	})
 }

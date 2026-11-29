@@ -394,7 +394,8 @@
         "type": "object",
         "required": [
           "managementScope",
-          "managementId"
+          "managementId",
+          "initialMaintainerUserId"
         ],
         "properties": {
           "managementScope": {
@@ -409,7 +410,7 @@
           },
           "initialMaintainerUserId": {
             "type": "string",
-            "description": "When provided, activate independent Membership and grant this eligible parent member the initial maintainer role."
+            "description": "Grant this eligible parent member the initial maintainer role during activation."
           }
         }
       },
@@ -445,7 +446,7 @@
         "properties": {
           "canBindTeam": {
             "type": "boolean",
-            "description": "Whether the actor may request legacy binding to this organization. The write also checks the selected group."
+            "description": "Whether the actor may activate a Team for this organization. The write also checks the selected group."
           },
           "teams": {
             "type": "array",

@@ -3,7 +3,7 @@
     "/api/v1/enterprises": {
       "post": {
         "summary": "Create an enterprise or return the one already provisioned for this account",
-        "description": "Provisioning eligibility must remain enabled. A repeated request returns the existing enterprise only when it is enabled and the caller is an owner under its current authority (legacy owner fields or an active enterprise owner qualification). Revoked eligibility, changed ownership, disabled enterprises and unknown membership modes return 403 forbidden without creating another enterprise or modifying the entitlement. The submitted name applies only on initial creation.",
+        "description": "Provisioning eligibility must remain enabled. A repeated request returns the existing enterprise only when it is enabled and the caller is an owner with an active enterprise owner qualification. Revoked eligibility, changed ownership, or disabled enterprises return 403 forbidden without creating another enterprise or modifying the entitlement. The submitted name applies only on initial creation.",
         "operationId": "createEnterprise",
         "security": [
           {
@@ -191,112 +191,6 @@
             "in": "path"
           }
         ]
-      }
-    },
-    "/api/v1/enterprises/{enterpriseId}/owners": {
-      "post": {
-        "summary": "addEnterpriseOwner",
-        "operationId": "addEnterpriseOwner",
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "sessionCookie": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "types.yaml#/components/schemas/EnterpriseLink"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Request failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Request failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Request failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Request failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Request failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Request failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "enterpriseId",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EnterpriseOwnerRequest"
-              }
-            }
-          }
-        }
       }
     },
     "/api/v1/enterprises/{enterpriseId}/organizations": {
@@ -650,17 +544,6 @@
           "canManageTeams",
           "assignableOrganizations",
           "auditHistoryStatus"
-        ]
-      },
-      "EnterpriseOwnerRequest": {
-        "type": "object",
-        "properties": {
-          "userId": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "userId"
         ]
       },
       "EnterpriseRoleChange": {

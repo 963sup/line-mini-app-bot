@@ -34,16 +34,6 @@ func (h Handler) GetEnterprise(w http.ResponseWriter, r *http.Request, enterpris
 	})
 }
 
-func (h Handler) AddEnterpriseOwner(w http.ResponseWriter, r *http.Request, enterpriseId string) {
-	orghttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
-		var input generated.EnterpriseOwnerRequest
-		if err := orghttp.Decode(r, w, &input); err != nil {
-			return nil, err
-		}
-		return enterpriseLinkResponse(command.AddOwner(ctx, h.Store, user, enterpriseId, input.UserId))
-	})
-}
-
 func (h Handler) AttachEnterpriseOrganization(w http.ResponseWriter, r *http.Request, enterpriseId string) {
 	orghttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
 		var input generated.SelectOrganizationRequest

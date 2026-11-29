@@ -3,7 +3,6 @@ package membershipdb
 
 import (
 	"context"
-	"slices"
 	"time"
 
 	"cloud.google.com/go/firestore"
@@ -37,12 +36,10 @@ func (w work) organization(id string) *firestore.DocumentRef {
 }
 
 type organizationRecord struct {
-	Name         string   `firestore:"name"`
-	Owner        string   `firestore:"ownerUserId"`
-	Members      []string `firestore:"memberUserIds"`
-	Mode         string   `firestore:"membershipMode"`
-	OwnerVersion int64    `firestore:"membershipOwnerVersion"`
-	Disabled     bool     `firestore:"disabled"`
+	Name         string `firestore:"name"`
+	Owner        string `firestore:"ownerUserId"`
+	OwnerVersion int64  `firestore:"membershipOwnerVersion"`
+	Disabled     bool   `firestore:"disabled"`
 }
 
 func (w work) readOrganization(id string) (organizationRecord, error) {
@@ -60,10 +57,10 @@ func (w work) readOrganization(id string) (organizationRecord, error) {
 	if err := d.DataTo(&record); err != nil {
 		return organizationRecord{}, err
 	}
-	if record.Disabled || (record.Mode != "" && record.Mode != "legacy" && record.Mode != "membership") {
+	if record.Disabled {
 		return organizationRecord{}, application.ErrForbidden
 	}
-	if record.Mode == "membership" {
+	{
 		state, err := w.tx.Get(w.root.Collection("resourceMembershipStates").Doc(firestorekey.Encode("organization", id)))
 		if status.Code(err) == codes.NotFound {
 			return organizationRecord{}, application.ErrForbidden
@@ -86,7 +83,6 @@ func (w work) readOrganization(id string) (organizationRecord, error) {
 		if !owner.ActiveFor("organization") {
 			return organizationRecord{}, application.ErrForbidden
 		}
-		record.Members = nil
 	}
 	if record.Owner == "" {
 		return organizationRecord{}, application.ErrForbidden
@@ -96,11 +92,11 @@ func (w work) readOrganization(id string) (organizationRecord, error) {
 
 func (w work) Organization(id, user string) (string, int64, bool, error) {
 	record, err := w.readOrganization(id)
-	if err == nil && record.Mode == "membership" {
-		q, err := readQualification(w.tx, w.root, "organization", id, user)
-		return record.Owner, record.OwnerVersion, q.ActiveFor("organization"), err
+	if err != nil {
+		return "", 0, false, err
 	}
-	return record.Owner, record.OwnerVersion, record.Owner == user || slices.Contains(record.Members, user), err
+	q, err := readQualification(w.tx, w.root, "organization", id, user)
+	return record.Owner, record.OwnerVersion, q.ActiveFor("organization"), err
 }
 
 func (w work) invitation(key string) *firestore.DocumentRef {

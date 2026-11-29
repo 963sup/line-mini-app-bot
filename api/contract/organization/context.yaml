@@ -239,16 +239,6 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Organization"
-                }
-              }
-            }
-          },
           "204": {
             "description": "Ownership transferred using memberId."
           },
@@ -482,16 +472,16 @@
       },
       "TransferOrganizationRequest": {
         "type": "object",
-        "description": "Provide exactly one of userId (legacy) or memberId (the organization-scoped ID from the member list).",
+        "description": "Select an active member from the organization roster.",
         "properties": {
-          "userId": {
-            "type": "string"
-          },
           "memberId": {
             "type": "string",
             "pattern": "^[a-f0-9]{64}$"
           }
-        }
+        },
+        "required": [
+          "memberId"
+        ]
       }
     }
   }

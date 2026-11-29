@@ -18,17 +18,10 @@ func (s AssignmentScope) TeamManagedByEnterprise() bool {
 }
 
 type AssignmentAuthority struct {
-	Disabled       bool
-	MembershipMode string
-	FormalRole     string
-	Owner          bool
-	Manager        bool
+	Disabled   bool
+	FormalRole string
 }
 
 func (a AssignmentAuthority) AllowsAssignment() bool {
-	if a.MembershipMode == "membership" {
-		return !a.Disabled && (a.FormalRole == "owner" || a.FormalRole == "manager")
-	}
-	return !a.Disabled && (a.MembershipMode == "" || a.MembershipMode == "legacy") &&
-		(a.Owner || a.Manager)
+	return !a.Disabled && (a.FormalRole == "owner" || a.FormalRole == "manager")
 }

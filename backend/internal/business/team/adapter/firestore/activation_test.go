@@ -45,7 +45,7 @@ func TestObservedTeamCanOpenWithLINEAndParentAuthority(t *testing.T) {
 	}
 	defer func() { _, _ = root.Collection("teams").Doc(teamID).Delete(context.Background()) }()
 	enterprise := root.Collection("enterprises").Doc(parent)
-	if _, err := enterprise.Set(ctx, map[string]any{"membershipMode": "membership"}); err != nil {
+	if _, err := enterprise.Set(ctx, map[string]any{"name": "Enterprise"}); err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _, _ = enterprise.Delete(context.Background()) }()

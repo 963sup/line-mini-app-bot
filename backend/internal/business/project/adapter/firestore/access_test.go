@@ -491,11 +491,6 @@ func TestCopyPersonalProjectToOrganization(t *testing.T) {
 	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
 		t.Skip("requires FIRESTORE_EMULATOR_HOST")
 	}
-	t.Run("legacy", func(t *testing.T) { copyPersonalProjectToOrganization(t, false) })
-	t.Run("membership", func(t *testing.T) { copyPersonalProjectToOrganization(t, true) })
-}
-
-func copyPersonalProjectToOrganization(t *testing.T, formal bool) {
 	ctx := t.Context()
 	client, err := db.NewClient(ctx, "project-copy-test")
 	if err != nil {
@@ -512,10 +507,10 @@ func copyPersonalProjectToOrganization(t *testing.T, formal bool) {
 	actor := "U" + strings.Repeat("a", 32)
 	org := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	orgRef := root.Collection("organizations").Doc(org)
-	fields := map[string]any{"ownerUserId": actor}
+	fields := map[string]any{"name": "Organization"}
 	qual := root.Collection("memberships").Doc(firestorekey.Encode("organization", org, actor))
-	if formal {
-		fields["membershipMode"] = "membership"
+	{
+
 		if _, err := qual.Set(ctx, map[string]any{"status": "active", "role": "member", "generation": 1, "version": 1}); err != nil {
 			t.Fatal(err)
 		}
@@ -600,10 +595,9 @@ func copyPersonalProjectToOrganization(t *testing.T, formal bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if formal {
+	{
 		_, err = qual.Update(ctx, []db.Update{{Path: "status", Value: "removed"}, {Path: "version", Value: 2}})
-	} else {
-		_, err = orgRef.Set(ctx, map[string]any{"ownerUserId": outsider})
+
 	}
 	if err != nil {
 		t.Fatal(err)
@@ -621,7 +615,7 @@ func copyPersonalProjectToOrganization(t *testing.T, formal bool) {
 // Some compatibility fixtures model the retired group-owned repository format.
 func projectSourceReaders(client *db.Client, channel string) projectDB.SourceReaders {
 	root := client.Collection("channels").Doc(channel)
-	repos := &repoDB.Store{Client: client, ChannelID: root.ID, OrganizationVisible: (orgdb.Store{}).VisibleTo}
+	repos := &repoDB.Store{Client: client, ChannelID: root.ID, OrganizationVisible: (orgdb.Store{OrganizationMember: membershipdb.OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).VisibleTo}
 	check := func(tx *db.Transaction, id, owner, actor string) (bool, error) {
 		if !strings.HasPrefix(owner, "C") {
 			return repos.Writable(tx, id, owner, actor)

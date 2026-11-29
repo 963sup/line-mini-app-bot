@@ -1,12 +1,14 @@
 package firestore
 
 import (
+	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
 	objectcommand "github.com/963sup/line-mini-app-bot/internal/business/object/application/command"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/event"
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
 	spacestore "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore/space"
 	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	"github.com/963sup/line-mini-app-bot/internal/testutil/membershipfixture"
 )
 
 import (
@@ -60,10 +62,10 @@ func emulatorStore(t *testing.T) (context.Context, *Store, repositoryDomainEntit
 	store := &Store{Client: client, ChannelID: "isolated-object-tests"}
 	r := repositoryDomainEntity.Repository{ID: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", OwnerType: repositoryDomainEntity.OwnerOrganization, OwnerID: "11111111-1111-4111-8111-111111111111", Status: "ACTIVE"}
 	root := client.Collection("channels").Doc(store.ChannelID)
-	if _, err := root.Collection("organizations").Doc(r.OwnerID).Set(ctx, map[string]any{"ownerUserId": "actor-a", "memberUserIds": []string{"actor-b", "actor", "alice", "bob"}}); err != nil {
+	if _, err := membershipfixture.Organization(ctx, root.Collection("organizations").Doc(r.OwnerID), "actor-a", "actor-b", "actor", "alice", "bob"); err != nil {
 		t.Fatal(err)
 	}
-	repositories := &repodb.Store{Client: client, ChannelID: store.ChannelID, OrganizationVisible: (orgdb.Store{}).VisibleTo}
+	repositories := &repodb.Store{Client: client, ChannelID: store.ChannelID, OrganizationVisible: (orgdb.Store{OrganizationMember: membershipdb.OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).VisibleTo}
 	store.CheckSpaceAssignment = spacestore.CheckAssignment
 	store.RepositoryWritable = repositories.Writable
 	if _, err := store.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "ownerType": r.OwnerType, "ownerId": r.OwnerID, "version": 1, "status": r.Status}); err != nil {

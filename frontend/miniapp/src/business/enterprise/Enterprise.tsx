@@ -10,7 +10,7 @@ import { Button } from "@/shared/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import { PagePanel } from "@/shared/PagePanel";
 
-type EnterpriseAction = "create" | "owner" | "organization" | "membership";
+type EnterpriseAction = "create" | "organization" | "membership";
 type RoleChange = components["schemas"]["EnterpriseRoleChange"];
 
 export function Enterprise({
@@ -129,17 +129,11 @@ export function Enterprise({
                         body: { name: value },
                         signal: s,
                       })
-                    : kind === "owner"
-                      ? api.POST("/api/v1/enterprises/{enterpriseId}/owners", {
-                          params,
-                          body: { userId: value },
-                          signal: s,
-                        })
-                      : api.POST("/api/v1/enterprises/{enterpriseId}/organizations", {
-                          params,
-                          body: { organizationId: value },
-                          signal: s,
-                        }),
+                    : api.POST("/api/v1/enterprises/{enterpriseId}/organizations", {
+                        params,
+                        body: { organizationId: value },
+                        signal: s,
+                      }),
                 { signal },
               );
             },
@@ -288,7 +282,6 @@ export function Enterprise({
                     form("membership", "LINE 使用者 ID", "更新企業資格")
                   ) : (
                     <>
-                      {form("owner", "LINE 使用者 ID", "新增企業 Owner")}
                       <Button
                         disabled={busy || !!pending}
                         onClick={() => {

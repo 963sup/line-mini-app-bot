@@ -6,8 +6,8 @@ import (
 	orgstore "github.com/963sup/line-mini-app-bot/internal/business/internal/adapter/firestore"
 )
 
-func (s Store) EnterpriseTeams(tx *firestore.Transaction, root *firestore.DocumentRef, user, id string, admin bool, organizations []dto.Link) ([]dto.TeamCandidate, error) {
-	var candidates []dto.TeamCandidate
+func (s Store) EnterpriseTeams(tx *firestore.Transaction, root *firestore.DocumentRef, user, id string, admin bool, organizations []dto.Link) ([]dto.Link, error) {
+	var candidates []dto.Link
 	assigned := map[string]bool{}
 	if !admin {
 		for _, org := range organizations {
@@ -32,27 +32,16 @@ func (s Store) EnterpriseTeams(tx *firestore.Transaction, root *firestore.Docume
 		if team.Scope != "enterprise" || team.Disabled {
 			continue
 		}
-		switch team.MembershipMode {
-		case "membership":
-			if (!admin && !assigned[d.Ref.ID]) || team.Status != "ACTIVE" || s.TeamMember == nil {
-				continue
-			}
-			allowed, err := s.TeamMember(tx, root, d.Ref.ID, team.Scope, team.Manager, user)
-			if err != nil {
-				return nil, err
-			}
-			if allowed {
-				candidates = append(candidates, dto.TeamCandidate{Link: dto.Link{ID: d.Ref.ID, Name: team.Name}})
-			}
-			continue
-		case "", "legacy":
-		default:
+		if (!admin && !assigned[d.Ref.ID]) || team.Status != "ACTIVE" || s.TeamMember == nil {
 			continue
 		}
-		if !admin && !assigned[d.Ref.ID] {
-			continue
+		allowed, err := s.TeamMember(tx, root, d.Ref.ID, team.Scope, team.Manager, user)
+		if err != nil {
+			return nil, err
 		}
-		candidates = append(candidates, dto.TeamCandidate{CheckLINE: !admin, Link: dto.Link{ID: d.Ref.ID, Name: team.Name}})
+		if allowed {
+			candidates = append(candidates, dto.Link{ID: d.Ref.ID, Name: team.Name})
+		}
 	}
 
 	return candidates, nil

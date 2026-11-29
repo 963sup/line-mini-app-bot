@@ -9,8 +9,7 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// OrganizationMember reads the independent authority within the caller's
-// transaction. Missing or inactive qualifications never fall back to legacy.
+// OrganizationMember checks current membership and organization lifecycle in the caller's transaction.
 func OrganizationMember(tx *firestore.Transaction, root *firestore.DocumentRef, organizationID, actor string) (bool, error) {
 	q, err := parentQualification(tx, root, "organization", organizationID, actor)
 	return q.ActiveFor("organization"), err
@@ -40,13 +39,12 @@ func parentQualification(tx *firestore.Transaction, root *firestore.DocumentRef,
 		return domain.Qualification{}, err
 	}
 	var resource struct {
-		Mode     string `firestore:"membershipMode"`
-		Disabled bool   `firestore:"disabled"`
+		Disabled bool `firestore:"disabled"`
 	}
 	if err := doc.DataTo(&resource); err != nil {
 		return domain.Qualification{}, err
 	}
-	if resource.Mode != "membership" || resource.Disabled {
+	if resource.Disabled {
 		return domain.Qualification{}, nil
 	}
 	return readQualification(tx, root, kind, id, actor)
@@ -126,7 +124,7 @@ func TeamCandidates(tx *firestore.Transaction, root *firestore.DocumentRef, acto
 }
 
 // ParentIDs enumerates active canonical relationships. Resource consumers
-// validate the lifecycle and membership mode before exposing a candidate.
+// validate the resource lifecycle before exposing a candidate.
 func ParentIDs(tx *firestore.Transaction, root *firestore.DocumentRef, kind, user string) ([]string, error) {
 	docs, err := tx.Documents(root.Collection("memberships").Where("userId", "==", user)).GetAll()
 	if err != nil {
@@ -172,10 +170,6 @@ func OpenOrganization(tx *firestore.Transaction, root *firestore.DocumentRef, id
 
 func OpenEnterprise(tx *firestore.Transaction, root *firestore.DocumentRef, id, owner string) error {
 	return tx.Create(relationshipRef(root, "enterprise", id, owner), map[string]any{"resourceType": "enterprise", "resourceId": id, "userId": owner, "status": "active", "role": "owner", "version": 1, "generation": 1})
-}
-
-func GrantEnterpriseOwner(tx *firestore.Transaction, root *firestore.DocumentRef, id, user string) error {
-	return WriteEnterpriseRole(tx, root, id, user, "owner")
 }
 
 // HasOtherEnterpriseOwner checks canonical active qualifications in this transaction.

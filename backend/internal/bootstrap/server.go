@@ -170,7 +170,7 @@ func Run() (resultErr error) {
 	if groupStore != nil {
 		lineTeams = &teamdb.LINEObservation{Store: teamdb.Store{
 			DB: groupStore.Client, Channel: groupStore.ChannelID,
-		}, Membership: groups.Membership}
+		}}
 	}
 	var creation organizationline.Conversation
 	var invitations *membershipapp.Service
@@ -182,7 +182,7 @@ func Run() (resultErr error) {
 		enterpriseStore := enterprisedb.Store{
 			WriteRole: membershipdb.WriteEnterpriseRole, OtherOwner: membershipdb.HasOtherEnterpriseOwner,
 			DB: db, Channel: channel,
-			Role: membershipdb.EnterpriseRole, OpenEnterprise: membershipdb.OpenEnterprise, GrantOwner: membershipdb.GrantEnterpriseOwner, ParentIDs: membershipdb.ParentIDs,
+			Role: membershipdb.EnterpriseRole, OpenEnterprise: membershipdb.OpenEnterprise, ParentIDs: membershipdb.ParentIDs,
 		}
 		organizationStore := organizationdb.Store{
 			DB: db, Channel: channel,
@@ -202,12 +202,8 @@ func Run() (resultErr error) {
 			TeamMember:         membershipdb.TeamMember,
 			OpenMembership:     membershipdb.OpenTeamMembership,
 		}
-		if lineTeams != nil {
-			enterpriseStore.Groups = lineTeams
-			teamStore.Groups = lineTeams
-			if lineTeams.Membership != nil {
-				teamHandler.VerifyGroupMember = lineTeams.Membership.IsMember
-			}
+		if lineTeams != nil && lineTeams.Membership != nil {
+			teamHandler.VerifyGroupMember = lineTeams.Membership.IsMember
 		}
 		enterpriseStore.Teams = teamStore.EnterpriseTeams
 		enterpriseHandler.Store = enterpriseStore

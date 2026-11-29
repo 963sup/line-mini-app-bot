@@ -65,10 +65,10 @@ func (s Store) VisibleTo(tx *firestore.Transaction, root *firestore.DocumentRef,
 }
 
 func (s Store) organizationVisible(tx *firestore.Transaction, root *firestore.DocumentRef, id, actor string, doc orgstore.Document) (bool, error) {
-	if !doc.Disabled && doc.MembershipMode == "membership" && s.OrganizationMember != nil {
+	if !doc.Disabled && s.OrganizationMember != nil {
 		return s.OrganizationMember(tx, root, id, actor)
 	}
-	return doc.VisibleLegacyOrganization(actor), nil
+	return false, nil
 }
 
 // SelectedOrganization reads the actor's preference and qualification in the
@@ -103,13 +103,7 @@ func (s Store) Context(ctx context.Context, user string, preference string, writ
 		}
 		orgs := root.Collection("organizations")
 		pref := root.Collection("organizationPreferences").Doc(firestorekey.Digest([]byte(user)))
-		docs, err := tx.Documents(orgs.WhereEntity(firestore.OrFilter{Filters: []firestore.EntityFilter{
-			firestore.PropertyFilter{Path: "ownerUserId", Operator: "==", Value: user},
-			firestore.PropertyFilter{Path: "memberUserIds", Operator: "array-contains", Value: user},
-		}})).GetAll()
-		if err != nil {
-			return nil, err
-		}
+		var docs []*firestore.DocumentSnapshot
 		if s.ParentIDs != nil {
 			ids, err := s.ParentIDs(tx, root, "organization", user)
 			if err != nil {
@@ -126,7 +120,6 @@ func (s Store) Context(ctx context.Context, user string, preference string, writ
 				docs = append(docs, doc)
 			}
 		}
-		seen := map[string]bool{}
 		rows := make([]organizationApplicationDto.VisibleOrganization, 0, len(docs))
 		labels := map[string]*string{}
 		for _, d := range docs {
@@ -134,15 +127,7 @@ func (s Store) Context(ctx context.Context, user string, preference string, writ
 			if err := d.DataTo(&o); err != nil {
 				return nil, err
 			}
-			if seen[d.Ref.ID] {
-				continue
-			}
-			seen[d.Ref.ID] = true
-			visible, err := s.organizationVisible(tx, root, d.Ref.ID, user, o)
-			if err != nil {
-				return nil, err
-			}
-			if !visible {
+			if o.Disabled {
 				continue
 			}
 			row := organizationApplicationDto.VisibleOrganization{ID: d.Ref.ID, Name: o.Name}
@@ -153,7 +138,7 @@ func (s Store) Context(ctx context.Context, user string, preference string, writ
 					if err != nil && status.Code(err) != codes.NotFound {
 						return nil, err
 					}
-					if err == nil && !ent.Disabled && (ent.MembershipMode == "" || ent.MembershipMode == "legacy" || ent.MembershipMode == "membership") {
+					if err == nil && !ent.Disabled {
 						label = &ent.Name
 					}
 					labels[o.Enterprise] = label
@@ -220,13 +205,11 @@ func (s Store) createOrganization(tx *firestore.Transaction, root *firestore.Doc
 	}
 	org := &organizationDomainEntity.Organization{ID: opening.Resource().ID(), OwnerUserID: opening.OwnerID(), Name: name}
 	fields := map[string]any{"createdBy": user, "name": name}
-	if s.OpenOrganization != nil {
-		if err := s.OpenOrganization(tx, root, id, user); err != nil {
-			return nil, err
-		}
-		fields["membershipMode"] = "membership"
-	} else {
-		fields["ownerUserId"] = org.OwnerUserID
+	if s.OpenOrganization == nil {
+		return nil, errors.New("organization membership unavailable")
+	}
+	if err := s.OpenOrganization(tx, root, id, user); err != nil {
+		return nil, err
 	}
 	return org, tx.Create(root.Collection("organizations").Doc(org.ID), fields)
 }
@@ -241,10 +224,9 @@ func (s Store) RunOwnershipTransfer(ctx context.Context, organizationID string, 
 }
 
 type ownershipWork struct {
-	store  Store
-	formal bool
-	tx     *firestore.Transaction
-	ref    *firestore.DocumentRef
+	store Store
+	tx    *firestore.Transaction
+	ref   *firestore.DocumentRef
 }
 
 func (w *ownershipWork) Load() (organizationDomainEntity.Organization, []string, bool, error) {
@@ -252,9 +234,8 @@ func (w *ownershipWork) Load() (organizationDomainEntity.Organization, []string,
 	if err != nil {
 		return organizationDomainEntity.Organization{}, nil, false, err
 	}
-	org := organizationDomainEntity.Organization{ID: w.ref.ID, Name: doc.Name, OwnerUserID: doc.Owner}
-	if doc.MembershipMode == "membership" && !doc.Disabled && w.store.FormalRoster != nil {
-		w.formal = true
+	org := organizationDomainEntity.Organization{ID: w.ref.ID, Name: doc.Name}
+	if !doc.Disabled && w.store.FormalRoster != nil {
 		root := w.ref.Parent.Parent
 		owner, err := w.store.FormalOwner(w.tx, root, w.ref.ID)
 		if err != nil || owner == "" {
@@ -264,18 +245,11 @@ func (w *ownershipWork) Load() (organizationDomainEntity.Organization, []string,
 		members, err := w.store.FormalRoster(w.tx, root, w.ref.ID)
 		return org, members, true, err
 	}
-	return org, doc.Members, doc.LegacyOrganizationEnabled(), nil
+	return org, nil, false, nil
 }
 
 func (w ownershipWork) SaveOwner(previous, successor string) error {
-	if w.formal {
-		return w.tx.Update(ownerState(w.ref.Parent.Parent, w.ref.ID), []firestore.Update{{Path: "ownerUserId", Value: successor}, {Path: "membershipOwnerVersion", Value: firestore.Increment(1)}})
-	}
-	return w.tx.Update(w.ref, []firestore.Update{
-		{Path: "ownerUserId", Value: successor},
-		{Path: "memberUserIds", Value: firestore.ArrayUnion(previous)},
-		{Path: "membershipOwnerVersion", Value: firestore.Increment(1)},
-	})
+	return w.tx.Update(ownerState(w.ref.Parent.Parent, w.ref.ID), []firestore.Update{{Path: "ownerUserId", Value: successor}, {Path: "membershipOwnerVersion", Value: firestore.Increment(1)}})
 }
 
 func ownerState(root *firestore.DocumentRef, id string) *firestore.DocumentRef {

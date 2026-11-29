@@ -29,14 +29,11 @@ func TransferOwnership(ctx context.Context, store OwnershipStore, actor, organiz
 		if org.OwnerUserID != actor || !active {
 			return nil, entity.ErrNotFound
 		}
-		successor := target
-		if !lineid.ValidUser(successor) {
-			successor = ""
-			for _, member := range members {
-				if lineid.ValidUser(member) && membership.MemberRef(organizationID, member) == target {
-					successor = member
-					break
-				}
+		successor := ""
+		for _, member := range members {
+			if lineid.ValidUser(member) && membership.MemberRef(organizationID, member) == target {
+				successor = member
+				break
 			}
 		}
 		result, err := org.TransferOwnership(actor, successor, slices.Contains(members, successor))

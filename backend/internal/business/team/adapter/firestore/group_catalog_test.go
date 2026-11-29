@@ -36,7 +36,7 @@ func TestGroupCatalogUsesFormalTeamQualification(t *testing.T) {
 	if _, err := candidate.Set(ctx, map[string]any{"userId": "actor", "resourceType": "team", "resourceId": id}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := team.Set(ctx, map[string]any{"name": "Team", "status": "ACTIVE", "membershipMode": "membership"}); err != nil {
+	if _, err := team.Set(ctx, map[string]any{"name": "Team", "status": "ACTIVE"}); err != nil {
 		t.Fatal(err)
 	}
 	allowed := true
@@ -130,7 +130,7 @@ func TestCatalogContinuesPastOtherMemberships(t *testing.T) {
 		batch.Set(root.Collection("memberships").Doc(key), map[string]any{"userId": "reader", "resourceType": "organization"})
 	}
 	batch.Set(root.Collection("memberships").Doc("k"), map[string]any{"userId": "reader", "resourceType": "team", "resourceId": id})
-	batch.Set(root.Collection("teams").Doc(id), map[string]any{"name": "Team", "status": "ACTIVE", "membershipMode": "membership"})
+	batch.Set(root.Collection("teams").Doc(id), map[string]any{"name": "Team", "status": "ACTIVE"})
 	if _, err = batch.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}

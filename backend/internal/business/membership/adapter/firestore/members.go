@@ -13,10 +13,11 @@ import (
 
 func (w work) Roster(id string) (application.Roster, error) {
 	record, err := w.readOrganization(id)
-	if err == nil && record.Mode == "membership" {
-		record.Members, err = OrganizationRoster(w.tx, w.root, id)
+	if err != nil {
+		return application.Roster{}, err
 	}
-	return application.Roster{Name: record.Name, OwnerID: record.Owner, UserIDs: record.Members}, err
+	users, err := OrganizationRoster(w.tx, w.root, id)
+	return application.Roster{Name: record.Name, OwnerID: record.Owner, UserIDs: users}, err
 }
 
 func (w work) departureReceipt(org, actor, request string) *firestore.DocumentRef {
@@ -72,7 +73,7 @@ func (w work) SaveDeparture(org, target string, d application.Departure) error {
 }
 
 // OrganizationRoster returns active, canonically keyed Organization relationships.
-// The caller checks the resource lifecycle and membership mode in the same transaction.
+// The caller checks the resource lifecycle in the same transaction.
 func OrganizationRoster(tx *firestore.Transaction, root *firestore.DocumentRef, id string) ([]string, error) {
 	docs, err := tx.Documents(root.Collection("memberships").Where("resourceId", "==", id)).GetAll()
 	if err != nil {
@@ -103,17 +104,6 @@ func OrganizationRoster(tx *firestore.Transaction, root *firestore.DocumentRef, 
 }
 
 func (w work) changeOrganizationMember(id, user string, grant bool) error {
-	org, err := w.readOrganization(id)
-	if err != nil {
-		return err
-	}
-	if org.Mode != "membership" {
-		var value any = firestore.ArrayRemove(user)
-		if grant {
-			value = firestore.ArrayUnion(user)
-		}
-		return w.tx.Update(w.organization(id), []firestore.Update{{Path: "memberUserIds", Value: value}})
-	}
 	r, err := readRelationship(w.tx, w.root, "organization", id, user)
 	if err != nil {
 		return err

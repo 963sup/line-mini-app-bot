@@ -85,7 +85,7 @@ func TestJournalTeamCatalogIntegration(t *testing.T) {
 	defer func() { _ = client.Close() }()
 	root := client.Collection("channels").NewDoc()
 	id := "C" + strings.Repeat("a", 32)
-	if _, err := root.Collection("teams").Doc(id).Set(ctx, map[string]any{"name": "Team", "status": "ACTIVE", "membershipMode": "membership"}); err != nil {
+	if _, err := root.Collection("teams").Doc(id).Set(ctx, map[string]any{"name": "Team", "status": "ACTIVE"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := root.Collection("memberships").NewDoc().Set(ctx, map[string]any{"userId": "reader", "resourceType": "team", "resourceId": id}); err != nil {

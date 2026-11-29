@@ -42,16 +42,12 @@ func TestProvisioningReplayRevalidatesLifecycle(t *testing.T) {
 	})
 	actor := "U" + strings.Repeat("a", 32)
 	for _, tc := range []struct {
-		name, mode                            string
-		disabled, revoked, otherOwner, scalar bool
-		status                                int
+		name                          string
+		disabled, revoked, otherOwner bool
+		status                        int
 	}{
-		{name: "existing default legacy", status: 200},
-		{name: "explicit legacy", mode: "legacy", status: 200},
-		{name: "scalar owner compatibility", scalar: true, status: 200},
+		{name: "existing owner", status: 200},
 		{name: "disabled enterprise", disabled: true, status: 403},
-		{name: "formal membership cannot use stale owners", mode: "membership", status: 403},
-		{name: "unknown membership mode", mode: "future", status: 403},
 		{name: "ownership changed", otherOwner: true, status: 403},
 		{name: "entitlement revoked", revoked: true, status: 403},
 	} {
@@ -62,18 +58,18 @@ func TestProvisioningReplayRevalidatesLifecycle(t *testing.T) {
 			if tc.otherOwner {
 				owner = "U" + strings.Repeat("b", 32)
 			}
-			data := map[string]any{"name": "Existing enterprise", "disabled": tc.disabled, "membershipMode": tc.mode}
-			if tc.scalar {
-				data["ownerUserId"] = owner
-			} else {
-				data["ownerUserIds"] = []string{owner}
-			}
+			data := map[string]any{"name": "Existing enterprise", "disabled": tc.disabled}
 			enterprise := root.Collection("enterprises").Doc(id)
 			grant := root.Collection("enterpriseEntitlements").Doc(firestorekey.Digest([]byte(actor)))
 			if _, err := enterprise.Set(ctx, data); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := grant.Set(ctx, map[string]any{"enabled": !tc.revoked, "enterpriseId": id}); err != nil {
+				t.Fatal(err)
+			}
+			if err := db.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+				return membershipdb.OpenEnterprise(tx, root, id, owner)
+			}); err != nil {
 				t.Fatal(err)
 			}
 			before, err := enterprise.Get(ctx)
@@ -84,7 +80,7 @@ func TestProvisioningReplayRevalidatesLifecycle(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			handler := enterprisehttp.Handler{Store: enterprisedb.Store{DB: db, Channel: root.ID}, Auth: provisioningAuth{actor}}
+			handler := enterprisehttp.Handler{Store: enterprisedb.Store{DB: db, Channel: root.ID, Role: membershipdb.EnterpriseRole}, Auth: provisioningAuth{actor}}
 			request := httptest.NewRequest(http.MethodPost, "/api/v1/enterprises", strings.NewReader(`{"name":"Retry name"}`))
 			request.Header.Set("Content-Type", "application/json")
 			response := httptest.NewRecorder()
@@ -136,7 +132,7 @@ func TestConcurrentOwnerDeparturesPreserveOneOwner(t *testing.T) {
 	id := uuid.NewString()
 	a, b := "U"+strings.Repeat("a", 32), "U"+strings.Repeat("b", 32)
 	err = client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		if err := tx.Create(root.Collection("enterprises").Doc(id), map[string]any{"membershipMode": "membership"}); err != nil {
+		if err := tx.Create(root.Collection("enterprises").Doc(id), map[string]any{"name": "HQ"}); err != nil {
 			return err
 		}
 		if err := membershipdb.OpenEnterprise(tx, root, id, a); err != nil {

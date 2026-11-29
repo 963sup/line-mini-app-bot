@@ -141,7 +141,7 @@ Repository 提供資源範圍，Issue 維護自己的開啟與關閉狀態。問
 
 組織頁預設開啟成員分頁，另有團隊與管理分頁。首版成員名單只對當前成員開放，使用組織範圍內的成員代碼供辨識。使用者可分享自己的代碼供 Owner 核對；原始 LINE 使用者 ID 不回傳。一般成員可退出，Owner 可移除他人，現任 Owner 必須先移轉才能退出。
 
-現行 HTTP 契約為 `GET /api/v1/organizations/{organizationId}/members`、`DELETE /api/v1/organizations/{organizationId}/membership`（本人退出）及 `DELETE /api/v1/organizations/{organizationId}/members/{memberId}`（Owner 移除）。兩個異動都要求 `Idempotency-Key`。交易中以同一組織文件重新判斷權限，原子更新 `memberUserIds`、記錄最近退出時間並保存稽核與重送收據。最近退出時間阻擋之前簽發、尚未兌換的邀請重新開權。退出後重載組織選單，移除後重載名單。
+現行 HTTP 契約為 `GET /api/v1/organizations/{organizationId}/members`、`DELETE /api/v1/organizations/{organizationId}/membership`（本人退出）及 `DELETE /api/v1/organizations/{organizationId}/members/{memberId}`（Owner 移除）。兩個異動都要求 `Idempotency-Key`。交易中重新讀取組織、Owner 狀態與成員資格，原子更新 `memberships` 中的關係、記錄最近退出時間並保存稽核與重送收據。最近退出時間阻擋之前簽發、尚未兌換的邀請重新開權。退出後重載組織選單，移除後重載名單。
 
 [Membership 實作](../../backend/internal/business/membership/)
 
@@ -236,7 +236,7 @@ Repository Owner 只能是 User 或 Organization。LINE Group 是可選的互動
 
 Enterprise Team 指派只是組織的候選來源；在組織列表中仍須先具備該組織可見資格。LINE 群組資料與原有群組操作繼續適用自身的資格規則。
 
-Team 管理歸屬操作拒絕沿用獨立模式團隊的舊管理者欄位。維護成員資格與變更團隊管理歸屬是兩項不同能力。
+Team 啟用須具備上層資源的管理權，初始 Maintainer 須具備有效上層資格。維護成員資格與變更團隊管理歸屬是兩項不同能力。
 
 [Team 實作](../../backend/internal/business/team/)
 
