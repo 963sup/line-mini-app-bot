@@ -144,19 +144,23 @@ steps:
         test "$$actual" = "$$(cat /workspace/release-image)"
         "$$(gcloud info --format='value(basic.python_location)')" scripts/release/check_release.py "$COMMIT_SHA" /workspace/release-build.json
 
-  # A separate job publishes once per build, before exposing the new service.
-  # Each build has its own immutable job template; the release lock serializes publication.
   - id: sync-line-navigation
     name: gcr.io/google.com/cloudsdktool/google-cloud-cli:592.0.0-slim
     entrypoint: bash
     args:
       - -ceu
-      - '[[ "${_PROMOTE}" == true ]] || exit 0; exec gcloud "$$@" "--image=$$(cat /workspace/release-image)"'
+      - |
+        [[ "${_PROMOTE}" == true ]] || exit 0
+        image=$$(cat /workspace/release-image)
+        gcloud "$$@" "--image=$$image"
+        actual=$$(gcloud run jobs describe line-navigation-publisher --project="$PROJECT_ID" --region="${_REGION}" --format='value(spec.template.spec.template.spec.containers[0].image)')
+        [[ "$$actual" == "$$image" ]]
+        gcloud run jobs execute line-navigation-publisher --project="$PROJECT_ID" --region="${_REGION}" --update-env-vars="LINE_RICH_MENU_RESET_ALLOWED=${_ALLOW_RICH_MENU_RESET}" --wait --quiet
       - sync-navigation
       - run
       - jobs
-      - deploy
-      - 'nav-$BUILD_ID'
+      - update
+      - line-navigation-publisher
       - '--project=$PROJECT_ID'
       - '--region=${_REGION}'
       - '--service-account=${_RUNTIME_SERVICE_ACCOUNT}@$PROJECT_ID.iam.gserviceaccount.com'
@@ -168,10 +172,8 @@ steps:
       - --task-timeout=600s
       - --cpu=1
       - --memory=512Mi
-      - '--set-env-vars=^|^GOOGLE_CLOUD_PROJECT=$PROJECT_ID|LINE_MESSAGING_API_CHANNEL_ID=${_MESSAGING_API_CHANNEL_ID}|LINE_MINI_APP_ENV=${_MINI_APP_ENV}|LINE_RICH_MENU_RESET_ALLOWED=${_ALLOW_RICH_MENU_RESET}|LINE_MINI_APP_DEVELOPING_CHANNEL_ID=${_MINI_APP_DEVELOPING_CHANNEL_ID}|LINE_MINI_APP_DEVELOPING_LIFF_ID=${_MINI_APP_DEVELOPING_LIFF_ID}|LINE_MINI_APP_DEVELOPING_ENDPOINT_URL=${_MINI_APP_DEVELOPING_ENDPOINT_URL}|LINE_MINI_APP_REVIEW_CHANNEL_ID=${_MINI_APP_REVIEW_CHANNEL_ID}|LINE_MINI_APP_REVIEW_LIFF_ID=${_MINI_APP_REVIEW_LIFF_ID}|LINE_MINI_APP_REVIEW_ENDPOINT_URL=${_MINI_APP_REVIEW_ENDPOINT_URL}|LINE_MINI_APP_PUBLISHED_CHANNEL_ID=${_MINI_APP_PUBLISHED_CHANNEL_ID}|LINE_MINI_APP_PUBLISHED_LIFF_ID=${_MINI_APP_PUBLISHED_LIFF_ID}|LINE_MINI_APP_PUBLISHED_ENDPOINT_URL=${_MINI_APP_PUBLISHED_ENDPOINT_URL}'
+      - '--set-env-vars=^|^GOOGLE_CLOUD_PROJECT=$PROJECT_ID|LINE_MESSAGING_API_CHANNEL_ID=${_MESSAGING_API_CHANNEL_ID}|LINE_MINI_APP_ENV=${_MINI_APP_ENV}|LINE_RICH_MENU_RESET_ALLOWED=false|LINE_MINI_APP_DEVELOPING_CHANNEL_ID=${_MINI_APP_DEVELOPING_CHANNEL_ID}|LINE_MINI_APP_DEVELOPING_LIFF_ID=${_MINI_APP_DEVELOPING_LIFF_ID}|LINE_MINI_APP_DEVELOPING_ENDPOINT_URL=${_MINI_APP_DEVELOPING_ENDPOINT_URL}|LINE_MINI_APP_REVIEW_CHANNEL_ID=${_MINI_APP_REVIEW_CHANNEL_ID}|LINE_MINI_APP_REVIEW_LIFF_ID=${_MINI_APP_REVIEW_LIFF_ID}|LINE_MINI_APP_REVIEW_ENDPOINT_URL=${_MINI_APP_REVIEW_ENDPOINT_URL}|LINE_MINI_APP_PUBLISHED_CHANNEL_ID=${_MINI_APP_PUBLISHED_CHANNEL_ID}|LINE_MINI_APP_PUBLISHED_LIFF_ID=${_MINI_APP_PUBLISHED_LIFF_ID}|LINE_MINI_APP_PUBLISHED_ENDPOINT_URL=${_MINI_APP_PUBLISHED_ENDPOINT_URL}'
       - '--set-secrets=LINE_MESSAGING_API_CHANNEL_ACCESS_TOKEN=${_CHANNEL_ACCESS_TOKEN_NAME}:${_CHANNEL_ACCESS_TOKEN_VERSION}'
-      - --execute-now
-      - --wait
       - --quiet
 
   - id: promote-verified-revision
@@ -184,21 +186,6 @@ steps:
         revision=$$(cat /workspace/candidate-revision)
         gcloud run services update-traffic "${_SERVICE}" --region="${_REGION}" --project="$PROJECT_ID" --to-revisions="$$revision=100" --quiet
         gcloud run services update-traffic "${_SERVICE}" --region="${_REGION}" --project="$PROJECT_ID" --remove-tags="$$(cat /workspace/candidate-tag)" --quiet
-
-  - id: remove-completed-navigation-job
-    name: gcr.io/google.com/cloudsdktool/google-cloud-cli:592.0.0-slim
-    entrypoint: bash
-    args:
-      - -ceu
-      - '[[ "${_PROMOTE}" == true ]] || exit 0; exec gcloud "$$@"'
-      - cleanup
-      - run
-      - jobs
-      - delete
-      - 'nav-$BUILD_ID'
-      - '--project=$PROJECT_ID'
-      - '--region=${_REGION}'
-      - --quiet
 
   - id: confirm-and-unlock
     name: gcr.io/google.com/cloudsdktool/google-cloud-cli:592.0.0-slim

@@ -19,6 +19,8 @@
 
 單次發布決策需指定完整 SHA、同一 SHA 的 CI、影響範圍、候選及正式環境、外部副作用、回退目標、停止條件與允許的補償操作。手動 trigger 的 Build 核准是該決策的執行點。維持 `gitFileSource.path=cloudbuild.yaml` 並省略 `gitFileSource.revision`，讓發布設定與指定來源解析到相同 revision。若另一筆推送取消 CI，等同分支建置結束後重跑原 run，讀回 head SHA、attempt 與結論。若 main 已前進，仍可驗收原提交；正式發布依來源檢查停止，改採其他 SHA 需重新確認範圍。
 
+首次發布前先建立固定的 `line-navigation-publisher` Cloud Run Job，並將部署帳戶的 Job 權限限於此 Job。正式發布持鎖更新 Job、核對映像 digest，再執行一次；重置旗標只對該次執行生效。
+
 切流量前記錄既有 LINE alias、預設選單及舊用戶綁定的可恢復狀態。新舊服務須能處理同步期間的選單動作。零流量候選仍可能啟動背景工作：確認 Pub/Sub topic、Cloud Tasks 目標、重送鍵、租約及舊版重試相容性。停用的 worker 保持停用。有發送成功但確認遺失、版本不能共存或不可逆清理時，停止後續步驟，依同一發布決策核對外部結果並補償。
 
 ## 候選部署
