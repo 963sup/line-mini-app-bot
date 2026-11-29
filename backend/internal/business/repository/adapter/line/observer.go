@@ -37,9 +37,11 @@ func (o *Observer) Observe(ctx context.Context, event webhook.EventInterface, gr
 	}
 	// Preserve the existing lifecycle: supported group activity records an
 	// active observation, while the bot leaving records an inactive one.
+	actor := group.ActorID
 	var status string
 	switch group.Kind {
 	case transport.GroupBotLeft:
+		actor = ""
 		status = "INACTIVE"
 	case transport.GroupBotJoined, transport.GroupMessage, transport.GroupPostback, transport.GroupMemberJoined:
 		status = "ACTIVE"
@@ -60,5 +62,5 @@ func (o *Observer) Observe(ctx context.Context, event webhook.EventInterface, gr
 			name = o.GroupName(ctx, group.GroupID)
 		}
 	}
-	return o.Bindings.ObserveGroup(ctx, group.ActorID, group.GroupID, name, status, group.EventID, group.At, group.Users)
+	return o.Bindings.ObserveGroup(ctx, actor, group.GroupID, name, status, group.EventID, group.At, group.Users)
 }
