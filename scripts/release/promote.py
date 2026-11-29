@@ -28,9 +28,15 @@ def publish(update_menu, sync, switch, check, restore_menu, cleanup):
                 sync()
         except Exception as recovery_error:
             raise RollbackFailed("Rollback incomplete") from recovery_error
+        print("Rollback verified: previous traffic and navigation restored.", flush=True)
         raise
     # The new service is healthy. A cleanup failure must leave its entries live.
-    cleanup()
+    try:
+        cleanup()
+    except Exception:
+        print("Candidate live and verified; obsolete menu cleanup pending.", flush=True)
+        raise
+    print("Candidate live; navigation verified.", flush=True)
 
 
 def main(project, region, service, allow_cleanup, expected_liff, *update_args):
