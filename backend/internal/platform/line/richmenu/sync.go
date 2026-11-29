@@ -53,8 +53,8 @@ func Sync(ctx context.Context, api *messaging_api.MessagingApiAPI, blob *messagi
 			return errors.New("rich menu image must be at most 1 MiB")
 		}
 		config, format, err := image.DecodeConfig(bytes.NewReader(menu.Image))
-		if err != nil || (format != "jpeg" && format != "png") || config.Width != 2500 || config.Height != 1686 {
-			return errors.New("rich menu image must be a 2500 x 1686 PNG or JPEG")
+		if err != nil || (format != "jpeg" && format != "png") || config.Width < 800 || config.Width > 2500 || config.Height < 250 || config.Width*100 < config.Height*145 {
+			return errors.New("rich menu image must be a PNG or JPEG within LINE dimension limits")
 		}
 		if size := menu.Request.Size; size == nil || int(size.Width) != config.Width || int(size.Height) != config.Height {
 			return fmt.Errorf("rich menu %s request size does not match image", menu.Alias)

@@ -1,6 +1,7 @@
 {
   "width": 2500,
   "height": 1686,
+  "compact": {"alias": "rich-menu-compact", "height": 250, "expand": "展開功能選單", "collapse": "收合選單"},
   "tabHeight": 360,
   "footerHeight": 360,
   "tabWidths": [833, 834, 833],

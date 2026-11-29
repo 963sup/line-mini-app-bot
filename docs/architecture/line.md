@@ -15,6 +15,10 @@
 | 環境設定、HTTP client、依賴注入      | [bootstrap](../../backend/internal/bootstrap/)                         | LINE 登入、Messaging API、Rich Menu 發布使用各自的憑證與啟用條件。查核不得把部分設定當成完整啟用。                                                                                                           |
 | 領域指令與用例轉換                   | [business](../../backend/internal/business/) 下各領域的 `adapter/line` | Attendance 處理打卡、看板與紀錄；Membership 處理邀請；Organization 處理建立對話；Object 處理物件入口；Repository 處理工程入口與觀測；Team 處理團隊觀測；Summary 處理收集、指令與交付；Weather 處理地點預報。 |
 
+## 聊天室底部選單
+
+Compact 與展開頁使用 Rich Menu Alias 切換，切換事件只帶 `tab`。個別綁定優先於預設選單。`selected=true` 只指定初始展開；使用者仍可透過 LINE 原生聊天列隱藏整張圖，此時兩個圖片入口都不可見。 [官方不同高度切換範例](https://developers.line.biz/en/docs/messaging-api/try-rich-menu/)
+
 ## 指令註冊與重送
 
 有固定指令或 Postback 的業務 Adapter 在 `transport.Handler` 填入 `Owner`、`Commands` 與 `Postbacks`。別名也列入 `Commands`。建立 Webhook 時會跨優先與一般指令檢查宣告，指令以去除首尾空白並轉成小寫的鍵比對，Postback 的 action 採精確比對。帶參數指令與多步驟對話仍由領域 Adapter 判斷參數、來源及狀態。

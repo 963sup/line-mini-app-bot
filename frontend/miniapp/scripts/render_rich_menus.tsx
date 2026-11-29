@@ -38,7 +38,7 @@ async function main() {
     secondary: token("secondary"),
     border: token("border"),
   };
-  assert.equal(layout.pages.length, 3);
+
   assert.equal(layout.tabWidths.length, layout.pages.length);
   assert.equal(
     layout.tabWidths.reduce((sum, width) => sum + width, 0),
@@ -46,10 +46,13 @@ async function main() {
   );
   await mkdir(output, { recursive: true });
 
-  for (const current of layout.pages) {
+  for (const current of [layout.compact, ...layout.pages]) {
     const Icon = Object.entries(icons).find(([alias]) => alias === current.alias)?.[1];
-    assert(Icon, `Missing Lucide icon for ${current.alias}`);
-    const footerY = layout.height - layout.footerHeight;
+    const compact = !("postback" in current);
+    assert(compact || Icon, `Missing Lucide icon for ${current.alias}`);
+    const height = compact ? layout.compact.height : layout.height;
+    const footerHeight = compact ? height : layout.footerHeight;
+    const footerY = height - footerHeight;
     const image = new ImageResponse(
       <div
         style={{
@@ -60,59 +63,63 @@ async function main() {
           background: palette.background,
         }}
       >
-        {layout.pages.map((page, index) => (
+        {!compact &&
+          layout.pages.map((page, index) => (
+            <div
+              key={page.alias}
+              style={{
+                display: "flex",
+                position: "absolute",
+                left: layout.tabWidths.slice(0, index).reduce((sum, width) => sum + width, 0),
+                top: 0,
+                width: layout.tabWidths[index],
+                height: layout.tabHeight,
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                border: `3px solid ${palette.border}`,
+                background: current.alias === page.alias ? palette.secondary : palette.background,
+                color: palette.foreground,
+              }}
+            >
+              <span style={{ fontSize: 72, fontWeight: current.alias === page.alias ? 700 : 500 }}>
+                {page.label}
+                {page.alias === current.alias ? " · " + layout.privateLabel : ""}
+              </span>
+            </div>
+          ))}
+        {!compact && Icon && (
           <div
-            key={page.alias}
             style={{
               display: "flex",
               position: "absolute",
-              left: layout.tabWidths.slice(0, index).reduce((sum, width) => sum + width, 0),
-              top: 0,
-              width: layout.tabWidths[index],
-              height: layout.tabHeight,
+              left: 0,
+              top: layout.tabHeight,
+              width: layout.width,
+              height: footerY - layout.tabHeight,
               flexDirection: "column",
               alignItems: "center",
               justifyContent: "center",
+              gap: 36,
               border: `3px solid ${palette.border}`,
-              background: current.alias === page.alias ? palette.secondary : palette.background,
+              background: palette.background,
               color: palette.foreground,
             }}
           >
-            <span style={{ fontSize: 72, fontWeight: current.alias === page.alias ? 700 : 500 }}>
-              {page.label}
-            </span>
+            <img
+              alt=""
+              width={180}
+              height={180}
+              src={`data:image/svg+xml;base64,${Buffer.from(
+                renderToStaticMarkup(<Icon size={180} color={palette.primary} />),
+              ).toString("base64")}`}
+            />
+            <span style={{ fontSize: 104, fontWeight: 700 }}>{current.label}</span>
+            <span style={{ fontSize: 44 }}>{current.hint}</span>
           </div>
-        ))}
-        <div
-          style={{
-            display: "flex",
-            position: "absolute",
-            left: 0,
-            top: layout.tabHeight,
-            width: layout.width,
-            height: footerY - layout.tabHeight,
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 36,
-            border: `3px solid ${palette.border}`,
-            background: palette.background,
-            color: palette.foreground,
-          }}
-        >
-          <img
-            alt=""
-            width={180}
-            height={180}
-            src={`data:image/svg+xml;base64,${Buffer.from(
-              renderToStaticMarkup(<Icon size={180} color={palette.primary} />),
-            ).toString("base64")}`}
-          />
-          <span style={{ fontSize: 104, fontWeight: 700 }}>{current.label}</span>
-          <span style={{ fontSize: 44 }}>{current.hint}</span>
-        </div>
+        )}
         {[
-          { label: layout.privateLabel, Icon: Grid3X3 },
+          { label: compact ? layout.compact.expand : layout.compact.collapse, Icon: Grid3X3 },
           { label: layout.miniAppLabel, Icon: Smartphone },
         ].map((item, index) => (
           <div
@@ -123,7 +130,7 @@ async function main() {
               left: index * (layout.width / 2),
               top: footerY,
               width: layout.width / 2,
-              height: layout.footerHeight,
+              height: footerHeight,
               alignItems: "center",
               justifyContent: "center",
               gap: 36,
@@ -144,12 +151,12 @@ async function main() {
           </div>
         ))}
       </div>,
-      { width: layout.width, height: layout.height, fonts: [{ name: "Menu", data: font }] },
+      { width: layout.width, height, fonts: [{ name: "Menu", data: font }] },
     );
     const png = Buffer.from(await image.arrayBuffer());
     assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
     assert.equal(png.readUInt32BE(16), 2500);
-    assert.equal(png.readUInt32BE(20), 1686);
+    assert.equal(png.readUInt32BE(20), height);
     assert(png.length <= 1 << 20, `Image exceeds LINE's 1 MiB limit: ${current.alias}`);
     const filename = current.alias.replaceAll("-", "_") + ".png";
     await writeFile(join(output.pathname, filename), png);

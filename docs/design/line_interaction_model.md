@@ -31,7 +31,7 @@ owner: LINE integration
 | Group       | 符合設定的貼圖                                           | 群組    | Navigation                                                           | 顯示目前可用功能                                    | Quick Reply                       |
 | Group       | Postback                                                 | 群組    | Team、Repository、Navigation                                         | 更新觀測；已登錄 action 另執行對應互動              | 無或對應 Message                  |
 | Delivery    | 摘要背景工作完成                                         | 群組    | Summary、`platform/line.Messaging`                                   | 使用原 operation retry key 推送摘要                 | Push Text                         |
-| Publication | Rich Menu 部署工作                                       | 私聊    | Navigation、`platform/line/richmenu`                                 | 組合定義、圖片、alias，取得租約後同步並設定預設選單 | 上班／支援／下班 Rich Menu        |
+| Publication | Rich Menu 部署工作                                       | 私聊    | Navigation、`platform/line/richmenu`                                 | 組合定義、圖片、alias，取得租約後同步並設定預設選單 | Compact 與三個出勤頁              |
 
 文字指令的完整字面值與用途見 [LINE Bot 聊天指令](../references/line_commands.md)。Observer 只記錄已驗簽的平台事實，不宣稱 LINE 群組、成員資格或外部 ID 是業務授權。
 
@@ -46,7 +46,7 @@ owner: LINE integration
 | Carousel Template       | 多筆同類資源                   | 本人出勤群組、月份、我的工程                             |
 | Image Carousel Template | 圖片是辨識主體的多筆資源       | 尚無核准案例                                             |
 | Flex                    | 結構化資訊或統計               | 個人月度出勤、群組出勤統計                               |
-| Rich Menu               | 固定入口                       | 上班、支援、下班情境及底部功能選單／MINI App 入口        |
+| Rich Menu               | 固定入口                       | Compact 展開、三頁情境切換、收合及 MINI App 入口         |
 | LINE MINI App           | 複雜表單、查詢、編輯           | 現有 `frontend/miniapp` 路由與表單                       |
 | Imagemap                | 圖片區域操作                   | 尚無核准案例                                             |
 
