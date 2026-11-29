@@ -36,6 +36,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: pnpm api:compat --base "$BASE_SHA"
       - run: python3 scripts/check/check_config.py --only build
+      - run: python3 scripts/test/test_release_gate.py
       - run: pnpm --filter @repo/miniapp check
       - run: pnpm --filter @repo/miniapp test
       - run: pnpm --filter @repo/miniapp build

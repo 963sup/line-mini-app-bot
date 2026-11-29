@@ -1,11 +1,10 @@
-# Manual/custom-trigger deployment configuration. The current GitHub managed
-# trigger uses an inline build with Dockerfile and does not execute this file.
 # Runtime credentials are Secret Manager references, never build substitutions.
 steps:
   - id: validate-settings
     name: gcr.io/google.com/cloudsdktool/google-cloud-cli:592.0.0-slim
     entrypoint: bash
     env:
+      - 'RELEASE_BUCKET=${_RELEASE_LOCK_BUCKET}'
       - 'LINE_MESSAGING_API_CHANNEL_ID=${_MESSAGING_API_CHANNEL_ID}'
       - 'LINE_MINI_APP_ENV=${_MINI_APP_ENV}'
       - 'LINE_MINI_APP_DEVELOPING_CHANNEL_ID=${_MINI_APP_DEVELOPING_CHANNEL_ID}'
@@ -27,6 +26,7 @@ steps:
     args:
       - -ceu
       - |
+        [[ "$$RELEASE_BUCKET" =~ ^[a-z0-9][a-z0-9.-]+[a-z0-9]$ ]] || { echo "Configure release lock bucket"; exit 2; }
         [[ "$${LINE_MESSAGING_API_CHANNEL_ID}" =~ ^[0-9]+$ ]] || {
           echo 'Set _MESSAGING_API_CHANNEL_ID to the Messaging API Channel ID.' >&2; exit 2;
         }
@@ -52,6 +52,15 @@ steps:
           }
         done
 
+  - id: verify-release-source
+    name: gcr.io/google.com/cloudsdktool/google-cloud-cli:592.0.0-slim
+    entrypoint: bash
+    args:
+      - -ceu
+      - |
+        gcloud builds describe "$BUILD_ID" --project="$PROJECT_ID" --region="$LOCATION" --format=json > /workspace/release-build.json
+        python3 scripts/release/check_release.py "$COMMIT_SHA" /workspace/release-build.json
+
   - id: build
     name: gcr.io/cloud-builders/docker
     env:
@@ -70,10 +79,22 @@ steps:
       - push
       - '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPOSITORY}/${_SERVICE}:$BUILD_ID'
 
-  - id: firestore
-    name: python:3.12-slim
-    entrypoint: python3
-    args: ["scripts/db/ensure_firestore.py", "$PROJECT_ID"]
+  - id: lock-release
+    name: gcr.io/google.com/cloudsdktool/google-cloud-cli:592.0.0-slim
+    entrypoint: bash
+    args:
+      - -ceu
+      - |
+        image='${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPOSITORY}/${_SERVICE}'
+        digest=$$(gcloud artifacts docker images describe "$$image:$BUILD_ID" --format='value(image_summary.digest)')
+        [[ "$$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+        printf '%s@%s' "$$image" "$$digest" > /workspace/release-image
+        printf '%s %s' "$BUILD_ID" "$COMMIT_SHA" > /workspace/release-owner
+        gcloud storage cp --if-generation-match=0 /workspace/release-owner 'gs://${_RELEASE_LOCK_BUCKET}/releases/$PROJECT_ID/${_REGION}/${_SERVICE}.lock'
+        gcloud storage objects describe 'gs://${_RELEASE_LOCK_BUCKET}/releases/$PROJECT_ID/${_REGION}/${_SERVICE}.lock' --format='value(generation)' > /workspace/lock-generation
+        gcloud run services describe "${_SERVICE}" --project="$PROJECT_ID" --region="${_REGION}" --format=json > /workspace/prior-service.json
+        python3 -c 'import json; traffic=json.load(open("/workspace/prior-service.json"))["status"]["traffic"]; revisions=[t["revisionName"] for t in traffic if t.get("percent")==100]; assert len(revisions)==1, "Expected one rollback revision"; print("Rollback revision:",revisions[0])'
+        python3 scripts/release/check_release.py "$COMMIT_SHA" /workspace/release-build.json
 
   - id: deploy
     name: gcr.io/google.com/cloudsdktool/google-cloud-cli:592.0.0-slim
@@ -83,30 +104,26 @@ steps:
       - |
         secrets='LINE_MINI_APP_CHANNEL_SECRET=line_mini_app_channel_secret:${_MINI_APP_CHANNEL_SECRET_VERSION},LINE_MESSAGING_API_CHANNEL_SECRET=${_CHANNEL_SECRET_NAME}:${_CHANNEL_SECRET_VERSION},LINE_MESSAGING_API_CHANNEL_ACCESS_TOKEN=${_CHANNEL_ACCESS_TOKEN_NAME}:${_CHANNEL_ACCESS_TOKEN_VERSION},OPENAI_API_KEY=openai-api-key:${_OPENAI_API_KEY_VERSION},CWA_API_KEY=cwa-api-key:${_CWA_API_KEY_VERSION}'
         if [[ -n '${_GEMINI_API_KEY_VERSION}' ]]; then secrets="$$secrets,GEMINI_API_KEY=gemini-api-key:${_GEMINI_API_KEY_VERSION}"; fi
-        exec gcloud "$$@" "--set-secrets=$$secrets"
+        exec gcloud "$$@" "--image=$$(cat /workspace/release-image)" "--update-secrets=$$secrets"
       - deploy-candidate
       - run
       - deploy
       - '${_SERVICE}'
       - '--project=$PROJECT_ID'
       - '--region=${_REGION}'
-      - '--image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPOSITORY}/${_SERVICE}:$BUILD_ID'
       - '--service-account=${_RUNTIME_SERVICE_ACCOUNT}@$PROJECT_ID.iam.gserviceaccount.com'
-      - --allow-unauthenticated
-      - --ingress=all
       - --port=8080
       - --startup-probe=tcpSocket.port=8080
       - --cpu=1
       - --memory=512Mi
-      - --min=1
-      - --no-cpu-throttling
+      - --update-labels=commit-sha=$COMMIT_SHA
       - --no-traffic
       - --tag=candidate-$BUILD_ID
       - --max=3
       - --concurrency=20
       - --timeout=100s
       - --deploy-health-check
-      - '--set-env-vars=^|^GOOGLE_CLOUD_PROJECT=$PROJECT_ID|LINE_MESSAGING_API_CHANNEL_ID=${_MESSAGING_API_CHANNEL_ID}|LINE_MINI_APP_ENV=${_MINI_APP_ENV}|LINE_MINI_APP_DEVELOPING_CHANNEL_ID=${_MINI_APP_DEVELOPING_CHANNEL_ID}|LINE_MINI_APP_DEVELOPING_LIFF_ID=${_MINI_APP_DEVELOPING_LIFF_ID}|LINE_MINI_APP_DEVELOPING_ENDPOINT_URL=${_MINI_APP_DEVELOPING_ENDPOINT_URL}|LINE_MINI_APP_REVIEW_CHANNEL_ID=${_MINI_APP_REVIEW_CHANNEL_ID}|LINE_MINI_APP_REVIEW_LIFF_ID=${_MINI_APP_REVIEW_LIFF_ID}|LINE_MINI_APP_REVIEW_ENDPOINT_URL=${_MINI_APP_REVIEW_ENDPOINT_URL}|LINE_MINI_APP_PUBLISHED_CHANNEL_ID=${_MINI_APP_PUBLISHED_CHANNEL_ID}|LINE_MINI_APP_PUBLISHED_LIFF_ID=${_MINI_APP_PUBLISHED_LIFF_ID}|LINE_MINI_APP_PUBLISHED_ENDPOINT_URL=${_MINI_APP_PUBLISHED_ENDPOINT_URL}|OBJECT_QUANTITY_PUBSUB_TOPIC=${_OBJECT_QUANTITY_PUBSUB_TOPIC}|AI_DOCUMENT_MODEL=gpt-4.1-mini|SUMMARY_PROVIDER=${_SUMMARY_PROVIDER}|SUMMARY_MODEL=${_SUMMARY_MODEL}|SUMMARY_TASK_QUEUE=${_SUMMARY_TASK_QUEUE}|SUMMARY_TASK_URL=${_SUMMARY_TASK_URL}|SUMMARY_TASK_SERVICE_ACCOUNT=${_SUMMARY_TASK_SERVICE_ACCOUNT}|LINE_MENU_STICKER_PACKAGE_ID=${_MENU_STICKER_PACKAGE_ID}|LINE_MENU_STICKER_ID=${_MENU_STICKER_ID}'
+      - '--update-env-vars=^|^GOOGLE_CLOUD_PROJECT=$PROJECT_ID|LINE_MESSAGING_API_CHANNEL_ID=${_MESSAGING_API_CHANNEL_ID}|LINE_MINI_APP_ENV=${_MINI_APP_ENV}|LINE_MINI_APP_DEVELOPING_CHANNEL_ID=${_MINI_APP_DEVELOPING_CHANNEL_ID}|LINE_MINI_APP_DEVELOPING_LIFF_ID=${_MINI_APP_DEVELOPING_LIFF_ID}|LINE_MINI_APP_DEVELOPING_ENDPOINT_URL=${_MINI_APP_DEVELOPING_ENDPOINT_URL}|LINE_MINI_APP_REVIEW_CHANNEL_ID=${_MINI_APP_REVIEW_CHANNEL_ID}|LINE_MINI_APP_REVIEW_LIFF_ID=${_MINI_APP_REVIEW_LIFF_ID}|LINE_MINI_APP_REVIEW_ENDPOINT_URL=${_MINI_APP_REVIEW_ENDPOINT_URL}|LINE_MINI_APP_PUBLISHED_CHANNEL_ID=${_MINI_APP_PUBLISHED_CHANNEL_ID}|LINE_MINI_APP_PUBLISHED_LIFF_ID=${_MINI_APP_PUBLISHED_LIFF_ID}|LINE_MINI_APP_PUBLISHED_ENDPOINT_URL=${_MINI_APP_PUBLISHED_ENDPOINT_URL}|OBJECT_QUANTITY_PUBSUB_TOPIC=${_OBJECT_QUANTITY_PUBSUB_TOPIC}|AI_DOCUMENT_MODEL=gpt-4.1-mini|SUMMARY_PROVIDER=${_SUMMARY_PROVIDER}|SUMMARY_MODEL=${_SUMMARY_MODEL}|SUMMARY_TASK_QUEUE=${_SUMMARY_TASK_QUEUE}|SUMMARY_TASK_URL=${_SUMMARY_TASK_URL}|SUMMARY_TASK_SERVICE_ACCOUNT=${_SUMMARY_TASK_SERVICE_ACCOUNT}|LINE_MENU_STICKER_PACKAGE_ID=${_MENU_STICKER_PACKAGE_ID}|LINE_MENU_STICKER_ID=${_MENU_STICKER_ID}'
       - --quiet
 
   - id: verify-candidate
@@ -117,20 +134,26 @@ steps:
       - |
         gcloud run services describe "${_SERVICE}" --region="${_REGION}" --project="$PROJECT_ID" --format=json > /workspace/service.json
         python3 scripts/release/verify_candidate.py /workspace/service.json "candidate-$BUILD_ID" /workspace/candidate-revision
+        revision=$$(cat /workspace/candidate-revision)
+        actual=$$(gcloud run revisions describe "$$revision" --region="${_REGION}" --project="$PROJECT_ID" --format='value(status.imageDigest)')
+        test "$$actual" = "$$(cat /workspace/release-image)"
+        python3 scripts/release/check_release.py "$COMMIT_SHA" /workspace/release-build.json
 
   # A separate job publishes once per build, before exposing the new service.
   # Each build has its own immutable job template; channel publications share a lease.
   - id: sync-line-navigation
     name: gcr.io/google.com/cloudsdktool/google-cloud-cli:592.0.0-slim
-    entrypoint: gcloud
+    entrypoint: bash
     args:
+      - -ceu
+      - 'exec gcloud "$$@" "--image=$$(cat /workspace/release-image)"'
+      - sync-navigation
       - run
       - jobs
       - deploy
-      - '${_SERVICE}-nav-$BUILD_ID'
+      - 'nav-$BUILD_ID'
       - '--project=$PROJECT_ID'
       - '--region=${_REGION}'
-      - '--image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPOSITORY}/${_SERVICE}:$BUILD_ID'
       - '--service-account=${_RUNTIME_SERVICE_ACCOUNT}@$PROJECT_ID.iam.gserviceaccount.com'
       - --command=/server
       - --args=sync-line-navigation
@@ -163,10 +186,23 @@ steps:
       - run
       - jobs
       - delete
-      - '${_SERVICE}-nav-$BUILD_ID'
+      - 'nav-$BUILD_ID'
       - '--project=$PROJECT_ID'
       - '--region=${_REGION}'
       - --quiet
+
+  - id: confirm-and-unlock
+    name: gcr.io/google.com/cloudsdktool/google-cloud-cli:592.0.0-slim
+    entrypoint: bash
+    args:
+      - -ceu
+      - |
+        gcloud run services describe "${_SERVICE}" --region="${_REGION}" --project="$PROJECT_ID" --format=json > /workspace/service.json
+        python3 -c 'import json,pathlib; revision=pathlib.Path("/workspace/candidate-revision").read_text(); traffic=json.load(open("/workspace/service.json"))["status"]["traffic"]; assert sum(t.get("percent",0) for t in traffic if t.get("revisionName")==revision)==100'
+        printf 'Build and SHA: %s; image: %s; revision: %s\n' "$$(cat /workspace/release-owner)" "$$(cat /workspace/release-image)" "$$(cat /workspace/candidate-revision)"
+        generation=$$(cat /workspace/lock-generation)
+        [[ "$$generation" =~ ^[0-9]+$ ]]
+        gcloud storage rm --if-generation-match="$$generation" 'gs://${_RELEASE_LOCK_BUCKET}/releases/$PROJECT_ID/${_REGION}/${_SERVICE}.lock'
 
 images:
   - '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPOSITORY}/${_SERVICE}:$BUILD_ID'
@@ -174,11 +210,12 @@ images:
 serviceAccount: 'projects/$PROJECT_ID/serviceAccounts/${_BUILD_SERVICE_ACCOUNT}@$PROJECT_ID.iam.gserviceaccount.com'
 
 substitutions:
+  _RELEASE_LOCK_BUCKET: ''  # Required: approved bucket with conditional object writes.
   _SERVICE: line-mini-app-bot
   _MENU_STICKER_PACKAGE_ID: '14852806'
   _MENU_STICKER_ID: '388289150'
   _REGION: asia-east1
-  _ARTIFACT_REPOSITORY: applications
+  _ARTIFACT_REPOSITORY: cloud-run-source-deploy
   _BUILD_SERVICE_ACCOUNT: cloud-build-deployer
   _RUNTIME_SERVICE_ACCOUNT: line-mini-app-runtime
   # Messaging API Channel ID; submission/trigger substitutions may override it.

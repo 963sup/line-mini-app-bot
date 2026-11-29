@@ -11,6 +11,9 @@ def verify(service, tag):
     if len(targets) != 1:
         raise ValueError("Expected one candidate traffic tag")
     candidate = targets[0]
+    if any(t.get("revisionName") == candidate["revisionName"] and t.get("percent", 0)
+           for t in service["status"]["traffic"]):
+        raise ValueError("Candidate already receives production traffic")
     url = candidate["url"]
     with urlopen(url + "/api/v1/miniapp/config", timeout=15) as response:
         if not json.load(response).get("liffId"):

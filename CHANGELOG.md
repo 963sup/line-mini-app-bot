@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- 準備以手動 trigger 核對同一 SHA 的 CI，以固定映像驗收候選並依序發布 LINE 選單與正式流量。正式切換由發布 Issue 記錄。
+
 - 工程交接改由原 Issue 恢復；日常文件檢查驗證連結，Repository checks 比對 API 契約基準。
 
 ## 2026-11-11 補卡與審核閉環

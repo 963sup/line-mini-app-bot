@@ -40,3 +40,18 @@ gcloud firestore backups schedules list --project="$project" --database='(defaul
 gcloud firestore backups list --project="$project" --location="$region"
 gcloud billing budgets list --billing-account="$billing_account" --billing-project="$quota_project"
 ```
+
+## 首版維運候選與用量盤點
+
+首次放行及用量明顯變動時，以相同時區與時間窗執行以下命令。Monitoring 的五分鐘分組逐序列 P95 最大值代表局部尖峰；空序列記為無樣本。專案層級的文件讀寫包含同專案其他流量。
+
+```bash
+python3 scripts/ops/usage_evidence.py --project "$project" --region "$region" --service "$service" --queue "$queue"
+gcloud artifacts repositories list --project="$project" --location="$region"
+```
+
+每月以 Billing Reports 的專案、服務與 SKU 對照上述用量及 Registry 儲存量，保留期間、幣別、折抵與實際金額。優先沿用現有帳單讀者或既有匯出；跨專案帳單資料集需指定完整位置。模型費用另由供應商專案的 usage／cost 報表按模型比對輸入與輸出 token；使用受限帳務身分，保存彙總數字。預算通知只提示支出，金額上限與 50%、90%、100% 通知對象須由負責人核准。
+
+低流量首版建議先用一個值班收件管道，設 Cloud Run 五分鐘至少三次 5xx、Cloud Tasks 積壓持續十五分鐘且無成功處理，以及週期性唯讀 HTTPS 探測連續失敗。初期用延遲和錯誤分類查原因，再依有樣本的窗口訂延遲門檻。排查從 revision 與 correlation ID 追 LINE 驗簽、重送及回覆、模型／外部 API 分類、Tasks 重試與 Firestore 交易中止／配額；受控 trace 只抽樣。用測試渠道送達通知與成功解除作為驗收。以真實帳單量測 log 量、指標與探測費用後再擴充。
+
+資料恢復的候選目標為 RPO 24 小時、RTO 4 小時。建議每日資料庫備份、保存七天；若出勤資料無法接受一日損失，再評估七日 PITR。備份、PITR 與隔離還原的資料庫儲存均可能計費。演練時記錄實際備份時間及大小，以新資料庫還原，核對出勤及更正的代表性資料、交易關聯、索引與應用 IAM；量測從宣告到可服務的時間。未達目標時保留測量結果並重新決策。回收演練資料另核准。

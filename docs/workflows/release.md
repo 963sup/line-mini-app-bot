@@ -10,6 +10,13 @@
 4. 再核對遠端 `main`，確認推送及其自動觸發的操作均在授權內，再以一般快進推送。遠端已前進時，整合並重驗後再推。若 GitHub 拒絕直接推送，回報實際規則與錯誤，交由有權限者調整衝突的設定。
 5. 以 GitHub MCP 核對 `main` 的提交與內容，再依[驗證流程](verification.md#用-github-檢查-main-的-ci)追蹤該提交的 push CI。回報 SHA、CI 結果及連結。正式部署另依部署授權處理。
 
+## 正式 trigger 一次性切換
+
+1. 經核准後，匯出現行 trigger 的非機密設定，停用舊 push trigger，等待既有正式建置到終態。列出所有相關專案／區域的 trigger，確認 main push 已無部署路徑。在此條件成立後才推送候選；用該 SHA 核對有 GitHub push CI 且未產生自動部署。
+2. 建立手動 Cloud Build trigger，使用相同 GitHub repo 的 Git source、根目錄 cloudbuild.yaml 與核准的 build 帳戶。以實際服務逐項比對 Artifact Registry、runtime 帳戶、Secret 數字版本、公開設定、CPU、最小實例、背景工作與 LINE environment；空字串可能清除有效設定。先確認目標資料索引與保留策略具相容性。資源缺少或有未核准的差異時停在此階段。
+3. 指定受控 Storage bucket 的 `_RELEASE_LOCK_BUCKET`，核對建置帳戶僅對相應鎖物件有 create/get/delete，沒有其他寫入者或生命週期規則提前刪鎖。所有正式發布使用相同 bucket、project、region、service；限制直接 deploy、build submit 與替換 substitutions 的能力。鎖與候選可能產生 Storage、Build、Run 費用。
+4. 固定 GitHub push run、完整 main SHA、變更範圍與回退前提。手動 trigger 的執行授權須涵蓋候選、LINE 同步與切流量。核准後執行 `gcloud builds triggers run "$trigger" --sha="$sha" --region="$trigger_region" --project="$project"`。CI 查不到、失敗、仍在跑、來源不可驗或 main 已前進時，停止發布。首版需先有測試 channel／裝置及資料相容證據。產品 Tag 仍依產品 Release 階段處理。
+
 ## 候選部署
 
 1. 取得目標 project、region、service 與目前 traffic。
@@ -22,13 +29,15 @@
 
 經發布授權後切換流量，觀察錯誤率、延遲、授權拒絕、工作佇列與 LINE 核心流程。達停止條件時立即回復既有流量配置。部署後才做的資料清理必須等回退窗口結束並另有授權。
 
+鎖從讀回前版流量起持有到確認指定 revision 承接 100% 流量。競爭者的 generation=0 建立失敗即停止。持鎖建置中止時從 Issue 與 Cloud Build 核對 build ID、當時 main SHA、鎖 owner、LINE job 是否仍執行、實際 aliases、流量與 digest。先等所有寫入停止；LINE 若已變更而服務仍舊，依[選單回退](../operations/troubleshooting.md#rich-menu-舊選單清理)用相容的前版映像恢復並讀回。若已切換則依核准的回退決策還原流量並驗證外部操作。核對 owner 與 generation 後以 `gcloud storage rm --if-generation-match="$generation" "$lock"` 清理。禁止按時間強制搶鎖。回退與緊急操作同樣排除其他發布者；只重試已確認尚未完成的階段。
+
 ## 產品工作管理
 
 先搜尋相關 Issue，確認範圍、所屬 Milestone 與 Project Item。首版使用 [v0.1.0 Milestone](https://github.com/963sup/line-mini-app-bot/milestone/1)。開始實作時移至 In Progress；驗收後附證據、關閉 Issue 並移至 Done。看板不可用時先在 Issue 記錄優先級與阻擋原因，恢復後再同步。使用者入口變更時核對 [Wiki](https://github.com/963sup/line-mini-app-bot/wiki) 導覽。
 
 ### 初始化與維護 Views
 
-先列出 owner 的 Projects 與儲存庫已連結的 Projects，查重後重用或建立 LINE MINI App Bot，連結儲存庫並加入版本 Issues。如查詢遭拒，在現有 Issue 記錄 owner、缺少的讀取或專案寫入能力與下次重試條件。由 owner 授予指定 Project 的最小存取權；API 未支援的檢視設定由具權限者在 GitHub Projects 介面完成並讀回。在看板可用時按需要建立下列檢視，版本切換時同步更新 Milestone 篩選。
+先列出 owner 的 Projects 與儲存庫已連結的 Projects，查重後重用或建立 LINE MINI App Bot，連結儲存庫並加入版本 Issues。如查詢遭拒，在現有 Issue 記錄 owner、缺少的讀取或專案寫入能力與下次重試條件。由 owner 授予指定 Project 的最小存取權；個人 Projects 可用官方 GraphQL `createProjectV2View`、`updateProjectV2View` 與 Field／Item mutations；先以 introspection 核對支援的 layout、configuration，再依目標 Project 讀回結果。CLI OAuth 的 `read:project` 支援盤點，`project` 才可管理；依憑證類型及 owner 的實際存取權選最小範圍，限定指定產品，憑證留在授權環境。在看板可用時按需要建立下列檢視，版本切換時同步更新 Milestone 篩選。
 
 - Development Board 用 Board 按 Status 分欄、Priority 排序，顯示 Milestone 及 Labels。Todo 與 Done 欄分別提供 Backlog、Completed。
 - Current Milestone 用 Table 篩選目前 Milestone，按 Status 分組、Priority 排序。以標籤篩選 Bugs、架構與技術債；經常獨立使用時才儲存為 View。
