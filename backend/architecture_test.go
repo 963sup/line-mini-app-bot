@@ -25,17 +25,17 @@ func TestDependencyBoundaries(t *testing.T) {
 		"business/issue/application/query":   {"business/repository/domain/entity"},
 		"business/issue/domain/entity":       {"business/repository/domain/entity", "business/repository/domain/entity/labels"},
 		// Organization owns transfers; Membership owns opaque member references.
-		"business/organization/application": {"business/membership/domain", "platform/line/lineid"},
+		"business/organization/application":       {"business/membership/domain", "platform/line/lineid"},
 		"business/journal/application/query":      {"business/team/application/dto", "business/team/domain/entity"},
 		"platform/line/lineid":                    {},
 		"business/team/application/query":         {"platform/line/lineid"},
 		"business/project/application":            {"platform/line/lineid"},
-		"business/project/domain/entity":          {"business/team/domain/entity", "platform/line/lineid"},
+		"business/project/domain/entity":          {"platform/line/lineid"},
 		"business/discussion/domain/entity":       {"business/repository/domain/entity", "business/repository/domain/entity/labels"},
-		"business/discussion/application/port":    {"business/repository/application", "business/repository/application/dto", "business/repository/application/port", "business/repository/domain/entity"},
-		"business/discussion/application/command": {"business/repository/application", "business/repository/application/dto", "business/repository/application/port", "business/repository/domain/entity"},
-		"business/discussion/application/query":   {"business/repository/application", "business/repository/application/dto", "business/repository/application/port", "business/repository/domain/entity"},
-		"business/issue":                          {"business/repository/application", "business/repository/application/dto", "business/repository/application/dto/labels", "business/repository/application/labels", "business/repository/application/port", "business/repository/application/port/labels", "business/repository/domain/entity", "business/repository/domain/entity/labels"},
+		"business/discussion/application/port":    {"business/repository/domain/entity"},
+		"business/discussion/application/command": {"business/repository/domain/entity"},
+		"business/discussion/application/query":   {"business/repository/domain/entity"},
+		"business/issue":                          {},
 		"business/object/application":             {"business/repository/domain/entity"},
 		"business/object/application/command":     {"business/repository/domain/entity"},
 		"business/object/application/query":       {"business/repository/domain/entity"},
@@ -50,6 +50,7 @@ func TestDependencyBoundaries(t *testing.T) {
 		"transport/line/navigation":  {"transport/line"},
 	}
 
+	used := map[[2]string]bool{}
 	const module = "github.com/963sup/line-mini-app-bot/internal/"
 	err = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
@@ -95,6 +96,9 @@ func TestDependencyBoundaries(t *testing.T) {
 			dependency, err := strconv.Unquote(spec.Path.Value)
 			if err != nil {
 				return err
+			}
+			if target, ok := strings.CutPrefix(dependency, module); ok {
+				used[[2]string{dir, target}] = true
 			}
 			lineFeatureAdapter := len(parts) >= 4 && parts[0] == "business" && parts[2] == "adapter" && parts[3] == "line"
 			if strings.HasPrefix(dependency, "github.com/line/line-bot-sdk-go/") && parts[0] != "bootstrap" && !strings.HasPrefix(dir+"/", "platform/line/") && !strings.HasPrefix(dir+"/", "transport/line/") && !lineFeatureAdapter {
@@ -175,4 +179,16 @@ func TestDependencyBoundaries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Run("allowance inventory", func(t *testing.T) {
+		for _, allowances := range []map[string][]string{core, allowedTransport} {
+			for dir, targets := range allowances {
+				for _, target := range targets {
+					if !used[[2]string{dir, target}] {
+						t.Errorf("remove unused dependency allowance %s -> %s", dir, target)
+					}
+				}
+			}
+		}
+
+	})
 }

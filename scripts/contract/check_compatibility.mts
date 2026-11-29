@@ -77,7 +77,14 @@ export function incompatibleOperations(before: Document, after: Document): strin
   if (!same(before.components?.securitySchemes, after.components?.securitySchemes))
     changes.push("securitySchemes");
   for (const [path, item] of Object.entries(before.paths || {})) {
+    // A new path-level parameter or server applies to every existing operation.
+    for (const key of ["parameters", "servers"]) {
+      if (!(key in item) && after.paths?.[path]?.[key] !== undefined)
+        changes.push(key.toUpperCase() + " " + path);
+    }
     for (const [method, operation] of Object.entries(item)) {
+      // OpenAPI path item prose does not affect any operation.
+      if (method === "summary" || method === "description") continue;
       const next = after.paths?.[path]?.[method];
       if (!same(operation, item.parameters ? next : existingRequestSurface(operation, next)))
         changes.push(`${method.toUpperCase()} ${path}`);
@@ -96,13 +103,24 @@ function main() {
   const base = process.argv[process.argv.indexOf("--base") + 1];
   if (!process.argv.includes("--base") || !base || base.startsWith("-"))
     throw new Error("Specify --base <Git commit>; no implicit compatibility baseline");
+  const audience = process.argv.includes("--audience")
+    ? process.argv[process.argv.indexOf("--audience") + 1]
+    : "both";
+  if (!["public", "worker", "both"].includes(audience))
+    throw new Error("--audience must be public, worker, or both");
+  const contracts =
+    audience === "public"
+      ? ["openapi"]
+      : audience === "worker"
+        ? ["internal_openapi"]
+        : ["openapi", "internal_openapi"];
   const sha = run("git", ["rev-parse", "--verify", `${base}^{commit}`])
     .toString()
     .trim();
   const temporary = mkdtempSync(join(tmpdir(), "api-compatibility-"));
   try {
     run("tar", ["-x", "-C", temporary], root, run("git", ["archive", sha, "api/contract"]));
-    for (const entry of ["openapi", "internal_openapi"]) {
+    for (const entry of contracts) {
       const baseline = join(temporary, "api/contract", `${entry}.yaml`);
       const documents = [
         entry === "internal_openapi" && !existsSync(baseline)
@@ -133,7 +151,7 @@ function main() {
         );
     }
     console.log(
-      `PASS: supported public/internal operation checks passed against ${sha}; additive operations and documentation permitted`,
+      `PASS: supported ${audience} operation checks passed against ${sha}; additive operations and documentation permitted`,
     );
   } finally {
     rmSync(temporary, { recursive: true, force: true });

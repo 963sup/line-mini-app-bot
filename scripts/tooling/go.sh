@@ -2,6 +2,7 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
+export GOPATH="$root/.cache/gopath"
 export GOCACHE="$root/.cache/go-build"
 export GOMODCACHE="$root/.cache/go-mod"
 mkdir -p "$GOCACHE" "$GOMODCACHE"

@@ -38,7 +38,7 @@ try {
     join(temporary, "schema.ts"),
   ]);
   run(
-    "go",
+    join(root, "scripts/tooling/go.sh"),
     [
       "run",
       "github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.8.2",
@@ -69,7 +69,7 @@ try {
     join(temporary, "internal_openapi.yaml"),
   ]);
   run(
-    "go",
+    join(root, "scripts/tooling/go.sh"),
     [
       "run",
       "github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.8.2",

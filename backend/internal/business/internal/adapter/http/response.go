@@ -1,16 +1,14 @@
 package orghttp
 
 import (
-	organizationDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
-)
-
-import (
 	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 
+	enterprise "github.com/963sup/line-mini-app-bot/internal/business/enterprise/domain"
+	organizationDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
 	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
 )
 
@@ -33,9 +31,9 @@ func Serve(w http.ResponseWriter, r *http.Request, auth Authenticator, configure
 		transport.WriteRequestError(w, 403, "forbidden", "帳號尚無企業開通資格。", false)
 	case errors.Is(err, organizationDomainEntity.ErrInvalid):
 		transport.WriteRequestError(w, 400, "invalid_input", "請求資料無效。", false)
-	case errors.Is(err, organizationDomainEntity.ErrNotFound):
+	case errors.Is(err, organizationDomainEntity.ErrNotFound), errors.Is(err, enterprise.ErrNotFound):
 		transport.WriteRequestError(w, 404, "not_found", "找不到資源。", false)
-	case errors.Is(err, organizationDomainEntity.ErrConflict):
+	case errors.Is(err, organizationDomainEntity.ErrConflict), errors.Is(err, enterprise.ErrConflict):
 		transport.WriteRequestError(w, 409, "conflict", "資源已有其他管理歸屬。", false)
 	case err != nil:
 		transport.WriteResourceError(w, 503, "unavailable", "暫時無法完成操作。", err, true)

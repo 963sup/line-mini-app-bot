@@ -49,7 +49,7 @@ func TestUnregisteredBusinessContextBoundaries(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			cmd := exec.CommandContext(t.Context(), "go", "test", "-count=1", "-run", "^TestDependencyBoundaries$", ".")
+			cmd := exec.CommandContext(t.Context(), "go", "test", "-count=1", "-run", "^TestDependencyBoundaries$", "-skip", "^TestDependencyBoundaries$/^allowance_inventory$", ".")
 			cmd.Dir = root
 			output, err := cmd.CombinedOutput()
 			if tc.denied {

@@ -51,7 +51,7 @@
 
 ### 建立產品 Release
 
-1. 比對上一個產品 Tag 與候選 main 完整 SHA，按[產品版本與驗收](../standards/governance.md#產品版本與驗收)判定版本。執行 `pnpm api:compat --base <上一版產品 Tag>` 比對公開及內部契約。首版無已發布 Tag 時，在驗收 Issue 記錄選定的完整基準 SHA 與理由。CI 優先讀取儲存庫變數 `SUPPORTED_CONTRACT_SHA`，由發布負責人依仍受支援的版本與 worker 任務核對並設定完整 SHA。尚未確認基準時保守比對 push 前或 PR 目標 SHA；發布另核對上一版，遇到既有操作差異時保存消費者、遷移及版本決策後再判定。檢查 Milestone 內 Issue 的驗收證據與未結阻擋項；未通過時維持候選狀態。
+1. 比對上一個產品 Tag 與候選 main 完整 SHA，按[產品版本與驗收](../standards/governance.md#產品版本與驗收)判定版本。執行 `pnpm api:compat --audience public --base <上一版產品 Tag>` 比對公開契約，另以 worker 支援基準執行 --audience worker。首版無已發布 Tag 時，在驗收 Issue 記錄選定的完整基準 SHA 與理由。CI 對公開 API 核對最近可達的產品版本 Tag 與 SUPPORTED_CONTRACT_SHA；未設定 SHA 時以 push 前或 PR 目標補查。worker 以 SUPPORTED_WORKER_CONTRACT_SHA 指向仍能生產或重送舊格式的版本；未設定時沿用公開基準 SHA（缺少時沿用事件基準）。調整基準先核對流量與回退 revision、佇列中的任務及重試窗口。新增必填欄位前，用舊 payload 重播並驗證新舊 revision 的部署順序。檢查 Milestone 內 Issue 的驗收證據與未結阻擋項；未通過時維持候選狀態。
 2. 在發布驗收 Issue 記錄 SHA、該提交 CI run、Cloud Build 連結、部署環境、Container Image Digest、Cloud Run service／region／revision 與流量，以及 LINE 同步與實際操作結果。核對建置來源 SHA、產出 digest 與 revision 實際使用映像一致。無部署的版本標明原因與現行部署版本。
 3. 記錄使用者可見變更、相容性、遷移、已知限制、可恢復的 revision 或前版 digest、資料相容條件與回退後的驗證方法。依證據決定是否放行。未完成驗收不得標記正式穩定。
 4. 獲發布授權後以 `git tag -a "$version" "$sha" -m "$version"` 建立 Tag，僅推送該 ref；查遠端 peeled SHA 等於候選 SHA。以 `gh release create "$version" --verify-tag --notes-file "$notes"` 引用既有 Tag。Release Notes 放入上述證據與 Milestone 連結。若建立 Release 失敗，重試前核對既有 Tag 與 Release，保留原 Tag。

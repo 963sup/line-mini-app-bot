@@ -33,11 +33,24 @@ jobs:
       - run: pnpm api:check
       - name: Check supported contracts
         env:
-          BASE_SHA: ${{ vars.SUPPORTED_CONTRACT_SHA || github.event.pull_request.base.sha || github.event.before }}
+          SUPPORTED_SHA: ${{ vars.SUPPORTED_CONTRACT_SHA }}
+          WORKER_SHA: ${{ vars.SUPPORTED_WORKER_CONTRACT_SHA }}
+          EVENT_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
-          git merge-base --is-ancestor "$BASE_SHA" HEAD
-          pnpm api:compat --base "$BASE_SHA"
+          check() {
+            [[ "$2" =~ ^[0-9a-f]{40}$ ]]
+            git merge-base --is-ancestor "$2" HEAD
+            pnpm api:compat --audience "$1" --base "$2"
+          }
+          tag=$(git for-each-ref --merged=HEAD --sort=-version:refname --format='%(objecttype) %(refname:short)' refs/tags |
+            awk '$1 == "tag" && $2 ~ /^v[0-9]+\.[0-9]+\.[0-9]+$/ && !found { print $2; found=1 }')
+          public_base=${SUPPORTED_SHA:-$EVENT_SHA}
+          check public "$public_base"
+          if [[ -n "$tag" ]]; then
+            published=$(git rev-parse --verify "$tag^{commit}")
+            if [[ "$published" != "$public_base" ]]; then check public "$published"; fi
+          fi
+          check worker "${WORKER_SHA:-$public_base}"
       - run: python3 scripts/check/check_config.py --only build
       - run: python3 scripts/test/test_release_gate.py
       - run: pnpm --filter @repo/miniapp check

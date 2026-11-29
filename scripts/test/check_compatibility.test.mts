@@ -24,6 +24,11 @@ test("adding an operation and changing prose preserves existing contract", () =>
   Object.assign(after.paths["/items"].post, { summary: "new prose" });
   assert.deepEqual(incompatibleOperations(original, after), []);
 });
+test("path item prose can change while the underlying operation stays protected", () => {
+  const before = { paths: { "/items": { summary: "List", description: "Items", get: {} } } };
+  assert.deepEqual(incompatibleOperations(before, { paths: { "/items": { get: {} } } }), []);
+  assert.deepEqual(incompatibleOperations(before, { paths: {} }), ["GET /items"]);
+});
 test("removed operations, changed fields named description and response enums fail closed", () => {
   assert.deepEqual(incompatibleOperations(original, { paths: {} }), ["POST /items"]);
   const field = structuredClone(original);
@@ -55,4 +60,12 @@ test("optional query input permits old requests while required or defaulted inpu
   ])
     assert.deepEqual(incompatibleOperations(doc(), doc(param)), ["GET /items"]);
   assert.deepEqual(incompatibleOperations(doc(query), doc()), ["GET /items"]);
+});
+
+test("new inherited request obligations and server overrides require review", () => {
+  const before = { paths: { "/items": { get: {} } } };
+  const parameters = [{ in: "header", name: "x-version", required: true }];
+  const servers = [{ url: "https://example.com" }];
+  const after = { paths: { "/items": { get: {}, parameters, servers } } };
+  assert.deepEqual(incompatibleOperations(before, after), ["PARAMETERS /items", "SERVERS /items"]);
 });
