@@ -138,6 +138,7 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 	user := "U" + strings.Repeat("b", 32)
 	store := &Store{Client: client, ChannelID: root.ID}
 	organizations := orgdb.Store{DB: client, Channel: root.ID, OrganizationMember: membershipdb.OrganizationMember}
+	store.FormalOwner = organizations.FormalOwner
 	store.OrganizationVisible = organizations.VisibleTo
 	service := repositoryapp.Service{Store: store, AddressWriter: store, OwnerAccess: organizations}
 	const rid = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -156,6 +157,26 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	member := "U" + strings.Repeat("c", 32)
+	if _, err := membershipfixture.SetActive(ctx, org, member, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Get(ctx, member, rid); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.UpdateAddress(ctx, member, rid, 1, address, time.Now()); !errors.Is(err, repositoryDomainEntity.ErrNotFound) {
+		t.Fatalf("ordinary member address write: %v", err)
+	}
+	other := "U" + strings.Repeat("d", 32)
+	if _, err := membershipfixture.Organization(ctx, root.Collection("organizations").Doc("22222222-2222-4222-8222-222222222222"), other); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Get(ctx, other, rid); !errors.Is(err, repositoryDomainEntity.ErrNotFound) {
+		t.Fatal("cross-organization read", err)
+	}
+	if _, err := service.UpdateAddress(ctx, other, rid, 1, address, time.Now()); !errors.Is(err, repositoryDomainEntity.ErrNotFound) {
+		t.Fatal("cross-organization management", err)
+	}
 	current, err := service.UpdateAddress(ctx, user, rid, 1, address, time.Now())
 	if err != nil || current.Version != 2 {
 		t.Fatalf("qualified member: %+v %v", current, err)
@@ -167,11 +188,37 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	before, err := repo.Get(ctx)
+	if _, err := store.RenameLabel(ctx, current, member, label.ID, "工程", "協作"); err != nil {
+		t.Fatal(err)
+	}
+	// The revoking transaction observes the repository version at its serialization point.
+	writing := make(chan error, 1)
+	go func() {
+		_, err := service.UpdateAddress(ctx, user, rid, current.Version, address, time.Now())
+		writing <- err
+	}()
+	var observed int64
+	err = client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+		item, err := decode(tx.Get(repo))
+		if err != nil {
+			return err
+		}
+		observed = item.Version
+		return tx.Delete(qual)
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := qual.Delete(ctx); err != nil {
+	writeErr := <-writing
+	if observed == current.Version {
+		if !errors.Is(writeErr, repositoryDomainEntity.ErrNotFound) {
+			t.Fatalf("revocation first: %v", writeErr)
+		}
+	} else if observed != current.Version+1 || writeErr != nil {
+		t.Fatalf("address first: version %d, error %v", observed, writeErr)
+	}
+	before, err := repo.Get(ctx)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := service.UpdateAddress(ctx, user, rid, current.Version, address, time.Now()); !errors.Is(err, repositoryDomainEntity.ErrNotFound) {
@@ -180,12 +227,12 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 	if _, err := store.CreateLabel(ctx, current, user, "create-label-receipt", "工程"); !errors.Is(err, labels.ErrNotFound) {
 		t.Fatalf("revoked replay: %v", err)
 	}
-	if _, err := store.RenameLabel(ctx, current, user, label.ID, "工程", "已改"); !errors.Is(err, labels.ErrNotFound) {
+	if _, err := store.RenameLabel(ctx, current, user, label.ID, "協作", "已改"); !errors.Is(err, labels.ErrNotFound) {
 		t.Fatalf("revoked rename: %v", err)
 	}
 	snap, err := repo.Collection("labels").Doc(label.ID).Get(ctx)
 	persisted, err := decodeLabel(snap, err, rid)
-	if err != nil || persisted.Name != "工程" {
+	if err != nil || persisted.Name != "協作" {
 		t.Fatalf("denied rename changed label: %+v, %v", persisted, err)
 	}
 	after, err := repo.Get(ctx)

@@ -163,7 +163,7 @@
       },
       "patch": {
         "operationId": "updateRepositoryAddress",
-        "summary": "Update the address of an active repository after current access and version checks",
+        "summary": "Update the address as the personal owner or current qualified organization owner",
         "security": [
           {
             "bearerAuth": []

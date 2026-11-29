@@ -103,7 +103,7 @@ func (s *Store) WriteWiki(ctx context.Context, r repositoryDomainEntity.Reposito
 	doc := root.Collection("wikiPages").Doc(id)
 	names := root.Collection("wikiTitles")
 	err := s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
-		allowed, err := s.Writable(tx, r.ID, r.OwnerID, target.Actor)
+		allowed, err := s.CanContribute(tx, r.ID, r.OwnerID, target.Actor)
 		if err != nil {
 			return err
 		}

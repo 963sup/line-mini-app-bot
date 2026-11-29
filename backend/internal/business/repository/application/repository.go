@@ -22,8 +22,8 @@ func (s *Service) UpdateAddress(ctx context.Context, actor, id string, expectedV
 	if s.AddressWriter == nil {
 		return repositoryDomainEntity.Repository{}, repositoryDomainEntity.ErrUnavailable
 	}
-	return s.AddressWriter.RunAddressChange(ctx, id, func(current repositoryDomainEntity.Repository, check repositoryApplicationPort.CheckOrganization) (repositoryDomainEntity.Repository, error) {
-		allowed, err := CanAccess(actor, current, check)
+	return s.AddressWriter.RunAddressChange(ctx, id, func(current repositoryDomainEntity.Repository, owner repositoryApplicationPort.OrganizationOwner) (repositoryDomainEntity.Repository, error) {
+		allowed, err := CanManage(actor, current, owner)
 		if err != nil {
 			return repositoryDomainEntity.Repository{}, err
 		}
@@ -78,7 +78,7 @@ func (s *Service) List(ctx context.Context, user, cursor, ownerID string) (repos
 }
 
 func (s *Service) allowed(ctx context.Context, user string, r repositoryDomainEntity.Repository) (bool, error) {
-	return CanAccess(user, r, func(id, actor string) (bool, error) {
+	return CanRead(user, r, func(id, actor string) (bool, error) {
 		if s.OwnerAccess == nil {
 			return false, repositoryDomainEntity.ErrUnavailable
 		}
@@ -86,8 +86,22 @@ func (s *Service) allowed(ctx context.Context, user string, r repositoryDomainEn
 	})
 }
 
-// CanAccess checks current ownership and obtains organization membership from the caller's read snapshot.
-func CanAccess(user string, r repositoryDomainEntity.Repository, check repositoryApplicationPort.CheckOrganization) (bool, error) {
+func CanManage(actor string, r repositoryDomainEntity.Repository, owner repositoryApplicationPort.OrganizationOwner) (bool, error) {
+	return authorizedOwner(actor, r, func(id, user string) (bool, error) {
+		if owner == nil {
+			return false, repositoryDomainEntity.ErrUnavailable
+		}
+		current, err := owner(id)
+		return current == user, err
+	})
+}
+
+// CanRead checks current ownership and obtains organization membership from the caller's read snapshot.
+func CanRead(user string, r repositoryDomainEntity.Repository, check repositoryApplicationPort.CheckOrganization) (bool, error) {
+	return authorizedOwner(user, r, check)
+}
+
+func authorizedOwner(user string, r repositoryDomainEntity.Repository, check repositoryApplicationPort.CheckOrganization) (bool, error) {
 	if user == "" || r.Status != "ACTIVE" {
 		return false, nil
 	}

@@ -21,7 +21,8 @@ type BindingStore interface {
 // CheckOrganization reads membership from the same snapshot as the repository.
 type (
 	CheckOrganization func(organizationID, actor string) (bool, error)
-	AddressChange     func(repositoryDomainEntity.Repository, CheckOrganization) (repositoryDomainEntity.Repository, error)
+	OrganizationOwner func(organizationID string) (string, error)
+	AddressChange     func(repositoryDomainEntity.Repository, OrganizationOwner) (repositoryDomainEntity.Repository, error)
 )
 
 type AddressWriter interface {

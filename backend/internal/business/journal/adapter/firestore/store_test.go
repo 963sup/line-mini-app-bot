@@ -77,7 +77,7 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 	}
 	repoStore := &repodb.Store{Client: client, ChannelID: channel, OrganizationVisible: organizations.VisibleTo}
 	repositories := &repositoryApplication.Service{Store: repoStore, OwnerAccess: organizations}
-	store.RepositoryWritable = repoStore.Writable
+	store.RepositoryWritable = repoStore.CanContribute
 	store.RepositoryOwner = repositories.OwnerID
 	draft := journalentity.Draft{RepositoryID: rid, WorkDate: time.Date(2026, 11, 18, 0, 0, 0, 0, time.UTC), Today: []journalentity.Work{{Name: "鋪設", Percent: 40}}}
 	entry, e := store.Create(ctx, "writer", "key", draft)

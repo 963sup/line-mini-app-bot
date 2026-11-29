@@ -618,7 +618,7 @@ func projectSourceReaders(client *db.Client, channel string) projectDB.SourceRea
 	repos := &repoDB.Store{Client: client, ChannelID: root.ID, OrganizationVisible: (orgdb.Store{OrganizationMember: membershipdb.OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).VisibleTo}
 	check := func(tx *db.Transaction, id, owner, actor string) (bool, error) {
 		if !strings.HasPrefix(owner, "C") {
-			return repos.Writable(tx, id, owner, actor)
+			return repos.CanRead(tx, id, owner, actor)
 		}
 		doc, err := tx.Get(root.Collection("repositories").Doc(id))
 		if err != nil {

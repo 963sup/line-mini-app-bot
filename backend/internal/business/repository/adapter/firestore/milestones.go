@@ -167,7 +167,7 @@ func (s *Store) CreateMilestone(ctx context.Context, r repositoryDomainEntity.Re
 	parent := s.repositoryRef(r.ID)
 	receipt := parent.Collection("milestonesCreationReceipts").Doc(firestorekey.JSONDigest([]string{actor, key}))
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
-		allowed, err := s.Writable(tx, r.ID, r.OwnerID, actor)
+		allowed, err := s.CanContribute(tx, r.ID, r.OwnerID, actor)
 		if err != nil {
 			return err
 		}
@@ -232,7 +232,7 @@ func (s *Store) UpdateMilestone(ctx context.Context, r repositoryDomainEntity.Re
 	}
 	ref := s.repositoryRef(r.ID).Collection("milestones").Doc(id)
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
-		allowed, err := s.Writable(tx, r.ID, r.OwnerID, actor)
+		allowed, err := s.CanContribute(tx, r.ID, r.OwnerID, actor)
 		if err != nil {
 			return err
 		}

@@ -15,5 +15,5 @@ func newJournals(groups journalquery.GroupCatalog, store *repodb.Store, reposito
 	if groups == nil || store == nil || repositories == nil || projects == nil {
 		return nil
 	}
-	return &journaldb.Store{ObjectName: objectstore.ReferenceName, SpaceName: spacestore.ReferenceName, RepositoryWritable: store.Writable, Client: store.Client, Channel: store.ChannelID, ReferenceCatalog: journalquery.ReferenceCatalog{Groups: groups, RepositoryOwner: repositories.OwnerID, ProjectOwner: projects.OwnerID}}
+	return &journaldb.Store{ObjectName: objectstore.ReferenceName, SpaceName: spacestore.ReferenceName, RepositoryWritable: store.CanContribute, Client: store.Client, Channel: store.ChannelID, ReferenceCatalog: journalquery.ReferenceCatalog{Groups: groups, RepositoryOwner: repositories.OwnerID, ProjectOwner: projects.OwnerID}}
 }

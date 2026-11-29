@@ -17,6 +17,6 @@ func newProjects(client *firestore.Client, channel string, repositories *reposit
 	if client == nil || channel == "" || organizations == nil || repoStore == nil {
 		return nil
 	}
-	projects := &projectdb.Store{Client: client, ChannelID: channel, OrganizationVisible: organizations.VisibleTo, Sources: projectdb.SourceReaders{RepositoryAccess: repoStore.Writable, Issue: issuedb.ProjectReference, Discussion: discussiondb.ProjectReference, Object: objectdb.ProjectReference}}
+	projects := &projectdb.Store{Client: client, ChannelID: channel, OrganizationVisible: organizations.VisibleTo, Sources: projectdb.SourceReaders{RepositoryAccess: repoStore.CanRead, Issue: issuedb.ProjectReference, Discussion: discussiondb.ProjectReference, Object: objectdb.ProjectReference}}
 	return &projectApplication.Service{AuthorizeOrganization: projects.AuthorizeOrganization, Sources: source.Sources{Repositories: repositories}, Store: projects}
 }

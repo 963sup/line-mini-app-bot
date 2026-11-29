@@ -31,6 +31,7 @@ const flush = async () => {
 };
 async function fixture(
   handle: (request: Request) => Promise<Response | undefined> = async () => undefined,
+  canEditAddress = true,
 ) {
   document.body.innerHTML = '<div id="root"></div>';
   window.history.replaceState(null, "", `/miniapp/repositories?selected=${rid}`);
@@ -57,10 +58,13 @@ async function fixture(
         csrfToken: "c".repeat(43),
         expiresAt: new Date(Date.now() + 1800000).toISOString(),
       });
+    if (path === `/api/v1/organizations/${rid}/members`)
+      return Response.json({ isOwner: canEditAddress });
     if (path === `/api/v1/repositories/${rid}` && request.method === "GET")
       return Response.json({
         id: rid,
-        ownerId: "C" + rid,
+        ownerType: "ORGANIZATION",
+        ownerId: rid,
         name: "測試儲存庫",
         status: "ACTIVE",
         version: 1,
@@ -119,6 +123,16 @@ async function fixture(
   };
 }
 
+test("repository contributor sees address without management controls", async () => {
+  const f = await fixture(undefined, false);
+  try {
+    assert.match(document.body.textContent!, /尚未設定地址/);
+    assert.doesNotMatch(document.body.textContent!, /儲存地址/);
+  } finally {
+    await f.dispose();
+  }
+});
+
 test("repository address uses generated PATCH contract and authoritative response", async () => {
   let body: Record<string, unknown> | undefined;
   const f = await fixture(async (request) => {
@@ -130,7 +144,8 @@ test("repository address uses generated PATCH contract and authoritative respons
     body = await request.json();
     return Response.json({
       id: rid,
-      ownerId: "C" + rid,
+      ownerType: "ORGANIZATION",
+      ownerId: rid,
       name: "測試儲存庫",
       status: "ACTIVE",
       version: 2,

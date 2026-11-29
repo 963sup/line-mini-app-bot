@@ -67,7 +67,7 @@ func emulatorStore(t *testing.T) (context.Context, *Store, repositoryDomainEntit
 	}
 	repositories := &repodb.Store{Client: client, ChannelID: store.ChannelID, OrganizationVisible: (orgdb.Store{OrganizationMember: membershipdb.OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).VisibleTo}
 	store.CheckSpaceAssignment = spacestore.CheckAssignment
-	store.RepositoryWritable = repositories.Writable
+	store.RepositoryWritable = repositories.CanContribute
 	if _, err := store.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "ownerType": r.OwnerType, "ownerId": r.OwnerID, "version": 1, "status": r.Status}); err != nil {
 		t.Fatal(err)
 	}

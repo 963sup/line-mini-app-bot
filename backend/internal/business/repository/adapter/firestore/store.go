@@ -26,6 +26,7 @@ import (
 )
 
 type Store struct {
+	FormalOwner          func(*db.Transaction, *db.DocumentRef, string) (string, error)
 	SelectedOrganization func(*db.Transaction, *db.DocumentRef, string) (string, error)
 	OrganizationVisible  func(*db.Transaction, *db.DocumentRef, string, string) (bool, error)
 	CountIssues          func(func(db.Query) *db.DocumentIterator, *db.DocumentRef, string) (issuedto.StateCounts, error)
@@ -284,8 +285,13 @@ func (s *Store) GetByID(ctx context.Context, id string) (repositoryDomainEntity.
 	return decode(s.repositoryRef(id).Get(ctx))
 }
 
-// Writable reports whether the actor can still write to this owner in the transaction.
-func (s *Store) Writable(tx *db.Transaction, id, owner, actor string) (bool, error) {
+// CanContribute reports whether the actor can still write to this owner in the transaction.
+func (s *Store) CanContribute(tx *db.Transaction, id, owner, actor string) (bool, error) {
+	return s.CanRead(tx, id, owner, actor)
+}
+
+// CanRead checks the repository and its owner in the caller’s transaction.
+func (s *Store) CanRead(tx *db.Transaction, id, owner, actor string) (bool, error) {
 	current, err := decode(tx.Get(s.repositoryRef(id)))
 	if err == repositoryDomainEntity.ErrNotFound {
 		return false, nil
@@ -296,7 +302,7 @@ func (s *Store) Writable(tx *db.Transaction, id, owner, actor string) (bool, err
 	if current.OwnerID != owner {
 		return false, nil
 	}
-	return repositoryapp.CanAccess(actor, current, s.organizationCheck(tx))
+	return repositoryapp.CanRead(actor, current, s.organizationCheck(tx))
 }
 
 func (s *Store) organizationCheck(tx *db.Transaction) repositoryport.CheckOrganization {
@@ -319,7 +325,12 @@ func (s *Store) RunAddressChange(ctx context.Context, id string, change reposito
 		if err != nil {
 			return err
 		}
-		updated, err = change(current, s.organizationCheck(tx))
+		updated, err = change(current, func(id string) (string, error) {
+			if s.FormalOwner == nil {
+				return "", repositoryDomainEntity.ErrUnavailable
+			}
+			return s.FormalOwner(tx, s.channel(), id)
+		})
 		if err != nil {
 			return err
 		}

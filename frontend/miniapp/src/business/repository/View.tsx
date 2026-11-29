@@ -170,6 +170,32 @@ function Content() {
   const repositories = useRepositories();
   const { selected, selectedID, detailBusy, detailStatus, reloadDetail, acceptDetail, canLoad } =
     repositories;
+  const { user, request } = useSession();
+  const organizationId = selected?.ownerType === "ORGANIZATION" ? selected.ownerId : "";
+  const [managedOrganization, setManagedOrganization] = useState("");
+  const { run: readOwner, cancel: cancelOwner } = useLatestRequest();
+  useEffect(() => {
+    setManagedOrganization("");
+    if (organizationId)
+      void readOwner(
+        (signal) =>
+          request(
+            (api, s) =>
+              api.GET("/api/v1/organizations/{organizationId}/members", {
+                signal: s,
+                params: { path: { organizationId } },
+              }),
+            { signal },
+          ),
+        (roster) => setManagedOrganization(roster.isOwner ? organizationId : ""),
+        () => setManagedOrganization(""),
+      );
+    return cancelOwner;
+  }, [organizationId, request, readOwner, cancelOwner]);
+  const canEditAddress =
+    selected?.ownerType === "USER"
+      ? selected.ownerId === user?.userId
+      : !!organizationId && managedOrganization === organizationId;
   const [wikiId] = useState(() => {
     if (typeof window === "undefined") return "";
     const params = new URLSearchParams(location.search);
@@ -331,7 +357,23 @@ function Content() {
                       </Button>
                     </div>
                   </PagePanel>
-                  <AddressEditor repository={selected} onUpdated={acceptDetail} />
+                  {canEditAddress ? (
+                    <AddressEditor repository={selected} onUpdated={acceptDetail} />
+                  ) : (
+                    <PagePanel heading="地址">
+                      <p>
+                        {selected.address
+                          ? [
+                              selected.address.countryCode,
+                              selected.address.postalCode,
+                              selected.address.addressLine,
+                            ]
+                              .filter(Boolean)
+                              .join(" ")
+                          : "尚未設定地址"}
+                      </p>
+                    </PagePanel>
+                  )}
                   {selected.groupId && (
                     <PagePanel heading="出勤與群組服務">
                       <a

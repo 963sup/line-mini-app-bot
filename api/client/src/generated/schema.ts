@@ -420,7 +420,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Update the address of an active repository after current access and version checks */
+        /** Update the address as the personal owner or current qualified organization owner */
         patch: operations["updateRepositoryAddress"];
         trace?: never;
     };

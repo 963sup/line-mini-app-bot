@@ -81,7 +81,7 @@ func (s *Store) CreateNumberedResource(ctx context.Context, command repositoryDo
 	var result repositoryDomainEntity.NumberedResource
 	err = s.Client.RunTransaction(ctx, func(ctx context.Context, tx *db.Transaction) error {
 		result = repositoryDomainEntity.NumberedResource{}
-		allowed, err := s.Writable(tx, command.RepositoryID, command.OwnerID, command.ActorID)
+		allowed, err := s.CanContribute(tx, command.RepositoryID, command.OwnerID, command.ActorID)
 		if err != nil {
 			return err
 		}

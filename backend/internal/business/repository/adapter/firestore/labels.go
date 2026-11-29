@@ -182,7 +182,7 @@ func (s *Store) CreateLabel(ctx context.Context, scope repositoryDomainEntity.Re
 	binding := parent.Collection("labelNames").Doc(firestorekey.Digest([]byte(nameKey)))
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
 		result = repositoryDomainEntityLabels.Label{}
-		allowed, err := s.Writable(tx, scope.ID, scope.OwnerID, actor)
+		allowed, err := s.CanContribute(tx, scope.ID, scope.OwnerID, actor)
 		if err != nil {
 			return err
 		}
@@ -275,7 +275,7 @@ func (s *Store) RenameLabel(ctx context.Context, scope repositoryDomainEntity.Re
 	parent := s.repositoryRef(scope.ID)
 	item := parent.Collection("labels").Doc(id)
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
-		allowed, err := s.Writable(tx, scope.ID, scope.OwnerID, actor)
+		allowed, err := s.CanContribute(tx, scope.ID, scope.OwnerID, actor)
 		if err != nil {
 			return err
 		}
