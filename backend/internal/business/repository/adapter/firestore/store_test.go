@@ -258,3 +258,40 @@ func TestFirstGroupEventsCommitOneAuthorizedBinding(t *testing.T) {
 		t.Fatal("stale preference selected", item, err)
 	}
 }
+
+func TestDepartureBeforeFirstActivity(t *testing.T) {
+	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
+		t.Skip("requires Firestore emulator")
+	}
+	ctx := t.Context()
+	client, err := db.NewClient(ctx, "binding-ordering-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	root := client.Collection("channels").NewDoc()
+	s := Store{Client: client, ChannelID: root.ID, SelectedOrganization: (orgdb.Store{}).SelectedOrganization}
+	at := time.Now().UTC().Truncate(time.Microsecond)
+	event := repositoryDomainEntity.GroupObservation{ActorID: "U" + strings.Repeat("3", 32), GroupID: "C" + strings.Repeat("4", 32)}
+	for _, step := range []struct {
+		offset     time.Duration
+		status, id string
+	}{{0, "INACTIVE", "leave"}, {0, "INACTIVE", "leave"}, {-time.Second, "ACTIVE", "old"}, {0, "ACTIVE", "tie"}} {
+		event.At, event.Status, event.EventID = at.Add(step.offset), step.status, step.id
+		if err := s.ObserveGroup(ctx, event); err != nil {
+			t.Fatal(err)
+		}
+	}
+	docs, err := root.Collection("repositories").Documents(ctx).GetAll()
+	if err != nil || len(docs) != 0 {
+		t.Fatal("earlier activity created a repository", len(docs), err)
+	}
+	event.At, event.EventID = at.Add(time.Second), "rejoined"
+	if err := s.ObserveGroup(ctx, event); err != nil {
+		t.Fatal(err)
+	}
+	item, err := s.GetByGroupID(ctx, event.GroupID)
+	if err != nil || item.OwnerID != event.ActorID {
+		t.Fatal(item, err)
+	}
+}

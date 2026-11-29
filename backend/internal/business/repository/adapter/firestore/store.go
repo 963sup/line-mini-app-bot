@@ -177,8 +177,29 @@ func (s *Store) ObserveGroup(ctx context.Context, o repositoryDomainEntity.Group
 		id := newID
 		snap, err := tx.Get(binding)
 		if status.Code(err) == codes.NotFound {
+			// Keep unmatched departures separate so existing binding documents
+			// always identify a repository, including for older readers.
+			departure := s.channel().Collection("repositoryLineDepartures").Doc(binding.ID)
+			prior, readErr := tx.Get(departure)
+			hasDeparture := readErr == nil
+			if hasDeparture {
+				var watermark struct {
+					At time.Time `firestore:"eventAt"`
+				}
+				if err := prior.DataTo(&watermark); err != nil {
+					return err
+				}
+				if watermark.At.IsZero() {
+					return repositoryDomainEntity.ErrUnavailable
+				}
+				if !o.At.After(watermark.At) {
+					return nil
+				}
+			} else if status.Code(readErr) != codes.NotFound {
+				return readErr
+			}
 			if o.Status == "INACTIVE" {
-				return nil
+				return tx.Set(departure, map[string]any{"eventAt": o.At})
 			}
 			if s.SelectedOrganization == nil {
 				return repositoryDomainEntity.ErrUnavailable
@@ -193,6 +214,11 @@ func (s *Store) ObserveGroup(ctx context.Context, o repositoryDomainEntity.Group
 			}
 			if !repositoryDomainEntity.ValidTypedOwner(ownerType, owner) {
 				return repositoryDomainEntity.ErrUnavailable
+			}
+			if hasDeparture {
+				if err := tx.Delete(departure); err != nil {
+					return err
+				}
 			}
 			if err := tx.Create(binding, lineBindingDocument{GroupID: o.GroupID, RepositoryID: id, Status: o.Status, EventAt: o.At, EventID: o.EventID}); err != nil {
 				return err
