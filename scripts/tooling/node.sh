@@ -6,7 +6,7 @@ export npm_config_cache="$root/.cache/npm"
 case "${1:-}" in
   pnpm)
     shift
-    export pnpm_config_store_dir="$(dirname "$root")/.pnpm-store"
+    export pnpm_config_store_dir="$root/.cache/pnpm-store"
     exec pnpm "$@"
     ;;
   npm|npx) exec "$@" ;;

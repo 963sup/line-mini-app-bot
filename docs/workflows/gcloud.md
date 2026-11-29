@@ -4,19 +4,21 @@
 
 ## 安裝
 
-安裝前須取得使用者明確同意。從儲存庫根目錄執行腳本；它會重用 PATH 或安裝目錄中的 `gcloud`，或透過 HTTPS 從 Google 的 rapid 頻道下載 Linux SDK，解壓並驗證 CLI 可執行。
+安裝前須取得使用者明確同意。從儲存庫根目錄執行腳本；它會重用 PATH 上的 `gcloud`，或下載固定版本、驗證 SHA-256，再執行不修改 shell 設定、不啟用補全或遙測的官方安裝器。
 
 ```bash
 bash scripts/setup/install_gcloud.sh
 ```
 
-預設位置是 `~/.local/share/google-cloud-sdk`。可傳入第一個參數指定可寫入的安裝根目錄。新 shell 可使用腳本輸出的 PATH，或直接呼叫安裝目錄下的 `bin/gcloud`。其他平台依 [Google 官方安裝方式](https://docs.cloud.google.com/sdk/docs/install-sdk)。
+預設位置是儲存庫內已忽略的 `.cache/codex-mcp/google-cloud-sdk`，因此可在 Codex Cloud 的 workspace sandbox 內安裝。可傳入第一個參數指定其他可寫入的安裝根目錄。新 shell 可使用腳本輸出的 PATH，或直接呼叫安裝目錄下的 `bin/gcloud`。其他平台依 [Google 官方安裝方式](https://docs.cloud.google.com/sdk/docs/install-sdk)。
 
 ## 憑證
 
 先重用同一環境中的有效憑證，只在缺少所需身分時登入。家目錄不可寫時，先建立權限為 `700` 的持久私有目錄，並讓登入和後續命令使用相同 `CLOUDSDK_CONFIG`；該目錄包含憑證，不得提交或放入日誌。
 
 ```bash
+install -d -m 700 .cache/gcloud-config
+export CLOUDSDK_CONFIG="$PWD/.cache/gcloud-config"
 gcloud auth list --filter=status:ACTIVE --format='value(account)' --quiet
 gcloud auth login --no-launch-browser --quiet
 ```

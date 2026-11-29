@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-prefix="$HOME/.local/share/codex-mcp/shadcn"
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+prefix="$root/.cache/codex-mcp/shadcn"
+readonly package='shadcn@4.23.1'
 if (( $# > 1 )) || [[ $# == 1 && $1 != --update && $1 != --register-only ]]; then
   echo "Usage: $0 [--update | --register-only]" >&2
   exit 2
@@ -12,6 +14,9 @@ if [[ ${1:-} == --register-only ]]; then
     exit 1
   fi
 elif [[ ${1:-} == --update || ! -x "$prefix/bin/shadcn" ]]; then
-  "$(dirname "$0")/../tooling/node.sh" npm install --global --prefix "$prefix" --no-audit --no-fund 'shadcn@latest'
+  "$(dirname "$0")/../tooling/node.sh" npm install --global --prefix "$prefix" --no-audit --no-fund "$package"
 fi
-codex mcp add shadcn -- "$prefix/bin/shadcn" mcp
+printf -v launch 'cd %q && exec %q mcp' "$root/frontend/miniapp" "$prefix/bin/shadcn"
+codex mcp add shadcn \
+  --env "NPM_CONFIG_CACHE=$root/.cache/npm" \
+  -- bash -lc "$launch"

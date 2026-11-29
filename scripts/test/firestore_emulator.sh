@@ -4,12 +4,13 @@
 set -euo pipefail
 
 backend=$(cd "$(dirname "$0")/../../backend" && pwd)
-go_tool="$(dirname "$backend")/scripts/tooling/go.sh"
-cache=${FIRESTORE_TOOL_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/line-mini-app-bot/firestore}
+root=$(dirname "$backend")
+go_tool="$root/scripts/tooling/go.sh"
+cache=${FIRESTORE_TOOL_CACHE:-$root/.cache/firestore}
 port=${FIRESTORE_TEST_PORT:-18080}
 [[ $(uname -sm) == 'Linux x86_64' ]] || { echo 'Requires Linux x86_64' >&2; exit 1; }
 [[ $port =~ ^[1-9][0-9]{0,4}$ && $port -le 65535 ]] || { echo 'Invalid FIRESTORE_TEST_PORT' >&2; exit 1; }
-for tool in curl tar sha256sum flock go; do command -v "$tool" >/dev/null || { echo "Missing dependency: $tool" >&2; exit 1; }; done
+for tool in curl tar sha256sum flock; do command -v "$tool" >/dev/null || { echo "Missing dependency: $tool" >&2; exit 1; }; done
 mkdir -p "$cache"
 cache=$(cd "$cache" && pwd)
 run=$(mktemp -d)

@@ -12,6 +12,7 @@ register() {
 register register_github.sh
 register register_gopls.sh
 register register_graphify.sh
+register register_repomix.sh
 register install_shadcn.sh --register-only
 register install_next_devtools.sh --register-only
 register register_openai_developer_docs.sh

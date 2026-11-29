@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-prefix="$HOME/.local/share/codex-mcp/next-devtools-mcp"
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+prefix="$root/.cache/codex-mcp/next-devtools-mcp"
+readonly package='next-devtools-mcp@0.4.2'
 if (( $# > 1 )) || [[ $# == 1 && $1 != --update && $1 != --register-only ]]; then
   echo "Usage: $0 [--update | --register-only]" >&2
   exit 2
@@ -12,6 +14,9 @@ if [[ ${1:-} == --register-only ]]; then
     exit 1
   fi
 elif [[ ${1:-} == --update || ! -x "$prefix/bin/next-devtools-mcp" ]]; then
-  "$(dirname "$0")/../tooling/node.sh" npm install --global --prefix "$prefix" --no-audit --no-fund 'next-devtools-mcp@latest'
+  "$(dirname "$0")/../tooling/node.sh" npm install --global --prefix "$prefix" --no-audit --no-fund "$package"
 fi
-codex mcp add next-devtools -- "$prefix/bin/next-devtools-mcp"
+printf -v launch 'cd %q && exec %q' "$root/frontend/miniapp" "$prefix/bin/next-devtools-mcp"
+codex mcp add next-devtools \
+  --env "NPM_CONFIG_CACHE=$root/.cache/npm" \
+  -- bash -lc "$launch"

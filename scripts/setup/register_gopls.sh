@@ -1,9 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-export PATH="$HOME/.local/bin:$PATH"
-if ! gopls help mcp >/dev/null 2>&1; then
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+gopls_bin=${GOPLS_BIN:-$root/.cache/codex-mcp/gopls/bin/gopls}
+if [[ ! -x $gopls_bin ]] || ! "$gopls_bin" help mcp >/dev/null 2>&1; then
 	echo 'gopls MCP support is required. Run scripts/setup/install_gopls.sh first.' >&2
 	exit 1
 fi
-codex mcp add gopls -- "$(command -v gopls)" mcp
+mkdir -p "$root/.cache/go-build" "$root/.cache/go-mod" "$root/.cache/gopath"
+printf -v launch 'cd %q && exec %q mcp' "$root" "$gopls_bin"
+codex mcp add gopls \
+  --env "GOCACHE=$root/.cache/go-build" \
+  --env "GOMODCACHE=$root/.cache/go-mod" \
+  --env "GOPATH=$root/.cache/gopath" \
+  -- bash -lc "$launch"

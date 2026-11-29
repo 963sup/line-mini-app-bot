@@ -9,7 +9,7 @@ temporary="$root/.artifacts/repomix-full.tmp.xml"
 trap 'rm -f -- "$temporary"' EXIT
 source_sha=$(git rev-parse HEAD)
 
-scripts/tooling/node.sh npx repomix --style xml --output "$temporary"
+scripts/tooling/node.sh npx --yes repomix@1.19.0 --style xml --output "$temporary"
 if [[ $(git rev-parse HEAD) != "$source_sha" ]]; then
   echo 'HEAD changed while Repomix was running; rerun for a consistent bundle.' >&2
   exit 1

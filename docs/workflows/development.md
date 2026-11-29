@@ -73,3 +73,18 @@ Open issues｜阻礙、待決事項、下一個動作
 - Invoked／Verified：分別記錄實際呼叫結果，以及對照原始碼、設定、契約或測試的證據。
 
 `required = true` 控制已啟用 server 的啟動就緒要求；任務選用依上表判斷。MCP server 在初始化時傳回的 `instructions` 提供該服務跨工具流程、限制及速率指引，使用時仍遵循專案與使用者授權。
+
+### Codex Cloud MCP 設定
+
+先安裝本機 MCP 執行檔，再統一註冊。腳本把 Go SDK、gopls、Node MCP 工具與快取放在儲存庫內已忽略的 `.cache`，並把每個 server 的工作目錄固定在儲存庫或 Mini App；不依賴家目錄可寫，也不依賴啟動 Codex 時的目前目錄。
+
+```bash
+bash scripts/setup/install_gopls.sh
+bash scripts/setup/install_shadcn.sh
+bash scripts/setup/install_next_devtools.sh
+bash scripts/setup/register_mcp.sh
+```
+
+Graphify 與 Repomix 由已固定快取和工作目錄的註冊命令按需啟動。GitHub 需要環境中已有 `GITHUB_MCP_TOKEN`；註冊腳本只記錄變數名稱，不讀取或輸出憑證。修改註冊後須重新開啟 Codex 工作階段，因為已啟動的工作階段不會熱載入 MCP 工具。
+
+`codex mcp add` 會更新使用者層的 `$HOME/.codex/config.toml`。在 Codex Cloud 的預設 workspace sandbox 中，執行 `register_mcp.sh` 時須只核准該設定目錄的寫入權；工具本體、npm／uv／Go 快取及產物仍只寫入儲存庫的 `.cache` 或其他已忽略目錄，不應提升整個工作階段的權限。
