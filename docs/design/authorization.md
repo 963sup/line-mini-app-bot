@@ -69,6 +69,31 @@ flowchart LR
 
 後端用例負責清單、排序、預設值、授權與偏好保存；HTTP adapter 轉成生成的 DTO。後續組織資源請求須明確帶目標 organizationId，後端逐次核對資源歸屬與操作權限。切換選單只更新個人偏好。
 
-組織頁的「設定」提供 Owner 移轉。畫面從 People 名單選擇接任者，確認後以 `memberId` 呼叫 `PUT /api/v1/organizations/{organizationId}/owner`，成功回 204 並重讀名單與側欄。後端在指定組織的交易內解析成員代碼；既有使用 `userId` 的呼叫仍回 200。兩個目標欄位只能提供其一。
+組織頁的「設定」提供 Owner 移轉。畫面從 People 名單選擇接任者，確認後以 `memberId` 呼叫 `PUT /api/v1/organizations/{organizationId}/owner`，成功回 204 並重讀名單與側欄。後端在指定組織的交易內解析成員代碼。請求以組織範圍內的成員代碼指定接任者。
 
 [組織契約](../../api/contract/organization/context.yaml)
+
+## P1-A1 資源治理分析
+
+以 P0 正式 Membership 為資格權威。逐項操作沿用[七要素矩陣](business_capability_model.md#七要素用例矩陣)、[資格治理矩陣](membership_governance.md#操作矩陣)及[契約清冊](../../api/contract/capabilities.json)。本輪涵蓋十個指定領域及 Team 的 Group 讀取投影，共 85 個 operationId，其中 69 個列有消費端。LINE 私聊邀請、事件觀察及首次綁庫另按事件入口核對，沒有對應 HTTP operationId。
+
+### 關係與決策邊界
+
+| 關係        | 資料與操作語意                                                                                                                                    |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ownership   | Organization 的唯一 Owner、Enterprise 的有效 Owner 角色、Repository 的 typed owner、Project 的 Owner 範圍各自決定歸屬。企業連結組織不繼承內容權。 |
+| Membership  | 有效關係回答能否參與指定範圍。Team 另核上層資格世代；候選清單與偏好只供查詢。                                                                     |
+| Management  | Team 的管理上層決定誰可啟用及管理；組織 Owner 移轉與企業角色異動各有治理規則。                                                                    |
+| Creator     | 保存建立事實。Project、Object、Milestone 目前也比對建立者以允許編輯；原建立者退出後，共用資源缺少可接手的編輯路徑。                               |
+| Maintainer  | Team 有正式維護角色。該資格只在目前有效上層內成立，不能沿 Team 指派推導庫管理資格。                                                               |
+| Assignment  | Enterprise Team 指派給組織，提供組織內的團隊視圖；解除指派只改該組合。                                                                            |
+| Binding     | LINE groupId 識別聊天室入口。首次有效觀察可能依 actor 的組織選擇建立組織庫，否則直接以外部 actor ID 建立個人庫。後續事件沿用 binding。            |
+| Containment | Repository 收納 Object、Issue、Discussion；Project 收納 Item；新 Journal 由主庫約束發表。子資源仍有各自的修改政策。                               |
+| Reference   | Project Item 引用來源、Journal 保存當下名稱、Issue／Discussion 引用分類。只有來源授權允許時才顯示受限資料。                                       |
+
+### 現況差距與最小實作順序
+
+1. **先固定拒絕案例。** 對同一組織庫比較成員、Owner、已退出者在讀庫、改地址、分類、改正文的結果。Repository 的 Get 與 UpdateAddress 共用 CanAccess；後者在交易中重查，防止提交過時，但目前有效組織成員的可見資格同時足以修改地址。建議以現有 Owner 管理地址，保留成員讀取與內容參與，分類規則由所屬用例明定。[讀寫用例](../../backend/internal/business/repository/application/repository.go) · [分類測試](../../backend/internal/business/repository/adapter/firestore/labels_test.go)
+2. **讓共用工作可交接。** 組織 Project、Object、Milestone 先加入「建立者離開、現任 Owner 接手、原建立者重試」案例。建議在提交時由現任組織 Owner 接手維護，保留 CreatorID 原值。個人庫維持本人權限；Issue、Discussion 與 Comment 正文維持作者語意。公開內容的分類與正文在單一修改請求內分別判斷。[專案](../../backend/internal/business/project/domain/entity/project.go) · [物件](../../backend/internal/business/object/domain/policy/edit.go) · [里程碑](../../backend/internal/business/repository/domain/entity/milestones/milestone.go) · [討論](../../backend/internal/business/discussion/domain/entity/discussion.go)
+3. **分清首次綁定與建立意圖。** 首次有效群組事件把 actor 或其選定組織寫成永久庫歸屬；groupId 本身只識別 binding。先測試僅觀察、明確指定歸屬、離群後舊事件重送三種情況，再將建立組織庫的管理決策放回 Repository 用例。LINE adapter 僅提供已驗簽來源、actor 與事件時間。[綁定交易](../../backend/internal/business/repository/adapter/firestore/store.go)
+4. **最後處理跨資源撤權。** AddReference 在 Application 檢查 CanEdit、取得來源授權，再呼叫 ChangeReference；交易內再次檢查專案編輯資格有其必要。以「來源資格於預查後撤銷」測試來源與目的地是否同時受保護，再決定需移入交易的讀取。已發表 Journal 保持不可變；顯示參照時維持既有遮蔽。沿用領域用例與交易，不新增資格集合。[引用用例](../../backend/internal/business/project/application/references.go) · [引用交易](../../backend/internal/business/project/adapter/firestore/references.go) · [日誌遮蔽測試](../../backend/internal/business/journal/adapter/firestore/store_test.go)
