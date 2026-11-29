@@ -272,3 +272,64 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 		t.Fatalf("denied write changed repository: %v", err)
 	}
 }
+
+func TestRepositorySetupWithoutTeam(t *testing.T) {
+	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
+		t.Skip("requires emulator")
+	}
+	ctx := t.Context()
+	client, err := db.NewClient(ctx, "repository-governance")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	store := &Store{Client: client, ChannelID: client.Collection("channels").NewDoc().ID}
+	actor := "U" + strings.Repeat("b", 32)
+	id := strings.Repeat("c", 32)
+	group := "C" + strings.Repeat("d", 32)
+	for range 2 {
+		if err := store.CreateRepository(ctx, actor, id, "Project files", repositoryDomainEntity.OwnerUser, actor); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := store.CreateRepository(ctx, actor, id, "different", repositoryDomainEntity.OwnerUser, actor); err != repositoryDomainEntity.ErrConflict {
+		t.Fatal(err)
+	}
+	o := repositoryDomainEntity.GroupObservation{GroupID: group, Status: "ACTIVE", EventID: "join", At: time.Now()}
+	if err := store.ObserveGroup(ctx, o); err != nil {
+		t.Fatal(err)
+	}
+	linkID := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	unlinkID := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+	app := repositoryapp.Service{Governance: store, VerifyGroupMember: func(context.Context, string, string) (bool, error) { return true, nil }}
+	link := func() error { return app.ChangeLineBinding(ctx, actor, id, group, linkID, true) }
+	if err := link(); err != repositoryDomainEntity.ErrNotFound {
+		t.Fatal(err)
+	}
+	if _, err := store.channel().Collection("lineGroupSetupOperators").Doc(group).Set(ctx, map[string]any{"userId": actor}); err != nil {
+		t.Fatal(err)
+	}
+	if err := link(); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := store.GetByGroupID(ctx, group); err != nil || got.ID != id {
+		t.Fatal(got, err)
+	}
+	o.Status = "INACTIVE"
+	o.EventID = "leave"
+	o.At = o.At.Add(time.Second)
+	if err := store.ObserveGroup(ctx, o); err != nil {
+		t.Fatal(err)
+	}
+	app.VerifyGroupMember = nil
+	if err := app.ChangeLineBinding(ctx, actor, id, group, unlinkID, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := link(); err != nil {
+		t.Fatal(err)
+	}
+	snap, err := store.lineBindingRef(group).Get(ctx)
+	if err != nil || snap.Data()["repositoryId"] != nil {
+		t.Fatal(snap, err)
+	}
+}

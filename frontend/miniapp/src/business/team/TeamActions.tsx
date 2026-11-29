@@ -1,80 +1,13 @@
-import { useRef, useState, type ReactNode } from "react";
+import { ResourceAction as TeamAction } from "@/shared/ResourceAction";
 import type { components } from "@repo/api-client";
 import { useSession } from "@/identity/Session";
-import { errorMessage, rejectedAttempt, useLatestRequest } from "@/shared/http/lifecycle";
 import { FormField } from "@/shared/FormField";
-import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/shared/ui/native_select";
 
 async function teamWrite(operation: Promise<{ response: Response; error?: unknown }>) {
   const result = await operation;
   return { ...result, data: result.response.status === 204 ? null : undefined };
-}
-
-// A later rejection only describes that attempt; it cannot resolve a prior unknown result.
-function TeamAction({
-  label,
-  children,
-  execute,
-  onChanged,
-  onDenied,
-}: {
-  label: string;
-  children: ReactNode;
-  execute: (data: FormData, signal: AbortSignal) => Promise<unknown>;
-  onChanged: () => void;
-  onDenied?: (error: unknown) => void;
-}) {
-  const { run } = useLatestRequest();
-  const pending = useRef<((signal: AbortSignal) => Promise<unknown>) | null>(null);
-  const writing = useRef(false);
-  const [busy, setBusy] = useState(false),
-    [retry, setRetry] = useState(false),
-    [message, setMessage] = useState("");
-  return (
-    <form
-      className="grid gap-2"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (writing.current) return;
-        const data = new FormData(event.currentTarget);
-        pending.current ??= (signal) => execute(data, signal);
-        writing.current = true;
-        setBusy(true);
-        setMessage("");
-        void run(
-          pending.current,
-          () => {
-            pending.current = null;
-            writing.current = false;
-            setBusy(false);
-            setRetry(false);
-            setMessage("已完成。");
-            onChanged();
-          },
-          (error) => {
-            writing.current = false;
-            setBusy(false);
-            const response = error as { httpStatus?: number } | undefined;
-            const uncertain = retry || !rejectedAttempt(error, ["conflict", "not_configured"]);
-            if (!uncertain) pending.current = null;
-            setRetry(uncertain);
-            setMessage(errorMessage(error) + (uncertain ? " 結果待確認，請重試原操作。" : ""));
-            if ([401, 403, 404].includes(response?.httpStatus ?? 0)) onDenied?.(error);
-          },
-        );
-      }}
-    >
-      <fieldset disabled={busy || retry} className="grid min-w-0 gap-2">
-        {children}
-      </fieldset>
-      <Button className="justify-self-start" disabled={busy}>
-        {retry ? "重試原操作" : label}
-      </Button>
-      {message && <p role="status">{message}</p>}
-    </form>
-  );
 }
 
 export function TeamManagement({

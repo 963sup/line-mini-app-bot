@@ -1,3 +1,4 @@
+import { CreateRepository, RepositoryChat } from "./Governance";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Empty, EmptyHeader, EmptyTitle } from "@/shared/ui/empty";
@@ -236,6 +237,12 @@ function Content() {
           </>
         ) : (
           <PagePanel heading="選擇儲存庫">
+            {user && (
+              <CreateRepository
+                actor={user.userId}
+                open={(id) => window.location.assign(repositories.href(id))}
+              />
+            )}
             {repositories.items.length > 0 && (
               <FormField>
                 儲存庫
@@ -357,6 +364,7 @@ function Content() {
                       </Button>
                     </div>
                   </PagePanel>
+                  {canEditAddress && <RepositoryChat id={selected.id} onChanged={reloadDetail} />}
                   {canEditAddress ? (
                     <AddressEditor repository={selected} onUpdated={acceptDetail} />
                   ) : (

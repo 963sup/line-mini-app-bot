@@ -32,3 +32,8 @@ type AddressWriter interface {
 type OwnerAccess interface {
 	CanAccessOwner(context.Context, string, string, string) (bool, error)
 }
+
+type Governance interface {
+	CreateRepository(context.Context, string, string, string, repositoryDomainEntity.OwnerType, string) error
+	ChangeLineBinding(context.Context, string, string, string, string, bool, bool) error
+}

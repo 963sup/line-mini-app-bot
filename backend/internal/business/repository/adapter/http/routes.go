@@ -158,3 +158,46 @@ func writeError(w http.ResponseWriter, err error) bool {
 	}
 	return true
 }
+
+func (s *repositoryServer) writeGovernance(w http.ResponseWriter, r *http.Request, input any, apply func(context.Context, string) error) {
+	actor, _, ok := s.auth.Authenticate(w, r)
+	if !ok {
+		return
+	}
+	if s.service == nil || s.service.Governance == nil {
+		writeError(w, repositoryDomainEntity.ErrUnavailable)
+		return
+	}
+	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || media != "application/json" {
+		transport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+	if !transport.ReadJSON(w, r, input, "儲存庫操作內容無效。") {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
+	defer cancel()
+	if writeError(w, apply(ctx, actor)) {
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *repositoryServer) CreateRepository(w http.ResponseWriter, r *http.Request, id string) {
+	var input generated.CreateRepositoryJSONBody
+	s.writeGovernance(w, r, &input, func(ctx context.Context, actor string) error {
+		return s.service.Governance.CreateRepository(ctx, actor, id, input.Name, repositoryDomainEntity.OwnerType(input.OwnerType), input.OwnerId)
+	})
+}
+
+func (s *repositoryServer) SetRepositoryLineBinding(w http.ResponseWriter, r *http.Request, id string) {
+	var input generated.SetRepositoryLineBindingJSONBody
+	s.writeGovernance(w, r, &input, func(ctx context.Context, actor string) error {
+		if input.Action != "link" && input.Action != "unlink" {
+			return repositoryDomainEntity.ErrInput
+		}
+		return s.service.ChangeLineBinding(ctx, actor, id, input.GroupId, input.RequestId.String(), input.Action == "link")
+	})
+}

@@ -10,9 +10,11 @@ import (
 )
 
 type Service struct {
-	Store         repositoryApplicationPort.Store
-	AddressWriter repositoryApplicationPort.AddressWriter
-	OwnerAccess   repositoryApplicationPort.OwnerAccess
+	Governance        repositoryApplicationPort.Governance
+	VerifyGroupMember func(context.Context, string, string) (bool, error)
+	Store             repositoryApplicationPort.Store
+	AddressWriter     repositoryApplicationPort.AddressWriter
+	OwnerAccess       repositoryApplicationPort.OwnerAccess
 }
 
 func (s *Service) UpdateAddress(ctx context.Context, actor, id string, expectedVersion int64, address repositoryDomainEntity.Address, now time.Time) (repositoryDomainEntity.Repository, error) {
@@ -124,4 +126,22 @@ func (s *Service) OwnerID(ctx context.Context, actor, id string) (string, error)
 		return "", err
 	}
 	return item.OwnerID, nil
+}
+
+func (s *Service) ChangeLineBinding(ctx context.Context, actor, id, group, request string, linked bool) error {
+	err := s.Governance.ChangeLineBinding(ctx, actor, id, group, request, linked, false)
+	if err != repositoryDomainEntity.ErrGroupVerificationRequired {
+		return err
+	}
+	if s.VerifyGroupMember == nil {
+		return repositoryDomainEntity.ErrUnavailable
+	}
+	ok, err := s.VerifyGroupMember(ctx, group, actor)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return repositoryDomainEntity.ErrNotFound
+	}
+	return s.Governance.ChangeLineBinding(ctx, actor, id, group, request, linked, true)
 }

@@ -75,6 +75,8 @@ type IdentityServer interface {
 
 // RepositoryServer is the generated operation subset owned by this capability.
 type RepositoryServer interface {
+	CreateRepository(w http.ResponseWriter, r *http.Request, id string)
+	SetRepositoryLineBinding(w http.ResponseWriter, r *http.Request, id string)
 	ListRepositories(w http.ResponseWriter, r *http.Request, params generated.ListRepositoriesParams)
 	GetRepository(w http.ResponseWriter, r *http.Request, id string)
 	UpdateRepositoryAddress(w http.ResponseWriter, r *http.Request, id string)

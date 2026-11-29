@@ -49,6 +49,8 @@ func RegisterRepositories(public *http.ServeMux, handler RepositoryServer) {
 	public.Handle("GET /api/v1/repositories", routes)
 	public.Handle("GET /api/v1/repositories/{id}", routes)
 	public.Handle("PATCH /api/v1/repositories/{id}", routes)
+	public.Handle("PUT /api/v1/repositories/{id}", routes)
+	public.Handle("PUT /api/v1/repositories/{id}/line-binding", routes)
 }
 
 func RegisterExplore(public *http.ServeMux, handler ExploreServer) {

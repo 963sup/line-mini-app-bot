@@ -64,7 +64,7 @@ func newRepositories(firestoreConfigured bool, getFirestore func() (*firestore.C
 	}
 	projects := &projectdb.Store{Client: client, ChannelID: channel}
 	store := &repositorydb.Store{FormalOwner: ownerAccess.FormalOwner, OrganizationVisible: ownerAccess.VisibleTo, Client: client, ChannelID: channel, CountIssues: issuedb.CountRepositoryIssues, CountDiscussions: discussiondb.CountRepositoryDiscussions, CountProjects: projects.CountRepositoryProjects}
-	return &repositoryApplication.Service{Store: store, AddressWriter: store, OwnerAccess: ownerAccess}, store, nil
+	return &repositoryApplication.Service{Store: store, Governance: store, AddressWriter: store, OwnerAccess: ownerAccess}, store, nil
 }
 
 func newMilestones(r *repositoryApplication.Service, store *repositorydb.Store) *repositoryApplicationMilestones.Service {

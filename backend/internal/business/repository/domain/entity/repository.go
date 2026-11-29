@@ -92,3 +92,5 @@ type GroupObservation struct {
 	At                       time.Time
 	Users                    []string
 }
+
+var ErrGroupVerificationRequired = errors.New("current LINE group membership verification required")

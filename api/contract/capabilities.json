@@ -1728,6 +1728,34 @@
       "consumers": [
         "frontend/miniapp/src/business/team/TeamActions.tsx"
       ]
+    },
+    {
+      "operationId": "createRepository",
+      "audience": "public",
+      "method": "PUT",
+      "path": "/api/v1/repositories/{id}",
+      "owner": "repository",
+      "adapter": "backend/internal/business/repository/adapter/http/routes.go",
+      "handler": "CreateRepository",
+      "core": "backend/internal/business/repository/adapter/firestore/governance.go",
+      "specification": "docs/design/domain_rules.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/Governance.tsx"
+      ]
+    },
+    {
+      "operationId": "setRepositoryLineBinding",
+      "audience": "public",
+      "method": "PUT",
+      "path": "/api/v1/repositories/{id}/line-binding",
+      "owner": "repository",
+      "adapter": "backend/internal/business/repository/adapter/http/routes.go",
+      "handler": "SetRepositoryLineBinding",
+      "core": "backend/internal/business/repository/adapter/firestore/governance.go",
+      "specification": "docs/design/domain_rules.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/Governance.tsx"
+      ]
     }
   ],
   "events": [
@@ -1949,6 +1977,7 @@
     "/internal/summary": "Existing internal worker action; do not rename task URL.",
     "/api/v1/me/organization-context": "Current user organization selection.",
     "/api/v1/teams/{teamId}/management": "Singleton management scope of a LINE team.",
-    "/api/v1/teams/{teamId}/line-binding": "Singleton LINE chat link for a Team."
+    "/api/v1/teams/{teamId}/line-binding": "Singleton LINE chat link for a Team.",
+    "/api/v1/repositories/{id}/line-binding": "Singleton LINE chat link for a Repository."
   }
 }

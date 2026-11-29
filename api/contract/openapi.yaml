@@ -241,6 +241,9 @@
     },
     "/api/v1/teams/{teamId}/line-binding": {
       "$ref": "./team/teams.yaml#/paths/~1api~1v1~1teams~1{teamId}~1line-binding"
+    },
+    "/api/v1/repositories/{id}/line-binding": {
+      "$ref": "./repository/repositories.yaml#/paths/~1api~1v1~1repositories~1{id}~1line-binding"
     }
   },
   "components": {

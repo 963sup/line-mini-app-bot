@@ -162,6 +162,9 @@ func Run() (resultErr error) {
 	if err != nil {
 		return err
 	}
+	if repositories != nil && membershipLookup != nil {
+		repositories.VerifyGroupMember = membershipLookup.IsMember
+	}
 	var lineTeams *teamdb.LINEObservation
 	if firestoreConfigured && lineConfig.channel != "" && membershipLookup != nil {
 		client, err := getFirestore()

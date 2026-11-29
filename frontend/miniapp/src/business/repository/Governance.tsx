@@ -1,0 +1,109 @@
+import { useRef, useState } from "react";
+import { useSession } from "@/identity/Session";
+import { ResourceAction } from "@/shared/ResourceAction";
+import { FormField } from "@/shared/FormField";
+import { Input } from "@/shared/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/shared/ui/native_select";
+
+function completed<T extends { response: Response }>(result: T) {
+  return { ...result, data: result.response.status === 204 ? null : undefined };
+}
+
+export function CreateRepository({ actor, open }: { actor: string; open: (id: string) => void }) {
+  const { request } = useSession();
+  const created = useRef("");
+  const [org, setOrg] = useState(false);
+  return (
+    <ResourceAction
+      label="建立儲存庫"
+      onChanged={() => open(created.current)}
+      execute={(data, signal) => {
+        if (!data.has("repositoryId"))
+          data.set("repositoryId", crypto.randomUUID().replaceAll("-", ""));
+        const id = String(data.get("repositoryId"));
+        created.current = id;
+        return request(
+          (api, s) =>
+            api
+              .PUT("/api/v1/repositories/{id}", {
+                signal: s,
+                params: { path: { id } },
+                body: {
+                  name: String(data.get("name")).trim(),
+                  ownerType: data.get("owner") === "organization" ? "ORGANIZATION" : "USER",
+                  ownerId:
+                    data.get("owner") === "organization"
+                      ? String(data.get("organizationId")).trim()
+                      : actor,
+                },
+              })
+              .then(completed),
+          { signal },
+        );
+      }}
+    >
+      <FormField>
+        儲存庫名稱
+        <Input name="name" required maxLength={120} />
+      </FormField>
+      <FormField>
+        所有者
+        <NativeSelect
+          name="owner"
+          value={org ? "organization" : "user"}
+          onChange={(e) => setOrg(e.target.value === "organization")}
+        >
+          <NativeSelectOption value="user">我自己</NativeSelectOption>
+          <NativeSelectOption value="organization">我管理的組織</NativeSelectOption>
+        </NativeSelect>
+      </FormField>
+      {org && (
+        <FormField>
+          組織 ID
+          <Input name="organizationId" required />
+        </FormField>
+      )}
+    </ResourceAction>
+  );
+}
+
+export function RepositoryChat({ id, onChanged }: { id: string; onChanged: () => void }) {
+  const { request } = useSession();
+  return (
+    <ResourceAction
+      key={id}
+      label="更新儲存庫聊天室"
+      onChanged={onChanged}
+      execute={(data, signal) => {
+        if (!data.has("requestId")) data.set("requestId", crypto.randomUUID());
+        return request(
+          (api, s) =>
+            api
+              .PUT("/api/v1/repositories/{id}/line-binding", {
+                signal: s,
+                params: { path: { id } },
+                body: {
+                  action: data.get("action") === "unlink" ? "unlink" : "link",
+                  requestId: String(data.get("requestId")),
+                  groupId: String(data.get("groupId")).trim(),
+                },
+              })
+              .then(completed),
+          { signal },
+        );
+      }}
+    >
+      <FormField>
+        LINE 群組 ID
+        <Input name="groupId" required pattern="C[0-9a-f]{32}" />
+      </FormField>
+      <FormField>
+        聊天室操作
+        <NativeSelect name="action">
+          <NativeSelectOption value="link">連結聊天室</NativeSelectOption>
+          <NativeSelectOption value="unlink">解除連結</NativeSelectOption>
+        </NativeSelect>
+      </FormField>
+    </ResourceAction>
+  );
+}
