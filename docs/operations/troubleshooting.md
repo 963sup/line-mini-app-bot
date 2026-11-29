@@ -43,7 +43,7 @@ go -C backend run . check-firestore -document COLLECTION/DOCUMENT
 
 同步依選單定義與圖片的 SHA-256 判定是否需要寫入，並讀取遠端圖片、Alias 與預設選單以偵測外部變更。重複同步行為由[發布測試](../../backend/internal/platform/line/richmenu/publication_test.go)驗證。
 
-單次工作最多重試一次，每次皆重新核對遠端內容。發布器先清除不符合目前定義的 managed 選單與舊 Alias，再建立並驗證新選單；這段期間舊選單連結不保留，圖片或 Alias 失敗須重跑同步。同步完成後 HTTP 部署失敗不會自動回滾選單；不同 Build 仍可能先後發布不同版本，發布鎖只保證同時一個發布者，不保證提交順序。
+單次工作最多重試一次，每次皆重新核對遠端內容。發布器先建立並核對選單定義與圖片，再更新 Alias 和預設頁。確認候選承載正式流量後，允許重置的發布會再執行一次同步，刪除過時 managed 選單並讀回清單。發生部分切換時須核對流量與 LINE 入口，再決定重跑或回退。不同 Build 仍可能先後發布不同版本，發布鎖只保證同時一個發布者，不保證提交順序。
 
 ## Rich Menu 舊選單清理
 

@@ -1,5 +1,9 @@
 # 發布流程
 
+## 日常 main 發布
+
+日常開發直接發布到 Published。GitHub push 觸發的 Cloud Build 使用本庫 Dockerfile 和 cloudbuild.yaml，等待同一 SHA 的 push CI，核對 main、映像 digest、候選與正式 LIFF ID。Cloud Build 服務帳號使用既有權限。判斷是否已上線應看該 SHA 的 Cloud Build 結果和實際流量；Repository checks 只表示工程檢查結果。使用下方手動流程驗收個別候選時，仍需指定環境和是否切流。
+
 各階段的決策權與授權邊界依[產品與工程治理](../standards/governance.md#授權與決策)。
 
 ## 在 main 開發與推送
