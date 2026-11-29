@@ -93,7 +93,7 @@ func (p *publication) RoundTrip(r *http.Request) (*http.Response, error) {
 		if path == "richmenu/alias" {
 			alias = value.Alias
 		}
-		if p.failAlias && alias == "tab-two" {
+		if p.failAlias && alias == "rich-menu-tab-two" {
 			code = 500
 			break
 		}
@@ -137,28 +137,28 @@ func publicationFixture(t *testing.T) (*publication, *messaging_api.MessagingApi
 	if err := jpeg.Encode(&imageData, image.NewGray(image.Rect(0, 0, 2500, 1686)), nil); err != nil {
 		t.Fatal(err)
 	}
-	menus := []Menu{{Alias: "tab-one", Request: &messaging_api.RichMenuRequest{Name: "One", Size: &messaging_api.RichMenuSize{Width: 2500, Height: 1686}}, Image: imageData.Bytes()}, {Alias: "tab-two", Request: &messaging_api.RichMenuRequest{Name: "Two", Size: &messaging_api.RichMenuSize{Width: 2500, Height: 1686}}, Image: imageData.Bytes()}}
+	menus := []Menu{{Alias: "rich-menu-tab-one", Request: &messaging_api.RichMenuRequest{Name: "One", Size: &messaging_api.RichMenuSize{Width: 2500, Height: 1686}}, Image: imageData.Bytes()}, {Alias: "rich-menu-tab-two", Request: &messaging_api.RichMenuRequest{Name: "Two", Size: &messaging_api.RichMenuSize{Width: 2500, Height: 1686}}, Image: imageData.Bytes()}}
 	return p, api, blob, menus
 }
 
 func TestSyncStagesAllImagesAndConvergesWithoutFurtherWrites(t *testing.T) {
 	p, api, blob, menus := publicationFixture(t)
 	p.failUpload = true
-	if err := Sync(context.Background(), api, blob, menus, nil); err == nil {
+	if err := Sync(context.Background(), api, blob, menus, true); err == nil {
 		t.Fatal("upload failure accepted")
 	}
 	if len(p.aliases) != 0 || p.defaultID != "" {
 		t.Fatal("failed staging changed live navigation")
 	}
 	p.failUpload = false
-	if err := Sync(context.Background(), api, blob, menus, nil); err != nil {
+	if err := Sync(context.Background(), api, blob, menus, true); err != nil {
 		t.Fatal(err)
 	}
 	writes := p.writes
-	if p.defaultID != p.aliases["tab-one"] || !p.images[p.aliases["tab-two"]] {
+	if p.defaultID != p.aliases["rich-menu-tab-one"] || !p.images[p.aliases["rich-menu-tab-two"]] {
 		t.Fatal("publication incomplete")
 	}
-	if err := Sync(context.Background(), api, blob, menus, nil); err != nil {
+	if err := Sync(context.Background(), api, blob, menus, true); err != nil {
 		t.Fatal(err)
 	}
 	if p.writes != writes || p.creates != 2 {
@@ -172,11 +172,11 @@ func TestSyncStagesAllImagesAndConvergesWithoutFurtherWrites(t *testing.T) {
 func TestSyncAliasFailureCanConvergeAndDefaultLookupFailureStops(t *testing.T) {
 	p, api, blob, menus := publicationFixture(t)
 	p.failAlias = true
-	if err := Sync(context.Background(), api, blob, menus, nil); err == nil || p.defaultID != "" || len(p.aliases) != 1 {
+	if err := Sync(context.Background(), api, blob, menus, true); err == nil || p.defaultID != "" || len(p.aliases) != 1 {
 		t.Fatal("partial alias failure did not preserve the old default")
 	}
 	p.failAlias = false
-	if err := Sync(context.Background(), api, blob, menus, nil); err != nil {
+	if err := Sync(context.Background(), api, blob, menus, true); err != nil {
 		t.Fatal(err)
 	}
 	if p.creates != 2 {
@@ -184,7 +184,7 @@ func TestSyncAliasFailureCanConvergeAndDefaultLookupFailureStops(t *testing.T) {
 	}
 	p.defaultStatus = 500
 	writes := p.writes
-	if err := Sync(context.Background(), api, blob, menus, nil); err == nil {
+	if err := Sync(context.Background(), api, blob, menus, true); err == nil {
 		t.Fatal("default lookup failure ignored")
 	}
 	if p.writes != writes {
@@ -195,7 +195,7 @@ func TestSyncAliasFailureCanConvergeAndDefaultLookupFailureStops(t *testing.T) {
 func TestSyncRejectsRequestSizeMismatchBeforePublishing(t *testing.T) {
 	p, api, blob, menus := publicationFixture(t)
 	menus[1].Request.Size.Height = 843
-	if err := Sync(context.Background(), api, blob, menus, nil); err == nil {
+	if err := Sync(context.Background(), api, blob, menus, true); err == nil {
 		t.Fatal("accepted a request whose size differs from its image")
 	}
 	if p.writes != 0 {
@@ -205,41 +205,56 @@ func TestSyncRejectsRequestSizeMismatchBeforePublishing(t *testing.T) {
 
 func TestSyncRemovesOldManagedMenusBeforePublishing(t *testing.T) {
 	p, api, blob, menus := publicationFixture(t)
-	p.menus["old"] = "managed-attendance-in-" + strings.Repeat("a", 64)
+	p.menus["old"] = "managed-rich-menu-tab-one-" + strings.Repeat("a", 64)
 	p.requireOldGone = true
 	p.menus["foreign"] = "other-tool"
+	p.menus["foreignManaged"] = "managed-other-" + strings.Repeat("b", 64)
 	p.images["old"] = true
 	p.aliases["attendance-in"] = "old"
 	p.defaultID = "old"
-	if err := Sync(context.Background(), api, blob, menus, map[string]string{"attendance-in": "tab-one"}); err != nil {
+	if err := Sync(context.Background(), api, blob, menus, true); err != nil {
 		t.Fatal(err)
 	}
-	if p.menus["old"] != "" || p.menus["foreign"] == "" || p.aliases["attendance-in"] != "" || p.defaultID != p.aliases["tab-one"] {
+	if p.menus["old"] != "" || p.menus["foreign"] == "" || p.menus["foreignManaged"] == "" || p.aliases["attendance-in"] != "" || p.defaultID != p.aliases["rich-menu-tab-one"] {
 		t.Fatalf("old menu reset or new publication incomplete: %+v", p)
 	}
 	writes := p.writes
-	if err := Sync(context.Background(), api, blob, menus, map[string]string{"attendance-in": "tab-one"}); err != nil || p.writes != writes {
+	if err := Sync(context.Background(), api, blob, menus, true); err != nil || p.writes != writes {
 		t.Fatalf("unchanged publication wrote again: %v", err)
 	}
 }
 
-func TestSyncDoesNotRedirectUnmanagedLegacyAlias(t *testing.T) {
+func TestSyncRequiresResetAuthorizationBeforeWrites(t *testing.T) {
 	p, api, blob, menus := publicationFixture(t)
-	p.menus["foreign"] = "managed-by-another-tool"
-	p.aliases["attendance-in"] = "foreign"
-	err := Sync(context.Background(), api, blob, menus, map[string]string{"attendance-in": "tab-one"})
-	if err == nil || p.aliases["attendance-in"] != "foreign" || p.menus["foreign"] == "" || p.writes != 0 {
-		t.Fatal("unmanaged legacy alias was overridden")
+	p.menus["old"] = "managed-rich-menu-tab-one-" + strings.Repeat("a", 64)
+	p.aliases["rich-menu-tab-one"] = "old"
+	if err := Sync(context.Background(), api, blob, menus, false); err == nil || p.writes != 0 || p.menus["old"] == "" {
+		t.Fatal("unapproved reset changed managed resources")
+	}
+}
+
+func TestSyncRemovesObsoleteAliasWithoutRebuildingCurrentMenus(t *testing.T) {
+	p, api, blob, menus := publicationFixture(t)
+	if err := Sync(context.Background(), api, blob, menus, false); err != nil {
+		t.Fatal(err)
+	}
+	p.aliases["obsolete-entry"] = p.aliases["rich-menu-tab-one"]
+	writes, creates := p.writes, p.creates
+	if err := Sync(context.Background(), api, blob, menus, false); err == nil || p.writes != writes {
+		t.Fatal("unapproved alias removal caused a write")
+	}
+	if err := Sync(context.Background(), api, blob, menus, true); err != nil || p.aliases["obsolete-entry"] != "" || p.creates != creates {
+		t.Fatalf("obsolete alias reset rebuilt a current menu: %v", err)
 	}
 }
 
 func TestSyncDoesNotRedirectUnmanagedDesiredAlias(t *testing.T) {
 	p, api, blob, menus := publicationFixture(t)
 	p.menus["foreign"] = "managed-by-another-tool"
-	p.aliases["tab-one"] = "foreign"
+	p.aliases["rich-menu-tab-one"] = "foreign"
 
-	err := Sync(context.Background(), api, blob, menus, nil)
-	if err == nil || p.aliases["tab-one"] != "foreign" || p.menus["foreign"] == "" || p.writes != 0 {
+	err := Sync(context.Background(), api, blob, menus, true)
+	if err == nil || p.aliases["rich-menu-tab-one"] != "foreign" || p.menus["foreign"] == "" || p.writes != 0 {
 		t.Fatal("unmanaged desired alias was overridden")
 	}
 }
@@ -251,7 +266,7 @@ func TestSyncRemovesPrivateGridAndItsAliases(t *testing.T) {
 	p.aliases["rich-menu-private"] = "private"
 	p.aliases["rich-menu-functions"] = "private"
 	p.aliases["attendance-in"] = "private"
-	if err := Sync(context.Background(), api, blob, menus, map[string]string{"attendance-in": "tab-one", "rich-menu-private": "tab-one", "rich-menu-functions": "tab-one"}); err != nil {
+	if err := Sync(context.Background(), api, blob, menus, true); err != nil {
 		t.Fatal(err)
 	}
 	if p.menus["private"] != "" || p.aliases["attendance-in"] != "" || p.aliases["rich-menu-private"] != "" || p.aliases["rich-menu-functions"] != "" {

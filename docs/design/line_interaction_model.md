@@ -15,23 +15,23 @@ owner: LINE integration
 
 本表登錄 LINE 平台可直接觸發的 Chat、Group 與 App 入口，以及沒有畫面的 observer 與背景交付。MINI App 內部頁面跳轉、一般業務 API 與前端元件事件不重複算成 LINE 入口。
 
-| Interaction | Trigger                                                  | Context | Owner                                                                | 行為                                                | 回覆或輸出                        |
-| ----------- | -------------------------------------------------------- | ------- | -------------------------------------------------------------------- | --------------------------------------------------- | --------------------------------- |
-| Transport   | `POST /webhooks/line/{channel}`                          | 全部    | `transport/line`                                                     | 限制 body、驗簽、設定批次期限並依序分派             | HTTP 狀態                         |
-| Chat        | `FollowEvent`                                            | 私聊    | Repository                                                           | 觀測個人身分並建立或恢復個人 Repository             | 無                                |
-| Chat        | 已登錄文字指令                                           | 私聊    | Navigation、Attendance、Organization、Membership、Repository、Object | 執行對應用例或產生入口                              | Text／Quick Reply／Template／Flex |
-| Chat        | 未知文字                                                 | 私聊    | Navigation                                                           | 保持安靜                                            | 無                                |
-| Chat        | `menu`、`help`、`miniapp`、`attendance-history` postback | 私聊    | Navigation、Attendance                                               | 提供功能 Quick Reply、MINI App 入口或我的出勤       | Quick Reply／Template／Flex       |
-| Group       | `JoinEvent`                                              | 群組    | Team、Repository                                                     | 建立群組觀測                                        | 無                                |
-| Group       | `LeaveEvent`                                             | 群組    | Team、Repository                                                     | 將群組觀測標記為非啟用                              | 無                                |
-| Group       | `MemberJoinedEvent`                                      | 群組    | Team、Repository                                                     | 更新群組成員觀測                                    | 無                                |
-| Group       | 一般文字訊息                                             | 群組    | Team、Repository、Summary                                            | 更新群組觀測並靜默收集可摘要訊息                    | 無                                |
-| Group       | 已登錄文字指令                                           | 群組    | Navigation、Attendance、Summary、Object                              | 執行對應用例或產生入口                              | Text／Quick Reply／Template／Flex |
-| Group       | 位置訊息                                                 | 群組    | Weather                                                              | 查詢位置預報                                        | Text                              |
-| Group       | 符合設定的貼圖                                           | 群組    | Navigation                                                           | 顯示目前可用功能                                    | Quick Reply                       |
-| Group       | Postback                                                 | 群組    | Team、Repository、Navigation                                         | 更新觀測；已登錄 action 另執行對應互動              | 無或對應 Message                  |
-| Delivery    | 摘要背景工作完成                                         | 群組    | Summary、`platform/line.Messaging`                                   | 使用原 operation retry key 推送摘要                 | Push Text                         |
-| Publication | Rich Menu 部署工作                                       | 私聊    | Navigation、`platform/line/richmenu`                                 | 組合定義、圖片、alias，取得租約後同步並設定預設選單 | Compact 與三個出勤頁              |
+| Interaction | Trigger                                                  | Context | Owner                                                                | 行為                                          | 回覆或輸出                        |
+| ----------- | -------------------------------------------------------- | ------- | -------------------------------------------------------------------- | --------------------------------------------- | --------------------------------- |
+| Transport   | `POST /webhooks/line/{channel}`                          | 全部    | `transport/line`                                                     | 限制 body、驗簽、設定批次期限並依序分派       | HTTP 狀態                         |
+| Chat        | `FollowEvent`                                            | 私聊    | Repository                                                           | 觀測個人身分並建立或恢復個人 Repository       | 無                                |
+| Chat        | 已登錄文字指令                                           | 私聊    | Navigation、Attendance、Organization、Membership、Repository、Object | 執行對應用例或產生入口                        | Text／Quick Reply／Template／Flex |
+| Chat        | 未知文字                                                 | 私聊    | Navigation                                                           | 保持安靜                                      | 無                                |
+| Chat        | `menu`、`help`、`miniapp`、`attendance-history` postback | 私聊    | Navigation、Attendance                                               | 提供功能 Quick Reply、MINI App 入口或我的出勤 | Quick Reply／Template／Flex       |
+| Group       | `JoinEvent`                                              | 群組    | Team、Repository                                                     | 建立群組觀測                                  | 無                                |
+| Group       | `LeaveEvent`                                             | 群組    | Team、Repository                                                     | 將群組觀測標記為非啟用                        | 無                                |
+| Group       | `MemberJoinedEvent`                                      | 群組    | Team、Repository                                                     | 更新群組成員觀測                              | 無                                |
+| Group       | 一般文字訊息                                             | 群組    | Team、Repository、Summary                                            | 更新群組觀測並靜默收集可摘要訊息              | 無                                |
+| Group       | 已登錄文字指令                                           | 群組    | Navigation、Attendance、Summary、Object                              | 執行對應用例或產生入口                        | Text／Quick Reply／Template／Flex |
+| Group       | 位置訊息                                                 | 群組    | Weather                                                              | 查詢位置預報                                  | Text                              |
+| Group       | 符合設定的貼圖                                           | 群組    | Navigation                                                           | 顯示目前可用功能                              | Quick Reply                       |
+| Group       | Postback                                                 | 群組    | Team、Repository、Navigation                                         | 更新觀測；已登錄 action 另執行對應互動        | 無或對應 Message                  |
+| Delivery    | 摘要背景工作完成                                         | 群組    | Summary、`platform/line.Messaging`                                   | 使用原 operation retry key 推送摘要           | Push Text                         |
+| Publication | Rich Menu 部署工作                                       | 私聊    | Navigation、`platform/line/richmenu`                                 | 比對定義、圖片、Alias，同步並設定預設選單     | Compact 與三個出勤頁              |
 
 文字指令的完整字面值與用途見 [LINE Bot 聊天指令](../references/line_commands.md)。Observer 只記錄已驗簽的平台事實，不宣稱 LINE 群組、成員資格或外部 ID 是業務授權。
 

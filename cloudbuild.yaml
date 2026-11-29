@@ -6,6 +6,7 @@ steps:
     env:
       - 'RELEASE_BUCKET=${_RELEASE_LOCK_BUCKET}'
       - 'LINE_MESSAGING_API_CHANNEL_ID=${_MESSAGING_API_CHANNEL_ID}'
+      - 'ALLOW_RICH_MENU_RESET=${_ALLOW_RICH_MENU_RESET}'
       - 'LINE_MINI_APP_ENV=${_MINI_APP_ENV}'
       - 'LINE_MINI_APP_DEVELOPING_CHANNEL_ID=${_MINI_APP_DEVELOPING_CHANNEL_ID}'
       - 'LINE_MINI_APP_DEVELOPING_LIFF_ID=${_MINI_APP_DEVELOPING_LIFF_ID}'
@@ -29,6 +30,9 @@ steps:
         [[ "$$RELEASE_BUCKET" =~ ^[a-z0-9][a-z0-9.-]+[a-z0-9]$ ]] || { echo "Configure release lock bucket"; exit 2; }
         [[ "$${LINE_MESSAGING_API_CHANNEL_ID}" =~ ^[0-9]+$ ]] || {
           echo 'Set _MESSAGING_API_CHANNEL_ID to the Messaging API Channel ID.' >&2; exit 2;
+        }
+        [[ "$$ALLOW_RICH_MENU_RESET" == true || "$$ALLOW_RICH_MENU_RESET" == false ]] || {
+          echo '_ALLOW_RICH_MENU_RESET must be true or false.' >&2; exit 2;
         }
         case "$${LINE_MINI_APP_ENV}" in
           developing|review|published) ;;
@@ -140,7 +144,7 @@ steps:
         python3 scripts/release/check_release.py "$COMMIT_SHA" /workspace/release-build.json
 
   # A separate job publishes once per build, before exposing the new service.
-  # Each build has its own immutable job template; channel publications share a lease.
+  # Each build has its own immutable job template; the release lock serializes publication.
   - id: sync-line-navigation
     name: gcr.io/google.com/cloudsdktool/google-cloud-cli:592.0.0-slim
     entrypoint: bash
@@ -163,7 +167,7 @@ steps:
       - --task-timeout=600s
       - --cpu=1
       - --memory=512Mi
-      - '--set-env-vars=^|^GOOGLE_CLOUD_PROJECT=$PROJECT_ID|LINE_MESSAGING_API_CHANNEL_ID=${_MESSAGING_API_CHANNEL_ID}|LINE_MINI_APP_ENV=${_MINI_APP_ENV}|LINE_MINI_APP_DEVELOPING_CHANNEL_ID=${_MINI_APP_DEVELOPING_CHANNEL_ID}|LINE_MINI_APP_DEVELOPING_LIFF_ID=${_MINI_APP_DEVELOPING_LIFF_ID}|LINE_MINI_APP_DEVELOPING_ENDPOINT_URL=${_MINI_APP_DEVELOPING_ENDPOINT_URL}|LINE_MINI_APP_REVIEW_CHANNEL_ID=${_MINI_APP_REVIEW_CHANNEL_ID}|LINE_MINI_APP_REVIEW_LIFF_ID=${_MINI_APP_REVIEW_LIFF_ID}|LINE_MINI_APP_REVIEW_ENDPOINT_URL=${_MINI_APP_REVIEW_ENDPOINT_URL}|LINE_MINI_APP_PUBLISHED_CHANNEL_ID=${_MINI_APP_PUBLISHED_CHANNEL_ID}|LINE_MINI_APP_PUBLISHED_LIFF_ID=${_MINI_APP_PUBLISHED_LIFF_ID}|LINE_MINI_APP_PUBLISHED_ENDPOINT_URL=${_MINI_APP_PUBLISHED_ENDPOINT_URL}'
+      - '--set-env-vars=^|^GOOGLE_CLOUD_PROJECT=$PROJECT_ID|LINE_MESSAGING_API_CHANNEL_ID=${_MESSAGING_API_CHANNEL_ID}|LINE_MINI_APP_ENV=${_MINI_APP_ENV}|LINE_RICH_MENU_RESET_ALLOWED=${_ALLOW_RICH_MENU_RESET}|LINE_MINI_APP_DEVELOPING_CHANNEL_ID=${_MINI_APP_DEVELOPING_CHANNEL_ID}|LINE_MINI_APP_DEVELOPING_LIFF_ID=${_MINI_APP_DEVELOPING_LIFF_ID}|LINE_MINI_APP_DEVELOPING_ENDPOINT_URL=${_MINI_APP_DEVELOPING_ENDPOINT_URL}|LINE_MINI_APP_REVIEW_CHANNEL_ID=${_MINI_APP_REVIEW_CHANNEL_ID}|LINE_MINI_APP_REVIEW_LIFF_ID=${_MINI_APP_REVIEW_LIFF_ID}|LINE_MINI_APP_REVIEW_ENDPOINT_URL=${_MINI_APP_REVIEW_ENDPOINT_URL}|LINE_MINI_APP_PUBLISHED_CHANNEL_ID=${_MINI_APP_PUBLISHED_CHANNEL_ID}|LINE_MINI_APP_PUBLISHED_LIFF_ID=${_MINI_APP_PUBLISHED_LIFF_ID}|LINE_MINI_APP_PUBLISHED_ENDPOINT_URL=${_MINI_APP_PUBLISHED_ENDPOINT_URL}'
       - '--set-secrets=LINE_MESSAGING_API_CHANNEL_ACCESS_TOKEN=${_CHANNEL_ACCESS_TOKEN_NAME}:${_CHANNEL_ACCESS_TOKEN_VERSION}'
       - --execute-now
       - --wait
@@ -210,6 +214,7 @@ images:
 serviceAccount: 'projects/$PROJECT_ID/serviceAccounts/${_BUILD_SERVICE_ACCOUNT}@$PROJECT_ID.iam.gserviceaccount.com'
 
 substitutions:
+  _ALLOW_RICH_MENU_RESET: 'false'
   _RELEASE_LOCK_BUCKET: ''  # Required: approved bucket with conditional object writes.
   _SERVICE: line-mini-app-bot
   _MENU_STICKER_PACKAGE_ID: '14852806'

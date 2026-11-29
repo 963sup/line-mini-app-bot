@@ -15,7 +15,7 @@
 1. 經核准後，匯出現行 trigger 的非機密設定，停用舊 push trigger，等待既有正式建置到終態。列出所有相關專案／區域的 trigger，確認 main push 已無部署路徑。在此條件成立後才推送候選；用該 SHA 核對有 GitHub push CI 且未產生自動部署。
 2. 建立手動 Cloud Build trigger，使用相同 GitHub repo 的 Git source、根目錄 cloudbuild.yaml 與核准的 build 帳戶。以實際服務逐項比對 Artifact Registry、runtime 帳戶、Secret 數字版本、公開設定、CPU、最小實例、背景工作與 LINE environment；空字串可能清除有效設定。先確認目標資料索引與保留策略具相容性。資源缺少或有未核准的差異時停在此階段。
 3. 指定受控 Storage bucket 的 `_RELEASE_LOCK_BUCKET`，核對建置帳戶僅對相應鎖物件有 create/get/delete，沒有其他寫入者或生命週期規則提前刪鎖。所有正式發布使用相同 bucket、project、region、service；限制直接 deploy、build submit 與替換 substitutions 的能力。鎖與候選可能產生 Storage、Build、Run 費用。
-4. 固定 GitHub push run、完整 main SHA、變更範圍與回退前提。手動 trigger 的執行授權須涵蓋候選、LINE 同步與切流量。核准後執行 `gcloud builds triggers run "$trigger" --sha="$sha" --region="$trigger_region" --project="$project"`。CI 查不到、失敗、仍在跑、來源不可驗或 main 已前進時，停止發布。首版需先有測試 channel／裝置及資料相容證據。產品 Tag 仍依產品 Release 階段處理。
+4. 固定 GitHub push run、完整 main SHA、變更範圍與回退前提。手動 trigger 的執行授權須涵蓋候選、LINE 同步與切流量。核准後執行 `gcloud builds triggers run "$trigger" --sha="$sha" --region="$trigger_region" --project="$project"`。CI 查不到、失敗、仍在跑、來源不可驗或 main 已前進時，停止發布。首版需先有測試 channel／裝置及資料相容證據。選單若需重置，另核對 Messaging channel 與使用者綁定，取得重置授權後才在該命令加上 `--substitutions=_ALLOW_RICH_MENU_RESET=true`；預設 `false` 不會刪除。產品 Tag 仍依產品 Release 階段處理。
 
 ## 候選部署
 

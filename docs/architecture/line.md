@@ -11,7 +11,7 @@
 | 回覆、推送、重送結果                 | [Messaging](../../backend/internal/platform/line/messaging.go)         | 每次呼叫複製 SDK client 再設定 context。推送沿用 retry key；409 視為已接受。無效 reply token 轉為具名錯誤，由 transport 判斷重送策略。                                                                       |
 | Webhook 路由、驗簽、群組事件、分派   | [transport/line](../../backend/internal/transport/line/)               | 先限制原始 body 為 1 MiB 並驗簽，整批共用五秒 deadline。依序執行優先指令、觀測者、一般指令。只有對應處理器可要求重送。                                                                                       |
 | 共用選單、導覽、貼圖、Rich Menu 定義 | [navigation](../../backend/internal/transport/line/navigation/)        | 保留順序、精確貼圖配對與行動／桌面雙入口。MINI App 永久網址由平台產生。                                                                                                                                      |
-| Rich Menu 發布                       | [richmenu](../../backend/internal/platform/line/richmenu/)             | 狀態比對、清除舊 managed 選單、圖片上傳、切換 alias 與租約；獨立部署工作擁有發布期限。                                                                                                                       |
+| Rich Menu 發布                       | [richmenu](../../backend/internal/platform/line/richmenu/)             | 狀態比對、清除過時 managed 選單、圖片上傳與切換 alias；獨立部署工作擁有發布期限。                                                                                                                            |
 | 環境設定、HTTP client、依賴注入      | [bootstrap](../../backend/internal/bootstrap/)                         | LINE 登入、Messaging API、Rich Menu 發布使用各自的憑證與啟用條件。查核不得把部分設定當成完整啟用。                                                                                                           |
 | 領域指令與用例轉換                   | [business](../../backend/internal/business/) 下各領域的 `adapter/line` | Attendance 處理打卡、看板與紀錄；Membership 處理邀請；Organization 處理建立對話；Object 處理物件入口；Repository 處理工程入口與觀測；Team 處理團隊觀測；Summary 處理收集、指令與交付；Weather 處理地點預報。 |
 
@@ -32,7 +32,7 @@ Compact 與展開頁使用 Rich Menu Alias 切換，切換事件只帶 `tab`。�
 | P0     | Webhook、Summary delivery 各自執行 SDK 發送；bootstrap 各建訊息 client           | `platform/line/messaging.go` 與單一服務端 Messaging 實例                     | 失效 token 重送、供應端錯誤、取消、retry key 與簽章案例均通過。 |
 | P1     | `business/summary/adapter/line/{messagecollection,summarization}` 及入口轉發     | 同一 `adapter/line` 的 `collection.go`、`commands.go`、`summary_delivery.go` | 一般訊息維持靜默；摘要入列、排程交付與停用狀態維持原語意。      |
 | P1     | Group、Repository、Attendance 各自組裝 membership client；導航處理事件時讀取環境 | `bootstrap/line_config.go`、注入的成員查詢器與貼圖設定                       | 前兩者共用一秒期限；出勤維持五秒；跨主機重新導向被拒絕。        |
-| P2     | 啟動程式中的路由字串、租約與多處設定讀取                                         | transport 擁有路由；Rich Menu 擁有租約；bootstrap 擁有設定快照               | 維持原端點、租約文件與歷史 alias；隔離平台與業務核心的依賴。    |
+| P2     | 啟動程式中的路由字串與多處設定讀取                                               | transport 擁有路由；bootstrap 擁有設定快照                                   | 維持原端點，隔離平台與業務核心的依賴。                          |
 
 ## 保留項目
 
@@ -40,7 +40,7 @@ Compact 與展開頁使用 Rich Menu Alias 切換，切換事件只帶 `tab`。�
 - **Team 與 Repository 的觀測者**各自讀寫其領域文件。Repository 另處理個人 follow；群組觀測建立獨立 LINE Binding，首次建立的 Repository 使用已驗證 Actor 當下有效的組織選擇，否則由 Actor 個人擁有。Bot 離群只停用 Binding，不停用 Repository。共用的是已驗簽事件與群名查詢；合併寫入會改變重送時各領域的狀態邊界。
 - **各消費者的小型 Membership port**表達各自的授權需求，Go 的隱式介面讓同一平台實作可直接注入。將 port 提升為全域授權服務會把「是 LINE 群組成員」誤作「能操作特定業務資源」。
 - **能力專屬期限**來自原有行為。群名最多 400 ms，Webhook 整批五秒，摘要推送的 HTTP 上限十秒，Rich Menu 每次 HTTP 呼叫上限二十秒。發布工作額外持有八分鐘的總期限。這些用途共用標準 context 取消機制。
-- **Rich Menu 舊 alias**在發布時與淘汰的 managed 選單一併清除；發布器仍檢查擁有權，不刪除其他來源的選單。群組、Session、摘要與 Rich Menu 的 Firestore 路徑、欄位及序列化維持原格式。
+- **Rich Menu 發布**以現行選單定義與圖片比對遠端內容；不維護舊 Alias 對照。需要刪除既有 managed 資源時必須明確允許重置；不接管非本系統選單。Cloud Build 發布鎖避免同一服務的並行發布，選單同步不讀寫 Firestore。群組、Session 與摘要的 Firestore 路徑、欄位及序列化維持原格式。
 - **間接引用**包含 Enterprise、Membership、Organization、Project、Repository、Team 的 ID 驗證、查詢與 Firestore 程式。格式由 `lineid` 提供，判斷誰能操作資源由領域維護。共用 OpenAPI 產物及 HTTP 契約只描述欄位；文字生成提示中出現 LINE 字樣也不構成 LINE API 整合。
 
 ## 結構與量測
@@ -106,7 +106,7 @@ Compact 與展開頁使用 Rich Menu Alias 切換，切換事件只帶 `tab`。�
 
 - **基準**：在現有 Mini App 靜態匯出與本機 Firestore emulator 上執行完整 Go 測試及架構檢查；以獨立的基準原始碼快照確認 race 測試。基準未發現阻斷項目。
 - **分批驗收**：依次檢查 gofmt、`go build ./...`、`go vet ./...`、受影響檔案的 gopls diagnostics、單元測試、架構測試，再啟用模擬器執行整合。租約競爭測試曾發現呼叫期限到達時 gRPC 回傳的錯誤形態不同，修正為傳回呼叫端 context 的錯誤後，原測試通過。
-- **最終驗收**：完整 `go test -race -count=1 ./...` 使用獨立的 loopback Firestore emulator 及實際 Mini App 靜態匯出，含子測試共 492 項通過，零失敗、零跳過。覆蓋瀏覽器專案往返、Session 撤銷與到期、群組生命週期、Webhook 驗簽與重送、共用 client 的並行 context、Rich Menu 發布租約與歷史 alias。
+- **歷次重構驗收**：當時的 `go test -race -count=1 ./...` 使用獨立的 loopback Firestore emulator 及 MINI App 靜態匯出，含子測試共 492 項通過，零失敗、零跳過。此數字是該次重構紀錄，不代表現行版本的測試數；現行驗收依[驗證流程](../workflows/verification.md)。
 - **安全與資料**：本次 API 索引只調整 Summary 實作位置、handler 名稱及規格連結。對外 OpenAPI operation、Session、Cookie、CSRF、Firestore 文件形狀與租約集合名稱維持原狀。供應端測試使用注入的 HTTP transport；正式 channel、真實裝置及線上發布仍需另外驗證。
 
 從專案根目錄可使用下列指令重跑最終測試，前提是 Mini App 已完成靜態匯出，且本機已安裝 Playwright 與 Chromium。

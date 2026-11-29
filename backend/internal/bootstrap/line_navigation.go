@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	firestoreplatform "github.com/963sup/line-mini-app-bot/internal/platform/firestore"
 	lineplatform "github.com/963sup/line-mini-app-bot/internal/platform/line"
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/richmenu"
 	"github.com/963sup/line-mini-app-bot/internal/transport/line/navigation"
@@ -18,7 +17,7 @@ import (
 )
 
 // SyncLINENavigation runs once in the deployment job, never on service startup.
-func SyncLINENavigation(parent context.Context) (result error) {
+func SyncLINENavigation(parent context.Context) error {
 	ctx, cancel := context.WithTimeout(parent, 8*time.Minute)
 	defer cancel()
 	auth, _, err := newMiniAppAuthenticator(os.Getenv("LINE_MINI_APP_ENV"))
@@ -26,9 +25,9 @@ func SyncLINENavigation(parent context.Context) (result error) {
 		return err
 	}
 	config := messagingEnvironment()
-	token, channel, project := config.token, config.channel, os.Getenv("GOOGLE_CLOUD_PROJECT")
-	if token == "" || !validChannelID(channel) || project == "" {
-		return errors.New("LINE navigation job requires Messaging API token, channel ID and GOOGLE_CLOUD_PROJECT")
+	token, channel := config.token, config.channel
+	if token == "" || !validChannelID(channel) {
+		return errors.New("LINE navigation job requires Messaging API token and channel ID")
 	}
 	dir := os.Getenv("LINE_RICH_MENU_IMAGES_DIR")
 	if dir == "" {
@@ -51,20 +50,10 @@ func SyncLINENavigation(parent context.Context) (result error) {
 		}
 		menus = append(menus, richmenu.Menu{Alias: attendanceAlias, Request: attendance[attendanceAlias], Image: image})
 	}
-	database := os.Getenv("FIRESTORE_DATABASE_ID")
-	db, err := firestoreplatform.NewClient(ctx, project, database)
-	if err != nil {
-		return err
-	}
-	defer func() { result = errors.Join(result, db.Close()) }()
-	// The lease outlives the entire bounded job by two minutes. Every LINE call
-	// shares ctx, so the holder stops before another execution can reclaim it.
-	release, err := richmenu.AcquireLease(ctx, db, channel)
-	if err != nil {
-		return err
-	}
-	defer func() { result = errors.Join(result, release()) }()
 	client := &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	if err := lineplatform.VerifyChannelAccessToken(ctx, client, token, channel); err != nil {
+		return err
+	}
 	api, err := messaging_api.NewMessagingApiAPI(token, messaging_api.WithHTTPClient(client))
 	if err != nil {
 		return err
@@ -73,11 +62,6 @@ func SyncLINENavigation(parent context.Context) (result error) {
 	if err != nil {
 		return err
 	}
-	return richmenu.Sync(ctx, api, blob, menus, map[string]string{
-		"attendance-in":       "rich-menu-clock-in",
-		"attendance-out":      "rich-menu-clock-out",
-		"rich-menu-transfer":  "rich-menu-support",
-		"rich-menu-private":   "rich-menu-clock-in",
-		"rich-menu-functions": "rich-menu-clock-in",
-	})
+	allowReset := os.Getenv("LINE_RICH_MENU_RESET_ALLOWED") == "true"
+	return richmenu.Sync(ctx, api, blob, menus, allowReset)
 }

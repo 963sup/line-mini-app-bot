@@ -18,6 +18,8 @@
 
 完整名稱與實際讀取條件以 `backend/internal/bootstrap/`、`cloudbuild.yaml` 與 `.env.example` 為準。
 
+`LINE_MINI_APP_ENV` 僅選擇 MINI App 的 LIFF／endpoint 設定；Messaging API 的目標由 channel access token 決定。選單同步前以 LINE 官方端點核對 `LINE_MESSAGING_API_CHANNEL_ID` 與該 token 所屬 channel；現行長效 token 走 `/v2/oauth/verify`。選單重置許可只注入同步 Job，預設為 `false`，不屬於常駐服務設定。
+
 ## Google Cloud 目標
 
 正式環境使用 Google Cloud project `bubbly-area-513305-s0`。Firestore 使用該專案的 `(default)` database；部署與維運指令仍須明確指定 project ID，避免依賴本機 `gcloud` 預設值。

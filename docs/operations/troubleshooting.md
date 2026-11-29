@@ -37,18 +37,18 @@ go -C backend run . check-firestore -document COLLECTION/DOCUMENT
 
 [檢查程式](../../backend/internal/bootstrap/firestore_check.go)對指定文件執行一次 `Get`。成功代表目前身分可讀該文件；程式不印出文件內容，也不寫入資料。若收到 `NotFound`，請核對資料庫和文件路徑，讀取權限仍待確認。
 
-## Rich Menu 發布互斥與重試
+## Rich Menu 發布與重試
 
-Firestore 的 line_navigation_publication_leases/{channelID} 保存暫時 owner 與 expiresAt，與業務資料分開。Job 最多運行八分鐘，租約十分鐘，LINE 請求共用較短 context；取得租約前不發布，等待也計入工作時限。釋放時核對 owner，避免刪除別人的租約。程序崩潰後須待租約過期才能接手。此租約假設執行環境時鐘同步，不是 LINE API 支援的 fencing token。
+選單同步只由受控發布工作執行；Cloud Build 的發布鎖涵蓋 LINE Job，避免同一服務的並行發布。獨立執行 `sync-line-navigation` 前須確認沒有其他發布工作。Job 最多運行八分鐘，每次 LINE 請求另有二十秒上限。
 
-同步依選單定義與圖片的 SHA-256 判定是否需要寫入，並讀取遠端圖片、Alias 與預設選單以偵測外部變更。租約仍用於互斥；重複同步行為由[發布測試](../../backend/internal/platform/line/richmenu/publication_test.go)驗證。
+同步依選單定義與圖片的 SHA-256 判定是否需要寫入，並讀取遠端圖片、Alias 與預設選單以偵測外部變更。重複同步行為由[發布測試](../../backend/internal/platform/line/richmenu/publication_test.go)驗證。
 
-單次工作最多重試一次，每次皆重新核對遠端內容。發布器先清除不符合目前定義的 managed 選單與舊 Alias，再建立並驗證新選單；這段期間舊選單連結不保留，圖片或 Alias 失敗須重跑同步。同步完成後 HTTP 部署失敗不會自動回滾選單；不同 Build 仍可能先後發布不同版本，租約只保證同時一個發布者，不保證提交順序。
+單次工作最多重試一次，每次皆重新核對遠端內容。發布器先清除不符合目前定義的 managed 選單與舊 Alias，再建立並驗證新選單；這段期間舊選單連結不保留，圖片或 Alias 失敗須重跑同步。同步完成後 HTTP 部署失敗不會自動回滾選單；不同 Build 仍可能先後發布不同版本，發布鎖只保證同時一個發布者，不保證提交順序。
 
 ## Rich Menu 舊選單清理
 
-`rich-menu-compact`、`rich-menu-clock-in`、`rich-menu-support` 與 `rich-menu-clock-out` 是現行出勤選單。發布前核對舊 Alias 確實指向本流程管理的選單，刪除舊 Alias 與過時的 managed 選單，再發布目前定義的選單；缺少的舊 Alias 不新增。此重置方式不遷移舊選單已連結的使用者。
+`rich-menu-compact`、`rich-menu-clock-in`、`rich-menu-support` 與 `rich-menu-clock-out` 是現行出勤選單。同步器依目前定義辨識過時的 managed 選單與 Alias；無內容變更時不重建或上傳。需刪除時先確認目標 Messaging channel 與使用者綁定保留需求。只有獲准重置，才在 Cloud Build 手動觸發時設定 `_ALLOW_RICH_MENU_RESET=true`；預設值為 `false`，未授權的重置會在寫入前停止。重置不遷移個別使用者連結。
 
-圖片由根目錄執行 `pnpm rich-menu:generate TC_FONT_OTF_OR_TTF` 重新產生。腳本以 `rich_menu.json`、MINI App 共用主題 Token 與指定繁中字型為輸入，直接覆寫 `assets/line/richmenu/` 的四張 PNG；Go 使用同一份 JSON 組裝 LINE SDK 點擊區域。預設為 2500 × 250 Compact，左側展開上班頁，右側開啟 MINI App；上方在上班、支援、下班情境間切換，中間執行當前情境的唯一主要操作；點當前分頁回覆個人功能 Quick Reply，底部左側收合，右側開啟出勤 MINI App。舊六格選單與 alias 在發布時清除；當前情境不建立無效的自我切換區域。
+圖片由根目錄執行 `pnpm rich-menu:generate TC_FONT_OTF_OR_TTF` 重新產生。腳本以 `rich_menu.json`、MINI App 共用主題 Token 與指定繁中字型為輸入，直接覆寫 `assets/line/richmenu/` 的四張 PNG；Go 使用同一份 JSON 組裝 LINE SDK 點擊區域。預設為 2500 × 250 Compact，左側展開上班頁，右側開啟 MINI App；上方在上班、支援、下班情境間切換，中間執行當前情境的唯一主要操作；點當前分頁回覆個人功能 Quick Reply，底部左側收合，右側開啟出勤 MINI App。當前情境不建立無效的自我切換區域。
 
 回滾時以目標版本的選單定義重新發布，讀回預設選單與全部現行 alias；已清除的舊選單及其個別使用者連結不會復原。

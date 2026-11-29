@@ -53,6 +53,16 @@ LINE Adapter 必須將互動情境轉譯成既有業務用例；用例的 Actor�
 
 領域 Adapter 可以直接建立符合本標準的 LINE SDK 原生型別。不得建立第二套 Message、Template、Action 或路由抽象；跨領域共用只限無業務語意的傳輸驗證與發送能力。
 
+## 初始開發階段的 Rich Menu 資源管理
+
+- 現行[選單定義](../../backend/internal/transport/line/navigation/rich_menu.json)與[圖片](../../assets/line/richmenu/)是內容的唯一權威來源。內容與遠端圖片一致時重用既有選單，不重建或重傳。
+- 僅刪除 `managed-rich-menu-*` 命名空間內的過時選單，以及指向本系統選單但已不在現行定義中的 Alias。現行 Alias 若指向非本系統選單，必須停止，不得接管。
+- 重置不保留舊選單的個別使用者連結。開發或測試 Messaging channel 可在確認無保留需求後重置；`LINE_MINI_APP_ENV` 僅選擇 MINI App 設定，不代表 Messaging channel 的環境。
+- 同步前以 LINE 官方 token 驗證端點核對 access token 所屬 channel ID 與 `LINE_MESSAGING_API_CHANNEL_ID` 一致；不一致時不得寫入。現行使用的長效 token 支援此核對，變更 token 類型前須重驗官方端點。
+- published Messaging channel 若需刪除既有選單或 Alias，必須先確認使用者綁定是否須保留，並依[治理授權](governance.md#授權與決策)核准重置。同步工作預設拒絕刪除；獲准時才設定 `LINE_RICH_MENU_RESET_ALLOWED=true`。無需刪除的相同內容同步可直接執行。
+- 現階段不建立舊 Alias 對照、使用者批次遷移或多版本選單狀態。只有實際使用規模、相容性承諾、資料保留需求或正式營運風險成立時，才重新評估這些機制。
+- 選單同步僅透過受控發布工作執行，並行發布由發布鎖排除；直接執行同步命令前須先確認沒有其他發布者。
+
 ## 一對一與群組
 
 - 一對一私聊承載個人資料、個人紀錄、邀請、建立與管理入口。
