@@ -1,6 +1,7 @@
 package line
 
 import (
+	"context"
 	"time"
 
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
@@ -24,6 +25,27 @@ type GroupEvent struct {
 	Kind                      GroupEventKind
 	At                        time.Time
 	Users                     []string
+	resolvedName              string
+}
+
+// ResolveName shares a successful lookup between sequential observers of this delivery.
+func (g *GroupEvent) ResolveName(ctx context.Context, lookup func(context.Context, string) string) string {
+	if g.resolvedName == "" {
+		g.resolvedName = lookup(ctx, g.GroupID)
+	}
+	return g.resolvedName
+}
+
+// InteractionStatus reports the observed availability of the LINE group.
+func (kind GroupEventKind) InteractionStatus() string {
+	switch kind {
+	case GroupBotLeft:
+		return "INACTIVE"
+	case GroupBotJoined, GroupMessage, GroupPostback, GroupMemberJoined:
+		return "ACTIVE"
+	default:
+		return ""
+	}
 }
 
 // DecodeGroupEvent is called only after the webhook transport verifies signature.

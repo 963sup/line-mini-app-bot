@@ -205,9 +205,8 @@ func (s *Store) List(ctx context.Context, r projectApplicationPort.Scope, actor,
 		snaps = snaps[:20]
 	}
 	for _, snap := range snaps {
-		decodeScope := r
-		decodeScope.SourceRepositoryID = ""
-		i, e := decodeProject(snap, nil, decodeScope)
+		// Validate the owner document first; a repository is only a list filter.
+		i, e := decodeProject(snap, nil, projectApplicationPort.Scope{OwnerID: r.OwnerID})
 		if e != nil {
 			return projectApplicationDto.Page{}, e
 		}

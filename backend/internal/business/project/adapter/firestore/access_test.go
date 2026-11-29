@@ -443,6 +443,10 @@ func TestPersonalRepositoryAndProject(t *testing.T) {
 			}
 		}
 	})
+	filtered, err := svc.List(ctx, owner, rid, "")
+	if err != nil || len(filtered.Items) != 1 || filtered.Items[0].ID != value.ID {
+		t.Fatalf("repository filter with unsourced sibling: %+v, %v", filtered, err)
+	}
 	doc, err := root.Collection("users").Doc(owner).Collection("projects").Doc(value.ID).Get(ctx)
 	if err != nil || doc.Data()["ownerId"] != owner {
 		t.Fatal("personal project storage", err)

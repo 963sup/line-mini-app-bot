@@ -1,6 +1,7 @@
 package line
 
 import (
+	"context"
 	"reflect"
 	"strings"
 	"testing"
@@ -70,5 +71,24 @@ func TestDecodeGroupEventRejectsInvalidProtocolFacts(t *testing.T) {
 				t.Fatalf("invalid event accepted: %+v", got)
 			}
 		})
+	}
+}
+
+func TestGroupNameLookupIsSharedOnlyWithinDelivery(t *testing.T) {
+	calls := 0
+	lookup := func(context.Context, string) string {
+		calls++
+		if calls == 1 {
+			return ""
+		}
+		return "name"
+	}
+	event := GroupEvent{GroupID: "group"}
+	if event.ResolveName(t.Context(), lookup) != "" || event.ResolveName(t.Context(), lookup) != "name" || event.ResolveName(t.Context(), lookup) != "name" || calls != 2 {
+		t.Fatalf("unexpected resolution, calls=%d", calls)
+	}
+	next := GroupEvent{GroupID: "group"}
+	if next.ResolveName(t.Context(), lookup) != "name" || calls != 3 {
+		t.Fatal("lookup reused across deliveries")
 	}
 }

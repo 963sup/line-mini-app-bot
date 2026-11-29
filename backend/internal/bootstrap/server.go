@@ -162,15 +162,13 @@ func Run() (resultErr error) {
 	if err != nil {
 		return err
 	}
-	groups, groupStore, err := newGroups(firestoreConfigured, getFirestore, lineConfig.channel, membershipLookup)
-	if err != nil {
-		return err
-	}
 	var lineTeams *teamdb.LINEObservation
-	if groupStore != nil {
-		lineTeams = &teamdb.LINEObservation{Store: teamdb.Store{
-			DB: groupStore.Client, Channel: groupStore.ChannelID,
-		}}
+	if firestoreConfigured && lineConfig.channel != "" && membershipLookup != nil {
+		client, err := getFirestore()
+		if err != nil {
+			return err
+		}
+		lineTeams = &teamdb.LINEObservation{Store: teamdb.Store{DB: client, Channel: lineConfig.channel}}
 	}
 	var creation organizationline.Conversation
 	var invitations *membershipapp.Service
@@ -202,8 +200,8 @@ func Run() (resultErr error) {
 			TeamMember:         membershipdb.TeamMember,
 			OpenMembership:     membershipdb.OpenTeamMembership,
 		}
-		if groups != nil && groups.Membership != nil {
-			teamHandler.VerifyGroupMember = groups.Membership.IsMember
+		if lineTeams != nil {
+			teamHandler.VerifyGroupMember = membershipLookup.IsMember
 		}
 		enterpriseStore.Teams = teamStore.EnterpriseTeams
 		enterpriseHandler.Store = enterpriseStore
@@ -217,9 +215,9 @@ func Run() (resultErr error) {
 	httpapi.RegisterEnterprises(mux, enterpriseHandler)
 	httpapi.RegisterTeams(mux, teamHandler)
 	var groupCatalog grouphttp.Catalog
-	if groupStore != nil {
+	if lineTeams != nil {
 		teamStore := teamdb.Store{
-			DB: groupStore.Client, Channel: groupStore.ChannelID, TeamMember: membershipdb.TeamMember,
+			DB: lineTeams.DB, Channel: lineTeams.Channel, TeamMember: membershipdb.TeamMember,
 		}
 		groupCatalog = teamdb.GroupCatalog{Candidates: membershipdb.TeamCandidates, Store: teamStore}
 	}
