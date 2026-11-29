@@ -6,8 +6,6 @@
 # Generated analysis outputs
 /graphify-out/
 /repomix-output.*
-# Upstream reference pages are not application dependency evidence.
-/docs/development/tooling/frontend/shadcn-reference/snapshot/
 
 # Tests and their data are verified separately, not part of the application graph.
 **/*_test.go

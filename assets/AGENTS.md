@@ -1,7 +1,3 @@
-# Asset module rules
+# 資產維護入口
 
-This file adds asset-specific rules to the [repository rules](../AGENTS.md). Directory navigation belongs in the [root README](../README.md#%E5%B0%88%E6%A1%88%E7%B5%90%E6%A7%8B).
-
-- **Source integrity.** Asset names, dimensions, formats and click regions MUST remain aligned with their consumers. Packaged copies MUST NOT become independent sources.
-- **Build compatibility.** Contributors MUST verify that changed assets are included in generated menus and container build contexts.
-- **Publication safety.** Editing local assets does not authorize publishing LINE menus. Authorized publication MUST preserve a recoverable prior version.
+本指引適用於 assets。修改選單素材前，依[互動與素材規範](../docs/standards/line_interactions.md#選單素材)核對來源與消費端；發布與恢復依[選單維運](../docs/operations/troubleshooting.md#rich-menu-舊選單遷移)及[發布授權](../docs/standards/governance.md#授權與決策)。

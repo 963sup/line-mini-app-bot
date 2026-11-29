@@ -28,7 +28,7 @@
 
 ### 初始化與維護 Views
 
-先列出 owner 的 Projects 與儲存庫已連結的 Projects，查重後重用或建立 LINE MINI App Bot，連結儲存庫並加入版本 Issues。建立下列常用檢視，版本切換時同步更新 Milestone 篩選。
+先列出 owner 的 Projects 與儲存庫已連結的 Projects，查重後重用或建立 LINE MINI App Bot，連結儲存庫並加入版本 Issues。如查詢遭拒，在現有 Issue 記錄 owner、缺少的讀取或專案寫入能力與下次重試條件。由 owner 授予指定 Project 的最小存取權；API 未支援的檢視設定由具權限者在 GitHub Projects 介面完成並讀回。在看板可用時按需要建立下列檢視，版本切換時同步更新 Milestone 篩選。
 
 - Development Board 用 Board 按 Status 分欄、Priority 排序，顯示 Milestone 及 Labels。Todo 與 Done 欄分別提供 Backlog、Completed。
 - Current Milestone 用 Table 篩選目前 Milestone，按 Status 分組、Priority 排序。以標籤篩選 Bugs、架構與技術債；經常獨立使用時才儲存為 View。
@@ -36,8 +36,10 @@
 
 ### 建立產品 Release
 
-1. 比對上一個產品 Tag 與候選 main 完整 SHA，按[產品版本與驗收](../standards/governance.md#產品版本與驗收)判定版本。首版以現有歷史建立基線。檢查 Milestone 內 Issue 的驗收證據與未結阻擋項；未通過時維持候選狀態。
+1. 比對上一個產品 Tag 與候選 main 完整 SHA，按[產品版本與驗收](../standards/governance.md#產品版本與驗收)判定版本。執行 `pnpm api:compat --base <上一版產品 Tag>` 比對公開及內部契約。首版無已發布 Tag 時，在驗收 Issue 記錄選定的完整基準 SHA 與理由。CI 比對 push 前或 PR 目標的 SHA；發布另核對上一版，遇到既有操作差異時保存消費者、遷移及版本決策後再判定。檢查 Milestone 內 Issue 的驗收證據與未結阻擋項；未通過時維持候選狀態。
 2. 在發布驗收 Issue 記錄 SHA、該提交 CI run、Cloud Build 連結、部署環境、Container Image Digest、Cloud Run service／region／revision 與流量，以及 LINE 同步與實際操作結果。核對建置來源 SHA、產出 digest 與 revision 實際使用映像一致。無部署的版本標明原因與現行部署版本。
 3. 記錄使用者可見變更、相容性、遷移、已知限制、可恢復的 revision 或前版 digest、資料相容條件與回退後的驗證方法。依證據決定是否放行。未完成驗收不得標記正式穩定。
 4. 獲發布授權後以 `git tag -a "$version" "$sha" -m "$version"` 建立 Tag，僅推送該 ref；查遠端 peeled SHA 等於候選 SHA。以 `gh release create "$version" --verify-tag --notes-file "$notes"` 引用既有 Tag。Release Notes 放入上述證據與 Milestone 連結。若建立 Release 失敗，重試前核對既有 Tag 與 Release，保留原 Tag。
 5. 讀回 Release、Tag 與部署資訊，關閉完成的 Milestone。回退依正式流量授權，記錄實際 revision、時間與復驗結果；需修改程式時發布新版本。
+
+發布前對照當期 Milestone、CHANGELOG 的當期使用者可見變更、Wiki 的實際入口與 Release Notes。歷史限制保留其時間背景；缺少的當期內容從已驗收 Issue 與提交補入。當期驗收、實際保護規則與部署 trigger 分別讀回。push 後啟動的 Repository checks 無法阻止已同時開始的自動部署；放行若依賴該檢查，須先取得同一候選的驗證證據或經核准調整部署門檻。

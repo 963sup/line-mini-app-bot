@@ -9,7 +9,7 @@ Explore 讓已登入的 Mini App 使用者以名稱尋找站內資源。目標�
 
 ## 領域與依賴
 
-Explore 是獨立的唯讀查詢模組，負責搜尋入口、類型選擇及結果摘要。資源所屬領域擁有名稱、生命週期與可見性。第一版每次只查一種類型，採同步查詢，無須跨類型排名、聚合根或獨立索引。[查詢指引](../ddd_hexagonal/query.md)與[上下文整合指引](../ddd_hexagonal/bounded_context_integration.md)說明此分工。
+Explore 是獨立的唯讀查詢模組，負責搜尋入口、類型選擇及結果摘要。資源所屬領域擁有名稱、生命週期與可見性。第一版每次只查一種類型，採同步查詢，無須跨類型排名、聚合根或獨立索引。[查詢指引](../references/ddd_hexagonal/query.md)與[上下文整合指引](../references/ddd_hexagonal/bounded_context_integration.md)說明此分工。
 
 ### 擁有者控制探索曝光
 
@@ -60,7 +60,7 @@ frontend/miniapp/
 
 ### 六邊形邊界與函數
 
-依[六邊形架構](../ddd_hexagonal/hexagonal_architecture.md)，公開用例方法就是入站 port。出站介面由 Explore application 定義；Repository adapter 匯入該介面所使用的型別，並依賴 Repository 公開用例。[組裝根](../ddd_hexagonal/composition_root.md)負責把實作傳入建構子。HTTP DTO、Firestore 文件與 Repository entity 都在各自 adapter 邊界完成轉換。
+依[六邊形架構](../references/ddd_hexagonal/hexagonal_architecture.md)，公開用例方法就是入站 port。出站介面由 Explore application 定義；Repository adapter 匯入該介面所使用的型別，並依賴 Repository 公開用例。[組裝根](../references/ddd_hexagonal/composition_root.md)負責把實作傳入建構子。HTTP DTO、Firestore 文件與 Repository entity 都在各自 adapter 邊界完成轉換。
 
 | 位置與提案函數                                                                       | 實作責任                                                                                                                                                |
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |

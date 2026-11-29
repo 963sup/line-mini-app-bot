@@ -1,4 +1,5 @@
 """Validate repository configuration without installing tools or contacting services."""
+import argparse
 import ast
 import html
 from html.parser import HTMLParser
@@ -105,9 +106,14 @@ def check_documentation_links(root):
         ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*.md", "*.mermaid"],
         cwd=root,
     ).decode().split("\0")
-    excluded = (".agents/", ".claude/", "docs/development/tooling/frontend/shadcn-reference/snapshot/pages/")
+    excluded = (".claude/",)
     paths = sorted(root / name for name in set(names)
                    if name and not name.startswith(excluded) and (root / name).is_file())
+    owned_skills = set(subprocess.check_output(
+        ["git", "ls-files", "-z", "--", ".agents/skills/**/*.md"], cwd=root,
+    ).decode().split("\0"))
+    paths = [path for path in paths if path.relative_to(root).parts[0] != ".agents"
+             or path.relative_to(root).as_posix() in owned_skills]
     anchors = {}
     for path in paths:
         for number, target in documentation_targets(path.read_text(), path.suffix == ".mermaid"):
@@ -116,7 +122,7 @@ def check_documentation_links(root):
                 continue
             destination = (path.parent / unquote(url.path)).resolve() if url.path else path.resolve()
             location = f"{path.relative_to(root)}:{number}"
-            if not destination.exists():
+            if not destination.is_relative_to(root.resolve()) or not destination.exists():
                 raise ValueError(f"Broken documentation link in {location}: {target}")
             if url.fragment and destination.is_file() and destination.suffix == ".md":
                 if destination not in anchors:
@@ -180,4 +186,10 @@ def check_cloud_build_sources(root):
 
 
 if __name__ == "__main__":
-    print(f"Verified {check_documentation_links(ROOT)} documentation files and {check_cloud_build_sources(ROOT)} Cloud Build sources")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--only", choices=("docs", "build"))
+    only = parser.parse_args().only
+    if only != "build":
+        print(f"Verified {check_documentation_links(ROOT)} documentation files")
+    if only != "docs":
+        print(f"Verified {check_cloud_build_sources(ROOT)} Cloud Build sources")

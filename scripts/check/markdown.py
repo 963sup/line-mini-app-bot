@@ -8,11 +8,8 @@ ROOT = Path(__file__).resolve().parents[2]
 EXCLUDED = (
     ".agents/",
     ".claude/",
-    "docs/development/tooling/frontend/shadcn-reference/snapshot/",
-    "docs/references/ddd/",
 )
 LICENSES = {
-    "docs/development/tooling/frontend/shadcn-reference/LICENSE.md",
     "frontend/miniapp/src/shared/ui/LICENSE.md",
 }
 

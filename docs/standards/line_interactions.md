@@ -142,3 +142,7 @@ Flex 只允許下列已證明無法由原生 Template 完整表達的案例。�
 - SHOULD NOT introduce duplicate ownership of LINE commands or postback actions.
 - SHOULD NOT introduce independent LINE Messaging API clients outside approved composition boundaries.
 - SHOULD NOT treat provider acceptance as proof of message delivery or user receipt.
+
+## 選單素材
+
+素材名稱、圖片尺寸、格式與點擊區域須與實際消費端一致。建置副本從同一來源產生；有變更時須驗證選單產物與容器建置輸入。獲授權發布前須確認可恢復前版。

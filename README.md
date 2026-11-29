@@ -12,7 +12,6 @@ LINE MINI App Bot 是 Go 與 Next.js monorepo，整合 LINE Messaging API、MINI
 | `assets/`           | Rich Menu 等應用資產                                    |
 | `scripts/db/`       | Firestore 設定工具                                      |
 | `docs/`             | 現行工程文件                                            |
-| `docs-old/`         | 尚未蒸餾或只供歷史查閱的舊文件                          |
 
 後端入口是 `backend/main.go`，依賴在 `backend/internal/bootstrap/` 組裝。HTTP 契約以 `api/contract/` 為權威來源。
 

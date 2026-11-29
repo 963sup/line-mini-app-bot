@@ -1,5 +1,11 @@
 # Changelog
 
+下列項目保留變更當時的入口與限制。現行入口見[專案導覽](README.md)，已發布版本見 [Releases](https://github.com/963sup/line-mini-app-bot/releases)。
+
+## Unreleased
+
+- 工程交接改由原 Issue 恢復；日常文件檢查驗證連結，Repository checks 比對 API 契約基準。
+
 ## 2026-11-11 補卡與審核閉環
 
 - 沿用更正核心，支援無班次「補卡」與既有班次「更正」；一律人工核准後才生效。
@@ -7,9 +13,7 @@
 - 群組快捷入口改為「補卡」；既有「漏下班」仍可查未結束班次，「現在下班」維持真實目前時間。
 - 首版補卡申報完整已結束班次，同員工／群組重疊檢查上限1000筆；完整權限管理與仍在工作的上班補登另行擴充。
 
-此檔記錄有意義的儲存庫變更；Unreleased 不代表已發布或部署。
-
-## [Unreleased]
+## 歷史未發布變更
 
 ### Added
 
@@ -34,7 +38,7 @@
 - Graphify／Repomix 與部署 ignore 明確排除 `.agents`、`.claude`、`agent` 及 `skills-lock.json`；分析保留 `.codex`。
 - 根目錄文件補齊 Codex Cloud 工具入口、分析限制及產物處理；Go EditorConfig 明確設定 tab 寬度。
 
-### Implementation status
+### 當時的實作狀態
 
 - 現有 HTTP 服務已組裝 LINE Webhook、MINI App、出勤及摘要模組，沒有健康檢查路由；真實服務、裝置及部署驗收仍須另行確認。
 - 使用者層 Codex plugins 不包含在 Git；安裝紀錄見 docs/development/tooling/agents/skills.md。

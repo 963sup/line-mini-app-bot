@@ -2,7 +2,7 @@
 
 ## Scope and supported versions
 
-專案目前尚未宣告穩定發布或 LTS 支援範圍。安全修正以維護者目前開發版本為目標；不要將 work/main 分支存在視為已完成正式安全驗收。
+專案目前尚未宣告穩定發布或 LTS 支援範圍。安全修正以維護者目前開發版本為目標；正式驗收依[發布流程](docs/workflows/release.md)取得證據。
 本政策涵蓋本儲存庫程式、設定與憑證處理；第三方服務漏洞請依其官方通報流程處理。
 
 ## Report a vulnerability

@@ -50,3 +50,7 @@ Session cookie 必須使用 Secure、HttpOnly、Path=/、SameSite 與 host-only 
 - MUST NOT expose credentials, secrets, tokens, or sensitive data.
 - MUST NOT introduce insecure fallback behavior that permits unauthorized access.
 - MUST NOT weaken security controls to make implementation or verification pass.
+
+## 第三方依賴與事件
+
+引入或升級套件、Action、CLI 或 Skill 時，由變更者核對官方來源、固定版本或 digest、授權條款與散布義務、安裝腳本及新增權限，保留適用的 lockfile、校驗值與驗證結果。遇到來源無法核對、授權不明或需擴權時，暫停採用該版本。依套件公告或 GitHub 告警核對實際使用版本與可達路徑，選擇修補、替換或具到期條件的緩解並測試受影響消費端。敏感證據與事故通報依[安全政策](../../SECURITY.md)處理。

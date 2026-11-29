@@ -33,10 +33,6 @@
 - [LINE 後端責任與驗收](architecture/line.md)
 - [部署架構](architecture/deployment.md)
 
-## DDD 與 Hexagonal Architecture
-
-- [DDD 與 Hexagonal Architecture](ddd_hexagonal/README.md)
-
 ## 設計
 
 - [業務領域規則](design/domain_rules.md)
@@ -73,11 +69,11 @@
 
 ## 參考資料
 
+- [DDD 與 Hexagonal Architecture](references/ddd_hexagonal/README.md)
 - [LINE Bot 聊天指令](references/line_commands.md)
 - [外部系統](references/external_systems.md)
 
 ## 文件狀態
 
 - `docs/`：目前有效、應持續維護的文件
-- `docs-old/`：歷史資料，不作為現行行為或規範的權威來源
 - 原始碼與設定：實際行為的最終依據；文件與實作不一致時應同步修正文件
