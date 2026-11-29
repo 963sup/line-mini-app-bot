@@ -117,4 +117,13 @@ func TestRichMenuFunctionPostbackOpensQuickReply(t *testing.T) {
 	if !ok || reply.Token != "reply" || message.QuickReply == nil || len(message.QuickReply.Items) != 5 {
 		t.Fatalf("function entrance must reply with five shortcuts: %+v", reply)
 	}
+	for _, source := range []webhook.SourceInterface{
+		webhook.GroupSource{GroupId: "group", UserId: "user"},
+		webhook.RoomSource{RoomId: "room", UserId: "user"},
+	} {
+		event.Source = source
+		if reply := (Menu{}).ReplyForEvent(event, "https://miniapp.line.me/example", ""); reply.Message != nil || reply.Token != "" {
+			t.Errorf("function entrance must ignore %T postback: %+v", source, reply)
+		}
+	}
 }

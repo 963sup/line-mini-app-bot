@@ -26,7 +26,7 @@ type Menu struct {
 func (trigger Menu) routes() routes {
 	entries := slices.Clone(commonRoutes)
 	for _, a := range trigger.PrivateActions {
-		entries = append(entries, route{command: "/" + a.Action, action: a.Action, privatePostback: true, textReply: a.Reply})
+		entries = append(entries, route{command: "/" + a.Action, action: a.Action, privateText: true, privatePostback: true, textReply: a.Reply})
 	}
 	return indexRoutes(entries...)
 }
@@ -65,7 +65,7 @@ func (trigger Menu) parseMenu(event webhook.EventInterface, menuRoutes routes) m
 		if !exists {
 			return menuRequest{}
 		}
-		if entry.privatePostback || entry.command == "/menu" {
+		if entry.privatePostback {
 			if _, ok := e.Source.(webhook.UserSource); !ok {
 				return menuRequest{}
 			}
@@ -92,7 +92,7 @@ func (trigger Menu) parseMenu(event webhook.EventInterface, menuRoutes routes) m
 	}
 
 	entry, ok := menuRoutes.text[command]
-	if !ok || (groupID != "" && entry.privatePostback) {
+	if !ok || (groupID != "" && entry.privateText) {
 		return menuRequest{}
 	}
 	return menuRequest{token: token, command: entry.command, groupID: groupID, textReply: entry.textReply}

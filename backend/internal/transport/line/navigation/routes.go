@@ -9,6 +9,7 @@ type route struct {
 	command         string
 	aliases         []string
 	action          string
+	privateText     bool
 	privatePostback bool
 	textReply       string
 }
@@ -39,7 +40,7 @@ func indexRoutes(entries ...route) routes {
 }
 
 var commonRoutes = []route{
-	{command: "/menu", aliases: []string{"選單", "功能"}, action: "menu"},
+	{command: "/menu", aliases: []string{"選單", "功能"}, action: "menu", privatePostback: true},
 	{command: "/help", action: "help"},
 	{command: "/miniapp", action: "miniapp"},
 }
