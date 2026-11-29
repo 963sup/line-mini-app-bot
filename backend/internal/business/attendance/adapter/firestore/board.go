@@ -154,7 +154,7 @@ func (s *Attendance) DailyHeadcount(ctx context.Context, group string, start, en
 		count = 0
 		for _, employee := range employees {
 			query := employee.Collection("attendance").Where("groupID", "==", group).
-				Where("clockInAt", ">=", start).Where("clockInAt", "<", end).Limit(1)
+				Where("clockInAt", ">=", start).Where("clockInAt", "<", end).OrderBy("clockInAt", db.Desc).Limit(1)
 			docs, err := tx.Documents(query).GetAll()
 			if err != nil {
 				return err
