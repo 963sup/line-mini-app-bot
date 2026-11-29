@@ -202,8 +202,8 @@ func Run() (resultErr error) {
 			TeamMember:         membershipdb.TeamMember,
 			OpenMembership:     membershipdb.OpenTeamMembership,
 		}
-		if lineTeams != nil && lineTeams.Membership != nil {
-			teamHandler.VerifyGroupMember = lineTeams.Membership.IsMember
+		if groups != nil && groups.Membership != nil {
+			teamHandler.VerifyGroupMember = groups.Membership.IsMember
 		}
 		enterpriseStore.Teams = teamStore.EnterpriseTeams
 		enterpriseHandler.Store = enterpriseStore
