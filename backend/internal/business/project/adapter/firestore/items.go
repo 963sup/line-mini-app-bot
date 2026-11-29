@@ -31,8 +31,8 @@ type itemDocument struct {
 	CreatedAt          time.Time `firestore:"createdAt"`
 }
 
-func (s *Store) sourceIssue(tx *db.Transaction, source projectDomainEntity.Source, id string) (projectDomainEntity.Item, error) {
-	if err := s.checkSourceRepository(tx, source); err != nil {
+func (s *Store) sourceIssue(tx *db.Transaction, actor string, source projectDomainEntity.Source, id string) (projectDomainEntity.Item, error) {
+	if err := s.checkSourceRepository(tx, actor, source); err != nil {
 		return projectDomainEntity.Item{}, err
 	}
 	return s.readIssue(tx, source.ID, id)
@@ -72,7 +72,7 @@ func (s *Store) readItem(tx *db.Transaction, r projectApplicationPort.Scope, pid
 	if d.SourceRepositoryID != r.SourceRepositoryID || itemReference(d).SourceType != "issue" {
 		return projectDomainEntity.Item{}, projectDomainEntity.ErrInput
 	}
-	i, e := s.sourceIssue(tx, projectDomainEntity.Source{ID: r.SourceRepositoryID, OwnerID: r.OwnerID}, d.SourceID)
+	i, e := s.sourceIssue(tx, r.Actor, projectDomainEntity.Source{ID: r.SourceRepositoryID, OwnerID: r.OwnerID}, d.SourceID)
 	if e != nil {
 		return projectDomainEntity.Item{}, e
 	}
@@ -116,7 +116,7 @@ func (s *Store) Progress(ctx context.Context, r projectApplicationPort.Scope, re
 			}
 			// All matching references share one repository and transaction snapshot.
 			if result.IssueCount == 0 {
-				e = s.checkSourceRepository(tx, source)
+				e = s.checkSourceRepository(tx, r.Actor, source)
 			}
 			var i projectDomainEntity.Item
 			if e == nil {
@@ -237,7 +237,7 @@ func (s *Store) ChangeItem(ctx context.Context, r projectApplicationPort.Scope, 
 			}
 		}
 		if add {
-			if _, e := s.sourceIssue(tx, projectDomainEntity.Source{ID: r.SourceRepositoryID, OwnerID: r.OwnerID}, target); e != nil {
+			if _, e := s.sourceIssue(tx, r.Actor, projectDomainEntity.Source{ID: r.SourceRepositoryID, OwnerID: r.OwnerID}, target); e != nil {
 				return e
 			}
 		}

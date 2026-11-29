@@ -122,7 +122,7 @@ func TestEmulatorPerformanceBaseline(t *testing.T) {
 			rid, pid := fmt.Sprintf("%032x", 1), strings.Repeat("f", 32)
 			parent := root.Collection("repositories").Doc(rid)
 			project := root.Collection("users").Doc(actor).Collection("projects").Doc(pid)
-			ps := &projectdb.Store{Sources: projectSourceReaders, Client: client, ChannelID: channel}
+			ps := &projectdb.Store{Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}
 			rs := &repodb.Store{Client: client, ChannelID: channel, CountIssues: issuedb.CountRepositoryIssues, CountDiscussions: discussiondb.CountRepositoryDiscussions, CountProjects: ps.CountRepositoryProjects}
 			repositories := &repoapp.Service{Store: rs}
 			proj := &projectapp.Service{Store: ps, Sources: projectsource.Sources{Repositories: repositories}}

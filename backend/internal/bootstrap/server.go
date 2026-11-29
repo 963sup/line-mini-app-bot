@@ -226,7 +226,7 @@ func Run() (resultErr error) {
 	}
 	var projects *projectApplication.Service
 	if sessions != nil {
-		projects = newProjects(db, lineConfig.channel, repositories, repositoryOwners)
+		projects = newProjects(db, lineConfig.channel, repositories, repositoryStore, repositoryOwners)
 	}
 	journalhttp.Register(mux, newJournals(groupCatalog, repositoryStore, repositories, projects), auth)
 	grouphttp.Register(mux, groupCatalog, auth)

@@ -117,7 +117,7 @@ func TestSourceHydrationFailurePreservesProjectMetadata(t *testing.T) {
 	if _, err = issue.Set(ctx, issueData); err != nil {
 		t.Fatal(err)
 	}
-	store := &projectDB.Store{Sources: projectSourceReaders, Client: client, ChannelID: channel}
+	store := &projectDB.Store{Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}
 	svc := &projectApplication.Service{Groups: projectgroup.Access{Groups: &groupquery.Service{Store: groups, Membership: membership{}}}, Sources: &sourceAccess{root: root}, Store: store}
 	created, err := svc.Create(ctx, "owner", gid, "source-failure-key-001", projectDomainEntity.Content{Title: "owned metadata", SourceRepositoryID: rid})
 	if err != nil {
@@ -201,7 +201,7 @@ func TestOwnerProjectStorageRightsAndLegacyAlias(t *testing.T) {
 		t.Fatal(err)
 	}
 	source := &sourceAccess{root: root}
-	store := &projectDB.Store{Sources: projectSourceReaders, Client: client, ChannelID: channel}
+	store := &projectDB.Store{Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}
 	svc := &projectApplication.Service{Groups: projectgroup.Access{Groups: &groupquery.Service{Store: ss, Membership: membership{}}}, Sources: source, Store: store}
 	content := projectDomainEntity.Content{Title: "Group project", SourceRepositoryID: rid}
 	key := "stable-create-key-0001"
@@ -394,7 +394,7 @@ func TestPersonalRepositoryAndProject(t *testing.T) {
 		t.Fatal("foreign repository read", err)
 	}
 	access := &sourceAccess{root: root}
-	svc := projectApplication.Service{Groups: projectgroup.Access{Groups: &groupquery.Service{}}, Sources: access, Store: &projectDB.Store{Sources: projectSourceReaders, Client: client, ChannelID: channel}}
+	svc := projectApplication.Service{Groups: projectgroup.Access{Groups: &groupquery.Service{}}, Sources: access, Store: &projectDB.Store{Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}}
 	value, err := svc.Create(ctx, owner, owner, "personal-project-0001", projectDomainEntity.Content{Title: "工程", SourceRepositoryID: rid})
 	if err != nil {
 		t.Fatal(err)
@@ -499,7 +499,8 @@ func TestCopyPersonalProjectToOrganization(t *testing.T) {
 			t.Errorf("close Firestore client: %v", err)
 		}
 	})
-	store := &projectDB.Store{Sources: projectSourceReaders, Client: client, ChannelID: "copy-" + strconv.FormatInt(time.Now().UnixNano(), 10), OrganizationVisible: (orgdb.Store{}).VisibleTo}
+	channel := "copy-" + strconv.FormatInt(time.Now().UnixNano(), 10)
+	store := &projectDB.Store{Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel, OrganizationVisible: (orgdb.Store{}).VisibleTo}
 	root := client.Collection("channels").Doc(store.ChannelID)
 	actor := "U" + strings.Repeat("a", 32)
 	org := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
@@ -597,4 +598,20 @@ func TestCopyPersonalProjectToOrganization(t *testing.T) {
 
 }
 
-var projectSourceReaders = projectDB.SourceReaders{ActiveRepository: repoDB.ActiveOwner, Issue: issuedb.ProjectReference, Discussion: discussiondb.ProjectReference, Object: objectdb.ProjectReference}
+// Some compatibility fixtures model the retired group-owned repository format.
+func projectSourceReaders(client *db.Client, channel string) projectDB.SourceReaders {
+	root := client.Collection("channels").Doc(channel)
+	repos := &repoDB.Store{Client: client, ChannelID: root.ID, OrganizationVisible: (orgdb.Store{}).VisibleTo}
+	check := func(tx *db.Transaction, id, owner, actor string) (bool, error) {
+		if !strings.HasPrefix(owner, "C") {
+			return repos.Writable(tx, id, owner, actor)
+		}
+		doc, err := tx.Get(root.Collection("repositories").Doc(id))
+		if err != nil {
+			return false, err
+		}
+		data := doc.Data()
+		return data["id"] == id && data["ownerId"] == owner && data["status"] == "ACTIVE", nil
+	}
+	return projectDB.SourceReaders{RepositoryAccess: check, Issue: issuedb.ProjectReference, Discussion: discussiondb.ProjectReference, Object: objectdb.ProjectReference}
+}

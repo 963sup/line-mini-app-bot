@@ -32,11 +32,11 @@ func referenceID(pid string, r projectDomainEntity.Reference) string {
 	return firestorekey.JSONDigest([]string{"project-repository-reference", pid, r.SourceRepositoryID, r.SourceType, "", r.SourceID})[:32]
 }
 
-func (s *Store) checkSourceRepository(tx *db.Transaction, source projectDomainEntity.Source) error {
-	if s.Sources.ActiveRepository == nil {
+func (s *Store) checkSourceRepository(tx *db.Transaction, actor string, source projectDomainEntity.Source) error {
+	if s.Sources.RepositoryAccess == nil {
 		return projectDomainEntity.ErrUnavailable
 	}
-	active, err := s.Sources.ActiveRepository(tx, s.channel(), source.ID, source.OwnerID)
+	active, err := s.Sources.RepositoryAccess(tx, source.ID, source.OwnerID, actor)
 	if err != nil {
 		return err
 	}
@@ -46,17 +46,17 @@ func (s *Store) checkSourceRepository(tx *db.Transaction, source projectDomainEn
 	return nil
 }
 
-func (s *Store) sourceReference(tx *db.Transaction, source projectDomainEntity.Source, ref projectDomainEntity.Reference) (projectDomainEntity.Reference, error) {
+func (s *Store) sourceReference(tx *db.Transaction, actor string, source projectDomainEntity.Source, ref projectDomainEntity.Reference) (projectDomainEntity.Reference, error) {
 	ref.SourceRepositoryID = source.ID
 	if ref.SourceType == "issue" {
-		i, err := s.sourceIssue(tx, source, ref.SourceID)
+		i, err := s.sourceIssue(tx, actor, source, ref.SourceID)
 		if err != nil {
 			return projectDomainEntity.Reference{}, err
 		}
 		ref.SourceTitle, ref.SourceState = i.Title, i.State
 		return ref, nil
 	}
-	if err := s.checkSourceRepository(tx, source); err != nil {
+	if err := s.checkSourceRepository(tx, actor, source); err != nil {
 		return projectDomainEntity.Reference{}, err
 	}
 	if ref.SourceType == "discussion" {
@@ -147,7 +147,7 @@ func (s *Store) ListReferences(ctx context.Context, r projectApplicationPort.Sco
 				allowed = linkErr == nil
 			}
 			if allowed {
-				current, e := s.sourceReference(tx, selected, ref)
+				current, e := s.sourceReference(tx, r.Actor, selected, ref)
 				if e == nil {
 					ref = current
 					ref.SourceUnavailable = false
@@ -218,7 +218,7 @@ func (s *Store) ChangeReference(ctx context.Context, r projectApplicationPort.Sc
 				}
 				return e
 			}
-			if _, e = s.sourceReference(tx, selected, ref); e != nil {
+			if _, e = s.sourceReference(tx, r.Actor, selected, ref); e != nil {
 				if status.Code(e) == codes.NotFound {
 					return projectDomainEntity.ErrInput
 				}

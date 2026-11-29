@@ -13,10 +13,10 @@ import (
 	repositoryApplication "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
 )
 
-func newProjects(client *firestore.Client, channel string, repositories *repositoryApplication.Service, organizations *orgdb.Store) *projectApplication.Service {
-	if client == nil || channel == "" || organizations == nil {
+func newProjects(client *firestore.Client, channel string, repositories *repositoryApplication.Service, repoStore *repositorydb.Store, organizations *orgdb.Store) *projectApplication.Service {
+	if client == nil || channel == "" || organizations == nil || repoStore == nil {
 		return nil
 	}
-	projects := &projectdb.Store{Client: client, ChannelID: channel, OrganizationVisible: organizations.VisibleTo, Sources: projectdb.SourceReaders{ActiveRepository: repositorydb.ActiveOwner, Issue: issuedb.ProjectReference, Discussion: discussiondb.ProjectReference, Object: objectdb.ProjectReference}}
+	projects := &projectdb.Store{Client: client, ChannelID: channel, OrganizationVisible: organizations.VisibleTo, Sources: projectdb.SourceReaders{RepositoryAccess: repoStore.Writable, Issue: issuedb.ProjectReference, Discussion: discussiondb.ProjectReference, Object: objectdb.ProjectReference}}
 	return &projectApplication.Service{AuthorizeOrganization: projects.AuthorizeOrganization, Sources: source.Sources{Repositories: repositories}, Store: projects}
 }

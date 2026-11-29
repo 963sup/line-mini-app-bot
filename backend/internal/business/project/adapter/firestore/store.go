@@ -30,7 +30,7 @@ import (
 
 type (
 	SourceReaders struct {
-		ActiveRepository func(*db.Transaction, *db.DocumentRef, string, string) (bool, error)
+		RepositoryAccess func(*db.Transaction, string, string, string) (bool, error)
 		Issue            func(*db.Transaction, *db.DocumentRef, string, string) (string, string, error)
 		Discussion       func(*db.Transaction, *db.DocumentRef, string, string) (string, error)
 		Object           func(*db.Transaction, *db.DocumentRef, string, string) (objectentity.ReferenceSnapshot, error)
@@ -258,7 +258,7 @@ func (s *Store) Create(ctx context.Context, r projectApplicationPort.Scope, acto
 			return e
 		}
 		if r.SourceRepositoryID != "" {
-			if e := s.checkSourceRepository(tx, projectDomainEntity.Source{ID: r.SourceRepositoryID, OwnerID: r.OwnerID}); e != nil {
+			if e := s.checkSourceRepository(tx, r.Actor, projectDomainEntity.Source{ID: r.SourceRepositoryID, OwnerID: r.OwnerID}); e != nil {
 				return e
 			}
 		}
@@ -399,10 +399,10 @@ func (w projectUpdateWork) RepositoryLinked(id string) (bool, error) {
 }
 
 func (w projectUpdateWork) CheckLinkSource(id string) error {
-	if w.store.Sources.ActiveRepository == nil {
+	if w.store.Sources.RepositoryAccess == nil {
 		return projectDomainEntity.ErrUnavailable
 	}
-	ok, err := w.store.Sources.ActiveRepository(w.tx, w.store.channel(), id, w.scope.SelectedSource.OwnerID)
+	ok, err := w.store.Sources.RepositoryAccess(w.tx, id, w.scope.SelectedSource.OwnerID, w.scope.Actor)
 	if err != nil {
 		return err
 	}

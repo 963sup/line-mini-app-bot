@@ -54,7 +54,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 		t.Fatal(e)
 	}
 	repository := root.Collection("repositories").Doc(rid)
-	if _, e = repository.Set(ctx, map[string]any{"id": rid, "ownerId": gid, "status": "ACTIVE", "version": int64(1)}); e != nil {
+	if _, e = repository.Set(ctx, map[string]any{"id": rid, "ownerType": "ORGANIZATION", "ownerId": gid, "status": "ACTIVE", "version": int64(1)}); e != nil {
 		t.Fatal(e)
 	}
 	oid, sid, iid, did := strings.Repeat("c", 32), strings.Repeat("d", 32), strings.Repeat("e", 32), strings.Repeat("f", 32)
@@ -72,7 +72,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 		}
 	}
 	access := &sourceAccess{root: root}
-	store := &projectDB.Store{Sources: projectSourceReaders, Client: client, ChannelID: root.ID, OrganizationVisible: (orgdb.Store{}).VisibleTo}
+	store := &projectDB.Store{Sources: projectSourceReaders(client, root.ID), Client: client, ChannelID: root.ID, OrganizationVisible: (orgdb.Store{}).VisibleTo}
 	svc := &projectApplication.Service{AuthorizeOrganization: store.AuthorizeOrganization, Sources: access, Store: store}
 	project, e := svc.Create(ctx, "owner", gid, "typed-reference-project", projectDomainEntity.Content{Title: "Existing project", SourceRepositoryID: rid})
 	if e != nil {
@@ -257,10 +257,15 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 			t.Fatal("missing source leak", ref)
 		}
 	}
-	// A second group may use the same issue ID. Its link and read authority are independent.
+	// A different organization can expose the same issue ID.
 	secondID := strings.Repeat("9", 32)
 	second := root.Collection("repositories").Doc(secondID)
-	if _, e = second.Set(ctx, map[string]any{"id": secondID, "ownerId": "C" + secondID, "status": "ACTIVE", "version": 1}); e != nil {
+	otherOwner := "99999999-9999-4999-8999-999999999999"
+	sourceOrg := root.Collection("organizations").Doc(otherOwner)
+	if _, e = sourceOrg.Set(ctx, map[string]any{"ownerUserId": "other-admin", "memberUserIds": []string{"owner"}}); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = second.Set(ctx, map[string]any{"id": secondID, "ownerType": "ORGANIZATION", "ownerId": otherOwner, "status": "ACTIVE", "version": 1}); e != nil {
 		t.Fatal(e)
 	}
 	if _, e = second.Collection("issues").Doc(iid).Set(ctx, map[string]any{"schemaVersion": 1, "id": iid, "repositoryId": secondID, "title": "Second group issue", "state": "open"}); e != nil {
@@ -272,6 +277,21 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	}
 	project, e = svc.Update(ctx, "owner", gid, project.ID, projectDomainEntity.Update{Content: projectDomainEntity.Content{Title: project.Title, Body: project.Body}, ExpectedVersion: project.Version, LinkRepositoryID: secondID})
 	if e != nil {
+		t.Fatal(e)
+	}
+	// Exercise the transaction contract independently of the outer access stub.
+	if _, e = sourceOrg.Update(ctx, []db.Update{{Path: "memberUserIds", Value: []string{}}}); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = svc.AddReference(ctx, "owner", gid, project.ID, secondRef, project.Version); !errors.Is(e, projectDomainEntity.ErrNotFound) {
+		t.Fatalf("source qualification required at commit: %v", e)
+	}
+	projectRef := root.Collection("organizations").Doc(gid).Collection("projects").Doc(project.ID)
+	snapshot, e := projectRef.Get(ctx)
+	if e != nil || snapshot.Data()["version"] != project.Version {
+		t.Fatal("rejected reference changed project", e)
+	}
+	if _, e = sourceOrg.Update(ctx, []db.Update{{Path: "memberUserIds", Value: []string{"owner"}}}); e != nil {
 		t.Fatal(e)
 	}
 	project, e = svc.AddReference(ctx, "owner", gid, project.ID, secondRef, project.Version)
@@ -301,6 +321,54 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	}
 	other, e = svc.AddReference(ctx, "owner", gid, other.ID, secondRef, other.Version)
 	if e != nil {
+		t.Fatal(e)
+	}
+	// Grant source access for setup, then verify that inspection writes consult
+	// the source organization even though project membership is unchanged.
+	if _, e = second.Collection("objects").Doc(oid).Set(ctx, data[0].fields); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = second.Collection("objects").Doc(oid).Update(ctx, []db.Update{{Path: "repositoryId", Value: secondID}, {Path: "version", Value: int64(1)}}); e != nil {
+		t.Fatal(e)
+	}
+	objRef := projectDomainEntity.Reference{SourceRepositoryID: secondID, SourceType: "object", SourceID: oid}
+	project, e = svc.AddReference(ctx, "owner", gid, project.ID, objRef, project.Version)
+	if e != nil {
+		t.Fatal(e)
+	}
+	objItems, e := projectRef.Collection("items").Where("sourceRepositoryId", "==", secondID).Documents(ctx).GetAll()
+	if e != nil {
+		t.Fatal(e)
+	}
+	var inspectionItem *db.DocumentRef
+	for _, doc := range objItems {
+		if doc.Data()["sourceType"] == "object" {
+			inspectionItem = doc.Ref
+		}
+	}
+	if inspectionItem == nil {
+		t.Fatal("missing inspection target")
+	}
+	if _, e = sourceOrg.Update(ctx, []db.Update{{Path: "memberUserIds", Value: []string{}}}); e != nil {
+		t.Fatal(e)
+	}
+	text := "inspection"
+	if _, e = svc.Inspections(ctx, "owner", gid, project.ID, inspectionItem.ID, &text); !errors.Is(e, projectDomainEntity.ErrNotFound) {
+		t.Fatalf("inspection lost its source qualification: %v", e)
+	}
+	rows, e := inspectionItem.Collection("inspectionSubmissions").Documents(ctx).GetAll()
+	if e != nil || len(rows) != 0 {
+		t.Fatal("rejected submission left evidence", e)
+	}
+	saved, e := inspectionItem.Get(ctx)
+	if e != nil || saved.Data()["latestInspectionId"] != nil {
+		t.Fatal("rejected submission changed pointer", e)
+	}
+	project, e = svc.RemoveReference(ctx, "owner", gid, project.ID, inspectionItem.ID, project.Version)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, e = sourceOrg.Update(ctx, []db.Update{{Path: "memberUserIds", Value: []string{"owner"}}}); e != nil {
 		t.Fatal(e)
 	}
 	project, e = svc.Update(ctx, "owner", gid, project.ID, projectDomainEntity.Update{Content: projectDomainEntity.Content{Title: project.Title, Body: project.Body}, ExpectedVersion: project.Version, ItemID: secondItem, ItemStatus: "done"})

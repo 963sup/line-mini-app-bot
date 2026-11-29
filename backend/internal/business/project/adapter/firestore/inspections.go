@@ -88,7 +88,7 @@ func (s *Store) Inspections(ctx context.Context, r projectApplicationPort.Scope,
 			return err
 		}
 		if note == "" {
-			if err := s.checkSourceRepository(tx, source); err != nil {
+			if err := s.checkSourceRepository(tx, r.Actor, source); err != nil {
 				return err
 			}
 			rows, err := tx.Documents(collection.OrderBy("submittedAt", db.Desc)).GetAll()
@@ -104,7 +104,7 @@ func (s *Store) Inspections(ctx context.Context, r projectApplicationPort.Scope,
 			}
 			return nil
 		}
-		ref, err := s.sourceReference(tx, source, itemReference(current))
+		ref, err := s.sourceReference(tx, r.Actor, source, itemReference(current))
 		if err != nil {
 			return err
 		}
