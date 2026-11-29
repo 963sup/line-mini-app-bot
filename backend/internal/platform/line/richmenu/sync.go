@@ -94,6 +94,7 @@ func Sync(ctx context.Context, api *messaging_api.MessagingApiAPI, blob *messagi
 			continue
 		}
 		if !ownsManagedMenu(list, old, existing.RichMenuId) && !ownsManagedMenu(list, target, existing.RichMenuId) &&
+			!ownsLegacyManagedMenu(list, legacy, existing.RichMenuId) &&
 			!ownsDesiredManagedMenu(list, seen, existing.RichMenuId) {
 			return fmt.Errorf("legacy rich menu alias %q points to an unmanaged menu", old)
 		}
@@ -205,6 +206,15 @@ func ownsManagedMenu(list *messaging_api.RichMenuListResponse, alias, id string)
 
 func ownsDesiredManagedMenu(list *messaging_api.RichMenuListResponse, desired map[string]bool, id string) bool {
 	for alias := range desired {
+		if ownsManagedMenu(list, alias, id) {
+			return true
+		}
+	}
+	return false
+}
+
+func ownsLegacyManagedMenu(list *messaging_api.RichMenuListResponse, legacy map[string]string, id string) bool {
+	for alias := range legacy {
 		if ownsManagedMenu(list, alias, id) {
 			return true
 		}

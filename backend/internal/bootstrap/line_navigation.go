@@ -51,12 +51,6 @@ func SyncLINENavigation(parent context.Context) (result error) {
 		}
 		menus = append(menus, richmenu.Menu{Alias: attendanceAlias, Request: attendance[attendanceAlias], Image: image})
 	}
-	alias := navigation.PrivateRichMenuAlias
-	image, err := os.ReadFile(filepath.Join(dir, "rich_menu_private.JPG"))
-	if err != nil {
-		return fmt.Errorf("read rich menu image %s: %w", alias, err)
-	}
-	menus = append(menus, richmenu.Menu{Alias: alias, Request: navigation.PrivateRichMenu(lineplatform.MiniAppURL(auth.LIFFID)), Image: image})
 	database := os.Getenv("FIRESTORE_DATABASE_ID")
 	db, err := firestoreplatform.NewClient(ctx, project, database)
 	if err != nil {
@@ -83,5 +77,6 @@ func SyncLINENavigation(parent context.Context) (result error) {
 		"attendance-in":      "rich-menu-clock-in",
 		"attendance-out":     "rich-menu-clock-out",
 		"rich-menu-transfer": "rich-menu-support",
+		"rich-menu-private":  "rich-menu-clock-in",
 	})
 }

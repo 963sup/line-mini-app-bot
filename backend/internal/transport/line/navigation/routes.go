@@ -39,7 +39,7 @@ func indexRoutes(entries ...route) routes {
 }
 
 var commonRoutes = []route{
-	{command: "/menu", aliases: []string{"選單", "功能"}},
+	{command: "/menu", aliases: []string{"選單", "功能"}, action: "menu"},
 	{command: "/help", action: "help"},
 	{command: "/miniapp", action: "miniapp"},
 }
