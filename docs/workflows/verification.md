@@ -1,5 +1,7 @@
 # 驗證流程
 
+交付特定提交且工作樹混有其他任務時，在隔離 checkout 核對完整 SHA，使用該版鎖檔與來源重建產物，再執行受影響的驗證。記錄實際基準、跳過項目與工作樹狀態；共享工具或下載快取前先確認不會引用另一份專案產物。
+
 驗證的目標是回答「這次變更的哪些行為已有證據」。命令成功、工具存在與環境配置存在都不是完整驗收。
 
 ## 選擇檢查
@@ -43,7 +45,7 @@ go -C backend test -count=1 architecture_test.go architecture_regression_test.go
 
 - Firestore 案例必須確認 emulator 已啟動、目標 test 實際執行且沒有 skip。
 - LINE 驗證需區分 mock、測試 channel 與真實裝置。
-- Cloud Run 驗證需記錄 revision、設定、流量與觀察窗口。
+- Cloud Run 驗證讀取服務 JSON，逐筆核對 status.traffic 的 revisionName、percent 與 tag，再由承接流量的 revision 核對映像 digest、來源 SHA 與觀察時間。保留每筆資料的對應關係；具名標籤本身不能證明承接預設流量。
 - 安全驗證需包含拒絕案例，不能只測 happy path。
 
 ## 報告
