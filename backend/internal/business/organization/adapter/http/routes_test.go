@@ -1,11 +1,15 @@
 package organizationhttp
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -44,11 +48,12 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
 		t.Skip("requires local Firestore emulator")
 	}
-	t.Run("legacy", func(t *testing.T) { workspaceLifecycle(t, false) })
-	t.Run("membership", func(t *testing.T) { workspaceLifecycle(t, true) })
+	t.Run("legacy", func(t *testing.T) { workspaceLifecycle(t, false, false) })
+	t.Run("membership", func(t *testing.T) { workspaceLifecycle(t, true, false) })
+	t.Run("migrated", func(t *testing.T) { workspaceLifecycle(t, true, true) })
 }
 
-func workspaceLifecycle(t *testing.T, formal bool) {
+func workspaceLifecycle(t *testing.T, formal, migrate bool) {
 	ctx := t.Context()
 	db, err := firestore.NewClient(ctx, "org-test-local")
 	if err != nil {
@@ -78,6 +83,10 @@ func workspaceLifecycle(t *testing.T, formal bool) {
 		ent.Role, ent.ParentIDs, ent.OpenEnterprise, ent.GrantOwner = membershipdb.EnterpriseRole, membershipdb.ParentIDs, membershipdb.OpenEnterprise, membershipdb.GrantEnterpriseOwner
 		orgs.OrganizationMember, orgs.OpenOrganization, orgs.ParentIDs, orgs.FormalRoster = membershipdb.OrganizationMember, membershipdb.OpenOrganization, membershipdb.ParentIDs, membershipdb.OrganizationRoster
 		teams.OrganizationMember, teams.OrganizationOwner, teams.EnterpriseRole = membershipdb.OrganizationMember, orgs.FormalOwner, membershipdb.EnterpriseRole
+	}
+	if migrate {
+		orgs.OpenOrganization = nil
+		ent.OpenEnterprise = nil
 	}
 	orgs.EnterpriseNavigation = ent.NavigationFacts
 	ent.Organizations, ent.Teams, ent.AttachOrganization = orgs.EnterpriseOrganizations, teams.EnterpriseTeams, orgs.AttachEnterprise
@@ -119,6 +128,24 @@ func workspaceLifecycle(t *testing.T, formal bool) {
 	}
 	enterprise := provisioned.Id
 	ep := "enterprises/" + enterprise
+	if migrate {
+		// Run the same decisions on the legacy data and on its planned projection.
+		check := func(governance int) {
+			call("GET", "organizations/"+id+"/members", "", 200)
+			call("PUT", "me/organization-context", `{"organizationId":"`+id+`"}`, 200)
+			call("GET", ep, "", 200)
+			call("GET", ep+"/membership", "", governance)
+			original := owner
+			owner = actor(other)
+			call("GET", "organizations/"+id+"/members", "", 404)
+			call("GET", ep, "", 404)
+			owner = original
+		}
+		check(404)
+		projectMigrationPlan(t, root, "organization", id)
+		projectMigrationPlan(t, root, "enterprise", enterprise)
+		check(200)
+	}
 	if !strings.Contains(string(call("POST", "enterprises", `{"name":"HQ"}`, 200)), enterprise) {
 		t.Fatal("duplicate enterprise on retry")
 	}
@@ -166,6 +193,10 @@ func workspaceLifecycle(t *testing.T, formal bool) {
 		roleChange(other, "owner", "denied", 1, 404)
 		owner = ownerID
 		roleChange(string(stranger), "removed", "remove", 1, 204)
+		call("POST", ep+"/owners", `{"userId":"`+string(stranger)+`"}`, 200)
+		roleChange(string(stranger), "member", "demote", 3, 204)
+		call("POST", ep+"/owners", `{"userId":"`+string(stranger)+`"}`, 409)
+
 		owner = ownerID
 	}
 	original := owner
@@ -285,5 +316,147 @@ func workspaceLifecycle(t *testing.T, formal bool) {
 	owner = actor(other)
 	if !strings.Contains(string(call("GET", orgPath+"/members", "", 200)), `"canRemove":true`) {
 		t.Fatal("successor does not have owner capabilities")
+	}
+}
+
+// projectMigrationPlan applies the offline planner's output only to the synthetic
+// emulator fixture. It deliberately does not implement a production cutover.
+func projectMigrationPlan(t *testing.T, root *firestore.DocumentRef, kind, id string) {
+	t.Helper()
+	ctx := t.Context()
+	ref := root.Collection(kind + "s").Doc(id)
+	snap, err := ref.Get(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := offlinePlan(t, root, kind, snap)
+	if err != nil {
+		t.Fatal(string(out), err)
+	}
+	var plan struct {
+		Relationships []struct {
+			UserId, Role        string
+			Generation, Version int64
+		}
+		OwnerState *struct {
+			OwnerUserId            string
+			MembershipOwnerVersion int64
+		}
+	}
+	if err := json.Unmarshal(out, &plan); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range plan.Relationships {
+		_, err := root.Collection("memberships").Doc(firestorekey.Encode(kind, id, r.UserId)).Create(ctx, map[string]any{"userId": r.UserId, "resourceId": id, "resourceType": kind, "role": r.Role, "generation": r.Generation, "version": r.Version, "status": "active"})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if o := plan.OwnerState; o != nil {
+		_, err := root.Collection("resourceMembershipStates").Doc(firestorekey.Encode(kind, id)).Create(ctx, map[string]any{"ownerUserId": o.OwnerUserId, "membershipOwnerVersion": o.MembershipOwnerVersion})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := ref.Update(ctx, []firestore.Update{{Path: "membershipMode", Value: "membership"}}, firestore.LastUpdateTime(snap.UpdateTime)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// offlinePlan exports this isolated fixture's candidate relationships, including
+// incomplete history that cannot safely be attributed to another resource.
+func offlinePlan(t *testing.T, root *firestore.DocumentRef, kind string, snap *firestore.DocumentSnapshot) ([]byte, error) {
+	t.Helper()
+	ctx := t.Context()
+	id := snap.Ref.ID
+	rows, err := root.Collection("memberships").Documents(ctx).GetAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	direct, derived := []any{}, []any{}
+	for _, row := range rows {
+		r := row.Data()
+		if r["resourceId"] == nil || (r["resourceId"] == id && r["resourceType"] == kind) {
+			direct = append(direct, r)
+		}
+		if r["parentId"] == id && r["parentKind"] == kind {
+			derived = append(derived, r)
+		}
+	}
+	var state any
+	st, err := root.Collection("resourceMembershipStates").Doc(firestorekey.Encode(kind, id)).Get(ctx)
+	if err == nil {
+		state = st.Data()
+	} else if status.Code(err) != codes.NotFound {
+		t.Fatal(err)
+	}
+	input := map[string]any{"channel": root.ID, "kind": kind, "id": id, "updateTime": snap.UpdateTime, "resource": snap.Data(), "ownerState": state, "relationships": direct, "derivedTeamQualifications": derived}
+	data, err := json.Marshal(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.CommandContext(ctx, "python3", "../../../../../../scripts/db/membership_dry_run.py")
+	cmd.Stdin = bytes.NewReader(data)
+	return cmd.CombinedOutput()
+}
+
+func TestOfflineMigrationStopsOnAmbiguousEmulatorHistory(t *testing.T) {
+	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
+		t.Skip("requires local emulator")
+	}
+	ctx := t.Context()
+	db, err := firestore.NewClient(ctx, "migration-history-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for _, scenario := range []string{"partial-write", "derived-team", "removed", "missing-fields", "conflicting", "unmapped-role", "missing-owner"} {
+		t.Run(scenario, func(t *testing.T) {
+			root := db.Collection("channels").NewDoc()
+			id := uuid.NewString()
+			ref := root.Collection("organizations").Doc(id)
+			resource := map[string]any{"ownerUserId": "owner"}
+			row := map[string]any{"resourceType": "organization", "resourceId": id, "userId": "former", "status": "active"}
+			switch scenario {
+			case "derived-team":
+				row = map[string]any{"resourceType": "team", "resourceId": "team", "parentKind": "organization", "parentId": id, "parentGeneration": 1}
+			case "removed":
+				row["status"] = "removed"
+			case "missing-fields":
+				row = map[string]any{"status": "active"}
+			case "unmapped-role":
+				resource["managerUserIds"] = []string{"manager"}
+			case "missing-owner":
+				delete(resource, "ownerUserId")
+			}
+			if _, err := ref.Create(ctx, resource); err != nil {
+				t.Fatal(err)
+			}
+			if scenario != "unmapped-role" && scenario != "missing-owner" {
+				if _, _, err := root.Collection("memberships").Add(ctx, row); err != nil {
+					t.Fatal(err)
+				}
+				if scenario == "conflicting" {
+					row["status"] = "removed"
+					if _, _, err := root.Collection("memberships").Add(ctx, row); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			snap, err := ref.Get(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for range 2 {
+				out, err := offlinePlan(t, root, "organization", snap)
+				if err == nil || !bytes.Contains(out, []byte("Stopped:")) {
+					t.Fatalf("planner did not stop: %s %v", out, err)
+				}
+			}
+			after, err := ref.Get(ctx)
+			if err != nil || !after.UpdateTime.Equal(snap.UpdateTime) {
+				t.Fatal("planner changed source", err)
+			}
+		})
 	}
 }

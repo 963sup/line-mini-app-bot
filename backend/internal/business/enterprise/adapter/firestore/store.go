@@ -316,6 +316,15 @@ func (w ownerChange) AddOwner() error {
 		if err != nil || role == "owner" {
 			return err
 		}
+		// The compatibility request has no version or request ID. A former
+		// owner can only be regranted through the versioned membership command.
+		_, err = w.tx.Get(formerOwner(w.ref, w.owner))
+		if err == nil {
+			return enterprise.ErrMembershipConflict
+		}
+		if status.Code(err) != codes.NotFound {
+			return err
+		}
 		if err := w.store.GrantOwner(w.tx, w.ref.Parent.Parent, w.ref.ID, w.owner); err != nil {
 			return err
 		}
@@ -386,12 +395,29 @@ func (s Store) SetMemberRole(ctx context.Context, c command.MemberChange) error 
 				return enterprise.ErrLastOwner
 			}
 		}
+		var demotingOwner bool
+		if c.Role != "owner" {
+			current, err := s.Role(tx, root, c.EnterpriseID, c.Target)
+			if err != nil {
+				return err
+			}
+			demotingOwner = current == "owner"
+		}
 		if err := s.WriteRole(tx, root, c.EnterpriseID, c.Target, c.Role); err != nil {
 			return err
+		}
+		if demotingOwner {
+			if err := tx.Set(formerOwner(ref, c.Target), map[string]any{"membershipVersion": ent.MembershipVersion + 1}); err != nil {
+				return err
+			}
 		}
 		if err := tx.Update(ref, []firestore.Update{{Path: "membershipVersion", Value: firestore.Increment(1)}}); err != nil {
 			return err
 		}
 		return tx.Create(receipt, map[string]any{"resourceType": "enterprise", "resourceId": c.EnterpriseID, "actorUserId": c.Actor, "targetUserId": c.Target, "action": "set_enterprise_member_role", "role": c.Role, "fingerprint": fingerprint, "version": ent.MembershipVersion + 1, "at": firestore.ServerTimestamp})
 	})
+}
+
+func formerOwner(enterprise *firestore.DocumentRef, user string) *firestore.DocumentRef {
+	return enterprise.Collection("formerOwners").Doc(firestorekey.Digest([]byte(user)))
 }

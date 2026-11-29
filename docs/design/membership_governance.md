@@ -48,3 +48,5 @@ Identity 確認 Cookie、Bearer 或已驗簽 LINE 事件中的本人。Organizat
 - OpenAPI operationId、公開方法、Go handler、業務實作及前端消費端的逐筆對照保存在[操作清冊](../../api/contract/capabilities.json)。[企業契約](../../api/contract/enterprise/enterprises.yaml) · [組織名單契約](../../api/contract/organization/membership.yaml)
 - 資格的交易判斷、父世代和候選索引見[資格讀取](../../backend/internal/business/membership/adapter/firestore/qualification.go)。授權回歸覆蓋 [HTTP 操作鏈](../../backend/internal/business/organization/adapter/http/routes_test.go)、[邀請與退出](../../backend/internal/business/membership/adapter/firestore/invitations_test.go)與 [Team 交易與重送](../../backend/internal/business/team/adapter/firestore/activation_test.go)。
 - 遷移所需的唯讀預演、逐操作決策比較、切換前置條件與異常恢復見[遷移流程](../workflows/membership_migration.md)。
+
+正式 Owner 降級或撤銷時，交易會記錄該使用者的異動版本。舊版新增 Owner 操作缺少請求識別與預期版本；對曾被降級的對象回覆 409，以免較早的請求重送使資格重新生效。有意再次授權時，Owner 先取得最新治理版本，再呼叫 setEnterpriseMemberRole。
