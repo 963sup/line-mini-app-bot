@@ -28,6 +28,7 @@ func Run[T any](ctx context.Context, db *firestore.Client, channel string, op fu
 }
 
 type Document struct {
+	MembershipVersion int64    `firestore:"membershipVersion"`
 	InitialMaintainer string   `firestore:"initialMaintainerUserId"`
 	Status            string   `firestore:"status"`
 	MembershipMode    string   `firestore:"membershipMode"`

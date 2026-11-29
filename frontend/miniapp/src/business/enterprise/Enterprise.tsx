@@ -10,7 +10,8 @@ import { Button } from "@/shared/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import { PagePanel } from "@/shared/PagePanel";
 
-type EnterpriseAction = "create" | "owner" | "organization";
+type EnterpriseAction = "create" | "owner" | "organization" | "membership";
+type RoleChange = components["schemas"]["EnterpriseRoleChange"];
 
 export function Enterprise({
   id,
@@ -26,9 +27,15 @@ export function Enterprise({
   const { request, user } = useSession(),
     { run, cancel } = useLatestRequest();
   const write = useLatestRequest();
+  const [governance, setGovernance] = useState<{ enterprise: string; version: number }>();
+  const membershipVersion = governance?.enterprise === id ? governance.version : undefined;
   const [view, setView] = useState<components["schemas"]["Enterprise"]>(),
     [busy, setBusy] = useState(false),
-    [pending, setPending] = useState<{ kind: EnterpriseAction; value: string }>(),
+    [pending, setPending] = useState<{
+      kind: EnterpriseAction;
+      value: string;
+      change?: RoleChange;
+    }>(),
     [revision, setRevision] = useState(0),
     [readFailed, setReadFailed] = useState(false),
     [message, setMessage] = useState("");
@@ -39,6 +46,7 @@ export function Enterprise({
     create &&
     (canCreate === undefined ? eligibilityError : !canCreate && "帳號尚無可用的企業開通資格。");
   useEffect(() => {
+    setGovernance(undefined);
     if (!user || create) return;
     setReadFailed(false);
     void run(
@@ -80,13 +88,41 @@ export function Enterprise({
           const value =
             pending?.value ?? String(new FormData(event.currentTarget).get("value") ?? "").trim();
           if (!value) return;
+          const change =
+            pending?.change ??
+            (kind === "membership" && membershipVersion !== undefined
+              ? {
+                  userId: value,
+                  role: String(new FormData(event.currentTarget).get("role")) as RoleChange["role"],
+                  expectedVersion: membershipVersion,
+                  requestId: crypto.randomUUID(),
+                }
+              : undefined);
+          if (kind === "membership" && !change) return;
           writing.current = true;
           setBusy(true);
           setMessage("");
           const params = { path: { enterpriseId: id } };
           void write.run(
-            (signal) =>
-              request(
+            async (signal) => {
+              if (change) {
+                await request(
+                  (api, s) =>
+                    api
+                      .PUT("/api/v1/enterprises/{enterpriseId}/membership", {
+                        params,
+                        body: change,
+                        signal: s,
+                      })
+                      .then((result) => ({
+                        ...result,
+                        data: result.response.status === 204 ? null : undefined,
+                      })),
+                  { signal },
+                );
+                return { id };
+              }
+              return request(
                 (api, s) =>
                   kind === "create"
                     ? api.POST("/api/v1/enterprises", {
@@ -105,16 +141,31 @@ export function Enterprise({
                           signal: s,
                         }),
                 { signal },
-              ),
+              );
+            },
             (v) => {
               setPending(undefined);
-              onSaved(v.id);
+              writing.current = false;
+              setBusy(false);
+              if (kind === "membership") {
+                setView(undefined);
+                refreshTeams();
+                setMessage("已更新企業資格。");
+              } else {
+                onSaved(v.id);
+              }
             },
             (e) => {
               writing.current = false;
               setBusy(false);
-              const unknown = retry || !rejectedAttempt(e, ["conflict", "not_configured"]);
-              if (unknown) setPending({ kind, value });
+              const unknown =
+                (retry && kind !== "membership") ||
+                !rejectedAttempt(e, ["conflict", "not_configured"]);
+              if (unknown) setPending({ kind, value, change });
+              if (kind === "membership" && !unknown) {
+                setPending(undefined);
+                refreshTeams();
+              }
               const status = (e as { httpStatus?: number })?.httpStatus;
               if (kind !== "create" && (status === 401 || status === 403 || status === 404)) {
                 setView(undefined);
@@ -136,6 +187,21 @@ export function Enterprise({
             disabled={blocked}
           />
         </label>
+        {kind === "membership" && (
+          <label>
+            目標角色
+            <select
+              name="role"
+              defaultValue={pending?.change?.role ?? "member"}
+              disabled={blocked || retry}
+            >
+              <option value="member">成員</option>
+              <option value="manager">團隊管理者</option>
+              <option value="owner">企業 Owner</option>
+              <option value="removed">撤銷資格</option>
+            </select>
+          </label>
+        )}
         <Button disabled={blocked}>
           {retry ? (kind === "create" ? "重試原企業名稱" : "重試原操作") : action}
         </Button>
@@ -218,7 +284,33 @@ export function Enterprise({
               <TabsContent value="management">
                 <PagePanel heading="企業管理">
                   {form("organization", "組織 ID", "加入組織")}
-                  {form("owner", "LINE 使用者 ID", "新增企業 Owner")}
+                  {membershipVersion !== undefined ? (
+                    form("membership", "LINE 使用者 ID", "更新企業資格")
+                  ) : (
+                    <>
+                      {form("owner", "LINE 使用者 ID", "新增企業 Owner")}
+                      <Button
+                        disabled={busy || !!pending}
+                        onClick={() => {
+                          void write.run(
+                            (signal) =>
+                              request(
+                                (api, s) =>
+                                  api.GET("/api/v1/enterprises/{enterpriseId}/membership", {
+                                    params: { path: { enterpriseId: id } },
+                                    signal: s,
+                                  }),
+                                { signal },
+                              ),
+                            (state) => setGovernance({ enterprise: id, version: state.version }),
+                            (e) => setMessage(errorMessage(e)),
+                          );
+                        }}
+                      >
+                        管理正式成員角色
+                      </Button>
+                    </>
+                  )}
                 </PagePanel>
               </TabsContent>
             )}

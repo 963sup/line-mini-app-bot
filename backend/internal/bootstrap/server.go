@@ -180,6 +180,7 @@ func Run() (resultErr error) {
 	if sessions != nil && lineConfig.channel != "" {
 		channel := lineConfig.channel
 		enterpriseStore := enterprisedb.Store{
+			WriteRole: membershipdb.WriteEnterpriseRole, OtherOwner: membershipdb.HasOtherEnterpriseOwner,
 			DB: db, Channel: channel,
 			Role: membershipdb.EnterpriseRole, OpenEnterprise: membershipdb.OpenEnterprise, GrantOwner: membershipdb.GrantEnterpriseOwner, ParentIDs: membershipdb.ParentIDs,
 		}
@@ -210,6 +211,7 @@ func Run() (resultErr error) {
 		}
 		enterpriseStore.Teams = teamStore.EnterpriseTeams
 		enterpriseHandler.Store = enterpriseStore
+		enterpriseHandler.Governance = enterpriseStore
 		teamHandler.Store = teamStore
 		creation = organizationStore
 		invitations = membershipInvitations(db, channel, lineConfig.secret)

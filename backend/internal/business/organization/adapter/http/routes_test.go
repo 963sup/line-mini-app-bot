@@ -74,6 +74,7 @@ func workspaceLifecycle(t *testing.T, formal bool) {
 	orgs := orgdb.Store{DB: db, Channel: channel}
 	teams := teamdb.Store{DB: db, Channel: channel, Groups: groups}
 	if formal {
+		ent.WriteRole, ent.OtherOwner = membershipdb.WriteEnterpriseRole, membershipdb.HasOtherEnterpriseOwner
 		ent.Role, ent.ParentIDs, ent.OpenEnterprise, ent.GrantOwner = membershipdb.EnterpriseRole, membershipdb.ParentIDs, membershipdb.OpenEnterprise, membershipdb.GrantEnterpriseOwner
 		orgs.OrganizationMember, orgs.OpenOrganization, orgs.ParentIDs, orgs.FormalRoster = membershipdb.OrganizationMember, membershipdb.OpenOrganization, membershipdb.ParentIDs, membershipdb.OrganizationRoster
 		teams.OrganizationMember, teams.OrganizationOwner, teams.EnterpriseRole = membershipdb.OrganizationMember, orgs.FormalOwner, membershipdb.EnterpriseRole
@@ -81,7 +82,7 @@ func workspaceLifecycle(t *testing.T, formal bool) {
 	orgs.EnterpriseNavigation = ent.NavigationFacts
 	ent.Organizations, ent.Teams, ent.AttachOrganization = orgs.EnterpriseOrganizations, teams.EnterpriseTeams, orgs.AttachEnterprise
 	httpapi.RegisterOrganizations(mux, Handler{Auth: &owner, Store: orgs})
-	httpapi.RegisterEnterprises(mux, enterprisehttp.Handler{Auth: &owner, Store: ent})
+	httpapi.RegisterEnterprises(mux, enterprisehttp.Handler{Auth: &owner, Store: ent, Governance: ent})
 	httpapi.RegisterTeams(mux, teamhttp.Handler{Auth: &owner, Store: teams})
 	call := func(method, path, body string, code int) []byte {
 		t.Helper()
@@ -148,6 +149,23 @@ func workspaceLifecycle(t *testing.T, formal bool) {
 		if strings.Contains(string(call("GET", "me/organization-context", "", 200)), enterprise) {
 			t.Fatal("revoked manager appears in navigation")
 		}
+		owner = ownerID
+		roleChange := func(target, role, key string, version int, code int) {
+			t.Helper()
+			body, err := json.Marshal(map[string]any{"userId": target, "role": role, "requestId": key, "expectedVersion": version})
+			if err != nil {
+				t.Fatal(err)
+			}
+			call("PUT", ep+"/membership", string(body), code)
+		}
+		roleChange(string(owner), "removed", "last-owner", 0, 409)
+		roleChange(string(stranger), "manager", "manager", 0, 204)
+		roleChange(string(stranger), "manager", "manager", 0, 204)
+		roleChange(string(stranger), "member", "stale", 0, 409)
+		owner = stranger
+		roleChange(other, "owner", "denied", 1, 404)
+		owner = ownerID
+		roleChange(string(stranger), "removed", "remove", 1, 204)
 		owner = ownerID
 	}
 	original := owner

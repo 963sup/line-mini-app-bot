@@ -1495,3 +1495,58 @@ test("quantity history keeps pages on interruption and clears them when access i
     await f.dispose();
   }
 });
+
+test("formal enterprise role updates retain revision and identity on retry", async () => {
+  const bodies: unknown[] = [];
+  const f = await fixture(<Enterprise id="hq" onSaved={() => {}} />, "", async (r, next) => {
+    if (r.url.endsWith("/enterprises/hq"))
+      return Response.json({
+        id: "hq",
+        name: "HQ",
+        membershipVersion: 7,
+        canManage: true,
+        organizations: [],
+        teams: [],
+      });
+    if (!r.url.endsWith("/enterprises/hq/membership")) return next(r);
+    if (r.method === "GET") return Response.json({ version: 7 });
+    bodies.push(await r.json());
+    return bodies.length === 1
+      ? Response.json(
+          { error: { code: "unavailable", message: "待確認", retrySameRequest: true } },
+          { status: 503 },
+        )
+      : new Response(null, { status: 204 });
+  });
+  try {
+    const tab = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
+      (t) => t.textContent === "企業管理",
+    )!;
+    await act(async () => {
+      pressButton(tab);
+      await flush();
+    });
+    const manage = [...document.querySelectorAll("button")].find(
+      (b) => b.textContent === "管理正式成員角色",
+    )!;
+    await act(async () => {
+      pressButton(manage);
+      await flush();
+    });
+    const form = [...document.forms].find((f) => f.querySelector('select[name="role"]'))!;
+    form.querySelector("input")!.value = "U" + "a".repeat(32);
+    form.querySelector("select")!.value = "manager";
+    for (let i = 0; i < 2; i++)
+      await act(async () => {
+        form.requestSubmit();
+        await flush();
+      });
+    assert.equal(bodies.length, 2);
+    assert.deepEqual(bodies[0], bodies[1]);
+    assert.equal((bodies[0] as { expectedVersion: number }).expectedVersion, 7);
+    assert.equal((bodies[0] as { role: string }).role, "manager");
+    assert.match(document.body.textContent!, /已更新企業資格/);
+  } finally {
+    await f.dispose();
+  }
+});

@@ -3,6 +3,8 @@ package domain
 import "errors"
 
 var (
-	ErrNotFound = errors.New("enterprise operation is not available")
-	ErrConflict = errors.New("organization already belongs to another enterprise")
+	ErrLastOwner          = errors.New("enterprise requires an active owner")
+	ErrMembershipConflict = errors.New("enterprise membership decision changed")
+	ErrNotFound           = errors.New("enterprise operation is not available")
+	ErrConflict           = errors.New("organization already belongs to another enterprise")
 )

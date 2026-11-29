@@ -9,6 +9,8 @@ import (
 import (
 	"context"
 	"errors"
+	"github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/command"
+	enterprise "github.com/963sup/line-mini-app-bot/internal/business/enterprise/domain"
 	"slices"
 	"strings"
 
@@ -28,6 +30,8 @@ import (
 )
 
 type Store struct {
+	WriteRole      func(*firestore.Transaction, *firestore.DocumentRef, string, string, string) error
+	OtherOwner     func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
 	Role           func(*firestore.Transaction, *firestore.DocumentRef, string, string) (string, error)
 	ParentIDs      func(*firestore.Transaction, *firestore.DocumentRef, string, string) ([]string, error)
 	OpenEnterprise func(*firestore.Transaction, *firestore.DocumentRef, string, string) error
@@ -216,6 +220,9 @@ func (s Store) Enterprise(ctx context.Context, user, id string) (*dto.Detail, er
 		owner := role == "owner"
 		admin := owner || role == "manager"
 		view := dto.Detail{ID: id, Name: ent.Name, CanManage: owner, CanManageTeams: admin, Organizations: []dto.Link{}, Teams: []dto.Link{}}
+		if owner && ent.MembershipMode == "membership" {
+			view.MembershipVersion = &ent.MembershipVersion
+		}
 		view.Organizations, view.AssignableOrganizations, e = s.Organizations(tx, root, user, id, admin)
 		if e != nil {
 			return nil, e
@@ -305,7 +312,14 @@ func (w ownerChange) AddOwner() error {
 		if w.store.GrantOwner == nil {
 			return errors.New("membership writer unavailable")
 		}
-		return w.store.GrantOwner(w.tx, w.ref.Parent.Parent, w.ref.ID, w.owner)
+		role, err := w.store.actorRole(w.tx, w.ref.Parent.Parent, w.ref.ID, w.owner, ent)
+		if err != nil || role == "owner" {
+			return err
+		}
+		if err := w.store.GrantOwner(w.tx, w.ref.Parent.Parent, w.ref.ID, w.owner); err != nil {
+			return err
+		}
+		return w.tx.Update(w.ref, []firestore.Update{{Path: "membershipVersion", Value: firestore.Increment(1)}})
 	}
 	return w.tx.Update(w.ref, []firestore.Update{{Path: "ownerUserIds", Value: firestore.ArrayUnion(w.owner)}})
 }
@@ -316,3 +330,68 @@ type organizationLink struct {
 }
 
 func (w organizationLink) AttachForOwner(actor string) error { return w.attach(actor) }
+
+func (s Store) SetMemberRole(ctx context.Context, c command.MemberChange) error {
+	if !c.Valid() || !lineid.ValidUser(c.Target) || uuid.Validate(c.EnterpriseID) != nil {
+		return organizationDomainEntity.ErrInvalid
+	}
+	if s.Role == nil || s.WriteRole == nil || s.OtherOwner == nil {
+		return enterprise.ErrNotFound
+	}
+	root := s.DB.Collection("channels").Doc(s.Channel)
+	ref := root.Collection("enterprises").Doc(c.EnterpriseID)
+	return s.DB.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		ent, err := orgstore.Read(tx, ref)
+		if status.Code(err) == codes.NotFound {
+			return enterprise.ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if ent.MembershipMode != "membership" || ent.Disabled {
+			return enterprise.ErrNotFound
+		}
+		role, err := s.Role(tx, root, c.EnterpriseID, c.Actor)
+		if err != nil {
+			return err
+		}
+		if role != "owner" {
+			return enterprise.ErrNotFound
+		}
+		receipt := root.Collection("membershipAudits").Doc(firestorekey.Encode("enterprise_role", c.EnterpriseID, c.Actor, c.RequestID))
+		fingerprint := firestorekey.JSONDigest(c)
+		prior, err := tx.Get(receipt)
+		if err == nil {
+			value, err := prior.DataAt("fingerprint")
+			if err != nil {
+				return err
+			}
+			if value != fingerprint {
+				return enterprise.ErrMembershipConflict
+			}
+			return nil
+		}
+		if status.Code(err) != codes.NotFound {
+			return err
+		}
+		if c.ExpectedVersion != ent.MembershipVersion {
+			return enterprise.ErrMembershipConflict
+		}
+		if c.Actor == c.Target && c.Role != "owner" {
+			other, err := s.OtherOwner(tx, root, c.EnterpriseID, c.Target)
+			if err != nil {
+				return err
+			}
+			if !other {
+				return enterprise.ErrLastOwner
+			}
+		}
+		if err := s.WriteRole(tx, root, c.EnterpriseID, c.Target, c.Role); err != nil {
+			return err
+		}
+		if err := tx.Update(ref, []firestore.Update{{Path: "membershipVersion", Value: firestore.Increment(1)}}); err != nil {
+			return err
+		}
+		return tx.Create(receipt, map[string]any{"resourceType": "enterprise", "resourceId": c.EnterpriseID, "actorUserId": c.Actor, "targetUserId": c.Target, "action": "set_enterprise_member_role", "role": c.Role, "fingerprint": fingerprint, "version": ent.MembershipVersion + 1, "at": firestore.ServerTimestamp})
+	})
+}

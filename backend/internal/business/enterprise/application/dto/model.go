@@ -6,6 +6,7 @@ type Link struct {
 }
 
 type Detail struct {
+	MembershipVersion       *int64
 	ID                      string
 	Name                    string
 	CanManage               bool

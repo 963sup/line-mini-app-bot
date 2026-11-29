@@ -250,6 +250,9 @@
     },
     "/api/v1/repositories/{repositoryId}/object-quantity-changes": {
       "$ref": "./object/objects.yaml#/paths/~1api~1v1~1repositories~1{repositoryId}~1object-quantity-changes"
+    },
+    "/api/v1/enterprises/{enterpriseId}/membership": {
+      "$ref": "./enterprise/enterprises.yaml#/paths/~1api~1v1~1enterprises~1{enterpriseId}~1membership"
     }
   },
   "components": {

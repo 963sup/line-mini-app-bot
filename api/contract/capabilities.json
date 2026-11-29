@@ -1596,6 +1596,34 @@
       ]
     },
     {
+      "operationId": "getEnterpriseMembershipState",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/enterprises/{enterpriseId}/membership",
+      "owner": "enterprise",
+      "adapter": "backend/internal/business/enterprise/adapter/http/routes.go",
+      "handler": "GetEnterpriseMembershipState",
+      "core": "backend/internal/business/enterprise/adapter/firestore/store.go",
+      "specification": "docs/design/domain_rules.md",
+      "consumers": [
+        "frontend/miniapp/src/business/enterprise/Enterprise.tsx"
+      ]
+    },
+    {
+      "operationId": "setEnterpriseMemberRole",
+      "audience": "public",
+      "method": "PUT",
+      "path": "/api/v1/enterprises/{enterpriseId}/membership",
+      "owner": "enterprise",
+      "adapter": "backend/internal/business/enterprise/adapter/http/routes.go",
+      "handler": "SetEnterpriseMemberRole",
+      "core": "backend/internal/business/enterprise/adapter/firestore/store.go",
+      "specification": "docs/design/domain_rules.md",
+      "consumers": [
+        "frontend/miniapp/src/business/enterprise/Enterprise.tsx"
+      ]
+    },
+    {
       "operationId": "attachEnterpriseOrganization",
       "audience": "public",
       "method": "POST",

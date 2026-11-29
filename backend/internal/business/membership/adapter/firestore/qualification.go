@@ -175,18 +175,60 @@ func OpenEnterprise(tx *firestore.Transaction, root *firestore.DocumentRef, id, 
 }
 
 func GrantEnterpriseOwner(tx *firestore.Transaction, root *firestore.DocumentRef, id, user string) error {
+	return WriteEnterpriseRole(tx, root, id, user, "owner")
+}
+
+// HasOtherEnterpriseOwner checks canonical active qualifications in this transaction.
+func HasOtherEnterpriseOwner(tx *firestore.Transaction, root *firestore.DocumentRef, id, except string) (bool, error) {
+	docs, err := tx.Documents(root.Collection("memberships").Where("resourceId", "==", id)).GetAll()
+	if err != nil {
+		return false, err
+	}
+	for _, doc := range docs {
+		var candidate struct {
+			User string `firestore:"userId"`
+			Kind string `firestore:"resourceType"`
+		}
+		if err := doc.DataTo(&candidate); err != nil {
+			return false, err
+		}
+		if candidate.Kind != "enterprise" || candidate.User == "" || candidate.User == except || doc.Ref.ID != relationshipRef(root, "enterprise", id, candidate.User).ID {
+			continue
+		}
+		var r relationshipRecord
+		if err := doc.DataTo(&r); err != nil {
+			return false, err
+		}
+		if r.Status == "active" && r.Role == "owner" && r.Generation > 0 {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func WriteEnterpriseRole(tx *firestore.Transaction, root *firestore.DocumentRef, id, user, role string) error {
+	if role != "owner" && role != "manager" && role != "member" && role != "removed" {
+		return domain.ErrInvalidQualification
+	}
 	r, err := readRelationship(tx, root, "enterprise", id, user)
 	if err != nil {
 		return err
 	}
-	if r.ActiveFor("enterprise") && r.Role == "owner" {
+	active := r.ActiveFor("enterprise")
+	if active && r.Role == role {
 		return nil
 	}
-	if !r.ActiveFor("enterprise") {
-		if r.Status != "" && r.Status != "removed" {
-			return domain.ErrInvalidQualification
+	if r.Status != "" && !active && (r.Status != "removed" || r.Generation <= 0) {
+		return domain.ErrInvalidQualification
+	}
+	status := "active"
+	if role == "removed" {
+		if !active {
+			return nil
 		}
+		status, role = "removed", r.Role
+	} else if !active {
 		r.Generation++
 	}
-	return tx.Set(relationshipRef(root, "enterprise", id, user), map[string]any{"resourceType": "enterprise", "resourceId": id, "userId": user, "status": "active", "role": "owner", "version": r.Version + 1, "generation": r.Generation}, firestore.MergeAll)
+	return tx.Set(relationshipRef(root, "enterprise", id, user), map[string]any{"resourceType": "enterprise", "resourceId": id, "userId": user, "status": status, "role": role, "version": r.Version + 1, "generation": r.Generation}, firestore.MergeAll)
 }

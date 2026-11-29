@@ -7,6 +7,8 @@ import (
 )
 
 type EnterpriseServer interface {
+	GetEnterpriseMembershipState(w http.ResponseWriter, r *http.Request, enterpriseId string)
+	SetEnterpriseMemberRole(w http.ResponseWriter, r *http.Request, enterpriseId string)
 	AttachEnterpriseOrganization(w http.ResponseWriter, r *http.Request, enterpriseId string)
 	AddEnterpriseOwner(w http.ResponseWriter, r *http.Request, enterpriseId string)
 	GetEnterprise(w http.ResponseWriter, r *http.Request, enterpriseId string)

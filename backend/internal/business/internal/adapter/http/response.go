@@ -33,6 +33,10 @@ func Serve(w http.ResponseWriter, r *http.Request, auth Authenticator, configure
 		transport.WriteRequestError(w, 400, "invalid_input", "請求資料無效。", false)
 	case errors.Is(err, organizationDomainEntity.ErrNotFound), errors.Is(err, enterprise.ErrNotFound):
 		transport.WriteRequestError(w, 404, "not_found", "找不到資源。", false)
+	case errors.Is(err, enterprise.ErrLastOwner):
+		transport.WriteRequestError(w, 409, "conflict", "企業須保留至少一位有效 Owner。", false)
+	case errors.Is(err, enterprise.ErrMembershipConflict):
+		transport.WriteRequestError(w, 409, "conflict", "資格版本或操作內容已變更，請重新讀取企業。", false)
 	case errors.Is(err, organizationDomainEntity.ErrConflict), errors.Is(err, enterprise.ErrConflict):
 		transport.WriteRequestError(w, 409, "conflict", "資源已有其他管理歸屬。", false)
 	case err != nil:
