@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/../.." && pwd)
+export GOCACHE="$root/.cache/go-build"
+export GOMODCACHE="$root/.cache/go-mod"
+mkdir -p "$GOCACHE" "$GOMODCACHE"
+exec go "$@"

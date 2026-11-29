@@ -38,8 +38,8 @@ if [[ $(go version 2>/dev/null || true) != "go version go$version "* ]]; then
 fi
 
 if [[ ${1:-} == --update ]] || ! gopls help mcp >/dev/null 2>&1; then
-  GOPATH="$tmp/gopath" GOCACHE="$tmp/cache" GOTOOLCHAIN=local GOBIN="$tmp/bin" \
-    go install golang.org/x/tools/gopls@latest
+  GOTOOLCHAIN=local GOBIN="$tmp/bin" \
+    "$root/scripts/tooling/go.sh" install golang.org/x/tools/gopls@latest
   install -m 755 "$tmp/bin/gopls" "$bin/gopls"
   hash -r
 fi

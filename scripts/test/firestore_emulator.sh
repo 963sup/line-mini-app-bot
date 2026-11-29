@@ -4,6 +4,7 @@
 set -euo pipefail
 
 backend=$(cd "$(dirname "$0")/../../backend" && pwd)
+go_tool="$(dirname "$backend")/scripts/tooling/go.sh"
 cache=${FIRESTORE_TOOL_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/line-mini-app-bot/firestore}
 port=${FIRESTORE_TEST_PORT:-18080}
 [[ $(uname -sm) == 'Linux x86_64' ]] || { echo 'Requires Linux x86_64' >&2; exit 1; }
@@ -56,7 +57,7 @@ for ((attempt=0; attempt<60; attempt++)); do
   if curl --noproxy '*' --max-time 1 -fsS "http://$FIRESTORE_EMULATOR_HOST/" >/dev/null 2>&1; then
     cd "$backend"
     if (( $# == 0 )); then set -- ./internal/business/team/adapter/firestore/group ./internal/business/team/adapter/firestore; fi
-    go test -count=1 -v "$@"
+    "$go_tool" test -count=1 -v "$@"
     exit 0
   fi
   sleep 1
