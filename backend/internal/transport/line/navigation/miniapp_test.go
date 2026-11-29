@@ -90,8 +90,8 @@ func TestChatAndGroupMenu(t *testing.T) {
 		}
 		switch source.(type) {
 		case webhook.UserSource:
-			if message.QuickReply != nil || lookups != 0 {
-				t.Fatal("private help should point to Rich Menu")
+			if message.QuickReply == nil || len(message.QuickReply.Items) != 5 || lookups != 0 {
+				t.Fatal("private help should expose function shortcuts")
 			}
 		case webhook.GroupSource:
 			if message.QuickReply == nil || len(message.QuickReply.Items) != 2 || lookups != 1 {
@@ -107,5 +107,14 @@ func TestChatAndGroupMenu(t *testing.T) {
 	event := webhook.JoinEvent{Source: group, Mode: "active", ReplyToken: "reply"}
 	if reply, handled, err := handler.Handle(t.Context(), event); err != nil || handled || reply.Message != nil || lookups != 1 {
 		t.Fatalf("group join must remain quiet: %+v, %v", reply, err)
+	}
+}
+
+func TestRichMenuFunctionPostbackOpensQuickReply(t *testing.T) {
+	event := webhook.PostbackEvent{Mode: "active", ReplyToken: "reply", Source: webhook.UserSource{UserId: "user"}, Postback: &webhook.PostbackContent{Data: "action=menu"}}
+	reply := (Menu{}).ReplyForEvent(event, "https://miniapp.line.me/example", "")
+	message, ok := reply.Message.(*messaging_api.TextMessage)
+	if !ok || reply.Token != "reply" || message.QuickReply == nil || len(message.QuickReply.Items) != 5 {
+		t.Fatalf("function entrance must reply with five shortcuts: %+v", reply)
 	}
 }

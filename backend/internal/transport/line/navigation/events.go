@@ -103,7 +103,7 @@ func (m menuRequest) reply(appURL, endpointURL string, ids ...string) transport.
 	switch m.command {
 	case "/menu", "/help":
 		if m.groupID == "" {
-			reply.Message = &messaging_api.TextMessage{Text: "請使用聊天室下方的選單開啟所需功能。"}
+			reply.Message = privateMenu(appURL)
 		} else {
 			reply.Message = groupMenu(appURL, m.groupID, ids...)
 		}

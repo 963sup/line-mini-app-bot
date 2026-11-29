@@ -95,9 +95,9 @@ func TestAttendanceRichMenuArtworkLayoutAndActions(t *testing.T) {
 		if !ok || main.Data != []string{"action=clock-in", "action=support", "action=clock-out"}[i] || menu.Areas[2].Bounds.Y != 360 || menu.Areas[2].Bounds.Height != 966 {
 			t.Fatalf("invalid main action for %s: %+v", alias, menu.Areas[2])
 		}
-		private, ok := menu.Areas[3].Action.(*messaging_api.RichMenuSwitchAction)
-		if !ok || private.RichMenuAliasId != PrivateRichMenuAlias || menu.Areas[3].Bounds.Y != 1326 || menu.Areas[3].Bounds.Width != 1250 {
-			t.Fatalf("invalid private menu exit: %+v", menu.Areas[3])
+		functions, ok := menu.Areas[3].Action.(*messaging_api.PostbackAction)
+		if !ok || functions.Data != "action=menu" || menu.Areas[3].Bounds.Y != 1326 || menu.Areas[3].Bounds.Width != 1250 {
+			t.Fatalf("invalid function menu entrance: %+v", menu.Areas[3])
 		}
 		app, ok := menu.Areas[4].Action.(*messaging_api.UriAction)
 		if !ok || app.Uri != "https://miniapp.line.me/example?menu=attendance" || menu.Areas[4].Bounds.X != 1250 || menu.Areas[4].Bounds.Y != 1326 {
@@ -109,31 +109,21 @@ func TestAttendanceRichMenuArtworkLayoutAndActions(t *testing.T) {
 	}
 }
 
-func TestPrivateRichMenuRoutesAndBounds(t *testing.T) {
+func TestPrivateFunctionMenuQuickReply(t *testing.T) {
 	const app = "https://miniapp.line.me/example"
-	menu := PrivateRichMenu(app)
-	pages := []string{"attendance", "missing-punch", "correction", "leave", "review", "repositories"}
-	labels := []string{"出勤", "補卡", "更正", "請假", "審核", "儲存庫"}
-	if menu == nil || len(menu.Areas) != len(pages) {
-		t.Fatalf("invalid private menu: %+v", menu)
+	message, ok := privateMenu(app).(*messaging_api.TextMessage)
+	pages := []string{"missing-punch", "correction", "leave", "review", "repositories"}
+	labels := []string{"補卡", "更正", "請假", "審核", "儲存庫"}
+	if !ok || message.QuickReply == nil || len(message.QuickReply.Items) != len(pages) {
+		t.Fatalf("invalid function menu: %+v", message)
 	}
 	for i, page := range pages {
-		area := menu.Areas[i]
-		if i == 0 {
-			action, ok := area.Action.(*messaging_api.RichMenuSwitchAction)
-			if !ok || action.RichMenuAliasId != "rich-menu-clock-in" || action.Label != labels[i] {
-				t.Fatalf("area %d return to attendance: %+v", i, area.Action)
-			}
-		} else {
-			action, ok := area.Action.(*messaging_api.UriAction)
-			if !ok || action.Uri != app+"?menu="+page || action.Label != labels[i] {
-				t.Fatalf("area %d link: %+v", i, area.Action)
-			}
+		action, ok := message.QuickReply.Items[i].Action.(*messaging_api.UriAction)
+		if !ok || action.Uri != app+"?menu="+page || action.Label != labels[i] {
+			t.Fatalf("function %d link: %+v", i, message.QuickReply.Items[i].Action)
 		}
-		column := int64(i % 3)
-		if area.Bounds.X != column*2500/3 || area.Bounds.Y != int64(i/3)*843 ||
-			area.Bounds.X+area.Bounds.Width != (column+1)*2500/3 || area.Bounds.Height != 843 {
-			t.Fatalf("area %d bounds: %+v", i, area.Bounds)
-		}
+	}
+	if _, ok := privateMenu("").(*messaging_api.TextMessage); !ok {
+		t.Fatal("missing MINI App URL must not render broken links")
 	}
 }

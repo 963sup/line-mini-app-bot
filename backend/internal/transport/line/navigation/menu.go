@@ -97,6 +97,22 @@ func featureURL(appURL, feature, groupID string) string {
 	return u.String()
 }
 
+func privateMenu(appURL string) messaging_api.MessageInterface {
+	entries := [...]struct{ label, feature string }{
+		{"補卡", "missing-punch"}, {"更正", "correction"}, {"請假", "leave"},
+		{"審核", "review"}, {"儲存庫", "repositories"},
+	}
+	items := make([]messaging_api.QuickReplyItem, 0, len(entries))
+	for _, entry := range entries {
+		link := featureURL(appURL, entry.feature, "")
+		if link == "" {
+			return &messaging_api.TextMessage{Text: "MINI App 尚未設定。"}
+		}
+		items = append(items, messaging_api.QuickReplyItem{Type: "action", Action: &messaging_api.UriAction{Label: entry.label, Uri: link}})
+	}
+	return &messaging_api.TextMessage{Text: "請選擇功能：", QuickReply: &messaging_api.QuickReply{Items: items}}
+}
+
 func groupMenu(appURL, groupID string, repositoryIDs ...string) messaging_api.MessageInterface {
 	attendance := featureURL(appURL, "attendance", groupID)
 	if attendance == "" {
