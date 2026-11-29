@@ -12,8 +12,6 @@ if [[ ${1:-} == --register-only ]]; then
     exit 1
   fi
 elif [[ ${1:-} == --update || ! -x "$prefix/bin/shadcn" ]]; then
-  cache=$(mktemp -d)
-  trap 'rm -rf -- "$cache"' EXIT
-  npm install --global --prefix "$prefix" --cache "$cache" --no-audit --no-fund 'shadcn@latest'
+  "$(dirname "$0")/../tooling/node.sh" npm install --global --prefix "$prefix" --no-audit --no-fund 'shadcn@latest'
 fi
 codex mcp add shadcn -- "$prefix/bin/shadcn" mcp
