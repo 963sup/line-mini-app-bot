@@ -12,7 +12,8 @@
 
 ## 規範
 
-- [規範治理](standards/documentation.md#規範維護與驗證)
+- [產品與工程治理](standards/governance.md)
+- [規範文件維護](standards/documentation.md#規範維護與驗證)
 - [工程執行規範](standards/engineering.md)
 - [文件規範](standards/documentation.md)
 - [架構規範](standards/architecture.md)
