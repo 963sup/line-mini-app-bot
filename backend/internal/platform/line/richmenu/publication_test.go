@@ -288,3 +288,26 @@ func TestSyncRemovesPrivateGridAndItsAliases(t *testing.T) {
 		t.Fatalf("old private grid or alias retained: %+v", p)
 	}
 }
+
+func TestPreservedPublicationVerifiesImageAndWireActions(t *testing.T) {
+	p, api, blob, menus := publicationFixture(t)
+	menus[0].Request.Areas = []messaging_api.RichMenuArea{{Action: &messaging_api.UriAction{Uri: "https://example.org/"}}}
+	if err := Sync(context.Background(), api, blob, menus, false); err != nil {
+		t.Fatal(err)
+	}
+	id := p.aliases[menus[0].Alias]
+	p.data[id] = "wrong image"
+	if err := Sync(context.Background(), api, blob, menus, false); err == nil {
+		t.Fatal("accepted different image bytes")
+	}
+	p.data[id] = string(menus[0].Image)
+	var def map[string]any
+	if err := json.Unmarshal(p.defs[id], &def); err != nil {
+		t.Fatal(err)
+	}
+	def["chatBarText"] = "changed"
+	p.defs[id], _ = json.Marshal(def)
+	if err := Sync(context.Background(), api, blob, menus, false); err == nil {
+		t.Fatal("accepted different definition")
+	}
+}

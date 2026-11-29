@@ -174,8 +174,18 @@ func Sync(ctx context.Context, api *messaging_api.MessagingApiAPI, blob *messagi
 		if err != nil {
 			return err
 		}
-		want := menu.Request
-		if remote == nil || remote.RichMenuId != ids[menu.Alias] || remote.Name != want.Name || remote.Selected != want.Selected || remote.ChatBarText != want.ChatBarText || !reflect.DeepEqual(remote.Size, want.Size) || !reflect.DeepEqual(remote.Areas, want.Areas) {
+		// Decode both sides using the response model: SDK request and response
+		// actions can represent the same wire fields with different Go types.
+		payload, err := json.Marshal(menu.Request)
+		if err != nil {
+			return err
+		}
+		var want messaging_api.RichMenuResponse
+		if err := json.Unmarshal(payload, &want); err != nil {
+			return err
+		}
+		want.RichMenuId = ids[menu.Alias]
+		if !reflect.DeepEqual(remote, &want) {
 			return fmt.Errorf("rich menu definition mismatch: %s", menu.Alias)
 		}
 		res, err := blob.GetRichMenuImage(ids[menu.Alias])
