@@ -17,6 +17,10 @@
 3. 指定受控 Storage bucket 的 `_RELEASE_LOCK_BUCKET`，核對建置帳戶僅對相應鎖物件有 create/get/delete，沒有其他寫入者或生命週期規則提前刪鎖。所有正式發布使用相同 bucket、project、region、service；限制直接 deploy、build submit 與替換 substitutions 的能力。鎖與候選可能產生 Storage、Build、Run 費用。
 4. 固定 GitHub push run、完整 main SHA、變更範圍與回退前提。手動 trigger 的執行授權須涵蓋候選、LINE 同步與切流量。核准後執行 `gcloud builds triggers run "$trigger" --sha="$sha" --region="$trigger_region" --project="$project"`。CI 查不到、失敗、仍在跑、來源不可驗或 main 已前進時，停止發布。首版需先有測試 channel／裝置及資料相容證據。選單若需重置，另核對 Messaging channel 與使用者綁定，取得重置授權後才在該命令加上 `--substitutions=_ALLOW_RICH_MENU_RESET=true`；預設 `false` 不會刪除。產品 Tag 仍依產品 Release 階段處理。
 
+單次發布決策需指定完整 SHA、同一 SHA 的 CI、影響範圍、候選及正式環境、外部副作用、回退目標、停止條件與允許的補償操作。手動 trigger 的 Build 核准是該決策的執行點。維持 `gitFileSource.path=cloudbuild.yaml` 並省略 `gitFileSource.revision`，讓發布設定與指定來源解析到相同 revision。若另一筆推送取消 CI，等同分支建置結束後重跑原 run，讀回 head SHA、attempt 與結論。若 main 已前進，仍可驗收原提交；正式發布依來源檢查停止，改採其他 SHA 需重新確認範圍。
+
+切流量前記錄既有 LINE alias、預設選單及舊用戶綁定的可恢復狀態。新舊服務須能處理同步期間的選單動作。零流量候選仍可能啟動背景工作：確認 Pub/Sub topic、Cloud Tasks 目標、重送鍵、租約及舊版重試相容性。停用的 worker 保持停用。有發送成功但確認遺失、版本不能共存或不可逆清理時，停止後續步驟，依同一發布決策核對外部結果並補償。
+
 ## 候選部署
 
 1. 取得目標 project、region、service 與目前 traffic。

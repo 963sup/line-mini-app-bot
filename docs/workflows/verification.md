@@ -9,6 +9,8 @@
 3. 執行必要的共用檢查。
 4. 需要外部系統或裝置時，分開取得環境證據。
 
+在共享工作目錄交付固定 SHA 時，驗證命令必須讀取該提交的檔案。有其他未提交或較新的內容時，用 `git archive <完整 SHA>` 匯出隔離快照；依賴 Git 索引的檢查須配合同一提交的臨時 index（`GIT_INDEX_FILE` 與 `git read-tree`）及快照工作樹。以原提交重跑失敗案例，記錄修正提交的完整 SHA，並分別保留本地與遠端結果。
+
 ## 用 GitHub 檢查 main 的 CI
 
 1. 用 GitHub MCP 核對遠端 `main` 的完整 SHA。以該 SHA 找到 `push` 觸發的 Repository checks。若 MCP 的執行紀錄查詢只回傳 PR，可用 `gh run list --branch main --event push --commit <SHA>` 取得 run ID。
