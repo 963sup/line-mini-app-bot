@@ -15,9 +15,9 @@ var creationKey = regexp.MustCompile(`^[A-Za-z0-9_-]{16,128}$`)
 
 type Service struct {
 	AuthorizeOrganization func(context.Context, string, string) error
-	Groups                projectApplicationPort.Groups
-	Sources               projectApplicationPort.Sources
-	Store                 projectApplicationPort.Store
+
+	Sources projectApplicationPort.Sources
+	Store   projectApplicationPort.Store
 }
 
 func (s *Service) resolveProjectScope(ctx context.Context, actor, id string) (projectApplicationPort.Scope, error) {
@@ -25,14 +25,6 @@ func (s *Service) resolveProjectScope(ctx context.Context, actor, id string) (pr
 		return projectApplicationPort.Scope{}, projectDomainEntity.ErrUnavailable
 	}
 	scope := projectApplicationPort.Scope{OwnerID: id, Actor: actor}
-	if projectDomainEntity.ValidID(id) {
-		// Resolve the repository before choosing its owner authorization policy.
-		source, err := s.Sources.Authorize(ctx, actor, id, "")
-		if err != nil {
-			return projectApplicationPort.Scope{}, err
-		}
-		scope.OwnerID, scope.SourceRepositoryID, scope.Legacy = source.OwnerID, source.ID, true
-	}
 	if projectDomainEntity.IsOrganizationOwner(scope.OwnerID) {
 		if s.AuthorizeOrganization == nil {
 			return scope, projectDomainEntity.ErrUnavailable
@@ -45,25 +37,17 @@ func (s *Service) resolveProjectScope(ctx context.Context, actor, id string) (pr
 		}
 		return scope, nil
 	}
-	if !lineid.ValidGroup(scope.OwnerID) || s.Groups == nil {
-		return scope, projectDomainEntity.ErrNotFound
-	}
-	ownerID, err := s.Groups.AuthorizeGroup(ctx, actor, scope.OwnerID)
-	if err != nil {
-		return projectApplicationPort.Scope{}, err
-	}
-	scope.OwnerID = ownerID
-	return scope, nil
+	return scope, projectDomainEntity.ErrNotFound
 }
 
 func (s *Service) progress(ctx context.Context, r projectApplicationPort.Scope, p *projectDomainEntity.Project) error {
-	if p.DefaultRepositoryID == "" && !r.Legacy {
+	if p.DefaultRepositoryID == "" {
 		p.SourceAvailable = false
 		return nil
 	}
 	_, err := s.Sources.Authorize(ctx, r.Actor, p.DefaultRepositoryID, r.OwnerID)
 	if err != nil {
-		if r.Legacy || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			return err
 		}
 		p.SourceAvailable = false
@@ -72,7 +56,7 @@ func (s *Service) progress(ctx context.Context, r projectApplicationPort.Scope, 
 	}
 	p.SourceAvailable = true
 	err = s.Store.Progress(ctx, r, p)
-	if !r.Legacy && errors.Is(err, projectDomainEntity.ErrSourceUnavailable) && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
+	if errors.Is(err, projectDomainEntity.ErrSourceUnavailable) && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
 		p.SourceAvailable = false
 		p.IssueCount, p.CompletedIssueCount = 0, 0
 		return nil
@@ -92,8 +76,8 @@ func (s *Service) committed(ctx context.Context, r projectApplicationPort.Scope,
 	return p, nil
 }
 
-func (s *Service) List(ctx context.Context, actor, rid, cursor string) (projectApplicationDto.Page, error) {
-	r, e := s.resolveProjectScope(ctx, actor, rid)
+func (s *Service) List(ctx context.Context, actor, ownerID, cursor string) (projectApplicationDto.Page, error) {
+	r, e := s.resolveProjectScope(ctx, actor, ownerID)
 	if e != nil {
 		return projectApplicationDto.Page{}, e
 	}
@@ -112,8 +96,8 @@ func (s *Service) List(ctx context.Context, actor, rid, cursor string) (projectA
 	return page, nil
 }
 
-func (s *Service) Get(ctx context.Context, actor, rid, id string) (projectDomainEntity.Project, error) {
-	r, e := s.resolveProjectScope(ctx, actor, rid)
+func (s *Service) Get(ctx context.Context, actor, ownerID, id string) (projectDomainEntity.Project, error) {
+	r, e := s.resolveProjectScope(ctx, actor, ownerID)
 	if e != nil {
 		return projectDomainEntity.Project{}, e
 	}
@@ -127,18 +111,15 @@ func (s *Service) Get(ctx context.Context, actor, rid, id string) (projectDomain
 	return result, err
 }
 
-func (s *Service) Create(ctx context.Context, actor, rid, key string, c projectDomainEntity.Content) (projectDomainEntity.Project, error) {
-	r, e := s.resolveProjectScope(ctx, actor, rid)
+func (s *Service) Create(ctx context.Context, actor, ownerID, key string, c projectDomainEntity.Content) (projectDomainEntity.Project, error) {
+	r, e := s.resolveProjectScope(ctx, actor, ownerID)
 	if e != nil {
 		return projectDomainEntity.Project{}, e
 	}
 	if c.CopyOwnerID != "" || c.CopyProjectID != "" {
-		if r.Legacy || c.SourceRepositoryID != "" || !projectDomainEntity.ValidID(c.CopyProjectID) || !lineid.ValidUser(c.CopyOwnerID) && !projectDomainEntity.IsOrganizationOwner(c.CopyOwnerID) {
+		if c.SourceRepositoryID != "" || !projectDomainEntity.ValidID(c.CopyProjectID) || !projectDomainEntity.ValidOwner(c.CopyOwnerID) {
 			return projectDomainEntity.Project{}, projectDomainEntity.ErrInput
 		}
-	}
-	if r.Legacy {
-		c.SourceRepositoryID = r.SourceRepositoryID
 	}
 	if c.SourceRepositoryID != "" {
 		if !projectDomainEntity.ValidID(c.SourceRepositoryID) {
@@ -157,8 +138,8 @@ func (s *Service) Create(ctx context.Context, actor, rid, key string, c projectD
 	return s.committed(ctx, r, value, e)
 }
 
-func (s *Service) Update(ctx context.Context, actor, rid, id string, input projectDomainEntity.Update) (projectDomainEntity.Project, error) {
-	r, e := s.resolveProjectScope(ctx, actor, rid)
+func (s *Service) Update(ctx context.Context, actor, ownerID, id string, input projectDomainEntity.Update) (projectDomainEntity.Project, error) {
+	r, e := s.resolveProjectScope(ctx, actor, ownerID)
 	if e != nil {
 		return projectDomainEntity.Project{}, e
 	}
@@ -166,12 +147,12 @@ func (s *Service) Update(ctx context.Context, actor, rid, id string, input proje
 		return projectDomainEntity.Project{}, projectDomainEntity.ErrNotFound
 	}
 	if input.ItemID != "" || input.ItemStatus != "" {
-		if r.Legacy || !projectDomainEntity.ValidID(input.ItemID) || (input.ItemStatus != "todo" && input.ItemStatus != "in_progress" && input.ItemStatus != "done") || input.LinkRepositoryID != "" || input.UnlinkRepositoryID != "" {
+		if !projectDomainEntity.ValidID(input.ItemID) || (input.ItemStatus != "todo" && input.ItemStatus != "in_progress" && input.ItemStatus != "done") || input.LinkRepositoryID != "" || input.UnlinkRepositoryID != "" {
 			return projectDomainEntity.Project{}, projectDomainEntity.ErrInput
 		}
 	}
 	if input.LinkRepositoryID != "" || input.UnlinkRepositoryID != "" {
-		if r.Legacy || (input.LinkRepositoryID != "" && input.UnlinkRepositoryID != "") {
+		if input.LinkRepositoryID != "" && input.UnlinkRepositoryID != "" {
 			return projectDomainEntity.Project{}, projectDomainEntity.ErrInput
 		}
 		if input.LinkRepositoryID != "" {
@@ -240,8 +221,8 @@ func updateProject(work projectApplicationPort.UpdateWork, actor string, input p
 	return work.Save(actor, current, updated, writes)
 }
 
-func (s *Service) ListItems(ctx context.Context, actor, rid, id, cursor string) (projectDomainEntity.ItemPage, error) {
-	r, e := s.resolveProjectScope(ctx, actor, rid)
+func (s *Service) ListItems(ctx context.Context, actor, ownerID, id, cursor string) (projectDomainEntity.ItemPage, error) {
+	r, e := s.resolveProjectScope(ctx, actor, ownerID)
 	if e != nil {
 		return projectDomainEntity.ItemPage{}, e
 	}
@@ -252,7 +233,7 @@ func (s *Service) ListItems(ctx context.Context, actor, rid, id, cursor string) 
 	if e != nil {
 		return projectDomainEntity.ItemPage{}, e
 	}
-	if value.DefaultRepositoryID == "" && !r.Legacy {
+	if value.DefaultRepositoryID == "" {
 		return projectDomainEntity.ItemPage{Items: []projectDomainEntity.Item{}}, nil
 	}
 	if _, e = s.Sources.Authorize(ctx, actor, value.DefaultRepositoryID, r.OwnerID); e != nil {
@@ -262,8 +243,8 @@ func (s *Service) ListItems(ctx context.Context, actor, rid, id, cursor string) 
 	return s.Store.ListItems(ctx, r, actor, id, cursor)
 }
 
-func (s *Service) ChangeItem(ctx context.Context, actor, rid, id, target string, add bool, version int64) (projectDomainEntity.Project, error) {
-	r, e := s.resolveProjectScope(ctx, actor, rid)
+func (s *Service) ChangeItem(ctx context.Context, actor, ownerID, id, target string, add bool, version int64) (projectDomainEntity.Project, error) {
+	r, e := s.resolveProjectScope(ctx, actor, ownerID)
 	if e != nil {
 		return projectDomainEntity.Project{}, e
 	}

@@ -123,7 +123,7 @@ func (s *Store) Progress(ctx context.Context, r projectApplicationPort.Scope, re
 				i, e = s.readIssue(tx, source.ID, d.SourceID)
 			}
 			if e != nil {
-				if r.Legacy || errors.Is(e, context.Canceled) || errors.Is(e, context.DeadlineExceeded) || status.Code(e) == codes.Canceled || status.Code(e) == codes.DeadlineExceeded {
+				if errors.Is(e, context.Canceled) || errors.Is(e, context.DeadlineExceeded) || status.Code(e) == codes.Canceled || status.Code(e) == codes.DeadlineExceeded {
 					return e
 				}
 				return projectDomainEntity.ErrSourceUnavailable
@@ -144,9 +144,6 @@ func (s *Store) ListItems(ctx context.Context, r projectApplicationPort.Scope, a
 		return result, projectDomainEntity.ErrUnavailable
 	}
 	scope := []string{s.ChannelID, r.OwnerID, actor, pid}
-	if r.Legacy {
-		scope[1] = r.SourceRepositoryID
-	}
 	root := s.ownerDoc(r.OwnerID)
 	parent := root.Collection("projects").Doc(pid)
 	q, e := applyListCursor(parent.Collection("items").OrderBy(db.DocumentID, db.Asc), token, scope)

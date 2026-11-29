@@ -61,11 +61,8 @@ func encodeProject(i projectDomainEntity.Project) projectDocument {
 	return projectDocument{Settings: i.Settings, SchemaVersion: 1, ID: i.ID, OwnerID: i.OwnerID, DefaultRepositoryID: i.DefaultRepositoryID, Title: i.Title, Body: i.Body, CreatorID: i.CreatorID, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt}
 }
 
-// Repository-scoped API callers additionally
-// restrict results to projects created with that default repository.
 func (d projectDocument) belongsTo(scope projectApplicationPort.Scope) bool {
-	return (projectDomainEntity.ValidLegacyOwner(d.OwnerID) || projectDomainEntity.IsOrganizationOwner(d.OwnerID)) && d.OwnerID == scope.OwnerID && ((!scope.Legacy && d.DefaultRepositoryID == "") || projectDomainEntity.ValidID(d.DefaultRepositoryID)) &&
-		(!scope.Legacy || scope.SourceRepositoryID == "" || scope.SourceRepositoryID == d.DefaultRepositoryID)
+	return projectDomainEntity.ValidOwner(d.OwnerID) && d.OwnerID == scope.OwnerID && (d.DefaultRepositoryID == "" || projectDomainEntity.ValidID(d.DefaultRepositoryID))
 }
 
 func decodeProject(snap *db.DocumentSnapshot, err error, scope projectApplicationPort.Scope) (projectDomainEntity.Project, error) {
@@ -87,12 +84,9 @@ func decodeProject(snap *db.DocumentSnapshot, err error, scope projectApplicatio
 }
 
 func (s *Store) ownerDoc(id string) *db.DocumentRef {
-	collection := "groups"
+	collection := "users"
 	if projectDomainEntity.IsOrganizationOwner(id) {
 		collection = "organizations"
-	}
-	if lineid.ValidUser(id) {
-		collection = "users"
 	}
 	return s.Client.Collection("channels").Doc(s.ChannelID).Collection(collection).Doc(id)
 }
@@ -125,27 +119,7 @@ func (s *Store) checkProjectOwner(tx *db.Transaction, r projectApplicationPort.S
 		}
 		return err
 	}
-	snap, e := tx.Get(parent)
-	if e != nil {
-		if status.Code(e) == codes.NotFound {
-			return projectDomainEntity.ErrNotFound
-		}
-		return e
-	}
-	var d struct {
-		ID, GroupID, Status string
-		Version             int64
-	}
-	if e = snap.DataTo(&d); e != nil {
-		return e
-	}
-	if d.Status != "ACTIVE" || d.Version < 1 {
-		return projectDomainEntity.ErrNotFound
-	}
-	if d.ID != r.OwnerID || d.GroupID != r.OwnerID {
-		return projectDomainEntity.ErrNotFound
-	}
-	return nil
+	return projectDomainEntity.ErrNotFound
 }
 
 func applyListCursor(q db.Query, token string, scope any) (db.Query, error) {
@@ -189,9 +163,6 @@ func (s *Store) List(ctx context.Context, r projectApplicationPort.Scope, actor,
 	}
 	parent := s.ownerDoc(r.OwnerID)
 	scope := []string{s.ChannelID, r.OwnerID, actor}
-	if r.Legacy {
-		scope[1] = r.SourceRepositoryID
-	}
 	q, e := applyListCursor(parent.Collection("projects").OrderBy(db.DocumentID, db.Asc), token, scope)
 	if e != nil {
 		return result, e
@@ -205,13 +176,9 @@ func (s *Store) List(ctx context.Context, r projectApplicationPort.Scope, actor,
 		snaps = snaps[:20]
 	}
 	for _, snap := range snaps {
-		// Validate the owner document first; a repository is only a list filter.
 		i, e := decodeProject(snap, nil, projectApplicationPort.Scope{OwnerID: r.OwnerID})
 		if e != nil {
 			return projectApplicationDto.Page{}, e
-		}
-		if r.Legacy && i.DefaultRepositoryID != r.SourceRepositoryID {
-			continue
 		}
 		result.Items = append(result.Items, i)
 	}
@@ -432,6 +399,9 @@ func (w projectUpdateWork) Save(actor string, previous, updated projectDomainEnt
 }
 
 func (s *Store) CountRepositoryProjects(tx *db.Transaction, ownerID, repositoryID string) (int64, error) {
+	if !projectDomainEntity.ValidOwner(ownerID) {
+		return 0, nil
+	}
 	q := s.ownerDoc(ownerID).Collection("projects").Where("defaultRepositoryId", "==", repositoryID).Select("id", "schemaVersion", "ownerId", "defaultRepositoryId")
 	rows, err := tx.Documents(q).GetAll()
 	if err != nil {

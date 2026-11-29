@@ -113,18 +113,6 @@
     "/api/v1/repositories/{repositoryId}/milestones/{id}": {
       "$ref": "./repository/milestones.yaml#/paths/~1api~1v1~1repositories~1{repositoryId}~1milestones~1{id}"
     },
-    "/api/v1/repositories/{repositoryId}/projects": {
-      "$ref": "./project/projects.yaml#/paths/~1api~1v1~1repositories~1{repositoryId}~1projects"
-    },
-    "/api/v1/repositories/{repositoryId}/projects/{id}": {
-      "$ref": "./project/projects.yaml#/paths/~1api~1v1~1repositories~1{repositoryId}~1projects~1{id}"
-    },
-    "/api/v1/repositories/{repositoryId}/projects/{id}/items": {
-      "$ref": "./project/items.yaml#/paths/~1api~1v1~1repositories~1{repositoryId}~1projects~1{id}~1items"
-    },
-    "/api/v1/repositories/{repositoryId}/projects/{id}/items/{itemId}": {
-      "$ref": "./project/items.yaml#/paths/~1api~1v1~1repositories~1{repositoryId}~1projects~1{id}~1items~1{itemId}"
-    },
     "/api/v1/repositories/{repositoryId}/statistics": {
       "$ref": "./repository/statistics.yaml#/paths/~1api~1v1~1repositories~1{repositoryId}~1statistics"
     },
@@ -331,9 +319,6 @@
       },
       "Project": {
         "$ref": "./project/projects.yaml#/components/schemas/Project"
-      },
-      "ProjectCreation": {
-        "$ref": "./project/projects.yaml#/components/schemas/ProjectCreation"
       },
       "ProjectUpdate": {
         "$ref": "./project/projects.yaml#/components/schemas/ProjectUpdate"

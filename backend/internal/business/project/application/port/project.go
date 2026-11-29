@@ -7,10 +7,6 @@ import (
 	projectDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/project/domain/entity"
 )
 
-type Groups interface {
-	AuthorizeGroup(ctx context.Context, actor, ownerID string) (string, error)
-}
-
 type Sources interface {
 	Authorize(context.Context, string, string, string) (projectDomainEntity.Source, error)
 }
@@ -44,9 +40,9 @@ type UpdateWrites struct {
 
 type Scope struct {
 	OwnerID, SourceRepositoryID, Actor string
-	Legacy                             bool
-	Sources                            Sources
-	SelectedSource                     projectDomainEntity.Source
+
+	Sources        Sources
+	SelectedSource projectDomainEntity.Source
 }
 
 // ReferenceSource resolves a reference against the default or explicitly authorized source.

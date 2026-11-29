@@ -13,5 +13,40 @@
     "operation": "PUT /api/v1/teams/{teamId}/management",
     "before": "153ffce2ccf98a2339686b7e665035a7246f8c9a7ad437da864f4d3a3ad83192",
     "after": "6a6217dcd02a20c1c3117dcf144891ceed2a328bd290ac03c2954265d0c5b2a1"
+  },
+  {
+    "operation": "GET /api/v1/repositories/{repositoryId}/projects",
+    "before": "8f71004c589c4ead1bd38820bc0c4be560a04d4104ccf6512095ddf018bfcbc0",
+    "after": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  {
+    "operation": "POST /api/v1/repositories/{repositoryId}/projects",
+    "before": "6cbaf6bf89a1dd8d7b8e3138c3f61ac3077b0d8f66573a8d7e6fd5e8fcafaf66",
+    "after": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  {
+    "operation": "GET /api/v1/repositories/{repositoryId}/projects/{id}",
+    "before": "c3f6614e99b977c6a97b9ba46cfb273790338beebfebe32be7c7c3da6542b3c4",
+    "after": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  {
+    "operation": "PATCH /api/v1/repositories/{repositoryId}/projects/{id}",
+    "before": "2c0dcccdc7d42456197468c68e48cd3847f648d4fc7cac77a4f79cbe294cfe9c",
+    "after": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  {
+    "operation": "GET /api/v1/repositories/{repositoryId}/projects/{id}/items",
+    "before": "ff734ca82f0c028b9cca661b91779c9836fbeac5e1f7935b6249b54fe7c46346",
+    "after": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  {
+    "operation": "POST /api/v1/repositories/{repositoryId}/projects/{id}/items",
+    "before": "c38583f15ee10dc15451798b9316e14cc92b2b812346c9ed1fb22596a99d1958",
+    "after": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  {
+    "operation": "DELETE /api/v1/repositories/{repositoryId}/projects/{id}/items/{itemId}",
+    "before": "525368526f344963ce7a98973b2aab1155458f946cca06635ab2fde7b15a1404",
+    "after": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   }
 ]

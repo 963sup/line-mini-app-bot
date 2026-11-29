@@ -3,7 +3,6 @@ package firestore_test
 import objectdb "github.com/963sup/line-mini-app-bot/internal/business/object/adapter/firestore"
 
 import (
-	projectgroup "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/group"
 	repositoryApplication "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
 	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
@@ -31,12 +30,10 @@ import (
 	db "cloud.google.com/go/firestore"
 	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
+	"github.com/963sup/line-mini-app-bot/internal/testutil/membershipfixture"
 
 	discussiondb "github.com/963sup/line-mini-app-bot/internal/business/discussion/adapter/firestore"
 	issuedb "github.com/963sup/line-mini-app-bot/internal/business/issue/adapter/firestore"
-	spaceDB "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/firestore/group"
-	groupquery "github.com/963sup/line-mini-app-bot/internal/business/team/application/query"
-	groupevent "github.com/963sup/line-mini-app-bot/internal/business/team/domain/event"
 
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 	projectDB "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/firestore"
@@ -106,12 +103,11 @@ func TestSourceHydrationFailurePreservesProjectMetadata(t *testing.T) {
 	}()
 	channel := "hydration-test-" + strconv.FormatInt(time.Now().UnixNano(), 10)
 	root := client.Collection("channels").Doc(channel)
-	gid, rid, iid := "C"+strings.Repeat("a", 32), strings.Repeat("b", 32), strings.Repeat("c", 32)
-	groups := &spaceDB.Store{Client: client, ChannelID: channel}
-	if err = groups.Observe(ctx, groupevent.Observation{GroupID: gid, Status: "ACTIVE", EventID: "join", At: time.Now().UTC(), Users: []string{"owner"}}); err != nil {
+	gid, rid, iid := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", strings.Repeat("b", 32), strings.Repeat("c", 32)
+	if _, err = membershipfixture.Organization(ctx, root.Collection("organizations").Doc(gid), "owner", "member"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = root.Collection("repositories").Doc(rid).Set(ctx, map[string]any{"id": rid, "ownerId": gid, "status": "ACTIVE", "version": int64(1)}); err != nil {
+	if _, err = root.Collection("repositories").Doc(rid).Set(ctx, map[string]any{"id": rid, "ownerType": "ORGANIZATION", "ownerId": gid, "status": "ACTIVE", "version": int64(1)}); err != nil {
 		t.Fatal(err)
 	}
 	issue := root.Collection("repositories").Doc(rid).Collection("issues").Doc(iid)
@@ -119,8 +115,8 @@ func TestSourceHydrationFailurePreservesProjectMetadata(t *testing.T) {
 	if _, err = issue.Set(ctx, issueData); err != nil {
 		t.Fatal(err)
 	}
-	store := &projectDB.Store{Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}
-	svc := &projectApplication.Service{Groups: projectgroup.Access{Groups: &groupquery.Service{Store: groups, Membership: membership{}}}, Sources: &sourceAccess{root: root}, Store: store}
+	store := &projectDB.Store{OrganizationVisible: (orgdb.Store{OrganizationMember: membershipdb.OrganizationMember}).VisibleTo, Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}
+	svc := &projectApplication.Service{AuthorizeOrganization: store.AuthorizeOrganization, Sources: &sourceAccess{root: root}, Store: store}
 	created, err := svc.Create(ctx, "owner", gid, "source-failure-key-001", projectDomainEntity.Content{Title: "owned metadata", SourceRepositoryID: rid})
 	if err != nil {
 		t.Fatal(err)
@@ -138,14 +134,14 @@ func TestSourceHydrationFailurePreservesProjectMetadata(t *testing.T) {
 	}
 	page, err := svc.List(ctx, "owner", gid, "")
 	if err != nil || len(page.Items) != 1 || page.Items[0].SourceAvailable {
-		t.Fatalf("source failure hid Group list: %+v %v", page, err)
+		t.Fatalf("source failure hid organization list: %+v %v", page, err)
 	}
 	updated, err := svc.Update(ctx, "owner", gid, created.ID, projectDomainEntity.Update{Content: projectDomainEntity.Content{Title: "updated metadata"}, ExpectedVersion: added.Version})
 	if err != nil || updated.Version != added.Version+1 || updated.SourceAvailable {
 		t.Fatalf("committed own metadata update failed hydration: %+v %v", updated, err)
 	}
-	if _, err = svc.Get(ctx, "owner", rid, created.ID); !errors.Is(err, projectDomainEntity.ErrInput) {
-		t.Fatalf("legacy source error changed: %v", err)
+	if _, err = svc.Get(ctx, "owner", rid, created.ID); !errors.Is(err, projectDomainEntity.ErrNotFound) {
+		t.Fatalf("repository identifier accepted as owner: %v", err)
 	}
 	if _, err = svc.ListItems(ctx, "owner", gid, created.ID, ""); !errors.Is(err, projectDomainEntity.ErrInput) {
 		t.Fatalf("source item read must still fail: %v", err)
@@ -158,7 +154,7 @@ func TestSourceHydrationFailurePreservesProjectMetadata(t *testing.T) {
 	if _, err = issue.Set(ctx, issueData); err != nil {
 		t.Fatal(err)
 	}
-	items, err := root.Collection("groups").Doc(gid).Collection("projects").Doc(created.ID).Collection("items").Documents(ctx).GetAll()
+	items, err := root.Collection("organizations").Doc(gid).Collection("projects").Doc(created.ID).Collection("items").Documents(ctx).GetAll()
 	if err != nil || len(items) != 1 {
 		t.Fatalf("items fixture: %v %v", items, err)
 	}
@@ -170,7 +166,7 @@ func TestSourceHydrationFailurePreservesProjectMetadata(t *testing.T) {
 	}
 }
 
-func TestOwnerProjectStorageRightsAndLegacyAlias(t *testing.T) {
+func TestOrganizationProjectStorageAndAuthorization(t *testing.T) {
 	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
 		t.Skip("requires an isolated FIRESTORE_EMULATOR_HOST")
 	}
@@ -187,14 +183,13 @@ func TestOwnerProjectStorageRightsAndLegacyAlias(t *testing.T) {
 	}()
 	channel := "project-test-" + strconv.FormatInt(time.Now().UnixNano(), 10)
 	root := client.Collection("channels").Doc(channel)
-	gid := "C" + strings.Repeat("a", 32)
+	gid := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	rid := strings.Repeat("b", 32)
 	iid := strings.Repeat("c", 32)
-	ss := &spaceDB.Store{Client: client, ChannelID: channel}
-	if err = ss.Observe(ctx, groupevent.Observation{GroupID: gid, Status: "ACTIVE", EventID: "join", At: time.Now().UTC(), Users: []string{"owner", "member"}}); err != nil {
+	if _, err = membershipfixture.Organization(ctx, root.Collection("organizations").Doc(gid), "owner", "member"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = root.Collection("repositories").Doc(rid).Set(ctx, map[string]any{"id": rid, "ownerId": gid, "status": "ACTIVE", "version": int64(1)}); err != nil {
+	if _, err = root.Collection("repositories").Doc(rid).Set(ctx, map[string]any{"id": rid, "ownerType": "ORGANIZATION", "ownerId": gid, "status": "ACTIVE", "version": int64(1)}); err != nil {
 		t.Fatal(err)
 	}
 	issue := root.Collection("repositories").Doc(rid).Collection("issues").Doc(iid)
@@ -203,24 +198,24 @@ func TestOwnerProjectStorageRightsAndLegacyAlias(t *testing.T) {
 		t.Fatal(err)
 	}
 	source := &sourceAccess{root: root}
-	store := &projectDB.Store{Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}
-	svc := &projectApplication.Service{Groups: projectgroup.Access{Groups: &groupquery.Service{Store: ss, Membership: membership{}}}, Sources: source, Store: store}
-	content := projectDomainEntity.Content{Title: "Group project", SourceRepositoryID: rid}
+	store := &projectDB.Store{OrganizationVisible: (orgdb.Store{OrganizationMember: membershipdb.OrganizationMember}).VisibleTo, Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}
+	svc := &projectApplication.Service{AuthorizeOrganization: store.AuthorizeOrganization, Sources: source, Store: store}
+	content := projectDomainEntity.Content{Title: "Organization project", SourceRepositoryID: rid}
 	key := "stable-create-key-0001"
 	if _, err = svc.Create(ctx, "outsider", gid, key, content); !errors.Is(err, projectDomainEntity.ErrNotFound) {
-		t.Fatalf("Group outsider create: %v", err)
+		t.Fatalf("Organization outsider create: %v", err)
 	}
 	created, err := svc.Create(ctx, "owner", gid, key, content)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if created.OwnerID != gid || created.DefaultRepositoryID != rid || created.Version != 1 {
-		t.Fatalf("Project owner is Group; source is a reference: %+v", created)
+		t.Fatalf("Project owner is Organization; source is a reference: %+v", created)
 	}
 	if _, err = root.Collection("repositories").Doc(rid).Collection("projects").Doc(created.ID).Get(ctx); status.Code(err) != codes.NotFound {
 		t.Fatalf("new Project must not write legacy container: %v", err)
 	}
-	if _, err = root.Collection("groups").Doc(gid).Collection("projects").Doc(created.ID).Get(ctx); err != nil {
+	if _, err = root.Collection("organizations").Doc(gid).Collection("projects").Doc(created.ID).Get(ctx); err != nil {
 		t.Fatal(err)
 	}
 	repoStore := &repoDB.Store{Client: client, ChannelID: channel, CountIssues: issuedb.CountRepositoryIssues, CountDiscussions: discussiondb.CountRepositoryDiscussions, CountProjects: store.CountRepositoryProjects}
@@ -228,10 +223,10 @@ func TestOwnerProjectStorageRightsAndLegacyAlias(t *testing.T) {
 	if err != nil || counts.Projects != 1 {
 		t.Fatalf("statistics must count new canonical project without legacy copy: %+v %v", counts, err)
 	}
-	// Old and new endpoints share the exact creation receipt and aggregate identity.
-	replay, err := svc.Create(ctx, "owner", rid, key, projectDomainEntity.Content{Title: content.Title})
+	// A replay returns the project created by the first request.
+	replay, err := svc.Create(ctx, "owner", gid, key, content)
 	if err != nil || replay.ID != created.ID {
-		t.Fatalf("legacy receipt replay: %+v %v", replay, err)
+		t.Fatalf("owner receipt replay: %+v %v", replay, err)
 	}
 	var wg sync.WaitGroup
 	results := make(chan projectDomainEntity.Project, 3)
@@ -272,16 +267,16 @@ func TestOwnerProjectStorageRightsAndLegacyAlias(t *testing.T) {
 	if added.Version != 2 || added.IssueCount != 1 || !added.SourceAvailable {
 		t.Fatalf("mutation result must preserve live source progress: %+v", added)
 	}
-	if _, err = svc.ChangeItem(ctx, "owner", rid, created.ID, iid, true, 1); !errors.Is(err, projectDomainEntity.ErrConflict) {
-		t.Fatalf("legacy CAS must share new version: %v", err)
+	if _, err = svc.ChangeItem(ctx, "owner", gid, created.ID, iid, true, 1); !errors.Is(err, projectDomainEntity.ErrConflict) {
+		t.Fatalf("stale version accepted: %v", err)
 	}
 	page, err := svc.ListItems(ctx, "member", gid, created.ID, "")
 	if err != nil || len(page.Items) != 1 || page.Items[0].IssueID != iid || page.Items[0].ID == iid {
 		t.Fatalf("independent item identity/source read: %+v %v", page, err)
 	}
-	legacy, err := svc.Get(ctx, "member", rid, created.ID)
-	if err != nil || legacy.ID != created.ID || legacy.Version != 2 || legacy.IssueCount != 1 {
-		t.Fatalf("legacy read alias: %+v %v", legacy, err)
+	current, err := svc.Get(ctx, "member", gid, created.ID)
+	if err != nil || current.ID != created.ID || current.Version != 2 || current.IssueCount != 1 {
+		t.Fatalf("owner read: %+v %v", current, err)
 	}
 	mux := http.NewServeMux()
 	projectHTTP.Register(mux, svc, auth{})
@@ -300,13 +295,10 @@ func TestOwnerProjectStorageRightsAndLegacyAlias(t *testing.T) {
 		return rec.Code, result
 	}
 	canonicalPath := "/api/v1/owners/" + gid + "/projects/" + created.ID
-	legacyPath := "/api/v1/repositories/" + rid + "/projects/" + created.ID
-	if code, _ := call(http.MethodGet, canonicalPath, "member", ""); code != 400 {
-		t.Fatalf("group Owner accepted: %d", code)
-	}
-	for _, path := range []string{legacyPath} {
+	{
+		path := canonicalPath
 		if code, body := call(http.MethodGet, path, "member", ""); code != 200 || body["id"] != created.ID || body["version"] != float64(2) || body["issueCount"] != float64(1) {
-			t.Fatalf("canonical/legacy HTTP read alias %s: %d %+v", path, code, body)
+			t.Fatalf("owner HTTP read %s: %d %+v", path, code, body)
 		}
 		if code, _ := call(http.MethodGet, path, "", ""); code != 401 {
 			t.Fatalf("missing HTTP identity %s: %d", path, code)
@@ -315,10 +307,10 @@ func TestOwnerProjectStorageRightsAndLegacyAlias(t *testing.T) {
 			t.Fatalf("outsider HTTP must deny %s: %d", path, code)
 		}
 	}
-	if code, _ := call(http.MethodPatch, legacyPath, "member", `{"title":"forbidden","body":"","expectedVersion":2}`); code != 403 {
+	if code, _ := call(http.MethodPatch, canonicalPath, "member", `{"title":"forbidden","body":"","expectedVersion":2}`); code != 403 {
 		t.Fatalf("HTTP project creator rule: %d", code)
 	}
-	if code, _ := call(http.MethodPatch, legacyPath, "owner", `{"title":"stale","body":"","expectedVersion":1}`); code != 409 {
+	if code, _ := call(http.MethodPatch, canonicalPath, "owner", `{"title":"stale","body":"","expectedVersion":1}`); code != 409 {
 		t.Fatalf("HTTP shared version CAS: %d", code)
 	}
 	source.denied = true
@@ -333,7 +325,7 @@ func TestOwnerProjectStorageRightsAndLegacyAlias(t *testing.T) {
 		t.Fatalf("source revoke must stop source-linked actions: %v", err)
 	}
 	if _, err = svc.Get(ctx, "owner", rid, created.ID); !errors.Is(err, projectDomainEntity.ErrNotFound) {
-		t.Fatalf("legacy source-scoped read retains denial: %v", err)
+		t.Fatalf("repository scope accepted: %v", err)
 	}
 	updated, err := svc.Update(ctx, "owner", gid, created.ID, projectDomainEntity.Update{Content: projectDomainEntity.Content{Title: "Own edit"}, ExpectedVersion: 2})
 	if err != nil || updated.Version != 3 {
@@ -343,22 +335,14 @@ func TestOwnerProjectStorageRightsAndLegacyAlias(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(snapshot.Data(), sourceData) {
 		t.Fatalf("Project operation mutated source Issue: %+v %v", snapshot, err)
 	}
-	// Unrelated or obsolete routing metadata cannot redirect the canonical Group.
-	if _, err = root.Collection("projectStorage").Doc(rid).Set(ctx, map[string]any{"location": "legacy", "locked": true}); err != nil {
-		t.Fatal(err)
-	}
-	own, err := svc.Get(ctx, "owner", gid, created.ID)
-	if err != nil || own.Title != updated.Title {
-		t.Fatal(own, err)
-	}
-	if _, err = root.Collection("groups").Doc(gid).Update(ctx, []db.Update{{Path: "status", Value: "INACTIVE"}}); err != nil {
+	if _, err = root.Collection("organizations").Doc(gid).Update(ctx, []db.Update{{Path: "disabled", Value: true}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = store.RunUpdate(ctx, projectApplicationPort.Scope{OwnerID: gid, Actor: "owner"}, created.ID, func(projectApplicationPort.UpdateWork) error {
 		t.Fatal("inactive project scope reached update")
 		return nil
 	}); !errors.Is(err, projectDomainEntity.ErrNotFound) {
-		t.Fatal("inactive Group allowed write", err)
+		t.Fatal("disabled organization allowed write", err)
 	}
 }
 
@@ -396,26 +380,24 @@ func TestPersonalRepositoryAndProject(t *testing.T) {
 		t.Fatal("foreign repository read", err)
 	}
 	access := &sourceAccess{root: root}
-	svc := projectApplication.Service{Groups: projectgroup.Access{Groups: &groupquery.Service{}}, Sources: access, Store: &projectDB.Store{Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}}
+	svc := projectApplication.Service{Sources: access, Store: &projectDB.Store{Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}}
 	value, err := svc.Create(ctx, owner, owner, "personal-project-0001", projectDomainEntity.Content{Title: "工程", SourceRepositoryID: rid})
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Both public routes replay the same sourced creation. Omitting the source
+	// Repeating a sourced creation replays its receipt. Omitting the source
 	// selects a separate receipt even when the actor, owner and key are unchanged.
-	t.Run("creation key scope across HTTP routes", func(t *testing.T) {
+	t.Run("creation key scope on owner route", func(t *testing.T) {
 		mux := http.NewServeMux()
 		projectHTTP.Register(mux, &svc, auth{})
-		legacyPath := "/api/v1/repositories/" + rid + "/projects"
 		ownerPath := "/api/v1/owners/" + owner + "/projects"
 		for _, tc := range []struct {
 			path, payload string
 			status        int
 			replay        bool
 		}{
-			{legacyPath, `{"title":"工程","body":""}`, http.StatusOK, true},
 			{ownerPath, `{"title":" 工程 ","body":"","defaultRepositoryId":"` + rid + `"}`, http.StatusOK, true},
-			{legacyPath, `{"title":"Different","body":""}`, http.StatusConflict, false},
+			{ownerPath, `{"title":"Different","body":"","defaultRepositoryId":"` + rid + `"}`, http.StatusConflict, false},
 			{ownerPath, `{"title":"工程","body":""}`, http.StatusOK, false},
 		} {
 			req := httptest.NewRequest(http.MethodPost, tc.path, strings.NewReader(tc.payload))
@@ -444,39 +426,61 @@ func TestPersonalRepositoryAndProject(t *testing.T) {
 		}
 	})
 	filtered, err := svc.List(ctx, owner, rid, "")
-	if err != nil || len(filtered.Items) != 1 || filtered.Items[0].ID != value.ID {
+	if !errors.Is(err, projectDomainEntity.ErrNotFound) {
 		t.Fatalf("repository filter with unsourced sibling: %+v, %v", filtered, err)
 	}
 	doc, err := root.Collection("users").Doc(owner).Collection("projects").Doc(value.ID).Get(ctx)
 	if err != nil || doc.Data()["ownerId"] != owner {
 		t.Fatal("personal project storage", err)
 	}
+	// Multiple source choices share one owner listing. The cursor cannot be
+	// replayed against a different owner, even by that owner's own actor.
+	for index := 0; index < 19; index++ {
+		key := "page-project-key-" + strconv.Itoa(index)
+		if _, err := svc.Create(ctx, owner, owner, key, projectDomainEntity.Content{Title: key}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ownerPage, err := svc.List(ctx, owner, owner, "")
+	if err != nil || len(ownerPage.Items) != 20 || ownerPage.NextCursor == "" {
+		t.Fatalf("owner page: %d projects, cursor %q, error %v", len(ownerPage.Items), ownerPage.NextCursor, err)
+	}
+	last, err := svc.List(ctx, owner, owner, ownerPage.NextCursor)
+	if err != nil || len(last.Items) != 1 || last.NextCursor != "" || last.Items[0].ID <= ownerPage.Items[19].ID {
+		t.Fatalf("owner continuation: %+v, %v", last, err)
+	}
+	if _, err = svc.List(ctx, other, other, ownerPage.NextCursor); !errors.Is(err, projectDomainEntity.ErrInput) {
+		t.Fatalf("cursor crossed owner scope: %v", err)
+	}
 	if _, err = svc.Get(ctx, other, owner, value.ID); !errors.Is(err, projectDomainEntity.ErrNotFound) {
 		t.Fatal("foreign project read", err)
 	}
-	group := "C" + strings.Repeat("c", 32)
-	groupRepo := strings.Repeat("d", 32)
-	groupDoc := root.Collection("repositories").Doc(groupRepo)
-	if _, err = groupDoc.Set(ctx, map[string]any{"id": groupRepo, "ownerId": group, "status": "ACTIVE"}); err != nil {
+	organization := "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+	if _, err = membershipfixture.Organization(ctx, root.Collection("organizations").Doc(organization), owner); err != nil {
+		t.Fatal(err)
+	}
+	orgRepo := strings.Repeat("d", 32)
+	orgRepository := root.Collection("repositories").Doc(orgRepo)
+	if _, err = orgRepository.Set(ctx, map[string]any{"id": orgRepo, "ownerType": "ORGANIZATION", "ownerId": organization, "status": "ACTIVE", "version": int64(1)}); err != nil {
 		t.Fatal(err)
 	}
 	issue := strings.Repeat("e", 32)
-	if _, err = groupDoc.Collection("issues").Doc(issue).Set(ctx, map[string]any{"schemaVersion": 1, "id": issue, "repositoryId": groupRepo, "title": "Group issue", "state": "open"}); err != nil {
+	if _, err = orgRepository.Collection("issues").Doc(issue).Set(ctx, map[string]any{"schemaVersion": 1, "id": issue, "repositoryId": orgRepo, "title": "Organization issue", "state": "open"}); err != nil {
 		t.Fatal(err)
 	}
-	value, err = svc.Update(ctx, owner, owner, value.ID, projectDomainEntity.Update{Content: projectDomainEntity.Content{Title: value.Title}, ExpectedVersion: value.Version, LinkRepositoryID: groupRepo})
+	value, err = svc.Update(ctx, owner, owner, value.ID, projectDomainEntity.Update{Content: projectDomainEntity.Content{Title: value.Title}, ExpectedVersion: value.Version, LinkRepositoryID: orgRepo})
 	if err != nil {
 		t.Fatal(err)
 	}
-	value, err = svc.AddReference(ctx, owner, owner, value.ID, projectDomainEntity.Reference{SourceRepositoryID: groupRepo, SourceType: "issue", SourceID: issue}, value.Version)
+	value, err = svc.AddReference(ctx, owner, owner, value.ID, projectDomainEntity.Reference{SourceRepositoryID: orgRepo, SourceType: "issue", SourceID: issue}, value.Version)
 	if err != nil {
 		t.Fatal(err)
 	}
 	before, err := svc.ListReferences(ctx, owner, owner, value.ID, "")
-	if err != nil || len(before.Items) != 1 || before.Items[0].SourceTitle != "Group issue" {
+	if err != nil || len(before.Items) != 1 || before.Items[0].SourceTitle != "Organization issue" {
 		t.Fatal(before, err)
 	}
-	access.deniedRepositoryID = groupRepo
+	access.deniedRepositoryID = orgRepo
 	after, err := svc.ListReferences(ctx, owner, owner, value.ID, "")
 	if err != nil || len(after.Items) != 1 || !after.Items[0].SourceUnavailable || after.Items[0].SourceTitle != "" {
 		t.Fatal(after, err)
@@ -485,9 +489,9 @@ func TestPersonalRepositoryAndProject(t *testing.T) {
 	if err != nil || current.OwnerID != owner {
 		t.Fatal(current, err)
 	}
-	repo, err := groupDoc.Get(ctx)
-	if err != nil || repo.Data()["ownerId"] != group {
-		t.Fatal("group repository owner changed", err)
+	repo, err := orgRepository.Get(ctx)
+	if err != nil || repo.Data()["ownerId"] != organization {
+		t.Fatal("organization repository owner changed", err)
 	}
 }
 
@@ -616,20 +620,8 @@ func TestCopyPersonalProjectToOrganization(t *testing.T) {
 
 }
 
-// Some compatibility fixtures model the retired group-owned repository format.
 func projectSourceReaders(client *db.Client, channel string) projectDB.SourceReaders {
 	root := client.Collection("channels").Doc(channel)
 	repos := &repoDB.Store{Client: client, ChannelID: root.ID, OrganizationVisible: (orgdb.Store{OrganizationMember: membershipdb.OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).VisibleTo}
-	check := func(tx *db.Transaction, id, owner, actor string) (bool, error) {
-		if !strings.HasPrefix(owner, "C") {
-			return repos.CanRead(tx, id, owner, actor)
-		}
-		doc, err := tx.Get(root.Collection("repositories").Doc(id))
-		if err != nil {
-			return false, err
-		}
-		data := doc.Data()
-		return data["id"] == id && data["ownerId"] == owner && data["status"] == "ACTIVE", nil
-	}
-	return projectDB.SourceReaders{RepositoryAccess: check, Issue: issuedb.ProjectReference, Discussion: discussiondb.ProjectReference, Object: objectdb.ProjectReference}
+	return projectDB.SourceReaders{RepositoryAccess: repos.CanRead, Issue: issuedb.ProjectReference, Discussion: discussiondb.ProjectReference, Object: objectdb.ProjectReference}
 }

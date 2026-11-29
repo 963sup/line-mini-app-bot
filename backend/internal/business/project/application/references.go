@@ -14,7 +14,7 @@ func (s *Service) projectScope(ctx context.Context, actor, ownerID, pid string) 
 	if e != nil {
 		return projectApplicationPort.Scope{}, projectDomainEntity.Project{}, e
 	}
-	if r.Legacy || !projectDomainEntity.ValidID(pid) {
+	if !projectDomainEntity.ValidID(pid) {
 		return projectApplicationPort.Scope{}, projectDomainEntity.Project{}, projectDomainEntity.ErrInput
 	}
 	p, e := s.Store.Get(ctx, r, pid)

@@ -56,7 +56,6 @@ type contractServer struct {
 	WikiServer
 	LabelServer
 	MilestoneServer
-	ProjectServer
 	StatisticsServer
 	GroupServer
 	OwnerProjectServer
@@ -137,15 +136,6 @@ type MilestoneServer interface {
 	CreateMilestone(w http.ResponseWriter, r *http.Request, repositoryId string, params generated.CreateMilestoneParams)
 	GetMilestone(w http.ResponseWriter, r *http.Request, repositoryId string, id string)
 	UpdateMilestone(w http.ResponseWriter, r *http.Request, repositoryId string, id string, params generated.UpdateMilestoneParams)
-}
-type ProjectServer interface {
-	ListProjects(w http.ResponseWriter, r *http.Request, repositoryId string, params generated.ListProjectsParams)
-	CreateProject(w http.ResponseWriter, r *http.Request, repositoryId string, params generated.CreateProjectParams)
-	GetProject(w http.ResponseWriter, r *http.Request, repositoryId string, id string)
-	UpdateProject(w http.ResponseWriter, r *http.Request, repositoryId string, id string, params generated.UpdateProjectParams)
-	ListProjectItems(w http.ResponseWriter, r *http.Request, repositoryId string, id string, params generated.ListProjectItemsParams)
-	AddProjectItem(w http.ResponseWriter, r *http.Request, repositoryId string, id string, params generated.AddProjectItemParams)
-	RemoveProjectItem(w http.ResponseWriter, r *http.Request, repositoryId string, id string, itemId string, params generated.RemoveProjectItemParams)
 }
 type StatisticsServer interface {
 	GetRepositoryStatistics(w http.ResponseWriter, r *http.Request, repositoryId string)

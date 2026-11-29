@@ -932,90 +932,6 @@
       ]
     },
     {
-      "operationId": "listProjects",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/repositories/{repositoryId}/projects",
-      "owner": "project",
-      "adapter": "backend/internal/business/project/adapter/http/routes.go",
-      "handler": "ListProjects",
-      "core": "backend/internal/business/project/domain/entity/project.go",
-      "specification": "docs/design/domain_rules.md",
-      "consumers": []
-    },
-    {
-      "operationId": "createProject",
-      "audience": "public",
-      "method": "POST",
-      "path": "/api/v1/repositories/{repositoryId}/projects",
-      "owner": "project",
-      "adapter": "backend/internal/business/project/adapter/http/routes.go",
-      "handler": "CreateProject",
-      "core": "backend/internal/business/project/domain/entity/project.go",
-      "specification": "docs/design/domain_rules.md",
-      "consumers": []
-    },
-    {
-      "operationId": "getProject",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/repositories/{repositoryId}/projects/{id}",
-      "owner": "project",
-      "adapter": "backend/internal/business/project/adapter/http/routes.go",
-      "handler": "GetProject",
-      "core": "backend/internal/business/project/domain/entity/project.go",
-      "specification": "docs/design/domain_rules.md",
-      "consumers": []
-    },
-    {
-      "operationId": "updateProject",
-      "audience": "public",
-      "method": "PATCH",
-      "path": "/api/v1/repositories/{repositoryId}/projects/{id}",
-      "owner": "project",
-      "adapter": "backend/internal/business/project/adapter/http/routes.go",
-      "handler": "UpdateProject",
-      "core": "backend/internal/business/project/domain/entity/project.go",
-      "specification": "docs/design/domain_rules.md",
-      "consumers": []
-    },
-    {
-      "operationId": "listProjectItems",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/repositories/{repositoryId}/projects/{id}/items",
-      "owner": "project.items",
-      "adapter": "backend/internal/business/project/adapter/http/routes.go",
-      "handler": "ListProjectItems",
-      "core": "backend/internal/business/project/domain/entity/project.go",
-      "specification": "docs/design/domain_rules.md",
-      "consumers": []
-    },
-    {
-      "operationId": "addProjectItem",
-      "audience": "public",
-      "method": "POST",
-      "path": "/api/v1/repositories/{repositoryId}/projects/{id}/items",
-      "owner": "project.items",
-      "adapter": "backend/internal/business/project/adapter/http/routes.go",
-      "handler": "AddProjectItem",
-      "core": "backend/internal/business/project/domain/entity/project.go",
-      "specification": "docs/design/domain_rules.md",
-      "consumers": []
-    },
-    {
-      "operationId": "removeProjectItem",
-      "audience": "public",
-      "method": "DELETE",
-      "path": "/api/v1/repositories/{repositoryId}/projects/{id}/items/{itemId}",
-      "owner": "project.items",
-      "adapter": "backend/internal/business/project/adapter/http/routes.go",
-      "handler": "RemoveProjectItem",
-      "core": "backend/internal/business/project/domain/entity/project.go",
-      "specification": "docs/design/domain_rules.md",
-      "consumers": []
-    },
-    {
       "operationId": "getRepositoryStatistics",
       "audience": "public",
       "method": "GET",
@@ -1929,17 +1845,10 @@
       "kind": "resource"
     },
     {
-      "entity": "Project",
-      "collection": "projects",
-      "path": "/api/v1/repositories/{repositoryId}/projects",
-      "owner": "project",
-      "kind": "resource"
-    },
-    {
       "entity": "ProjectItem",
       "collection": "items",
-      "path": "/api/v1/repositories/{repositoryId}/projects/{id}/items",
-      "owner": "project.items",
+      "path": "/api/v1/owners/{ownerId}/projects/{id}/items",
+      "owner": "project.group",
       "kind": "resource"
     },
     {

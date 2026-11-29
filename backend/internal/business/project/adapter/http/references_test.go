@@ -20,12 +20,6 @@ func (referenceAuth) Authenticate(http.ResponseWriter, *http.Request) (string, s
 	return "owner", "", true
 }
 
-type referenceGroups struct{}
-
-func (referenceGroups) AuthorizeGroup(_ context.Context, _, id string) (string, error) {
-	return id, nil
-}
-
 type referenceSources struct{}
 
 func (referenceSources) Authorize(_ context.Context, _, rid, sid string) (projectDomainEntity.Source, error) {
@@ -61,7 +55,7 @@ func (m *referenceMemory) ReferencePresent(context.Context, projectApplicationPo
 func TestReferencePostHasIdentityRetryWithoutCreationHeader(t *testing.T) {
 	gid, rid, pid := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", strings.Repeat("b", 32), strings.Repeat("c", 32)
 	m := &referenceMemory{project: projectDomainEntity.Project{ID: pid, DefaultRepositoryID: rid, OwnerID: gid, CreatorID: "owner", Title: "Project", Version: 1}}
-	svc := &projectApplication.Service{AuthorizeOrganization: func(context.Context, string, string) error { return nil }, Groups: referenceGroups{}, Sources: referenceSources{}, Store: m}
+	svc := &projectApplication.Service{AuthorizeOrganization: func(context.Context, string, string) error { return nil }, Sources: referenceSources{}, Store: m}
 	mux := http.NewServeMux()
 	Register(mux, svc, referenceAuth{})
 	base := "/api/v1/owners/" + gid + "/projects"

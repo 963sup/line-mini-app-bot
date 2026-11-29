@@ -6,7 +6,6 @@ import (
 	objectstore "github.com/963sup/line-mini-app-bot/internal/business/object/adapter/firestore"
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 	projectdb "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/firestore"
-	projectgroup "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/group"
 	projectsources "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/repository"
 	projectapp "github.com/963sup/line-mini-app-bot/internal/business/project/application"
 	spacestore "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore/space"
@@ -119,7 +118,7 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 	}
 
 	// A linked repository can become unavailable while the publishing group remains readable.
-	projects := &projectapp.Service{Groups: projectgroup.Access{Groups: &groupquery.Service{Store: groups, Membership: membership{}}}, Store: &projectdb.Store{Client: client, ChannelID: channel}, Sources: projectsources.Sources{Repositories: repositories}}
+	projects := &projectapp.Service{Store: &projectdb.Store{Client: client, ChannelID: channel}, Sources: projectsources.Sources{Repositories: repositories}}
 	store.ProjectOwner = projects.OwnerID
 	draft.Today[0].Reference = &journalentity.Reference{Kind: "repository", ID: rid}
 	objectID, childID, spaceID := strings.Repeat("c", 32), strings.Repeat("d", 32), strings.Repeat("e", 32)

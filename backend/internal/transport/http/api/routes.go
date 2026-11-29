@@ -106,17 +106,6 @@ func RegisterMilestones(public *http.ServeMux, handler MilestoneServer, wrap fun
 	public.Handle("PATCH /api/v1/repositories/{repositoryId}/milestones/{id}", routes)
 }
 
-func RegisterProjects(public *http.ServeMux, handler ProjectServer, wrap func(http.Handler) http.Handler) {
-	routes := withMiddleware(routeHandler(contractServer{ProjectServer: handler}), wrap)
-	public.Handle("GET /api/v1/repositories/{repositoryId}/projects", routes)
-	public.Handle("POST /api/v1/repositories/{repositoryId}/projects", routes)
-	public.Handle("GET /api/v1/repositories/{repositoryId}/projects/{id}", routes)
-	public.Handle("PATCH /api/v1/repositories/{repositoryId}/projects/{id}", routes)
-	public.Handle("GET /api/v1/repositories/{repositoryId}/projects/{id}/items", routes)
-	public.Handle("POST /api/v1/repositories/{repositoryId}/projects/{id}/items", routes)
-	public.Handle("DELETE /api/v1/repositories/{repositoryId}/projects/{id}/items/{itemId}", routes)
-}
-
 func RegisterStatistics(public *http.ServeMux, handler StatisticsServer, wrap func(http.Handler) http.Handler) {
 	routes := withMiddleware(routeHandler(contractServer{StatisticsServer: handler}), wrap)
 	public.Handle("GET /api/v1/repositories/{repositoryId}/statistics", routes)
