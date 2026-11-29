@@ -79,12 +79,6 @@ func (r Repository) MatchesActive(id, ownerID, status string) bool {
 	return r.ID == id && r.OwnerID == ownerID && status == "ACTIVE"
 }
 
-// PersonalObservation creates the repository owned by a verified LINE user.
-type PersonalObservation struct {
-	OwnerID, Name, EventID string
-	At                     time.Time
-}
-
 // GroupObservation records a LINE interaction binding. Users are discovery
 // candidates, never an authorization grant.
 type GroupObservation struct {

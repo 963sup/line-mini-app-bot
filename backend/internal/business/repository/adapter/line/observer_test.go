@@ -21,16 +21,10 @@ type observerStore struct {
 	lookupErr, saveErr error
 	lookups            int
 	saved              []repositoryDomainEntity.GroupObservation
-	personal           []repositoryDomainEntity.PersonalObservation
 }
 
 func (s *observerStore) ObserveGroup(_ context.Context, o repositoryDomainEntity.GroupObservation) error {
 	s.saved = append(s.saved, o)
-	return s.saveErr
-}
-
-func (s *observerStore) ObservePersonal(_ context.Context, o repositoryDomainEntity.PersonalObservation) error {
-	s.personal = append(s.personal, o)
 	return s.saveErr
 }
 
@@ -48,17 +42,13 @@ func TestActorlessJoinRecordsChat(t *testing.T) {
 	}
 }
 
-func TestFollowCreatesPersonalRepositoryObservation(t *testing.T) {
+func TestFollowLeavesRepositoryStateUntouched(t *testing.T) {
 	owner := "U" + strings.Repeat("1", 32)
 	store := &observerStore{}
 	observer := Observer{Bindings: &repositoryApplication.Bindings{Store: store}}
 	event := webhook.FollowEvent{Source: webhook.UserSource{UserId: owner}, Mode: "active", Timestamp: 123, WebhookEventId: "follow"}
 	err := observer.Observe(context.Background(), event, nil)
-	if err != nil || len(store.personal) != 1 {
-		t.Fatalf("follow: %v %v", store.personal, err)
-	}
-	saved := store.personal[0]
-	if saved.OwnerID != owner || store.lookups != 0 {
-		t.Fatal(saved)
+	if err != nil || len(store.saved) != 0 || store.lookups != 0 {
+		t.Fatalf("follow caused a repository operation: %+v, %v", store, err)
 	}
 }

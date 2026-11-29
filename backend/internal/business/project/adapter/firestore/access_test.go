@@ -364,9 +364,8 @@ func TestPersonalRepositoryAndProject(t *testing.T) {
 	root := client.Collection("channels").Doc(channel)
 	owner, other := "U"+strings.Repeat("a", 32), "U"+strings.Repeat("b", 32)
 	repos := &repoDB.Store{Client: client, ChannelID: channel}
-	seen := repositoryDomainEntity.PersonalObservation{OwnerID: owner, Name: "個人儲存庫", EventID: "follow", At: time.Now()}
 	for range 2 {
-		if err := repos.ObservePersonal(ctx, seen); err != nil {
+		if err := repos.CreateRepository(ctx, owner, strings.Repeat("c", 32), "個人儲存庫", repositoryDomainEntity.OwnerUser, owner); err != nil {
 			t.Fatal(err)
 		}
 	}

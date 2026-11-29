@@ -10,9 +10,7 @@ import (
 
 import (
 	"context"
-	"crypto/rand"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"time"
 
@@ -70,83 +68,6 @@ func (s *Store) channel() *db.DocumentRef { return s.Client.Collection("channels
 
 func (s *Store) repositoryRef(id string) *db.DocumentRef {
 	return s.channel().Collection("repositories").Doc(id)
-}
-
-func (s *Store) ObservePersonal(ctx context.Context, o repositoryDomainEntity.PersonalObservation) error {
-	if !repositoryDomainEntity.ValidTypedOwner(repositoryDomainEntity.OwnerUser, o.OwnerID) || o.At.IsZero() || o.EventID == "" {
-		return repositoryDomainEntity.ErrUnavailable
-	}
-	return s.observe(ctx, repositoryDomainEntity.OwnerUser, o.OwnerID, o.Name, o.EventID, o.At)
-}
-
-func (s *Store) observe(ctx context.Context, ownerType repositoryDomainEntity.OwnerType, ownerID, name, eventID string, at time.Time) error {
-	var random [16]byte
-	if _, err := rand.Read(random[:]); err != nil {
-		return err
-	}
-	newID, now := hex.EncodeToString(random[:]), time.Now().UTC()
-	binding := s.channel().Collection("repositoryOwnershipBindings").Doc(firestorekey.JSONDigest([]string{string(ownerType), ownerID}))
-	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
-		id := newID
-		bound, err := tx.Get(binding)
-		if err == nil {
-			var b struct {
-				ID string `firestore:"repositoryId"`
-			}
-			if err := bound.DataTo(&b); err != nil {
-				return err
-			}
-			if !repositoryDomainEntity.ValidID(b.ID) {
-				return repositoryDomainEntity.ErrUnavailable
-			}
-			id = b.ID
-		} else if status.Code(err) != codes.NotFound {
-			return err
-		}
-		ref := s.repositoryRef(id)
-		d := document{ID: id, OwnerType: string(ownerType), OwnerID: ownerID, Status: "ACTIVE", Name: name, Version: 1, CreatedAt: now, UpdatedAt: now}
-		writeRepository := bound == nil || !bound.Exists()
-		if bound != nil && bound.Exists() {
-			var state struct {
-				RepositoryID string    `firestore:"repositoryId"`
-				Status       string    `firestore:"status"`
-				EventAt      time.Time `firestore:"eventAt"`
-				EventID      string    `firestore:"eventId"`
-			}
-			if err := bound.DataTo(&state); err != nil || state.RepositoryID != id {
-				return repositoryDomainEntity.ErrUnavailable
-			}
-			if at.Before(state.EventAt) || at.Equal(state.EventAt) && eventID == state.EventID {
-				return nil
-			}
-		} else {
-			if err := tx.Create(binding, map[string]any{"repositoryId": id, "status": "ACTIVE", "eventAt": at, "eventId": eventID}); err != nil {
-				return err
-			}
-		}
-		if bound != nil && bound.Exists() {
-			if err := tx.Update(binding, []db.Update{{Path: "status", Value: "ACTIVE"}, {Path: "eventAt", Value: at}, {Path: "eventId", Value: eventID}}); err != nil {
-				return err
-			}
-		}
-		if writeRepository {
-			if err := tx.Set(ref, d); err != nil {
-				return err
-			}
-		}
-		seen := map[string]bool{}
-		for _, user := range []string{ownerID} {
-			if user == "" || seen[user] {
-				continue
-			}
-			seen[user] = true
-			candidate := s.channel().Collection("repositoryUsers").Doc(firestorekey.Digest([]byte(user))).Collection("repositories").Doc(id)
-			if err := tx.Set(candidate, map[string]any{"repositoryId": id}); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
 }
 
 type lineBindingDocument struct {

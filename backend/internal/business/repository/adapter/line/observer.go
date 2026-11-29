@@ -6,9 +6,6 @@ import (
 
 import (
 	"context"
-	"time"
-
-	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
 
 	transport "github.com/963sup/line-mini-app-bot/internal/transport/line"
 	"github.com/line/line-bot-sdk-go/v8/linebot/webhook"
@@ -19,16 +16,8 @@ type Observer struct {
 }
 
 // Observe uses the group facts parsed by the webhook dispatcher.
-func (o *Observer) Observe(ctx context.Context, event webhook.EventInterface, group *transport.GroupEvent) error {
-	if o == nil || o.Bindings == nil {
-		return nil
-	}
-	if follow, ok := event.(webhook.FollowEvent); ok && follow.Mode == "active" && follow.Timestamp > 0 && follow.WebhookEventId != "" {
-		if person, ok := follow.Source.(webhook.UserSource); ok && lineid.ValidUser(person.UserId) {
-			return o.Bindings.ObservePersonal(ctx, person.UserId, "個人儲存庫", follow.WebhookEventId, time.UnixMilli(follow.Timestamp))
-		}
-	}
-	if group == nil {
+func (o *Observer) Observe(ctx context.Context, _ webhook.EventInterface, group *transport.GroupEvent) error {
+	if o == nil || o.Bindings == nil || group == nil {
 		return nil
 	}
 	status := group.Kind.InteractionStatus()

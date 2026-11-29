@@ -18,7 +18,7 @@ owner: LINE integration
 | Interaction | Trigger                                                  | Context | Owner                                                                | 行為                                          | 回覆或輸出                        |
 | ----------- | -------------------------------------------------------- | ------- | -------------------------------------------------------------------- | --------------------------------------------- | --------------------------------- |
 | Transport   | `POST /webhooks/line/{channel}`                          | 全部    | `transport/line`                                                     | 限制 body、驗簽、設定批次期限並依序分派       | HTTP 狀態                         |
-| Chat        | `FollowEvent`                                            | 私聊    | Repository                                                           | 觀測個人身分並建立或恢復個人 Repository       | 個人功能 Quick Reply              |
+| Chat        | `FollowEvent`                                            | 私聊    | Navigation                                                           | 顯示個人功能入口                              | 個人功能 Quick Reply              |
 | Chat        | 已登錄文字指令                                           | 私聊    | Navigation、Attendance、Organization、Membership、Repository、Object | 執行對應用例或產生入口                        | Text／Quick Reply／Template／Flex |
 | Chat        | 未知文字                                                 | 私聊    | Navigation                                                           | 保持安靜                                      | 無                                |
 | Chat        | `menu`、`help`、`miniapp`、`attendance-history` postback | 私聊    | Navigation、Attendance                                               | 提供功能 Quick Reply、MINI App 入口或我的出勤 | Quick Reply／Template／Flex       |
@@ -293,17 +293,17 @@ Calendar、Kanban、Tabs、Dialog、Sheet 等是 Web 設計選項，畫面與資
 
 ## 指令、Postback 與適用規則
 
-| 領域         | 私聊                  | 群組                                 | 指令／Action                                  | 結果介面                                   |
-| ------------ | --------------------- | ------------------------------------ | --------------------------------------------- | ------------------------------------------ |
-| navigation   | 是                    | 是                                   | `/help`、`/menu`、`/miniapp`、別名、`miniapp` | Quick Reply／Buttons／Text error           |
-| attendance   | 本人紀錄              | 打卡、看板、請假、補卡、更正、漏下班 | `attendance-history` postback                 | Quick Reply／Buttons／Carousel／Flex／Text |
-| organization | 建立組織／企業        | 否                                   | 文字指令                                      | Buttons 或 Text                            |
-| membership   | 邀請管理              | 否                                   | 文字指令                                      | Text                                       |
-| team         | 否                    | 群組生命週期與成員觀測               | Join／Leave／MemberJoined／Message／Postback  | 無                                         |
-| repository   | Follow 觀測、我的工程 | 觀測與群組資源解析                   | Follow／群組事件／文字指令                    | 無／Carousel／Text                         |
-| object       | 物件範本              | 依現有 handler                       | 文字指令                                      | Buttons                                    |
-| summary      | 否                    | 靜默收集與摘要                       | 一般文字／`摘要`                              | 無／Reply Text／背景 Push Text             |
-| weather      | 否                    | 位置訊息                             | location event                                | Text                                       |
+| 領域         | 私聊               | 群組                                 | 指令／Action                                  | 結果介面                                   |
+| ------------ | ------------------ | ------------------------------------ | --------------------------------------------- | ------------------------------------------ |
+| navigation   | 是                 | 是                                   | `/help`、`/menu`、`/miniapp`、別名、`miniapp` | Quick Reply／Buttons／Text error           |
+| attendance   | 本人紀錄           | 打卡、看板、請假、補卡、更正、漏下班 | `attendance-history` postback                 | Quick Reply／Buttons／Carousel／Flex／Text |
+| organization | 建立組織／企業     | 否                                   | 文字指令                                      | Buttons 或 Text                            |
+| membership   | 邀請管理           | 否                                   | 文字指令                                      | Text                                       |
+| team         | 否                 | 群組生命週期與成員觀測               | Join／Leave／MemberJoined／Message／Postback  | 無                                         |
+| repository   | 群組觀測、我的工程 | 觀測與群組資源解析                   | 群組事件／文字指令                            | 無／Carousel／Text                         |
+| object       | 物件範本           | 依現有 handler                       | 文字指令                                      | Buttons                                    |
+| summary      | 否                 | 靜默收集與摘要                       | 一般文字／`摘要`                              | 無／Reply Text／背景 Push Text             |
+| weather      | 否                 | 位置訊息                             | location event                                | Text                                       |
 
 業務 postback 的 `data` 使用本專案約定的 query 格式。`ParsePostback` 要求恰有一個非空的 `action` 值，各 Adapter／用例再驗證參數、資源 ID 與授權。Rich Menu 切頁則由 LINE 依 alias 執行，專案在回傳資料使用 `tab=<alias>`；導航處理器不將這個事件當作業務指令。介面可見性不構成授權。
 

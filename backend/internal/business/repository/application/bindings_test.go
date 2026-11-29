@@ -15,10 +15,6 @@ type bindingStore struct {
 	err   error
 }
 
-func (*bindingStore) ObservePersonal(context.Context, repositoryDomainEntity.PersonalObservation) error {
-	return nil
-}
-
 func (s *bindingStore) ObserveGroup(_ context.Context, observation repositoryDomainEntity.GroupObservation) error {
 	s.group = observation
 	return s.err

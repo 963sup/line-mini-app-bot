@@ -15,13 +15,6 @@ type Bindings struct {
 	Store repositoryApplicationPort.BindingStore
 }
 
-func (b *Bindings) ObservePersonal(ctx context.Context, owner, name, eventID string, at time.Time) error {
-	if b == nil || b.Store == nil {
-		return repositoryDomainEntity.ErrUnavailable
-	}
-	return b.Store.ObservePersonal(ctx, repositoryDomainEntity.PersonalObservation{OwnerID: owner, Name: name, EventID: eventID, At: at})
-}
-
 func (b *Bindings) ObserveGroup(ctx context.Context, group, status, eventID string, at time.Time, users []string) error {
 	if b == nil || b.Store == nil {
 		return repositoryDomainEntity.ErrUnavailable

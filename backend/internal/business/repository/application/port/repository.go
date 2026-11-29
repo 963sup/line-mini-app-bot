@@ -13,7 +13,6 @@ type Store interface {
 }
 
 type BindingStore interface {
-	ObservePersonal(context.Context, repositoryDomainEntity.PersonalObservation) error
 	ObserveGroup(context.Context, repositoryDomainEntity.GroupObservation) error
 	GetByGroupID(context.Context, string) (repositoryDomainEntity.Repository, error)
 }

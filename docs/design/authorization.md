@@ -87,7 +87,7 @@ flowchart LR
 | Creator     | 保存建立事實。Project、Object、Milestone 目前也比對建立者以允許編輯；原建立者退出後，共用資源缺少可接手的編輯路徑。                               |
 | Maintainer  | Team 有正式維護角色。該資格只在目前有效上層內成立，不能沿 Team 指派推導庫管理資格。                                                               |
 | Assignment  | Enterprise Team 指派給組織，提供組織內的團隊視圖；解除指派只改該組合。                                                                            |
-| Binding     | LINE groupId 識別聊天室入口。首次有效觀察可能依 actor 的組織選擇建立組織庫，否則直接以外部 actor ID 建立個人庫。後續事件沿用 binding。            |
+| Binding     | LINE groupId 識別聊天室入口。明確建庫時指定所有者；群組事件只更新觀測，連結或解除須經資源管理資格驗證。                                           |
 | Containment | Repository 收納 Object、Issue、Discussion；Project 收納 Item；新 Journal 由主庫約束發表。子資源仍有各自的修改政策。                               |
 | Reference   | Project Item 引用來源、Journal 保存當下名稱、Issue／Discussion 引用分類。只有來源授權允許時才顯示受限資料。                                       |
 
