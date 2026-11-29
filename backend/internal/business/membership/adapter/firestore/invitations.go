@@ -9,6 +9,7 @@ import (
 	"cloud.google.com/go/firestore"
 	"github.com/963sup/line-mini-app-bot/internal/business/membership/application"
 	"github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
+	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -59,7 +60,35 @@ func (w work) readOrganization(id string) (organizationRecord, error) {
 	if err := d.DataTo(&record); err != nil {
 		return organizationRecord{}, err
 	}
-	if record.Owner == "" || record.Disabled || (record.Mode != "" && record.Mode != "legacy") {
+	if record.Disabled || (record.Mode != "" && record.Mode != "legacy" && record.Mode != "membership") {
+		return organizationRecord{}, application.ErrForbidden
+	}
+	if record.Mode == "membership" {
+		state, err := w.tx.Get(w.root.Collection("resourceMembershipStates").Doc(firestorekey.Encode("organization", id)))
+		if status.Code(err) == codes.NotFound {
+			return organizationRecord{}, application.ErrForbidden
+		}
+		if err != nil {
+			return organizationRecord{}, err
+		}
+		var authority struct {
+			Owner   string `firestore:"ownerUserId"`
+			Version int64  `firestore:"membershipOwnerVersion"`
+		}
+		if err := state.DataTo(&authority); err != nil {
+			return organizationRecord{}, err
+		}
+		record.Owner, record.OwnerVersion = authority.Owner, authority.Version
+		owner, err := readQualification(w.tx, w.root, "organization", id, record.Owner)
+		if err != nil {
+			return organizationRecord{}, err
+		}
+		if !owner.ActiveFor("organization") {
+			return organizationRecord{}, application.ErrForbidden
+		}
+		record.Members = nil
+	}
+	if record.Owner == "" {
 		return organizationRecord{}, application.ErrForbidden
 	}
 	return record, nil
@@ -67,6 +96,10 @@ func (w work) readOrganization(id string) (organizationRecord, error) {
 
 func (w work) Organization(id, user string) (string, int64, bool, error) {
 	record, err := w.readOrganization(id)
+	if err == nil && record.Mode == "membership" {
+		q, err := readQualification(w.tx, w.root, "organization", id, user)
+		return record.Owner, record.OwnerVersion, q.ActiveFor("organization"), err
+	}
 	return record.Owner, record.OwnerVersion, record.Owner == user || slices.Contains(record.Members, user), err
 }
 
@@ -92,9 +125,7 @@ func (w work) CreateInvitation(key string, invitation domain.Invitation) error {
 }
 
 func (w work) AcceptInvitation(key string, invitation domain.Invitation, at time.Time) error {
-	if err := w.tx.Update(w.organization(invitation.OrganizationID), []firestore.Update{
-		{Path: "memberUserIds", Value: firestore.ArrayUnion(invitation.AcceptedBy)},
-	}); err != nil {
+	if err := w.changeOrganizationMember(invitation.OrganizationID, invitation.AcceptedBy, true); err != nil {
 		return err
 	}
 	if err := w.tx.Set(w.invitation(key), invitation); err != nil {
