@@ -170,7 +170,7 @@ func Run() (resultErr error) {
 	if groupStore != nil {
 		lineTeams = &teamdb.LINEObservation{Store: teamdb.Store{
 			DB: groupStore.Client, Channel: groupStore.ChannelID,
-		}, Membership: groups.Membership}
+		}}
 	}
 	var creation organizationline.Conversation
 	var invitations *membershipapp.Service
@@ -179,34 +179,35 @@ func Run() (resultErr error) {
 	teamHandler := teamhttp.Handler{Auth: auth}
 	if sessions != nil && lineConfig.channel != "" {
 		channel := lineConfig.channel
+		enterpriseStore := enterprisedb.Store{
+			WriteRole: membershipdb.WriteEnterpriseRole, OtherOwner: membershipdb.HasOtherEnterpriseOwner,
+			DB: db, Channel: channel,
+			Role: membershipdb.EnterpriseRole, OpenEnterprise: membershipdb.OpenEnterprise, ParentIDs: membershipdb.ParentIDs,
+		}
 		organizationStore := organizationdb.Store{
 			DB: db, Channel: channel,
-			EnterpriseNavigation: enterprisedb.NavigationFacts,
+			OpenOrganization: membershipdb.OpenOrganization, FormalRoster: membershipdb.OrganizationRoster, ParentIDs: membershipdb.ParentIDs,
+			EnterpriseNavigation: enterpriseStore.NavigationFacts,
 			OrganizationMember:   membershipdb.OrganizationMember,
 			CanCreateEnterprise:  enterprisedb.CanStartCreation,
-			CreateEnterprise:     enterprisedb.CreateFromConversation,
+			CreateEnterprise:     enterpriseStore.CreateFromConversation,
 		}
 		organizationHandler.Store = organizationStore
-		enterpriseStore := enterprisedb.Store{
-			AttachOrganization: organizationdb.AttachEnterprise,
-			DB:                 db, Channel: channel,
-			Organizations: organizationStore.EnterpriseOrganizations,
-		}
+		enterpriseStore.AttachOrganization = organizationStore.AttachEnterprise
+		enterpriseStore.Organizations = organizationStore.EnterpriseOrganizations
 		teamStore := teamdb.Store{
+			EnterpriseRole: membershipdb.EnterpriseRole, OrganizationOwner: organizationStore.FormalOwner,
 			DB: db, Channel: channel,
 			OrganizationMember: membershipdb.OrganizationMember,
 			TeamMember:         membershipdb.TeamMember,
 			OpenMembership:     membershipdb.OpenTeamMembership,
 		}
-		if lineTeams != nil {
-			enterpriseStore.Groups = lineTeams
-			teamStore.Groups = lineTeams
-			if lineTeams.Membership != nil {
-				teamHandler.VerifyGroupMember = lineTeams.Membership.IsMember
-			}
+		if groups != nil && groups.Membership != nil {
+			teamHandler.VerifyGroupMember = groups.Membership.IsMember
 		}
 		enterpriseStore.Teams = teamStore.EnterpriseTeams
 		enterpriseHandler.Store = enterpriseStore
+		enterpriseHandler.Governance = enterpriseStore
 		teamHandler.Store = teamStore
 		creation = organizationStore
 		invitations = membershipInvitations(db, channel, lineConfig.secret)

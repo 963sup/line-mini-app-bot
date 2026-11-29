@@ -211,6 +211,8 @@ func RegisterTeams(public *http.ServeMux, handler TeamServer) {
 
 func RegisterEnterprises(public *http.ServeMux, handler EnterpriseServer) {
 	routes := routeHandler(contractServer{EnterpriseServer: handler})
+	public.Handle("GET /api/v1/enterprises/{enterpriseId}/membership", routes)
+	public.Handle("PUT /api/v1/enterprises/{enterpriseId}/membership", routes)
 	public.Handle("POST /api/v1/enterprises", routes)
 	public.Handle("GET /api/v1/enterprises/{enterpriseId}", routes)
 	public.Handle("POST /api/v1/enterprises/{enterpriseId}/owners", routes)

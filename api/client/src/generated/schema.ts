@@ -1213,7 +1213,7 @@ export interface paths {
         put?: never;
         /**
          * Create an enterprise or return the one already provisioned for this account
-         * @description Provisioning eligibility must remain enabled. A repeated request returns the existing enterprise only when it is not disabled, its membershipMode is empty or legacy, and the caller still owns it. Revoked eligibility, changed ownership, disabled enterprises and other membership modes return 403 forbidden without creating another enterprise or modifying the entitlement. The submitted name applies only on initial creation.
+         * @description Provisioning eligibility must remain enabled. A repeated request returns the existing enterprise only when it is enabled and the caller is an owner with an active enterprise owner qualification. Revoked eligibility, changed ownership, or disabled enterprises return 403 forbidden without creating another enterprise or modifying the entitlement. The submitted name applies only on initial creation.
          */
         post: operations["createEnterprise"];
         delete?: never;
@@ -1233,23 +1233,6 @@ export interface paths {
         get: operations["getEnterprise"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/enterprises/{enterpriseId}/owners": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** addEnterpriseOwner */
-        post: operations["addEnterpriseOwner"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1404,6 +1387,27 @@ export interface paths {
         /** List quantity changes for a current repository member, newest first */
         get: operations["listObjectQuantityChanges"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/enterprises/{enterpriseId}/membership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the governance revision as a formal enterprise owner */
+        get: operations["getEnterpriseMembershipState"];
+        /**
+         * Set or revoke a direct enterprise membership
+         * @description A current formal owner may change a direct role. The last active owner is preserved. Use the current membershipVersion and reuse requestId only for an identical retry.
+         */
+        put: operations["setEnterpriseMemberRole"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2474,10 +2478,9 @@ export interface components {
             name: string;
             ownerUserId: string;
         };
-        /** @description Provide exactly one of userId (legacy) or memberId (the organization-scoped ID from the member list). */
+        /** @description Select an active member from the organization roster. */
         TransferOrganizationRequest: {
-            userId?: string;
-            memberId?: string;
+            memberId: string;
         };
         OrganizationMember: {
             memberId: string;
@@ -2499,8 +2502,8 @@ export interface components {
             /** @enum {string} */
             managementScope: "organization" | "enterprise";
             managementId: string;
-            /** @description When provided, activate independent Membership and grant this eligible parent member the initial maintainer role. */
-            initialMaintainerUserId?: string;
+            /** @description Grant this eligible parent member the initial maintainer role during activation. */
+            initialMaintainerUserId: string;
         };
         OrganizationTeamOption: {
             teamId: string;
@@ -2509,7 +2512,7 @@ export interface components {
             auditHistoryStatus: components["schemas"]["AuditHistoryStatus"];
         };
         OrganizationTeamsResponse: {
-            /** @description Whether the actor may request legacy binding to this organization. The write also checks the selected group. */
+            /** @description Whether the actor may activate a Team for this organization. The write also checks the selected group. */
             canBindTeam: boolean;
             teams: components["schemas"]["OrganizationTeamOption"][];
         };
@@ -2518,15 +2521,12 @@ export interface components {
             name: string;
             organizations: components["schemas"]["EnterpriseLink"][];
             teams: components["schemas"]["EnterpriseLink"][];
-            /** @description Organizations eligible for legacy enterprise team assignment by the current actor. */
+            /** @description Organizations eligible for enterprise team assignment by the current actor. */
             assignableOrganizations: components["schemas"]["EnterpriseLink"][];
-            /** @description Whether the actor has legacy enterprise authority for team binding and assignment. Writes also check the requested targets. */
+            /** @description Whether the actor has enterprise management authority for team binding and assignment. Writes also check the requested targets. */
             canManageTeams: boolean;
             canManage: boolean;
             auditHistoryStatus: components["schemas"]["AuditHistoryStatus"];
-        };
-        EnterpriseOwnerRequest: {
-            userId: string;
         };
         PopplerDocument: {
             filename: string;
@@ -2564,6 +2564,18 @@ export interface components {
             draft: components["schemas"]["ObjectTemplateDraft"];
             warnings: string[];
             candidates: components["schemas"]["ObjectCandidate"][];
+        };
+        EnterpriseMembershipState: {
+            /** Format: int64 */
+            version: number;
+        };
+        EnterpriseRoleChange: {
+            userId: string;
+            /** @enum {string} */
+            role: "member" | "manager" | "owner" | "removed";
+            requestId: string;
+            /** Format: int64 */
+            expectedVersion: number;
         };
     };
     responses: {
@@ -7067,15 +7079,6 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Organization"];
-                };
-            };
             /** @description Ownership transferred using memberId. */
             204: {
                 headers: {
@@ -7826,86 +7829,6 @@ export interface operations {
             };
         };
     };
-    addEnterpriseOwner: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                enterpriseId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EnterpriseOwnerRequest"];
-            };
-        };
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EnterpriseLink"];
-                };
-            };
-            /** @description Request failed */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIError"];
-                };
-            };
-            /** @description Request failed */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIError"];
-                };
-            };
-            /** @description Request failed */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIError"];
-                };
-            };
-            /** @description Request failed */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIError"];
-                };
-            };
-            /** @description Request failed */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIError"];
-                };
-            };
-            /** @description Request failed */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIError"];
-                };
-            };
-        };
-    };
     attachEnterpriseOrganization: {
         parameters: {
             query?: never;
@@ -8404,6 +8327,160 @@ export interface operations {
             409: components["responses"]["ObjectError"];
             415: components["responses"]["ObjectError"];
             503: components["responses"]["ObjectError"];
+        };
+    };
+    getEnterpriseMembershipState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterpriseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnterpriseMembershipState"];
+                };
+            };
+            /** @description Request failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    setEnterpriseMemberRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterpriseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnterpriseRoleChange"];
+            };
+        };
+        responses: {
+            /** @description Membership decision committed or identical request already applied. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
         };
     };
 }

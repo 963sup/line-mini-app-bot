@@ -71,14 +71,13 @@ func teamMemberFacts(tx *firestore.Transaction, root *firestore.DocumentRef, cmd
 	var team struct {
 		Scope    string `firestore:"managementScope"`
 		Parent   string `firestore:"managementId"`
-		Mode     string `firestore:"membershipMode"`
 		Status   string `firestore:"status"`
 		Disabled bool   `firestore:"disabled"`
 	}
 	if err := doc.DataTo(&team); err != nil {
 		return facts, err
 	}
-	if team.Mode != "membership" || team.Status != "ACTIVE" || team.Disabled {
+	if team.Status != "ACTIVE" || team.Disabled {
 		return facts, application.ErrForbidden
 	}
 	parent, err := parentQualification(tx, root, team.Scope, team.Parent, cmd.ActorID)

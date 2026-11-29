@@ -16,7 +16,6 @@ import (
 // LINEObservation keeps the LINE event ordering on the Team document.
 type LINEObservation struct {
 	Store
-	Membership groupport.Membership
 }
 
 func (s LINEObservation) ref(id string) *firestore.DocumentRef {
@@ -39,31 +38,6 @@ func (s LINEObservation) GetByID(ctx context.Context, id string) (groupentity.Gr
 		return groupentity.Group{}, err
 	}
 	return groupentity.Group{ID: id, GroupID: id, Name: team.Name, Status: team.Status}, nil
-}
-
-// Get supports legacy team visibility using current LINE membership and Team state.
-func (s LINEObservation) Get(ctx context.Context, actor, id string) (groupentity.Group, error) {
-	if !lineid.ValidGroup(id) || actor == "" {
-		return groupentity.Group{}, groupentity.ErrNotFound
-	}
-	group, err := s.GetByID(ctx, id)
-	if err != nil {
-		return groupentity.Group{}, err
-	}
-	if group.Status != "ACTIVE" {
-		return groupentity.Group{}, groupentity.ErrNotFound
-	}
-	if s.Membership == nil {
-		return groupentity.Group{}, groupport.ErrUnavailable
-	}
-	ok, err := s.Membership.IsMember(ctx, id, actor)
-	if err != nil {
-		return groupentity.Group{}, err
-	}
-	if !ok {
-		return groupentity.Group{}, groupentity.ErrNotFound
-	}
-	return group, nil
 }
 
 func (s LINEObservation) Observe(ctx context.Context, event groupevent.Observation) error {

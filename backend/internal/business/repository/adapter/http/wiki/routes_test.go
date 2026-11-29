@@ -1,9 +1,11 @@
 package wikihttp_test
 
 import (
+	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 	repositoryApplication "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
 	repositoryApplicationWiki "github.com/963sup/line-mini-app-bot/internal/business/repository/application/wiki"
+	"github.com/963sup/line-mini-app-bot/internal/testutil/membershipfixture"
 )
 
 import (
@@ -52,7 +54,7 @@ func TestWikiMembershipAndRevisions(t *testing.T) {
 		}
 	})
 	channel := client.Collection("channels").NewDoc()
-	organizations := orgdb.Store{DB: client, Channel: channel.ID}
+	organizations := orgdb.Store{OrganizationMember: membershipdb.OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs, DB: client, Channel: channel.ID}
 	store := &repoDB.Store{Client: client, ChannelID: channel.ID, OrganizationVisible: organizations.VisibleTo}
 	rid := strings.Repeat("a", 32)
 	scope := channel.Collection("repositories").Doc(rid)
@@ -61,7 +63,7 @@ func TestWikiMembershipAndRevisions(t *testing.T) {
 		t.Fatal(err)
 	}
 	org := channel.Collection("organizations").Doc("11111111-1111-4111-8111-111111111111")
-	if _, err := org.Set(ctx, map[string]any{"ownerUserId": "beta", "memberUserIds": []string{"alpha"}}); err != nil {
+	if _, err := membershipfixture.Organization(ctx, org, "beta", "alpha"); err != nil {
 		t.Fatal(err)
 	}
 	auth := &actorAuth{"alpha"}
@@ -186,7 +188,7 @@ func TestWikiMembershipAndRevisions(t *testing.T) {
 	call("POST", "", `{"title":"Pump SOP","body":"second repository"}`, "other-repository-key", 200)
 	call("GET", path, "", "", 404)
 	rid = original
-	if _, err := org.Update(ctx, []db.Update{{Path: "memberUserIds", Value: []string{}}}); err != nil {
+	if _, err := membershipfixture.SetActive(ctx, org, "alpha", false); err != nil {
 		t.Fatal(err)
 	}
 	call("GET", path, "", "", 404)

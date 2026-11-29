@@ -6,6 +6,7 @@ type Link struct {
 }
 
 type Detail struct {
+	MembershipVersion       *int64
 	ID                      string
 	Name                    string
 	CanManage               bool
@@ -13,9 +14,4 @@ type Detail struct {
 	Organizations           []Link
 	AssignableOrganizations []Link
 	Teams                   []Link
-}
-
-type TeamCandidate struct {
-	Link
-	CheckLINE bool
 }

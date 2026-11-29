@@ -3,6 +3,7 @@ package firestore
 import (
 	"context"
 	"errors"
+	"github.com/963sup/line-mini-app-bot/internal/testutil/membershipfixture"
 	"net"
 	"os"
 	"strings"
@@ -75,7 +76,7 @@ func TestGroupObservationSeparatesOwnerAndBindingLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = client.Close() })
-	store := &Store{Client: client, ChannelID: "binding-channel", SelectedOrganization: (orgdb.Store{}).SelectedOrganization}
+	store := &Store{Client: client, ChannelID: "binding-channel", SelectedOrganization: (orgdb.Store{OrganizationMember: membershipdb.OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).SelectedOrganization}
 	owner := "U" + strings.Repeat("1", 32)
 	group := "C" + strings.Repeat("2", 32)
 	at := time.Now().UTC()
@@ -144,7 +145,7 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 	if _, err := repo.Set(ctx, document{ID: rid, OwnerID: org.ID, OwnerType: "ORGANIZATION", Version: 1, Status: "ACTIVE"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := org.Set(ctx, map[string]any{"membershipMode": "membership", "ownerUserId": user}); err != nil {
+	if _, err := membershipfixture.Organization(ctx, org, user); err != nil {
 		t.Fatal(err)
 	}
 	qual := root.Collection("memberships").Doc(firestorekey.Encode("organization", org.ID, user))
@@ -204,7 +205,7 @@ func TestFirstGroupEventsCommitOneAuthorizedBinding(t *testing.T) {
 	}
 	defer client.Close()
 	root := client.Collection("channels").NewDoc()
-	orgs := orgdb.Store{DB: client, Channel: root.ID}
+	orgs := orgdb.Store{OrganizationMember: membershipdb.OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs, DB: client, Channel: root.ID}
 	store := Store{Client: client, ChannelID: root.ID, SelectedOrganization: orgs.SelectedOrganization}
 	actor := "U" + strings.Repeat("3", 32)
 	org := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
@@ -226,7 +227,7 @@ func TestFirstGroupEventsCommitOneAuthorizedBinding(t *testing.T) {
 	if _, err = pref.Set(ctx, map[string]any{"organizationId": org}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = root.Collection("organizations").Doc(org).Set(ctx, map[string]any{"ownerUserId": actor}); err != nil {
+	if _, err = membershipfixture.Organization(ctx, root.Collection("organizations").Doc(org), actor); err != nil {
 		t.Fatal(err)
 	}
 	results := make(chan error, 2)
@@ -246,7 +247,7 @@ func TestFirstGroupEventsCommitOneAuthorizedBinding(t *testing.T) {
 	if err != nil || len(docs) != 1 {
 		t.Fatal("duplicate repositories", err)
 	}
-	if _, err = root.Collection("organizations").Doc(org).Update(ctx, []db.Update{{Path: "ownerUserId", Value: "another"}}); err != nil {
+	if _, err = membershipfixture.SetActive(ctx, root.Collection("organizations").Doc(org), actor, false); err != nil {
 		t.Fatal(err)
 	}
 	event.GroupID = "C" + strings.Repeat("4", 32)
@@ -270,7 +271,7 @@ func TestDepartureBeforeFirstActivity(t *testing.T) {
 	}
 	defer client.Close()
 	root := client.Collection("channels").NewDoc()
-	s := Store{Client: client, ChannelID: root.ID, SelectedOrganization: (orgdb.Store{}).SelectedOrganization}
+	s := Store{Client: client, ChannelID: root.ID, SelectedOrganization: (orgdb.Store{OrganizationMember: membershipdb.OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).SelectedOrganization}
 	at := time.Now().UTC().Truncate(time.Microsecond)
 	event := repositoryDomainEntity.GroupObservation{ActorID: "U" + strings.Repeat("3", 32), GroupID: "C" + strings.Repeat("4", 32)}
 	for _, step := range []struct {

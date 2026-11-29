@@ -4,16 +4,22 @@ import (
 	"cloud.google.com/go/firestore"
 	dto "github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/dto"
 	orgstore "github.com/963sup/line-mini-app-bot/internal/business/internal/adapter/firestore"
+	organization "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
 )
 
 // AttachEnterprise joins the enterprise owner's transaction.
-func AttachEnterprise(tx *firestore.Transaction, root *firestore.DocumentRef, actor, organizationID, enterpriseID string) error {
+func (s Store) AttachEnterprise(tx *firestore.Transaction, root *firestore.DocumentRef, actor, organizationID, enterpriseID string) error {
 	ref := root.Collection("organizations").Doc(organizationID)
 	doc, err := orgstore.Read(tx, ref)
 	if err != nil {
 		return err
 	}
-	org, err := doc.LegacyOrganization().AttachEnterprise(actor, enterpriseID)
+	resource := organization.Organization{EnterpriseID: doc.Enterprise, Disabled: doc.Disabled}
+	owner, err := s.FormalOwner(tx, root, organizationID)
+	if err != nil {
+		return err
+	}
+	org, err := resource.AttachForOwner(actor, owner, enterpriseID)
 	if err != nil || doc.Enterprise == org.EnterpriseID {
 		return err
 	}
@@ -38,7 +44,7 @@ func (s Store) EnterpriseOrganizations(tx *firestore.Transaction, root *firestor
 				return nil, nil, e
 			}
 		}
-		if admin && org.LegacyOrganizationEnabled() {
+		if admin && !org.Disabled {
 			assignable = append(assignable, dto.Link{ID: d.Ref.ID, Name: org.Name})
 		}
 		if canView {

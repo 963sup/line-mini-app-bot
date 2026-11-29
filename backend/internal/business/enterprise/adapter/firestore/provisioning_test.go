@@ -1,7 +1,12 @@
 package enterprisedb_test
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
+	"github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/command"
+	enterprise "github.com/963sup/line-mini-app-bot/internal/business/enterprise/domain"
+	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -37,16 +42,12 @@ func TestProvisioningReplayRevalidatesLifecycle(t *testing.T) {
 	})
 	actor := "U" + strings.Repeat("a", 32)
 	for _, tc := range []struct {
-		name, mode                            string
-		disabled, revoked, otherOwner, scalar bool
-		status                                int
+		name                          string
+		disabled, revoked, otherOwner bool
+		status                        int
 	}{
-		{name: "existing default legacy", status: 200},
-		{name: "explicit legacy", mode: "legacy", status: 200},
-		{name: "scalar owner compatibility", scalar: true, status: 200},
+		{name: "existing owner", status: 200},
 		{name: "disabled enterprise", disabled: true, status: 403},
-		{name: "formal membership cannot use stale owners", mode: "membership", status: 403},
-		{name: "unknown membership mode", mode: "future", status: 403},
 		{name: "ownership changed", otherOwner: true, status: 403},
 		{name: "entitlement revoked", revoked: true, status: 403},
 	} {
@@ -57,18 +58,18 @@ func TestProvisioningReplayRevalidatesLifecycle(t *testing.T) {
 			if tc.otherOwner {
 				owner = "U" + strings.Repeat("b", 32)
 			}
-			data := map[string]any{"name": "Existing enterprise", "disabled": tc.disabled, "membershipMode": tc.mode}
-			if tc.scalar {
-				data["ownerUserId"] = owner
-			} else {
-				data["ownerUserIds"] = []string{owner}
-			}
+			data := map[string]any{"name": "Existing enterprise", "disabled": tc.disabled}
 			enterprise := root.Collection("enterprises").Doc(id)
 			grant := root.Collection("enterpriseEntitlements").Doc(firestorekey.Digest([]byte(actor)))
 			if _, err := enterprise.Set(ctx, data); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := grant.Set(ctx, map[string]any{"enabled": !tc.revoked, "enterpriseId": id}); err != nil {
+				t.Fatal(err)
+			}
+			if err := db.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+				return membershipdb.OpenEnterprise(tx, root, id, owner)
+			}); err != nil {
 				t.Fatal(err)
 			}
 			before, err := enterprise.Get(ctx)
@@ -79,7 +80,7 @@ func TestProvisioningReplayRevalidatesLifecycle(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			handler := enterprisehttp.Handler{Store: enterprisedb.Store{DB: db, Channel: root.ID}, Auth: provisioningAuth{actor}}
+			handler := enterprisehttp.Handler{Store: enterprisedb.Store{DB: db, Channel: root.ID, Role: membershipdb.EnterpriseRole}, Auth: provisioningAuth{actor}}
 			request := httptest.NewRequest(http.MethodPost, "/api/v1/enterprises", strings.NewReader(`{"name":"Retry name"}`))
 			request.Header.Set("Content-Type", "application/json")
 			response := httptest.NewRecorder()
@@ -114,5 +115,74 @@ func TestProvisioningReplayRevalidatesLifecycle(t *testing.T) {
 				t.Fatalf("replay mutated resources or entitlement: %v", err)
 			}
 		})
+	}
+}
+
+func TestConcurrentOwnerDeparturesPreserveOneOwner(t *testing.T) {
+	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
+		t.Skip("requires FIRESTORE_EMULATOR_HOST")
+	}
+	ctx := t.Context()
+	client, err := firestore.NewClient(ctx, "demo-enterprise-governance")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	root := client.Collection("channels").NewDoc()
+	id := uuid.NewString()
+	a, b := "U"+strings.Repeat("a", 32), "U"+strings.Repeat("b", 32)
+	err = client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		if err := tx.Create(root.Collection("enterprises").Doc(id), map[string]any{"name": "HQ"}); err != nil {
+			return err
+		}
+		if err := membershipdb.OpenEnterprise(tx, root, id, a); err != nil {
+			return err
+		}
+		return membershipdb.OpenEnterprise(tx, root, id, b)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := enterprisedb.Store{DB: client, Channel: root.ID, Role: membershipdb.EnterpriseRole, WriteRole: membershipdb.WriteEnterpriseRole, OtherOwner: membershipdb.HasOtherEnterpriseOwner}
+	type outcome struct {
+		actor string
+		err   error
+	}
+	done := make(chan outcome, 2)
+	for _, actor := range []string{a, b} {
+		go func() {
+			done <- outcome{actor, store.SetMemberRole(ctx, command.MemberChange{EnterpriseID: id, Actor: actor, Target: actor, Role: "removed", RequestID: "leave"})}
+		}()
+	}
+	var survivor, removed string
+	for range 2 {
+		result := <-done
+		switch {
+		case result.err == nil:
+			removed = result.actor
+		case errors.Is(result.err, enterprise.ErrMembershipConflict):
+			survivor = result.actor
+		default:
+			t.Fatal(result.err)
+		}
+	}
+	if survivor == "" || removed == "" {
+		t.Fatalf("survivor=%q removed=%q", survivor, removed)
+	}
+	cmd := command.MemberChange{EnterpriseID: id, Actor: survivor, Target: survivor, Role: "member", RequestID: "demote", ExpectedVersion: 1}
+	if err := store.SetMemberRole(ctx, cmd); !errors.Is(err, enterprise.ErrLastOwner) {
+		t.Fatalf("last owner demotion: %v", err)
+	}
+	cmd.Target, cmd.RequestID = removed, "rejoin"
+	if err := store.SetMemberRole(ctx, cmd); err != nil {
+		t.Fatal(err)
+	}
+	ref := root.Collection("memberships").Doc(firestorekey.Encode("enterprise", id, removed))
+	doc, err := ref.Get(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc.Data()["generation"] != int64(2) || doc.Data()["role"] != "member" {
+		t.Fatalf("unexpected rejoin: %v", doc.Data())
 	}
 }

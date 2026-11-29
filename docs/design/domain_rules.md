@@ -141,7 +141,7 @@ Repository 提供資源範圍，Issue 維護自己的開啟與關閉狀態。問
 
 組織頁預設開啟成員分頁，另有團隊與管理分頁。首版成員名單只對當前成員開放，使用組織範圍內的成員代碼供辨識。使用者可分享自己的代碼供 Owner 核對；原始 LINE 使用者 ID 不回傳。一般成員可退出，Owner 可移除他人，現任 Owner 必須先移轉才能退出。
 
-現行 HTTP 契約為 `GET /api/v1/organizations/{organizationId}/members`、`DELETE /api/v1/organizations/{organizationId}/membership`（本人退出）及 `DELETE /api/v1/organizations/{organizationId}/members/{memberId}`（Owner 移除）。兩個異動都要求 `Idempotency-Key`。交易中以同一組織文件重新判斷權限，原子更新 `memberUserIds`、記錄最近退出時間並保存稽核與重送收據。最近退出時間阻擋之前簽發、尚未兌換的邀請重新開權。退出後重載組織選單，移除後重載名單。
+現行 HTTP 契約為 `GET /api/v1/organizations/{organizationId}/members`、`DELETE /api/v1/organizations/{organizationId}/membership`（本人退出）及 `DELETE /api/v1/organizations/{organizationId}/members/{memberId}`（Owner 移除）。兩個異動都要求 `Idempotency-Key`。交易中重新讀取組織、Owner 狀態與成員資格，原子更新 `memberships` 中的關係、記錄最近退出時間並保存稽核與重送收據。最近退出時間阻擋之前簽發、尚未兌換的邀請重新開權。退出後重載組織選單，移除後重載名單。
 
 [Membership 實作](../../backend/internal/business/membership/)
 
@@ -236,7 +236,7 @@ Repository Owner 只能是 User 或 Organization。LINE Group 是可選的互動
 
 Enterprise Team 指派只是組織的候選來源；在組織列表中仍須先具備該組織可見資格。LINE 群組資料與原有群組操作繼續適用自身的資格規則。
 
-Team 管理歸屬操作拒絕沿用獨立模式團隊的舊管理者欄位。維護成員資格與變更團隊管理歸屬是兩項不同能力。
+Team 啟用須具備上層資源的管理權，初始 Maintainer 須具備有效上層資格。維護成員資格與變更團隊管理歸屬是兩項不同能力。
 
 [Team 實作](../../backend/internal/business/team/)
 
@@ -247,3 +247,5 @@ Team 管理歸屬操作拒絕沿用獨立模式團隊的舊管理者欄位。維
 - 使用 F-D0047-091 縣市未來一週預報，讀取目前有效的「天氣預報綜合描述」，直接呈現官方溫度、降雨及天氣文字。 先用 LINE 位置地址中的縣市名稱比對（兼容台／臺），代表點距離不得超過 100 公里。 沒有相符地址時，以球面距離選最近的官方代表點，最多 60 公里，回覆明確標示「鄰近縣市預報」。 這是基礎區域近似，不是行政區邊界判定、鄉鎮定位或座標即時觀測；山區與縣市邊界尤其需注意。 不支援的遠端位置、過期預報或上游錯誤不回傳虛構天氣。
 
 [Weather 實作](../../backend/internal/business/weather/)
+
+正式 Enterprise 的 Owner 可設定直接成員角色。治理操作在交易內核對當前 Owner、資源版本與重送收據，並保留最後一位有效 Owner。[資格治理矩陣](membership_governance.md)

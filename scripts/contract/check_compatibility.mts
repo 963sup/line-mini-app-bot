@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -68,7 +69,20 @@ type Document = {
   servers?: unknown;
   components?: { securitySchemes?: unknown };
 };
-export function incompatibleOperations(before: Document, after: Document): string[] {
+type ApprovedChange = { operation: string; before: string; after: string };
+
+export function contractFingerprint(value: unknown): string {
+  return createHash("sha256")
+    .update(JSON.stringify(normalize(value)) ?? "undefined")
+    .digest("hex");
+}
+
+export function incompatibleOperations(
+  before: Document,
+  after: Document,
+  approvals: readonly ApprovedChange[] = [],
+  onApproval?: (operation: string) => void,
+): string[] {
   const changes: string[] = [];
   const same = (a: unknown, b: unknown) =>
     JSON.stringify(normalize(a)) === JSON.stringify(normalize(b));
@@ -86,8 +100,21 @@ export function incompatibleOperations(before: Document, after: Document): strin
       // OpenAPI path item prose does not affect any operation.
       if (method === "summary" || method === "description") continue;
       const next = after.paths?.[path]?.[method];
-      if (!same(operation, item.parameters ? next : existingRequestSurface(operation, next)))
-        changes.push(`${method.toUpperCase()} ${path}`);
+      if (same(operation, item.parameters ? next : existingRequestSurface(operation, next)))
+        continue;
+      const key = `${method.toUpperCase()} ${path}`;
+      if (
+        approvals.some(
+          (approval) =>
+            approval.operation === key &&
+            approval.before === contractFingerprint(operation) &&
+            approval.after === contractFingerprint(next),
+        )
+      ) {
+        onApproval?.(key);
+        continue;
+      }
+      changes.push(key);
     }
   }
   return changes;
@@ -144,7 +171,15 @@ function main() {
         ]);
         return JSON.parse(readFileSync(output, "utf8")) as Document;
       });
-      const changes = incompatibleOperations(documents[0], documents[1]);
+      const approvals: ApprovedChange[] =
+        entry === "openapi"
+          ? JSON.parse(
+              readFileSync(join(root, "api/contract/approved-public-changes.json"), "utf8"),
+            )
+          : [];
+      const changes = incompatibleOperations(documents[0], documents[1], approvals, (operation) =>
+        console.log(`Approved public contract transition against ${sha}: ${operation}`),
+      );
       if (changes.length)
         throw new Error(
           `Contract changes require compatibility review against ${sha} (${entry}):\n${changes.join("\n")}`,

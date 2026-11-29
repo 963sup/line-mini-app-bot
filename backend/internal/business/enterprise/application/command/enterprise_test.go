@@ -17,10 +17,6 @@ type commandStore struct {
 	writes     int
 }
 
-func (s *commandStore) RunOwnerChange(_ context.Context, _, _ string, apply func(port.OwnerChange) (*dto.Link, error)) (*dto.Link, error) {
-	return apply(commandWork{s})
-}
-
 func (s *commandStore) RunOrganizationLink(_ context.Context, _, _ string, apply func(port.OrganizationLink) (*dto.Link, error)) (*dto.Link, error) {
 	return apply(commandWork{s})
 }
@@ -39,32 +35,22 @@ func (w commandWork) AttachForOwner(actor string) error {
 	w.store.writes++
 	return nil
 }
-func (w commandWork) AddOwner() error { w.store.writes++; return nil }
 
 func TestEnterpriseCommandsOwnErrorsAndRejectWithoutWrites(t *testing.T) {
 	for _, tc := range []struct {
-		name                  string
-		attach, active, owner bool
-		attachErr             error
-		want                  error
+		name          string
+		active, owner bool
+		attachErr     error
+		want          error
 	}{
-		{name: "inactive owner change", owner: true, want: enterprise.ErrNotFound},
-		{name: "non-owner change", active: true, want: enterprise.ErrNotFound},
-		{name: "owner change", active: true, owner: true},
-		{name: "inactive enterprise link", attach: true, owner: true, want: enterprise.ErrNotFound},
-		{attachErr: enterprise.ErrNotFound, name: "inactive organization link", attach: true, active: true, owner: true, want: enterprise.ErrNotFound},
-		{name: "foreign enterprise", attach: true, active: true, owner: true, attachErr: enterprise.ErrConflict, want: enterprise.ErrConflict},
-		{name: "attach organization", attach: true, active: true, owner: true},
+		{name: "inactive enterprise link", owner: true, want: enterprise.ErrNotFound},
+		{attachErr: enterprise.ErrNotFound, name: "inactive organization link", active: true, owner: true, want: enterprise.ErrNotFound},
+		{name: "foreign enterprise", active: true, owner: true, attachErr: enterprise.ErrConflict, want: enterprise.ErrConflict},
+		{name: "attach organization", active: true, owner: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			store := &commandStore{enterprise: port.EnterpriseFacts{Name: "HQ", Active: tc.active, ActorIsOwner: tc.owner}, attachErr: tc.attachErr}
-			var value *dto.Link
-			var err error
-			if tc.attach {
-				value, err = AttachOrganization(t.Context(), store, "actor", "enterprise", "organization")
-			} else {
-				value, err = AddOwner(t.Context(), store, "actor", "enterprise", "successor")
-			}
+			value, err := AttachOrganization(t.Context(), store, "actor", "enterprise", "organization")
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("got %v, want %v", err, tc.want)
 			}

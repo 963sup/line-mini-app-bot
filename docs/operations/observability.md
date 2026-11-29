@@ -31,14 +31,14 @@ Go service 使用 `log/slog` 與 OpenTelemetry；Google Cloud exporter 與實際
 - 復原演練須先核准資料範圍、隔離目標、費用與清除方式。在隔離資料庫復原，驗證索引、代表性查詢、權限及筆數，記錄復原點、耗時與核對結果。缺少可用還原點或結果不符時，停止依賴復原能力的資料操作，在原 Issue 追蹤。
 - 權限不足時保留命令類型及錯誤類別。安全與帳務明細保存在受控環境，公開 Issue 只放可公開的結論與待決事項。
 
-對指定環境做唯讀盤點時，可從以下命令開始。保留範圍與時間，空清單、權限拒絕與未執行的演練分別記錄。
+對指定環境做唯讀盤點時，先依 [gcloud 共通流程](../workflows/gcloud.md)驗證 leaf help，再從以下有界輸出開始。保留範圍與時間，空清單、權限拒絕與未執行的演練分別記錄。帳務查詢另需明確授權。
 
 ```bash
-gcloud monitoring policies list --project="$project"
-gcloud firestore databases describe --project="$project" --database='(default)'
-gcloud firestore backups schedules list --project="$project" --database='(default)'
-gcloud firestore backups list --project="$project" --location="$region"
-gcloud billing budgets list --billing-account="$billing_account" --billing-project="$quota_project"
+gcloud monitoring policies list --project="$project" --limit=50 --format=json --quiet
+gcloud firestore databases describe --project="$project" --database='(default)' --format=json --quiet
+gcloud firestore backups schedules list --project="$project" --database='(default)' --limit=50 --format=json --quiet
+gcloud firestore backups list --project="$project" --location="$region" --limit=50 --format=json --quiet
+gcloud billing budgets list --billing-account="$billing_account" --billing-project="$quota_project" --limit=50 --format=json --quiet
 ```
 
 ## 首版維運候選與用量盤點
@@ -47,7 +47,7 @@ gcloud billing budgets list --billing-account="$billing_account" --billing-proje
 
 ```bash
 python3 scripts/ops/usage_evidence.py --project "$project" --region "$region" --service "$service" --queue "$queue"
-gcloud artifacts repositories list --project="$project" --location="$region"
+gcloud artifacts repositories list --project="$project" --location="$region" --limit=50 --format=json --quiet
 ```
 
 每月以 Billing Reports 的專案、服務與 SKU 對照上述用量及 Registry 儲存量，保留期間、幣別、折抵與實際金額。優先沿用現有帳單讀者或既有匯出；跨專案帳單資料集需指定完整位置。模型費用另由供應商專案的 usage／cost 報表按模型比對輸入與輸出 token；使用受限帳務身分，保存彙總數字。預算通知只提示支出，金額上限與 50%、90%、100% 通知對象須由負責人核准。

@@ -1,6 +1,7 @@
 package firestore_test
 
 import (
+	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -47,7 +48,7 @@ func TestProjectSettingsBrowserRoundTrip(t *testing.T) {
 	})
 	channel := uuid.NewString()
 	actor := "U" + strings.Repeat("a", 32)
-	orgs := orgdb.Store{DB: client, Channel: channel}
+	orgs := orgdb.Store{OrganizationMember: membershipdb.OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs, DB: client, Channel: channel}
 	org, err := orgs.Create(ctx, actor, "Audit team")
 	if err != nil {
 		t.Fatal(err)

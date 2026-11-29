@@ -20,9 +20,13 @@ func BuildContext(visible []organizationApplicationDto.VisibleOrganization, pref
 		return slices.Compare([]string{a.EnterpriseName, a.EnterpriseID, a.Name, a.ID}, []string{b.EnterpriseName, b.EnterpriseID, b.Name, b.ID})
 	})
 	result := organizationApplicationDto.Context{Groups: []organizationApplicationDto.Group{}, CanSwitch: len(rows) > 1}
+	unlinkedLabel := "獨立組織"
+	if slices.ContainsFunc(rows, func(r organizationApplicationDto.VisibleOrganization) bool { return r.HiddenEnterprise }) {
+		unlinkedLabel = "其他組織"
+	}
 	for i, r := range rows {
 		if i == 0 || rows[i-1].EnterpriseID != r.EnterpriseID {
-			g := organizationApplicationDto.Group{Label: "獨立組織"}
+			g := organizationApplicationDto.Group{Label: unlinkedLabel}
 			if r.EnterpriseID != "" {
 				g.EnterpriseID = &r.EnterpriseID
 				g.Label = r.EnterpriseName

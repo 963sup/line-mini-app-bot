@@ -23,9 +23,9 @@ import (
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 	teamdb "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/firestore"
 	groupdb "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/firestore/group"
-	groupquery "github.com/963sup/line-mini-app-bot/internal/business/team/application/query"
 	groupevent "github.com/963sup/line-mini-app-bot/internal/business/team/domain/event"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
+	"github.com/963sup/line-mini-app-bot/internal/testutil/membershipfixture"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 	"github.com/google/uuid"
@@ -58,16 +58,28 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	owner := actor("U" + strings.Repeat("a", 32))
 	other := "U" + strings.Repeat("b", 32)
 	store := &groupdb.Store{Client: db, ChannelID: channel}
-	groups := &groupquery.Service{Store: store, Membership: member(true)}
 	mux := http.NewServeMux()
 	invitations := &membershipapp.Service{
 		Store: membershipdb.Store{DB: db, Channel: channel},
 		Code:  func(_, eventID string) string { return eventID },
 	}
 	httpapi.RegisterMembership(mux, membershiphttp.Handler{Auth: &owner, Service: invitations})
-	httpapi.RegisterOrganizations(mux, Handler{Auth: &owner, Store: orgdb.Store{DB: db, Channel: channel, EnterpriseNavigation: enterprisedb.NavigationFacts}})
-	httpapi.RegisterEnterprises(mux, enterprisehttp.Handler{Auth: &owner, Store: enterprisedb.Store{DB: db, Channel: channel, Groups: groups, Organizations: (orgdb.Store{}).EnterpriseOrganizations, Teams: (teamdb.Store{}).EnterpriseTeams, AttachOrganization: orgdb.AttachEnterprise}})
-	httpapi.RegisterTeams(mux, teamhttp.Handler{Auth: &owner, Store: teamdb.Store{DB: db, Channel: channel, Groups: groups}})
+	ent := enterprisedb.Store{DB: db, Channel: channel}
+	orgs := orgdb.Store{OrganizationMember: membershipdb.OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs, DB: db, Channel: channel}
+	teams := teamdb.Store{DB: db, Channel: channel}
+	{
+		ent.WriteRole, ent.OtherOwner = membershipdb.WriteEnterpriseRole, membershipdb.HasOtherEnterpriseOwner
+		ent.Role, ent.ParentIDs, ent.OpenEnterprise = membershipdb.EnterpriseRole, membershipdb.ParentIDs, membershipdb.OpenEnterprise
+		orgs.OrganizationMember, orgs.OpenOrganization, orgs.ParentIDs, orgs.FormalRoster = membershipdb.OrganizationMember, membershipdb.OpenOrganization, membershipdb.ParentIDs, membershipdb.OrganizationRoster
+		teams.OrganizationMember, teams.OrganizationOwner, teams.EnterpriseRole = membershipdb.OrganizationMember, orgs.FormalOwner, membershipdb.EnterpriseRole
+	}
+	orgs.EnterpriseNavigation = ent.NavigationFacts
+	ent.Organizations, ent.Teams, ent.AttachOrganization = orgs.EnterpriseOrganizations, teams.EnterpriseTeams, orgs.AttachEnterprise
+	httpapi.RegisterOrganizations(mux, Handler{Auth: &owner, Store: orgs})
+	httpapi.RegisterEnterprises(mux, enterprisehttp.Handler{Auth: &owner, Store: ent, Governance: ent})
+	teams.TeamMember, teams.OpenMembership = membershipdb.TeamMember, membershipdb.OpenTeamMembership
+	verified := false
+	httpapi.RegisterTeams(mux, teamhttp.Handler{Auth: &owner, Store: teams, VerifyGroupMember: func(context.Context, string, string) (bool, error) { return verified, nil }})
 	call := func(method, path, body string, code int) []byte {
 		t.Helper()
 		w := httptest.NewRecorder()
@@ -109,12 +121,68 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	if !strings.Contains(string(call("GET", "me/organization-context", "", 200)), enterprise) {
 		t.Fatal("empty enterprise not discoverable")
 	}
+	{
+		stranger := actor("U" + strings.Repeat("d", 32))
+		ownerID := owner
+		ref := root.Collection("memberships").Doc(firestorekey.Encode("enterprise", enterprise, string(stranger)))
+		owner = stranger
+		for _, role := range []string{"member", "manager"} {
+			save(ref, map[string]any{"resourceType": "enterprise", "resourceId": enterprise, "userId": string(stranger), "role": role, "generation": 1, "version": 1, "status": "active"})
+			var detail struct{ CanManage, CanManageTeams bool }
+			if err := json.Unmarshal(call("GET", ep, "", 200), &detail); err != nil {
+				t.Fatal(err)
+			}
+			if detail.CanManage || detail.CanManageTeams != (role == "manager") {
+				t.Fatalf("role %s: %+v", role, detail)
+			}
+			call("POST", ep+"/owners", `{"userId":"`+other+`"}`, 404)
+		}
+		save(root.Collection("enterprises").Doc(enterprise), map[string]any{"disabled": true})
+		call("GET", ep, "", 404)
+		save(root.Collection("enterprises").Doc(enterprise), map[string]any{"disabled": false, "managerUserIds": []string{string(stranger)}})
+		save(ref, map[string]any{"status": "removed", "version": 2})
+		call("GET", ep, "", 404)
+		if strings.Contains(string(call("GET", "me/organization-context", "", 200)), enterprise) {
+			t.Fatal("revoked manager appears in navigation")
+		}
+		owner = ownerID
+		roleChange := func(target, role, key string, version int, code int) {
+			t.Helper()
+			body, err := json.Marshal(map[string]any{"userId": target, "role": role, "requestId": key, "expectedVersion": version})
+			if err != nil {
+				t.Fatal(err)
+			}
+			call("PUT", ep+"/membership", string(body), code)
+		}
+		roleChange(string(owner), "removed", "last-owner", 0, 409)
+		roleChange(string(stranger), "manager", "manager", 0, 204)
+		roleChange(string(stranger), "manager", "manager", 0, 204)
+		roleChange(string(stranger), "member", "stale", 0, 409)
+		owner = stranger
+		roleChange(other, "owner", "denied", 1, 404)
+		owner = ownerID
+		roleChange(string(stranger), "removed", "remove", 1, 204)
+		roleChange(string(stranger), "owner", "promote", 2, 204)
+		roleChange(string(stranger), "member", "demote", 3, 204)
+		roleChange(string(stranger), "owner", "promote", 2, 204)
+
+		owner = ownerID
+	}
 	original := owner
 	owner = actor(other)
 	call("GET", ep, "", 404)
 	call("POST", ep+"/owners", `{"userId":"`+other+`"}`, 404)
 	owner = original
 	call("POST", ep+"/organizations", `{"organizationId":"`+id+`"}`, 200)
+	{
+		entRef := root.Collection("enterprises").Doc(enterprise)
+		save(entRef, map[string]any{"disabled": true})
+		ctxView := string(call("GET", "me/organization-context", "", 200))
+		if strings.Contains(ctxView, enterprise) || strings.Contains(ctxView, "HQ") || !strings.Contains(ctxView, id) {
+			t.Fatalf("disabled enterprise or missing organization in navigation: %s", ctxView)
+		}
+		save(entRef, map[string]any{"disabled": false})
+	}
 	linked := root.Collection("organizations").Doc(id)
 	before, err := linked.Get(ctx)
 	if err != nil {
@@ -137,7 +205,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 		t.Fatal("member acquired owner privileges")
 	}
 	owner = original
-	call("POST", ep+"/owners", `{"userId":"`+other+`"}`, 200)
+	call("PUT", ep+"/membership", `{"userId":"`+other+`","role":"owner","requestId":"other-owner","expectedVersion":4}`, 204)
 	owner = actor(other)
 	if !strings.Contains(string(call("GET", ep, "", 200)), `"canManage":true`) {
 		t.Fatal("additional owner cannot manage")
@@ -154,48 +222,52 @@ func TestWorkspaceLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	mgmt := "teams/" + gid + "/management"
-	payload := `{"managementScope":"enterprise","managementId":"` + enterprise + `"}`
+	payload := `{"managementScope":"enterprise","managementId":"` + enterprise + `","initialMaintainerUserId":"` + string(owner) + `"}`
 	call("PUT", mgmt, payload, 404)
-	save(root.Collection("teams").Doc(gid), map[string]any{"managerUserIds": []string{string(owner)}})
+	verified = true
 	call("PUT", mgmt, payload, 204)
 	if err = store.Observe(ctx, event); err != nil {
 		t.Fatal(err)
 	}
 	link := "organizations/" + id + "/enterprise-teams/" + gid
 	foreignID := uuid.NewString()
-	save(root.Collection("organizations").Doc(foreignID), map[string]any{"enterpriseId": uuid.NewString(), "name": "Other", "ownerUserId": string(owner)})
+	foreign := root.Collection("organizations").Doc(foreignID)
+	if _, err := membershipfixture.Organization(ctx, foreign, string(owner)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := foreign.Update(ctx, []firestore.Update{{Path: "enterpriseId", Value: uuid.NewString()}}); err != nil {
+		t.Fatal(err)
+	}
 	call("PUT", "organizations/"+foreignID+"/enterprise-teams/"+gid, "", 404)
-	call("PUT", mgmt, `{"managementScope":"organization","managementId":"`+id+`"}`, 409)
+	call("PUT", mgmt, `{"managementScope":"organization","managementId":"`+id+`","initialMaintainerUserId":"`+string(owner)+`"}`, 409)
 	call("PUT", link, "", 204)
 	call("PUT", link, "", 204)
 	viewer := actor("U" + strings.Repeat("c", 32))
-	save(root.Collection("organizations").Doc(id), map[string]any{"memberUserIds": []string{other, string(viewer)}})
+	{
+		code, err := invitations.Invite(ctx, string(owner), "viewer", id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := invitations.Accept(ctx, string(viewer), "viewer-accepted", code); err != nil {
+			t.Fatal(err)
+		}
+	}
 	owner = viewer
-	if !strings.Contains(string(call("GET", ep, "", 200)), gid) {
-		t.Fatal("assigned team missing for member")
-	}
-	groups.Membership = member(false)
 	if strings.Contains(string(call("GET", ep, "", 200)), gid) {
-		t.Fatal("enterprise exposed team after LINE membership revoked")
+		t.Fatal("unqualified viewer saw team")
 	}
-	groups.Membership = member(true)
 	owner = original
 	list := "organizations/" + id + "/teams"
 	if !strings.Contains(string(call("GET", list, "", 200)), gid) {
 		t.Fatal("team missing")
 	}
-	groups.Membership = member(false)
-	if strings.Contains(string(call("GET", list, "", 200)), gid) {
-		t.Fatal("membership revoked")
-	}
-	groups.Membership = member(true)
 	call("DELETE", link, "", 204)
 	if strings.Contains(string(call("GET", list, "", 200)), gid) {
 		t.Fatal("assignment not revoked")
 	}
 	transfer := "organizations/" + id + "/owner"
 	memberTarget := `{"memberId":"` + membership.MemberRef(id, other) + `"}`
-	call("PUT", transfer, `{"userId":"`+string(original)+`"}`, 200)
+	call("PUT", transfer, `{"memberId":"`+membership.MemberRef(id, string(original))+`"}`, 204)
 	call("PUT", transfer, `{"memberId":"`+membership.MemberRef(foreignID, other)+`"}`, 400)
 	call("PUT", transfer, memberTarget, 204)
 	call("PUT", transfer, memberTarget, 404)

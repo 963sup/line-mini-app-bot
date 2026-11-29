@@ -3,7 +3,7 @@
     "/api/v1/enterprises": {
       "post": {
         "summary": "Create an enterprise or return the one already provisioned for this account",
-        "description": "Provisioning eligibility must remain enabled. A repeated request returns the existing enterprise only when it is not disabled, its membershipMode is empty or legacy, and the caller still owns it. Revoked eligibility, changed ownership, disabled enterprises and other membership modes return 403 forbidden without creating another enterprise or modifying the entitlement. The submitted name applies only on initial creation.",
+        "description": "Provisioning eligibility must remain enabled. A repeated request returns the existing enterprise only when it is enabled and the caller is an owner with an active enterprise owner qualification. Revoked eligibility, changed ownership, or disabled enterprises return 403 forbidden without creating another enterprise or modifying the entitlement. The submitted name applies only on initial creation.",
         "operationId": "createEnterprise",
         "security": [
           {
@@ -193,112 +193,6 @@
         ]
       }
     },
-    "/api/v1/enterprises/{enterpriseId}/owners": {
-      "post": {
-        "summary": "addEnterpriseOwner",
-        "operationId": "addEnterpriseOwner",
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "sessionCookie": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "types.yaml#/components/schemas/EnterpriseLink"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Request failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Request failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Request failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Request failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Request failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Request failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "enterpriseId",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EnterpriseOwnerRequest"
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/enterprises/{enterpriseId}/organizations": {
       "post": {
         "summary": "attachEnterpriseOrganization",
@@ -404,6 +298,200 @@
           }
         }
       }
+    },
+    "/api/v1/enterprises/{enterpriseId}/membership": {
+      "put": {
+        "summary": "Set or revoke a direct enterprise membership",
+        "operationId": "setEnterpriseMemberRole",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Membership decision committed or identical request already applied."
+          }
+        },
+        "parameters": [
+          {
+            "name": "enterpriseId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnterpriseRoleChange"
+              }
+            }
+          }
+        },
+        "description": "A current formal owner may change a direct role. The last active owner is preserved. Use the current membershipVersion and reuse requestId only for an identical retry."
+      },
+      "get": {
+        "summary": "Read the governance revision as a formal enterprise owner",
+        "operationId": "getEnterpriseMembershipState",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnterpriseMembershipState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "enterpriseId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "path"
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -431,14 +519,14 @@
           },
           "assignableOrganizations": {
             "type": "array",
-            "description": "Organizations eligible for legacy enterprise team assignment by the current actor.",
+            "description": "Organizations eligible for enterprise team assignment by the current actor.",
             "items": {
               "$ref": "types.yaml#/components/schemas/EnterpriseLink"
             }
           },
           "canManageTeams": {
             "type": "boolean",
-            "description": "Whether the actor has legacy enterprise authority for team binding and assignment. Writes also check the requested targets."
+            "description": "Whether the actor has enterprise management authority for team binding and assignment. Writes also check the requested targets."
           },
           "canManage": {
             "type": "boolean"
@@ -458,16 +546,53 @@
           "auditHistoryStatus"
         ]
       },
-      "EnterpriseOwnerRequest": {
+      "EnterpriseRoleChange": {
         "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "userId",
+          "role",
+          "requestId",
+          "expectedVersion"
+        ],
         "properties": {
           "userId": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^U[0-9a-f]{32}$"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "member",
+              "manager",
+              "owner",
+              "removed"
+            ]
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           }
-        },
+        }
+      },
+      "EnterpriseMembershipState": {
+        "type": "object",
         "required": [
-          "userId"
-        ]
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
       }
     }
   }

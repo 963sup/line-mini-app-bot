@@ -29,7 +29,7 @@
 
 ## Firestore 唯讀連線檢查
 
-設定 `GOOGLE_CLOUD_PROJECT`；`FIRESTORE_DATABASE_ID` 預設為 `(default)`。本機使用應用程式預設憑證（ADC），Cloud Run 使用執行服務帳戶。從儲存庫根目錄執行，將 `COLLECTION/DOCUMENT` 換成一份已存在的文件：
+設定 `GOOGLE_CLOUD_PROJECT`；`FIRESTORE_DATABASE_ID` 預設為 `(default)`。本機依 [gcloud 憑證流程](../workflows/gcloud.md#憑證)使用 ADC，Cloud Run 使用執行服務帳戶。從儲存庫根目錄執行，將 `COLLECTION/DOCUMENT` 換成一份已存在的文件：
 
 ```bash
 go -C backend run . check-firestore -document COLLECTION/DOCUMENT

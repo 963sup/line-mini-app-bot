@@ -21,7 +21,6 @@ import (
 
 	"github.com/963sup/line-mini-app-bot/internal/business/internal/adapter/firestore"
 	groupport "github.com/963sup/line-mini-app-bot/internal/business/team/application/port"
-	groupentity "github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
 
 	"github.com/google/uuid"
@@ -30,11 +29,10 @@ import (
 )
 
 type Store struct {
-	DB      *firestore.Client
-	Channel string
-	Groups  interface {
-		Get(context.Context, string, string) (groupentity.Group, error)
-	}
+	EnterpriseRole     func(*firestore.Transaction, *firestore.DocumentRef, string, string) (string, error)
+	OrganizationOwner  func(*firestore.Transaction, *firestore.DocumentRef, string) (string, error)
+	DB                 *firestore.Client
+	Channel            string
 	OrganizationMember func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
 	TeamMember         func(*firestore.Transaction, *firestore.DocumentRef, string, string, string, string) (bool, error)
 	OpenMembership     func(*firestore.Transaction, *firestore.DocumentRef, string, string, string, string, string, bool) error
@@ -59,7 +57,7 @@ func (s Store) IsTeamMember(ctx context.Context, teamID, actor string) (bool, er
 		if err != nil {
 			return nil, err
 		}
-		if team.Disabled || team.Status != "ACTIVE" || team.MembershipMode != "membership" {
+		if team.Disabled || team.Status != "ACTIVE" {
 			return nil, nil
 		}
 		ok, err := s.TeamMember(tx, root, teamID, team.Scope, team.Manager, actor)
@@ -68,46 +66,24 @@ func (s Store) IsTeamMember(ctx context.Context, teamID, actor string) (bool, er
 	return err == nil && result != nil && *result, err
 }
 
-func assignmentAuthority(target orgstore.Document, owner bool, user string) teamdomain.AssignmentAuthority {
-	return teamdomain.AssignmentAuthority{
-		Disabled: target.Disabled, MembershipMode: target.MembershipMode,
-		Owner: owner, Manager: slices.Contains(target.Managers, user),
+func (s Store) managementAuthority(tx *firestore.Transaction, root *firestore.DocumentRef, kind, id, user string, doc orgstore.Document) (teamdomain.AssignmentAuthority, error) {
+	a := teamdomain.AssignmentAuthority{Disabled: doc.Disabled}
+	if doc.Disabled {
+		return a, nil
 	}
-}
-
-func (s Store) Manage(ctx context.Context, user string, teamId, scope, managementId string) error {
-	_, err := orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*struct{}, error) {
-		if !lineid.ValidGroup(teamId) || uuid.Validate(managementId) != nil || (scope != "organization" && scope != "enterprise") {
-			return nil, organizationDomainEntity.ErrInvalid
+	if kind == "enterprise" && s.EnterpriseRole != nil {
+		role, err := s.EnterpriseRole(tx, root, id, user)
+		a.FormalRole = role
+		return a, err
+	}
+	if kind == "organization" && s.OrganizationOwner != nil {
+		owner, err := s.OrganizationOwner(tx, root, id)
+		if user != "" && owner == user {
+			a.FormalRole = "owner"
 		}
-		target, e := orgstore.Read(tx, root.Collection(scope+"s").Doc(managementId))
-		if e != nil {
-			return nil, e
-		}
-		if scope == "organization" && !target.LegacyOrganizationEnabled() {
-			return nil, organizationDomainEntity.ErrNotFound
-		}
-		owner := target.Owner == user
-		if scope == "enterprise" {
-			owner = target.IsOwner(user)
-		}
-		if !assignmentAuthority(target, owner, user).AllowsAssignment() {
-			return nil, organizationDomainEntity.ErrNotFound
-		}
-		ref := root.Collection("teams").Doc(teamId)
-		team, e := orgstore.Read(tx, ref)
-		if e != nil {
-			return nil, e
-		}
-		if team.Disabled || team.Status != "ACTIVE" || (team.MembershipMode != "" && team.MembershipMode != "legacy") || !slices.Contains(team.Managers, user) {
-			return nil, organizationDomainEntity.ErrNotFound
-		}
-		if team.Scope != "" && (team.Scope != scope || team.Manager != managementId) {
-			return nil, organizationDomainEntity.ErrConflict
-		}
-		return nil, tx.Update(ref, []firestore.Update{{Path: "managementScope", Value: scope}, {Path: "managementId", Value: managementId}})
-	})
-	return err
+		return a, err
+	}
+	return a, nil
 }
 
 // CommitActivation checks current Team and Membership facts on each transaction attempt.
@@ -124,7 +100,7 @@ func (s Store) CommitActivation(ctx context.Context, cmd teamdomain.Activation, 
 		if err != nil {
 			return nil, err
 		}
-		state := teamdomain.ActivationState{Active: !team.Disabled && team.Status == "ACTIVE", Scope: team.Scope, ManagementID: team.Manager, Mode: team.MembershipMode, InitialMaintainer: team.InitialMaintainer, Managers: team.Managers}
+		state := teamdomain.ActivationState{Active: !team.Disabled && team.Status == "ACTIVE", Scope: team.Scope, ManagementID: team.Manager, InitialMaintainer: team.InitialMaintainer}
 		replay, err := state.Check(cmd, verifiedGroupMember)
 		if err != nil {
 			return nil, err
@@ -141,7 +117,6 @@ func (s Store) CommitActivation(ctx context.Context, cmd teamdomain.Activation, 
 		return nil, tx.Update(ref, []firestore.Update{
 			{Path: "managementScope", Value: cmd.Scope},
 			{Path: "managementId", Value: cmd.ManagementID},
-			{Path: "membershipMode", Value: "membership"},
 			{Path: "initialMaintainerUserId", Value: cmd.Maintainer},
 		})
 	})
@@ -156,12 +131,13 @@ func (s Store) RunAssignment(ctx context.Context, organizationID, teamID string,
 		if uuid.Validate(organizationID) != nil || !lineid.ValidGroup(teamID) {
 			return nil, organizationDomainEntity.ErrInvalid
 		}
-		return nil, apply(assignmentWork{tx: tx, root: root, organization: root.Collection("organizations").Doc(organizationID), teamID: teamID})
+		return nil, apply(assignmentWork{store: s, tx: tx, root: root, organization: root.Collection("organizations").Doc(organizationID), teamID: teamID})
 	})
 	return err
 }
 
 type assignmentWork struct {
+	store              Store
 	tx                 *firestore.Transaction
 	root, organization *firestore.DocumentRef
 	teamID             string
@@ -176,7 +152,7 @@ func (w assignmentWork) Scope() (teamdomain.AssignmentScope, error) {
 	if err != nil {
 		return teamdomain.AssignmentScope{}, err
 	}
-	return teamdomain.AssignmentScope{OrganizationActive: org.LegacyOrganizationEnabled(), TeamActive: team.Status == "ACTIVE", TeamDisabled: team.Disabled, EnterpriseID: org.Enterprise, TeamScope: team.Scope, TeamManagerID: team.Manager}, nil
+	return teamdomain.AssignmentScope{OrganizationActive: !org.Disabled, TeamActive: team.Status == "ACTIVE", TeamDisabled: team.Disabled, EnterpriseID: org.Enterprise, TeamScope: team.Scope, TeamManagerID: team.Manager}, nil
 }
 
 func (w assignmentWork) Authority(enterpriseID, actor string) (teamdomain.AssignmentAuthority, error) {
@@ -184,7 +160,7 @@ func (w assignmentWork) Authority(enterpriseID, actor string) (teamdomain.Assign
 	if err != nil {
 		return teamdomain.AssignmentAuthority{}, err
 	}
-	return assignmentAuthority(ent, ent.IsOwner(actor), actor), nil
+	return w.store.managementAuthority(w.tx, w.root, "enterprise", enterpriseID, actor, ent)
 }
 
 func (w assignmentWork) Save(assigned bool) error {
@@ -196,11 +172,7 @@ func (w assignmentWork) Save(assigned bool) error {
 }
 
 func (s Store) List(ctx context.Context, user string, organizationId string) (*teamApplicationDto.Listing, error) {
-	type listing struct {
-		result  teamApplicationDto.Listing
-		pending []teamApplicationDto.Option
-	}
-	snapshot, err := orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*listing, error) {
+	snapshot, err := orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*teamApplicationDto.Listing, error) {
 		if uuid.Validate(organizationId) != nil {
 			return nil, organizationDomainEntity.ErrInvalid
 		}
@@ -209,8 +181,8 @@ func (s Store) List(ctx context.Context, user string, organizationId string) (*t
 		if e != nil {
 			return nil, e
 		}
-		visible := org.VisibleLegacyOrganization(user)
-		if org.MembershipMode == "membership" && !org.Disabled && s.OrganizationMember != nil {
+		visible := false
+		if !org.Disabled && s.OrganizationMember != nil {
 			visible, e = s.OrganizationMember(tx, root, organizationId, user)
 			if e != nil {
 				return nil, e
@@ -251,51 +223,28 @@ func (s Store) List(ctx context.Context, user string, organizationId string) (*t
 				candidates[doc.Ref.ID] = team
 			}
 		}
-		result := teamApplicationDto.Listing{Teams: []teamApplicationDto.Option{}, CanBindTeam: org.LegacyOrganizationEnabled() && assignmentAuthority(org, org.Owner == user, user).AllowsAssignment()}
-		var pending []teamApplicationDto.Option
+		authority, e := s.managementAuthority(tx, root, "organization", organizationId, user, org)
+		if e != nil {
+			return nil, e
+		}
+		result := teamApplicationDto.Listing{Teams: []teamApplicationDto.Option{}, CanBindTeam: authority.AllowsAssignment()}
 		for id, team := range candidates {
-			switch team.MembershipMode {
-			case "membership":
-				if team.Disabled || team.Status != "ACTIVE" || s.TeamMember == nil {
-					continue
-				}
-				allowed, err := s.TeamMember(tx, root, id, team.Scope, team.Manager, user)
-				if err != nil {
-					return nil, err
-				}
-				if allowed {
-					result.Teams = append(result.Teams, teamApplicationDto.Option{ID: id, Name: team.Name, ManagementScope: team.Scope})
-				}
-				continue
-			case "", "legacy":
-				if team.Disabled {
-					continue
-				}
-			default:
+			if team.Disabled || team.Status != "ACTIVE" || s.TeamMember == nil {
 				continue
 			}
-			pending = append(pending, teamApplicationDto.Option{ID: id, ManagementScope: team.Scope})
+			allowed, err := s.TeamMember(tx, root, id, team.Scope, team.Manager, user)
+			if err != nil {
+				return nil, err
+			}
+			if allowed {
+				result.Teams = append(result.Teams, teamApplicationDto.Option{ID: id, Name: team.Name, ManagementScope: team.Scope})
+			}
 		}
-		return &listing{result, pending}, nil
+		return &result, nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	result := snapshot.result
-	for _, candidate := range snapshot.pending {
-		if s.Groups == nil {
-			return nil, groupport.ErrUnavailable
-		}
-		group, err := s.Groups.Get(ctx, user, candidate.ID)
-		if errors.Is(err, groupentity.ErrNotFound) {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-		candidate.Name = group.Name
-		result.Teams = append(result.Teams, candidate)
-	}
-	slices.SortFunc(result.Teams, func(a, b teamApplicationDto.Option) int { return strings.Compare(a.ID, b.ID) })
-	return &result, nil
+	slices.SortFunc(snapshot.Teams, func(a, b teamApplicationDto.Option) int { return strings.Compare(a.ID, b.ID) })
+	return snapshot, nil
 }

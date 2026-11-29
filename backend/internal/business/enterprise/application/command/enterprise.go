@@ -13,19 +13,6 @@ func Create(ctx context.Context, store port.Store, actor, name string) (*dto.Lin
 	return store.CreateEnterprise(ctx, actor, name)
 }
 
-func AddOwner(ctx context.Context, store port.Store, actor, id, owner string) (*dto.Link, error) {
-	return store.RunOwnerChange(ctx, id, owner, func(work port.OwnerChange) (*dto.Link, error) {
-		ent, err := work.Enterprise(actor)
-		if err != nil {
-			return nil, err
-		}
-		if !ent.Active || !ent.ActorIsOwner {
-			return nil, enterprise.ErrNotFound
-		}
-		return &dto.Link{ID: id, Name: ent.Name}, work.AddOwner()
-	})
-}
-
 func AttachOrganization(ctx context.Context, store port.Store, actor, id, organizationID string) (*dto.Link, error) {
 	return store.RunOrganizationLink(ctx, id, organizationID, func(work port.OrganizationLink) (*dto.Link, error) {
 		ent, err := work.Enterprise(actor)

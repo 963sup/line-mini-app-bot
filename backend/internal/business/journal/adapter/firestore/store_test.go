@@ -2,6 +2,7 @@ package firestore
 
 import (
 	journalquery "github.com/963sup/line-mini-app-bot/internal/business/journal/application/query"
+	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
 	objectstore "github.com/963sup/line-mini-app-bot/internal/business/object/adapter/firestore"
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 	projectdb "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/firestore"
@@ -10,6 +11,7 @@ import (
 	projectapp "github.com/963sup/line-mini-app-bot/internal/business/project/application"
 	spacestore "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore/space"
 	repositoryApplication "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
+	"github.com/963sup/line-mini-app-bot/internal/testutil/membershipfixture"
 )
 
 import (
@@ -69,8 +71,8 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	organizations := orgdb.Store{DB: client, Channel: channel}
-	if _, err := client.Collection("channels").Doc(channel).Collection("organizations").Doc(owner).Set(ctx, map[string]any{"ownerUserId": "writer"}); err != nil {
+	organizations := orgdb.Store{OrganizationMember: membershipdb.OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs, DB: client, Channel: channel}
+	if _, err := membershipfixture.Organization(ctx, client.Collection("channels").Doc(channel).Collection("organizations").Doc(owner), "writer"); err != nil {
 		t.Fatal(err)
 	}
 	repoStore := &repodb.Store{Client: client, ChannelID: channel, OrganizationVisible: organizations.VisibleTo}

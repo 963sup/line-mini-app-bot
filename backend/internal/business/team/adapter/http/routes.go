@@ -15,7 +15,6 @@ import (
 
 type Store interface {
 	teamapp.ActivationStore
-	Manage(ctx context.Context, user string, teamId, scope, managementId string) error
 	teamapp.AssignmentStore
 	List(ctx context.Context, user string, organizationId string) (*teamApplicationDto.Listing, error)
 }
@@ -32,18 +31,15 @@ func (h Handler) SetTeamManagement(w http.ResponseWriter, r *http.Request, teamI
 		if err := orghttp.Decode(r, w, &input); err != nil {
 			return nil, err
 		}
-		if input.InitialMaintainerUserId != nil {
-			err := teamapp.Activate(ctx, h.Store, h.VerifyGroupMember, teamdomain.Activation{Actor: user, TeamID: teamId, Scope: string(input.ManagementScope), ManagementID: input.ManagementId, Maintainer: *input.InitialMaintainerUserId})
-			switch {
-			case errors.Is(err, teamdomain.ErrActivationDenied):
-				return nil, organizationmodel.ErrNotFound
-			case errors.Is(err, teamdomain.ErrActivationConflict):
-				return nil, organizationmodel.ErrConflict
-			default:
-				return nil, err
-			}
+		err := teamapp.Activate(ctx, h.Store, h.VerifyGroupMember, teamdomain.Activation{Actor: user, TeamID: teamId, Scope: string(input.ManagementScope), ManagementID: input.ManagementId, Maintainer: input.InitialMaintainerUserId})
+		switch {
+		case errors.Is(err, teamdomain.ErrActivationDenied):
+			return nil, organizationmodel.ErrNotFound
+		case errors.Is(err, teamdomain.ErrActivationConflict):
+			return nil, organizationmodel.ErrConflict
+		default:
+			return nil, err
 		}
-		return nil, h.Store.Manage(ctx, user, teamId, string(input.ManagementScope), input.ManagementId)
 	})
 }
 

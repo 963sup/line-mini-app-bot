@@ -101,7 +101,11 @@ export function TeamManagement({
             teamWrite(
               api.PUT("/api/v1/teams/{teamId}/management", {
                 params: { path: { teamId: String(data.get("teamId")).trim() } },
-                body: { managementScope: scope, managementId },
+                body: {
+                  managementScope: scope,
+                  managementId,
+                  initialMaintainerUserId: String(data.get("maintainer")).trim(),
+                },
                 signal: s,
               }),
             ),
@@ -112,6 +116,10 @@ export function TeamManagement({
       <FormField>
         LINE 群組 ID
         <Input name="teamId" required />
+      </FormField>
+      <FormField>
+        初始維護者 LINE 使用者 ID
+        <Input name="maintainer" required />
       </FormField>
     </TeamAction>
   );
