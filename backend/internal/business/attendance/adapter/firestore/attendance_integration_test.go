@@ -54,6 +54,21 @@ func TestAttendanceCorrectionRoundTrip(t *testing.T) {
 	}
 	record := records[0]
 	c := attendanceentity.Correction{RecordID: record.RecordID, GroupID: "group", ExpectedEventSequence: record.EventSequence, Reason: "漏下班及確認休息", Start: start, End: start.Add(8 * time.Hour), RestConfirmed: true}
+	// Long histories must not block a valid correction for the current shift.
+	history := s.user("employee").Collection("attendance")
+	for first := 0; first < 1001; first += 400 {
+		batch := client.Batch()
+		for i := first; i < min(first+400, 1001); i++ {
+			at := start.AddDate(0, -1, -i)
+			batch.Set(history.Doc(fmt.Sprintf("historical-%04d", i)), recordDocumentFrom(attendanceentity.Record{
+				GroupID: "group", SchemaVersion: 3, ClockInAt: at, ClockOutAt: at.Add(time.Hour),
+			}))
+		}
+		if _, err := batch.Commit(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	key := "f6ed3cb6-5dc6-4a43-ae34-984d673299bf"
 	type submission struct {
 		id  string

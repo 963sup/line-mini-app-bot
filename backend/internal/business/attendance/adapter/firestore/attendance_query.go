@@ -110,12 +110,7 @@ func sortRecords(records []attendanceentity.Record) {
 // Closed queries explicitly order both inequality fields before the document key.
 // The merged order is start DESC, end DESC (open shifts last), key DESC.
 func (s *Attendance) monthQueries(user, group string, start time.Time, c pageCursor) []db.Query {
-	base := s.user(user).Collection("attendance").Where("clockInAt", "<", start.AddDate(0, 1, 0))
-	if group != "" {
-		base = base.Where("groupID", "==", group)
-	}
-	closed := base.Where("clockOutAt", ">", start).OrderBy("clockInAt", db.Desc).OrderBy("clockOutAt", db.Desc).OrderBy(db.DocumentID, db.Desc)
-	open := base.Where("isOpen", "==", true).OrderBy("clockInAt", db.Desc).OrderBy(db.DocumentID, db.Desc)
+	closed, open := attendanceWindowQueries(s.user(user), group, start, start.AddDate(0, 1, 0))
 	if c.ID != "" {
 		if c.End.IsZero() {
 			// At a tied start every closed shift precedes every open shift.
@@ -127,6 +122,16 @@ func (s *Attendance) monthQueries(user, group string, start time.Time, c pageCur
 		}
 	}
 	return []db.Query{closed, open}
+}
+
+func attendanceWindowQueries(employee *db.DocumentRef, group string, start, end time.Time) (closed, open db.Query) {
+	base := employee.Collection("attendance").Where("clockInAt", "<", end)
+	if group != "" {
+		base = base.Where("groupID", "==", group)
+	}
+	closed = base.Where("clockOutAt", ">", start).OrderBy("clockInAt", db.Desc).OrderBy("clockOutAt", db.Desc).OrderBy(db.DocumentID, db.Desc)
+	open = base.Where("isOpen", "==", true).OrderBy("clockInAt", db.Desc).OrderBy(db.DocumentID, db.Desc)
+	return closed, open
 }
 
 func (s *Attendance) monthCandidates(ctx context.Context, user, group string, start time.Time) ([]attendanceentity.Record, error) {

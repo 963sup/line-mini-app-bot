@@ -18,6 +18,7 @@ import (
 	attendancevalueobject "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/valueobject"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"github.com/google/uuid"
+	"google.golang.org/api/iterator"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -172,17 +173,28 @@ func correctionBefore(tx *db.Transaction, employee *db.DocumentRef, c attendance
 	return before, nil
 }
 
-// Bound the equality-only scan and fail closed. The shared group state document
-// serializes approvals with each other and with live punches, including inserts.
+// Check only intervals that can overlap. The group state document still
+// serializes approval with other approvals and live punches.
 func correctionOverlap(tx *db.Transaction, employee *db.DocumentRef, c attendanceentity.Correction) error {
-	docs, err := tx.Documents(employee.Collection("attendance").Where("groupID", "==", c.GroupID).Limit(1001)).GetAll()
-	if err != nil {
-		return err
+	closed, open := attendanceWindowQueries(employee, c.GroupID, c.Start, c.End)
+	for _, query := range []db.Query{closed, open} {
+		if err := rejectOverlappingRecords(tx.Documents(query), c); err != nil {
+			return err
+		}
 	}
-	if len(docs) > 1000 {
-		return attendanceentity.ErrCorrection
-	}
-	for _, doc := range docs {
+	return nil
+}
+
+func rejectOverlappingRecords(docs *db.DocumentIterator, c attendanceentity.Correction) error {
+	defer docs.Stop()
+	for {
+		doc, err := docs.Next()
+		if err == iterator.Done {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
 		if doc.Ref.ID == c.RecordID {
 			continue
 		}
@@ -194,7 +206,6 @@ func correctionOverlap(tx *db.Transaction, employee *db.DocumentRef, c attendanc
 			return attendanceentity.ErrCorrection
 		}
 	}
-	return nil
 }
 
 func (s *Attendance) reviewerGroups(tx *db.Transaction, reviewer string) ([]string, error) {
