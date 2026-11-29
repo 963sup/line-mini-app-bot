@@ -29,6 +29,8 @@ import (
 	"time"
 
 	db "cloud.google.com/go/firestore"
+	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
+	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 
 	discussiondb "github.com/963sup/line-mini-app-bot/internal/business/discussion/adapter/firestore"
 	issuedb "github.com/963sup/line-mini-app-bot/internal/business/issue/adapter/firestore"
@@ -489,6 +491,11 @@ func TestCopyPersonalProjectToOrganization(t *testing.T) {
 	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
 		t.Skip("requires FIRESTORE_EMULATOR_HOST")
 	}
+	t.Run("legacy", func(t *testing.T) { copyPersonalProjectToOrganization(t, false) })
+	t.Run("membership", func(t *testing.T) { copyPersonalProjectToOrganization(t, true) })
+}
+
+func copyPersonalProjectToOrganization(t *testing.T, formal bool) {
 	ctx := t.Context()
 	client, err := db.NewClient(ctx, "project-copy-test")
 	if err != nil {
@@ -500,12 +507,20 @@ func TestCopyPersonalProjectToOrganization(t *testing.T) {
 		}
 	})
 	channel := "copy-" + strconv.FormatInt(time.Now().UnixNano(), 10)
-	store := &projectDB.Store{Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel, OrganizationVisible: (orgdb.Store{}).VisibleTo}
+	store := &projectDB.Store{Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel, OrganizationVisible: (orgdb.Store{OrganizationMember: membershipdb.OrganizationMember}).VisibleTo}
 	root := client.Collection("channels").Doc(store.ChannelID)
 	actor := "U" + strings.Repeat("a", 32)
 	org := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	orgRef := root.Collection("organizations").Doc(org)
-	if _, err = orgRef.Set(ctx, map[string]any{"ownerUserId": actor}); err != nil {
+	fields := map[string]any{"ownerUserId": actor}
+	qual := root.Collection("memberships").Doc(firestorekey.Encode("organization", org, actor))
+	if formal {
+		fields["membershipMode"] = "membership"
+		if _, err := qual.Set(ctx, map[string]any{"status": "active", "role": "member", "generation": 1, "version": 1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := orgRef.Set(ctx, fields); err != nil {
 		t.Fatal(err)
 	}
 	svc := projectApplication.Service{Store: store, Sources: &sourceAccess{root: root}, AuthorizeOrganization: store.AuthorizeOrganization}
@@ -585,7 +600,12 @@ func TestCopyPersonalProjectToOrganization(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = orgRef.Set(ctx, map[string]any{"ownerUserId": outsider}); err != nil {
+	if formal {
+		_, err = qual.Update(ctx, []db.Update{{Path: "status", Value: "removed"}, {Path: "version", Value: 2}})
+	} else {
+		_, err = orgRef.Set(ctx, map[string]any{"ownerUserId": outsider})
+	}
+	if err != nil {
 		t.Fatal(err)
 	}
 	again, err = svc.Create(ctx, actor, actor, "project-copy-org-0001", orgSource)

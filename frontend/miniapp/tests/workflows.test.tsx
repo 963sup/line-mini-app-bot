@@ -1503,7 +1503,6 @@ test("formal enterprise role updates retain revision and identity on retry", asy
       return Response.json({
         id: "hq",
         name: "HQ",
-        membershipVersion: 7,
         canManage: true,
         organizations: [],
         teams: [],
