@@ -91,3 +91,36 @@ func readRelationship(tx *firestore.Transaction, root *firestore.DocumentRef, ki
 		ParentKind: r.ParentKind, ParentID: r.ParentID, ParentGeneration: r.ParentGeneration,
 	}}, nil
 }
+
+// TeamCandidates pages over the same ten relationship documents as the group
+// catalog cursor. Candidate IDs still require a current Team qualification.
+func TeamCandidates(tx *firestore.Transaction, root *firestore.DocumentRef, actor, after string) ([]string, string, error) {
+	members := root.Collection("memberships")
+	q := members.Where("userId", "==", actor).OrderBy(firestore.DocumentID, firestore.Asc)
+	if after != "" {
+		q = q.StartAfter(members.Doc(after))
+	}
+	docs, err := tx.Documents(q.Limit(11)).GetAll()
+	if err != nil {
+		return nil, "", err
+	}
+	var next string
+	if len(docs) > 10 {
+		next = docs[9].Ref.ID
+		docs = docs[:10]
+	}
+	var ids []string
+	for _, doc := range docs {
+		var candidate struct {
+			Kind string `firestore:"resourceType"`
+			ID   string `firestore:"resourceId"`
+		}
+		if err := doc.DataTo(&candidate); err != nil {
+			return nil, "", err
+		}
+		if candidate.Kind == "team" {
+			ids = append(ids, candidate.ID)
+		}
+	}
+	return ids, next, nil
+}

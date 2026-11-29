@@ -3,6 +3,7 @@ package teamdb
 import (
 	"context"
 	"errors"
+	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
 	"os"
 	"strings"
 	"testing"
@@ -39,7 +40,7 @@ func TestGroupCatalogUsesFormalTeamQualification(t *testing.T) {
 		t.Fatal(err)
 	}
 	allowed := true
-	catalog := GroupCatalog{Store: Store{DB: client, Channel: root.ID, TeamMember: func(*firestore.Transaction, *firestore.DocumentRef, string, string, string, string) (bool, error) {
+	catalog := GroupCatalog{Candidates: membershipdb.TeamCandidates, Store: Store{DB: client, Channel: root.ID, TeamMember: func(*firestore.Transaction, *firestore.DocumentRef, string, string, string, string) (bool, error) {
 		return allowed, nil
 	}}}
 	page, err := catalog.List(ctx, "actor", "")
@@ -109,5 +110,39 @@ func TestLINEObservationWritesOnlyTeamAndRejectsOlderEvents(t *testing.T) {
 	}
 	if _, err := root.Collection("groups").Doc(id).Get(ctx); status.Code(err) != codes.NotFound {
 		t.Fatalf("old group document was written: %v", err)
+	}
+}
+
+func TestCatalogContinuesPastOtherMemberships(t *testing.T) {
+	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
+		t.Skip("requires Firestore emulator")
+	}
+	ctx := t.Context()
+	client, err := firestore.NewClient(ctx, "group-page-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	root := client.Collection("channels").NewDoc()
+	id := "C" + strings.Repeat("4", 32)
+	batch := client.Batch()
+	for _, key := range []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j"} {
+		batch.Set(root.Collection("memberships").Doc(key), map[string]any{"userId": "reader", "resourceType": "organization"})
+	}
+	batch.Set(root.Collection("memberships").Doc("k"), map[string]any{"userId": "reader", "resourceType": "team", "resourceId": id})
+	batch.Set(root.Collection("teams").Doc(id), map[string]any{"name": "Team", "status": "ACTIVE", "membershipMode": "membership"})
+	if _, err = batch.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	catalog := GroupCatalog{Candidates: membershipdb.TeamCandidates, Store: Store{DB: client, Channel: root.ID, TeamMember: func(*firestore.Transaction, *firestore.DocumentRef, string, string, string, string) (bool, error) {
+		return true, nil
+	}}}
+	first, err := catalog.List(ctx, "reader", "")
+	if err != nil || len(first.Items) != 0 || first.NextCursor == "" {
+		t.Fatal(first, err)
+	}
+	last, err := catalog.List(ctx, "reader", first.NextCursor)
+	if err != nil || len(last.Items) != 1 || last.Items[0].ID != id || last.NextCursor != "" {
+		t.Fatal(last, err)
 	}
 }

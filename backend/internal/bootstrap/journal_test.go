@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
 	"os"
 	"strings"
 	"testing"
@@ -91,7 +92,7 @@ func TestJournalTeamCatalogIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	allowed := true
-	catalog := teamdb.GroupCatalog{Store: teamdb.Store{DB: client, Channel: root.ID, TeamMember: func(*firestore.Transaction, *firestore.DocumentRef, string, string, string, string) (bool, error) {
+	catalog := teamdb.GroupCatalog{Candidates: membershipdb.TeamCandidates, Store: teamdb.Store{DB: client, Channel: root.ID, TeamMember: func(*firestore.Transaction, *firestore.DocumentRef, string, string, string, string) (bool, error) {
 		return allowed, nil
 	}}}
 	service := newJournals(catalog, &repodb.Store{Client: client, ChannelID: root.ID}, &repository.Service{}, &project.Service{})

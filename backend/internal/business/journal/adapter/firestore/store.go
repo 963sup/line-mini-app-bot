@@ -3,8 +3,6 @@ package firestore
 
 import (
 	journalquery "github.com/963sup/line-mini-app-bot/internal/business/journal/application/query"
-	objectstore "github.com/963sup/line-mini-app-bot/internal/business/object/adapter/firestore"
-	spacestore "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore/space"
 	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
@@ -33,9 +31,10 @@ import (
 )
 
 type Store struct {
-	RepositoryWritable func(*db.Transaction, string, string, string) (bool, error)
-	Client             *db.Client
-	Channel            string
+	ObjectName, SpaceName func(*db.Transaction, *db.DocumentRef, string, string) (string, error)
+	RepositoryWritable    func(*db.Transaction, string, string, string) (bool, error)
+	Client                *db.Client
+	Channel               string
 	journalquery.ReferenceCatalog
 }
 type record struct {
@@ -130,7 +129,10 @@ func (s *Store) snapshotWork(tx *db.Transaction, w *journalentity.Work) error {
 		if !repositoryDomainEntity.ValidID(w.ObjectID) {
 			return journalentity.ErrInput
 		}
-		w.ObjectName, err = objectstore.ReferenceName(tx, s.root(), rid, w.ObjectID)
+		if s.ObjectName == nil {
+			return repositoryDomainEntity.ErrUnavailable
+		}
+		w.ObjectName, err = s.ObjectName(tx, s.root(), rid, w.ObjectID)
 		if err != nil {
 			return missing(err)
 		}
@@ -142,7 +144,10 @@ func (s *Store) snapshotWork(tx *db.Transaction, w *journalentity.Work) error {
 			return journalentity.ErrInput
 		}
 		seen[id] = true
-		name, err := spacestore.ReferenceName(tx, s.root(), rid, id)
+		if s.SpaceName == nil {
+			return repositoryDomainEntity.ErrUnavailable
+		}
+		name, err := s.SpaceName(tx, s.root(), rid, id)
 		if err != nil {
 			return missing(err)
 		}

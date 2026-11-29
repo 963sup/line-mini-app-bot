@@ -100,6 +100,12 @@ func TestDependencyBoundaries(t *testing.T) {
 			if target, ok := strings.CutPrefix(dependency, module); ok {
 				used[[2]string{dir, target}] = true
 			}
+			targetParts := strings.Split(strings.TrimPrefix(dependency, module), "/")
+			if len(parts) >= 4 && parts[0] == "business" && parts[2] == "adapter" && parts[3] == "firestore" &&
+				strings.HasPrefix(dependency, module) && len(targetParts) >= 4 && targetParts[0] == "business" &&
+				targetParts[1] != "internal" && targetParts[1] != parts[1] && targetParts[2] == "adapter" && targetParts[3] == "firestore" {
+				t.Errorf("%s imports unapproved cross-domain dependency %s; inject the owner's transaction operation", rel, dependency)
+			}
 			lineFeatureAdapter := len(parts) >= 4 && parts[0] == "business" && parts[2] == "adapter" && parts[3] == "line"
 			if strings.HasPrefix(dependency, "github.com/line/line-bot-sdk-go/") && parts[0] != "bootstrap" && !strings.HasPrefix(dir+"/", "platform/line/") && !strings.HasPrefix(dir+"/", "transport/line/") && !lineFeatureAdapter {
 				t.Errorf("%s imports LINE SDK outside its adapter boundary", rel)

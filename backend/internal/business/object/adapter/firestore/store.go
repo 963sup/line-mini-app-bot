@@ -1,7 +1,6 @@
 package firestore
 
 import (
-	spacestore "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore/space"
 	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
@@ -30,10 +29,11 @@ import (
 )
 
 type Store struct {
-	RepositoryWritable  func(*db.Transaction, string, string, string) (bool, error)
-	QueueQuantityEvents bool
-	Client              *db.Client
-	ChannelID           string
+	CheckSpaceAssignment func(*db.Transaction, *db.DocumentRef, string) error
+	RepositoryWritable   func(*db.Transaction, string, string, string) (bool, error)
+	QueueQuantityEvents  bool
+	Client               *db.Client
+	ChannelID            string
 }
 
 var _ objectApplicationPort.Store = (*Store)(nil)
@@ -207,7 +207,7 @@ func (s *Store) Create(ctx context.Context, r repositoryDomainEntity.Repository,
 		if e := s.checkWrite(tx, r, actor); e != nil {
 			return e
 		}
-		if e := validateSpace(tx, parent, r.ID, c.SpaceID); e != nil {
+		if e := s.validateSpace(tx, parent, r.ID, c.SpaceID); e != nil {
 			return e
 		}
 		prior, e := tx.Get(rec)
@@ -276,7 +276,7 @@ func (s *Store) Update(ctx context.Context, r repositoryDomainEntity.Repository,
 		if e != nil {
 			return e
 		}
-		if e := validateSpace(tx, parent, r.ID, result.SpaceID); e != nil {
+		if e := s.validateSpace(tx, parent, r.ID, result.SpaceID); e != nil {
 			return e
 		}
 		if result.Version == current.Version {
@@ -305,14 +305,17 @@ func (s *Store) Update(ctx context.Context, r repositoryDomainEntity.Repository,
 
 // validateSpace reads only below the current channel/repository parent. Business
 // Space membership never grants permission independently of the Repository.
-func validateSpace(tx *db.Transaction, parent *db.DocumentRef, rid, id string) error {
+func (s *Store) validateSpace(tx *db.Transaction, parent *db.DocumentRef, rid, id string) error {
 	if id == "" {
 		return nil
 	}
 	if !repositoryDomainEntity.ValidID(id) {
 		return objectDomainEntity.ErrInput
 	}
-	err := spacestore.CheckAssignment(tx, parent, id)
+	if s.CheckSpaceAssignment == nil {
+		return objectDomainEntity.ErrUnavailable
+	}
+	err := s.CheckSpaceAssignment(tx, parent, id)
 	if status.Code(err) == codes.NotFound {
 		return objectDomainEntity.ErrInput
 	}

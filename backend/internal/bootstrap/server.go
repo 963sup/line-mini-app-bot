@@ -220,7 +220,7 @@ func Run() (resultErr error) {
 		teamStore := teamdb.Store{
 			DB: groupStore.Client, Channel: groupStore.ChannelID, TeamMember: membershipdb.TeamMember,
 		}
-		groupCatalog = teamdb.GroupCatalog{Store: teamStore}
+		groupCatalog = teamdb.GroupCatalog{Candidates: membershipdb.TeamCandidates, Store: teamStore}
 	}
 	var projects *projectApplication.Service
 	if sessions != nil {

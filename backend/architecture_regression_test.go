@@ -19,6 +19,7 @@ func TestUnregisteredBusinessContextBoundaries(t *testing.T) {
 		name, source, dependency string
 		denied                   bool
 	}{
+		{"consumer cannot import source persistence", "business/journal/adapter/firestore", "business/object/adapter/firestore", true},
 		{"new domain cannot import another domain", "business/future/domain", "business/repository/domain/entity", true},
 		{"new application cannot import another use case", "business/future/application", "business/project/application", true},
 		{"existing unlisted domain cannot import another domain", "business/membership/domain", "business/organization/domain/entity", true},

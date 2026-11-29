@@ -5,6 +5,7 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/event"
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
+	spacestore "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore/space"
 	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
@@ -63,6 +64,7 @@ func emulatorStore(t *testing.T) (context.Context, *Store, repositoryDomainEntit
 		t.Fatal(err)
 	}
 	repositories := &repodb.Store{Client: client, ChannelID: store.ChannelID, OrganizationVisible: (orgdb.Store{}).VisibleTo}
+	store.CheckSpaceAssignment = spacestore.CheckAssignment
 	store.RepositoryWritable = repositories.Writable
 	if _, err := store.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "ownerType": r.OwnerType, "ownerId": r.OwnerID, "version": 1, "status": r.Status}); err != nil {
 		t.Fatal(err)

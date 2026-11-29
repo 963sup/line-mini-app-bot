@@ -17,7 +17,10 @@ import (
 )
 
 // GroupCatalog serves the existing group HTTP contract from formal Team data.
-type GroupCatalog struct{ Store }
+type GroupCatalog struct {
+	Store
+	Candidates func(*firestore.Transaction, *firestore.DocumentRef, string, string) ([]string, string, error)
+}
 
 func (s GroupCatalog) Get(ctx context.Context, actor, id string) (groupentity.Group, error) {
 	if actor == "" || !lineid.ValidGroup(id) {
@@ -79,31 +82,21 @@ func (s GroupCatalog) List(ctx context.Context, actor, cursor string) (groupdto.
 	}
 	result, err := orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*groupdto.Page, error) {
 		page := &groupdto.Page{Items: []groupentity.Group{}}
-		members := root.Collection("memberships")
-		q := members.Where("userId", "==", actor).OrderBy(firestore.DocumentID, firestore.Asc)
-		if after != "" {
-			q = q.StartAfter(members.Doc(after))
+		if s.Candidates == nil {
+			return nil, groupport.ErrUnavailable
 		}
-		docs, err := tx.Documents(q.Limit(11)).GetAll()
+		ids, next, err := s.Candidates(tx, root, actor, after)
 		if err != nil {
 			return nil, err
 		}
-		if len(docs) > 10 {
-			page.NextCursor = base64.RawURLEncoding.EncodeToString([]byte(scope + ":" + docs[9].Ref.ID))
-			docs = docs[:10]
+		if next != "" {
+			page.NextCursor = base64.RawURLEncoding.EncodeToString([]byte(scope + ":" + next))
 		}
-		for _, doc := range docs {
-			var candidate struct {
-				Kind string `firestore:"resourceType"`
-				ID   string `firestore:"resourceId"`
-			}
-			if err := doc.DataTo(&candidate); err != nil {
-				return nil, err
-			}
-			if candidate.Kind != "team" || !lineid.ValidGroup(candidate.ID) {
+		for _, id := range ids {
+			if !lineid.ValidGroup(id) {
 				continue
 			}
-			group, err := s.readGroup(tx, root, actor, candidate.ID)
+			group, err := s.readGroup(tx, root, actor, id)
 			if err != nil {
 				return nil, err
 			}
