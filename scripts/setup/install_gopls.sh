@@ -20,24 +20,23 @@ cleanup() {
 }
 trap cleanup EXIT
 mkdir -p "$bin"
-if [[ $(go version 2>/dev/null || true) != "go version go$version "* ]]; then
-  if [[ ! -x "$sdk/bin/go" ]]; then
-    case "$(uname -sm)" in
-      'Linux x86_64') platform=linux-amd64 ;;
-      'Linux aarch64') platform=linux-arm64 ;;
-      *) echo "Install Go $version for this platform first." >&2; exit 1 ;;
-    esac
-    archive="go$version.$platform.tar.gz"
-    digest=$(curl -fsSL 'https://go.dev/dl/?mode=json&include=all' |
-      jq -er --arg file "$archive" '.[] | .files[] | select(.filename == $file) | .sha256')
-    curl -fsSL "https://dl.google.com/go/$archive" -o "$tmp/sdk.tgz"
-    echo "$digest  $tmp/sdk.tgz" | sha256sum -c -
-    tar -xzf "$tmp/sdk.tgz" -C "$tmp"
-    test ! -e "$sdk"
-    mv -T "$tmp/go" "$sdk"
-  fi
-  ln -sfn "$sdk/bin/go" "$bin/go"
+if [[ ! -x "$sdk/bin/go" ]]; then
+  case "$(uname -sm)" in
+    'Linux x86_64') platform=linux-amd64 ;;
+    'Linux aarch64') platform=linux-arm64 ;;
+    *) echo "Install Go $version for this platform first." >&2; exit 1 ;;
+  esac
+  archive="go$version.$platform.tar.gz"
+  digest=$(curl -fsSL 'https://go.dev/dl/?mode=json&include=all' |
+    jq -er --arg file "$archive" '.[] | .files[] | select(.filename == $file) | .sha256')
+  curl -fsSL "https://dl.google.com/go/$archive" -o "$tmp/sdk.tgz"
+  echo "$digest  $tmp/sdk.tgz" | sha256sum -c -
+  tar -xzf "$tmp/sdk.tgz" --no-same-owner --no-same-permissions -C "$tmp"
+  test ! -e "$sdk"
+  mv -T "$tmp/go" "$sdk"
 fi
+ln -sfn "$sdk/bin/go" "$bin/go"
+[[ $("$bin/go" version) == "go version go$version "* ]]
 
 if [[ ${1:-} == --update ]] || [[ ! -x "$bin/gopls" ]] || ! "$bin/gopls" help mcp >/dev/null 2>&1; then
   GOTOOLCHAIN=local GOBIN="$tmp/bin" \

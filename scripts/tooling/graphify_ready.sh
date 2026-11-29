@@ -3,12 +3,14 @@ set -euo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 cd -- "$root"
-export UV_CACHE_DIR="$root/.cache/uv"
-export UV_TOOL_DIR="$root/.cache/uv-tools"
-mkdir -p "$UV_CACHE_DIR" "$UV_TOOL_DIR"
+graphify_bin="$root/.cache/codex-mcp/graphify/bin/graphify"
+if [[ ! -x $graphify_bin ]]; then
+  echo 'Graphify is required. Run scripts/setup/install_graphify.sh first.' >&2
+  exit 1
+fi
 
 graphify() {
-  uv tool run --from "$(<scripts/tooling/graphify-package.txt)" graphify "$@"
+  "$graphify_bin" "$@"
 }
 
 if [[ -s graphify-out/graph.json ]]; then

@@ -79,12 +79,19 @@ Open issues｜阻礙、待決事項、下一個動作
 先安裝本機 MCP 執行檔，再統一註冊。腳本把 Go SDK、gopls、Node MCP 工具與快取放在儲存庫內已忽略的 `.cache`，並把每個 server 的工作目錄固定在儲存庫或 Mini App；不依賴家目錄可寫，也不依賴啟動 Codex 時的目前目錄。
 
 ```bash
+bash scripts/setup/install_runtimes.sh
 bash scripts/setup/install_gopls.sh
-bash scripts/setup/install_shadcn.sh
-bash scripts/setup/install_next_devtools.sh
+bash scripts/setup/install_graphify.sh
+bash scripts/setup/install_repomix.sh
+bash scripts/setup/install_shadcn.sh --install-only
+bash scripts/setup/install_next_devtools.sh --install-only
 bash scripts/setup/register_mcp.sh
 ```
 
-Graphify 與 Repomix 由已固定快取和工作目錄的註冊命令按需啟動。GitHub 需要環境中已有 `GITHUB_MCP_TOKEN`；註冊腳本只記錄變數名稱，不讀取或輸出憑證。修改註冊後須重新開啟 Codex 工作階段，因為已啟動的工作階段不會熱載入 MCP 工具。
+首次安裝或空快取重建需要網路。Node、uv 與 Graphify Python 的版本由 `scripts/tooling/runtime-versions.sh` 記錄。npm 和 npx 隨 Node 安裝，pnpm 讀取根目錄 `package.json` 的 `packageManager`，Go 讀取 `backend/go.mod`。CLI 與本地 MCP 啟動使用 `.cache/codex-mcp` 內的工具，無須即時下載套件。Graphify 保留 stdio 相容層，Repomix 的 sandbox 範圍為本儲存庫。
+
+重建時可在獨立專案副本執行上述安裝指令，保留原本的快取與註冊。安裝後以預設權限檢查 CLI 版本，並執行 `python3 scripts/test/check_local_mcp.py` 驗證五個本地 MCP 的 `initialize` 回應。
+
+GitHub 需要環境中已有 `GITHUB_MCP_TOKEN`。註冊腳本只記錄變數名稱。更新註冊後，重新開啟 Codex 工作階段以載入 MCP 工具。
 
 `codex mcp add` 會更新使用者層的 `$HOME/.codex/config.toml`。在 Codex Cloud 的預設 workspace sandbox 中，執行 `register_mcp.sh` 時須只核准該設定目錄的寫入權；工具本體、npm／uv／Go 快取及產物仍只寫入儲存庫的 `.cache` 或其他已忽略目錄，不應提升整個工作階段的權限。
