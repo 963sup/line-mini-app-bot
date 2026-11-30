@@ -11,8 +11,8 @@
 1. 固定在 `/workspace/line-mini-app-bot` 的 `main` 開發，共用同一個工作目錄。任務直接在 `main` 完成，不開任務分支、額外 worktree 或 PR。
 2. 開始前以 GitHub MCP 查遠端 main，再用 Git CLI 抓取並比對 `origin/main`。有遠端更新時，先整合到本地 `main`；工作區有未提交變更時，先核對歸屬並保留內容。
 3. 依[驗證流程](verification.md#選擇檢查)執行推送前檢查。純文件變更執行 `pnpm docs:check`。審閱暫存差異，僅提交本次授權的內容。本地工作樹、暫存、diff、squash 與 rebase 使用 Git CLI；同一項完整變更以一個 atomic commit 發布，禁止用逐檔 MCP 寫入拆成零碎提交。
-4. 再核對遠端 `main`，確認推送及其自動觸發的操作均在授權內，再以一般快進推送。遠端已前進時，整合並重驗後再推。若 GitHub 拒絕直接推送，回報實際規則與錯誤，交由有權限者調整衝突的設定。
-5. 以 GitHub MCP 核對 `main` 的提交與內容，再依[驗證流程](verification.md#用-github-檢查-main-的-ci)追蹤該提交的 push CI。回報 SHA、CI 結果及連結。正式部署另依部署授權處理。
+4. 再核對遠端 `main`。涉及正式部署，或無法確認本次推送是否會觸發部署時，再用專案的 gcloud wrapper 查 Cloud Build trigger 的啟用狀態、分支與檔案條件，確認授權涵蓋實際副作用後以一般快進推送。遠端已前進時，整合並重驗後再推。若 GitHub 拒絕直接推送，回報實際規則與錯誤，交由有權限者調整衝突的設定。
+5. 以 GitHub MCP 核對 `main` 的提交與內容，再依[驗證流程](verification.md#用-github-檢查-main-的-ci)追蹤該提交的 push CI。回報 SHA、CI 結果及連結。若推送同時觸發正式部署，依當次交付範圍核對同一 SHA 的 Cloud Build、映像 digest、Cloud Run revision 與流量。若只要求推送，回報推送結果與已觀察到的狀態。
 
 日常部署由符合檔案條件的 main 推送啟動。Cloud Build 等待同一 SHA 的 CI 成功後建置、部署並驗收。LINE 導航有變更時，另依[導航同步流程](../operations/troubleshooting.md#rich-menu-發布與重試)執行。
 
