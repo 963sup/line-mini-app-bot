@@ -10,25 +10,7 @@
 - ID 必須驗證，禁止 slash 與路徑控制字元進入動態 document path。
 - 大型內容、檔案與不可查詢 binary 優先放 Cloud Storage，Firestore 保存 reference 與 metadata。
 
-## 關係與唯一性
-
-Firestore 不提供外鍵。引用需定義來源不存在、停用或刪除時的行為；唯一性在 transaction 內以可競爭的占用文件或其他原子機制保護，不以先查後寫保證。
-
-## 交易與一致性
-
-先從不變條件推導 transaction 的讀寫集合。callback 內只做可安全重跑的資料操作；版本、授權與狀態必須在提交前重新確認。外部 API 不屬於 Firestore 原子快照。
-
-## 查詢與索引
-
-列表使用穩定排序與 cursor，不使用無界 offset 或全庫掃描。複合索引由實際查詢驅動並在目標環境驗證；避免為大型或不查詢欄位建立不必要索引。
-
-## 生命週期
-
-TTL 是延遲實體清理，不是授權或業務到期判斷。刪除父文件不會刪除子集合；清除流程需列出子集合、引用、唯一占用、衍生投影與操作收據。資料遷移採 expand、兼容讀寫、回填、切換與收縮，避免在 request path 做無界遷移。
-
-## 備份與恢復
-
-備份決策需定義 RPO、RTO、保存期限、權限與成本。還原後必須重新驗證授權、版本、唯一性與已處理操作，不能因資料可讀就直接恢復流量。
+交易、索引、TTL 與格式演進見[持久化架構](../architecture/persistence.md)。
 
 ## 儲存庫共用資源編號
 
@@ -46,7 +28,7 @@ TTL 是延遲實體清理，不是授權或業務到期判斷。刪除父文件�
 
 - 資源類型使用穩定的小寫名稱；本基礎不接受客戶端直接選擇類型、操作者、ID 或號碼。收據鍵使用命名空間、可信操作者與防重鍵的 JSON tuple 做 SHA-256；channel 與 Repository 由保存路徑隔離。同一操作者在同一空間共用建立鍵範圍，跨類型重用鍵會回傳衝突。
 
-- 初次成功寫入時才建立計數器，不由 Bot 建立 Repository 時預配。不回收、不重設、不因 Bot 離開或再加入而清零；不因刪除業務資料而刪除編號對照。上限為 JavaScript 可精確表示的最大整數 2^53−1。既有損壞計數器與下一號已存在時拒絕寫入，不覆蓋舊對照；不自動修復手動刪改的資料。
+- 初次成功寫入時才建立計數器。不回收、不重設、不因 Bot 離開或再加入而清零；不因刪除業務資料而刪除編號對照。上限為 JavaScript 可精確表示的最大整數 2^53−1。既有損壞計數器與下一號已存在時拒絕寫入，不覆蓋舊對照；不自動修復手動刪改的資料。
 
 [編號交易](../../backend/internal/business/repository/adapter/firestore/numbering.go)
 
@@ -54,7 +36,7 @@ TTL 是延遲實體清理，不是授權或業務到期判斷。刪除父文件�
 
 建立或改版的收據屬於範本所在的個人或本庫範圍，套用收據屬於目標儲存庫。各自以操作者及 `Idempotency-Key` 識別請求。相同鍵與正規化內容重送回原結果，內容不同回409 `idempotency_conflict`。套用收據包含原始節點 ID、名稱與父連結；結果回放代表建立時狀態，目前內容由既有 Object 讀取 API 取得。
 
-Firestore adapter 在交易內重新檢查 Repository 的有效容器、範本快照及選填父節點，全部讀取先於寫入。Object 文件與套用收據一起提交；任何錯誤均不留下部分 Object 或成功收據。Repository 成員判定沿用目前服務的交易前存取查詢，未新增另一套授權機制。操作不呼叫 LINE，也沒有雲端部署副作用。
+套用範本時，Firestore adapter 在同一交易內由 Repository 的 CanContribute 重查操作者資格，核對容器、範本快照及選填父節點，再一併寫入 Object 與套用收據。[資格接線](../../backend/internal/bootstrap/repository.go) · [寫入交易](../../backend/internal/business/object/adapter/firestore/store.go)
 
 本庫範本位於 `channels/{channelId}/repositories/{repositoryId}`，個人範本位於同一 channel 的 `personalObjectTemplateLibraries/{ownerKey}`。`objectTemplates` 保存目前快照，個人範本改版時將上一版封存至該範本之下。`objectTemplateCreationReceipts` 與來源範本同庫，`objectTemplateInstanceReceipts` 和實際建立的 `objects` 位於目標儲存庫。未提供來源欄位的既有 Object 維持可讀，不搬移舊 `subobjects`。
 
@@ -88,17 +70,24 @@ Firestore adapter 在交易內重新檢查 Repository 的有效容器、範本�
 
 - 四種引用共用 items 文件格式，將來源庫、來源類型、父物件及來源 ID 納入決定性鍵；不同庫的同名識別可獨立收錄。
 
-| 位置                 | Project 路徑                                                                                                                                                                                                                                                             |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| HTTP                 | /api/v1/owners/{ownerId}/projects/{id}                                                                                                                                                                                                                                   |
-| Firestore 個人專案   | channels/{channelId}/users/{userId}/projects/{projectId}                                                                                                                                                                                                                 |
-| Firestore 組織專案   | channels/{channelId}/organizations/{organizationId}/projects/{projectId}                                                                                                                                                                                                 |
-| 聊天室設定人與申請   | `channels/{channelId}/lineGroupSetupOperators/{groupId}` 保存一次指定；`operatorChanges/{requestId}` 記錄營運異動與驗證工單；`bindingRequests/{requestId}` 保存申請者、目標種類及 ID、建立時間、核准者與其指定版本。過期申請不能授權；稽核及申請文件不因消耗指定而消失。 |
-| 儲存庫 LINE 群組綁定 | `channels/{channelId}/repositoryLineBindings/{digest(groupId)}`；保存 `groupId`、`repositoryId`、狀態及最後事件。它是 Group 與 Repository 關係的唯一權威來源，Repository 文件不重複保存 GroupID。                                                                        |
+| 位置               | Project 路徑                                                             |
+| ------------------ | ------------------------------------------------------------------------ |
+| HTTP               | /api/v1/owners/{ownerId}/projects/{id}                                   |
+| Firestore 個人專案 | channels/{channelId}/users/{userId}/projects/{projectId}                 |
+| Firestore 組織專案 | channels/{channelId}/organizations/{organizationId}/projects/{projectId} |
 
 - Project 文件保存 ownerId；沒有初始來源時，對外回應省略 defaultRepositoryId。同一擁有者底下的 projectCreationScopes 保存建立收據，Project 底下的 linkedRepositories 保存庫連結；每筆引用以 sourceRepositoryId 定位來源。
 
 [專案儲存實作](../../backend/internal/business/project/adapter/firestore/store.go)
+
+## 資格與聊天室文件
+
+以下文件皆位於同一 channel。Organization 的現任 Owner 存於 `resourceMembershipStates/{encode("organization", organizationId)}.ownerUserId`。成員資格另存在 `memberships/{encode(kind, id, user)}`，欄位包含有效狀態、角色、版本與世代。Team 文件鍵是業務 Team ID；`teamLineGroups/{groupId}` 保存外部聊天室觀測與團隊連結。資格判定與撤權行為見[成員治理](authorization.md#權威與狀態)。[資格保存](../../backend/internal/business/membership/adapter/firestore/qualification.go) · [Team 觀測](../../backend/internal/business/team/adapter/firestore/line_observation.go)
+
+| 用途                 | 文件與欄位                                                                                                                                                                                                                                                               |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 聊天室設定人與申請   | `channels/{channelId}/lineGroupSetupOperators/{groupId}` 保存一次指定；`operatorChanges/{requestId}` 記錄營運異動與驗證工單；`bindingRequests/{requestId}` 保存申請者、目標種類及 ID、建立時間、核准者與其指定版本。過期申請不能授權；稽核及申請文件不因消耗指定而消失。 |
+| 儲存庫 LINE 群組綁定 | `channels/{channelId}/repositoryLineBindings/{digest(groupId)}`；保存 `groupId`、`repositoryId`、狀態及最後事件。它是 Group 與 Repository 關係的唯一權威來源，Repository 文件不重複保存 GroupID。                                                                        |
 
 ## 標籤名稱與建立收據
 

@@ -159,13 +159,7 @@ ObjectTemplate 是 Object 領域內的獨立聚合。本庫範本歸屬單一儲
 
 ## Organization
 
-| 資料或操作                       | 規則與驗收條件                                                                                                                                                                                                   |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `organizations/{organizationId}` | 建立時由後端產生 UUID。每個組織恰有一位現任 Owner，唯一判定欄位為 `ownerUserId`。`name` 可修改，`createdBy` 保存建立者。                                                                                         |
-| 建立組織                         | 已登入使用者建立 Organization，後端從已驗證身分填入 ownerUserId 與 createdBy。同一位使用者可建立多個組織。                                                                                                       |
-| 移轉所有權                       | 只有現任 Owner 能指定有效的現有成員為新 Owner。同一交易重新核對現任 Owner 與接任者的成員資格，更新 `ownerUserId`、Owner 版本，並保留舊 Owner 為一般成員。舊 Owner 失去管理權，`createdBy` 與 Team 歸屬維持原值。 |
-
-[Organization 實作](../../backend/internal/business/organization/)
+每個組織有一位現任 Owner。建立組織時，後端以登入者建立正式成員資格與初始所有權，組織文件的 `createdBy` 保存建立者。只有現任 Owner 可將所有權移轉給有效成員；交易同步更新 Owner 與版本，原 Owner 保留一般成員資格。權威欄位與資格判定見[成員治理](authorization.md#權威與狀態)。
 
 ## Project
 
@@ -195,7 +189,7 @@ GET／POST /api/v1/owners/{ownerId}/projects/{id}/references/{itemId}/inspection
 
 成員可讀取所屬儲存庫的事項狀態、討論、里程碑與相容專案數。此數量只計入以該庫為初始來源（`defaultRepositoryId`）的專案；後來才連結此庫的跨庫專案不計入。Project 由個人或組織擁有，這項統計不表示 Repository 擁有 Project。
 
-Repository Owner 只能是 User 或 Organization。LINE Group 是可選的互動綁定，不是 Owner；群組成員資格不直接等於 Repository 權限。`repositoryLineBindings` 是 Group 與 Repository 關係的唯一權威來源，Repository 本身不保存 GroupID；API 如需 `groupId`，必須由有效 Binding 即時建立唯讀投影。首次有效群組事件以已驗證 Actor 當下明確選定且仍具資格的 Organization 作為 Owner，沒有有效組織選擇時才由 Actor 個人擁有，並建立獨立 Group Binding。Bot 離群只停用 Binding，Repository 本身維持啟用。Organization-owned Repository 依組織成員資格授權。資料直接採新欄位與新 Binding 集合，不讀取舊 `OwnerID=GroupID` 或 `repositoryOwnerBindings` 格式。
+只有明確的建庫指令會建立 Repository，並依已驗證的管理資格設定指定的 User 或 Organization 為 Owner。LINE 群組事件只提供聊天室觀察；資源與聊天室的連結由獨立的綁定操作提交。[資源關係](resource_model.md#資源關係圖) · [建庫與綁定交易](../../backend/internal/business/repository/adapter/firestore/governance.go)
 
 ### 地址
 
@@ -248,4 +242,4 @@ Team 啟用須具備上層資源的管理權，初始 Maintainer 須具備有效
 
 [Weather 實作](../../backend/internal/business/weather/)
 
-正式 Enterprise 的 Owner 可設定直接成員角色。治理操作在交易內核對當前 Owner、資源版本與重送收據，並保留最後一位有效 Owner。[資格治理矩陣](membership_governance.md)
+正式 Enterprise 的 Owner 可設定直接成員角色。治理操作在交易內核對當前 Owner、資源版本與重送收據，並保留最後一位有效 Owner。[資格治理矩陣](authorization.md#操作矩陣)

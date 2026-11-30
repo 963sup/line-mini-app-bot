@@ -4,13 +4,15 @@
 
 ## 後端分層
 
-| 層          | 責任                                | 不得擁有                       |
-| ----------- | ----------------------------------- | ------------------------------ |
-| Domain      | 業務狀態、值、政策、不變條件        | HTTP、Firestore、LINE SDK 型別 |
-| Application | 用例協調、輸入／輸出 port、交易意圖 | 傳輸格式、供應端細節           |
-| Adapter     | DTO、持久化、外部 API、錯誤轉譯     | 跨領域業務規則                 |
-| Bootstrap   | client 建立、依賴注入、路由、啟停   | 業務判斷                       |
-| Transport   | 共用 HTTP／LINE 接入                | 功能內部狀態                   |
+| 層          | 責任                                           | 可依賴的對象與限制                                                                       |
+| ----------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Domain      | 業務狀態、值、政策與不變條件                   | 標準庫、同領域純核心及明列的跨域契約；排除資料庫、傳輸、監測 SDK 與生成路由。            |
+| Application | 協調用例、定義消費端 port 與交易意圖           | 依賴 Domain；持久化及外部服務由注入的 port 提供。                                        |
+| Adapter     | 轉譯 DTO、錯誤與外部資料，執行持久化或外部呼叫 | 使用 Application／Domain 契約與供應端 SDK；HTTP handler 所需的資料庫能力由啟動接線提供。 |
+| Transport   | 共用 HTTP／LINE 接入                           | 依賴傳輸契約、生成型別與 handler 介面；業務狀態由對應領域管理。                          |
+| Bootstrap   | 建立 client、注入依賴、註冊路由與啟停          | 可匯入組裝所需的具體實作；業務判斷留給用例與領域。                                       |
+
+跨域契約遵循[架構與所有權規範](../standards/architecture.md#架構與所有權)；既有套件例外由[邊界檢查](#邊界檢查)驗證。
 
 ## 跨領域合作
 
@@ -32,20 +34,9 @@ Repository 統計在同一份交易快照中向 Issue、Discussion 及 Project �
 
 OpenAPI 定義跨 HTTP 邊界的資料與錯誤。Adapter 可轉換契約型別與領域型別，但 Domain 不依賴產生的傳輸 DTO。資料庫 schema 是 adapter 的保存契約，不是公開 API。
 
-## 邊界檢查
-
-[邊界測試](../../backend/architecture_test.go)掃描 `backend/internal/` 的 Go 生產程式碼，依領域擁有者與 Domain／Application 依賴方向判定同領域核心套件；跨領域例外以該目錄下的套件路徑登錄。[回歸測試](../../backend/architecture_regression_test.go)在暫存 Go module 執行同一支掃描器，驗證允許與拒絕案例。執行方式見[驗證流程](../workflows/verification.md#後端架構測試)。
-
-審查影響架構邊界的變更時，以下問題可用來定位風險：
-
-1. 規則由哪個 bounded context 擁有？
-2. 消費端真正需要的最小能力是什麼？
-3. 失敗、期限與一致性由哪一層處理？
-4. 是否繞過了授權、版本或交易檢查？
-
 ## Context Map
 
-現行單體內，下圖的箭頭由使用方指向提供事實或能力的一方。每條線代表業務合作，Go 的實際匯入另外見[依賴圖](dependencies.md#業務套件的實際匯入)。不同前端頁面、交易與部署單位均可跨越圖上的一條線。
+現行單體內，下圖的箭頭由使用方指向提供事實或能力的一方。每條線代表業務合作，Go 原始碼的直接依賴見[業務套件的實際匯入](#業務套件的實際匯入)。不同前端頁面、交易與部署單位均可跨越圖上的一條線。
 
 ```mermaid
 flowchart LR
@@ -75,6 +66,44 @@ flowchart LR
   Weather -->|查預報| WeatherSource["氣象資料"]
 ```
 
-HTTP 與 LINE 入口在啟動時接線。Group HTTP 與 Journal 的群組目錄使用 GroupCatalog；Team 的 LINE observer 寫 teams，Repository observer 獨立更新綁定。Organization 的建立對話可呼叫 Enterprise 的交易內開通能力。Repository 統計、Project 來源讀取則由 bootstrap 注入各自擁有者的交易函式，維持同一份快照。[啟動接線](../../backend/internal/bootstrap/server.go) · [Project](../../backend/internal/bootstrap/project.go) · [Repository](../../backend/internal/bootstrap/repository.go)
+HTTP 與 LINE 入口在啟動時接線。Group HTTP 與 Journal 的群組目錄使用 GroupCatalog；Team 與 Repository 的 LINE observer 共用已驗簽的群組事件，各自保存聊天室觀察；由具名綁定操作提交資源連結。Organization 的建立對話可呼叫 Enterprise 的交易內開通能力。Repository 統計、Project 來源讀取則由 bootstrap 注入各自擁有者的交易函式，維持同一份快照。[啟動接線](../../backend/internal/bootstrap/server.go) · [Project](../../backend/internal/bootstrap/project.go) · [Repository](../../backend/internal/bootstrap/repository.go)
 
-TeamActions 保存結果未知的原始操作供重試；OrganizationSelection 控制前端所選範圍。這些是介面責任。資料庫權限來自伺服器；可從組織切換器找到哪些候選項目，與已知 ID 能否通過授權，應分開驗收。[團隊操作](../../frontend/miniapp/src/business/team/TeamActions.tsx) · [組織選擇](../../frontend/miniapp/src/business/organization/OrganizationSelection.tsx)
+前端的身分與資源範圍切換見[MINI App 前端架構](frontend.md)。
+
+## 業務套件的實際匯入
+
+在 backend 以 Go list 的 ImportPath 與 Imports 核對正式套件，依 internal/business 下首層目錄彙總直接匯入。一條邊代表至少一個來源套件匯入目標業務目錄中的套件。執行期透過 bootstrap 注入的協作另見 [Context Map](#context-map)。
+
+```mermaid
+flowchart LR
+  discussion --> repository
+  membership --> sharedDoc
+  issue --> repository
+  repository --> issue
+  enterprise --> organization & sharedDoc
+  organization --> membership & enterprise & sharedDoc
+  team --> membership & enterprise & organization & sharedDoc
+  sharedDoc["business/internal 持久化及交易"] --> enterprise & organization
+  journal --> repository & project & team
+  object --> repository
+  project --> repository & object
+  explore --> repository
+  attendance
+  summary
+  weather
+```
+
+雙向箭頭可以來自不同套件，例如 Issue 使用庫範圍與標籤，Repository 統計使用 Issue 的計數結果。套件層的編譯依賴仍須無環。
+
+## 邊界檢查
+
+[邊界測試](../../backend/architecture_test.go)掃描 `backend/internal/` 的 Go 生產程式碼，依領域擁有者與 Domain／Application 依賴方向判定同領域核心套件；跨領域例外以該目錄下的套件路徑登錄。[回歸測試](../../backend/architecture_regression_test.go)在暫存 Go module 執行同一支掃描器，驗證允許與拒絕案例。執行方式見[驗證流程](../workflows/verification.md#後端架構測試)。
+
+審查影響架構邊界的變更時，以下問題可用來定位風險：
+
+1. 規則由哪個 bounded context 擁有？
+2. 消費端真正需要的最小能力是什麼？
+3. 失敗、期限與一致性由哪一層處理？
+4. 是否繞過了授權、版本或交易檢查？
+
+升級外部依賴時，依 [Go 模組](../../backend/go.mod)、各 Node 套件的 manifest 與 [pnpm 鎖檔](../../pnpm-lock.yaml) 核對版本，並驗證 changelog、執行環境、契約相容性與生成碼差異。

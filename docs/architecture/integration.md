@@ -6,11 +6,9 @@
 
 修改 LINE API、Webhook、導覽或業務指令前，可從[LINE 技術整合架構](line.md)查到對應套件、相容性條件與測試。
 
-LINE Webhook 先以 channel secret 驗證原始 body，再把事件轉成用例輸入。Reply token 只適用單次回覆，不可持久化為一般認證。MINI App 登入由後端驗證 LINE token，後續瀏覽器操作使用應用 Session；LINE 身分不自動等於群組或資源權限。
-
 ## Firestore
 
-Firestore 保存各 bounded context 的文件與 Session。Adapter 擁有 document schema、查詢、索引需求與 transaction。交易 callback 可能重跑；外部副作用必須移到提交後。TTL 只負責延遲清理，應用仍需在讀取時驗證到期。
+交易與保存責任見[持久化架構](persistence.md)，文件格式見[資料模型](../design/data_model.md)。
 
 ## Google Cloud
 
@@ -37,10 +35,6 @@ OpenAI、Gemini、CWA 及文件處理能力由 adapter 封裝。輸入需最小�
 - 本機、測試環境與正式環境各自需要的證據。
 
 外部系統清單與權威來源見[參考資料](../references/external_systems.md)。
-
-## LINE 群組成員查核
-
-LINE transport 驗簽並解析群組事件。Team 的 LINE 轉接器將事件轉為群組狀態觀測，由 Firestore 轉接器保存。群組與成員候選索引用於探索；舊版群組可見性透過 LINE 平台客戶端核實目前的群組成員身分，正式團隊資源則依產品的團隊成員資格授權。[公開 API 契約](../../api/contract/group/) · [Team 群組查詢](../../backend/internal/business/team/application/query/group.go)
 
 ## 瀏覽器定位
 

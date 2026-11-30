@@ -5,10 +5,9 @@
 ## 建議閱讀順序
 
 1. [架構總覽](architecture/overview.md)
-2. [架構邊界](architecture/boundaries.md)
-3. [相依關係](architecture/dependencies.md)
-4. [開發流程](workflows/development.md)
-5. 依變更範圍閱讀對應規範、設計與維運文件
+2. [架構邊界與依賴方向](architecture/boundaries.md)
+3. [開發流程](workflows/development.md)
+4. 依變更範圍閱讀對應規範、設計與維運文件
 
 ## 規範
 
@@ -27,17 +26,21 @@
 ## 架構
 
 - [架構總覽](architecture/overview.md)
-- [架構邊界](architecture/boundaries.md)
-- [相依關係](architecture/dependencies.md)
+- [架構邊界與依賴方向](architecture/boundaries.md)
+- [MINI App 前端架構](architecture/frontend.md)
+- [身分與信任邊界](architecture/identity.md)
+- [持久化與交易](architecture/persistence.md)
+- [操作執行與交付](architecture/execution.md)
 - [整合架構](architecture/integration.md)
 - [LINE 技術整合架構](architecture/line.md)
 - [部署架構](architecture/deployment.md)
 
 ## 設計
 
+- [業務能力、Actor 與七要素用例索引](design/business_capability_model.md)
 - [業務領域規則](design/domain_rules.md)
-- [LINE 互動介面模型（草案）](design/line_interaction_model.md)
-- [Explore 跨領域搜尋設計（草案）](design/explore.md)
+- [LINE 使用者旅程](design/line_interaction_model.md)
+- [Explore 資源探索與提案範圍](design/explore.md)
 - [打卡預檢、出勤月報與補正](design/attendance_punches.md)
 - [物件範本版本與套用](design/object_templates.md)
 - [授權設計](design/authorization.md)

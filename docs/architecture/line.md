@@ -5,7 +5,7 @@ Messaging API 將聊天室事件送入後端，也接受回覆與推送。LINE M
 ## 入口與信任邊界
 
 - **Webhook。** `POST /webhooks/line/{channel}` 由 Bootstrap 按 Messaging channel 設定註冊。Transport 限制原始請求為 1 MiB，以該渠道的 secret 驗證簽章後才分派事件。簽章證明事件來源；需要操作者的指令另從事件的使用者來源取 ID。[Webhook](../../backend/internal/transport/line/webhook.go)
-- **MINI App。** LIFF ID 用於啟動前端。後端向 LINE 驗證 ID token，核對 issuer、登入渠道 audience、到期時間與 subject；驗證後的 subject 成為 `identity.User.ID`。HTTP Identity 處理 Bearer、Session 建立、更新與登出。瀏覽器使用 Session Cookie，變更操作另驗 CSRF。前端傳入的名稱、群組參數與導覽偏好僅提供顯示或查詢情境。[Verifier](../../backend/internal/platform/line/verify.go) · [HTTP Identity](../../backend/internal/transport/http/identity/) · [身分契約](../../api/contract/identity/identity.yaml)
+- **MINI App。** LIFF 啟動前端；HTTP 入口將已驗證的本人交給資源用例。Token 驗證、渠道及 Session 生命週期見[身分與信任邊界](identity.md)。
 - **識別與資格。** Messaging Channel ID 界定渠道設定與聊天室資料範圍；LINE Group ID 定位外部聊天室及群員查詢。該查詢比對回傳的 LINE User ID，區分非成員與供應端不可用。Binding 將聊天室解析為獨立 Team ID 或 Repository ID。用例依正式 Membership、Ownership 與具名操作檢查資源資格，群員查詢只能回答指定使用者是否仍在聊天室。[群員查詢](../../backend/internal/platform/line/membership.go) · [資源關係](../design/resource_model.md) · [授權](../design/authorization.md)
 
 ## 依賴方向與用例接入
@@ -19,7 +19,7 @@ Bootstrap 組裝 SDK client、設定、Handler 與用例。Transport 擁有通�
 每批已驗簽事件共用五秒期限，逐件依下列順序處理。[分派實作](../../backend/internal/transport/line/webhook.go)
 
 1. 優先 Handler 認領事件後結束該事件的處理。
-2. 其餘事件解析一次共用 GroupEvent。Team 與 Repository Observer 各自提交連線狀態與事件水位，Bot 離群保留業務資源及既有連結。
+2. 其餘事件解析一次共用 GroupEvent。Team 與 Repository Observer 各自提交連線狀態與事件水位，Bot 離群保留業務資源及既有連結。Team Observer 也可同步已連結團隊的顯示名稱。
 3. 一般 Handler 依註冊順序匹配，將用例結果轉成回覆或導覽入口。
 
 收到 Join、一般訊息或重新加入，只提供平台觀測。Team 可獨立建立；Repository 建立指令明選 User 或 Organization Owner。連結走明確的資源操作，由後端驗證聊天室側證據及資源管理資格，再於交易中核對目前狀態。解除由現任資源管理者提出，Bot 離群後仍可執行。[群組事件](../../backend/internal/transport/line/group.go) · [資料模型](../design/data_model.md) · [設定人操作](../operations/configuration.md#聊天室設定人)

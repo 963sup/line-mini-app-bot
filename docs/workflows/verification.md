@@ -131,3 +131,7 @@ Project 走應用層授權與進度讀取；Repository 走擁有者授權與同�
 各列未觀測到帶重試 ID 的交易開始。Summary 每次各呼叫模型及 LINE 替身一次，10／100 筆的模型輸入分別為 880／8,891 bytes。Project 在 100 筆達成減少 99 次 RPC 與 99 份文件的目標。其餘路徑沒有改動，前後延遲差異保留作為測量變動的參考。
 
 重跑時記錄提交、資料規模與相同環境；資料路徑、索引或讀寫策略變更時，比對每個操作的 RPC、文件數與樣本延遲。若相同輸入重新出現逐筆額外讀取，或重複量測仍超出該任務的驗收目標，在原 Issue 留存前後證據並處理。機器間的單次 P95 不作固定 CI 門檻。正式用量與費用另依[維運證據](../operations/observability.md#正式環境證據與恢復)核對。
+
+## 成員治理的隔離測試資料
+
+在本機 Firestore Emulator 使用 `FIRESTORE_EMULATOR_HOST=127.0.0.1:18080 python3 scripts/db/seed_membership.py` 建立固定的 demo-membership 專案與 development channel 測試資料。重跑會核對既有值；同 ID 異值時停止。以同組資源驗證 Owner 移轉、最後 Owner 保護、Team 上層撤權與重新加入，以及下游資源的讀寫。[授權與資格世代](../design/authorization.md#權威與狀態)

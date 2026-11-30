@@ -17,6 +17,22 @@ flowchart LR
   App --> Weather["CWA"]
 ```
 
+## 容器與執行位置
+
+```mermaid
+flowchart LR
+  Browser["使用者裝置：靜態 Next.js／React"] -->|HTTPS API| Go["Cloud Run：Go 模組化單體"]
+  Go -->|提供頁面及資產| Browser
+  Bot["LINE Platform"] -->|簽章 Webhook| Go
+  Go -->|讀寫／交易| DB[(Firestore)]
+  Go -->|檔案內容| GCS[(Cloud Storage)]
+  Go -->|排程工作| Queue[Cloud Tasks]
+  Queue -->|OIDC 工作請求| Go
+  Go -->|發布已提交的數量異動| Topic[Pub/Sub]
+```
+
+OpenAPI 定義跨程序契約；前端與後端各自使用生成型別。Business 擁有用例，Platform 提供身分驗證、儲存及外部服務能力，Bootstrap 在同一程序接線。
+
 ## 執行入口
 
 - `backend/main.go` 啟動服務或具名維運命令。
@@ -32,8 +48,12 @@ flowchart LR
 
 ## 權威文件
 
-- [架構邊界](boundaries.md)
-- [依賴方向](dependencies.md)
+- [架構邊界與依賴方向](boundaries.md)
+- [MINI App 前端架構](frontend.md)
+- [身分與信任邊界](identity.md)
+- [持久化與交易](persistence.md)
+- [操作執行與交付](execution.md)
 - [整合架構](integration.md)
+- [LINE 整合](line.md)
 - [部署架構](deployment.md)
 - [OpenAPI 契約](../../api/contract/)
