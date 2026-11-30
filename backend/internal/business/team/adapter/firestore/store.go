@@ -1,28 +1,22 @@
 package teamdb
 
 import (
-	teamapp "github.com/963sup/line-mini-app-bot/internal/business/team/application"
-	teamApplicationDto "github.com/963sup/line-mini-app-bot/internal/business/team/application/dto"
-	teamdomain "github.com/963sup/line-mini-app-bot/internal/business/team/domain"
-)
-
-import (
-	membershipapp "github.com/963sup/line-mini-app-bot/internal/business/membership/application"
-	organizationDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
-)
-
-import (
 	"context"
 	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	"cloud.google.com/go/firestore"
-
 	"github.com/963sup/line-mini-app-bot/internal/business/internal/adapter/firestore"
+	membershipapp "github.com/963sup/line-mini-app-bot/internal/business/membership/application"
+	organizationDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
+	teamapp "github.com/963sup/line-mini-app-bot/internal/business/team/application"
+	teamApplicationDto "github.com/963sup/line-mini-app-bot/internal/business/team/application/dto"
 	groupport "github.com/963sup/line-mini-app-bot/internal/business/team/application/port"
+	teamdomain "github.com/963sup/line-mini-app-bot/internal/business/team/domain"
+	"github.com/963sup/line-mini-app-bot/internal/platform/line/groupapproval"
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
-
 	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -314,13 +308,13 @@ func (s Store) List(ctx context.Context, user string, organizationId string) (*t
 }
 
 // CommitLineBinding records the receipt with both ends of the link.
-func (s Store) CommitLineBinding(ctx context.Context, cmd teamdomain.LineBindingChange, verified bool) error {
+func (s Store) CommitLineBinding(ctx context.Context, cmd teamdomain.LineBindingChange, verifiedUser string) error {
 	if !validTeamID(cmd.TeamID) || !validTeamID(cmd.RequestID) || !lineid.ValidGroup(cmd.GroupID) || !lineid.ValidUser(cmd.Actor) {
 		return organizationDomainEntity.ErrInvalid
 	}
 	_, err := orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*struct{}, error) {
 		ref := root.Collection("teams").Doc(cmd.TeamID)
-		team, err := s.managedTeam(tx, root, ref, cmd.Actor)
+		team, updated, err := s.managedTeam(tx, root, ref, cmd.Actor)
 		if err != nil {
 			return nil, err
 		}
@@ -350,18 +344,18 @@ func (s Store) CommitLineBinding(ctx context.Context, cmd teamdomain.LineBinding
 				return nil, teamdomain.ErrActivationDenied
 			}
 			grant := root.Collection("lineGroupSetupOperators").Doc(cmd.GroupID)
-			snapshot, err := tx.Get(grant)
-			if status.Code(err) == codes.NotFound {
+			signer, err := groupapproval.Signer(tx, root, cmd.GroupID, cmd.RequestID, cmd.Actor, "team", cmd.TeamID, updated)
+			if errors.Is(err, groupapproval.ErrDenied) {
 				return nil, teamdomain.ErrActivationDenied
+			}
+			if errors.Is(err, groupapproval.ErrConflict) {
+				return nil, teamdomain.ErrActivationConflict
 			}
 			if err != nil {
 				return nil, err
 			}
-			if snapshot.Data()["userId"] != cmd.Actor {
-				return nil, teamdomain.ErrActivationDenied
-			}
-			if !verified {
-				return nil, teamdomain.ErrGroupMembershipRequired
+			if signer != verifiedUser {
+				return nil, groupapproval.CheckMember(signer)
 			}
 			if err := tx.Delete(grant); err != nil {
 				return nil, err
@@ -376,38 +370,42 @@ func (s Store) CommitLineBinding(ctx context.Context, cmd teamdomain.LineBinding
 		if err := tx.Update(roomRef, []firestore.Update{{Path: "teamId", Value: teamID}}); err != nil {
 			return nil, err
 		}
-		return nil, tx.Create(receipt, map[string]any{"actorUserId": cmd.Actor, "groupId": cmd.GroupID, "linked": cmd.Linked, "at": firestore.ServerTimestamp})
+		return nil, tx.Create(receipt, map[string]any{"actorUserId": cmd.Actor, "groupId": cmd.GroupID, "linked": cmd.Linked, "roomApprover": verifiedUser, "at": firestore.ServerTimestamp})
 	})
 	return err
 }
 
-func (s Store) managedTeam(tx *firestore.Transaction, root, ref *firestore.DocumentRef, actor string) (teamDocument, error) {
-	team, err := orgstore.Read[teamDocument](tx, ref)
+func (s Store) managedTeam(tx *firestore.Transaction, root, ref *firestore.DocumentRef, actor string) (teamDocument, time.Time, error) {
+	var team teamDocument
+	snap, err := tx.Get(ref)
+	if err == nil {
+		err = snap.DataTo(&team)
+	}
 	if err != nil {
-		return team, err
+		return team, time.Time{}, err
 	}
 	if team.Disabled || team.Status != "ACTIVE" {
-		return team, teamdomain.ErrActivationDenied
+		return team, time.Time{}, teamdomain.ErrActivationDenied
 	}
 	if s.RequireParentManager == nil {
-		return team, groupport.ErrUnavailable
+		return team, time.Time{}, groupport.ErrUnavailable
 	}
 	err = s.RequireParentManager(tx, root, team.Scope, team.Manager, actor)
 	if errors.Is(err, membershipapp.ErrForbidden) {
-		return team, teamdomain.ErrActivationDenied
+		return team, time.Time{}, teamdomain.ErrActivationDenied
 	}
 	if err != nil {
-		return team, err
+		return team, time.Time{}, err
 	}
 
-	return team, nil
+	return team, snap.UpdateTime, nil
 }
 func (s Store) GetLineBinding(ctx context.Context, actor, id string) (*string, error) {
 	if !validTeamID(id) {
 		return nil, organizationDomainEntity.ErrInvalid
 	}
 	return orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*string, error) {
-		team, err := s.managedTeam(tx, root, root.Collection("teams").Doc(id), actor)
+		team, _, err := s.managedTeam(tx, root, root.Collection("teams").Doc(id), actor)
 		if err != nil || team.GroupID == "" {
 			return nil, err
 		}

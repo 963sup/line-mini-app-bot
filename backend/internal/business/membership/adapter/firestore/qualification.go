@@ -87,10 +87,14 @@ func readRelationship(tx *firestore.Transaction, root *firestore.DocumentRef, ki
 	if err := doc.DataTo(&r); err != nil {
 		return domain.TeamMembership{}, err
 	}
+	return r.membership(), nil
+}
+
+func (r relationshipRecord) membership() domain.TeamMembership {
 	return domain.TeamMembership{Version: r.Version, Qualification: domain.Qualification{
 		Status: r.Status, Role: r.Role, Generation: r.Generation,
 		ParentKind: r.ParentKind, ParentID: r.ParentID, ParentGeneration: r.ParentGeneration,
-	}}, nil
+	}}
 }
 
 func validTeamID(id string) bool {

@@ -1,3 +1,4 @@
+import { TeamPeople } from "./TeamPeople";
 import type { components } from "@repo/api-client";
 import { AuditPanel, AuditTab } from "@/shared/AuditTab";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
@@ -16,8 +17,12 @@ export function TeamSummary({ teamId, name, management, auditStatus }: Props) {
       <Tabs defaultValue="overview">
         <TabsList aria-label={`${name}團隊功能`}>
           <TabsTrigger value="overview">團隊資料</TabsTrigger>
+          <TabsTrigger value="people">成員</TabsTrigger>
           {auditStatus === "unavailable" && <AuditTab />}
         </TabsList>
+        <TabsContent value="people">
+          <TeamPeople key={teamId} teamId={teamId} />
+        </TabsContent>
         <TabsContent value="overview">
           {management}
           <p>團隊 ID：{teamId}</p>

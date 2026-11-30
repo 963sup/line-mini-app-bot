@@ -23,12 +23,14 @@ import (
 	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
 	teamdb "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/firestore"
 	teamhttp "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/http"
+	grouphttp "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/http/group"
 	teamline "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/line"
 	teamdomain "github.com/963sup/line-mini-app-bot/internal/business/team/domain"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"github.com/963sup/line-mini-app-bot/internal/platform/identity"
 	"github.com/963sup/line-mini-app-bot/internal/platform/identity/session"
 	sessionsdb "github.com/963sup/line-mini-app-bot/internal/platform/identity/session/firestore"
+	"github.com/963sup/line-mini-app-bot/internal/platform/line/groupapproval"
 	"github.com/963sup/line-mini-app-bot/internal/testutil/membershipfixture"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
@@ -75,7 +77,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 		Store: membershipdb.Store{DB: db, Channel: channel},
 		Code:  func(_, eventID string) string { return eventID },
 	}
-	httpapi.RegisterMembership(mux, membershiphttp.Handler{Auth: auth, Service: invitations})
+	httpapi.RegisterMembership(mux, membershiphttp.Handler{TeamRoster: membershipdb.Store{DB: db, Channel: channel}.TeamRoster, TeamMembers: &membershipapp.TeamMembers{Store: membershipdb.Store{DB: db, Channel: channel}, CanManage: teamdomain.CanManageMember}, Auth: auth, Service: invitations})
 	ent := enterprisedb.Store{DB: db, Channel: channel}
 	orgs := orgdb.Store{OrganizationMember: membershipdb.OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs, DB: db, Channel: channel}
 	teams := teamdb.Store{DB: db, Channel: channel}
@@ -93,6 +95,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	teams.TeamMember, teams.OpenMembership = membershipdb.TeamMember, membershipdb.OpenTeamMembership
 	verified := false
 	httpapi.RegisterTeams(mux, teamhttp.Handler{Auth: auth, Store: teams, VerifyGroupMember: func(context.Context, string, string) (bool, error) { return verified, nil }})
+	grouphttp.Register(mux, teamdb.GroupCatalog{Store: teams, Candidates: membershipdb.TeamCandidates}, auth, &groupapproval.Store{DB: db, Channel: channel}, func(context.Context, string, string) (bool, error) { return verified, nil })
 	call := func(method, path, body string, code int) []byte {
 		t.Helper()
 		w := httptest.NewRecorder()
@@ -295,19 +298,23 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	owner = original
 	// Exercise the existing internal Team grant and revoke on the same room as the browser.
 	call("PUT", ep+"/membership", `{"userId":"`+string(viewer)+`","role":"member","requestId":"viewer-member","expectedVersion":5}`, 204)
-	members := membershipapp.TeamMembers{Store: membershipdb.Store{DB: db, Channel: channel}, CanManage: teamdomain.CanManageMember}
-	change := membershipapp.TeamMemberChange{ActorID: string(owner), TargetID: string(viewer), TeamID: teamID, Role: "member", RequestID: "team-grant"}
-	if err := members.Change(ctx, change); err != nil {
-		t.Fatal(err)
+	memberPath := "teams/" + teamID + "/members/" + string(viewer)
+	grant := `{"role":"member","expectedVersion":0,"requestId":"` + uuid.NewString() + `"}`
+	call("PUT", memberPath, grant, 204)
+	call("PUT", memberPath, grant, 204)
+	if !strings.Contains(string(call("GET", "teams/"+teamID+"/members", "", 200)), string(viewer)) {
+		t.Fatal("missing granted member")
 	}
 	owner = viewer
+	if roster := string(call("GET", "teams/"+teamID+"/members", "", 200)); strings.Contains(roster, string(original)) || !strings.Contains(roster, `"canManageMembers":false`) {
+		t.Fatal("read-only roster exposed management or user identity")
+	}
+	call("PUT", memberPath, grant, 404)
 	call("GET", "groups/"+gid+"/team", "", 200)
 	call("GET", "teams/"+teamID+"/line-binding", "", 404)
 	owner = original
-	change.Role, change.ExpectedVersion, change.RequestID = "", 1, "team-revoke"
-	if err := members.Change(ctx, change); err != nil {
-		t.Fatal(err)
-	}
+	call("PUT", memberPath, `{"role":"removed","expectedVersion":0,"requestId":"`+uuid.NewString()+`"}`, 409)
+	call("PUT", memberPath, `{"role":"removed","expectedVersion":1,"requestId":"`+uuid.NewString()+`"}`, 204)
 	owner = viewer
 	call("GET", "groups/"+gid+"/team", "", 404)
 	owner = original
@@ -342,6 +349,33 @@ func TestWorkspaceLifecycle(t *testing.T) {
 		if err != nil || doc.Data()["groupId"] != gid {
 			t.Fatalf("replayed unlink changed new binding: %v %v", doc, err)
 		}
+	})
+
+	t.Run("room operator approves and a different manager links the team", func(t *testing.T) {
+		path := "teams/" + teamID + "/line-binding"
+		call("PUT", path, `{"groupId":"`+gid+`","linked":false,"requestId":"`+uuid.NewString()+`"}`, 204)
+		id := uuid.NewString()
+		proposal := "groups/" + gid + "/binding-requests/" + id
+		body := `"kind":"team","target":"` + teamID + `"}`
+		link := `{"groupId":"` + gid + `","linked":true,"requestId":"` + id + `"}`
+		save(root.Collection("lineGroupSetupOperators").Doc(gid), map[string]any{"userId": string(viewer)})
+		owner = actor(other)
+		verified = false
+		call("PUT", proposal, `{"action":"request",`+body, 404)
+		verified = true
+		call("PUT", proposal, `{"action":"request",`+body, 204)
+		call("PUT", proposal, `{"action":"approve",`+body, 404)
+		owner = original
+		call("PUT", path, link, 404)
+		owner = viewer
+		call("PUT", proposal, `{"action":"approve",`+body, 204)
+		call("PUT", path, link, 404)
+		owner = original
+		verified = false
+		call("PUT", path, link, 404)
+		verified = true
+		call("PUT", path, link, 204)
+		call("PUT", path, link, 204)
 	})
 	transfer := "organizations/" + id + "/owner"
 	memberTarget := `{"memberId":"` + membership.MemberRef(id, other) + `"}`

@@ -18,10 +18,10 @@ type TeamMemberChange struct {
 }
 
 type TeamMemberFacts struct {
-	ParentKind, ParentID          string
-	ParentManager, TeamMaintainer bool
-	TargetParent                  domain.Qualification
-	Target                        domain.TeamMembership
+	ParentKind, ParentID                      string
+	ParentManager, TeamMaintainer, TeamMember bool
+	TargetParent                              domain.Qualification
+	Target                                    domain.TeamMembership
 }
 
 type TeamMembers struct {
@@ -47,4 +47,15 @@ func (s TeamMembers) Change(ctx context.Context, command TeamMemberChange) error
 		}
 		return facts.Target.Grant(command.Role, facts.ParentKind, facts.ParentID, facts.TargetParent, command.ExpectedVersion)
 	})
+}
+
+type TeamRoster struct {
+	CanManageMembers, CanManageMaintainers bool
+	Members                                []TeamPerson
+}
+type TeamPerson struct {
+	MemberID, UserID string
+	Role             string
+	Active           bool
+	Version          int64
 }

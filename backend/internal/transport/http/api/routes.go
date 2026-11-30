@@ -117,6 +117,7 @@ func RegisterStatistics(public *http.ServeMux, handler StatisticsServer, wrap fu
 
 func RegisterGroups(public *http.ServeMux, handler GroupServer) {
 	routes := routeHandler(contractServer{GroupServer: handler})
+	public.Handle("PUT /api/v1/groups/{id}/binding-requests/{requestId}", routes)
 	public.Handle("GET /api/v1/groups", routes)
 	public.Handle("GET /api/v1/groups/{id}", routes)
 }
@@ -189,6 +190,8 @@ func RegisterOrganizations(public *http.ServeMux, handler OrganizationServer) {
 
 func RegisterMembership(public *http.ServeMux, handler MembershipServer) {
 	routes := routeHandler(contractServer{MembershipServer: handler})
+	public.Handle("PUT /api/v1/teams/{teamId}/members/{userId}", routes)
+	public.Handle("GET /api/v1/teams/{teamId}/members", routes)
 	public.Handle("GET /api/v1/organizations/{organizationId}/members", routes)
 	public.Handle("DELETE /api/v1/organizations/{organizationId}/membership", routes)
 	public.Handle("DELETE /api/v1/organizations/{organizationId}/members/{memberId}", routes)

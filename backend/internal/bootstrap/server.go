@@ -48,13 +48,14 @@ import (
 	wikihttp "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/http/wiki"
 	repositoryline "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/line"
 	repositoryApplication "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
-
 	teamdb "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/firestore"
 	teamhttp "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/http"
 	grouphttp "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/http/group"
 	groupline "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/line"
+	teamdomain "github.com/963sup/line-mini-app-bot/internal/business/team/domain"
 	firestoreplatform "github.com/963sup/line-mini-app-bot/internal/platform/firestore"
 	lineplatform "github.com/963sup/line-mini-app-bot/internal/platform/line"
+	"github.com/963sup/line-mini-app-bot/internal/platform/line/groupapproval"
 	httptransport "github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/browser"
@@ -175,6 +176,7 @@ func Run() (resultErr error) {
 	}
 	var creation organizationline.Conversation
 	var invitations *membershipapp.Service
+	membershipHandler := membershiphttp.Handler{Auth: auth}
 	organizationHandler := organizationhttp.Handler{Auth: auth}
 	enterpriseHandler := enterprisehttp.Handler{Auth: auth}
 	teamHandler := teamhttp.Handler{Auth: auth}
@@ -211,10 +213,13 @@ func Run() (resultErr error) {
 		enterpriseHandler.Governance = enterpriseStore
 		teamHandler.Store = teamStore
 		creation = organizationStore
+		membershipHandler.TeamRoster = membershipdb.Store{DB: db, Channel: channel}.TeamRoster
+		membershipHandler.TeamMembers = &membershipapp.TeamMembers{Store: membershipdb.Store{DB: db, Channel: channel}, CanManage: teamdomain.CanManageMember}
 		invitations = membershipInvitations(db, channel, lineConfig.secret)
 	}
 	httpapi.RegisterOrganizations(mux, organizationHandler)
-	httpapi.RegisterMembership(mux, membershiphttp.Handler{Service: invitations, Auth: auth})
+	membershipHandler.Service = invitations
+	httpapi.RegisterMembership(mux, membershipHandler)
 	httpapi.RegisterEnterprises(mux, enterpriseHandler)
 	httpapi.RegisterTeams(mux, teamHandler)
 	var groupCatalog grouphttp.Catalog
@@ -229,7 +234,13 @@ func Run() (resultErr error) {
 		projects = newProjects(db, lineConfig.channel, repositories, repositoryStore, repositoryOwners)
 	}
 	journalhttp.Register(mux, newJournals(groupCatalog, repositoryStore, repositories, projects), auth)
-	grouphttp.Register(mux, groupCatalog, auth)
+	var approvals *groupapproval.Store
+	var verifyRoom func(context.Context, string, string) (bool, error)
+	if lineTeams != nil {
+		approvals = &groupapproval.Store{DB: db, Channel: lineConfig.channel}
+		verifyRoom = membershipLookup.IsMember
+	}
+	grouphttp.Register(mux, groupCatalog, auth, approvals, verifyRoom)
 	repositoryhttp.Register(mux, repositories, auth)
 	explorehttp.Register(mux, explorequery.Service{Repositories: explorerepository.Source{Discovery: repositoryApplication.Discovery{Store: repositoryStore}}}, auth)
 	wikihttp.Register(mux, newWiki(repositories, repositoryStore), auth)

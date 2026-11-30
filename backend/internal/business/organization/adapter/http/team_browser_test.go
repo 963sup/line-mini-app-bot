@@ -11,12 +11,10 @@ import (
 
 	attendancedb "github.com/963sup/line-mini-app-bot/internal/business/attendance/adapter/firestore"
 	attendancehttp "github.com/963sup/line-mini-app-bot/internal/business/attendance/adapter/http"
-	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
 	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
 	repohttp "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/http"
 	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
 	teamdb "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/firestore"
-	grouphttp "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/http/group"
 	groupevent "github.com/963sup/line-mini-app-bot/internal/business/team/domain/event"
 	browser "github.com/963sup/line-mini-app-bot/internal/transport/http/browser"
 	identityhttp "github.com/963sup/line-mini-app-bot/internal/transport/http/identity"
@@ -37,7 +35,6 @@ func runTeamBrowser(t *testing.T, out string, mux *http.ServeMux, teams teamdb.S
 	if _, err := teams.DB.Collection("channels").Doc(teams.Channel).Collection("lineGroupSetupOperators").Doc(group).Set(t.Context(), map[string]any{"userId": user}); err != nil {
 		t.Fatal(err)
 	}
-	grouphttp.Register(mux, teamdb.GroupCatalog{Store: teams, Candidates: membershipdb.TeamCandidates}, auth)
 	attendancehttp.RegisterAttendanceAPI(mux, attendancehttp.NewAttendance(&attendancedb.Attendance{Client: teams.DB, ChannelID: teams.Channel}, time.FixedZone("Taipei", 8*3600), chatMember(group), nil), auth)
 	if _, err := teams.DB.Collection("channels").Doc(teams.Channel).Collection("lineGroupSetupOperators").Doc(repoGroup).Set(t.Context(), map[string]any{"userId": user}); err != nil {
 		t.Fatal(err)

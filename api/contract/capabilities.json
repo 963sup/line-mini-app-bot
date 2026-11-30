@@ -1812,6 +1812,48 @@
       "consumers": [
         "frontend/miniapp/src/navigation/home/ResourceSection.tsx"
       ]
+    },
+    {
+      "operationId": "setTeamMember",
+      "audience": "public",
+      "method": "PUT",
+      "path": "/api/v1/teams/{teamId}/members/{userId}",
+      "owner": "membership",
+      "adapter": "backend/internal/business/membership/adapter/http/members.go",
+      "handler": "SetTeamMember",
+      "core": "backend/internal/business/membership/application/team_members.go",
+      "specification": "docs/design/authorization.md",
+      "consumers": [
+        "frontend/miniapp/src/business/team/TeamPeople.tsx"
+      ]
+    },
+    {
+      "operationId": "listTeamMembers",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/teams/{teamId}/members",
+      "owner": "membership",
+      "adapter": "backend/internal/business/membership/adapter/http/members.go",
+      "handler": "ListTeamMembers",
+      "core": "backend/internal/business/membership/adapter/firestore/team_members.go",
+      "specification": "docs/design/authorization.md",
+      "consumers": [
+        "frontend/miniapp/src/business/team/TeamPeople.tsx"
+      ]
+    },
+    {
+      "operationId": "setGroupBindingRequest",
+      "audience": "public",
+      "method": "PUT",
+      "path": "/api/v1/groups/{id}/binding-requests/{requestId}",
+      "owner": "group",
+      "adapter": "backend/internal/business/team/adapter/http/group/routes.go",
+      "handler": "SetGroupBindingRequest",
+      "core": "backend/internal/platform/line/groupapproval/approval.go",
+      "specification": "docs/design/domain_rules.md",
+      "consumers": [
+        "frontend/miniapp/src/navigation/home/GroupBindingRequest.tsx"
+      ]
     }
   ],
   "events": [
@@ -2018,6 +2060,13 @@
       "path": "/api/v1/object-template-drafts",
       "owner": "object",
       "kind": "resource"
+    },
+    {
+      "entity": "TeamMember",
+      "collection": "members",
+      "path": "/api/v1/teams/{teamId}/members",
+      "owner": "membership",
+      "kind": "projection"
     }
   ],
   "namingExceptions": {

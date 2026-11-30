@@ -94,7 +94,8 @@ func teamMemberFacts(tx *firestore.Transaction, root *firestore.DocumentRef, cmd
 	if err != nil {
 		return facts, err
 	}
-	facts.TeamMaintainer = actor.Role == "maintainer" && actor.ActiveFor("team") && actor.MatchesParent(team.Scope, team.Parent, parent)
+	facts.TeamMember = actor.ActiveFor("team") && actor.MatchesParent(team.Scope, team.Parent, parent)
+	facts.TeamMaintainer = actor.Role == "maintainer" && facts.TeamMember
 	facts.Target, err = readRelationship(tx, root, "team", cmd.TeamID, cmd.TargetID)
 	if err == nil && cmd.Role != "" {
 		facts.TargetParent, err = parentQualification(tx, root, team.Scope, team.Parent, cmd.TargetID)
@@ -182,4 +183,59 @@ func teamMemberRecord(teamID, user string, next domain.TeamMembership) map[strin
 		"parentKind": next.ParentKind, "parentId": next.ParentID, "parentGeneration": next.ParentGeneration,
 		"updatedAt": firestore.ServerTimestamp,
 	}
+}
+
+func (s Store) TeamRoster(ctx context.Context, team, actor string) (application.TeamRoster, error) {
+	var roster application.TeamRoster
+	if !validTeamID(team) {
+		return roster, domain.ErrInvalidQualification
+	}
+	root := s.DB.Collection("channels").Doc(s.Channel)
+	err := s.DB.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		facts, err := teamMemberFacts(tx, root, application.TeamMemberChange{TeamID: team, ActorID: actor})
+		if err != nil {
+			return err
+		}
+		if !facts.ParentManager && !facts.TeamMember {
+			return application.ErrForbidden
+		}
+		docs, err := tx.Documents(root.Collection("memberships").Where("resourceId", "==", team)).GetAll()
+		if err != nil {
+			return err
+		}
+		roster = application.TeamRoster{CanManageMembers: facts.ParentManager || facts.TeamMaintainer, CanManageMaintainers: facts.ParentManager, Members: make([]application.TeamPerson, 0, len(docs))}
+		for _, doc := range docs {
+			data := doc.Data()
+			if data["resourceType"] != "team" {
+				continue
+			}
+			user, ok := data["userId"].(string)
+			if !ok || user == "" || doc.Ref.ID != relationshipRef(root, "team", team, user).ID {
+				continue
+			}
+			var record relationshipRecord
+			if err := doc.DataTo(&record); err != nil {
+				return err
+			}
+			relationship := record.membership()
+			active := false
+			if relationship.ActiveFor("team") {
+				parent, err := parentQualification(tx, root, facts.ParentKind, facts.ParentID, user)
+				if err != nil {
+					return err
+				}
+				active = relationship.MatchesParent(facts.ParentKind, facts.ParentID, parent)
+			}
+			memberID := domain.MemberRef(team, user)
+			if !roster.CanManageMembers {
+				if !active {
+					continue
+				}
+				user = ""
+			}
+			roster.Members = append(roster.Members, application.TeamPerson{MemberID: memberID, UserID: user, Role: record.Role, Active: active, Version: record.Version})
+		}
+		return nil
+	})
+	return roster, err
 }

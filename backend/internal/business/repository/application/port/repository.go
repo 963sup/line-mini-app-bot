@@ -36,5 +36,5 @@ type Governance interface {
 	GroupRepository(context.Context, string, string) (string, error)
 	GetLineBinding(context.Context, string, string) (*string, error)
 	CreateRepository(context.Context, string, string, string, repositoryDomainEntity.OwnerType, string) error
-	ChangeLineBinding(context.Context, string, string, string, string, bool, bool) error
+	ChangeLineBinding(context.Context, string, string, string, string, bool, string) error
 }

@@ -3,7 +3,6 @@ package firestore
 import (
 	"context"
 	"errors"
-	"github.com/963sup/line-mini-app-bot/internal/testutil/membershipfixture"
 	"net"
 	"os"
 	"strings"
@@ -17,6 +16,8 @@ import (
 	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	labels "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity/labels"
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
+	"github.com/963sup/line-mini-app-bot/internal/platform/line/groupapproval"
+	"github.com/963sup/line-mini-app-bot/internal/testutil/membershipfixture"
 )
 
 func TestUpdateAddressPersistsOnceAndRejectsStaleVersion(t *testing.T) {
@@ -352,6 +353,41 @@ func TestRepositorySetupWithoutTeam(t *testing.T) {
 	if _, err := store.channel().Collection("lineGroupSetupOperators").Doc(group).Set(ctx, map[string]any{"userId": actor}); err != nil {
 		t.Fatal(err)
 	}
+	operator := "U" + strings.Repeat("2", 32)
+	nomination := store.channel().Collection("lineGroupSetupOperators").Doc(group)
+	nominate := func(user string) {
+		t.Helper()
+		if _, err := nomination.Set(ctx, map[string]any{"userId": user}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	nominate(operator)
+	approvals := groupapproval.Store{DB: store.Client, Channel: store.ChannelID}
+	consent := func(key string) {
+		t.Helper()
+		for _, step := range []struct{ actor, action string }{{stranger, "request"}, {operator, "approve"}} {
+			if err := approvals.Record(ctx, group, key, step.actor, "repository", id, step.action); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	key := "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+	consent(key)
+	nominate(actor)
+	nominate(operator)
+	app.VerifyGroupMember = func(_ context.Context, g, user string) (bool, error) { return g == group && user == operator, nil }
+	if err := app.ChangeLineBinding(ctx, actor, id, group, key, true); err != repositoryDomainEntity.ErrNotFound {
+		t.Fatalf("replaced nomination restored old consent: %v", err)
+	}
+	key = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
+	consent(key)
+	if err := app.ChangeLineBinding(ctx, actor, id, group, key, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.ChangeLineBinding(ctx, actor, id, group, "ffffffff-ffff-4fff-8fff-ffffffffffff", false); err != nil {
+		t.Fatal(err)
+	}
+	nominate(actor)
 	other := strings.Repeat("e", 32)
 	if err := store.CreateRepository(ctx, actor, other, "Other", repositoryDomainEntity.OwnerUser, actor); err != nil {
 		t.Fatal(err)

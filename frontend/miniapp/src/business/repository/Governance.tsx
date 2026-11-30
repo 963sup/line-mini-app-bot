@@ -96,7 +96,12 @@ export function RepositoryChat({ id, onChanged }: { id: string; onChanged: () =>
           onChanged();
         }}
         execute={(data, signal) => {
-          if (!data.has("requestId")) data.set("requestId", crypto.randomUUID());
+          if (!data.has("requestId"))
+            data.set(
+              "requestId",
+              (data.get("action") === "link" && String(data.get("approval") || "").trim()) ||
+                crypto.randomUUID(),
+            );
           return request(
             (api, s) =>
               api
@@ -114,6 +119,10 @@ export function RepositoryChat({ id, onChanged }: { id: string; onChanged: () =>
           );
         }}
       >
+        <FormField>
+          聊天室核准的申請編號（分人連結時填寫）
+          <Input name="approval" />
+        </FormField>
         <FormField>
           LINE 群組 ID
           <Input

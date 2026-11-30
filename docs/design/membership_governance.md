@@ -35,11 +35,13 @@ Team 使用獨立 UUID。開通時用 TeamID 定位 `teams/{teamId}`，用 Group
 | 企業 Owner／直接關係                 | setEnterpriseMemberRole                      | 有效 Owner；Manager、Member 無權修改                         | member、manager、owner 或 removed；版本相符；保留最後一位 Owner | 關係、治理版本與收據同交易；同鍵同內容重送        | membershipAudits；204，版本衝突或最後 Owner 回 409 |
 | 企業與組織共同 Owner／組織           | attachEnterpriseOrganization                 | 同交易核對兩個資源各自的 Owner                               | 只能加入單一企業；相同連結重送                                  | 未連結 → 連結                                     | 無事件；企業連結                                   |
 | 上層管理者／Team                     | setTeamManagement                            | 驗上層管理權及初始維護者的上層資格，必要時查 LINE            | 已啟用時只接受一致重送                                          | 未綁定 → 管理上層、初始 Maintainer                | team_opened 收據；204                              |
-| 上層管理者或 Maintainer／Team 關係   | TeamMembers.Change 內部用例                  | Team domain 檢查管理者、既有角色、目標角色；授予另驗目標上層 | 交易內驗版本；維護者不可任意授予維護者                          | 授予、重新授予或移除                              | team_member_change 收據；成功或衝突                |
+| 上層管理者或 Maintainer／Team 關係   | listTeamMembers、setTeamMember               | Team domain 檢查管理者、既有角色、目標角色；授予另驗目標上層 | 交易內驗版本；維護者不可任意授予維護者                          | 授予、重新授予或移除                              | team_member_change 收據；成功或衝突                |
 | 組織讀者／Teams                      | listOrganizationTeams                        | 組織當前資格；Team 再驗衍生資格                              | 企業指派須仍符合同一管理範圍                                    | 唯讀                                              | 無事件；可見清單                                   |
 | 企業 Owner 或 Manager／Team 指派     | assignEnterpriseTeam、removeEnterpriseTeam   | 交易讀企業角色與組織、Team 現況                              | 同企業、資源有效；只處理該組合                                  | 指派建立或解除                                    | 無事件；204                                        |
 | Team 讀者／Group                     | listGroups、getGroup                         | 驗證 Team 關係與上層當代資格                                 | 候選逐筆核對；不同上層不可沿用舊世代                            | 唯讀                                              | 無事件；清單或詳情                                 |
 | Repo、Project 操作者／組織擁有的資源 | Repository 及 Project 現有讀寫操作           | 以組織的當前資格作基本存取判斷，資源用例另行決定具體操作     | 個人 Owner、Creator 限制及資源版本仍由所屬領域檢查              | 依各命令改變資源                                  | 依各領域事件、歷史及回應                           |
+
+一般有效 Team 成員可檢視有效名單中的角色與團隊限定識別。維護者與上層管理者取得操作所需的目標身分及版本。受上層資格撤銷影響的舊關係不列為有效成員。上層管理者可從團隊清單，或在管理區輸入已知團隊 ID 進入。
 
 ## 實作與驗證入口
 

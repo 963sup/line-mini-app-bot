@@ -250,6 +250,15 @@
     },
     "/api/v1/groups/{groupId}/repository": {
       "$ref": "./repository/repositories.yaml#/paths/~1api~1v1~1groups~1{groupId}~1repository"
+    },
+    "/api/v1/teams/{teamId}/members/{userId}": {
+      "$ref": "./organization/membership.yaml#/paths/~1api~1v1~1teams~1{teamId}~1members~1{userId}"
+    },
+    "/api/v1/teams/{teamId}/members": {
+      "$ref": "./organization/membership.yaml#/paths/~1api~1v1~1teams~1{teamId}~1members"
+    },
+    "/api/v1/groups/{id}/binding-requests/{requestId}": {
+      "$ref": "./group/groups.yaml#/paths/~1api~1v1~1groups~1{id}~1binding-requests~1{requestId}"
     }
   },
   "components": {

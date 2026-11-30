@@ -32,6 +32,8 @@ type OrganizationServer interface {
 }
 
 type MembershipServer interface {
+	ListTeamMembers(w http.ResponseWriter, r *http.Request, teamId string)
+	SetTeamMember(w http.ResponseWriter, r *http.Request, teamId string, userId string)
 	ListOrganizationMembers(w http.ResponseWriter, r *http.Request, organizationId string)
 	LeaveOrganization(w http.ResponseWriter, r *http.Request, organizationId string, params generated.LeaveOrganizationParams)
 	RemoveOrganizationMember(w http.ResponseWriter, r *http.Request, organizationId string, memberId string, params generated.RemoveOrganizationMemberParams)
@@ -149,6 +151,7 @@ type StatisticsServer interface {
 }
 
 type GroupServer interface {
+	SetGroupBindingRequest(w http.ResponseWriter, r *http.Request, id string, requestId string)
 	ListGroups(w http.ResponseWriter, r *http.Request, params generated.ListGroupsParams)
 	GetGroup(w http.ResponseWriter, r *http.Request, id string)
 }

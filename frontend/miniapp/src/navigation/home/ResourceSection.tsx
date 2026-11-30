@@ -1,3 +1,4 @@
+import { GroupBindingRequest } from "./GroupBindingRequest";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import Link from "next/link";
@@ -130,7 +131,10 @@ export function ResourceSection({ section, group }: { section: string; group: st
         <p>聊天室 {group}</p>
         <GroupRepository key={"repo" + user.userId + group} group={group} />
         <GroupTeam key={user.userId + group} group={group} />
-        <p>連結需要資源管理權及由產品管理者核實的群組設定人資格。解除只需要資源管理權。</p>
+        <p>
+          資源管理者也是聊天室設定人時可直接連結；分人處理時請先取得聊天室核准。解除只需要資源管理權。
+        </p>
+        <GroupBindingRequest key={user.userId + group} group={group} />
         <form
           onSubmit={(e) => {
             e.preventDefault();

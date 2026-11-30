@@ -129,19 +129,20 @@ func (s *Service) OwnerID(ctx context.Context, actor, id string) (string, error)
 }
 
 func (s *Service) ChangeLineBinding(ctx context.Context, actor, id, group, request string, linked bool) error {
-	err := s.Governance.ChangeLineBinding(ctx, actor, id, group, request, linked, false)
-	if err != repositoryDomainEntity.ErrGroupVerificationRequired {
+	err := s.Governance.ChangeLineBinding(ctx, actor, id, group, request, linked, "")
+	check, ok := err.(interface{ GroupMemberID() string })
+	if !ok {
 		return err
 	}
 	if s.VerifyGroupMember == nil {
 		return repositoryDomainEntity.ErrUnavailable
 	}
-	ok, err := s.VerifyGroupMember(ctx, group, actor)
+	ok, err = s.VerifyGroupMember(ctx, group, check.GroupMemberID())
 	if err != nil {
 		return err
 	}
 	if !ok {
 		return repositoryDomainEntity.ErrNotFound
 	}
-	return s.Governance.ChangeLineBinding(ctx, actor, id, group, request, linked, true)
+	return s.Governance.ChangeLineBinding(ctx, actor, id, group, request, linked, check.GroupMemberID())
 }

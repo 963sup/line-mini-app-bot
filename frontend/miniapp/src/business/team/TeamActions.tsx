@@ -1,3 +1,5 @@
+import { TeamPeople } from "./TeamPeople";
+import { Button } from "@/shared/ui/button";
 import { useState } from "react";
 import { ResourceAction as TeamAction } from "@/shared/ResourceAction";
 import type { components } from "@repo/api-client";
@@ -24,6 +26,7 @@ export function TeamManagement({
 }) {
   const { request } = useSession();
   const [current, setCurrent] = useState("");
+  const [peopleTeam, setPeopleTeam] = useState("");
   return (
     <>
       <TeamAction
@@ -102,7 +105,12 @@ export function TeamManagement({
         }}
         onDenied={onDenied}
         execute={(data, signal) => {
-          if (!data.has("requestId")) data.set("requestId", crypto.randomUUID());
+          if (!data.has("requestId"))
+            data.set(
+              "requestId",
+              (data.get("operation") === "link" && String(data.get("approval") || "").trim()) ||
+                crypto.randomUUID(),
+            );
           return request(
             (api, s) =>
               teamWrite(
@@ -120,6 +128,10 @@ export function TeamManagement({
           );
         }}
       >
+        <FormField>
+          聊天室核准的申請編號（分人連結時填寫）
+          <Input name="approval" />
+        </FormField>
         <FormField>
           要變更連結的團隊 ID
           <Input name="bindingTeam" required />
@@ -145,6 +157,26 @@ export function TeamManagement({
           </NativeSelect>
         </FormField>
       </TeamAction>
+      <details>
+        <summary>依團隊 ID 管理成員</summary>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            setPeopleTeam(String(new FormData(event.currentTarget).get("peopleTeam")).trim());
+          }}
+        >
+          <FormField>
+            團隊 ID
+            <Input
+              name="peopleTeam"
+              required
+              pattern="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+            />
+          </FormField>
+          <Button>開啟成員名單</Button>
+        </form>
+        {peopleTeam && <TeamPeople key={peopleTeam} teamId={peopleTeam} />}
+      </details>
     </>
   );
 }

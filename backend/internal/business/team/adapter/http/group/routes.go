@@ -9,6 +9,7 @@ import (
 	groupdto "github.com/963sup/line-mini-app-bot/internal/business/team/application/dto"
 	groupport "github.com/963sup/line-mini-app-bot/internal/business/team/application/port"
 	groupentity "github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
+	"github.com/963sup/line-mini-app-bot/internal/platform/line/groupapproval"
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
 	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
@@ -29,14 +30,16 @@ type Catalog interface {
 }
 
 type groupServer struct {
-	service Catalog
-	auth    Authenticator
+	approvals *groupapproval.Store
+	verify    func(context.Context, string, string) (bool, error)
+	service   Catalog
+	auth      Authenticator
 }
 
 var _ httpapi.GroupServer = (*groupServer)(nil)
 
-func Register(mux *http.ServeMux, service Catalog, auth Authenticator) {
-	httpapi.RegisterGroups(mux, &groupServer{service: service, auth: auth})
+func Register(mux *http.ServeMux, service Catalog, auth Authenticator, approvals *groupapproval.Store, verify func(context.Context, string, string) (bool, error)) {
+	httpapi.RegisterGroups(mux, &groupServer{service: service, auth: auth, approvals: approvals, verify: verify})
 }
 
 func (s *groupServer) ListGroups(w http.ResponseWriter, r *http.Request, params generated.ListGroupsParams) {
@@ -107,4 +110,45 @@ func writeError(w http.ResponseWriter, err error) bool {
 		transport.WriteServiceError(w, 503, "unavailable", "暫時無法讀取群組，請重試。", err)
 	}
 	return true
+}
+
+func (s *groupServer) SetGroupBindingRequest(w http.ResponseWriter, r *http.Request, id string, requestId string) {
+	actor, _, ok := s.auth.Authenticate(w, r)
+	if !ok {
+		return
+	}
+	if s.approvals == nil || s.verify == nil {
+		transport.WriteAPIError(w, 503, "not_configured", "聊天室驗證尚未設定。")
+		return
+	}
+	var input generated.SetGroupBindingRequestJSONBody
+	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+	if !transport.ReadJSON(w, r, &input, "申請內容無效。") {
+		return
+	}
+	if !lineid.ValidGroup(id) {
+		transport.WriteAPIError(w, 400, "invalid_input", "聊天室識別無效。")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
+	defer cancel()
+	member, err := s.verify(ctx, id, actor)
+	if err == nil && !member {
+		err = groupapproval.ErrDenied
+	}
+	if err == nil {
+		err = s.approvals.Record(ctx, id, requestId, actor, string(input.Kind), input.Target, string(input.Action))
+	}
+	switch {
+	case err == nil:
+		w.WriteHeader(http.StatusNoContent)
+	case errors.Is(err, groupapproval.ErrInvalid):
+		transport.WriteAPIError(w, 400, "invalid_input", "請確認聊天室、資源與申請編號。")
+	case errors.Is(err, groupapproval.ErrDenied):
+		transport.WriteAPIError(w, 404, "not_found", "找不到可操作的申請。")
+	case errors.Is(err, groupapproval.ErrConflict):
+		transport.WriteAPIError(w, 409, "conflict", "申請已失效或內容不同，請重新提出。")
+	default:
+		transport.WriteServiceError(w, 503, "unavailable", "暫時無法確認申請結果。", err)
+	}
 }

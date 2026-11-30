@@ -27,6 +27,21 @@ with sync_playwright() as playwright:
     team_id = write.value.url.split("/")[-2]
     assert str(UUID(team_id)) == team_id and write.value.request.post_data_json["groupId"] == group
     expect(page.get_by_text("Browser room", exact=True)).to_be_visible()
+    page.get_by_text("Browser room", exact=True).click()
+    page.get_by_label("Browser room團隊功能").get_by_role("tab", name="成員", exact=True).click()
+    target = "U" + "b"*32
+    page.get_by_label("成員 LINE 使用者 ID").fill(target)
+    def save_member():
+        with page.expect_response(lambda r: r.request.method=="PUT" and r.url.endswith("/members/"+target)) as changed:
+            page.get_by_role("button", name="儲存成員資格").click()
+        assert changed.value.status == 204, changed.value.text()
+    save_member()
+    row = page.locator("details[open] ul > li").filter(has_text=target+"（成員）")
+    expect(row).to_be_visible()
+    row.get_by_role("button", name="選取成員").click()
+    page.locator('select[name="role"]').select_option("removed")
+    save_member()
+    expect(row).to_have_count(0)
     with page.expect_response(lambda response: response.url.endswith("/groups")) as catalog:
         page.goto(base + "/miniapp/missing-punch")
     assert any(item["groupId"] == group for item in catalog.value.json()["items"])
@@ -51,6 +66,22 @@ with sync_playwright() as playwright:
         with page.expect_response(lambda r: r.request.method == "PUT" and r.url.endswith("/line-binding")) as change:
             page.get_by_role("button", name="更新儲存庫聊天室").click()
         assert change.value.status == 204, change.value.text()
+    repo_id = created.value.url.split("/")[-1]
+    page.goto(base + "/miniapp?menu=group-setup&group=" + repo_group)
+    page.get_by_text("申請或核准跨人員連結",exact=True).click()
+    page.locator('select[name="kind"]').select_option("repository")
+    page.get_by_label("資源 ID",exact=True).fill(repo_id)
+    with page.expect_response(lambda r: "/binding-requests/" in r.url) as submitted:
+        page.get_by_role("button",name="提出連結申請").click()
+    assert submitted.value.status==204, submitted.value.text()
+    code=submitted.value.url.split("/")[-1]
+    page.locator('select[name="approvalAction"]').select_option("approve")
+    page.get_by_label("申請編號",exact=True).fill(code)
+    with page.expect_response(lambda r: r.url.endswith(code)) as consent:
+        page.get_by_role("button",name="以聊天室設定人核准").click()
+    assert consent.value.status==204,consent.value.text()
+    page.goto(base + "/miniapp/repositories?id=" + repo_id + "&setupGroup=" + repo_group)
+    page.locator('input[name="approval"]').fill(code)
     change_link()
     with page.expect_response(lambda r: r.request.method == "GET" and r.url.endswith("/line-binding")) as lookup:
         page.get_by_role("button", name="查詢儲存庫連結").click()

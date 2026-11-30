@@ -71,13 +71,13 @@ flowchart LR
 
 每個聊天室最多連結一個 Team 和一個 Repository，每個資源同時最多連結一個聊天室。兩種用途各自獨立。聊天室離線後保留連結及業務資料；換群先解除再重新指定。建立 Repository 時必須明選 User 或 Organization，使用獨立資源 ID 重送。
 
-| Actor 與情境                     | 資源及操作              | 交易內資格與規則                                             | 狀態、紀錄與結果                                             |
-| -------------------------------- | ----------------------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
-| 個人或組織 Owner，MINI App       | 建立 Repository         | 重新核對指定 Owner 的管理資格及同 ID 的內容                  | 建立資源、建立紀錄與列表索引；重送取得原結果                 |
-| 上層管理者，MINI App             | 建立 Team               | P0 上層資格與初始維護者資格                                  | 建立 Team、Membership 與開通稽核                             |
-| 被指定的設定人，從私聊或群組進入 | 連結 Team 或 Repository | 當前資源管理權、當前群組資格、已觀察的連線、未占用與獨立指定 | 消耗一次指定並原子更新連結；既有資源變更寫入請求收據         |
-| 當前資源管理者，MINI App         | 查詢或解除連結          | 重新核對資源方資格；解除時比對兩端                           | 離群後仍可查詢及解除；解除保留業務資料及正式 Membership      |
-| LINE Webhook，群組               | 觀察加入、離群及重入    | 驗簽並比較領域自己的事件水位                                 | 更新連線狀態；加入時提供通用入口，結果及私有內容於登入後顯示 |
+| Actor 與情境                 | 資源及操作              | 交易內資格與規則                                               | 狀態、紀錄與結果                                             |
+| ---------------------------- | ----------------------- | -------------------------------------------------------------- | ------------------------------------------------------------ |
+| 個人或組織 Owner，MINI App   | 建立 Repository         | 重新核對指定 Owner 的管理資格及同 ID 的內容                    | 建立資源、建立紀錄與列表索引；重送取得原結果                 |
+| 上層管理者，MINI App         | 建立 Team               | P0 上層資格與初始維護者資格                                    | 建立 Team、Membership 與開通稽核                             |
+| 資源管理者與聊天室指定設定人 | 連結 Team 或 Repository | 資源管理者提交；指定設定人須仍在群內。分人時以申請編號核對同意 | 消耗一次指定並原子更新連結；既有資源變更寫入請求收據         |
+| 當前資源管理者，MINI App     | 查詢或解除連結          | 重新核對資源方資格；解除時比對兩端                             | 離群後仍可查詢及解除；解除保留業務資料及正式 Membership      |
+| LINE Webhook，群組           | 觀察加入、離群及重入    | 驗簽並比較領域自己的事件水位                                   | 更新連線狀態；加入時提供通用入口，結果及私有內容於登入後顯示 |
 
 `PUT /api/v1/repositories/{id}` 建立 Repository。`GET`、`PUT /api/v1/repositories/{id}/line-binding` 及 `GET`、`PUT /api/v1/teams/{teamId}/line-binding` 查詢及變更聊天室連結。群組入口以 `GET /api/v1/groups/{groupId}/team` 解析團隊，同時檢查當前 LINE 成員與正式 Team 資格。對應的 `GET /api/v1/groups/{groupId}/repository` 在交易內重查有效連結與 Repository 讀取資格。群組共用連結只攜帶外部聊天室識別。請求收據位於各資源的 `lineBindingChanges/{requestId}`，保存操作者、聊天室、連結方向及伺服器時間。指定程序見 [LINE 後端責任](../architecture/line.md)。
 
@@ -420,4 +420,4 @@ Confirm、Image Carousel 與 Imagemap 沒有目前需求，因此維持零實作
 
 隔離環境的跨層驗收使用同一個 Enterprise、Organization 與 LINE Group。Join 經兩個正式 Observer 更新聊天室觀察；企業治理者設定 Team，受邀者加入組織。Chromium 使用正式 Session API、HTTPS Cookie 與 CSRF，從群組入口建立個人 Repository 並連結，確認同一畫面可見 Team 與 Repository，再解除庫連結。另一個聊天室用來驗證團隊開通與出勤補正仍送出外部 GroupID。測試以組織交接、退出、Team 撤權及解除後重送驗證恢復路徑。[跨層生命週期](../../backend/internal/business/organization/adapter/http/routes_test.go) · [瀏覽器操作](../../backend/internal/business/organization/adapter/http/testdata/team_browser.py)
 
-一般 Team 成員的授予與撤銷目前只能在 Application 用例驗證，產品沒有對應操作入口。群組首次設定的指定人由測試預置。實際 LINE 登入、裝置上的 Rich Menu／Flex 開啟、群組資格提供者及推播交付仍須以測試帳號和實機驗收。
+一般 Team 成員的授予與撤銷可從企業或組織下的團隊「成員」頁操作。群組首次設定的指定人由測試預置。實際 LINE 登入、裝置上的 Rich Menu／Flex 開啟、群組資格提供者及推播交付仍須以測試帳號和實機驗收。

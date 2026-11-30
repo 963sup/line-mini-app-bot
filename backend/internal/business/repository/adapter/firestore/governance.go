@@ -2,6 +2,7 @@ package firestore
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -10,6 +11,7 @@ import (
 	repositoryapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
 	entity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
+	"github.com/963sup/line-mini-app-bot/internal/platform/line/groupapproval"
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
 	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
@@ -65,14 +67,15 @@ func (s *Store) CreateRepository(ctx context.Context, actor, id, name string, ki
 	})
 }
 
-func (s *Store) ChangeLineBinding(ctx context.Context, actor, id, group, request string, linked, verified bool) error {
+func (s *Store) ChangeLineBinding(ctx context.Context, actor, id, group, request string, linked bool, verifiedUser string) error {
 	parsed, err := uuid.Parse(request)
 	if err != nil || parsed == uuid.Nil || parsed.String() != request || !entity.ValidID(id) || !lineid.ValidGroup(group) {
 		return entity.ErrInput
 	}
 	ref := s.repositoryRef(id)
 	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
-		current, err := decode(tx.Get(ref))
+		resource, err := tx.Get(ref)
+		current, err := decode(resource, err)
 		if err != nil {
 			return err
 		}
@@ -122,18 +125,18 @@ func (s *Store) ChangeLineBinding(ctx context.Context, actor, id, group, request
 				return entity.ErrConflict
 			}
 			nomination := s.channel().Collection("lineGroupSetupOperators").Doc(group)
-			grant, err := tx.Get(nomination)
-			if status.Code(err) == codes.NotFound {
+			signer, err := groupapproval.Signer(tx, s.channel(), group, request, actor, "repository", id, resource.UpdateTime)
+			if errors.Is(err, groupapproval.ErrDenied) {
 				return entity.ErrNotFound
+			}
+			if errors.Is(err, groupapproval.ErrConflict) {
+				return entity.ErrConflict
 			}
 			if err != nil {
 				return err
 			}
-			if grant.Data()["userId"] != actor {
-				return entity.ErrNotFound
-			}
-			if !verified {
-				return entity.ErrGroupVerificationRequired
+			if signer != verifiedUser {
+				return groupapproval.CheckMember(signer)
 			}
 			if err := tx.Delete(nomination); err != nil {
 				return err
@@ -148,7 +151,7 @@ func (s *Store) ChangeLineBinding(ctx context.Context, actor, id, group, request
 		if err := tx.Update(ref, []db.Update{{Path: "version", Value: current.Version + 1}, {Path: "updatedAt", Value: db.ServerTimestamp}}); err != nil {
 			return err
 		}
-		return tx.Create(receipt, map[string]any{"actorUserId": actor, "groupId": group, "linked": linked, "at": db.ServerTimestamp})
+		return tx.Create(receipt, map[string]any{"actorUserId": actor, "groupId": group, "linked": linked, "roomApprover": verifiedUser, "at": db.ServerTimestamp})
 	})
 }
 
