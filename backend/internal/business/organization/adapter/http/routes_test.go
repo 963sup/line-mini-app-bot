@@ -10,30 +10,41 @@ import (
 	"testing"
 	"time"
 
-	enterprisehttp "github.com/963sup/line-mini-app-bot/internal/business/enterprise/adapter/http"
-	teamhttp "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/http"
-
 	"cloud.google.com/go/firestore"
 	enterprisedb "github.com/963sup/line-mini-app-bot/internal/business/enterprise/adapter/firestore"
-
+	enterprisehttp "github.com/963sup/line-mini-app-bot/internal/business/enterprise/adapter/http"
 	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
 	membershiphttp "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/http"
 	membershipapp "github.com/963sup/line-mini-app-bot/internal/business/membership/application"
 	membership "github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
+	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
+	repoline "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/line"
+	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
 	teamdb "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/firestore"
-	groupevent "github.com/963sup/line-mini-app-bot/internal/business/team/domain/event"
+	teamhttp "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/http"
+	teamline "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/line"
+	teamdomain "github.com/963sup/line-mini-app-bot/internal/business/team/domain"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
+	"github.com/963sup/line-mini-app-bot/internal/platform/identity"
+	"github.com/963sup/line-mini-app-bot/internal/platform/identity/session"
+	sessionsdb "github.com/963sup/line-mini-app-bot/internal/platform/identity/session/firestore"
 	"github.com/963sup/line-mini-app-bot/internal/testutil/membershipfixture"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	identityhttp "github.com/963sup/line-mini-app-bot/internal/transport/http/identity"
+	transport "github.com/963sup/line-mini-app-bot/internal/transport/line"
 	"github.com/google/uuid"
+	"github.com/line/line-bot-sdk-go/v8/linebot/webhook"
 )
 
 type actor string
 
-func (a *actor) Authenticate(http.ResponseWriter, *http.Request) (string, string, bool) {
-	return string(*a), "", true
+func (a *actor) Verify(_ context.Context, token string) (identity.User, error) {
+	if token != "fixture" {
+		return identity.User{}, identity.ErrRejectedToken
+	}
+	return identity.User{ID: string(*a), Name: "Tester", ExpiresAt: time.Now().Add(time.Hour)}, nil
 }
 
 type member bool
@@ -58,11 +69,13 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	other := "U" + strings.Repeat("b", 32)
 	store := teamdb.LINEObservation{Store: teamdb.Store{DB: db, Channel: channel}}
 	mux := http.NewServeMux()
+	auth := &identityhttp.Authenticator{Verifier: &owner, ChannelID: channel, LIFFID: "fixture", Sessions: session.New(&sessionsdb.Store{Client: db}, channel)}
+	auth.Register(mux)
 	invitations := &membershipapp.Service{
 		Store: membershipdb.Store{DB: db, Channel: channel},
 		Code:  func(_, eventID string) string { return eventID },
 	}
-	httpapi.RegisterMembership(mux, membershiphttp.Handler{Auth: &owner, Service: invitations})
+	httpapi.RegisterMembership(mux, membershiphttp.Handler{Auth: auth, Service: invitations})
 	ent := enterprisedb.Store{DB: db, Channel: channel}
 	orgs := orgdb.Store{OrganizationMember: membershipdb.OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs, DB: db, Channel: channel}
 	teams := teamdb.Store{DB: db, Channel: channel}
@@ -74,16 +87,17 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	}
 	orgs.EnterpriseNavigation = ent.NavigationFacts
 	ent.Organizations, ent.Teams, ent.AttachOrganization = orgs.EnterpriseOrganizations, teams.EnterpriseTeams, orgs.AttachEnterprise
-	httpapi.RegisterOrganizations(mux, Handler{Auth: &owner, Store: orgs})
-	httpapi.RegisterEnterprises(mux, enterprisehttp.Handler{Auth: &owner, Store: ent, Governance: ent})
+	httpapi.RegisterOrganizations(mux, Handler{Auth: auth, Store: orgs})
+	httpapi.RegisterEnterprises(mux, enterprisehttp.Handler{Auth: auth, Store: ent, Governance: ent})
 	teams.RequireParentManager = membershipdb.RequireTeamParentManager
 	teams.TeamMember, teams.OpenMembership = membershipdb.TeamMember, membershipdb.OpenTeamMembership
 	verified := false
-	httpapi.RegisterTeams(mux, teamhttp.Handler{Auth: &owner, Store: teams, VerifyGroupMember: func(context.Context, string, string) (bool, error) { return verified, nil }})
+	httpapi.RegisterTeams(mux, teamhttp.Handler{Auth: auth, Store: teams, VerifyGroupMember: func(context.Context, string, string) (bool, error) { return verified, nil }})
 	call := func(method, path, body string, code int) []byte {
 		t.Helper()
 		w := httptest.NewRecorder()
 		r := httptest.NewRequest(method, "/api/v1/"+path, strings.NewReader(body))
+		r.Header.Set("Authorization", "Bearer fixture")
 		r.Header.Set("Idempotency-Key", "workspace-lifecycle")
 		mux.ServeHTTP(w, r)
 		if w.Code != code {
@@ -218,8 +232,18 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	if !strings.Contains(string(call("GET", "me/organization-context", "", 200)), `"groupLabel":"HQ"`) {
 		t.Fatal("missing selected enterprise")
 	}
-	event := groupevent.Observation{GroupID: gid, EventID: "join", At: time.Now(), Name: "Team", Status: "ACTIVE"}
-	if err = store.Observe(ctx, event); err != nil {
+	event := webhook.JoinEvent{Source: webhook.GroupSource{GroupId: gid}, Mode: "active", Timestamp: time.Now().UnixMilli(), WebhookEventId: "join"}
+	group, ok := transport.DecodeGroupEvent(event)
+	if !ok {
+		t.Fatal("group join was discarded")
+	}
+	teamObserver := teamline.Observer{Store: store, GroupName: func(context.Context, string) string { return "Team" }}
+	repos := &repodb.Store{Client: db, ChannelID: channel}
+	repoObserver := repoline.Observer{Bindings: &repoapp.Bindings{Store: repos}}
+	if err := repoObserver.Observe(ctx, event, &group); err != nil {
+		t.Fatal(err)
+	}
+	if err := teamObserver.Observe(ctx, event, &group); err != nil {
 		t.Fatal(err)
 	}
 	mgmt := "teams/" + teamID + "/management"
@@ -229,7 +253,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	call("PUT", mgmt, payload, 404)
 	save(root.Collection("lineGroupSetupOperators").Doc(gid), map[string]any{"userId": string(owner)})
 	call("PUT", mgmt, payload, 204)
-	if err = store.Observe(ctx, event); err != nil {
+	if err = teamObserver.Observe(ctx, event, &group); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(call("GET", "groups/"+gid+"/team", "", 200)), teamID) {
@@ -239,7 +263,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	call("GET", "groups/"+gid+"/team", "", 404)
 	verified = true
 	if out := os.Getenv("MINIAPP_BROWSER_EXPORT"); out != "" {
-		t.Run("browser team opening and attendance selection", func(t *testing.T) { runTeamBrowser(t, out, mux, teams, store, &owner, id) })
+		t.Run("browser team opening and attendance selection", func(t *testing.T) { runTeamBrowser(t, out, mux, teams, store, string(owner), id, gid, auth, repos) })
 	}
 	link := "organizations/" + id + "/enterprise-teams/" + teamID
 	foreignID := uuid.NewString()
@@ -269,6 +293,25 @@ func TestWorkspaceLifecycle(t *testing.T) {
 		t.Fatal("unqualified viewer saw team")
 	}
 	owner = original
+	// Exercise the existing internal Team grant and revoke on the same room as the browser.
+	call("PUT", ep+"/membership", `{"userId":"`+string(viewer)+`","role":"member","requestId":"viewer-member","expectedVersion":5}`, 204)
+	members := membershipapp.TeamMembers{Store: membershipdb.Store{DB: db, Channel: channel}, CanManage: teamdomain.CanManageMember}
+	change := membershipapp.TeamMemberChange{ActorID: string(owner), TargetID: string(viewer), TeamID: teamID, Role: "member", RequestID: "team-grant"}
+	if err := members.Change(ctx, change); err != nil {
+		t.Fatal(err)
+	}
+	owner = viewer
+	call("GET", "groups/"+gid+"/team", "", 200)
+	call("GET", "teams/"+teamID+"/line-binding", "", 404)
+	owner = original
+	change.Role, change.ExpectedVersion, change.RequestID = "", 1, "team-revoke"
+	if err := members.Change(ctx, change); err != nil {
+		t.Fatal(err)
+	}
+	owner = viewer
+	call("GET", "groups/"+gid+"/team", "", 404)
+	owner = original
+
 	list := "organizations/" + id + "/teams"
 	if !strings.Contains(string(call("GET", list, "", 200)), teamID) {
 		t.Fatal("team missing")

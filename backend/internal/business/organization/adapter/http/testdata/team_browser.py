@@ -9,14 +9,11 @@ from playwright.sync_api import expect, sync_playwright
 base, actor, org, group, repo_group = sys.argv[1:]
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=shutil.which("chromium"), args=["--no-sandbox"])
-    page = browser.new_page()
+    page = browser.new_page(ignore_https_errors=True)
     page.set_default_timeout(12000)
     page.add_init_script("""window.liff = {init:async()=>{},isLoggedIn:()=>true,isInClient:()=>false,
         getIDToken:()=>"fixture",getProfile:async()=>({displayName:"Tester"})};""")
     page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base + "/") else route.abort())
-    page.route("**/api/v1/miniapp/config", lambda route: route.fulfill(json={"liffId":"fixture"}))
-    page.route("**/api/v1/session", lambda route: route.fulfill(json={"user":{"userId":actor,"displayName":"Tester"},
-        "csrfToken":"c"*43,"expiresAt":"2099-01-01T00:00:00Z"}))
     page.goto(base + "/miniapp?menu=account")
     expect(page.get_by_role("heading",name="個人設定")).to_be_visible()
     page.goto(base + "/miniapp?menu=teams")
@@ -59,6 +56,7 @@ with sync_playwright() as playwright:
         page.get_by_role("button", name="查詢儲存庫連結").click()
     assert lookup.value.json()["groupId"] == repo_group
     page.goto(base + "/miniapp?menu=group-setup&group=" + repo_group)
+    expect(page.get_by_text("本群組團隊：Team", exact=True)).to_be_visible()
     page.get_by_role("link", name="開啟本群組儲存庫").click()
     page.locator('select[name="action"]').select_option("unlink")
     change_link()
