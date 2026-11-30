@@ -26,6 +26,8 @@ __pycache__/
 !/.agents/skills/next-bundle-optimizer/**
 !/.agents/skills/next-dev-loop/
 !/.agents/skills/next-dev-loop/**
+!/.agents/skills/docs-governance/
+!/.agents/skills/docs-governance/SKILL.md
 !/.agents/skills/repomix-explorer/
 !/.agents/skills/repomix-explorer/**
 /.claude/
