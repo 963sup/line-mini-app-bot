@@ -8,7 +8,7 @@ import (
 
 type Store interface {
 	collectionport.Store
-	summarizationport.CommandStore
+	summarizationport.JobCreationStore
 }
 
 type Summary struct {

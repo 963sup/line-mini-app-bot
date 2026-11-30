@@ -21,8 +21,8 @@ func (s *Summary) Unsend(ctx context.Context, g, id string) error {
 	return translateError(s.unsendOperation(ctx, g, id), nil)
 }
 
-func (s *Summary) Command(ctx context.Context, g, event, command string, timestamp int64) (summaryentity.Job, error) {
-	value0, err := s.commandOperation(ctx, g, event, command, timestamp)
+func (s *Summary) CreateOrGetJob(ctx context.Context, g, event, command string, timestamp int64) (summaryentity.Job, error) {
+	value0, err := s.createOrGetJobOperation(ctx, g, event, command, timestamp)
 	return value0, translateError(err, nil)
 }
 
@@ -40,15 +40,15 @@ func (s *Summary) SaveResult(ctx context.Context, j summaryentity.Job) error {
 	return translateError(s.saveResultOperation(ctx, j), nil)
 }
 
-func (s *Summary) Done(ctx context.Context, j summaryentity.Job) error {
-	return translateError(s.doneOperation(ctx, j), nil)
+func (s *Summary) MarkDone(ctx context.Context, j summaryentity.Job) error {
+	return translateError(s.markDoneOperation(ctx, j), nil)
 }
 
-func (s *Summary) Current(ctx context.Context, j summaryentity.Job) (bool, error) {
-	value0, err := s.currentOperation(ctx, j)
+func (s *Summary) CanPublish(ctx context.Context, j summaryentity.Job) (bool, error) {
+	value0, err := s.canPublishOperation(ctx, j)
 	return value0, translateError(err, nil)
 }
 
-func (s *Summary) Purge(ctx context.Context, j summaryentity.Job) error {
-	return translateError(s.purgeOperation(ctx, j), nil)
+func (s *Summary) PurgePriorEpochs(ctx context.Context, j summaryentity.Job) error {
+	return translateError(s.purgePriorEpochsOperation(ctx, j), nil)
 }

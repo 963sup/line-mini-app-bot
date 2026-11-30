@@ -17,7 +17,7 @@ import (
 
 type chatStub struct {
 	collectionport.Store
-	summarizationport.CommandStore
+	summarizationport.JobCreationStore
 	collected           []messagecollection.Message
 	group               string
 	commands, withdrawn int
@@ -30,7 +30,7 @@ func (s *chatStub) Collect(_ context.Context, g string, m messagecollection.Mess
 	return nil
 }
 
-func (s *chatStub) Command(_ context.Context, g, _, _ string, _ int64) (summaryentity.Job, error) {
+func (s *chatStub) CreateOrGetJob(_ context.Context, g, _, _ string, _ int64) (summaryentity.Job, error) {
 	s.group = g
 	s.commands++
 	return s.job, nil

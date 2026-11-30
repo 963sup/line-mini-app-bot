@@ -25,7 +25,7 @@ func (s *memoryStore) Collect(context.Context, string, messagecollection.Message
 
 func (s *memoryStore) Unsend(context.Context, string, string) error { return nil }
 
-func (s *memoryStore) Command(context.Context, string, string, string, int64) (summaryentity.Job, error) {
+func (s *memoryStore) CreateOrGetJob(context.Context, string, string, string, int64) (summaryentity.Job, error) {
 	return s.job, nil
 }
 
@@ -43,16 +43,16 @@ func (s *memoryStore) SaveResult(_ context.Context, j summaryentity.Job) error {
 	return nil
 }
 
-func (s *memoryStore) Current(context.Context, summaryentity.Job) (bool, error) {
+func (s *memoryStore) CanPublish(context.Context, summaryentity.Job) (bool, error) {
 	return s.current, nil
 }
 
-func (s *memoryStore) Done(context.Context, summaryentity.Job) error {
+func (s *memoryStore) MarkDone(context.Context, summaryentity.Job) error {
 	s.done++
 	return nil
 }
 
-func (s *memoryStore) Purge(context.Context, summaryentity.Job) error { return nil }
+func (s *memoryStore) PurgePriorEpochs(context.Context, summaryentity.Job) error { return nil }
 
 type modelStub struct {
 	calls int

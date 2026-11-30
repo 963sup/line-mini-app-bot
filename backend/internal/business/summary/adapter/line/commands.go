@@ -40,7 +40,7 @@ func (b *Summary) Reply(ctx context.Context, event webhook.EventInterface) (line
 		if g.UserId == "" || e.WebhookEventId == "" || e.ReplyToken == "" {
 			return linetransport.Reply{}, true, nil
 		}
-		j, err := b.Store.Command(ctx, g.GroupId, e.WebhookEventId, command, e.Timestamp)
+		j, err := b.Store.CreateOrGetJob(ctx, g.GroupId, e.WebhookEventId, command, e.Timestamp)
 		if err != nil {
 			return linetransport.Reply{}, true, err
 		}

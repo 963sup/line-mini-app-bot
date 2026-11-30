@@ -94,14 +94,14 @@ func TestDuplicateUnsendKeepsSubsequentJobCurrent(t *testing.T) {
 	if err := s.Unsend(ctx, group, "source"); err != nil {
 		t.Fatal(err)
 	}
-	job, err := s.Command(ctx, group, "new-command", "摘要", time.Now().UnixMilli())
+	job, err := s.CreateOrGetJob(ctx, group, "new-command", "摘要", time.Now().UnixMilli())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Unsend(ctx, group, "source"); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.Current(ctx, job); err != nil || !ok {
+	if ok, err := s.CanPublish(ctx, job); err != nil || !ok {
 		t.Fatalf("new job invalidated by duplicate unsend: %v", err)
 	}
 }
@@ -121,7 +121,7 @@ func TestRecoverPendingJobAfterMissingQueueDispatch(t *testing.T) {
 		}
 	})
 	s := Summary{Client: client, ChannelID: fmt.Sprint(time.Now().UnixNano())}
-	job, err := s.Command(ctx, "group", "event", "摘要", time.Now().UnixMilli())
+	job, err := s.CreateOrGetJob(ctx, "group", "event", "摘要", time.Now().UnixMilli())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestRecoverPendingJobAfterMissingQueueDispatch(t *testing.T) {
 			t.Fatal("missing original job and push key")
 		}
 		calls++
-		return s.Done(ctx, claimed)
+		return s.MarkDone(ctx, claimed)
 	}
 	for i := 0; i < 3; i++ {
 		if err := s.RecoverPending(ctx, drain); err != nil {
@@ -168,14 +168,14 @@ func TestSummaryRemainsCurrentAfterUnrelatedWithdrawal(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	job, err := s.Command(ctx, "group", "command", "摘要", time.Now().UnixMilli())
+	job, err := s.CreateOrGetJob(ctx, "group", "command", "摘要", time.Now().UnixMilli())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Unsend(ctx, "group", "unrelated"); err != nil {
 		t.Fatal(err)
 	}
-	if current, err := s.Current(ctx, job); err != nil || !current {
+	if current, err := s.CanPublish(ctx, job); err != nil || !current {
 		t.Fatalf("unrelated withdrawal cancelled a job before it read any source: %v, %v", current, err)
 	}
 	job, claimed, err := s.Claim(ctx, job.GroupID, job.ID)
@@ -192,13 +192,13 @@ func TestSummaryRemainsCurrentAfterUnrelatedWithdrawal(t *testing.T) {
 	if err := s.Unsend(ctx, "group", "other"); err != nil {
 		t.Fatal(err)
 	}
-	if current, err := s.Current(ctx, job); err != nil || !current {
+	if current, err := s.CanPublish(ctx, job); err != nil || !current {
 		t.Fatalf("unrelated edit or withdrawal invalidated the selected sources: %v, %v", current, err)
 	}
 	if err := s.Edit(ctx, "group", "source", "changed", time.Now().UnixMilli()); err != nil {
 		t.Fatal(err)
 	}
-	if current, err := s.Current(ctx, job); err != nil || current {
+	if current, err := s.CanPublish(ctx, job); err != nil || current {
 		t.Fatalf("edited source was still publishable: %v, %v", current, err)
 	}
 	if err := s.Unsend(ctx, "group", "source"); err != nil {
@@ -207,7 +207,7 @@ func TestSummaryRemainsCurrentAfterUnrelatedWithdrawal(t *testing.T) {
 	if err := s.SaveResult(ctx, job); err != nil {
 		t.Fatal(err)
 	}
-	if current, err := s.Current(ctx, job); err != nil || current {
+	if current, err := s.CanPublish(ctx, job); err != nil || current {
 		t.Fatalf("withdrawn source could be restored by a worker: %v, %v", current, err)
 	}
 
@@ -224,7 +224,7 @@ func TestSummaryLeaseTakeoverAndExpiryBlockPublication(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = client.Close() })
 	s := Summary{Client: client, ChannelID: fmt.Sprint(time.Now().UnixNano())}
-	job, err := s.Command(ctx, "group", "command", "摘要", time.Now().UnixMilli())
+	job, err := s.CreateOrGetJob(ctx, "group", "command", "摘要", time.Now().UnixMilli())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,7 +241,7 @@ func TestSummaryLeaseTakeoverAndExpiryBlockPublication(t *testing.T) {
 	if _, err := ref.Update(ctx, []firestore.Update{{Path: "LeaseUntil", Value: past}}); err != nil {
 		t.Fatal(err)
 	}
-	if current, err := s.Current(ctx, first); err == nil || current {
+	if current, err := s.CanPublish(ctx, first); err == nil || current {
 		t.Fatalf("an expired lease allowed publication: %v, %v", current, err)
 	}
 	second, claimed, err := s.Claim(ctx, job.GroupID, job.ID)
@@ -252,16 +252,16 @@ func TestSummaryLeaseTakeoverAndExpiryBlockPublication(t *testing.T) {
 	if err := s.SaveResult(ctx, first); err == nil {
 		t.Fatal("superseded worker saved a result")
 	}
-	if err := s.Done(ctx, first); err == nil {
+	if err := s.MarkDone(ctx, first); err == nil {
 		t.Fatal("superseded worker completed the job")
 	}
-	if current, err := s.Current(ctx, second); err != nil || !current {
+	if current, err := s.CanPublish(ctx, second); err != nil || !current {
 		t.Fatalf("superseded worker affected replacement: %v, %v", current, err)
 	}
 	if _, err := ref.Update(ctx, []firestore.Update{{Path: "ExpireAt", Value: past}}); err != nil {
 		t.Fatal(err)
 	}
-	if current, err := s.Current(ctx, second); err != nil || current {
+	if current, err := s.CanPublish(ctx, second); err != nil || current {
 		t.Fatalf("expired job reached the publication gate: %v, %v", current, err)
 	}
 }
@@ -302,7 +302,7 @@ func TestCleanupPageFailureIsAtomicAndReplayUsesCurrentSelection(t *testing.T) {
 	if _, err := jobs.Doc("b").Update(ctx, []firestore.Update{{Path: "Epoch", Value: 2}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Purge(ctx, summaryentity.Job{GroupID: "group", Epoch: 2}); err != nil {
+	if err := s.PurgePriorEpochs(ctx, summaryentity.Job{GroupID: "group", Epoch: 2}); err != nil {
 		t.Fatal(err)
 	}
 	docs, err := jobs.Documents(ctx).GetAll()

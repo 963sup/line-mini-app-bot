@@ -23,17 +23,17 @@ func (s *Service) Run(ctx context.Context, group, id string) error {
 		return err
 	}
 	if j.Kind == "purge" {
-		if err := s.Store.Purge(ctx, j); err != nil {
+		if err := s.Store.PurgePriorEpochs(ctx, j); err != nil {
 			return err
 		}
-		return s.Store.Done(ctx, j)
+		return s.Store.MarkDone(ctx, j)
 	}
-	current, err := s.Store.Current(ctx, j)
+	current, err := s.Store.CanPublish(ctx, j)
 	if err != nil {
 		return err
 	}
 	if !current {
-		return s.Store.Done(ctx, j)
+		return s.Store.MarkDone(ctx, j)
 	}
 	if j.Result == "" {
 		messages, err := s.Store.Messages(ctx, j)
@@ -73,17 +73,17 @@ func (s *Service) Run(ctx context.Context, group, id string) error {
 			return err
 		}
 	}
-	current, err = s.Store.Current(ctx, j)
+	current, err = s.Store.CanPublish(ctx, j)
 	if err != nil {
 		return err
 	}
 	if !current {
-		return s.Store.Done(ctx, j)
+		return s.Store.MarkDone(ctx, j)
 	}
 	if err := s.Sender.Send(ctx, j.GroupID, j.Result, j.RetryKey); err != nil {
 		return err
 	}
-	return s.Store.Done(ctx, j)
+	return s.Store.MarkDone(ctx, j)
 }
 
 // modelInput aliases users without losing the source-message association held by the job.

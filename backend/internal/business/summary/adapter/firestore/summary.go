@@ -146,7 +146,7 @@ func (s *Summary) unsendOperation(ctx context.Context, g, id string) error {
 	})
 }
 
-func (s *Summary) commandOperation(ctx context.Context, g, event, command string, timestamp int64) (summaryentity.Job, error) {
+func (s *Summary) createOrGetJobOperation(ctx context.Context, g, event, command string, timestamp int64) (summaryentity.Job, error) {
 	root := s.group(g)
 	id := firestorekey.Encode(event)
 	ref := root.Collection("summaryJobs").Doc(id)
@@ -314,7 +314,7 @@ func publishable(j summaryentity.Job, st chatState, now time.Time) bool {
 	return j.Status == "pending" && j.Epoch == st.Epoch && j.ExpireAt.After(now)
 }
 
-func (s *Summary) doneOperation(ctx context.Context, j summaryentity.Job) error {
+func (s *Summary) markDoneOperation(ctx context.Context, j summaryentity.Job) error {
 	ref := s.group(j.GroupID).Collection("summaryJobs").Doc(j.ID)
 	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		stored, err := transactionJob(tx, ref)
@@ -328,7 +328,7 @@ func (s *Summary) doneOperation(ctx context.Context, j summaryentity.Job) error 
 	})
 }
 
-func (s *Summary) currentOperation(ctx context.Context, j summaryentity.Job) (bool, error) {
+func (s *Summary) canPublishOperation(ctx context.Context, j summaryentity.Job) (bool, error) {
 	root := s.group(j.GroupID)
 	ref := root.Collection("summaryJobs").Doc(j.ID)
 	var current bool
@@ -361,7 +361,7 @@ func (s *Summary) currentOperation(ctx context.Context, j summaryentity.Job) (bo
 	return current, err
 }
 
-func (s *Summary) purgeOperation(ctx context.Context, j summaryentity.Job) error {
+func (s *Summary) purgePriorEpochsOperation(ctx context.Context, j summaryentity.Job) error {
 	root := s.group(j.GroupID)
 	for _, collection := range []string{"summaryMessages", "summaryJobs"} {
 		query := root.Collection(collection).Where("Epoch", "<", j.Epoch).Limit(200)
