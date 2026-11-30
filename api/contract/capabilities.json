@@ -16,7 +16,7 @@
     "explore": {
       "contract": "explore/draft.yaml",
       "adapter": "backend/internal/business/explore/adapter/http/routes.go",
-      "core": "backend/internal/business/explore/application/query/search.go",
+      "core": "backend/internal/business/search/application/query/search.go",
       "specification": "docs/design/explore.md"
     },
     "attendance.punch": {
@@ -366,7 +366,7 @@
       "owner": "explore",
       "adapter": "backend/internal/business/explore/adapter/http/routes.go",
       "handler": "SearchExplore",
-      "core": "backend/internal/business/explore/application/query/search.go",
+      "core": "backend/internal/business/search/application/query/search.go",
       "specification": "docs/design/explore.md",
       "consumers": [
         "frontend/miniapp/src/business/explore/View.tsx"
