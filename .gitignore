@@ -30,6 +30,8 @@ __pycache__/
 !/.agents/skills/docs-governance/**
 !/.agents/skills/repomix-explorer/
 !/.agents/skills/repomix-explorer/**
+!/.agents/skills/graphify/
+!/.agents/skills/graphify/**
 /.claude/
 /agent/
 /server
