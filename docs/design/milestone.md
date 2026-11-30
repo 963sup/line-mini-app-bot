@@ -1,6 +1,6 @@
 # 里程碑
 
-現行里程碑由 Repository 模組實作。抽取後沿用同庫 MilestoneID 與既有 CreatorID；身分切換的相容驗收須涵蓋原建立者仍有庫權時可修改、撤權後遭拒。[現行里程碑交易](../../backend/internal/business/repository/adapter/firestore/milestones.go)
+現行里程碑由 Repository 模組實作。抽取後以同庫 MilestoneID 定位資源，新建里程碑以平台 UserID 記錄 CreatorID。驗收涵蓋建立者仍有庫權時可修改、撤權後遭拒。[現行里程碑交易](../../backend/internal/business/repository/adapter/firestore/milestones.go)
 
 Repository 內的里程碑集合工作項目並呈現進度。Milestone 以渠道、RepositoryID、MilestoneID 定位，獨立保存標題、說明、可選曆日期限、建立者與版本。Project 組織跨資源工作；Issue 擁有自己的單一可選 milestone 引用。
 

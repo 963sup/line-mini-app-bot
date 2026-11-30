@@ -83,7 +83,7 @@
 | 現有責任與來源                                                                      | 遷移與消費端                                                          | 相容驗收                                                          |
 | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | Platform Identity、LINE verifier、Session store、HTTP context                       | 將憑證與 Session 搬至 authentication；HTTP 與 LINE 驗證保留於各自入口 | 舊 Cookie、CSRF、session 文件及拒絕結果相同                       |
-| LINE subject 作為 actor、membership 文件鍵及 Creator                                | Identity 管外部身分對照；先對帳再切換入口，保留原鍵供歷史讀取         | 同 provider 的 HTTP 與 webhook 得到同一人，不同 provider 不誤合併 |
+| LINE subject 作為 actor、membership 文件鍵及 Creator                                | Identity 解析外部身分，業務鍵使用平台 UserID；以新建資料驗收          | 同 provider 的 HTTP 與 webhook 得到同一人，不同 provider 不誤合併 |
 | Membership 的 qualification 與 Repository 的 CanContribute                          | 保留資格世代及交易讀取；抽離等價的操作判定到 Authorization            | 移除組織成員後不可沿舊 Team 資格操作                              |
 | Repository 的 labels entity、application、Firestore、HTTP；Issue 與 Discussion 分類 | Label 接管定義與名稱鍵；資源端保留 assignment                         | 同庫唯一、改名及重送保持同 ID                                     |
 | Repository 的 milestones entity、application、Firestore、HTTP；Issue 引用           | Milestone 接管目標、期限及歷史，讀 Issue 統計                         | 原契約及文件鍵相容，空集合無百分比                                |
