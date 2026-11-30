@@ -17,6 +17,19 @@ Repository 先驗證庫啟用狀態及 typed owner。Authorization 的 `OwnerSco
 
 Project 與 Repository 共用 `OwnerScope.Participates` 判斷個人所有者與有效組織成員。Project 保留其 Owner ID 契約、建立者編輯規則及資源遮蔽錯誤。寫入時由 Store 以本次 Firestore 交易提供組織資格。[共用資格決策](../../backend/internal/business/authorization/application/repository.go) · [Project 交易](../../backend/internal/business/project/adapter/firestore/store.go)
 
+## 搜尋與總覽授權（提案）
+
+參考 GitHub 依資源可見性檢查搜尋與讀取的方式。MINI App 首版要求登入，並把開放範圍限於摘要與唯讀總覽。
+
+| 動作               | 授權依據                                                                        |
+| ------------------ | ------------------------------------------------------------------------------- |
+| 出現在搜尋或主題頁 | 來源領域逐筆確認資源啟用、對目前讀者開放，以及摘要欄位可揭露。                  |
+| 開啟總覽或個人檔案 | 目的路由用當下的資料重新判定讀權，涵蓋直接輸入網址及舊連結。                    |
+| 讀取受限資源       | 依各資源原有讀權及所屬 Repository 政策判定。                                    |
+| 變更可見性         | 個人檔案限本人。Repository 限擁有者或明確獲委派的管理者；寫入時重查資格及版本。 |
+
+Search 游標及索引只供定位查詢。撤回後，驗收須同時查新搜尋、舊游標續頁、主題清單和舊詳情連結。拒絕回應避免揭露私人資源是否存在。後續若納入 Issue、Discussion、Wiki，搜尋摘要和詳情都依父庫與資源自身的讀權。Organization、Enterprise、Team 需先訂出自身的可見性及代表權。
+
 ## 決策流程
 
 ```mermaid

@@ -25,3 +25,9 @@ Adapter 驗證 LINE token 或 webhook，提供可信的發行者、provider 範�
 Emulator 案例已涵蓋同一外部身分並行首次登入、同 subject 不同 provider，以及解析已停用帳號時拒絕。跨入口案例以測試 token 驗證回應與已簽章的 webhook 核對同一帳號；停用後兩端拒絕，恢復後接受邀請才建立成員資格。[跨入口驗收](../../backend/internal/bootstrap/identity_test.go) · [帳號解析測試](../../backend/internal/business/identity/adapter/firestore/accounts_test.go)
 
 開發期以新建資料驗收平台 UserID。業務端以平台 UUID 識別本人、會員、Owner 與 Creator；LINE 群員查詢與推播使用對應 provider 的 LINE user ID。舊開發資料的搬遷、回填及還原均不在交付範圍。
+
+## 可探索個人檔案（提案）
+
+參考 GitHub 的帳號名稱與個人檔案，已登入者可用唯一的站內 `@handle` 或顯示名稱找到使用者。平台 UserID 維持身分與關聯的穩定鍵，handle 用於辨認與導覽。handle 更名、舊連結和保留字規則待定。LINE 識別與電子郵件不納入公開檔案。
+
+本人從個人設定開放或撤回檔案。Identity 保存可見性、版本與變更紀錄，並分別提供給 Search 的摘要和個人檔案頁的唯讀查詢。首版預設私人，開放範圍為已登入者。個人檔案若列出擁有的儲存庫，每一筆仍依 Repository 可見性判定。驗收涵蓋同名、handle 衝突、非本人寫入遭拒及撤回後舊結果與舊連結重新驗權。 [Search](search.md)
