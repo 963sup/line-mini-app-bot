@@ -7,9 +7,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/963sup/line-mini-app-bot/internal/platform/authentication/session"
-
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication/session"
 	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
@@ -19,7 +18,7 @@ type Authenticator struct {
 	ChannelID, LIFFID string
 	Verifier          authentication.Verifier
 	Sessions          *session.Service
-	CheckAccount      func(context.Context, string) (bool, error)
+	ResolveAccount    func(context.Context, string) (string, error)
 }
 
 func (a *Authenticator) Authenticate(w http.ResponseWriter, r *http.Request) (string, string, bool) {
@@ -29,10 +28,29 @@ func (a *Authenticator) Authenticate(w http.ResponseWriter, r *http.Request) (st
 	}
 	if _, err := r.Cookie(sessionCookie); err == nil || len(r.CookiesNamed(sessionCookie)) > 0 {
 		value, ok := a.authenticateSession(w, r)
-		return value.User.ID, value.User.Name, ok
+		return a.actor(w, r, value.User, ok)
 	}
 	user, ok := a.verifyBearer(w, r)
-	return user.ID, user.Name, ok
+	return a.actor(w, r, user, ok)
+}
+
+// actor converts a verified external principal at the transport boundary.
+func (a *Authenticator) actor(w http.ResponseWriter, r *http.Request, p authentication.Principal, verified bool) (string, string, bool) {
+	if !verified {
+		return "", "", false
+	}
+	if a.ResolveAccount != nil {
+		id, err := a.ResolveAccount(r.Context(), p.ID)
+		if err == nil && id != "" {
+			return id, p.Name, true
+		}
+		if errors.Is(err, authentication.ErrAccountDenied) {
+			transport.WriteAPIError(w, 403, "forbidden", "帳號無法使用。")
+			return "", "", false
+		}
+	}
+	transport.WriteAPIError(w, 503, "unavailable", "暫時無法讀取帳號。")
+	return "", "", false
 }
 
 func (a *Authenticator) verifyBearer(w http.ResponseWriter, r *http.Request) (authentication.Principal, bool) {
@@ -85,17 +103,6 @@ func (a *Authenticator) GetMiniAppConfig(w http.ResponseWriter, r *http.Request)
 func (a *Authenticator) GetCurrentUser(w http.ResponseWriter, r *http.Request) {
 	user, name, ok := a.Authenticate(w, r)
 	if ok {
-		if a.CheckAccount != nil {
-			active, err := a.CheckAccount(r.Context(), user)
-			if err != nil {
-				transport.WriteAPIError(w, 503, "unavailable", "暫時無法讀取帳號。")
-				return
-			}
-			if !active {
-				transport.WriteAPIError(w, 403, "forbidden", "帳號無法使用。")
-				return
-			}
-		}
 		transport.WriteJSON(w, 200, generated.CurrentUser{UserId: user, DisplayName: name})
 	}
 }

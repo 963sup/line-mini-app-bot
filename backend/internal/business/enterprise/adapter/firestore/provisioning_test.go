@@ -40,7 +40,7 @@ func TestProvisioningReplayRevalidatesLifecycle(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	actor := "U" + strings.Repeat("a", 32)
+	actor := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	for _, tc := range []struct {
 		name                          string
 		disabled, revoked, otherOwner bool
@@ -56,7 +56,7 @@ func TestProvisioningReplayRevalidatesLifecycle(t *testing.T) {
 			id := uuid.NewString()
 			owner := actor
 			if tc.otherOwner {
-				owner = "U" + strings.Repeat("b", 32)
+				owner = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 			}
 			data := map[string]any{"name": "Existing enterprise", "disabled": tc.disabled}
 			enterprise := root.Collection("enterprises").Doc(id)
@@ -130,7 +130,7 @@ func TestConcurrentOwnerDeparturesPreserveOneOwner(t *testing.T) {
 	defer client.Close()
 	root := client.Collection("channels").NewDoc()
 	id := uuid.NewString()
-	a, b := "U"+strings.Repeat("a", 32), "U"+strings.Repeat("b", 32)
+	a, b := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	err = client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		if err := tx.Create(root.Collection("enterprises").Doc(id), map[string]any{"name": "HQ"}); err != nil {
 			return err

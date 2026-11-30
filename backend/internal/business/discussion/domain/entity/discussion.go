@@ -1,8 +1,8 @@
 package entity
 
 import (
+	labelmodel "github.com/963sup/line-mini-app-bot/internal/business/label/domain"
 	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
-	repositoryDomainEntityLabels "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity/labels"
 )
 
 import (
@@ -76,7 +76,7 @@ func ApplyUpdate(current Discussion, actor string, input Update) (Discussion, er
 	}
 	ids := current.LabelIDs
 	if input.LabelIDs != nil {
-		ids, err = repositoryDomainEntityLabels.NormalizeIDs(*input.LabelIDs)
+		ids, err = labelmodel.NormalizeIDs(*input.LabelIDs)
 		if err != nil {
 			return Discussion{}, ErrInput
 		}

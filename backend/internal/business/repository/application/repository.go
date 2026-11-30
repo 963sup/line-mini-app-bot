@@ -2,9 +2,11 @@ package application
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
+	authorization "github.com/963sup/line-mini-app-bot/internal/business/authorization/application"
 	repositoryApplicationDto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repositoryApplicationPort "github.com/963sup/line-mini-app-bot/internal/business/repository/application/port"
 	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
@@ -90,34 +92,27 @@ func (s *Service) allowed(ctx context.Context, user string, r repositoryDomainEn
 }
 
 func CanManage(actor string, r repositoryDomainEntity.Repository, owner repositoryApplicationPort.OrganizationOwner) (bool, error) {
-	return authorizedOwner(actor, r, func(id, user string) (bool, error) {
-		if owner == nil {
-			return false, repositoryDomainEntity.ErrUnavailable
-		}
-		current, err := owner(id)
-		return current == user, err
-	})
+	return authorize(actor, r, authorization.Manage, authorization.OrganizationFacts{Owner: owner})
 }
 
-// CanRead checks current ownership and obtains organization membership from the caller's read snapshot.
-func CanRead(user string, r repositoryDomainEntity.Repository, check repositoryApplicationPort.CheckOrganization) (bool, error) {
-	return authorizedOwner(user, r, check)
+func CanRead(actor string, r repositoryDomainEntity.Repository, member repositoryApplicationPort.CheckOrganization) (bool, error) {
+	return authorize(actor, r, authorization.Read, authorization.OrganizationFacts{Member: member})
 }
 
-func authorizedOwner(user string, r repositoryDomainEntity.Repository, check repositoryApplicationPort.CheckOrganization) (bool, error) {
-	if user == "" || r.Status != "ACTIVE" {
+func CanContribute(actor string, r repositoryDomainEntity.Repository, member repositoryApplicationPort.CheckOrganization) (bool, error) {
+	return authorize(actor, r, authorization.Contribute, authorization.OrganizationFacts{Member: member})
+}
+
+func authorize(actor string, r repositoryDomainEntity.Repository, action authorization.RepositoryAction, facts authorization.OrganizationFacts) (bool, error) {
+	if r.Status != "ACTIVE" || !repositoryDomainEntity.ValidTypedOwner(r.OwnerType, r.OwnerID) {
 		return false, nil
 	}
-	if !repositoryDomainEntity.ValidTypedOwner(r.OwnerType, r.OwnerID) {
-		return false, nil
-	}
-	if r.OwnerType == repositoryDomainEntity.OwnerUser {
-		return r.OwnerID == user, nil
-	}
-	if check == nil {
+	scope := authorization.OwnerScope{Type: authorization.OwnerType(r.OwnerType), OwnerID: r.OwnerID}
+	allowed, err := scope.Allows(actor, action, facts)
+	if errors.Is(err, authorization.ErrFactsUnavailable) {
 		return false, repositoryDomainEntity.ErrUnavailable
 	}
-	return check(r.OwnerID, user)
+	return allowed, err
 }
 
 // OwnerID returns the owner visible to the actor through the normal read path.

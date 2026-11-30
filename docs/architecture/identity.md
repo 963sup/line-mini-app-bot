@@ -1,11 +1,11 @@
 # 身分與信任邊界
 
-| 入口              | 驗證憑據與範圍                                                                                                   | 交給用例的身分                                      |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| LIFF／公開 HTTP   | Verifier 向 LINE 驗證 ID token，檢查 issuer、登入 channel audience、有效期及 subject                             | 經驗證的 subject 是本人 ID；顯示名稱供介面使用      |
-| 瀏覽器 Session    | HTTP Authenticator 先採用可信 context；有 Session Cookie 時走 Session 驗證，其餘走 Bearer。瀏覽器寫入另核對 CSRF | Session 中的 user 與 channel                        |
-| Messaging Webhook | 使用設定渠道的 secret 驗證原始 body，再解析事件來源                                                              | 需要本人的指令取事件 user ID；Group ID 只定位聊天室 |
-| 背景工作入口      | Google OIDC verifier 驗 audience、指定 service account email 與 email_verified                                   | 受委派的服務身分，任務再核對工作及範圍              |
+| 入口              | 驗證憑據與範圍                                                                                                   | 交給用例的身分                                   |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| LIFF／公開 HTTP   | Verifier 向 LINE 驗證 ID token，檢查 issuer、登入 channel audience、有效期及 subject                             | Identity 以 provider 與 subject 解析平台 UserID  |
+| 瀏覽器 Session    | HTTP Authenticator 先採用可信 context；有 Session Cookie 時走 Session 驗證，其餘走 Bearer。瀏覽器寫入另核對 CSRF | 核對 Session 渠道後重新解析有效帳號              |
+| Messaging Webhook | 使用設定渠道的 secret 驗證原始 body，再解析事件來源                                                              | 事件使用者解析為平台 UserID，Group ID 定位聊天室 |
+| 背景工作入口      | Google OIDC verifier 驗 audience、指定 service account email 與 email_verified                                   | 受委派的服務身分，任務再核對工作及範圍           |
 
 [HTTP 驗證器](../../backend/internal/transport/http/identity/identity.go) · [LINE 驗證器](../../backend/internal/platform/line/verify.go) · [Webhook](line.md) · [Google 驗證器](../../backend/internal/platform/google/verify.go)
 
@@ -17,4 +17,4 @@ HTTP Adapter 解析 Bearer、Cookie、Origin 與 CSRF 標頭。Bootstrap 驗證�
 
 認證回答本次請求由誰提出。用例再依資源、操作與當前資格裁決；同一人切換導覽範圍不改變成員關係。已進入處理的請求與稍後登出沒有跨用例的全域提交順序。[授權設計](../design/authorization.md)
 
-目前傳遞的 LINE subject 在目標架構由 [Identity](../design/identity.md) 解析為平台 UserID。
+HTTP 與 Bot 傳入的 LINE subject 由 [Identity](../design/identity.md) 解析為平台 UserID。

@@ -3,6 +3,7 @@ package teamdb
 import (
 	"context"
 	"errors"
+	account "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
 	"slices"
 	"strings"
 	"time"
@@ -105,7 +106,7 @@ func (s Store) managementAuthority(tx *firestore.Transaction, root *firestore.Do
 
 // CommitActivation checks current Team and Membership facts on each transaction attempt.
 func (s Store) CommitActivation(ctx context.Context, cmd teamdomain.Activation, verifiedGroupMember bool) error {
-	if !validTeamID(cmd.TeamID) || cmd.GroupID != "" && !lineid.ValidGroup(cmd.GroupID) || len(cmd.ManagementID) != 36 || uuid.Validate(cmd.ManagementID) != nil || (cmd.Scope != "organization" && cmd.Scope != "enterprise") || !lineid.ValidUser(cmd.Maintainer) {
+	if !validTeamID(cmd.TeamID) || cmd.GroupID != "" && !lineid.ValidGroup(cmd.GroupID) || len(cmd.ManagementID) != 36 || uuid.Validate(cmd.ManagementID) != nil || (cmd.Scope != "organization" && cmd.Scope != "enterprise") || !account.ValidUserID(cmd.Maintainer) {
 		return organizationDomainEntity.ErrInvalid
 	}
 	if s.OpenMembership == nil || s.RequireParentManager == nil {
@@ -309,7 +310,7 @@ func (s Store) List(ctx context.Context, user string, organizationId string) (*t
 
 // CommitLineBinding records the receipt with both ends of the link.
 func (s Store) CommitLineBinding(ctx context.Context, cmd teamdomain.LineBindingChange, verifiedUser string) error {
-	if !validTeamID(cmd.TeamID) || !validTeamID(cmd.RequestID) || !lineid.ValidGroup(cmd.GroupID) || !lineid.ValidUser(cmd.Actor) {
+	if !validTeamID(cmd.TeamID) || !validTeamID(cmd.RequestID) || !lineid.ValidGroup(cmd.GroupID) || !account.ValidUserID(cmd.Actor) {
 		return organizationDomainEntity.ErrInvalid
 	}
 	_, err := orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*struct{}, error) {

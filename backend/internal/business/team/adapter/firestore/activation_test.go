@@ -33,7 +33,7 @@ func TestObservedTeamCanOpenWithLINEAndParentAuthority(t *testing.T) {
 	root := db.Collection("channels").NewDoc()
 	teamID := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	groupID := "C" + strings.Repeat("a", 32)
-	actor := "U" + strings.Repeat("a", 32)
+	actor := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	parent := "a5b7ccea-49f7-4b64-b255-9a79ad22b81f"
 	lineMember := false
 	store := Store{
@@ -127,7 +127,7 @@ func TestObservedTeamCanOpenWithLINEAndParentAuthority(t *testing.T) {
 	if ok, err := store.IsTeamMember(ctx, teamID, actor); err != nil || !ok {
 		t.Fatalf("formal qualification missing: %v %v", ok, err)
 	}
-	target := "U" + strings.Repeat("b", 32)
+	target := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	targetParent := root.Collection("memberships").Doc(firestorekey.Encode("enterprise", parent, target))
 	if _, err := targetParent.Set(ctx, map[string]any{"role": "member", "status": "active", "version": 1, "generation": 1}); err != nil {
 		t.Fatal(err)

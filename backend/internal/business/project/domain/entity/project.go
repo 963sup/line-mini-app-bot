@@ -2,20 +2,19 @@ package entity
 
 import (
 	"errors"
+	account "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
 	"reflect"
 	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
-
-	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
 )
 
 func ValidTypedOwner(kind, id string) bool {
-	return kind == "user" && ValidOwner(id) || kind == "organization" && IsOrganizationOwner(id)
+	return kind == "user" && account.ValidUserID(id) || kind == "organization" && IsOrganizationOwner(id)
 }
 
-func ValidOwner(id string) bool { return lineid.ValidUser(id) || IsOrganizationOwner(id) }
+func ValidOwner(id string) bool { return account.ValidUserID(id) || IsOrganizationOwner(id) }
 
 // Organization owners use the canonical UUID stored by the organization domain.
 var organizationID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)

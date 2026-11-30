@@ -37,6 +37,13 @@ func TestResolveOrCreate(t *testing.T) {
 	if first.err != nil || second.err != nil || first.id == "" || first.id != second.id || string(first.id) == external.Subject {
 		t.Fatalf("concurrent resolution: %+v %+v", first, second)
 	}
+	subject, err := accounts.ExternalSubject(ctx, first.id, external.Issuer, external.Provider)
+	if err != nil || subject != external.Subject {
+		t.Fatalf("reverse binding: %q %v", subject, err)
+	}
+	if _, err := accounts.ExternalSubject(ctx, first.id, external.Issuer, "two"); !errors.Is(err, domain.ErrInvalidIdentity) {
+		t.Fatalf("unexpected provider: %v", err)
+	}
 	other := external
 	other.Provider = "two"
 	id, err := accounts.ResolveOrCreate(ctx, other)

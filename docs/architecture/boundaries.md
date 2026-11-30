@@ -54,6 +54,11 @@ flowchart LR
   Team -->|啟用與資格世代| Membership
   Team -->|管理或指派| Organization
   Team -->|管理或指派| Enterprise
+  Repository -->|typed owner 資格| Authorization
+  Label & Milestone & Wiki -->|庫權| Repository
+  Issue & Discussion -->|同交易查驗分類| Label
+  Issue -->|同交易查驗里程碑| Milestone
+  Milestone -->|依工作狀態計數| Issue
   Repository -->|組織可見性| Organization
   Explore -->|可曝光摘要| Repository
   Collaboration["Issue / Discussion / Object"] -->|庫權與範圍| Repository
@@ -76,24 +81,27 @@ HTTP 與 LINE 入口在啟動時接線。Group HTTP 與 Journal 的群組目錄�
 
 ```mermaid
 flowchart LR
-  discussion --> repository
-  membership --> sharedDoc
-  issue --> repository
-  repository --> issue
-  enterprise --> organization & sharedDoc
-  organization --> membership & enterprise & sharedDoc
-  team --> membership & enterprise & organization & sharedDoc
+  discussion --> repository & label
+  issue --> repository & label
+  label --> repository
+  milestone --> repository & issue
+  wiki --> repository
+  repository --> issue & authorization & identity
+  membership --> sharedDoc & identity
+  enterprise --> organization & sharedDoc & identity
+  organization --> membership & enterprise & sharedDoc & identity
+  team --> membership & enterprise & organization & sharedDoc & identity
   sharedDoc["business/internal 持久化及交易"] --> enterprise & organization
   journal --> repository & project & team
   object --> repository
-  project --> repository & object
+  project --> repository & object & identity
   explore --> repository
   attendance
   summary
   weather
 ```
 
-雙向箭頭可以來自不同套件，例如 Issue 使用庫範圍與標籤，Repository 統計使用 Issue 的計數結果。套件層的編譯依賴仍須無環。
+雙向箭頭可以來自不同套件，例如 Issue 使用庫範圍與 Label 分類值，Repository 統計使用 Issue 的計數結果。套件層的編譯依賴仍須無環。
 
 ## 邊界檢查
 
@@ -103,14 +111,14 @@ flowchart LR
 
 業務根目錄為 backend/internal/business。identity、authorization、membership、enterprise、organization、team、repository、project、issue、milestone、label、discussion、wiki 各依需要組織 domain、application、adapter。attendance、explore、journal、object、summary、weather 保留。維持單一部署與既有 Firestore，模組數不決定資料庫或 Bounded Context 數量。
 
-| 寫入權威                                               | 使用者與公開契約                                            |
-| ------------------------------------------------------ | ----------------------------------------------------------- |
-| [Identity](../design/identity.md) 管帳號與綁定         | HTTP／LINE 驗證結果 → ResolveActor → 用例                   |
-| [Authorization](../design/authorization.md) 管決策語意 | 用例 → Decide；解析 Membership 的關係與資源擁有者提供的事實 |
-| Membership 管成員、角色及世代                          | Enterprise、Organization、Team 治理命令透過資格契約協作     |
-| Repository 管庫歸屬與啟用狀態                          | Project 引用來源；庫內模組使用歸屬事實                      |
-| [Milestone](../design/milestone.md) 管目標與歷史       | Issue 引用同庫 ID；進度讀 Issue 提供的統計                  |
-| [Label](../design/label.md) 管定義及名稱鍵             | Issue、Discussion 管各自指派                                |
-| [Wiki](../design/wiki.md) 管頁與修訂                   | 以 Repository 存取決策限制所有頁面及歷史                    |
+| 寫入權威                                               | 使用者與公開契約                                               |
+| ------------------------------------------------------ | -------------------------------------------------------------- |
+| [Identity](../design/identity.md) 管帳號與綁定         | HTTP／LINE 驗證結果 → ResolveOrCreate → 平台 UserID            |
+| [Authorization](../design/authorization.md) 管決策語意 | Repository → OwnerScope.Allows；依動作查驗當前組織會員或 Owner |
+| Membership 管成員、角色及世代                          | Enterprise、Organization、Team 治理命令透過資格契約協作        |
+| Repository 管庫歸屬與啟用狀態                          | Project 引用來源；庫內模組使用歸屬事實                         |
+| [Milestone](../design/milestone.md) 管目標與歷史       | Issue 引用同庫 ID；進度讀 Issue 提供的統計                     |
+| [Label](../design/label.md) 管定義及名稱鍵             | Issue、Discussion 管各自指派                                   |
+| [Wiki](../design/wiki.md) 管頁與修訂                   | 以 Repository 存取決策限制所有頁面及歷史                       |
 
 由消費端 application 定義窄 Port，bootstrap 作為 Composition Root 接入 Adapter。授權讀取歸屬事實的 Port 不得回呼需再次授權的命令。查詢組裝可合併計數與里程碑，避免雙向套件 import。Domain 禁止依賴 transport、Firestore、其他模組的 adapter；禁止跨模組直接寫 collection、平行維護會員表或新增全域 domain。交易適配須讓資格與引用驗證參與提交重試。

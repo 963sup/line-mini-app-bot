@@ -71,3 +71,50 @@ func (a Accounts) ResolveOrCreate(ctx context.Context, external domain.ExternalI
 	}
 	return id, nil
 }
+
+// ExternalSubject returns the active account's bound identifier in the requested provider.
+func (a Accounts) ExternalSubject(ctx context.Context, id domain.UserID, issuer, provider string) (string, error) {
+	if uuid.Validate(string(id)) != nil {
+		return "", domain.ErrInvalidIdentity
+	}
+	var subject string
+	err := a.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+		user, err := tx.Get(a.Client.Collection("users").Doc(string(id)))
+		if err != nil {
+			return err
+		}
+		state, err := user.DataAt("state")
+		if err != nil {
+			return err
+		}
+		if state != "active" {
+			return domain.ErrInactiveAccount
+		}
+		rows, err := tx.Documents(a.Client.Collection("externalIdentities").Where("userId", "==", string(id)).Where("issuer", "==", issuer).Where("provider", "==", provider).Limit(2)).GetAll()
+		if err != nil {
+			return err
+		}
+		subject = ""
+		for _, row := range rows {
+			var b binding
+			if err := row.DataTo(&b); err != nil {
+				return err
+			}
+			if b.Issuer != issuer || b.Provider != provider {
+				continue
+			}
+			if subject != "" || b.Subject == "" || b.UserID != string(id) || row.Ref.ID != firestorekey.Encode(issuer, provider, b.Subject) {
+				return domain.ErrInvalidIdentity
+			}
+			subject = b.Subject
+		}
+		if subject == "" {
+			return domain.ErrInvalidIdentity
+		}
+		return nil
+	}, db.ReadOnly)
+	if err != nil {
+		return "", err
+	}
+	return subject, nil
+}

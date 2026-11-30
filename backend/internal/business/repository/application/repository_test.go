@@ -22,7 +22,7 @@ func (p candidatePage) Candidates(context.Context, string, string, string) (dto.
 }
 
 func TestListForOwnerPreservesAuthorizationAndContinuation(t *testing.T) {
-	user := "U" + strings.Repeat("a", 32)
+	user := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	service := Service{Store: candidatePage{Page: dto.Page{Items: []entity.Repository{
 		{ID: "group", OwnerType: entity.OwnerUser, OwnerID: user, Status: "ACTIVE"}, {ID: "inactive", OwnerType: entity.OwnerUser, OwnerID: user, Status: "INACTIVE"}, {ID: "personal", OwnerType: entity.OwnerUser, OwnerID: user, Status: "ACTIVE"},
 	}, NextCursor: "more"}}}
@@ -30,7 +30,7 @@ func TestListForOwnerPreservesAuthorizationAndContinuation(t *testing.T) {
 	if err != nil || len(page.Items) != 2 || page.Items[0].ID != "group" || page.Items[1].ID != "personal" || page.NextCursor != "more" {
 		t.Fatalf("unexpected page: %+v, %v", page, err)
 	}
-	page, err = service.List(t.Context(), "U"+strings.Repeat("c", 32), "", user)
+	page, err = service.List(t.Context(), "cccccccc-cccc-4ccc-8ccc-cccccccccccc", "", user)
 	if err != nil || len(page.Items) != 0 || page.NextCursor != "more" {
 		t.Fatalf("unexpected page for another actor: %+v, %v", page, err)
 	}
@@ -55,7 +55,7 @@ func (s *singleRepository) RunAddressChange(_ context.Context, _ string, change 
 }
 
 func TestGetRejectsInactiveRepositoryForItsOwner(t *testing.T) {
-	item := entity.Repository{ID: strings.Repeat("a", 32), OwnerType: entity.OwnerUser, OwnerID: "U" + strings.Repeat("b", 32), Status: "INACTIVE"}
+	item := entity.Repository{ID: strings.Repeat("a", 32), OwnerType: entity.OwnerUser, OwnerID: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", Status: "INACTIVE"}
 	service := Service{Store: singleRepository{item: item}}
 	if _, err := service.Get(t.Context(), item.OwnerID, item.ID); !errors.Is(err, entity.ErrNotFound) {
 		t.Fatalf("inactive repository: got %v, want not found", err)
@@ -63,7 +63,7 @@ func TestGetRejectsInactiveRepositoryForItsOwner(t *testing.T) {
 }
 
 func TestUpdateAddressUsesAuthorizedRepositoryAndVersion(t *testing.T) {
-	owner := "U" + strings.Repeat("b", 32)
+	owner := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	item := entity.Repository{ID: strings.Repeat("a", 32), OwnerType: entity.OwnerUser, OwnerID: owner, Status: "ACTIVE", Version: 3}
 	store := &singleRepository{item: item}
 	service := Service{Store: store, AddressWriter: store}

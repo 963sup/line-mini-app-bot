@@ -150,7 +150,7 @@ func TestEmulatorContainerAndReceiptFailuresDoNotWrite(t *testing.T) {
 	parent := store.repositoryRef(r.ID)
 	for _, mutation := range []map[string]any{
 		{"id": r.ID, "ownerType": r.OwnerType, "ownerId": r.OwnerID, "version": 1, "status": "INACTIVE"},
-		{"id": r.ID, "ownerType": "USER", "ownerId": "Udddddddddddddddddddddddddddddddd", "version": 1, "status": "ACTIVE"},
+		{"id": r.ID, "ownerType": "USER", "ownerId": "dddddddd-dddd-4ddd-8ddd-dddddddddddd", "version": 1, "status": "ACTIVE"},
 	} {
 		if _, err := parent.Set(ctx, mutation); err != nil {
 			t.Fatal(err)

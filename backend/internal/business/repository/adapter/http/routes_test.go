@@ -8,7 +8,7 @@ import (
 )
 
 func TestViewKeepsOwnerIdentityAndInteractionProjection(t *testing.T) {
-	owner := "U" + strings.Repeat("a", 32)
+	owner := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	group := "C" + strings.Repeat("b", 32)
 	got := view(entity.Repository{OwnerType: entity.OwnerUser, OwnerID: owner, InteractionGroupID: group})
 	if got.OwnerId != owner || got.OwnerType != "USER" {

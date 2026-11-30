@@ -5,6 +5,7 @@ package firestore_test
 import (
 	"context"
 	"fmt"
+	milestonedb "github.com/963sup/line-mini-app-bot/internal/business/milestone/adapter/firestore"
 	"net"
 	"os"
 	"runtime"
@@ -118,12 +119,12 @@ func TestEmulatorPerformanceBaseline(t *testing.T) {
 		t.Run(fmt.Sprint(size), func(t *testing.T) {
 			channel := fmt.Sprintf("perf-%d-%d", size, time.Now().UnixNano())
 			root := client.Collection("channels").Doc(channel)
-			actor := "U" + strings.Repeat("a", 32)
+			actor := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 			rid, pid := fmt.Sprintf("%032x", 1), strings.Repeat("f", 32)
 			parent := root.Collection("repositories").Doc(rid)
 			project := root.Collection("users").Doc(actor).Collection("projects").Doc(pid)
 			ps := &projectdb.Store{Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}
-			rs := &repodb.Store{Client: client, ChannelID: channel, CountIssues: issuedb.CountRepositoryIssues, CountDiscussions: discussiondb.CountRepositoryDiscussions, CountProjects: ps.CountRepositoryProjects}
+			rs := &repodb.Store{Client: client, ChannelID: channel, CountIssues: issuedb.CountRepositoryIssues, CountDiscussions: discussiondb.CountRepositoryDiscussions, CountMilestones: milestonedb.CountRepositoryMilestones, CountProjects: ps.CountRepositoryProjects}
 			repositories := &repoapp.Service{Store: rs}
 			proj := &projectapp.Service{Store: ps, Sources: projectsource.Sources{Repositories: repositories}}
 			statistics := repostats.Service{Repositories: repositories, Store: rs}

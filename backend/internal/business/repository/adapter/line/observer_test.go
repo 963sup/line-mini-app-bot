@@ -30,7 +30,7 @@ func (s *observerStore) ObserveGroup(_ context.Context, o repositoryDomainEntity
 
 func (s *observerStore) GetByGroupID(context.Context, string) (repositoryDomainEntity.Repository, error) {
 	s.lookups++
-	return repositoryDomainEntity.Repository{OwnerType: repositoryDomainEntity.OwnerUser, OwnerID: "U" + strings.Repeat("1", 32), Name: s.name}, s.lookupErr
+	return repositoryDomainEntity.Repository{OwnerType: repositoryDomainEntity.OwnerUser, OwnerID: "11111111-1111-4111-8111-111111111111", Name: s.name}, s.lookupErr
 }
 
 func TestActorlessJoinRecordsChat(t *testing.T) {
@@ -43,7 +43,7 @@ func TestActorlessJoinRecordsChat(t *testing.T) {
 }
 
 func TestFollowLeavesRepositoryStateUntouched(t *testing.T) {
-	owner := "U" + strings.Repeat("1", 32)
+	owner := "11111111-1111-4111-8111-111111111111"
 	store := &observerStore{}
 	observer := Observer{Bindings: &repositoryApplication.Bindings{Store: store}}
 	event := webhook.FollowEvent{Source: webhook.UserSource{UserId: owner}, Mode: "active", Timestamp: 123, WebhookEventId: "follow"}

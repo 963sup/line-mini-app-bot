@@ -17,6 +17,7 @@ type (
 )
 
 var (
+	ErrAccountDenied   = errors.New("account unavailable for this identity")
 	ErrRejectedToken   = errors.New("identity token rejected")
 	ErrInvalidClaims   = errors.New("invalid identity claims")
 	ErrInvalidResponse = errors.New("invalid identity response")

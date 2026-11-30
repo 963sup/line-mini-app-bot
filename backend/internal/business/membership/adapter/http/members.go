@@ -4,12 +4,13 @@ package membershiphttp
 import (
 	"context"
 	"errors"
+	account "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
 	"net/http"
 
 	orghttp "github.com/963sup/line-mini-app-bot/internal/business/internal/adapter/http"
 	"github.com/963sup/line-mini-app-bot/internal/business/membership/application"
 	"github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
-	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
+
 	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 	"github.com/google/uuid"
@@ -90,7 +91,7 @@ func (h Handler) SetTeamMember(w http.ResponseWriter, r *http.Request, teamId st
 			ExpectedVersion *int64 `json:"expectedVersion"`
 			RequestID       string `json:"requestId"`
 		}
-		if err := orghttp.Decode(r, w, &input); err != nil || !lineid.ValidUser(userId) || input.ExpectedVersion == nil {
+		if err := orghttp.Decode(r, w, &input); err != nil || !account.ValidUserID(userId) || input.ExpectedVersion == nil {
 			return nil, domain.ErrInvalidQualification
 		}
 		id, err := uuid.Parse(input.RequestID)

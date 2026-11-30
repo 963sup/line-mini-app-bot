@@ -10,6 +10,8 @@ import (
 	"time"
 )
 
+const membershipSubject = "U0123456789abcdef0123456789abcdef"
+
 type membershipTransport func(*http.Request) (*http.Response, error)
 
 func (f membershipTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
@@ -22,7 +24,7 @@ func TestMembershipRequiresMatchingCurrentProfile(t *testing.T) {
 		member     bool
 		failed     bool
 	}{
-		{"matching profile", `{"userId":"actor"}`, 200, true, false},
+		{"matching profile", `{"userId":"` + membershipSubject + `"}`, 200, true, false},
 		{"bad request is unavailable", ``, 400, false, true},
 		{"server failure", ``, 500, false, true},
 		{"not a member", ``, 404, false, false},
@@ -31,13 +33,13 @@ func TestMembershipRequiresMatchingCurrentProfile(t *testing.T) {
 		{"mismatched profile", `{"userId":"another"}`, 200, false, true},
 		{"missing profile", `{}`, 200, false, true},
 		{"invalid JSON", `{`, 200, false, true},
-		{"oversized profile", `{"padding":"` + strings.Repeat("x", 32768) + `","userId":"actor"}`, 200, false, true},
+		{"oversized profile", `{"padding":"` + strings.Repeat("x", 32768) + `","userId":"` + membershipSubject + `"}`, 200, false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			calls := 0
 			client := &http.Client{Transport: membershipTransport(func(r *http.Request) (*http.Response, error) {
 				calls++
-				if r.Method != http.MethodGet || r.URL.Host != "api.line.me" || r.URL.EscapedPath() != "/v2/bot/group/"+group+"/member/actor" || r.Header.Get("Authorization") != "Bearer credential" {
+				if r.Method != http.MethodGet || r.URL.Host != "api.line.me" || r.URL.EscapedPath() != "/v2/bot/group/"+group+"/member/"+membershipSubject || r.Header.Get("Authorization") != "Bearer credential" {
 					t.Fatalf("unexpected membership request: %s %s", r.Method, r.URL)
 				}
 				deadline, ok := r.Context().Deadline()
@@ -47,7 +49,7 @@ func TestMembershipRequiresMatchingCurrentProfile(t *testing.T) {
 				return &http.Response{StatusCode: tc.status, Body: io.NopCloser(strings.NewReader(tc.body)), Header: make(http.Header)}, nil
 			})}
 			membership := Membership{Token: "credential", Client: client}
-			got, err := membership.IsMember(context.Background(), group, "actor")
+			got, err := membership.IsMember(context.Background(), group, membershipSubject)
 			if got != tc.member || errors.Is(err, ErrMembershipUnavailable) != tc.failed || calls != 1 {
 				t.Fatalf("member=%v err=%v calls=%d", got, err, calls)
 			}
@@ -65,11 +67,12 @@ func TestMembershipFailsClosedBeforeSendingInvalidInput(t *testing.T) {
 		membership  *Membership
 		group, user string
 	}{
-		{nil, group, "actor"},
-		{&Membership{Token: "credential"}, group, "actor"},
-		{&Membership{Client: client}, group, "actor"},
-		{&Membership{Token: "credential", Client: client}, "bad-group", "actor"},
+		{nil, group, membershipSubject},
+		{&Membership{Token: "credential"}, group, membershipSubject},
+		{&Membership{Client: client}, group, membershipSubject},
+		{&Membership{Token: "credential", Client: client}, "bad-group", membershipSubject},
 		{&Membership{Token: "credential", Client: client}, group, ""},
+		{&Membership{Token: "credential", Client: client}, group, "18c31097-d989-48b8-a066-ea2bac9c5bf1"},
 	} {
 		if got, err := tc.membership.IsMember(context.Background(), tc.group, tc.user); got || !errors.Is(err, ErrMembershipUnavailable) {
 			t.Fatalf("invalid request allowed: member=%v err=%v", got, err)
@@ -86,7 +89,7 @@ func TestMembershipCancellationAndRedirectStayUnavailable(t *testing.T) {
 			return nil, r.Context().Err()
 		})}
 		membership := Membership{Token: "credential", Client: client}
-		if member, err := membership.IsMember(ctx, group, "actor"); member || !errors.Is(err, ErrMembershipUnavailable) {
+		if member, err := membership.IsMember(ctx, group, membershipSubject); member || !errors.Is(err, ErrMembershipUnavailable) {
 			t.Fatalf("cancelled membership allowed: %v %v", member, err)
 		}
 	})
@@ -97,7 +100,7 @@ func TestMembershipCancellationAndRedirectStayUnavailable(t *testing.T) {
 			return &http.Response{StatusCode: http.StatusFound, Header: http.Header{"Location": []string{"https://another.example/profile"}}, Body: io.NopCloser(strings.NewReader("")), Request: r}, nil
 		})}
 		membership := Membership{Token: "credential", Client: client}
-		if member, err := membership.IsMember(context.Background(), group, "actor"); member || !errors.Is(err, ErrMembershipUnavailable) || calls != 1 {
+		if member, err := membership.IsMember(context.Background(), group, membershipSubject); member || !errors.Is(err, ErrMembershipUnavailable) || calls != 1 {
 			t.Fatalf("redirect membership allowed or followed: %v %v calls=%d", member, err, calls)
 		}
 	})
@@ -116,7 +119,7 @@ func TestMembershipLookupBudgets(t *testing.T) {
 				return nil, errors.New("network unavailable")
 			})}
 			m := &Membership{Token: "credential", Client: client, Timeout: budget}
-			if member, err := m.IsMember(context.Background(), group, "actor"); member || !errors.Is(err, ErrMembershipUnavailable) {
+			if member, err := m.IsMember(context.Background(), group, membershipSubject); member || !errors.Is(err, ErrMembershipUnavailable) {
 				t.Fatalf("network failure authorized: %v %v", member, err)
 			}
 		})
@@ -128,7 +131,7 @@ func TestMembershipLookupBudgets(t *testing.T) {
 		return nil, r.Context().Err()
 	})}
 	m := &Membership{Token: "credential", Client: client, Timeout: 5 * time.Second}
-	if member, err := m.IsMember(ctx, group, "actor"); member || !errors.Is(err, ErrMembershipUnavailable) {
+	if member, err := m.IsMember(ctx, group, membershipSubject); member || !errors.Is(err, ErrMembershipUnavailable) {
 		t.Fatalf("timeout authorized: %v %v", member, err)
 	}
 }

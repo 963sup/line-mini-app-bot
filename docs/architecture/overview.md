@@ -33,6 +33,8 @@ flowchart LR
 
 OpenAPI 定義跨程序契約；前端與後端各自使用生成型別。Business 擁有用例，Platform 提供身分驗證、儲存及外部服務能力，Bootstrap 在同一程序接線。
 
+Identity 解析使用者帳號，Authorization 裁決 Repository 的讀取、協作與管理資格。Label、Milestone、Wiki 各有獨立的用例與儲存 Adapter，資源歸屬 Repository。組裝與跨域交易見[架構邊界](boundaries.md#目標模組與資料所有權)。
+
 ## 執行入口
 
 - `backend/main.go` 啟動服務或具名維運命令。

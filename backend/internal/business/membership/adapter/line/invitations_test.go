@@ -8,7 +8,7 @@ import (
 )
 
 func TestInvitationCommandScopeOnRedelivery(t *testing.T) {
-	h := Handler(nil, nil)
+	h := Handler(nil)
 	for _, redelivery := range []bool{false, true} {
 		e := webhook.MessageEvent{
 			Mode: "active", WebhookEventId: "event", ReplyToken: "reply",

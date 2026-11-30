@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -45,12 +46,28 @@ func validChannelID(id string) bool {
 	return id != "" && strings.Trim(id, "0123456789") == ""
 }
 
-func lineMembership(token string, timeout time.Duration) *lineplatform.Membership {
+type accountMembership struct {
+	remote   *lineplatform.Membership
+	accounts *lineAccounts
+}
+
+func (m *accountMembership) IsMember(ctx context.Context, group, actor string) (bool, error) {
+	if m == nil || m.accounts == nil || m.remote == nil {
+		return false, lineplatform.ErrMembershipUnavailable
+	}
+	subject, err := m.accounts.subject(ctx, actor)
+	if err != nil {
+		return false, err
+	}
+	return m.remote.IsMember(ctx, group, subject)
+}
+
+func lineMembership(accounts *lineAccounts, token string, timeout time.Duration) *accountMembership {
 	if token == "" {
 		return nil
 	}
-	return &lineplatform.Membership{
+	return &accountMembership{accounts: accounts, remote: &lineplatform.Membership{
 		Token: token, Timeout: timeout,
 		Client: &http.Client{Transport: httptransport.TraceTransport{}, Timeout: timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
-	}
+	}}
 }

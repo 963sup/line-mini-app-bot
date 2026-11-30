@@ -13,6 +13,8 @@
 | Authority | 成員關係、擁有權、審核資格或服務帳戶允許範圍              |
 | Policy    | 業務規則；與「有沒有權」分開判斷                          |
 
+Repository 先驗證庫啟用狀態及 typed owner。Authorization 的 `OwnerScope.Allows` 判斷個人所有權，或查驗本次操作需要的組織資格。讀取及協作使用有效會員事實，管理操作使用現任 Owner 事實。Firestore 寫入沿用提交交易提供的資格查詢。其他領域仍保有各自的操作資格與狀態規則。[共用決策](../../backend/internal/business/authorization/application/repository.go) · [Repository 接線](../../backend/internal/business/repository/application/repository.go)
+
 ## 決策流程
 
 ```mermaid
@@ -61,7 +63,7 @@ flowchart LR
 
 授權改名時保留 Label ID；新名稱仍需在同庫唯一，名稱綁定與標籤在同一交易更新。以原建立鍵重送原請求，應取回同一 ID 與目前名稱。改名不需要逐筆更新 Issue 或 Discussion。Organization-owned Repository 在寫入交易以 CanContribute 核對組織協作資格，再依內容領域核對分類或改名條件；個人 Repository 僅限本人。改名須提交讀到的原名稱，名稱過期回 409。
 
-[標籤契約](../../api/contract/repository/labels.yaml) · [改名及重送案例](../../backend/internal/business/repository/adapter/firestore/labels_test.go)
+[標籤契約](../../api/contract/repository/labels.yaml) · [改名及重送案例](../../backend/internal/business/label/adapter/firestore/labels_test.go)
 
 ## 企業自助開通資格
 

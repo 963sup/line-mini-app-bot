@@ -40,7 +40,7 @@ func grantRef(root *firestore.DocumentRef, group string) *firestore.DocumentRef 
 	return root.Collection("lineGroupSetupOperators").Doc(group)
 }
 func (s Store) Record(ctx context.Context, group, id, actor, kind, target, action string) error {
-	if !lineid.ValidGroup(group) || !lineid.ValidUser(actor) || !validUUID(id) || (action != "request" && action != "approve") {
+	if !lineid.ValidGroup(group) || !validUUID(actor) || !validUUID(id) || (action != "request" && action != "approve") {
 		return ErrInvalid
 	}
 	switch kind {
@@ -116,7 +116,7 @@ func Signer(tx *firestore.Transaction, root *firestore.DocumentRef, group, id, a
 		return "", err
 	}
 	signer, _ := nomination.Data()["userId"].(string)
-	if !lineid.ValidUser(signer) {
+	if !validUUID(signer) {
 		return "", ErrDenied
 	}
 	if signer == actor {

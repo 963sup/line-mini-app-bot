@@ -81,14 +81,14 @@
     },
     "repository.labels": {
       "contract": "repository/labels.yaml",
-      "adapter": "backend/internal/business/repository/adapter/http/labels/routes.go",
-      "core": "backend/internal/business/repository/domain/entity/labels/labels.go",
+      "adapter": "backend/internal/business/label/adapter/http/routes.go",
+      "core": "backend/internal/business/label/domain/labels.go",
       "specification": "docs/design/domain_rules.md"
     },
     "repository.milestones": {
       "contract": "repository/milestones.yaml",
-      "adapter": "backend/internal/business/repository/adapter/http/milestones/routes.go",
-      "core": "backend/internal/business/repository/domain/entity/milestones/milestone.go",
+      "adapter": "backend/internal/business/milestone/adapter/http/routes.go",
+      "core": "backend/internal/business/milestone/domain/milestone.go",
       "specification": "docs/design/domain_rules.md"
     },
     "issue": {
@@ -201,8 +201,8 @@
     },
     "repository.wiki": {
       "contract": "repository/wiki.yaml",
-      "core": "backend/internal/business/repository/domain/entity/wiki/wiki.go",
-      "adapter": "backend/internal/business/repository/adapter/http/wiki/routes.go",
+      "core": "backend/internal/business/wiki/domain/wiki.go",
+      "adapter": "backend/internal/business/wiki/adapter/http/routes.go",
       "specification": "docs/design/domain_rules.md"
     },
     "organization": {
@@ -837,9 +837,9 @@
       "method": "GET",
       "path": "/api/v1/repositories/{repositoryId}/labels",
       "owner": "repository.labels",
-      "adapter": "backend/internal/business/repository/adapter/http/labels/routes.go",
+      "adapter": "backend/internal/business/label/adapter/http/routes.go",
       "handler": "ListLabels",
-      "core": "backend/internal/business/repository/domain/entity/labels/labels.go",
+      "core": "backend/internal/business/label/domain/labels.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
         "frontend/miniapp/src/business/repository/labels/View.tsx",
@@ -852,9 +852,9 @@
       "method": "POST",
       "path": "/api/v1/repositories/{repositoryId}/labels",
       "owner": "repository.labels",
-      "adapter": "backend/internal/business/repository/adapter/http/labels/routes.go",
+      "adapter": "backend/internal/business/label/adapter/http/routes.go",
       "handler": "CreateLabel",
-      "core": "backend/internal/business/repository/domain/entity/labels/labels.go",
+      "core": "backend/internal/business/label/domain/labels.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
         "frontend/miniapp/src/business/repository/labels/View.tsx"
@@ -866,9 +866,9 @@
       "method": "PATCH",
       "path": "/api/v1/repositories/{repositoryId}/labels/{id}",
       "owner": "repository.labels",
-      "adapter": "backend/internal/business/repository/adapter/http/labels/routes.go",
+      "adapter": "backend/internal/business/label/adapter/http/routes.go",
       "handler": "RenameLabel",
-      "core": "backend/internal/business/repository/domain/entity/labels/labels.go",
+      "core": "backend/internal/business/label/domain/labels.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
         "frontend/miniapp/src/business/repository/labels/View.tsx"
@@ -880,9 +880,9 @@
       "method": "GET",
       "path": "/api/v1/repositories/{repositoryId}/milestones",
       "owner": "repository.milestones",
-      "adapter": "backend/internal/business/repository/adapter/http/milestones/routes.go",
+      "adapter": "backend/internal/business/milestone/adapter/http/routes.go",
       "handler": "ListMilestones",
-      "core": "backend/internal/business/repository/domain/entity/milestones/milestone.go",
+      "core": "backend/internal/business/milestone/domain/milestone.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
         "frontend/miniapp/src/business/repository/milestones/View.tsx",
@@ -895,9 +895,9 @@
       "method": "POST",
       "path": "/api/v1/repositories/{repositoryId}/milestones",
       "owner": "repository.milestones",
-      "adapter": "backend/internal/business/repository/adapter/http/milestones/routes.go",
+      "adapter": "backend/internal/business/milestone/adapter/http/routes.go",
       "handler": "CreateMilestone",
-      "core": "backend/internal/business/repository/domain/entity/milestones/milestone.go",
+      "core": "backend/internal/business/milestone/domain/milestone.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
         "frontend/miniapp/src/business/repository/milestones/View.tsx"
@@ -909,9 +909,9 @@
       "method": "GET",
       "path": "/api/v1/repositories/{repositoryId}/milestones/{id}",
       "owner": "repository.milestones",
-      "adapter": "backend/internal/business/repository/adapter/http/milestones/routes.go",
+      "adapter": "backend/internal/business/milestone/adapter/http/routes.go",
       "handler": "GetMilestone",
-      "core": "backend/internal/business/repository/domain/entity/milestones/milestone.go",
+      "core": "backend/internal/business/milestone/domain/milestone.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
         "frontend/miniapp/src/business/repository/milestones/View.tsx"
@@ -923,9 +923,9 @@
       "method": "PATCH",
       "path": "/api/v1/repositories/{repositoryId}/milestones/{id}",
       "owner": "repository.milestones",
-      "adapter": "backend/internal/business/repository/adapter/http/milestones/routes.go",
+      "adapter": "backend/internal/business/milestone/adapter/http/routes.go",
       "handler": "UpdateMilestone",
-      "core": "backend/internal/business/repository/domain/entity/milestones/milestone.go",
+      "core": "backend/internal/business/milestone/domain/milestone.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
         "frontend/miniapp/src/business/repository/milestones/View.tsx"
@@ -1285,8 +1285,8 @@
       "consumers": [
         "frontend/miniapp/src/business/repository/wiki/View.tsx"
       ],
-      "core": "backend/internal/business/repository/domain/entity/wiki/wiki.go",
-      "adapter": "backend/internal/business/repository/adapter/http/wiki/routes.go",
+      "core": "backend/internal/business/wiki/domain/wiki.go",
+      "adapter": "backend/internal/business/wiki/adapter/http/routes.go",
       "specification": "docs/design/domain_rules.md"
     },
     {
@@ -1299,8 +1299,8 @@
       "consumers": [
         "frontend/miniapp/src/business/repository/wiki/View.tsx"
       ],
-      "core": "backend/internal/business/repository/domain/entity/wiki/wiki.go",
-      "adapter": "backend/internal/business/repository/adapter/http/wiki/routes.go",
+      "core": "backend/internal/business/wiki/domain/wiki.go",
+      "adapter": "backend/internal/business/wiki/adapter/http/routes.go",
       "specification": "docs/design/domain_rules.md"
     },
     {
@@ -1313,8 +1313,8 @@
       "consumers": [
         "frontend/miniapp/src/business/repository/wiki/View.tsx"
       ],
-      "core": "backend/internal/business/repository/domain/entity/wiki/wiki.go",
-      "adapter": "backend/internal/business/repository/adapter/http/wiki/routes.go",
+      "core": "backend/internal/business/wiki/domain/wiki.go",
+      "adapter": "backend/internal/business/wiki/adapter/http/routes.go",
       "specification": "docs/design/domain_rules.md"
     },
     {
@@ -1327,8 +1327,8 @@
       "consumers": [
         "frontend/miniapp/src/business/repository/wiki/View.tsx"
       ],
-      "core": "backend/internal/business/repository/domain/entity/wiki/wiki.go",
-      "adapter": "backend/internal/business/repository/adapter/http/wiki/routes.go",
+      "core": "backend/internal/business/wiki/domain/wiki.go",
+      "adapter": "backend/internal/business/wiki/adapter/http/routes.go",
       "specification": "docs/design/domain_rules.md"
     },
     {
@@ -1341,8 +1341,8 @@
       "consumers": [
         "frontend/miniapp/src/business/repository/wiki/View.tsx"
       ],
-      "core": "backend/internal/business/repository/domain/entity/wiki/wiki.go",
-      "adapter": "backend/internal/business/repository/adapter/http/wiki/routes.go",
+      "core": "backend/internal/business/wiki/domain/wiki.go",
+      "adapter": "backend/internal/business/wiki/adapter/http/routes.go",
       "specification": "docs/design/domain_rules.md"
     },
     {

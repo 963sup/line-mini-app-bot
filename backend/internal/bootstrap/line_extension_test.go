@@ -49,7 +49,7 @@ func TestAdditionalCapabilityAtSignedWebhook(t *testing.T) {
 		}
 		tokens = append(tokens, token)
 		return nil
-	}, channel.Dispatch{Commands: []channel.Handler{h}})
+	}, channel.Dispatch{ResolveAccount: func(context.Context, string) (string, error) { return "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", nil }, Commands: []channel.Handler{h}})
 	body := `{"events":[
 		{"type":"message","message":{"type":"text","text":"/example"},"replyToken":"command"},
 		{"type":"message","message":{"type":"text","text":"/ex"},"replyToken":"alias"},

@@ -11,7 +11,7 @@ import (
 )
 
 func TestProjectOwnershipIndependentOfSelectedRepository(t *testing.T) {
-	owner := "U" + strings.Repeat("a", 32)
+	owner := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	defaultRepo, otherRepo := strings.Repeat("b", 32), strings.Repeat("c", 32)
 	doc := encodeProject(projectDomainEntity.Project{OwnerID: owner, DefaultRepositoryID: defaultRepo})
 	if !doc.belongsTo(projectApplicationPort.Scope{OwnerType: "user", OwnerID: owner, SourceRepositoryID: otherRepo}) {

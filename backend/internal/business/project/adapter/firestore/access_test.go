@@ -3,6 +3,7 @@ package firestore_test
 import objectdb "github.com/963sup/line-mini-app-bot/internal/business/object/adapter/firestore"
 
 import (
+	milestonedb "github.com/963sup/line-mini-app-bot/internal/business/milestone/adapter/firestore"
 	repositoryApplication "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
 	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
@@ -220,7 +221,7 @@ func TestOrganizationProjectStorageAndAuthorization(t *testing.T) {
 	if _, err = root.Collection("organizations").Doc(gid).Collection("projects").Doc(created.ID).Get(ctx); err != nil {
 		t.Fatal(err)
 	}
-	repoStore := &repoDB.Store{Client: client, ChannelID: channel, CountIssues: issuedb.CountRepositoryIssues, CountDiscussions: discussiondb.CountRepositoryDiscussions, CountProjects: store.CountRepositoryProjects}
+	repoStore := &repoDB.Store{Client: client, ChannelID: channel, CountIssues: issuedb.CountRepositoryIssues, CountDiscussions: discussiondb.CountRepositoryDiscussions, CountMilestones: milestonedb.CountRepositoryMilestones, CountProjects: store.CountRepositoryProjects}
 	counts, err := repoStore.Statistics(ctx, repositoryDomainEntity.Repository{ID: rid, OwnerType: repositoryDomainEntity.OwnerOrganization, OwnerID: gid, Status: "ACTIVE"})
 	if err != nil || counts.Projects != 1 {
 		t.Fatalf("statistics must count new canonical project without legacy copy: %+v %v", counts, err)
@@ -364,7 +365,7 @@ func TestPersonalRepositoryAndProject(t *testing.T) {
 	})
 	channel := "personal-" + strconv.FormatInt(time.Now().UnixNano(), 10)
 	root := client.Collection("channels").Doc(channel)
-	owner, other := "U"+strings.Repeat("a", 32), "U"+strings.Repeat("b", 32)
+	owner, other := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	repos := &repoDB.Store{Client: client, ChannelID: channel}
 	for range 2 {
 		if err := repos.CreateRepository(ctx, owner, strings.Repeat("c", 32), "個人儲存庫", repositoryDomainEntity.OwnerUser, owner); err != nil {
@@ -577,7 +578,7 @@ func TestCopyPersonalProjectToOrganization(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(unchanged.Settings, settings) {
 		t.Fatal("copy changed original", err)
 	}
-	outsider := "U" + strings.Repeat("b", 32)
+	outsider := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	if _, err = svc.Create(ctx, outsider, "user", outsider, "project-copy-denied", input); !errors.Is(err, projectDomainEntity.ErrNotFound) {
 		t.Fatal("source read should be denied", err)
 	}
@@ -596,7 +597,7 @@ func TestCopyPersonalProjectToOrganization(t *testing.T) {
 	if _, err = svc.Create(ctx, actor, "organization", org, "project-copy-0001", input); !errors.Is(err, projectDomainEntity.ErrCreationConflict) {
 		t.Fatal(err)
 	}
-	if _, err = svc.Create(ctx, "U"+strings.Repeat("b", 32), "organization", org, "project-copy-0002", input); !errors.Is(err, projectDomainEntity.ErrNotFound) {
+	if _, err = svc.Create(ctx, "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "organization", org, "project-copy-0002", input); !errors.Is(err, projectDomainEntity.ErrNotFound) {
 		t.Fatal(err)
 	}
 	// The destination remains readable after the source organization revokes access.

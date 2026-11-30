@@ -19,18 +19,30 @@ func TestDependencyBoundaries(t *testing.T) {
 		t.Fatal(err)
 	}
 	core := map[string][]string{
-		// Issues use Repository-owned scope and label values, not its adapters.
+		// Issue uses Repository scope and Label classification values.
 		"business/issue/application/command": {"business/repository/domain/entity"},
 		"business/issue/application/port":    {"business/repository/domain/entity"},
 		"business/issue/application/query":   {"business/repository/domain/entity"},
-		"business/issue/domain/entity":       {"business/repository/domain/entity", "business/repository/domain/entity/labels"},
+		"business/issue/domain/entity":       {"business/repository/domain/entity", "business/label/domain"},
+
+		"business/repository/application":     {"business/authorization/application"},
+		"business/label/application":          {"business/repository/domain/entity"},
+		"business/label/application/port":     {"business/repository/domain/entity"},
+		"business/label/domain":               {"business/repository/domain/entity"},
+		"business/milestone/application":      {"business/repository/domain/entity"},
+		"business/milestone/application/port": {"business/repository/domain/entity"},
+		"business/milestone/domain":           {"business/repository/domain/entity"},
+		"business/wiki/application":           {"business/repository/domain/entity"},
+		"business/wiki/application/port":      {"business/repository/domain/entity"},
+		"business/wiki/domain":                {"business/repository/domain/entity"},
 		// Organization owns transfers; Membership owns opaque member references.
-		"business/organization/application":       {"business/membership/domain", "platform/line/lineid"},
+		"business/organization/application":       {"business/membership/domain", "business/identity/domain"},
 		"business/journal/application/query":      {"business/team/application/dto", "business/team/domain/entity"},
 		"platform/line/lineid":                    {},
 		"business/team/application/query":         {"platform/line/lineid"},
-		"business/project/domain/entity":          {"platform/line/lineid"},
-		"business/discussion/domain/entity":       {"business/repository/domain/entity", "business/repository/domain/entity/labels"},
+		"business/project/domain/entity":          {"business/identity/domain"},
+		"business/repository/domain/entity":       {"business/identity/domain"},
+		"business/discussion/domain/entity":       {"business/repository/domain/entity", "business/label/domain"},
 		"business/discussion/application/port":    {"business/repository/domain/entity"},
 		"business/discussion/application/command": {"business/repository/domain/entity"},
 		"business/discussion/application/query":   {"business/repository/domain/entity"},
@@ -42,7 +54,7 @@ func TestDependencyBoundaries(t *testing.T) {
 		"platform/authentication":                 {},
 	}
 	allowedTransport := map[string][]string{
-		"transport/line":             {"platform/line", "platform/line/lineid"},
+		"transport/line":             {"platform/authentication", "platform/line", "platform/line/lineid"},
 		"transport/http/identity":    {"platform/authentication", "platform/authentication/session", "transport/http", "transport/http/api", "transport/http/api/generated"},
 		"transport/http/api":         {"transport/http", "transport/http/api/generated"},
 		"transport/http/geolocation": {"transport/http/browser"},
@@ -69,7 +81,7 @@ func TestDependencyBoundaries(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if dir == "business/project/adapter/firestore" {
+		if len(parts) >= 4 && parts[0] == "business" && parts[2] == "adapter" && parts[3] == "firestore" {
 			ast.Inspect(file, func(node ast.Node) bool {
 				call, ok := node.(*ast.CallExpr)
 				if !ok || len(call.Args) != 1 {
@@ -84,6 +96,21 @@ func TestDependencyBoundaries(t *testing.T) {
 					return true
 				}
 				collection, _ := strconv.Unquote(name.Value)
+				var owner string
+				switch collection {
+				case "labels", "labelNames", "labelCreationReceipts":
+					owner = "label"
+				case "milestones", "milestonesCreationReceipts":
+					owner = "milestone"
+				case "wikiPages", "wikiTitles":
+					owner = "wiki"
+				}
+				if owner != "" && parts[1] != owner {
+					t.Errorf("%s accesses %s directly; use the %s module's transaction operation", rel, collection, owner)
+				}
+				if dir != "business/project/adapter/firestore" {
+					return true
+				}
 				switch collection {
 				case "repositories", "issues", "discussions", "objects":
 					t.Errorf("%s accesses %s directly; use the source owner's transaction reader", rel, collection)

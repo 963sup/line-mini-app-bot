@@ -1,6 +1,7 @@
 package firestore
 
 import (
+	account "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
 	issuedto "github.com/963sup/line-mini-app-bot/internal/business/issue/application/dto"
 	repositoryapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
 	repositoryApplicationDto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
@@ -29,6 +30,7 @@ type Store struct {
 	OrganizationVisible func(*db.Transaction, *db.DocumentRef, string, string) (bool, error)
 	CountIssues         func(func(db.Query) *db.DocumentIterator, *db.DocumentRef, string) (issuedto.StateCounts, error)
 	CountDiscussions    func(*db.Transaction, *db.DocumentRef) (int64, error)
+	CountMilestones     func(*db.Transaction, *db.DocumentRef) (int64, error)
 	CountProjects       func(*db.Transaction, string, string, string) (int64, error)
 	Client              *db.Client
 	ChannelID           string
@@ -114,7 +116,7 @@ func (s *Store) ObserveGroup(ctx context.Context, o repositoryDomainEntity.Group
 		}
 		seen := map[string]bool{}
 		for _, user := range o.Users {
-			if !lineid.ValidUser(user) || seen[user] {
+			if !account.ValidUserID(user) || seen[user] {
 				continue
 			}
 			seen[user] = true
@@ -154,22 +156,22 @@ func (s *Store) GetByID(ctx context.Context, id string) (repositoryDomainEntity.
 
 // CanContribute reports whether the actor can still write to this owner in the transaction.
 func (s *Store) CanContribute(tx *db.Transaction, id, owner, actor string) (bool, error) {
-	return s.CanRead(tx, id, owner, actor)
+	return s.checkOwner(tx, id, "", owner, actor, repositoryapp.CanContribute)
 }
 
 // CanRead checks the repository and its owner in the caller’s transaction.
 func (s *Store) CanRead(tx *db.Transaction, id, owner, actor string) (bool, error) {
-	return s.canReadOwner(tx, id, "", owner, actor)
+	return s.checkOwner(tx, id, "", owner, actor, repositoryapp.CanRead)
 }
 
 func (s *Store) CanReadOwned(tx *db.Transaction, id, kind, owner, actor string) (bool, error) {
 	if kind != "user" && kind != "organization" {
 		return false, nil
 	}
-	return s.canReadOwner(tx, id, kind, owner, actor)
+	return s.checkOwner(tx, id, kind, owner, actor, repositoryapp.CanRead)
 }
 
-func (s *Store) canReadOwner(tx *db.Transaction, id, kind, owner, actor string) (bool, error) {
+func (s *Store) checkOwner(tx *db.Transaction, id, kind, owner, actor string, decide func(string, repositoryDomainEntity.Repository, repositoryport.CheckOrganization) (bool, error)) (bool, error) {
 	current, err := decode(tx.Get(s.repositoryRef(id)))
 	if err == repositoryDomainEntity.ErrNotFound {
 		return false, nil
@@ -180,7 +182,7 @@ func (s *Store) canReadOwner(tx *db.Transaction, id, kind, owner, actor string) 
 	if current.OwnerID != owner || kind != "" && strings.ToLower(string(current.OwnerType)) != kind {
 		return false, nil
 	}
-	return repositoryapp.CanRead(actor, current, s.organizationCheck(tx))
+	return decide(actor, current, s.organizationCheck(tx))
 }
 
 func (s *Store) organizationCheck(tx *db.Transaction) repositoryport.CheckOrganization {

@@ -13,7 +13,7 @@ import (
 	"github.com/line/line-bot-sdk-go/v8/linebot/webhook"
 )
 
-func Handler(service *application.Service, checkAccount func(context.Context, string) (bool, error)) transport.Handler {
+func Handler(service *application.Service) transport.Handler {
 	return transport.Handler{
 		Owner: "membership", Commands: []string{"邀請加入", "接受邀請", "撤銷邀請"},
 		Failure: "membership temporarily unavailable", RetryOnSendFailure: true,
@@ -49,15 +49,6 @@ func Handler(service *application.Service, checkAccount func(context.Context, st
 				raw, err := base64.RawURLEncoding.DecodeString(args[1])
 				if err != nil || len(raw) != 32 || base64.RawURLEncoding.EncodeToString(raw) != args[1] {
 					return reply("邀請碼無效。")
-				}
-			}
-			if checkAccount != nil {
-				active, err := checkAccount(ctx, source.UserId)
-				if err != nil {
-					return transport.Reply{}, true, err
-				}
-				if !active {
-					return reply("帳號無法使用。")
 				}
 			}
 			var err error

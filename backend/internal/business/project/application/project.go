@@ -30,7 +30,7 @@ func (s *Service) resolveProjectScope(ctx context.Context, actor, ownerType, id 
 		}
 		return scope, s.AuthorizeOrganization(ctx, actor, scope.OwnerID)
 	}
-	if ownerType == "user" && projectDomainEntity.ValidOwner(scope.OwnerID) {
+	if projectDomainEntity.ValidTypedOwner(ownerType, scope.OwnerID) && ownerType == "user" {
 		if actor != scope.OwnerID {
 			return projectApplicationPort.Scope{}, projectDomainEntity.ErrNotFound
 		}

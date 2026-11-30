@@ -211,8 +211,8 @@ func (s *store) Inspections(context.Context, projectApplicationPort.Scope, strin
 }
 
 func TestPersonalProjectOwner(t *testing.T) {
-	owner := "U" + strings.Repeat("a", 32)
-	other := "U" + strings.Repeat("b", 32)
+	owner := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	other := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	svc := &application.Service{Sources: &sources{space: owner}, Store: &store{}}
 	ctx := context.Background()
 	project, err := svc.Create(ctx, owner, "user", owner, "personal-project-0001", projectDomainEntity.Content{Title: "個人專案", SourceRepositoryID: strings.Repeat("c", 32)})

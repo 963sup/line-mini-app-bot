@@ -3,6 +3,7 @@ package firestore
 import (
 	"context"
 	"errors"
+	labeldb "github.com/963sup/line-mini-app-bot/internal/business/label/adapter/firestore"
 	"net"
 	"os"
 	"strings"
@@ -10,11 +11,11 @@ import (
 	"time"
 
 	db "cloud.google.com/go/firestore"
+	labels "github.com/963sup/line-mini-app-bot/internal/business/label/domain"
 	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 	repositoryapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
 	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
-	labels "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity/labels"
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/groupapproval"
 	"github.com/963sup/line-mini-app-bot/internal/testutil/membershipfixture"
@@ -35,7 +36,7 @@ func TestUpdateAddressPersistsOnceAndRejectsStaleVersion(t *testing.T) {
 	store := &Store{Client: client, ChannelID: "channel"}
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	current := repositoryDomainEntity.Repository{
-		ID: strings.Repeat("a", 32), OwnerType: repositoryDomainEntity.OwnerUser, OwnerID: "U" + strings.Repeat("b", 32),
+		ID: strings.Repeat("a", 32), OwnerType: repositoryDomainEntity.OwnerUser, OwnerID: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
 		Status: "ACTIVE", Version: 1, CreatedAt: now, UpdatedAt: now,
 	}
 	if _, err := store.repositoryRef(current.ID).Set(ctx, document{
@@ -78,7 +79,7 @@ func TestGroupObservationSeparatesOwnerAndBindingLifecycle(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = client.Close() })
 	store := &Store{Client: client, ChannelID: client.Collection("channels").NewDoc().ID}
-	owner := "U" + strings.Repeat("1", 32)
+	owner := "11111111-1111-4111-8111-111111111111"
 	group := "C" + strings.Repeat("2", 32)
 	at := time.Now().UTC()
 	event := repositoryDomainEntity.GroupObservation{GroupID: group, Status: "INACTIVE", EventID: "leave-first", At: at}
@@ -168,7 +169,7 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 	})
 	root := client.Collection("channels").NewDoc()
 	org := root.Collection("organizations").Doc("11111111-1111-4111-8111-111111111111")
-	user := "U" + strings.Repeat("b", 32)
+	user := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	store := &Store{Client: client, ChannelID: root.ID}
 	organizations := orgdb.Store{DB: client, Channel: root.ID, OrganizationMember: membershipdb.OrganizationMember}
 	store.FormalOwner = organizations.FormalOwner
@@ -190,7 +191,7 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	member := "U" + strings.Repeat("c", 32)
+	member := "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
 	if _, err := membershipfixture.SetActive(ctx, org, member, true); err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +201,7 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 	if _, err := service.UpdateAddress(ctx, member, rid, 1, address, time.Now()); !errors.Is(err, repositoryDomainEntity.ErrNotFound) {
 		t.Fatalf("ordinary member address write: %v", err)
 	}
-	other := "U" + strings.Repeat("d", 32)
+	other := "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
 	if _, err := membershipfixture.Organization(ctx, root.Collection("organizations").Doc("22222222-2222-4222-8222-222222222222"), other); err != nil {
 		t.Fatal(err)
 	}
@@ -217,11 +218,12 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 	if _, err := service.Get(ctx, user, rid); err != nil {
 		t.Fatal(err)
 	}
-	label, err := store.CreateLabel(ctx, current, user, "create-label-receipt", "工程")
+	labelStore := labeldb.Store{Client: client, ChannelID: root.ID, CanContribute: store.CanContribute}
+	label, err := labelStore.CreateLabel(ctx, current, user, "create-label-receipt", "工程")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.RenameLabel(ctx, current, member, label.ID, "工程", "協作"); err != nil {
+	if _, err := labelStore.RenameLabel(ctx, current, member, label.ID, "工程", "協作"); err != nil {
 		t.Fatal(err)
 	}
 	// The revoking transaction observes the repository version at its serialization point.
@@ -257,15 +259,18 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 	if _, err := service.UpdateAddress(ctx, user, rid, current.Version, address, time.Now()); !errors.Is(err, repositoryDomainEntity.ErrNotFound) {
 		t.Fatalf("revoked member: %v", err)
 	}
-	if _, err := store.CreateLabel(ctx, current, user, "create-label-receipt", "工程"); !errors.Is(err, labels.ErrNotFound) {
+	if _, err := labelStore.CreateLabel(ctx, current, user, "create-label-receipt", "工程"); !errors.Is(err, labels.ErrNotFound) {
 		t.Fatalf("revoked replay: %v", err)
 	}
-	if _, err := store.RenameLabel(ctx, current, user, label.ID, "協作", "已改"); !errors.Is(err, labels.ErrNotFound) {
+	if _, err := labelStore.RenameLabel(ctx, current, user, label.ID, "協作", "已改"); !errors.Is(err, labels.ErrNotFound) {
 		t.Fatalf("revoked rename: %v", err)
 	}
 	snap, err := repo.Collection("labels").Doc(label.ID).Get(ctx)
-	persisted, err := decodeLabel(snap, err, rid)
-	if err != nil || persisted.Name != "協作" {
+	if err != nil {
+		t.Fatal(err)
+	}
+	persisted, err := snap.DataAt("name")
+	if err != nil || persisted != "協作" {
 		t.Fatalf("denied rename changed label: %+v, %v", persisted, err)
 	}
 	after, err := repo.Get(ctx)
@@ -285,7 +290,7 @@ func TestRepositorySetupWithoutTeam(t *testing.T) {
 	}
 	defer client.Close()
 	store := &Store{Client: client, ChannelID: client.Collection("channels").NewDoc().ID}
-	actor := "U" + strings.Repeat("b", 32)
+	actor := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	id := strings.Repeat("c", 32)
 	group := "C" + strings.Repeat("d", 32)
 	for range 2 {
@@ -319,7 +324,7 @@ func TestRepositorySetupWithoutTeam(t *testing.T) {
 	if got, err := store.GroupRepository(ctx, actor, group); err != nil || got != id {
 		t.Fatalf("current owner cannot resolve: %q %v", got, err)
 	}
-	stranger := "U" + strings.Repeat("1", 32)
+	stranger := "11111111-1111-4111-8111-111111111111"
 	if _, err := store.GroupRepository(ctx, stranger, group); err != repositoryDomainEntity.ErrNotFound {
 		t.Fatal("LINE member saw private repository", err)
 	}
@@ -353,7 +358,7 @@ func TestRepositorySetupWithoutTeam(t *testing.T) {
 	if _, err := store.channel().Collection("lineGroupSetupOperators").Doc(group).Set(ctx, map[string]any{"userId": actor}); err != nil {
 		t.Fatal(err)
 	}
-	operator := "U" + strings.Repeat("2", 32)
+	operator := "22222222-2222-4222-8222-222222222222"
 	nomination := store.channel().Collection("lineGroupSetupOperators").Doc(group)
 	nominate := func(user string) {
 		t.Helper()

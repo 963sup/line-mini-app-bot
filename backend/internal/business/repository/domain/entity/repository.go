@@ -2,6 +2,7 @@ package entity
 
 import (
 	"errors"
+	account "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
 	"regexp"
 	"time"
 )
@@ -22,7 +23,6 @@ var idPattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
 // remains the independent ID validated by ValidID; an owner reference only
 // scopes authorization and the external binding maintained by adapters.
 var (
-	userOwnerPattern         = regexp.MustCompile(`^U[0-9a-f]{32}$`)
 	organizationOwnerPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
 )
 
@@ -36,7 +36,7 @@ const (
 func ValidTypedOwner(ownerType OwnerType, id string) bool {
 	switch ownerType {
 	case OwnerUser:
-		return userOwnerPattern.MatchString(id)
+		return account.ValidUserID(id)
 	case OwnerOrganization:
 		return organizationOwnerPattern.MatchString(id)
 	default:

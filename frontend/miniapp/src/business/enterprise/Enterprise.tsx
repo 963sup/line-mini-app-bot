@@ -288,7 +288,7 @@ export function Enterprise({
                 <PagePanel heading="企業管理">
                   {form("organization", "組織 ID", "加入組織")}
                   {membershipVersion !== undefined ? (
-                    form("membership", "LINE 使用者 ID", "更新企業資格")
+                    form("membership", "平台使用者 ID", "更新企業資格")
                   ) : (
                     <>
                       <Button

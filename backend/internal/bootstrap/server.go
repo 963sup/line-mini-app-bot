@@ -26,9 +26,11 @@ import (
 	explorequery "github.com/963sup/line-mini-app-bot/internal/business/explore/application/query"
 	issuehttp "github.com/963sup/line-mini-app-bot/internal/business/issue/adapter/http"
 	journalhttp "github.com/963sup/line-mini-app-bot/internal/business/journal/adapter/http"
+	labelhttp "github.com/963sup/line-mini-app-bot/internal/business/label/adapter/http"
 	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
 	membershiphttp "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/http"
 	membershipapp "github.com/963sup/line-mini-app-bot/internal/business/membership/application"
+	milestonehttp "github.com/963sup/line-mini-app-bot/internal/business/milestone/adapter/http"
 	objectevents "github.com/963sup/line-mini-app-bot/internal/business/object/adapter/firestore"
 	objecthttp "github.com/963sup/line-mini-app-bot/internal/business/object/adapter/http"
 	operationshttp "github.com/963sup/line-mini-app-bot/internal/business/object/adapter/http/document"
@@ -42,11 +44,8 @@ import (
 	projecthttp "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/http"
 	projectApplication "github.com/963sup/line-mini-app-bot/internal/business/project/application"
 	repositoryhttp "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/http"
-	labelhttp "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/http/labels"
-	milestonehttp "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/http/milestones"
 	businessgrouphttp "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/http/space"
 	statisticshttp "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/http/statistics"
-	wikihttp "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/http/wiki"
 	repositoryline "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/line"
 	repositoryApplication "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
 	teamdb "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/firestore"
@@ -54,6 +53,7 @@ import (
 	grouphttp "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/http/group"
 	groupline "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/line"
 	teamdomain "github.com/963sup/line-mini-app-bot/internal/business/team/domain"
+	wikihttp "github.com/963sup/line-mini-app-bot/internal/business/wiki/adapter/http"
 	firestoreplatform "github.com/963sup/line-mini-app-bot/internal/platform/firestore"
 	lineplatform "github.com/963sup/line-mini-app-bot/internal/platform/line"
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/groupapproval"
@@ -117,11 +117,11 @@ func Run() (resultErr error) {
 		profile = "developing"
 	}
 	miniProvider := os.Getenv("LINE_MINI_APP_" + strings.ToUpper(profile) + "_PROVIDER_ID")
-	checkAccount, err := accountCheck(miniProvider, os.Getenv("LINE_MESSAGING_API_PROVIDER_ID"), firestoreConfigured, getFirestore)
+	accounts, err := newLineAccounts(miniProvider, os.Getenv("LINE_MESSAGING_API_PROVIDER_ID"), firestoreConfigured, getFirestore)
 	if err != nil {
 		return err
 	}
-	auth.CheckAccount = checkAccount
+	auth.ResolveAccount = accounts.resolve
 	auth.Sessions = sessions
 	auth.Register(mux)
 	appURL := lineplatform.MiniAppURL(auth.LIFFID)
@@ -145,7 +145,7 @@ func Run() (resultErr error) {
 	if attendance != nil {
 		punches = &attendanceline.Attendance{Store: attendance.store, Zone: attendance.zone, GroupName: lookup}
 		punches.AppURL = appURL
-		membership := lineMembership(lineConfig.token, 5*time.Second)
+		membership := lineMembership(accounts, lineConfig.token, 5*time.Second)
 		browserAttendance = attendancehttp.NewAttendance(attendance.store, attendance.zone, membership, func(ctx context.Context, group string) string {
 			return presentation.GroupName(group, lookup(ctx, group))
 		})
@@ -164,7 +164,7 @@ func Run() (resultErr error) {
 	if err != nil {
 		return err
 	}
-	membershipLookup := lineMembership(lineConfig.token, time.Second)
+	membershipLookup := lineMembership(accounts, lineConfig.token, time.Second)
 	var repositoryOwners *organizationdb.Store
 	if sessions != nil && lineConfig.channel != "" {
 		ownerContext := &organizationdb.Store{DB: db, Channel: lineConfig.channel, OrganizationMember: membershipdb.OrganizationMember}
@@ -254,15 +254,16 @@ func Run() (resultErr error) {
 	grouphttp.Register(mux, groupCatalog, auth, approvals, verifyRoom)
 	repositoryhttp.Register(mux, repositories, auth)
 	explorehttp.Register(mux, explorequery.Service{Repositories: explorerepository.Source{Discovery: repositoryApplication.Discovery{Store: repositoryStore}}}, auth)
-	wikihttp.Register(mux, newWiki(repositories, repositoryStore), auth)
-	labelhttp.Register(mux, newLabels(repositories, repositoryStore), auth)
-	milestonehttp.Register(mux, newMilestones(repositories, repositoryStore), auth)
+	labelStore, milestoneStore, wikiStore := contentStores(repositoryStore)
+	wikihttp.Register(mux, newWiki(repositories, wikiStore), auth)
+	labelhttp.Register(mux, newLabels(repositories, labelStore), auth)
+	milestonehttp.Register(mux, newMilestones(repositories, milestoneStore), auth)
 	projecthttp.Register(mux, projects, auth)
 	statisticshttp.Register(mux, newStatistics(repositories, repositoryStore), auth)
-	issuehttp.Register(mux, newIssues(repositories, repositoryStore), auth)
+	issuehttp.Register(mux, newIssues(labelStore, milestoneStore, repositories, repositoryStore), auth)
 	businessgrouphttp.Register(mux, newRepositorySpaces(repositories, repositoryStore), auth)
 	objecthttp.Register(mux, newObjects(repositories, repositoryStore), auth)
-	discussionhttp.Register(mux, newDiscussions(repositories, repositoryStore), auth)
+	discussionhttp.Register(mux, newDiscussions(labelStore, repositories, repositoryStore), auth)
 	var repositoryObserver *repositoryline.Observer
 	if repositories != nil && repositoryStore != nil {
 		repositoryObserver = &repositoryline.Observer{Bindings: &repositoryApplication.Bindings{Store: repositoryStore}}
@@ -271,7 +272,7 @@ func Run() (resultErr error) {
 	if lineTeams != nil {
 		groupObserver = &groupline.Observer{Store: lineTeams}
 	}
-	groupLookup = registerLINE(mux, lineConfig, messaging, appURL, endpointURL, punches, summaries, repositoryObserver, groupObserver, repositories, creation, invitations, checkAccount)
+	groupLookup = registerLINE(mux, lineConfig, messaging, appURL, endpointURL, punches, summaries, repositoryObserver, groupObserver, repositories, creation, invitations, accounts.resolve)
 	server := &http.Server{
 		Addr: net.JoinHostPort("", port), Handler: httptransport.RequestDiagnostics(mux),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second,

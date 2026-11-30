@@ -36,7 +36,7 @@ func TestRedeliveredBatchContinuesAfterSpentReplyToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	second := 0
-	handler := WebhookHandler("secret", bot.Reply, Dispatch{Commands: []Handler{{RetryOnSendFailure: true, Handle: func(_ context.Context, event webhook.EventInterface) (Reply, bool, error) {
+	handler := WebhookHandler("secret", bot.Reply, Dispatch{ResolveAccount: func(context.Context, string) (string, error) { return "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", nil }, Commands: []Handler{{RetryOnSendFailure: true, Handle: func(_ context.Context, event webhook.EventInterface) (Reply, bool, error) {
 		e := event.(webhook.MessageEvent)
 		if e.WebhookEventId == "second" {
 			second++

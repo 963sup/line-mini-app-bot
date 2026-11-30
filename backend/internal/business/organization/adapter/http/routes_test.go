@@ -67,11 +67,11 @@ func TestWorkspaceLifecycle(t *testing.T) {
 		}
 	})
 	channel := uuid.NewString()
-	owner := actor("U" + strings.Repeat("a", 32))
-	other := "U" + strings.Repeat("b", 32)
+	owner := actor("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+	other := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	store := teamdb.LINEObservation{Store: teamdb.Store{DB: db, Channel: channel}}
 	mux := http.NewServeMux()
-	auth := &identityhttp.Authenticator{Verifier: &owner, ChannelID: channel, LIFFID: "fixture", Sessions: session.New(&sessionsdb.Store{Client: db}, channel)}
+	auth := &identityhttp.Authenticator{ResolveAccount: func(_ context.Context, verified string) (string, error) { return verified, nil }, Verifier: &owner, ChannelID: channel, LIFFID: "fixture", Sessions: session.New(&sessionsdb.Store{Client: db}, channel)}
 	auth.Register(mux)
 	invitations := &membershipapp.Service{
 		Store: membershipdb.Store{DB: db, Channel: channel},
@@ -140,7 +140,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 		t.Fatal("empty enterprise not discoverable")
 	}
 	{
-		stranger := actor("U" + strings.Repeat("d", 32))
+		stranger := actor("dddddddd-dddd-4ddd-8ddd-dddddddddddd")
 		ownerID := owner
 		ref := root.Collection("memberships").Doc(firestorekey.Encode("enterprise", enterprise, string(stranger)))
 		owner = stranger
@@ -281,7 +281,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	call("PUT", mgmt, `{"groupId":"`+gid+`","managementScope":"organization","managementId":"`+id+`","initialMaintainerUserId":"`+string(owner)+`"}`, 409)
 	call("PUT", link, "", 204)
 	call("PUT", link, "", 204)
-	viewer := actor("U" + strings.Repeat("c", 32))
+	viewer := actor("cccccccc-cccc-4ccc-8ccc-cccccccccccc")
 	{
 		code, err := invitations.Invite(ctx, string(owner), "viewer", id)
 		if err != nil {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	account "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
 	"os"
 	"strings"
 	"time"
@@ -77,7 +78,7 @@ func run() error {
 		if err != nil || id == uuid.Nil || id.String() != c.request || c.expected == "" || strings.TrimSpace(c.ticket) == "" {
 			return errors.New("provide expected revision, ticket and change UUID")
 		}
-		if !(c.action == "nominate" && lineid.ValidUser(c.user) || c.action == "revoke" && c.user == "") {
+		if !(c.action == "nominate" && account.ValidUserID(c.user) || c.action == "revoke" && c.user == "") {
 			return errors.New("choose nominate with a valid user, or revoke without a user")
 		}
 	}

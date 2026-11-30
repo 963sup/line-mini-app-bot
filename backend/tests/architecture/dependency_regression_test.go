@@ -23,7 +23,7 @@ func TestUnregisteredBusinessContextBoundaries(t *testing.T) {
 		{"new domain cannot import another domain", "business/future/domain", "business/repository/domain/entity", true},
 		{"new application cannot import another use case", "business/future/application", "business/project/application", true},
 		{"existing unlisted domain cannot import another domain", "business/membership/domain", "business/organization/domain/entity", true},
-		{"approved issue repository scope", "business/issue/domain/entity", "business/repository/domain/entity/labels", false},
+		{"approved issue label value", "business/issue/domain/entity", "business/label/domain", false},
 		{"known package cannot add another context", "business/issue/domain/entity", "business/organization/domain/entity", true},
 		{"new domain cannot import LINE identifiers", "business/future/domain", "platform/line/lineid", true},
 		{"new attendance domain package follows domain boundary", "business/attendance/domain/calendar", "business/attendance/domain/valueobject", false},

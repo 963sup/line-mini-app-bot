@@ -1,8 +1,8 @@
 package firestore
 
 import (
+	labelmodel "github.com/963sup/line-mini-app-bot/internal/business/label/domain"
 	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
-	repositoryDomainEntityLabels "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity/labels"
 )
 
 import (
@@ -73,7 +73,7 @@ func decode(snap *db.DocumentSnapshot, err error, repositoryID string) (discussi
 		return discussionentity.Discussion{}, err
 	}
 	c, err := discussionentity.Normalize(discussionentity.Content{Title: d.Title, Body: d.Body})
-	ids, idErr := repositoryDomainEntityLabels.NormalizeIDs(d.LabelIDs)
+	ids, idErr := labelmodel.NormalizeIDs(d.LabelIDs)
 	if idErr != nil {
 		return discussionentity.Discussion{}, discussionport.ErrUnavailable
 	}

@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	db "cloud.google.com/go/firestore"
@@ -47,7 +46,7 @@ func TestProjectSettingsBrowserRoundTrip(t *testing.T) {
 		}
 	})
 	channel := uuid.NewString()
-	actor := "U" + strings.Repeat("a", 32)
+	actor := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	orgs := orgdb.Store{OrganizationMember: membershipdb.OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs, DB: client, Channel: channel}
 	org, err := orgs.Create(ctx, actor, "Audit team")
 	if err != nil {

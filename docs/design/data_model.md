@@ -4,6 +4,12 @@
 
 設計新文件時依[Firestore 文件規範](../standards/backend.md#firestore-文件設計)；交易、索引與 TTL 見[持久化架構](../architecture/persistence.md)。
 
+## 帳號與庫內內容的資料所有權
+
+Identity 在同一交易建立 `users/{userId}` 與 `externalIdentities/{bindingKey}`。帳號使用平台 UUID，綁定鍵由 issuer、provider 與 subject 編碼。Membership 與 Repository 以平台 UserID 參照帳號。[帳號交易](../../backend/internal/business/identity/adapter/firestore/accounts.go)
+
+Label、Milestone、Wiki 各自保存庫文件之下的定義、目標與頁面。Issue 與 Discussion 持有分類指派，寫入時由對應模組參與同一交易查驗。里程碑從 Issue 統計推導進度。Wiki 在同一交易保存目前頁面與修訂。[Label](label.md) · [Milestone](milestone.md) · [Wiki](wiki.md)
+
 ## 儲存庫共用資源編號
 
 - 每個 Bot 管理的 Repository 共用一條資源編號序列，從 1 開始。例如 Issue #1、Discussion #2、Issue #3；不按資源類型另建計數器。另一個 Repository 從 1 開始。
@@ -87,4 +93,4 @@
 
 - 資料位於既有 channels/{channelId}/repositories/{repositoryId} 下的 labels/{id}；labelNames/{hash} 保存名稱唯一綁定，labelCreationReceipts/{hash} 保存本空間、本人及建立鍵的收據。建立以同一交易保存標籤、名稱綁定與收據，所有讀取先於寫入。 Bot 離群停用互動綁定；標籤隨庫保存，寫入交易依庫權判定。錯誤只公開領域分類，SDK 原因保留在 adapter 私有值。
 
-[標籤交易](../../backend/internal/business/repository/adapter/firestore/labels.go)
+[標籤交易](../../backend/internal/business/label/adapter/firestore/labels.go)

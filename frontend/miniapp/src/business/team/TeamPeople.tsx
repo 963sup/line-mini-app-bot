@@ -88,13 +88,13 @@ function TeamRoster({ teamId }: { teamId: string }) {
           }}
         >
           <FormField>
-            成員 LINE 使用者 ID
+            成員的平台使用者 ID
             <Input
               name="userId"
               value={target}
               onChange={(e) => setTarget(e.target.value.trim())}
               required
-              pattern="U[0-9a-f]{32}"
+              pattern="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
             />
           </FormField>
           <FormField>

@@ -30,7 +30,7 @@ func TestCreationConversation(t *testing.T) {
 	})
 	s := Store{DB: db, Channel: uuid.NewString(), OpenOrganization: membershipdb.OpenOrganization, CanCreateEnterprise: enterprisedb.CanStartCreation, CreateEnterprise: (enterprisedb.Store{OpenEnterprise: membershipdb.OpenEnterprise}).CreateFromConversation}
 	root := db.Collection("channels").Doc(s.Channel)
-	user := "U" + strings.Repeat("a", 32)
+	user := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	at := time.Now().Add(-time.Minute)
 	send := func(key, text string) *dto.CreationReply {
 		t.Helper()

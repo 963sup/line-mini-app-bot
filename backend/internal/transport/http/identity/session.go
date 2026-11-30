@@ -90,6 +90,7 @@ func (a *Authenticator) createSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user, ok := a.verifyBearer(w, r)
+	accountID, _, ok := a.actor(w, r, user, ok)
 	if !ok {
 		return
 	}
@@ -112,7 +113,7 @@ func (a *Authenticator) createSession(w http.ResponseWriter, r *http.Request) {
 		SameSite: http.SameSiteLaxMode, Expires: value.ExpiresAt, MaxAge: max(1, int(time.Until(value.ExpiresAt).Seconds())),
 	})
 	transport.WriteJSON(w, 200, generated.SessionResponse{
-		User:      generated.CurrentUser{UserId: user.ID, DisplayName: user.Name},
+		User:      generated.CurrentUser{UserId: accountID, DisplayName: user.Name},
 		CsrfToken: csrf, ExpiresAt: value.ExpiresAt,
 	})
 }
@@ -185,6 +186,14 @@ func (a *Authenticator) refreshSession(w http.ResponseWriter, r *http.Request) {
 		a.sessionError(w, session.ErrCSRF)
 		return
 	}
+	current, ok := a.authenticateSession(w, r)
+	if !ok {
+		return
+	}
+	accountID, _, ok := a.actor(w, r, current.User, true)
+	if !ok {
+		return
+	}
 	value, err := a.Sessions.Refresh(r.Context(), cookies[0].Value, tokens[0])
 	if err != nil {
 		a.sessionError(w, err)
@@ -196,7 +205,7 @@ func (a *Authenticator) refreshSession(w http.ResponseWriter, r *http.Request) {
 		SameSite: http.SameSiteLaxMode, Expires: value.ExpiresAt, MaxAge: max(1, int(time.Until(value.ExpiresAt).Seconds())),
 	})
 	transport.WriteJSON(w, 200, generated.SessionResponse{
-		User:      generated.CurrentUser{UserId: value.User.ID, DisplayName: value.User.Name},
+		User:      generated.CurrentUser{UserId: accountID, DisplayName: value.User.Name},
 		CsrfToken: tokens[0], ExpiresAt: value.ExpiresAt,
 	})
 }

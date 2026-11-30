@@ -25,8 +25,8 @@ func TestDelegatedConsentScopeExpiryAndResourceChanges(t *testing.T) {
 	s := Store{DB: db, Channel: uuid.NewString()}
 	root := db.Collection("channels").Doc(s.Channel)
 	group := "C" + strings.Repeat("a", 32)
-	operator := "U" + strings.Repeat("b", 32)
-	actor := "U" + strings.Repeat("c", 32)
+	operator := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+	actor := "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
 	target := uuid.NewString()
 	key := uuid.NewString()
 	grant := grantRef(root, group)

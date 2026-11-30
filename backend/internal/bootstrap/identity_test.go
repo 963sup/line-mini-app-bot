@@ -31,12 +31,12 @@ import (
 
 func TestProviderConfiguration(t *testing.T) {
 	for _, p := range [][2]string{{"123", ""}, {"123", "456"}, {"", "456"}, {"abc", "abc"}} {
-		if _, err := accountCheck(p[0], p[1], true, nil); err == nil {
+		if _, err := newLineAccounts(p[0], p[1], true, nil); err == nil {
 			t.Errorf("accepted providers %v", p)
 		}
 	}
-	if check, err := accountCheck("", "", false, nil); check != nil || err != nil {
-		t.Fatal("unconfigured compatibility mode")
+	if check, err := newLineAccounts("", "", false, nil); check != nil || err == nil {
+		t.Fatal("missing provider configuration must fail closed")
 	}
 }
 
@@ -54,16 +54,20 @@ func TestMiniAppAndInvitationShareAccount(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	check, err := accountCheck("123", "123", true, func() (*db.Client, error) { return client, nil })
+	check, err := newLineAccounts("123", "123", true, func() (*db.Client, error) { return client, nil })
 	if err != nil {
 		t.Fatal(err)
 	}
 	subject := "U" + strings.ReplaceAll(uuid.NewString(), "-", "")
 	mux := http.NewServeMux()
-	auth := identityhttp.Authenticator{ChannelID: "11", CheckAccount: check, Verifier: &provider.Verifier{ChannelID: "11", Client: &http.Client{Transport: miniAppRoundTrip(func(*http.Request) (*http.Response, error) {
+	auth := identityhttp.Authenticator{ChannelID: "11", ResolveAccount: check.resolve, Verifier: &provider.Verifier{ChannelID: "11", Client: &http.Client{Transport: miniAppRoundTrip(func(*http.Request) (*http.Response, error) {
 		body := fmt.Sprintf(`{"iss":"https://access.line.me","aud":"11","sub":%q,"exp":%d}`, subject, time.Now().Add(time.Hour).Unix())
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
 	})}}}
+	auth.Sessions, err = newSessions(true, func() (*db.Client, error) { return client, nil }, "11")
+	if err != nil {
+		t.Fatal(err)
+	}
 	auth.Register(mux)
 	me := func() *httptest.ResponseRecorder {
 		r := httptest.NewRequest("GET", "/api/v1/me", nil)
@@ -76,7 +80,7 @@ func TestMiniAppAndInvitationShareAccount(t *testing.T) {
 	var user struct {
 		UserID string `json:"userId"`
 	}
-	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &user) != nil || user.UserID != subject {
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &user) != nil || uuid.Validate(user.UserID) != nil || user.UserID == subject {
 		t.Fatalf("me: %d %s", w.Code, w.Body)
 	}
 	binding := client.Collection("externalIdentities").Doc(keys.Encode("https://access.line.me", "123", subject))
@@ -89,7 +93,7 @@ func TestMiniAppAndInvitationShareAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	accountID, ok := id.(string)
-	if !ok || uuid.Validate(accountID) != nil {
+	if !ok || accountID != user.UserID {
 		t.Fatalf("invalid platform ID %v", id)
 	}
 	store := members.Store{DB: client, Channel: uuid.NewString()}
@@ -108,11 +112,11 @@ func TestMiniAppAndInvitationShareAccount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rel := root.Collection("memberships").Doc(keys.Encode("organization", org.ID, subject))
+	rel := root.Collection("memberships").Doc(keys.Encode("organization", org.ID, accountID))
 	if _, err := rel.Get(ctx); status.Code(err) != codes.NotFound {
 		t.Fatalf("membership before acceptance: %v", err)
 	}
-	handler := bot.WebhookHandler("test-secret", func(context.Context, string, messaging_api.MessageInterface) error { return nil }, bot.Dispatch{EarlyCommands: []bot.Handler{memberline.Handler(&service, check)}})
+	handler := bot.WebhookHandler("test-secret", func(context.Context, string, messaging_api.MessageInterface) error { return nil }, bot.Dispatch{ResolveAccount: check.resolve, EarlyCommands: []bot.Handler{memberline.Handler(&service)}})
 	body := fmt.Sprintf(`{"events":[{"type":"message","mode":"active","source":{"type":"user","userId":%q},"webhookEventId":"accept","replyToken":"reply","message":{"type":"text","text":%q}}]}`, subject, "接受邀請 "+code)
 	send := func() *httptest.ResponseRecorder {
 		mac := hmac.New(sha256.New, []byte("test-secret"))
@@ -129,7 +133,50 @@ func TestMiniAppAndInvitationShareAccount(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	login := httptest.NewRequest("POST", "/api/v1/session", strings.NewReader("{}"))
+	login.Header.Set("Origin", "https://"+login.Host)
+	login.Header.Set("Content-Type", "application/json")
+	login.Header.Set("Authorization", "Bearer test")
+	sessionResponse := httptest.NewRecorder()
+	mux.ServeHTTP(sessionResponse, login)
+	if sessionResponse.Code != 200 || len(sessionResponse.Result().Cookies()) != 1 {
+		t.Fatalf("session creation: %d", sessionResponse.Code)
+	}
+	var sessionTokens struct {
+		CSRF string `json:"csrfToken"`
+	}
+	if err := json.Unmarshal(sessionResponse.Body.Bytes(), &sessionTokens); err != nil || sessionTokens.CSRF == "" {
+		t.Fatal("missing session CSRF token")
+	}
+	cookie := sessionResponse.Result().Cookies()[0]
+	sessionMe := func() *httptest.ResponseRecorder {
+		req := httptest.NewRequest("GET", "/api/v1/me", nil)
+		req.AddCookie(cookie)
+		res := httptest.NewRecorder()
+		mux.ServeHTTP(res, req)
+		return res
+	}
+	var sessionUser struct {
+		UserID string `json:"userId"`
+	}
+	res := sessionMe()
+	if res.Code != 200 || json.Unmarshal(res.Body.Bytes(), &sessionUser) != nil || sessionUser.UserID != accountID {
+		t.Fatalf("session identity: %d %s", res.Code, res.Body)
+	}
 	setState("disabled")
+	if res := sessionMe(); res.Code != 403 {
+		t.Fatalf("disabled session: %d", res.Code)
+	}
+	refresh := httptest.NewRequest("POST", "/api/v1/session/refresh", strings.NewReader("{}"))
+	refresh.AddCookie(cookie)
+	refresh.Header.Set("Origin", "https://"+refresh.Host)
+	refresh.Header.Set("Content-Type", "application/json")
+	refresh.Header.Set("X-CSRF-Token", sessionTokens.CSRF)
+	denied := httptest.NewRecorder()
+	mux.ServeHTTP(denied, refresh)
+	if denied.Code != 403 || len(denied.Result().Cookies()) != 0 {
+		t.Fatalf("disabled refresh: %d", denied.Code)
+	}
 	if w := me(); w.Code != 403 {
 		t.Fatalf("disabled Mini App: %d", w.Code)
 	}

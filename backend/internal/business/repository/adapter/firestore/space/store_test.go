@@ -46,7 +46,7 @@ func TestEmulatorSpaceReceiptsScopeAndPagination(t *testing.T) {
 		}
 	})
 	s := &Store{Client: c, ChannelID: "isolated-space-test"}
-	r := repositoryDomainEntity.Repository{ID: strings.Repeat("a", 32), OwnerType: repositoryDomainEntity.OwnerUser, OwnerID: "U" + strings.Repeat("b", 32), Status: "ACTIVE"}
+	r := repositoryDomainEntity.Repository{ID: strings.Repeat("a", 32), OwnerType: repositoryDomainEntity.OwnerUser, OwnerID: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", Status: "ACTIVE"}
 	s.RepositoryWritable = (&repodb.Store{Client: c, ChannelID: s.ChannelID}).CanContribute
 	if _, e = s.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "ownerId": r.OwnerID, "ownerType": r.OwnerType, "version": 1, "status": "ACTIVE"}); e != nil {
 		t.Fatal(e)

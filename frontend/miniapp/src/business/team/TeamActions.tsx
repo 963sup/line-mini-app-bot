@@ -72,7 +72,7 @@ export function TeamManagement({
           <Input name="teamId" />
         </FormField>
         <FormField>
-          初始維護者 LINE 使用者 ID
+          初始維護者的平台使用者 ID
           <Input name="maintainer" required />
         </FormField>
       </TeamAction>

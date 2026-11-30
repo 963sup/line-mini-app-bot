@@ -20,7 +20,7 @@ func TestAddressNormalizesAndValidates(t *testing.T) {
 
 func TestRepositoryIdentityIsIndependentFromOwnerReference(t *testing.T) {
 	repositoryID := strings.Repeat("a", 32)
-	userOwner := "U" + strings.Repeat("b", 32)
+	userOwner := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	organizationOwner := "11111111-1111-4111-8111-111111111111"
 	if !ValidID(repositoryID) || ValidOwner(repositoryID) {
 		t.Fatal("repository identity must not be accepted as an owner reference")

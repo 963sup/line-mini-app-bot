@@ -1,0 +1,185 @@
+package firestore
+
+import (
+	"context"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	db "cloud.google.com/go/firestore"
+	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	wikiport "github.com/963sup/line-mini-app-bot/internal/business/wiki/application/port"
+	wikimodel "github.com/963sup/line-mini-app-bot/internal/business/wiki/domain"
+	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+)
+
+type Store struct {
+	Client        *db.Client
+	ChannelID     string
+	CanContribute func(*db.Transaction, string, string, string) (bool, error)
+}
+
+func (s *Store) repositoryRef(id string) *db.DocumentRef {
+	return s.Client.Collection("channels").Doc(s.ChannelID).Collection("repositories").Doc(id)
+}
+
+// wikiDocument retains the stored schema for current pages and revisions.
+type wikiDocument struct {
+	ID        string    `firestore:"id"`
+	Title     string    `firestore:"title"`
+	Body      string    `firestore:"body"`
+	AuthorID  string    `firestore:"authorId"`
+	Version   int64     `firestore:"version"`
+	UpdatedAt time.Time `firestore:"updatedAt"`
+}
+
+func readWiki(snap *db.DocumentSnapshot, err error) (p wikimodel.Page, e error) {
+	if status.Code(err) == codes.NotFound {
+		return p, repositoryDomainEntity.ErrNotFound
+	}
+	if err != nil {
+		return p, err
+	}
+	var stored wikiDocument
+	if e = snap.DataTo(&stored); e != nil {
+		return p, e
+	}
+	return wikimodel.Page(stored), nil
+}
+
+func (s *Store) GetWiki(ctx context.Context, r repositoryDomainEntity.Repository, id string) (wikimodel.Page, error) {
+	return readWiki(s.repositoryRef(r.ID).Collection("wikiPages").Doc(id).Get(ctx))
+}
+
+func (s *Store) ListWiki(ctx context.Context, r repositoryDomainEntity.Repository, actor, id, cursor string) ([]wikimodel.Page, string, error) {
+	pages := s.repositoryRef(r.ID).Collection("wikiPages")
+	q := pages.OrderBy(db.DocumentID, db.Asc).Select("id", "title", "authorId", "version", "updatedAt")
+	if id != "" {
+		doc := pages.Doc(id)
+		if _, e := readWiki(doc.Get(ctx)); e != nil {
+			return nil, "", e
+		}
+		q = doc.Collection("revisions").OrderBy("version", db.Desc)
+	}
+	scope := []string{s.ChannelID, r.ID, actor, id}
+	if cursor != "" {
+		last, ok := firestorekey.DecodeCursor(cursor, scope)
+		if !ok {
+			return nil, "", wikimodel.ErrInput
+		}
+		if id == "" {
+			if !repositoryDomainEntity.ValidID(last) {
+				return nil, "", wikimodel.ErrInput
+			}
+			q = q.StartAfter(last)
+		} else if v, e := strconv.ParseInt(last, 10, 64); e != nil || v < 1 || fmt.Sprintf("%016d", v) != last {
+			return nil, "", wikimodel.ErrInput
+		} else {
+			q = q.StartAfter(v)
+		}
+	}
+	docs, e := q.Limit(21).Documents(ctx).GetAll()
+	if e != nil {
+		return nil, "", e
+	}
+	next := ""
+	if len(docs) > 20 {
+		docs = docs[:20]
+		next = firestorekey.EncodeCursor(scope, docs[19].Ref.ID)
+	}
+	items := make([]wikimodel.Page, 0, len(docs))
+	for _, d := range docs {
+		p, e := readWiki(d, nil)
+		if e != nil {
+			return nil, "", e
+		}
+		items = append(items, p)
+	}
+	return items, next, nil
+}
+
+func (s *Store) WriteWiki(ctx context.Context, r repositoryDomainEntity.Repository, target wikiport.WriteTarget, decide wikiport.DecideWrite) (wikimodel.Page, error) {
+	if s == nil || s.CanContribute == nil {
+		return wikimodel.Page{}, repositoryDomainEntity.ErrUnavailable
+	}
+	id := target.ID
+	create := id == ""
+	if create {
+		id = firestorekey.Encode("wiki", target.Actor, target.CreationKey)[:32]
+	}
+	var result wikimodel.Page
+	root := s.repositoryRef(r.ID)
+	doc := root.Collection("wikiPages").Doc(id)
+	names := root.Collection("wikiTitles")
+	err := s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+		allowed, err := s.CanContribute(tx, r.ID, r.OwnerID, target.Actor)
+		if err != nil {
+			return err
+		}
+		if !allowed {
+			return repositoryDomainEntity.ErrNotFound
+		}
+		snap, e := tx.Get(doc)
+		exists := e == nil
+		if !exists && status.Code(e) != codes.NotFound {
+			return e
+		}
+		var current wikimodel.Page
+		if exists {
+			current, e = readWiki(snap, nil)
+			if e != nil {
+				return e
+			}
+		}
+		state := wikiport.WriteState{ID: id}
+		if exists {
+			state.Current = &current
+			if create {
+				first, err := readWiki(tx.Get(doc.Collection("revisions").Doc("0000000000000001")))
+				if err != nil {
+					return err
+				}
+				state.FirstRevision = &first
+			}
+		}
+		next, changed, err := decide(state)
+		if err != nil {
+			return err
+		}
+		result = next
+		if !changed {
+			return nil
+		}
+		name := names.Doc(firestorekey.Encode(strings.ToLower(next.Title)))
+		oldName := names.Doc(firestorekey.Encode(strings.ToLower(current.Title)))
+		if !exists || oldName.ID != name.ID {
+			_, e = tx.Get(name)
+			if e == nil {
+				return wikimodel.ErrTitle
+			}
+			if status.Code(e) != codes.NotFound {
+				return e
+			}
+			if e = tx.Create(name, map[string]string{"pageId": id}); e != nil {
+				return e
+			}
+			if exists {
+				if e = tx.Delete(oldName); e != nil {
+					return e
+				}
+			}
+		}
+		stored := wikiDocument(next)
+		if e = tx.Set(doc, stored); e != nil {
+			return e
+		}
+		return tx.Create(doc.Collection("revisions").Doc(fmt.Sprintf("%016d", next.Version)), stored)
+	})
+	if err != nil {
+		return wikimodel.Page{}, err
+	}
+	return result, nil
+}

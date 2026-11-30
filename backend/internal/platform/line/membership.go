@@ -24,7 +24,7 @@ type Membership struct {
 // A historical interaction only helps discovery. Every response checks current
 // membership through the Bot's group-member endpoint, without caching profiles.
 func (m *Membership) IsMember(ctx context.Context, group, user string) (bool, error) {
-	if m == nil || m.Client == nil || m.Token == "" || !lineid.ValidGroup(group) || user == "" {
+	if m == nil || m.Client == nil || m.Token == "" || !lineid.ValidGroup(group) || !lineid.ValidUser(user) {
 		return false, ErrMembershipUnavailable
 	}
 	timeout := m.Timeout
