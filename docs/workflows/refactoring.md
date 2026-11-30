@@ -75,3 +75,18 @@
 ### 實際驗收
 
 模型單元測試驗證判定；儲存整合測試驗證交易與競爭；契約測試驗證對外語意；架構檢查驗證依賴方向。單次成功、圖譜或打包內容無法替代上述行為證據。
+
+## 五個業務模組遷移清冊
+
+基準為本地 main 的 d6c141ef5828d47eb2848bd587c2c7727f76041a。GitHub main 為 24b616cd，遠端該版檢查成功。基準工作樹含獨立的文件治理 Skill 修改。Repomix 全庫摘要納入 725 檔；Go 清單有 171 個套件，追蹤中的後端 Go 原始碼排除測試及 generated 目錄後為 27554 行。Graphify 全庫查詢會同時命中 Attendance Session、前端元件及 Repository，依賴方向應以 Go 匯入與實際呼叫點判讀。
+
+| 現有責任與來源                                                                      | 遷移與消費端                                                          | 相容驗收                                                          |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Platform Identity、LINE verifier、Session store、HTTP context                       | 將憑證與 Session 搬至 authentication；HTTP 與 LINE 驗證保留於各自入口 | 舊 Cookie、CSRF、session 文件及拒絕結果相同                       |
+| LINE subject 作為 actor、membership 文件鍵及 Creator                                | Identity 管外部身分對照；先對帳再切換入口，保留原鍵供歷史讀取         | 同 provider 的 HTTP 與 webhook 得到同一人，不同 provider 不誤合併 |
+| Membership 的 qualification 與 Repository 的 CanContribute                          | 保留資格世代及交易讀取；抽離等價的操作判定到 Authorization            | 移除組織成員後不可沿舊 Team 資格操作                              |
+| Repository 的 labels entity、application、Firestore、HTTP；Issue 與 Discussion 分類 | Label 接管定義與名稱鍵；資源端保留 assignment                         | 同庫唯一、改名及重送保持同 ID                                     |
+| Repository 的 milestones entity、application、Firestore、HTTP；Issue 引用           | Milestone 接管目標、期限及歷史，讀 Issue 統計                         | 原契約及文件鍵相容，空集合無百分比                                |
+| Repository 的 wiki entity、application、Firestore、HTTP                             | Wiki 接管頁面及修訂的原子提交                                         | 版本競爭、撤權後讀取及改名舊連結驗收                              |
+
+另案檢視 platform/line/groupapproval 的聊天室證明與業務同意規則；維持本次五個領域範圍。各階段通過原資格、重送、資料格式及依賴測試後，再切換下一個寫入端。
