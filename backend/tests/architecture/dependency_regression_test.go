@@ -1,4 +1,4 @@
-package main
+package architecture
 
 import (
 	"os"
@@ -11,7 +11,7 @@ import (
 // Run the real scanner on a miniature repository, so a new core package cannot
 // bypass the same boundary merely by being absent from the named package map.
 func TestUnregisteredBusinessContextBoundaries(t *testing.T) {
-	scanner, err := os.ReadFile("architecture_test.go")
+	scanner, err := os.ReadFile("dependency_test.go")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,9 +37,9 @@ func TestUnregisteredBusinessContextBoundaries(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
 			files := map[string][]byte{
-				"go.mod":                              []byte("module boundary-fixture\n\ngo 1.27\n"),
-				"architecture_test.go":                scanner,
-				"internal/" + tc.source + "/probe.go": []byte("package probe\nimport _ \"github.com/963sup/line-mini-app-bot/internal/" + tc.dependency + "\"\n"),
+				"go.mod":                                []byte("module boundary-fixture\n\ngo 1.27\n"),
+				"tests/architecture/dependency_test.go": scanner,
+				"internal/" + tc.source + "/probe.go":   []byte("package probe\nimport _ \"github.com/963sup/line-mini-app-bot/internal/" + tc.dependency + "\"\n"),
 			}
 			for path, content := range files {
 				target := filepath.Join(root, path)
@@ -51,7 +51,7 @@ func TestUnregisteredBusinessContextBoundaries(t *testing.T) {
 				}
 			}
 			cmd := exec.CommandContext(t.Context(), "go", "test", "-count=1", "-run", "^TestDependencyBoundaries$", "-skip", "^TestDependencyBoundaries$/^allowance_inventory$", ".")
-			cmd.Dir = root
+			cmd.Dir = filepath.Join(root, "tests", "architecture")
 			output, err := cmd.CombinedOutput()
 			if tc.denied {
 				boundaryViolation := strings.Contains(string(output), "unapproved cross-domain dependency") || strings.Contains(string(output), "imports outer layer")

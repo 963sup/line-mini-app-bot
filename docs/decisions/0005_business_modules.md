@@ -15,4 +15,4 @@
 3. 分別抽出 Label、Milestone、Wiki 儲存與用例；先保持 URL、Firestore 路徑及回應。Issue／Discussion 改走分類驗證 Port。每次只切換一個寫入端，回退只切回原接線。新欄位與退役功能另行設計契約相容性。
 4. 核對能力清冊所有既有操作、執行架構與 Firestore emulator 併發測試。驗收為零新增跨域 adapter import、零遺留分類型別例外、既有 API 測試全過；出勤與其他既有功能保留。
 
-主要風險為錯綁帳號、權限擴張、分類競爭與版本歷史分叉。未決項目為建立者退出後的里程碑交接權責。完成決策前維持原資格限制。架構測試基準見 [依賴測試](../../backend/architecture_test.go)，契約基準見 [能力清冊](../../api/contract/capabilities.json)。
+主要風險為錯綁帳號、權限擴張、分類競爭與版本歷史分叉。未決項目為建立者退出後的里程碑交接權責。完成決策前維持原資格限制。架構測試基準見 [依賴測試](../../backend/tests/architecture/dependency_test.go)，契約基準見 [能力清冊](../../api/contract/capabilities.json)。

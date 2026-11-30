@@ -1,4 +1,4 @@
-package main
+package architecture
 
 import (
 	"go/ast"
@@ -14,7 +14,7 @@ import (
 
 func TestDependencyBoundaries(t *testing.T) {
 	// Keep scan paths and allowlist keys relative to internal/.
-	root, err := filepath.Abs("internal")
+	root, err := filepath.Abs(filepath.Join("..", "..", "internal"))
 	if err != nil {
 		t.Fatal(err)
 	}

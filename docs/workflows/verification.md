@@ -33,10 +33,10 @@ pnpm --filter @repo/miniapp test
 
 ## 後端架構測試
 
-`go -C backend test ./...` 包含後端根套件的架構邊界與回歸測試。從儲存庫根目錄單獨重跑這兩項檢查時，可指定測試檔，讓掃描器在應用程式編譯失敗時仍能執行：
+`go -C backend test ./...` 包含 `backend/tests/architecture` 套件的依賴邊界、回歸與 LINE 互動檢查。這個套件可獨立編譯，從儲存庫根目錄執行：
 
 ```bash
-scripts/tooling/go.sh -C backend test -count=1 architecture_test.go architecture_regression_test.go
+scripts/tooling/go.sh -C backend test -count=1 ./tests/architecture
 ```
 
 ## 整合證據

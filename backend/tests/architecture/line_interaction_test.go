@@ -1,4 +1,4 @@
-package main
+package architecture
 
 import (
 	"go/ast"
@@ -13,7 +13,7 @@ import (
 )
 
 func TestLINEFlexUsesAreDocumentedExceptions(t *testing.T) {
-	policy, err := os.ReadFile("../docs/standards/line_interactions.md")
+	policy, err := os.ReadFile(filepath.Join("..", "..", "..", "docs", "standards", "line_interactions.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +31,7 @@ func TestLINEFlexUsesAreDocumentedExceptions(t *testing.T) {
 			}
 		}
 	}
-	root := filepath.Join("internal")
+	root := filepath.Join("..", "..", "internal")
 	err = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return err
@@ -72,7 +72,7 @@ func TestLINEFlexUsesAreDocumentedExceptions(t *testing.T) {
 
 func TestLINEResponsibilitiesHaveSingleAuthorities(t *testing.T) {
 	const module = "github.com/963sup/line-mini-app-bot/internal/"
-	root := filepath.Join("internal")
+	root := filepath.Join("..", "..", "internal")
 	outbound := map[string]bool{
 		"ReplyMessageWithHttpInfo": true, "PushMessageWithHttpInfo": true,
 		"CreateRichMenu": true, "CreateRichMenuAlias": true, "DeleteRichMenu": true,
