@@ -14,19 +14,17 @@ bash scripts/setup/install_gcloud.sh
 
 ## 憑證
 
-先重用同一環境中的有效憑證，只在缺少所需身分時登入。家目錄不可寫時，先建立權限為 `700` 的持久私有目錄，並讓登入和後續命令使用相同 `CLOUDSDK_CONFIG`；該目錄包含憑證，不得提交或放入日誌。
+從儲存庫根目錄以 `bash scripts/tooling/gcloud.sh` 執行本專案的 gcloud 指令。它優先使用專案安裝的 SDK，並固定使用專案內權限為 `700` 的 `.cache/gcloud-config`。該目錄包含憑證，須排除於版本控制與日誌之外。其他頁面的 gcloud 範例使用相同入口，把開頭的 `gcloud` 換成 `bash scripts/tooling/gcloud.sh`。
 
 ```bash
-install -d -m 700 .cache/gcloud-config
-export CLOUDSDK_CONFIG="$PWD/.cache/gcloud-config"
-gcloud auth list --filter=status:ACTIVE --format='value(account)' --quiet
-gcloud auth login --no-launch-browser --quiet
+bash scripts/tooling/gcloud.sh auth list --filter=status:ACTIVE --format='value(account)' --quiet
+bash scripts/tooling/gcloud.sh auth login --no-launch-browser --quiet
 ```
 
 授權網址由使用者在瀏覽器完成，一次性代碼直接輸入等待中的原終端。Go 或 Firestore 本機程式需要 ADC 時才另外登入；CLI 登入不會建立 ADC。
 
 ```bash
-gcloud auth application-default login --no-launch-browser --quiet
+bash scripts/tooling/gcloud.sh auth application-default login --no-launch-browser --quiet
 ```
 
 ## 每次操作
