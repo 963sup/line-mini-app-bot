@@ -8,7 +8,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
 var ErrNotFound = errors.New("wiki page not found")
@@ -58,7 +58,7 @@ func (p Page) Revise(expected int64, actor, title, body string, now time.Time) (
 	if title == p.Title && body == p.Body {
 		return p, false, nil
 	}
-	if p.Version >= repositoryDomainEntity.MaxResourceNumber {
+	if p.Version >= repositoryentity.MaxResourceNumber {
 		return p, false, ErrLimit
 	}
 	p.Title, p.Body, p.AuthorID = title, body, actor

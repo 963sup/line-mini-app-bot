@@ -3,7 +3,7 @@ package spacehttp
 import (
 	repositoryApplicationDtoSpace "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto/space"
 	repositoryApplicationSpace "github.com/963sup/line-mini-app-bot/internal/business/repository/application/space"
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	repositoryDomainEntitySpace "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity/space"
 )
 
@@ -31,11 +31,11 @@ func (a auth) Authenticate(w http.ResponseWriter, r *http.Request) (string, stri
 
 type repos struct{ denied bool }
 
-func (s repos) Get(ctx context.Context, actor, id string) (repositoryDomainEntity.Repository, error) {
+func (s repos) Get(ctx context.Context, actor, id string) (repositoryentity.Repository, error) {
 	if s.denied {
-		return repositoryDomainEntity.Repository{}, repositoryDomainEntity.ErrNotFound
+		return repositoryentity.Repository{}, repositoryentity.ErrNotFound
 	}
-	return repositoryDomainEntity.Repository{ID: id, OwnerType: repositoryDomainEntity.OwnerUser, OwnerID: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", Status: "ACTIVE"}, nil
+	return repositoryentity.Repository{ID: id, OwnerType: repositoryentity.OwnerUser, OwnerID: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", Status: "ACTIVE"}, nil
 }
 
 type store struct {
@@ -43,17 +43,17 @@ type store struct {
 	actor, key, name string
 }
 
-func (s *store) List(context.Context, repositoryDomainEntity.Repository, string, string) (repositoryApplicationDtoSpace.Page, error) {
+func (s *store) List(context.Context, repositoryentity.Repository, string, string) (repositoryApplicationDtoSpace.Page, error) {
 	s.calls++
 	return repositoryApplicationDtoSpace.Page{Items: []repositoryDomainEntitySpace.Space{}}, nil
 }
 
-func (s *store) Get(context.Context, repositoryDomainEntity.Repository, string) (repositoryDomainEntitySpace.Space, error) {
+func (s *store) Get(context.Context, repositoryentity.Repository, string) (repositoryDomainEntitySpace.Space, error) {
 	s.calls++
 	return repositoryDomainEntitySpace.Space{}, repositoryDomainEntitySpace.ErrNotFound
 }
 
-func (s *store) Create(ctx context.Context, r repositoryDomainEntity.Repository, actor, key, name string) (repositoryDomainEntitySpace.Space, error) {
+func (s *store) Create(ctx context.Context, r repositoryentity.Repository, actor, key, name string) (repositoryDomainEntitySpace.Space, error) {
 	s.calls++
 	s.actor, s.key, s.name = actor, key, name
 	return repositoryDomainEntitySpace.Space{ID: strings.Repeat("c", 32), RepositoryID: r.ID, Name: name, CreatorID: actor, Version: 1}, nil
@@ -99,8 +99,8 @@ func TestHTTPAuthorityAndIDBoundary(t *testing.T) {
 
 type unavailableRepositories struct{ err error }
 
-func (r unavailableRepositories) Get(context.Context, string, string) (repositoryDomainEntity.Repository, error) {
-	return repositoryDomainEntity.Repository{}, r.err
+func (r unavailableRepositories) Get(context.Context, string, string) (repositoryentity.Repository, error) {
+	return repositoryentity.Repository{}, r.err
 }
 
 func TestRepositoryFailureDetails(t *testing.T) {

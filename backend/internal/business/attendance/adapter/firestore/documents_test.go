@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 	attendancedto "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/dto"
 	attendanceentity "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/entity"
 	attendancevalueobject "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/valueobject"
@@ -75,7 +75,7 @@ func TestFirestoreDocumentsRemainCompatible(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	client, err := db.NewClient(ctx, "boundary-local-test")
+	client, err := firestore.NewClient(ctx, "boundary-local-test")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,7 +3,7 @@ package bootstrap
 import (
 	"cloud.google.com/go/firestore"
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication/session"
-	storage "github.com/963sup/line-mini-app-bot/internal/platform/authentication/session/firestore"
+	sessiondb "github.com/963sup/line-mini-app-bot/internal/platform/authentication/session/firestore"
 )
 
 func newSessions(firestoreConfigured bool, getFirestore func() (*firestore.Client, error), channel string) (*session.Service, error) {
@@ -14,6 +14,6 @@ func newSessions(firestoreConfigured bool, getFirestore func() (*firestore.Clien
 	if err != nil {
 		return nil, err
 	}
-	store := &storage.Store{Client: client}
+	store := &sessiondb.Store{Client: client}
 	return session.New(store, channel), nil
 }

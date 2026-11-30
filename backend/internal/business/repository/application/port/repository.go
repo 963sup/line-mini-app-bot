@@ -3,29 +3,29 @@ package port
 import (
 	"context"
 
-	repositoryApplicationDto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
 type Store interface {
-	GetByID(context.Context, string) (repositoryDomainEntity.Repository, error)
-	Candidates(context.Context, string, string, string) (repositoryApplicationDto.Page, error)
+	GetByID(context.Context, string) (repositoryentity.Repository, error)
+	Candidates(context.Context, string, string, string) (repositorydto.Page, error)
 }
 
 type BindingStore interface {
-	ObserveGroup(context.Context, repositoryDomainEntity.GroupObservation) error
-	GetByGroupID(context.Context, string) (repositoryDomainEntity.Repository, error)
+	ObserveGroup(context.Context, repositoryentity.GroupObservation) error
+	GetByGroupID(context.Context, string) (repositoryentity.Repository, error)
 }
 
 // CheckOrganization reads membership from the same snapshot as the repository.
 type (
 	CheckOrganization func(organizationID, actor string) (bool, error)
 	OrganizationOwner func(organizationID string) (string, error)
-	AddressChange     func(repositoryDomainEntity.Repository, OrganizationOwner) (repositoryDomainEntity.Repository, error)
+	AddressChange     func(repositoryentity.Repository, OrganizationOwner) (repositoryentity.Repository, error)
 )
 
 type AddressWriter interface {
-	RunAddressChange(context.Context, string, AddressChange) (repositoryDomainEntity.Repository, error)
+	RunAddressChange(context.Context, string, AddressChange) (repositoryentity.Repository, error)
 }
 
 type OwnerAccess interface {
@@ -35,6 +35,6 @@ type OwnerAccess interface {
 type Governance interface {
 	GroupRepository(context.Context, string, string) (string, error)
 	GetLineBinding(context.Context, string, string) (*string, error)
-	CreateRepository(context.Context, string, string, string, repositoryDomainEntity.OwnerType, string) error
+	CreateRepository(context.Context, string, string, string, repositoryentity.OwnerType, string) error
 	ChangeLineBinding(context.Context, string, string, string, string, bool, string) error
 }

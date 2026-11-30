@@ -11,16 +11,16 @@ import (
 	"testing"
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
-	repoDB "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
-	repositoryApplication "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
+	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
+	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
 	wikidb "github.com/963sup/line-mini-app-bot/internal/business/wiki/adapter/firestore"
 	wikihttp "github.com/963sup/line-mini-app-bot/internal/business/wiki/adapter/http"
 	wikiapp "github.com/963sup/line-mini-app-bot/internal/business/wiki/application"
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
-	"github.com/963sup/line-mini-app-bot/internal/testutil/membership"
+	membershiptest "github.com/963sup/line-mini-app-bot/internal/testutil/membership"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 )
 
@@ -40,7 +40,7 @@ func TestWikiMembershipAndRevisions(t *testing.T) {
 		t.Fatal("requires loopback emulator")
 	}
 	ctx := context.Background()
-	client, err := db.NewClient(ctx, "wiki-local")
+	client, err := firestore.NewClient(ctx, "wiki-local")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestWikiMembershipAndRevisions(t *testing.T) {
 	})
 	channel := client.Collection("channels").NewDoc()
 	organizations := orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs, DB: client, Channel: channel.ID}
-	store := &repoDB.Store{Client: client, ChannelID: channel.ID, OrganizationVisible: organizations.VisibleTo}
+	store := &repodb.Store{Client: client, ChannelID: channel.ID, OrganizationVisible: organizations.VisibleTo}
 	rid := strings.Repeat("a", 32)
 	scope := channel.Collection("repositories").Doc(rid)
 	_, err = scope.Set(ctx, map[string]any{"id": rid, "ownerType": "ORGANIZATION", "ownerId": "11111111-1111-4111-8111-111111111111", "version": 1, "status": "ACTIVE"})
@@ -59,12 +59,12 @@ func TestWikiMembershipAndRevisions(t *testing.T) {
 		t.Fatal(err)
 	}
 	org := channel.Collection("organizations").Doc("11111111-1111-4111-8111-111111111111")
-	if _, err := membership.Organization(ctx, org, "beta", "alpha"); err != nil {
+	if _, err := membershiptest.Organization(ctx, org, "beta", "alpha"); err != nil {
 		t.Fatal(err)
 	}
 	auth := &actorAuth{"alpha"}
 	mux := http.NewServeMux()
-	wikihttp.Register(mux, &wikiapp.Service{Repositories: &repositoryApplication.Service{Store: store, OwnerAccess: organizations}, Store: &wikidb.Store{Client: store.Client, ChannelID: store.ChannelID, CanContribute: store.CanContribute}}, auth)
+	wikihttp.Register(mux, &wikiapp.Service{Repositories: &repoapp.Service{Store: store, OwnerAccess: organizations}, Store: &wikidb.Store{Client: store.Client, ChannelID: store.ChannelID, CanContribute: store.CanContribute}}, auth)
 	request := func(method, path, body, key string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, "/api/v1/repositories/"+rid+"/wiki-pages"+path, strings.NewReader(body))
 		if body != "" {
@@ -184,7 +184,7 @@ func TestWikiMembershipAndRevisions(t *testing.T) {
 	call("POST", "", `{"title":"Pump SOP","body":"second repository"}`, "other-repository-key", 200)
 	call("GET", path, "", "", 404)
 	rid = original
-	if _, err := membership.SetActive(ctx, org, "alpha", false); err != nil {
+	if _, err := membershiptest.SetActive(ctx, org, "alpha", false); err != nil {
 		t.Fatal(err)
 	}
 	call("GET", path, "", "", 404)

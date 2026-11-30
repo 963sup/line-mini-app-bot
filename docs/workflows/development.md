@@ -54,9 +54,7 @@ Open issues｜阻礙、待決事項、下一個動作
 | 任務條件                                                                        | 優先入口                                               |
 | ------------------------------------------------------------------------------- | ------------------------------------------------------ |
 | GitHub 遠端庫、檔案、分支、commit、tree、issue、PR、Actions、CI、日誌與發布結果 | GitHub MCP                                             |
-| 全庫架構、依賴、跨領域、結構審查或大型重構                                      | `scripts/tooling/graphify_ready.sh` 或已驗證的有效產物 |
-| 大範圍探索、跨檔比對或整合審查                                                  | repomix-explorer Skill，限定 include/exclude           |
-| Go 符號、定義、引用、型別、介面、呼叫、重新命名或診斷                           | gopls MCP                                              |
+| 系統關聯、跨檔脈絡、程式符號或影響範圍 | [語意化開發 Skill](../../.agents/skills/semantic-development/SKILL.md) |
 | UI 元件選擇、新增、替換、Registry、依賴或官方實作                               | [shadcn MCP](shadcn_mcp.md)                            |
 | 框架行為、路由、建置、靜態匯出、開發伺服器或執行期診斷                          | [Next.js MCP](nextjs_mcp.md)                           |
 | 外部套件、框架、API 版本文件                                                    | Context7 MCP                                           |

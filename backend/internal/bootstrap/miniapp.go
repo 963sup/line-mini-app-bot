@@ -10,7 +10,7 @@ import (
 	"time"
 
 	identityhttp "github.com/963sup/line-mini-app-bot/internal/business/identity/adapter/http"
-	identityline "github.com/963sup/line-mini-app-bot/internal/platform/line"
+	lineplatform "github.com/963sup/line-mini-app-bot/internal/platform/line"
 )
 
 // Only the selected environment supplies the public configuration and audience.
@@ -38,7 +38,7 @@ func newMiniAppAuthenticator(environment string) (*identityhttp.Authenticator, s
 	return &identityhttp.Authenticator{
 		ChannelID: channelID,
 		LIFFID:    liffID,
-		Verifier: &identityline.Verifier{
+		Verifier: &lineplatform.Verifier{
 			ChannelID: channelID,
 			Client:    &http.Client{Timeout: 5 * time.Second},
 		},

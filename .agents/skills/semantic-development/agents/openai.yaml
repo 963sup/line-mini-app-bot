@@ -1,0 +1,4 @@
+interface:
+  display_name: "語意化開發"
+  short_description: "以領域責任、系統關聯、程式符號與可驗證證據驅動開發與審查"
+  default_prompt: "使用 $semantic-development 追查需求、程式符號與受影響的驗收測試。"

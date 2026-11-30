@@ -3,23 +3,23 @@ package application
 import (
 	"context"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
-	"github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
 type DiscoveryStore interface {
-	DiscoverableCandidates(context.Context, string) (dto.Page, error)
+	DiscoverableCandidates(context.Context, string) (repositorydto.Page, error)
 }
 
 type Discovery struct{ Store DiscoveryStore }
 
-func (d Discovery) ListDiscoverable(ctx context.Context, actor, cursor string) (dto.Page, error) {
+func (d Discovery) ListDiscoverable(ctx context.Context, actor, cursor string) (repositorydto.Page, error) {
 	if actor == "" || d.Store == nil {
-		return dto.Page{}, entity.ErrUnavailable
+		return repositorydto.Page{}, repositoryentity.ErrUnavailable
 	}
 	page, err := d.Store.DiscoverableCandidates(ctx, cursor)
 	if err != nil {
-		return dto.Page{}, err
+		return repositorydto.Page{}, err
 	}
 	items := page.Items[:0]
 	for _, item := range page.Items {

@@ -4,22 +4,22 @@ package membershiphttp
 import (
 	"context"
 	"errors"
-	account "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
+	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
 	"net/http"
 
 	"github.com/963sup/line-mini-app-bot/internal/business/internal/adapter/governancehttp"
-	"github.com/963sup/line-mini-app-bot/internal/business/membership/application"
-	"github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
+	membershipapp "github.com/963sup/line-mini-app-bot/internal/business/membership/application"
+	membershipdomain "github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
 
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 	"github.com/google/uuid"
 )
 
 type Handler struct {
-	TeamRoster  func(context.Context, string, string) (application.TeamRoster, error)
-	TeamMembers *application.TeamMembers
-	Service     *application.Service
+	TeamRoster  func(context.Context, string, string) (membershipapp.TeamRoster, error)
+	TeamMembers *membershipapp.TeamMembers
+	Service     *membershipapp.Service
 	Auth        interface {
 		Authenticate(http.ResponseWriter, *http.Request) (string, string, bool)
 	}
@@ -31,25 +31,25 @@ func (h Handler) serve(w http.ResponseWriter, r *http.Request, ready bool, opera
 		return
 	}
 	if !ready {
-		transport.WriteAPIError(w, 503, "not_configured", "成員服務目前無法使用。")
+		httptransport.WriteAPIError(w, 503, "not_configured", "成員服務目前無法使用。")
 		return
 	}
 	result, err := operation(r.Context(), actor)
 	switch {
-	case errors.Is(err, application.ErrOwnerMustTransfer):
-		transport.WriteAPIError(w, 409, "owner_must_transfer", "請先移轉組織所有權。")
-	case errors.Is(err, domain.ErrInvalidQualification):
-		transport.WriteAPIError(w, 400, "invalid_input", "請確認成員、角色及資格版本。")
-	case errors.Is(err, domain.ErrQualificationConflict), errors.Is(err, application.ErrDepartureConflict):
-		transport.WriteAPIError(w, 409, "conflict", "操作已變更，請重新整理後再試。")
-	case errors.Is(err, application.ErrForbidden):
-		transport.WriteAPIError(w, 404, "not_found", "找不到組織或成員，或你已無操作權限。")
+	case errors.Is(err, membershipapp.ErrOwnerMustTransfer):
+		httptransport.WriteAPIError(w, 409, "owner_must_transfer", "請先移轉組織所有權。")
+	case errors.Is(err, membershipdomain.ErrInvalidQualification):
+		httptransport.WriteAPIError(w, 400, "invalid_input", "請確認成員、角色及資格版本。")
+	case errors.Is(err, membershipdomain.ErrQualificationConflict), errors.Is(err, membershipapp.ErrDepartureConflict):
+		httptransport.WriteAPIError(w, 409, "conflict", "操作已變更，請重新整理後再試。")
+	case errors.Is(err, membershipapp.ErrForbidden):
+		httptransport.WriteAPIError(w, 404, "not_found", "找不到組織或成員，或你已無操作權限。")
 	case err != nil:
-		transport.WriteServiceError(w, 503, "unavailable", "暫時無法完成操作。", err)
+		httptransport.WriteServiceError(w, 503, "unavailable", "暫時無法完成操作。", err)
 	case result == nil:
 		w.WriteHeader(http.StatusNoContent)
 	default:
-		transport.WriteJSON(w, http.StatusOK, result)
+		httptransport.WriteJSON(w, http.StatusOK, result)
 	}
 }
 
@@ -91,21 +91,21 @@ func (h Handler) SetTeamMember(w http.ResponseWriter, r *http.Request, teamId st
 			ExpectedVersion *int64 `json:"expectedVersion"`
 			RequestID       string `json:"requestId"`
 		}
-		if err := governancehttp.Decode(r, w, &input); err != nil || !account.ValidUserID(userId) || input.ExpectedVersion == nil {
-			return nil, domain.ErrInvalidQualification
+		if err := governancehttp.Decode(r, w, &input); err != nil || !identitydomain.ValidUserID(userId) || input.ExpectedVersion == nil {
+			return nil, membershipdomain.ErrInvalidQualification
 		}
 		id, err := uuid.Parse(input.RequestID)
 		if err != nil || id == uuid.Nil || id.String() != input.RequestID {
-			return nil, domain.ErrInvalidQualification
+			return nil, membershipdomain.ErrInvalidQualification
 		}
 		switch input.Role {
 		case "removed":
 			input.Role = ""
 		case "member", "maintainer":
 		default:
-			return nil, domain.ErrInvalidQualification
+			return nil, membershipdomain.ErrInvalidQualification
 		}
-		return nil, h.TeamMembers.Change(ctx, application.TeamMemberChange{TeamID: teamId, TargetID: userId, ActorID: actor, Role: input.Role, ExpectedVersion: *input.ExpectedVersion, RequestID: input.RequestID})
+		return nil, h.TeamMembers.Change(ctx, membershipapp.TeamMemberChange{TeamID: teamId, TargetID: userId, ActorID: actor, Role: input.Role, ExpectedVersion: *input.ExpectedVersion, RequestID: input.RequestID})
 	})
 }
 

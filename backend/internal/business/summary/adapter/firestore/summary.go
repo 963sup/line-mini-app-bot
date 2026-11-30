@@ -1,7 +1,7 @@
 package firestore
 
 import (
-	summaryDomainEntityMessagecollection "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/messagecollection"
+	"github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/messagecollection"
 	summaryDomainEntitySummarization "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/summarization"
 )
 
@@ -10,7 +10,7 @@ import (
 	"errors"
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"github.com/google/uuid"
@@ -19,7 +19,7 @@ import (
 )
 
 type Summary struct {
-	Client    *db.Client
+	Client    *firestore.Client
 	ChannelID string
 }
 type chatState struct {
@@ -36,7 +36,7 @@ func (s *Summary) editOperation(ctx context.Context, g, id, text string, timesta
 	}
 	root := s.group(g)
 	ref := root.Collection("summaryMessages").Doc(firestorekey.Encode(id))
-	return s.Client.RunTransaction(ctx, func(ctx context.Context, tx *db.Transaction) error {
+	return s.Client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
 		st, err := state(tx, root)
 		if err != nil {
 			return err
@@ -48,7 +48,7 @@ func (s *Summary) editOperation(ctx context.Context, g, id, text string, timesta
 		if err != nil {
 			return err
 		}
-		var m summaryDomainEntityMessagecollection.Message
+		var m messagecollection.Message
 		if err := decodeMessage(doc, &m); err != nil {
 			return err
 		}
@@ -63,11 +63,11 @@ func (s *Summary) editOperation(ctx context.Context, g, id, text string, timesta
 	})
 }
 
-func (s *Summary) group(g string) *db.DocumentRef {
+func (s *Summary) group(g string) *firestore.DocumentRef {
 	return s.Client.Collection("channels").Doc(s.ChannelID).Collection("summaryGroups").Doc(firestorekey.Encode(g))
 }
 
-func state(tx *db.Transaction, r *db.DocumentRef) (chatState, error) {
+func state(tx *firestore.Transaction, r *firestore.DocumentRef) (chatState, error) {
 	st, err := existingState(tx, r)
 	if status.Code(err) == codes.NotFound {
 		return st, nil
@@ -75,14 +75,14 @@ func state(tx *db.Transaction, r *db.DocumentRef) (chatState, error) {
 	return st, err
 }
 
-func (s *Summary) collectOperation(ctx context.Context, g string, m summaryDomainEntityMessagecollection.Message) error {
+func (s *Summary) collectOperation(ctx context.Context, g string, m messagecollection.Message) error {
 	now := time.Now()
 	if !m.CanCollect(now) {
 		return nil
 	}
 	root := s.group(g)
 	ref := root.Collection("summaryMessages").Doc(firestorekey.Encode(m.ID))
-	return s.Client.RunTransaction(ctx, func(ctx context.Context, tx *db.Transaction) error {
+	return s.Client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
 		st, e := state(tx, root)
 		if e != nil {
 			return e
@@ -108,7 +108,7 @@ func (s *Summary) unsendOperation(ctx context.Context, g, id string) error {
 		return nil
 	}
 	root := s.group(g)
-	err := s.Client.RunTransaction(ctx, func(ctx context.Context, tx *db.Transaction) error {
+	err := s.Client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
 		st, e := state(tx, root)
 		if e != nil {
 			return e
@@ -138,8 +138,8 @@ func (s *Summary) unsendOperation(ctx context.Context, g, id string) error {
 	}
 	// Saving a result checks the tombstone in its own transaction.
 	query := root.Collection("summaryJobs").Where("Sources", "array-contains", id).Limit(100)
-	return s.cleanPages(ctx, query, func(tx *db.Transaction, ref *db.DocumentRef) error {
-		return tx.Update(ref, []db.Update{
+	return s.cleanPages(ctx, query, func(tx *firestore.Transaction, ref *firestore.DocumentRef) error {
+		return tx.Update(ref, []firestore.Update{
 			{Path: "Result", Value: ""}, {Path: "Sources", Value: []string{}},
 			{Path: "SourceEdits", Value: []int64{}}, {Path: "Status", Value: "done"},
 		})
@@ -153,7 +153,7 @@ func (s *Summary) commandOperation(ctx context.Context, g, event, command string
 	var job summaryDomainEntitySummarization.Job
 	now := time.Now().UTC()
 	retry := uuid.NewString()
-	err := s.Client.RunTransaction(ctx, func(ctx context.Context, tx *db.Transaction) error {
+	err := s.Client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
 		old, e := tx.Get(ref)
 		if e == nil {
 			return decodeJob(old, &job)
@@ -181,7 +181,7 @@ func (s *Summary) claimOperation(ctx context.Context, g, id string) (summaryDoma
 	root := s.group(g)
 	ref := root.Collection("summaryJobs").Doc(id)
 	lease := uuid.NewString()
-	err := s.Client.RunTransaction(ctx, func(ctx context.Context, tx *db.Transaction) error {
+	err := s.Client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
 		claimed = false
 		d, e := tx.Get(ref)
 		if status.Code(e) == codes.NotFound {
@@ -198,7 +198,7 @@ func (s *Summary) claimOperation(ctx context.Context, g, id string) (summaryDoma
 		}
 		now := time.Now()
 		if !j.ExpireAt.After(now) {
-			return tx.Update(ref, []db.Update{{Path: "Status", Value: "expired"}, {Path: "Result", Value: ""}})
+			return tx.Update(ref, []firestore.Update{{Path: "Status", Value: "expired"}, {Path: "Result", Value: ""}})
 		}
 		if j.LeaseUntil.After(now) {
 			return errors.New("summary job busy")
@@ -211,16 +211,16 @@ func (s *Summary) claimOperation(ctx context.Context, g, id string) (summaryDoma
 	return j, claimed, err
 }
 
-func (s *Summary) messagesOperation(ctx context.Context, j summaryDomainEntitySummarization.Job) ([]summaryDomainEntityMessagecollection.Message, error) {
+func (s *Summary) messagesOperation(ctx context.Context, j summaryDomainEntitySummarization.Job) ([]messagecollection.Message, error) {
 	// One range/order field: no composite index required. Filter epochs and TTL in code.
-	docs, e := s.group(j.GroupID).Collection("summaryMessages").Where("OccurredAt", ">=", j.Cutoff.Add(-24*time.Hour)).Where("OccurredAt", "<=", j.Cutoff).OrderBy("OccurredAt", db.Desc).Limit(100).Documents(ctx).GetAll()
+	docs, e := s.group(j.GroupID).Collection("summaryMessages").Where("OccurredAt", ">=", j.Cutoff.Add(-24*time.Hour)).Where("OccurredAt", "<=", j.Cutoff).OrderBy("OccurredAt", firestore.Desc).Limit(100).Documents(ctx).GetAll()
 	if e != nil {
 		return nil, e
 	}
-	result := make([]summaryDomainEntityMessagecollection.Message, 0, len(docs))
+	result := make([]messagecollection.Message, 0, len(docs))
 	now := time.Now()
 	for i := len(docs) - 1; i >= 0; i-- {
-		var m summaryDomainEntityMessagecollection.Message
+		var m messagecollection.Message
 		if e := decodeMessage(docs[i], &m); e != nil {
 			return nil, e
 		}
@@ -231,7 +231,7 @@ func (s *Summary) messagesOperation(ctx context.Context, j summaryDomainEntitySu
 	return result, nil
 }
 
-func existingState(tx *db.Transaction, root *db.DocumentRef) (chatState, error) {
+func existingState(tx *firestore.Transaction, root *firestore.DocumentRef) (chatState, error) {
 	var st chatState
 	doc, err := tx.Get(root)
 	if err == nil {
@@ -241,14 +241,14 @@ func existingState(tx *db.Transaction, root *db.DocumentRef) (chatState, error) 
 }
 
 // Read the exact source versions inside the same snapshot as the job.
-func sourcesCurrent(tx *db.Transaction, root *db.DocumentRef, j summaryDomainEntitySummarization.Job, now time.Time) (bool, error) {
+func sourcesCurrent(tx *firestore.Transaction, root *firestore.DocumentRef, j summaryDomainEntitySummarization.Job, now time.Time) (bool, error) {
 	if j.SourceEdits == nil || len(j.SourceEdits) != len(j.Sources) {
 		return false, nil
 	}
 	if len(j.Sources) == 0 {
 		return true, nil
 	}
-	refs := make([]*db.DocumentRef, len(j.Sources))
+	refs := make([]*firestore.DocumentRef, len(j.Sources))
 	for i, id := range j.Sources {
 		refs[i] = root.Collection("summaryMessages").Doc(firestorekey.Encode(id))
 	}
@@ -260,7 +260,7 @@ func sourcesCurrent(tx *db.Transaction, root *db.DocumentRef, j summaryDomainEnt
 		if !doc.Exists() {
 			return false, nil
 		}
-		var m summaryDomainEntityMessagecollection.Message
+		var m messagecollection.Message
 		if err := decodeMessage(doc, &m); err != nil {
 			return false, err
 		}
@@ -274,7 +274,7 @@ func sourcesCurrent(tx *db.Transaction, root *db.DocumentRef, j summaryDomainEnt
 func (s *Summary) saveResultOperation(ctx context.Context, j summaryDomainEntitySummarization.Job) error {
 	root := s.group(j.GroupID)
 	ref := root.Collection("summaryJobs").Doc(j.ID)
-	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		st, err := existingState(tx, root)
 		if err != nil {
 			return err
@@ -300,7 +300,7 @@ func (s *Summary) saveResultOperation(ctx context.Context, j summaryDomainEntity
 	})
 }
 
-func transactionJob(tx *db.Transaction, ref *db.DocumentRef) (summaryDomainEntitySummarization.Job, error) {
+func transactionJob(tx *firestore.Transaction, ref *firestore.DocumentRef) (summaryDomainEntitySummarization.Job, error) {
 	var job summaryDomainEntitySummarization.Job
 	snap, err := tx.Get(ref)
 	if err != nil {
@@ -316,7 +316,7 @@ func publishable(j summaryDomainEntitySummarization.Job, st chatState, now time.
 
 func (s *Summary) doneOperation(ctx context.Context, j summaryDomainEntitySummarization.Job) error {
 	ref := s.group(j.GroupID).Collection("summaryJobs").Doc(j.ID)
-	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		stored, err := transactionJob(tx, ref)
 		if err != nil {
 			return err
@@ -324,7 +324,7 @@ func (s *Summary) doneOperation(ctx context.Context, j summaryDomainEntitySummar
 		if stored.Lease != j.Lease {
 			return errors.New("summary lease changed")
 		}
-		return tx.Update(ref, []db.Update{{Path: "Status", Value: "done"}, {Path: "Result", Value: ""}, {Path: "LeaseUntil", Value: time.Time{}}})
+		return tx.Update(ref, []firestore.Update{{Path: "Status", Value: "done"}, {Path: "Result", Value: ""}, {Path: "LeaseUntil", Value: time.Time{}}})
 	})
 }
 
@@ -332,7 +332,7 @@ func (s *Summary) currentOperation(ctx context.Context, j summaryDomainEntitySum
 	root := s.group(j.GroupID)
 	ref := root.Collection("summaryJobs").Doc(j.ID)
 	var current bool
-	err := s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	err := s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		current = false
 		st, err := existingState(tx, root)
 		if err != nil {
@@ -357,7 +357,7 @@ func (s *Summary) currentOperation(ctx context.Context, j summaryDomainEntitySum
 		}
 		current, err = sourcesCurrent(tx, root, stored, now)
 		return err
-	}, db.ReadOnly)
+	}, firestore.ReadOnly)
 	return current, err
 }
 
@@ -365,7 +365,7 @@ func (s *Summary) purgeOperation(ctx context.Context, j summaryDomainEntitySumma
 	root := s.group(j.GroupID)
 	for _, collection := range []string{"summaryMessages", "summaryJobs"} {
 		query := root.Collection(collection).Where("Epoch", "<", j.Epoch).Limit(200)
-		if err := s.cleanPages(ctx, query, func(tx *db.Transaction, ref *db.DocumentRef) error {
+		if err := s.cleanPages(ctx, query, func(tx *firestore.Transaction, ref *firestore.DocumentRef) error {
 			return tx.Delete(ref)
 		}); err != nil {
 			return err
@@ -375,10 +375,10 @@ func (s *Summary) purgeOperation(ctx context.Context, j summaryDomainEntitySumma
 }
 
 // cleanPages retries selection and mutation together when a matching document changes.
-func (s *Summary) cleanPages(ctx context.Context, query db.Query, apply func(*db.Transaction, *db.DocumentRef) error) error {
+func (s *Summary) cleanPages(ctx context.Context, query firestore.Query, apply func(*firestore.Transaction, *firestore.DocumentRef) error) error {
 	for {
 		var empty bool
-		err := s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+		err := s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 			docs, err := tx.Documents(query).GetAll()
 			if err != nil {
 				return err

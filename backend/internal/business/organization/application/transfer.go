@@ -2,35 +2,35 @@ package application
 
 import (
 	"context"
-	account "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
+	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
 	"slices"
 
-	membership "github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
-	"github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
+	membershipdomain "github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
+	organizationentity "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
 )
 
 // OwnershipWork exposes the facts and write that must share one transaction.
 type OwnershipWork interface {
-	Load() (entity.Organization, []string, bool, error)
+	Load() (organizationentity.Organization, []string, bool, error)
 	SaveOwner(previous, successor string) error
 }
 
 type OwnershipStore interface {
-	RunOwnershipTransfer(ctx context.Context, organizationID string, transfer func(OwnershipWork) (*entity.Organization, error)) (*entity.Organization, error)
+	RunOwnershipTransfer(ctx context.Context, organizationID string, transfer func(OwnershipWork) (*organizationentity.Organization, error)) (*organizationentity.Organization, error)
 }
 
-func TransferOwnership(ctx context.Context, store OwnershipStore, actor, organizationID, target string) (*entity.Organization, error) {
-	return store.RunOwnershipTransfer(ctx, organizationID, func(work OwnershipWork) (*entity.Organization, error) {
+func TransferOwnership(ctx context.Context, store OwnershipStore, actor, organizationID, target string) (*organizationentity.Organization, error) {
+	return store.RunOwnershipTransfer(ctx, organizationID, func(work OwnershipWork) (*organizationentity.Organization, error) {
 		org, members, active, err := work.Load()
 		if err != nil {
 			return nil, err
 		}
 		if org.OwnerUserID != actor || !active {
-			return nil, entity.ErrNotFound
+			return nil, organizationentity.ErrNotFound
 		}
 		successor := ""
 		for _, member := range members {
-			if account.ValidUserID(member) && membership.MemberRef(organizationID, member) == target {
+			if identitydomain.ValidUserID(member) && membershipdomain.MemberRef(organizationID, member) == target {
 				successor = member
 				break
 			}

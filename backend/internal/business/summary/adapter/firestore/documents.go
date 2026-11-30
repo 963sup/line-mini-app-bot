@@ -1,14 +1,14 @@
 package firestore
 
 import (
-	summaryDomainEntityMessagecollection "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/messagecollection"
+	"github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/messagecollection"
 	summaryDomainEntitySummarization "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/summarization"
 )
 
 import (
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 )
 
 type messageDocument struct {
@@ -19,12 +19,12 @@ type messageDocument struct {
 	EditedAt                  int64
 }
 
-func decodeMessage(snap *db.DocumentSnapshot, target *summaryDomainEntityMessagecollection.Message) error {
+func decodeMessage(snap *firestore.DocumentSnapshot, target *messagecollection.Message) error {
 	var value messageDocument
 	if err := snap.DataTo(&value); err != nil {
 		return err
 	}
-	*target = summaryDomainEntityMessagecollection.Message(value)
+	*target = messagecollection.Message(value)
 	return nil
 }
 
@@ -38,7 +38,7 @@ type jobDocument struct {
 	SourceEdits []int64 // Positional versions of Sources; nil for legacy results.
 }
 
-func decodeJob(snap *db.DocumentSnapshot, target *summaryDomainEntitySummarization.Job) error {
+func decodeJob(snap *firestore.DocumentSnapshot, target *summaryDomainEntitySummarization.Job) error {
 	var value jobDocument
 	if err := snap.DataTo(&value); err != nil {
 		return err

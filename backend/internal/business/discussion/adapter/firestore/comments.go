@@ -2,7 +2,7 @@ package firestore
 
 import (
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
 import (
@@ -18,7 +18,7 @@ import (
 	discussionport "github.com/963sup/line-mini-app-bot/internal/business/discussion/application/port"
 	discussionentity "github.com/963sup/line-mini-app-bot/internal/business/discussion/domain/entity"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"google.golang.org/grpc/codes"
@@ -41,7 +41,7 @@ func encodeComment(c discussionentity.Comment) commentDocument {
 	return commentDocument{1, c.ID, c.RepositoryID, c.DiscussionID, c.Body, c.AuthorID, c.Version, c.CreatedAt, c.UpdatedAt}
 }
 
-func decodeComment(snap *db.DocumentSnapshot, err error, repositoryID, discussionID string) (discussionentity.Comment, error) {
+func decodeComment(snap *firestore.DocumentSnapshot, err error, repositoryID, discussionID string) (discussionentity.Comment, error) {
 	if status.Code(err) == codes.NotFound {
 		return discussionentity.Comment{}, discussionentity.ErrNotFound
 	}
@@ -53,18 +53,18 @@ func decodeComment(snap *db.DocumentSnapshot, err error, repositoryID, discussio
 		return discussionentity.Comment{}, err
 	}
 	body, err := discussionentity.NormalizeComment(d.Body)
-	if err != nil || body != d.Body || d.SchemaVersion != 1 || d.ID != snap.Ref.ID || !repositoryDomainEntity.ValidID(d.ID) || d.RepositoryID != repositoryID || d.DiscussionID != discussionID || d.AuthorID == "" || d.Version < 1 || d.Version > repositoryDomainEntity.MaxResourceNumber || d.CreatedAt.IsZero() || d.UpdatedAt.Before(d.CreatedAt) {
+	if err != nil || body != d.Body || d.SchemaVersion != 1 || d.ID != snap.Ref.ID || !repositoryentity.ValidID(d.ID) || d.RepositoryID != repositoryID || d.DiscussionID != discussionID || d.AuthorID == "" || d.Version < 1 || d.Version > repositoryentity.MaxResourceNumber || d.CreatedAt.IsZero() || d.UpdatedAt.Before(d.CreatedAt) {
 		return discussionentity.Comment{}, discussionport.ErrUnavailable
 	}
 	return discussionentity.Comment{ID: d.ID, RepositoryID: d.RepositoryID, DiscussionID: d.DiscussionID, Body: d.Body, AuthorID: d.AuthorID, Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt}, nil
 }
 
-func (s *Store) topic(scope repositorydto.ContentScope, id string) *db.DocumentRef {
+func (s *Store) topic(scope repositorydto.ContentScope, id string) *firestore.DocumentRef {
 	return s.repositoryRef(scope.ID).Collection("discussions").Doc(id)
 }
 
 // Every comment write rechecks the container and topic within the same transaction.
-func (s *Store) checkThread(tx *db.Transaction, scope repositorydto.ContentScope, actor, id string) error {
+func (s *Store) checkThread(tx *firestore.Transaction, scope repositorydto.ContentScope, actor, id string) error {
 	if err := s.checkWrite(tx, scope, actor); err != nil {
 		return err
 	}
@@ -95,11 +95,11 @@ func (s *Store) ListComments(ctx context.Context, scope repositorydto.ContentSco
 	var c commentCursor
 	if value != "" {
 		b, e := base64.RawURLEncoding.DecodeString(value)
-		if e != nil || json.Unmarshal(b, &c) != nil || c.Scope != scopeKey || !repositoryDomainEntity.ValidID(c.ID) || c.At.IsZero() {
+		if e != nil || json.Unmarshal(b, &c) != nil || c.Scope != scopeKey || !repositoryentity.ValidID(c.ID) || c.At.IsZero() {
 			return result, discussionentity.ErrInput
 		}
 	}
-	q := s.topic(scope, id).Collection("comments").OrderBy("createdAt", db.Asc).OrderBy(db.DocumentID, db.Asc)
+	q := s.topic(scope, id).Collection("comments").OrderBy("createdAt", firestore.Asc).OrderBy(firestore.DocumentID, firestore.Asc)
 	if c.ID != "" {
 		q = q.StartAfter(c.At, c.ID)
 	}
@@ -159,7 +159,7 @@ func (s *Store) CreateComment(ctx context.Context, scope repositorydto.ContentSc
 	}
 	parent := s.topic(scope, id)
 	receipt := parent.Collection("commentCreationReceipts").Doc(firestorekey.Digest(keyScope))
-	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		result = discussionentity.Comment{}
 		if err := s.checkThread(tx, scope, actor, id); err != nil {
 			return err
@@ -170,7 +170,7 @@ func (s *Store) CreateComment(ctx context.Context, scope repositorydto.ContentSc
 			if err := snap.DataTo(&prior); err != nil {
 				return err
 			}
-			if prior.SchemaVersion != 1 || !repositoryDomainEntity.ValidID(prior.CommentID) {
+			if prior.SchemaVersion != 1 || !repositoryentity.ValidID(prior.CommentID) {
 				return discussionport.ErrUnavailable
 			}
 			if prior.PayloadHash != firestorekey.Digest(payload) {
@@ -211,7 +211,7 @@ func (s *Store) UpdateComment(ctx context.Context, scope repositorydto.ContentSc
 	}
 	ref := s.topic(scope, id).Collection("comments").Doc(commentID)
 	now := time.Now().UTC().Truncate(time.Microsecond)
-	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		result = discussionentity.Comment{}
 		if err := s.checkThread(tx, scope, actor, id); err != nil {
 			return err

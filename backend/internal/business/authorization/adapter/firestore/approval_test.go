@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore"
-	"github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
+	authorizationdomain "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
 	"github.com/google/uuid"
 )
 
@@ -30,7 +30,7 @@ func TestDelegatedConsentScopeExpiryAndResourceChanges(t *testing.T) {
 	actor := "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
 	target := uuid.NewString()
 	key := uuid.NewString()
-	binding := domain.Binding{Group: group, Request: key, Actor: actor, Kind: "team", Target: target}
+	binding := authorizationdomain.Binding{Group: group, Request: key, Actor: actor, Kind: "team", Target: target}
 	grant := grantRef(root, group)
 	if _, err := grant.Set(ctx, map[string]any{"userId": operator}); err != nil {
 		t.Fatal(err)
@@ -40,7 +40,7 @@ func TestDelegatedConsentScopeExpiryAndResourceChanges(t *testing.T) {
 	}
 	binding.Actor = operator
 	binding.Target = uuid.NewString()
-	if err := s.Record(ctx, binding, "approve"); !errors.Is(err, domain.ErrConflict) {
+	if err := s.Record(ctx, binding, "approve"); !errors.Is(err, authorizationdomain.ErrConflict) {
 		t.Fatal(err)
 	}
 	binding.Target = target
@@ -50,7 +50,7 @@ func TestDelegatedConsentScopeExpiryAndResourceChanges(t *testing.T) {
 	check := func(kind, id string, updated time.Time, want error) {
 		t.Helper()
 		err := db.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-			signer, err := bindingSigner(tx, root, domain.Binding{Group: group, Request: key, Actor: actor, Kind: kind, Target: id}, updated)
+			signer, err := bindingSigner(tx, root, authorizationdomain.Binding{Group: group, Request: key, Actor: actor, Kind: kind, Target: id}, updated)
 			if err == nil && signer != operator {
 				t.Fatalf("unexpected signer %s", signer)
 			}
@@ -61,11 +61,11 @@ func TestDelegatedConsentScopeExpiryAndResourceChanges(t *testing.T) {
 		}
 	}
 	check("team", target, time.Time{}, nil)
-	check("repository", target, time.Time{}, domain.ErrDenied)
-	check("team", uuid.NewString(), time.Time{}, domain.ErrDenied)
-	check("team", target, time.Now().Add(time.Minute), domain.ErrConflict)
+	check("repository", target, time.Time{}, authorizationdomain.ErrDenied)
+	check("team", uuid.NewString(), time.Time{}, authorizationdomain.ErrDenied)
+	check("team", target, time.Now().Add(time.Minute), authorizationdomain.ErrConflict)
 	if _, err := grant.Collection("bindingRequests").Doc(key).Update(ctx, []firestore.Update{{Path: "created", Value: time.Now().Add(-25 * time.Hour)}}); err != nil {
 		t.Fatal(err)
 	}
-	check("team", target, time.Time{}, domain.ErrConflict)
+	check("team", target, time.Time{}, authorizationdomain.ErrConflict)
 }

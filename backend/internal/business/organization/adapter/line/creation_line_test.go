@@ -5,16 +5,16 @@ import (
 	"testing"
 	"time"
 
-	dto "github.com/963sup/line-mini-app-bot/internal/business/organization/application/dto"
+	organizationdto "github.com/963sup/line-mini-app-bot/internal/business/organization/application/dto"
 	"github.com/line/line-bot-sdk-go/v8/linebot/messaging_api"
 	"github.com/line/line-bot-sdk-go/v8/linebot/webhook"
 )
 
 type creationStub struct{ calls int }
 
-func (s *creationStub) Conversation(_ context.Context, user, event, text string, _ time.Time) (*dto.CreationReply, error) {
+func (s *creationStub) Conversation(_ context.Context, user, event, text string, _ time.Time) (*organizationdto.CreationReply, error) {
 	s.calls++
-	return &dto.CreationReply{Text: "已建立", Kind: "organization", ID: "org1"}, nil
+	return &organizationdto.CreationReply{Text: "已建立", Kind: "organization", ID: "org1"}, nil
 }
 
 func TestCreationRepliesOnlyToPrivateMessages(t *testing.T) {

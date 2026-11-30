@@ -5,8 +5,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
-	object "github.com/963sup/line-mini-app-bot/internal/business/object/application/port"
+	objectdto "github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
+	objectport "github.com/963sup/line-mini-app-bot/internal/business/object/application/port"
 )
 
 type Procedures interface {
@@ -20,20 +20,20 @@ type Preparation struct {
 }
 
 var (
-	_ object.CandidatePreparer = (*Preparation)(nil)
-	_ object.TemplatePreparer  = (*Preparation)(nil)
+	_ objectport.CandidatePreparer = (*Preparation)(nil)
+	_ objectport.TemplatePreparer  = (*Preparation)(nil)
 )
 
-func (b *Preparation) PrepareCandidates(ctx context.Context, actor, repository string, doc dto.Document) (dto.CandidateResult, error) {
+func (b *Preparation) PrepareCandidates(ctx context.Context, actor, repository string, doc objectdto.Document) (objectdto.CandidateResult, error) {
 	if actor == "" || repository == "" {
-		return dto.CandidateResult{}, object.ErrPreparationInvalidDocument
+		return objectdto.CandidateResult{}, objectport.ErrPreparationInvalidDocument
 	}
 	return b.extract(ctx, doc)
 }
 
-func (b *Preparation) extract(ctx context.Context, doc dto.Document) (dto.CandidateResult, error) {
+func (b *Preparation) extract(ctx context.Context, doc objectdto.Document) (objectdto.CandidateResult, error) {
 	if b == nil || b.Extract == nil {
-		return dto.CandidateResult{}, object.ErrPreparationProvider
+		return objectdto.CandidateResult{}, objectport.ErrPreparationProvider
 	}
 	input := Document{Filename: doc.Filename, Data: doc.Data}
 	var readText func(context.Context) (string, error)
@@ -41,16 +41,16 @@ func (b *Preparation) extract(ctx context.Context, doc dto.Document) (dto.Candid
 		readText = func(ctx context.Context) (string, error) { return b.Text.ExtractText(ctx, input) }
 	}
 	result, err := recognizeDocumentObjects(ctx, b.Extract, input, readText)
-	return dto.CandidateResult{RawResponse: result.RawResponse, Candidates: mapCandidates(result.Candidates)}, preparationError(err)
+	return objectdto.CandidateResult{RawResponse: result.RawResponse, Candidates: mapCandidates(result.Candidates)}, preparationError(err)
 }
 
-func (b *Preparation) PrepareTemplate(ctx context.Context, actor string, in object.DraftPreparation) ([]dto.Candidate, error) {
+func (b *Preparation) PrepareTemplate(ctx context.Context, actor string, in objectport.DraftPreparation) ([]objectdto.Candidate, error) {
 	if in.Source == "procedure" {
 		if b == nil || b.Procedures == nil {
-			return nil, object.ErrPreparationProvider
+			return nil, objectport.ErrPreparationProvider
 		}
 		if actor == "" {
-			return nil, object.ErrPreparationInvalidDocument
+			return nil, objectport.ErrPreparationInvalidDocument
 		}
 		result, err := b.Procedures.SuggestProcedures(ctx, in.Name, in.Conditions)
 		if err != nil {
@@ -59,16 +59,16 @@ func (b *Preparation) PrepareTemplate(ctx context.Context, actor string, in obje
 		return mapCandidates(result), nil
 	}
 	if actor == "" {
-		return nil, object.ErrPreparationInvalidDocument
+		return nil, objectport.ErrPreparationInvalidDocument
 	}
-	result, err := b.extract(ctx, dto.Document{Filename: in.Filename, Data: in.Data})
+	result, err := b.extract(ctx, objectdto.Document{Filename: in.Filename, Data: in.Data})
 	return result.Candidates, err
 }
 
-func mapCandidates(items []Candidate) []dto.Candidate {
-	result := make([]dto.Candidate, len(items))
+func mapCandidates(items []Candidate) []objectdto.Candidate {
+	result := make([]objectdto.Candidate, len(items))
 	for i, candidate := range items {
-		result[i] = dto.Candidate(candidate)
+		result[i] = objectdto.Candidate(candidate)
 	}
 	return result
 }
@@ -76,15 +76,15 @@ func mapCandidates(items []Candidate) []dto.Candidate {
 func preparationError(err error) error {
 	switch {
 	case errors.Is(err, ErrInvalidDocument):
-		return object.ErrPreparationInvalidDocument
+		return objectport.ErrPreparationInvalidDocument
 	case errors.Is(err, ErrIncomplete):
-		return object.ErrPreparationIncomplete
+		return objectport.ErrPreparationIncomplete
 	case errors.Is(err, ErrRefused):
-		return object.ErrPreparationRefused
+		return objectport.ErrPreparationRefused
 	case errors.Is(err, ErrInvalidOutput):
-		return object.ErrPreparationInvalidOutput
+		return objectport.ErrPreparationInvalidOutput
 	case errors.Is(err, ErrProvider):
-		return object.ErrPreparationProvider
+		return objectport.ErrPreparationProvider
 	default:
 		return err
 	}

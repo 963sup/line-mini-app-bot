@@ -1,22 +1,22 @@
 package enterprisehttp
 
 import (
-	"github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/dto"
+	enterprisedto "github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/dto"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 )
 
-func enterpriseLink(value dto.Link) generated.EnterpriseLink {
+func enterpriseLink(value enterprisedto.Link) generated.EnterpriseLink {
 	return generated.EnterpriseLink{Id: value.ID, Name: value.Name}
 }
 
-func enterpriseLinkResponse(value *dto.Link, err error) (any, error) {
+func enterpriseLinkResponse(value *enterprisedto.Link, err error) (any, error) {
 	if err != nil || value == nil {
 		return nil, err
 	}
 	return enterpriseLink(*value), nil
 }
 
-func enterpriseLinks(values []dto.Link) []generated.EnterpriseLink {
+func enterpriseLinks(values []enterprisedto.Link) []generated.EnterpriseLink {
 	result := make([]generated.EnterpriseLink, 0, len(values))
 	for _, value := range values {
 		result = append(result, enterpriseLink(value))
@@ -24,7 +24,7 @@ func enterpriseLinks(values []dto.Link) []generated.EnterpriseLink {
 	return result
 }
 
-func enterpriseResponse(value *dto.Detail, err error) (any, error) {
+func enterpriseResponse(value *enterprisedto.Detail, err error) (any, error) {
 	if err != nil || value == nil {
 		return nil, err
 	}

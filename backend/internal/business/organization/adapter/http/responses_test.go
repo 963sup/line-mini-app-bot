@@ -6,22 +6,22 @@ import (
 	"reflect"
 	"testing"
 
-	dto "github.com/963sup/line-mini-app-bot/internal/business/organization/application/dto"
+	organizationdto "github.com/963sup/line-mini-app-bot/internal/business/organization/application/dto"
 )
 
 func TestContextResponseContract(t *testing.T) {
 	enterprise, detail := "enterprise", "org"
 	for _, tc := range []struct {
 		name    string
-		context dto.Context
+		context organizationdto.Context
 		json    string
 	}{
-		{"null values", dto.Context{}, `{"enterprises":null,"canCreateEnterprise":false,"groups":null,"selected":null,"canSwitch":false}`},
-		{"empty arrays", dto.Context{Enterprises: []dto.EnterpriseLink{}, Groups: []dto.Group{}}, `{"enterprises":[],"canCreateEnterprise":false,"groups":[],"selected":null,"canSwitch":false}`},
-		{"selected", dto.Context{
-			Enterprises: []dto.EnterpriseLink{{ID: enterprise, Name: "HQ"}}, CanCreateEnterprise: true, CanSwitch: true,
-			Groups:   []dto.Group{{EnterpriseID: &enterprise, Label: "HQ", Organizations: []dto.Option{{ID: "org", Name: "Taipei", Detail: &detail}}}},
-			Selected: &dto.Selected{ID: "org", Name: "Taipei", GroupLabel: "HQ"},
+		{"null values", organizationdto.Context{}, `{"enterprises":null,"canCreateEnterprise":false,"groups":null,"selected":null,"canSwitch":false}`},
+		{"empty arrays", organizationdto.Context{Enterprises: []organizationdto.EnterpriseLink{}, Groups: []organizationdto.Group{}}, `{"enterprises":[],"canCreateEnterprise":false,"groups":[],"selected":null,"canSwitch":false}`},
+		{"selected", organizationdto.Context{
+			Enterprises: []organizationdto.EnterpriseLink{{ID: enterprise, Name: "HQ"}}, CanCreateEnterprise: true, CanSwitch: true,
+			Groups:   []organizationdto.Group{{EnterpriseID: &enterprise, Label: "HQ", Organizations: []organizationdto.Option{{ID: "org", Name: "Taipei", Detail: &detail}}}},
+			Selected: &organizationdto.Selected{ID: "org", Name: "Taipei", GroupLabel: "HQ"},
 		}, `{"enterprises":[{"id":"enterprise","name":"HQ"}],"canCreateEnterprise":true,"groups":[{"enterpriseId":"enterprise","label":"HQ","organizations":[{"organizationId":"org","name":"Taipei","detail":"org"}]}],"selected":{"organizationId":"org","name":"Taipei","groupLabel":"HQ"},"canSwitch":true}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -46,7 +46,7 @@ func TestContextResponseContract(t *testing.T) {
 		})
 	}
 	denied := errors.New("denied")
-	if value, err := contextResponse(&dto.Context{}, denied); value != nil || !errors.Is(err, denied) {
+	if value, err := contextResponse(&organizationdto.Context{}, denied); value != nil || !errors.Is(err, denied) {
 		t.Fatal("error response exposed context", value, err)
 	}
 	if value, err := contextResponse(nil, nil); value != nil || err != nil {

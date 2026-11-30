@@ -9,13 +9,13 @@ import (
 	"testing"
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 
-	spaceDB "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/firestore/group"
-	spaceLine "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/line"
-	groupport "github.com/963sup/line-mini-app-bot/internal/business/team/application/port"
-	groupevent "github.com/963sup/line-mini-app-bot/internal/business/team/domain/event"
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/line"
+	groupdb "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/firestore/group"
+	teamline "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/line"
+	teamport "github.com/963sup/line-mini-app-bot/internal/business/team/application/port"
+	teamevent "github.com/963sup/line-mini-app-bot/internal/business/team/domain/event"
+	linetransport "github.com/963sup/line-mini-app-bot/internal/transport/line"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -26,7 +26,7 @@ func TestGroupIdentityAndLifecycleWithoutRepository(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	client, err := db.NewClient(ctx, "project-decouple-local")
+	client, err := firestore.NewClient(ctx, "project-decouple-local")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,10 +37,10 @@ func TestGroupIdentityAndLifecycleWithoutRepository(t *testing.T) {
 	}()
 	channel := "space-test-" + strconv.FormatInt(time.Now().UnixNano(), 10)
 	root := client.Collection("channels").Doc(channel)
-	store := &spaceDB.Store{Client: client, ChannelID: channel}
+	store := &groupdb.Store{Client: client, ChannelID: channel}
 	at := time.Now().UTC().Truncate(time.Millisecond)
 	gid := "C" + strings.Repeat("a", 32)
-	event := groupevent.Observation{GroupID: gid, Name: "Independent Group", Status: "ACTIVE", EventID: "join", At: at, Users: []string{"actor"}}
+	event := teamevent.Observation{GroupID: gid, Name: "Independent Group", Status: "ACTIVE", EventID: "join", At: at, Users: []string{"actor"}}
 	if err = store.Observe(ctx, event); err != nil {
 		t.Fatal(err)
 	}
@@ -48,13 +48,13 @@ func TestGroupIdentityAndLifecycleWithoutRepository(t *testing.T) {
 	if err != nil || first.ID != gid || first.GroupID != gid || first.Status != "ACTIVE" {
 		t.Fatalf("Group derives channel/group identity: %+v %v", first, err)
 	}
-	for _, ref := range []*db.DocumentRef{root.Collection("repositories").Doc(gid), root.Collection("repositoryOwnerBindings").Doc(gid)} {
+	for _, ref := range []*firestore.DocumentRef{root.Collection("repositories").Doc(gid), root.Collection("repositoryOwnerBindings").Doc(gid)} {
 		if _, err = ref.Get(ctx); status.Code(err) != codes.NotFound {
 			t.Fatalf("Group must not create or depend on Repository: %s %v", ref.Path, err)
 		}
 	}
-	observer := &spaceLine.Observer{Store: store, GroupName: func(context.Context, string) string { return "Independent Group" }}
-	group := transport.GroupEvent{GroupID: gid, EventID: "next-message", Kind: transport.GroupMessage, At: at.Add(10 * time.Millisecond), Users: []string{"actor"}}
+	observer := &teamline.Observer{Store: store, GroupName: func(context.Context, string) string { return "Independent Group" }}
+	group := linetransport.GroupEvent{GroupID: gid, EventID: "next-message", Kind: linetransport.GroupMessage, At: at.Add(10 * time.Millisecond), Users: []string{"actor"}}
 	if err = observer.Observe(ctx, nil, &group); err != nil {
 		t.Fatalf("nonjoin event must update independent Group: %v", err)
 	}
@@ -65,7 +65,7 @@ func TestGroupIdentityAndLifecycleWithoutRepository(t *testing.T) {
 	if err != nil || again.Version != first.Version {
 		t.Fatalf("replay changed independent identity/version: %+v %v", again, err)
 	}
-	otherChannel := &spaceDB.Store{Client: client, ChannelID: channel + "-other"}
+	otherChannel := &groupdb.Store{Client: client, ChannelID: channel + "-other"}
 	otherEvent := event
 	otherEvent.Name = "Other channel Group"
 	if err = otherChannel.Observe(ctx, otherEvent); err != nil {
@@ -104,13 +104,13 @@ func TestGroupIdentityAndLifecycleWithoutRepository(t *testing.T) {
 	if _, err = orphan.Set(ctx, map[string]any{"id": other, "groupId": gid, "name": "do not overwrite", "status": "ACTIVE", "version": int64(7), "createdAt": at, "updatedAt": at}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = store.GetByID(ctx, other); !errors.Is(err, groupport.ErrUnavailable) {
+	if _, err = store.GetByID(ctx, other); !errors.Is(err, teamport.ErrUnavailable) {
 		t.Fatalf("stored group/Group mismatch must not authorize: %v", err)
 	}
 	event.GroupID = other
 	event.EventID = "orphan-collision"
 	event.At = at.Add(2 * time.Second)
-	if err = store.Observe(ctx, event); !errors.Is(err, groupport.ErrUnavailable) {
+	if err = store.Observe(ctx, event); !errors.Is(err, teamport.ErrUnavailable) {
 		t.Fatalf("orphan identity collision must not overwrite: %v", err)
 	}
 	snapshot, err := orphan.Get(ctx)
@@ -125,10 +125,10 @@ func TestGroupIdentityAndLifecycleWithoutRepository(t *testing.T) {
 	}
 	event.GroupID = incompleteID
 	event.EventID = "incomplete-identity"
-	if _, err = store.GetByID(ctx, incompleteID); !errors.Is(err, groupport.ErrUnavailable) {
+	if _, err = store.GetByID(ctx, incompleteID); !errors.Is(err, teamport.ErrUnavailable) {
 		t.Fatalf("missing stored groupId must not authorize: %v", err)
 	}
-	if err = store.Observe(ctx, event); !errors.Is(err, groupport.ErrUnavailable) {
+	if err = store.Observe(ctx, event); !errors.Is(err, teamport.ErrUnavailable) {
 		t.Fatalf("observation must reject a missing stored groupId: %v", err)
 	}
 	snapshot, err = incomplete.Get(ctx)

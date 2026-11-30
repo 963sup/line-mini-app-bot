@@ -7,13 +7,13 @@ import (
 	"strings"
 	"testing"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 	issuedb "github.com/963sup/line-mini-app-bot/internal/business/issue/adapter/firestore"
-	store "github.com/963sup/line-mini-app-bot/internal/business/milestone/adapter/firestore"
-	milestone "github.com/963sup/line-mini-app-bot/internal/business/milestone/application"
-	"github.com/963sup/line-mini-app-bot/internal/business/milestone/domain"
+	milestonedb "github.com/963sup/line-mini-app-bot/internal/business/milestone/adapter/firestore"
+	milestoneapp "github.com/963sup/line-mini-app-bot/internal/business/milestone/application"
+	milestonedomain "github.com/963sup/line-mini-app-bot/internal/business/milestone/domain"
 	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
-	repository "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
+	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
 )
 
 func TestRepositoryMilestoneLifecycle(t *testing.T) {
@@ -26,7 +26,7 @@ func TestRepositoryMilestoneLifecycle(t *testing.T) {
 		t.Fatal("requires loopback emulator")
 	}
 	ctx := t.Context()
-	client, err := db.NewClient(ctx, "milestone-local")
+	client, err := firestore.NewClient(ctx, "milestone-local")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,8 +37,8 @@ func TestRepositoryMilestoneLifecycle(t *testing.T) {
 	})
 	channel := client.Collection("channels").NewDoc()
 	repos := repodb.Store{Client: client, ChannelID: channel.ID}
-	storage := store.Store{Client: client, ChannelID: channel.ID, CanContribute: repos.CanContribute, CountIssues: issuedb.CountRepositoryIssues}
-	service := milestone.Service{Repositories: &repository.Service{Store: &repos}, Store: &storage}
+	storage := milestonedb.Store{Client: client, ChannelID: channel.ID, CanContribute: repos.CanContribute, CountIssues: issuedb.CountRepositoryIssues}
+	service := milestoneapp.Service{Repositories: &repoapp.Service{Store: &repos}, Store: &storage}
 	actor := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	rid, other := strings.Repeat("1", 32), strings.Repeat("2", 32)
 	for _, id := range []string{rid, other} {
@@ -47,7 +47,7 @@ func TestRepositoryMilestoneLifecycle(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	content := domain.Content{Title: "Delivery", DueDate: "2027-01-15"}
+	content := milestonedomain.Content{Title: "Delivery", DueDate: "2027-01-15"}
 	const key = "create-milestone-001"
 	created, err := service.Create(ctx, actor, rid, key, content)
 	if err != nil || created.Version != 1 || created.IssueCount != 0 || created.RepositoryID != rid {
@@ -57,15 +57,15 @@ func TestRepositoryMilestoneLifecycle(t *testing.T) {
 	if err != nil || replay.ID != created.ID {
 		t.Fatalf("replay: %+v, %v", replay, err)
 	}
-	if _, err := service.Get(ctx, actor, other, created.ID); !errors.Is(err, domain.ErrNotFound) {
+	if _, err := service.Get(ctx, actor, other, created.ID); !errors.Is(err, milestonedomain.ErrNotFound) {
 		t.Fatalf("other repository: %v", err)
 	}
-	changes := domain.Update{Content: content, ExpectedVersion: 1, State: "completed"}
+	changes := milestonedomain.Update{Content: content, ExpectedVersion: 1, State: "completed"}
 	updated, err := service.Update(ctx, actor, rid, created.ID, changes)
 	if err != nil || updated.Version != 2 || updated.State != "completed" || updated.DueDate != content.DueDate {
 		t.Fatalf("update: %+v, %v", updated, err)
 	}
-	if _, err := service.Update(ctx, actor, rid, created.ID, changes); !errors.Is(err, domain.ErrConflict) {
+	if _, err := service.Update(ctx, actor, rid, created.ID, changes); !errors.Is(err, milestonedomain.ErrConflict) {
 		t.Fatalf("stale update: %v", err)
 	}
 }

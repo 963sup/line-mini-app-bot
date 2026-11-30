@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	db "cloud.google.com/go/firestore"
-	labelmodel "github.com/963sup/line-mini-app-bot/internal/business/label/domain"
+	"cloud.google.com/go/firestore"
+	labeldomain "github.com/963sup/line-mini-app-bot/internal/business/label/domain"
 	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 )
@@ -24,7 +24,7 @@ func TestRenameLabelPreservesIdentityAndCreationReplay(t *testing.T) {
 		t.Fatal("requires loopback")
 	}
 	ctx := context.Background()
-	c, err := db.NewClient(ctx, "labels-local")
+	c, err := firestore.NewClient(ctx, "labels-local")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestRenameLabelPreservesIdentityAndCreationReplay(t *testing.T) {
 	if _, err = s.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "ownerType": "USER", "ownerId": r.OwnerID, "status": "ACTIVE", "version": int64(1)}); err != nil {
 		t.Fatal(err)
 	}
-	create := func(key, name string) labelmodel.Label {
+	create := func(key, name string) labeldomain.Label {
 		l, e := s.CreateLabel(ctx, r, r.OwnerID, key, name)
 		if e != nil {
 			t.Fatal(e)
@@ -49,13 +49,13 @@ func TestRenameLabelPreservesIdentityAndCreationReplay(t *testing.T) {
 	}
 	first := create("first-create", "old")
 	create("second-create", "occupied")
-	if _, err = s.RenameLabel(ctx, r, r.OwnerID, first.ID, "old", "Occupied"); !errors.Is(err, labelmodel.ErrNameConflict) {
+	if _, err = s.RenameLabel(ctx, r, r.OwnerID, first.ID, "old", "Occupied"); !errors.Is(err, labeldomain.ErrNameConflict) {
 		t.Fatal(err)
 	}
 	if _, err = s.RenameLabel(ctx, r, r.OwnerID, first.ID, "old", "new"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.RenameLabel(ctx, r, r.OwnerID, first.ID, "old", "other"); !errors.Is(err, labelmodel.ErrStaleName) {
+	if _, err = s.RenameLabel(ctx, r, r.OwnerID, first.ID, "old", "other"); !errors.Is(err, labeldomain.ErrStaleName) {
 		t.Fatal(err)
 	}
 	create("third-create", "old")

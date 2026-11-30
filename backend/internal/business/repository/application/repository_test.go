@@ -7,24 +7,24 @@ import (
 	"testing"
 	"time"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
-	"github.com/963sup/line-mini-app-bot/internal/business/repository/application/port"
-	"github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
+	repositoryport "github.com/963sup/line-mini-app-bot/internal/business/repository/application/port"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
 type candidatePage struct {
-	port.Store
-	dto.Page
+	repositoryport.Store
+	repositorydto.Page
 }
 
-func (p candidatePage) Candidates(context.Context, string, string, string) (dto.Page, error) {
+func (p candidatePage) Candidates(context.Context, string, string, string) (repositorydto.Page, error) {
 	return p.Page, nil
 }
 
 func TestListForOwnerPreservesAuthorizationAndContinuation(t *testing.T) {
 	user := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
-	service := Service{Store: candidatePage{Page: dto.Page{Items: []entity.Repository{
-		{ID: "group", OwnerType: entity.OwnerUser, OwnerID: user, Status: "ACTIVE"}, {ID: "inactive", OwnerType: entity.OwnerUser, OwnerID: user, Status: "INACTIVE"}, {ID: "personal", OwnerType: entity.OwnerUser, OwnerID: user, Status: "ACTIVE"},
+	service := Service{Store: candidatePage{Page: repositorydto.Page{Items: []repositoryentity.Repository{
+		{ID: "group", OwnerType: repositoryentity.OwnerUser, OwnerID: user, Status: "ACTIVE"}, {ID: "inactive", OwnerType: repositoryentity.OwnerUser, OwnerID: user, Status: "INACTIVE"}, {ID: "personal", OwnerType: repositoryentity.OwnerUser, OwnerID: user, Status: "ACTIVE"},
 	}, NextCursor: "more"}}}
 	page, err := service.List(t.Context(), user, "", user)
 	if err != nil || len(page.Items) != 2 || page.Items[0].ID != "group" || page.Items[1].ID != "personal" || page.NextCursor != "more" {
@@ -37,16 +37,16 @@ func TestListForOwnerPreservesAuthorizationAndContinuation(t *testing.T) {
 }
 
 type singleRepository struct {
-	port.Store
-	item    entity.Repository
-	updated entity.Repository
+	repositoryport.Store
+	item    repositoryentity.Repository
+	updated repositoryentity.Repository
 }
 
-func (s singleRepository) GetByID(context.Context, string) (entity.Repository, error) {
+func (s singleRepository) GetByID(context.Context, string) (repositoryentity.Repository, error) {
 	return s.item, nil
 }
 
-func (s *singleRepository) RunAddressChange(_ context.Context, _ string, change port.AddressChange) (entity.Repository, error) {
+func (s *singleRepository) RunAddressChange(_ context.Context, _ string, change repositoryport.AddressChange) (repositoryentity.Repository, error) {
 	updated, err := change(s.item, nil)
 	if err == nil {
 		s.updated = updated
@@ -55,19 +55,19 @@ func (s *singleRepository) RunAddressChange(_ context.Context, _ string, change 
 }
 
 func TestGetRejectsInactiveRepositoryForItsOwner(t *testing.T) {
-	item := entity.Repository{ID: strings.Repeat("a", 32), OwnerType: entity.OwnerUser, OwnerID: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", Status: "INACTIVE"}
+	item := repositoryentity.Repository{ID: strings.Repeat("a", 32), OwnerType: repositoryentity.OwnerUser, OwnerID: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", Status: "INACTIVE"}
 	service := Service{Store: singleRepository{item: item}}
-	if _, err := service.Get(t.Context(), item.OwnerID, item.ID); !errors.Is(err, entity.ErrNotFound) {
+	if _, err := service.Get(t.Context(), item.OwnerID, item.ID); !errors.Is(err, repositoryentity.ErrNotFound) {
 		t.Fatalf("inactive repository: got %v, want not found", err)
 	}
 }
 
 func TestUpdateAddressUsesAuthorizedRepositoryAndVersion(t *testing.T) {
 	owner := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-	item := entity.Repository{ID: strings.Repeat("a", 32), OwnerType: entity.OwnerUser, OwnerID: owner, Status: "ACTIVE", Version: 3}
+	item := repositoryentity.Repository{ID: strings.Repeat("a", 32), OwnerType: repositoryentity.OwnerUser, OwnerID: owner, Status: "ACTIVE", Version: 3}
 	store := &singleRepository{item: item}
 	service := Service{Store: store, AddressWriter: store}
-	address, err := entity.NewAddress(" tw ", " 100 ", " 臺北市中正區 ")
+	address, err := repositoryentity.NewAddress(" tw ", " 100 ", " 臺北市中正區 ")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestUpdateAddressUsesAuthorizedRepositoryAndVersion(t *testing.T) {
 	if err != nil || updated.Version != 4 || updated.Address == nil || updated.Address.CountryCode != "TW" || store.updated.Address == nil {
 		t.Fatalf("updated = %+v, persisted = %+v, err = %v", updated, store.updated, err)
 	}
-	if _, err := service.UpdateAddress(t.Context(), owner, item.ID, item.Version-1, address, time.Now().UTC()); !errors.Is(err, entity.ErrConflict) {
+	if _, err := service.UpdateAddress(t.Context(), owner, item.ID, item.Version-1, address, time.Now().UTC()); !errors.Is(err, repositoryentity.ErrConflict) {
 		t.Fatalf("stale update = %v", err)
 	}
 }

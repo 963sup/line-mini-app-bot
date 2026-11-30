@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 	attendancecommand "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/command"
 	attendancedto "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/dto"
 	attendanceentity "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/entity"
@@ -24,7 +24,7 @@ func TestAttendanceCorrectionRoundTrip(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	client, err := db.NewClient(ctx, "attendance-local-test")
+	client, err := firestore.NewClient(ctx, "attendance-local-test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestAttendanceCorrectionRoundTrip(t *testing.T) {
 	}
 	// A corrupt approval must fail in both status and the monthly report.
 	audit := client.Collection("channels").Doc(s.ChannelID).Collection("attendanceCorrections").Doc(id)
-	if _, err := audit.Update(ctx, []db.Update{{Path: "proposal.reason", Value: ""}}); err != nil {
+	if _, err := audit.Update(ctx, []firestore.Update{{Path: "proposal.reason", Value: ""}}); err != nil {
 		t.Fatal(err)
 	}
 	if state, err := s.CorrectionStatus(ctx, "employee", id); err != nil || state != "invalid" {
@@ -401,7 +401,7 @@ func TestLaunchExchangeIsStableAndScoped(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	client, err := db.NewClient(ctx, "attendance-local-test")
+	client, err := firestore.NewClient(ctx, "attendance-local-test")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,7 +1,7 @@
 package projecthttp
 
 import (
-	projectApplication "github.com/963sup/line-mini-app-bot/internal/business/project/application"
+	projectapp "github.com/963sup/line-mini-app-bot/internal/business/project/application"
 	projectDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/project/domain/entity"
 )
 
@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -25,12 +25,12 @@ type (
 	Authenticator interface {
 		Authenticate(http.ResponseWriter, *http.Request) (string, string, bool)
 	}
-	projectServer struct{ service *projectApplication.Service }
+	projectServer struct{ service *projectapp.Service }
 )
 
 var _ httpapi.OwnerProjectServer = (*projectServer)(nil)
 
-func Register(mux *http.ServeMux, service *projectApplication.Service, auth Authenticator) {
+func Register(mux *http.ServeMux, service *projectapp.Service, auth Authenticator) {
 	spec, err := httpapi.Spec()
 	if err != nil {
 		panic(err)
@@ -46,7 +46,7 @@ func Register(mux *http.ServeMux, service *projectApplication.Service, auth Auth
 				return nil
 			}},
 			ErrorHandlerWithOpts: func(_ context.Context, _ error, w http.ResponseWriter, _ *http.Request, _ middleware.ErrorHandlerOpts) {
-				transport.WriteRequestError(w, 400, "invalid_input", "請求資料不符合專案契約。", false)
+				httptransport.WriteRequestError(w, 400, "invalid_input", "請求資料不符合專案契約。", false)
 			},
 		})(next)
 		return http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -56,25 +56,25 @@ func Register(mux *http.ServeMux, service *projectApplication.Service, auth Auth
 				return
 			}
 			if service == nil {
-				transport.WriteAPIError(w, 503, "not_configured", "專案尚未啟用。")
+				httptransport.WriteAPIError(w, 503, "not_configured", "專案尚未啟用。")
 				return
 			}
 			if r.Method == http.MethodHead {
 				r = r.Clone(r.Context())
 				r.Method = http.MethodGet
 			}
-			if !transport.ValidateUniqueQuery(w, r) {
+			if !httptransport.ValidateUniqueQuery(w, r) {
 				return
 			}
 			if r.Method == http.MethodPost || r.Method == http.MethodPatch {
 				media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 				if err != nil || media != "application/json" {
-					transport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
+					httptransport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
 					return
 				}
 				r.Body = http.MaxBytesReader(w, r.Body, 65536)
 				if r.Method == http.MethodPost && !strings.HasSuffix(r.URL.Path, "/items") && !strings.HasSuffix(r.URL.Path, "/references") && !strings.HasSuffix(r.URL.Path, "/inspection-submissions") && len(r.Header.Values("Idempotency-Key")) != 1 {
-					transport.WriteRequestError(w, 400, "invalid_input", "請提供唯一的重試識別碼。", false)
+					httptransport.WriteRequestError(w, 400, "invalid_input", "請提供唯一的重試識別碼。", false)
 					return
 				}
 			}
@@ -125,7 +125,7 @@ func writeError(w http.ResponseWriter, e error) bool {
 	case errors.Is(e, projectDomainEntity.ErrCreationConflict):
 		code, status, message = "idempotency_conflict", 409, "建立識別碼已用於不同內容，請確認原紀錄。"
 	}
-	transport.WriteResourceError(w, status, code, message, e, code == "unavailable")
+	httptransport.WriteResourceError(w, status, code, message, e, code == "unavailable")
 	return true
 }
 
@@ -142,19 +142,19 @@ func (s *projectServer) ListOwnerProjects(w http.ResponseWriter, r *http.Request
 	for _, i := range page.Items {
 		items = append(items, view(i, authentication.UserID(r.Context())))
 	}
-	transport.WriteJSON(w, 200, generated.ProjectPage{Items: items, NextCursor: page.NextCursor})
+	httptransport.WriteJSON(w, 200, generated.ProjectPage{Items: items, NextCursor: page.NextCursor})
 }
 
 func (s *projectServer) GetOwnerProject(w http.ResponseWriter, r *http.Request, ownerType, ownerId, id string) {
 	i, e := s.service.Get(r.Context(), authentication.UserID(r.Context()), ownerType, ownerId, id)
 	if !writeError(w, e) {
-		transport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
+		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
 func (s *projectServer) UpdateOwnerProject(w http.ResponseWriter, r *http.Request, ownerType, ownerId, id string, _ generated.UpdateOwnerProjectParams) {
 	var input generated.ProjectUpdate
-	if !transport.ReadJSON(w, r, &input, "資料無效。") {
+	if !httptransport.ReadJSON(w, r, &input, "資料無效。") {
 		return
 	}
 	update := projectDomainEntity.Update{Content: projectDomainEntity.Content{Title: input.Title, Body: input.Body}, ExpectedVersion: input.ExpectedVersion}
@@ -179,7 +179,7 @@ func (s *projectServer) UpdateOwnerProject(w http.ResponseWriter, r *http.Reques
 	}
 	i, e := s.service.Update(r.Context(), authentication.UserID(r.Context()), ownerType, ownerId, id, update)
 	if !writeError(w, e) {
-		transport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
+		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
@@ -196,30 +196,30 @@ func (s *projectServer) ListOwnerProjectItems(w http.ResponseWriter, r *http.Req
 	for _, i := range page.Items {
 		items = append(items, generated.ProjectItem{Id: i.ID, IssueId: i.IssueID, Title: i.Title, State: generated.ProjectItemState(i.State)})
 	}
-	transport.WriteJSON(w, 200, generated.ProjectItemPage{Items: items, NextCursor: page.NextCursor})
+	httptransport.WriteJSON(w, 200, generated.ProjectItemPage{Items: items, NextCursor: page.NextCursor})
 }
 
 func (s *projectServer) AddOwnerProjectItem(w http.ResponseWriter, r *http.Request, ownerType, ownerId, id string, _ generated.AddOwnerProjectItemParams) {
 	var input generated.ProjectItemAddition
-	if !transport.ReadJSON(w, r, &input, "資料無效。") {
+	if !httptransport.ReadJSON(w, r, &input, "資料無效。") {
 		return
 	}
 	i, e := s.service.ChangeItem(r.Context(), authentication.UserID(r.Context()), ownerType, ownerId, id, input.IssueId, true, input.ExpectedVersion)
 	if !writeError(w, e) {
-		transport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
+		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
 func (s *projectServer) RemoveOwnerProjectItem(w http.ResponseWriter, r *http.Request, ownerType, ownerId, id, itemId string, p generated.RemoveOwnerProjectItemParams) {
 	i, e := s.service.ChangeItem(r.Context(), authentication.UserID(r.Context()), ownerType, ownerId, id, itemId, false, p.ExpectedVersion)
 	if !writeError(w, e) {
-		transport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
+		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
 func (s *projectServer) CreateOwnerProject(w http.ResponseWriter, r *http.Request, ownerType, ownerId string, p generated.CreateOwnerProjectParams) {
 	var input generated.OwnerProjectCreation
-	if !transport.ReadJSON(w, r, &input, "資料無效。") {
+	if !httptransport.ReadJSON(w, r, &input, "資料無效。") {
 		return
 	}
 	source := ""
@@ -236,6 +236,6 @@ func (s *projectServer) CreateOwnerProject(w http.ResponseWriter, r *http.Reques
 	}
 	value, e := s.service.Create(r.Context(), authentication.UserID(r.Context()), ownerType, ownerId, p.IdempotencyKey, content)
 	if !writeError(w, e) {
-		transport.WriteJSON(w, 200, view(value, authentication.UserID(r.Context())))
+		httptransport.WriteJSON(w, 200, view(value, authentication.UserID(r.Context())))
 	}
 }

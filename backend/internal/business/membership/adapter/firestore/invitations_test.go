@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"cloud.google.com/go/firestore"
-	"github.com/963sup/line-mini-app-bot/internal/business/membership/application"
+	membershipapp "github.com/963sup/line-mini-app-bot/internal/business/membership/application"
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"github.com/google/uuid"
 )
@@ -34,7 +34,7 @@ func TestAcceptRedeliveryPreservesMembershipAndAudit(t *testing.T) {
 		t.Fatal(err)
 	}
 	org := root.Collection("organizations").Doc(resource.ID)
-	service := application.Service{Store: store, Code: func(_, event string) string { return event }}
+	service := membershipapp.Service{Store: store, Code: func(_, event string) string { return event }}
 	code, err := service.Invite(ctx, "owner", "issue-event", org.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -84,7 +84,7 @@ func TestFormalInvitationDepartureAndRejoin(t *testing.T) {
 	if _, err := relationshipRef(root, "organization", org.ID, "owner").Create(ctx, map[string]any{"resourceType": "organization", "resourceId": org.ID, "userId": "owner", "status": "active", "role": "member", "generation": 1, "version": 1}); err != nil {
 		t.Fatal(err)
 	}
-	service := application.Service{Store: store, Code: func(_, event string) string { return event }}
+	service := membershipapp.Service{Store: store, Code: func(_, event string) string { return event }}
 	if _, err := service.ListMembers(ctx, "stale", org.ID); err == nil {
 		t.Fatal("legacy array granted access")
 	}

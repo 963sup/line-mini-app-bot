@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -47,7 +47,7 @@ func Register(mux *http.ServeMux, service *repositoryApplicationSpace.Service, a
 				return nil
 			}},
 			ErrorHandlerWithOpts: func(_ context.Context, _ error, w http.ResponseWriter, _ *http.Request, _ middleware.ErrorHandlerOpts) {
-				transport.WriteRequestError(w, 400, "invalid_input", "請求資料不符合空間契約。", false)
+				httptransport.WriteRequestError(w, 400, "invalid_input", "請求資料不符合空間契約。", false)
 			},
 		})(next)
 		return http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -57,25 +57,25 @@ func Register(mux *http.ServeMux, service *repositoryApplicationSpace.Service, a
 				return
 			}
 			if service == nil {
-				transport.WriteAPIError(w, 503, "not_configured", "空間尚未啟用。")
+				httptransport.WriteAPIError(w, 503, "not_configured", "空間尚未啟用。")
 				return
 			}
 			if r.Method == http.MethodHead {
 				r = r.Clone(r.Context())
 				r.Method = http.MethodGet
 			}
-			if !transport.ValidateUniqueQuery(w, r) {
+			if !httptransport.ValidateUniqueQuery(w, r) {
 				return
 			}
 			if r.Method == http.MethodPost {
 				media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 				if err != nil || media != "application/json" {
-					transport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
+					httptransport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
 					return
 				}
 				r.Body = http.MaxBytesReader(w, r.Body, 65536)
 				if len(r.Header.Values("Idempotency-Key")) != 1 {
-					transport.WriteRequestError(w, 400, "invalid_input", "請提供唯一的重試識別碼。", false)
+					httptransport.WriteRequestError(w, 400, "invalid_input", "請提供唯一的重試識別碼。", false)
 					return
 				}
 			}
@@ -103,7 +103,7 @@ func writeError(w http.ResponseWriter, e error) bool {
 	case errors.Is(e, repositoryDomainEntitySpace.ErrCreationConflict):
 		code, httpStatus, message = "idempotency_conflict", 409, "重試識別碼已用於不同內容，請先確認原空間。"
 	}
-	transport.WriteResourceError(w, httpStatus, code, message, e, code == "unavailable")
+	httptransport.WriteResourceError(w, httpStatus, code, message, e, code == "unavailable")
 	return true
 }
 
@@ -120,23 +120,23 @@ func (s *spaceServer) ListRepositorySpaces(w http.ResponseWriter, r *http.Reques
 	for _, i := range page.Items {
 		items = append(items, view(i))
 	}
-	transport.WriteJSON(w, 200, generated.RepositorySpacePage{Items: items, NextCursor: page.NextCursor})
+	httptransport.WriteJSON(w, 200, generated.RepositorySpacePage{Items: items, NextCursor: page.NextCursor})
 }
 
 func (s *spaceServer) GetRepositorySpace(w http.ResponseWriter, r *http.Request, rid, id string) {
 	i, e := s.service.Get(r.Context(), authentication.UserID(r.Context()), rid, id)
 	if !writeError(w, e) {
-		transport.WriteJSON(w, 200, view(i))
+		httptransport.WriteJSON(w, 200, view(i))
 	}
 }
 
 func (s *spaceServer) CreateRepositorySpace(w http.ResponseWriter, r *http.Request, rid string, p generated.CreateRepositorySpaceParams) {
 	var in generated.RepositorySpaceCreation
-	if !transport.ReadJSON(w, r, &in, "空間資料無效。") {
+	if !httptransport.ReadJSON(w, r, &in, "空間資料無效。") {
 		return
 	}
 	item, err := s.service.Create(r.Context(), authentication.UserID(r.Context()), rid, p.IdempotencyKey, in.Name)
 	if !writeError(w, err) {
-		transport.WriteJSON(w, 200, view(item))
+		httptransport.WriteJSON(w, 200, view(item))
 	}
 }

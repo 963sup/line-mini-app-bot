@@ -3,21 +3,21 @@ package application
 import (
 	"context"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
+	authorizationdomain "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
 )
 
 type RoomApprovals struct {
 	IsMember func(context.Context, string, string) (bool, error)
-	Record   func(context.Context, domain.Binding, string) error
+	Record   func(context.Context, authorizationdomain.Binding, string) error
 }
 
-func (a RoomApprovals) Submit(ctx context.Context, b domain.Binding, action string) error {
+func (a RoomApprovals) Submit(ctx context.Context, b authorizationdomain.Binding, action string) error {
 	member, err := a.IsMember(ctx, b.Group, b.Actor)
 	if err != nil {
 		return err
 	}
 	if !member {
-		return domain.ErrDenied
+		return authorizationdomain.ErrDenied
 	}
 	return a.Record(ctx, b, action)
 }

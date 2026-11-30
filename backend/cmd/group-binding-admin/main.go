@@ -13,7 +13,7 @@ import (
 
 	"cloud.google.com/go/firestore"
 	authorizationdb "github.com/963sup/line-mini-app-bot/internal/business/authorization/adapter/firestore"
-	"github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
+	authorizationdomain "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
 )
 
@@ -21,7 +21,7 @@ func run() error {
 	project := flag.String("project", "", "Firestore project")
 	channel := flag.String("channel", "", "channel document ID")
 	group := flag.String("group", "", "verified LINE GroupID")
-	var c domain.OperatorChange
+	var c authorizationdomain.OperatorChange
 	flag.StringVar(&c.Action, "action", "inspect", "inspect, nominate or revoke")
 	flag.StringVar(&c.User, "user", "", "verified platform UserID")
 	flag.StringVar(&c.Expected, "expected", "", "revision from inspect")

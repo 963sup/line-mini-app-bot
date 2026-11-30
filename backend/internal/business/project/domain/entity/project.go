@@ -2,7 +2,7 @@ package entity
 
 import (
 	"errors"
-	account "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
+	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
 	"reflect"
 	"regexp"
 	"strings"
@@ -11,10 +11,10 @@ import (
 )
 
 func ValidTypedOwner(kind, id string) bool {
-	return kind == "user" && account.ValidUserID(id) || kind == "organization" && IsOrganizationOwner(id)
+	return kind == "user" && identitydomain.ValidUserID(id) || kind == "organization" && IsOrganizationOwner(id)
 }
 
-func ValidOwner(id string) bool { return account.ValidUserID(id) || IsOrganizationOwner(id) }
+func ValidOwner(id string) bool { return identitydomain.ValidUserID(id) || IsOrganizationOwner(id) }
 
 // Organization owners use the canonical UUID stored by the organization domain.
 var organizationID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)

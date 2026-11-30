@@ -6,7 +6,7 @@ import (
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	"testing"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	wikiport "github.com/963sup/line-mini-app-bot/internal/business/wiki/application/port"
 	wikimodel "github.com/963sup/line-mini-app-bot/internal/business/wiki/domain"
 )
@@ -25,7 +25,7 @@ func (s repositoriesStub) ContentScope(context.Context, string, string) (reposit
 
 func TestUseCasesAuthorizeBeforeAccessingWikiStore(t *testing.T) {
 	store := &writeStore{}
-	service := Service{Repositories: repositoriesStub{err: entity.ErrNotFound}, Store: store}
+	service := Service{Repositories: repositoriesStub{err: repositoryentity.ErrNotFound}, Store: store}
 	if _, err := service.Get(context.Background(), "actor", "repository", "page"); !errors.Is(err, wikimodel.ErrNotFound) {
 		t.Fatalf("get authorization error = %v", err)
 	}

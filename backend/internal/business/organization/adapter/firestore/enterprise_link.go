@@ -2,8 +2,8 @@ package organizationdb
 
 import (
 	"cloud.google.com/go/firestore"
-	dto "github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/dto"
-	organization "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
+	enterprisedto "github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/dto"
+	organizationentity "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
 	firestoretx "github.com/963sup/line-mini-app-bot/internal/platform/firestore"
 )
 
@@ -14,7 +14,7 @@ func (s Store) AttachEnterprise(tx *firestore.Transaction, root *firestore.Docum
 	if err != nil {
 		return err
 	}
-	resource := organization.Organization{EnterpriseID: doc.Enterprise, Disabled: doc.Disabled}
+	resource := organizationentity.Organization{EnterpriseID: doc.Enterprise, Disabled: doc.Disabled}
 	owner, err := s.FormalOwner(tx, root, organizationID)
 	if err != nil {
 		return err
@@ -26,8 +26,8 @@ func (s Store) AttachEnterprise(tx *firestore.Transaction, root *firestore.Docum
 	return tx.Update(ref, []firestore.Update{{Path: "enterpriseId", Value: org.EnterpriseID}})
 }
 
-func (s Store) EnterpriseOrganizations(tx *firestore.Transaction, root *firestore.DocumentRef, actor, enterpriseID string, admin bool) ([]dto.Link, []dto.Link, error) {
-	var visible, assignable []dto.Link
+func (s Store) EnterpriseOrganizations(tx *firestore.Transaction, root *firestore.DocumentRef, actor, enterpriseID string, admin bool) ([]enterprisedto.Link, []enterprisedto.Link, error) {
+	var visible, assignable []enterprisedto.Link
 	docs, e := tx.Documents(root.Collection("organizations").Where("enterpriseId", "==", enterpriseID)).GetAll()
 	if e != nil {
 		return nil, nil, e
@@ -45,10 +45,10 @@ func (s Store) EnterpriseOrganizations(tx *firestore.Transaction, root *firestor
 			}
 		}
 		if admin && !org.Disabled {
-			assignable = append(assignable, dto.Link{ID: d.Ref.ID, Name: org.Name})
+			assignable = append(assignable, enterprisedto.Link{ID: d.Ref.ID, Name: org.Name})
 		}
 		if canView {
-			visible = append(visible, dto.Link{ID: d.Ref.ID, Name: org.Name})
+			visible = append(visible, enterprisedto.Link{ID: d.Ref.ID, Name: org.Name})
 		}
 	}
 

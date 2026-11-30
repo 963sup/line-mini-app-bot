@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore"
-	groupentity "github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
-	groupevent "github.com/963sup/line-mini-app-bot/internal/business/team/domain/event"
+	teamentity "github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
+	teamevent "github.com/963sup/line-mini-app-bot/internal/business/team/domain/event"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -56,7 +56,7 @@ func TestGroupCatalogUsesFormalTeamQualification(t *testing.T) {
 	if err != nil || detail.GroupID != id || detail.ID != id {
 		t.Fatalf("external chat lookup: %+v %v", detail, err)
 	}
-	if _, err := catalog.Get(ctx, "actor", teamID); !errors.Is(err, groupentity.ErrNotFound) {
+	if _, err := catalog.Get(ctx, "actor", teamID); !errors.Is(err, teamentity.ErrNotFound) {
 		t.Fatalf("team UUID accepted as LINE chat: %v", err)
 	}
 	allowed = false
@@ -64,7 +64,7 @@ func TestGroupCatalogUsesFormalTeamQualification(t *testing.T) {
 	if err != nil || len(page.Items) != 0 {
 		t.Fatalf("candidate bypassed formal membership: %+v %v", page, err)
 	}
-	if _, err := catalog.Get(ctx, "actor", id); !errors.Is(err, groupentity.ErrNotFound) {
+	if _, err := catalog.Get(ctx, "actor", id); !errors.Is(err, teamentity.ErrNotFound) {
 		t.Fatalf("detail did not deny revoked membership: %v", err)
 	}
 }
@@ -90,7 +90,7 @@ func TestLINEObservationWritesOnlyRoomAndRejectsOlderEvents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stale := groupevent.Observation{GroupID: id, Status: "ACTIVE", EventID: "old-redelivery", At: at.Add(-time.Second)}
+	stale := teamevent.Observation{GroupID: id, Status: "ACTIVE", EventID: "old-redelivery", At: at.Add(-time.Second)}
 	if err := store.Observe(ctx, stale); err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func TestLINEObservationWritesOnlyRoomAndRejectsOlderEvents(t *testing.T) {
 		t.Fatalf("delayed event changed the room watermark: %v %v", before, err)
 	}
 	at = at.Add(time.Second)
-	event := groupevent.Observation{GroupID: id, Status: "ACTIVE", EventID: "join", Name: "Team", At: at, Users: []string{"actor"}}
+	event := teamevent.Observation{GroupID: id, Status: "ACTIVE", EventID: "join", Name: "Team", At: at, Users: []string{"actor"}}
 	if err := store.Observe(ctx, event); err != nil {
 		t.Fatal(err)
 	}

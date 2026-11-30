@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/project/application"
+	projectapp "github.com/963sup/line-mini-app-bot/internal/business/project/application"
 
 	projectApplicationPort "github.com/963sup/line-mini-app-bot/internal/business/project/application/port"
 
@@ -93,7 +93,7 @@ func TestOrganizationProjectMetadataSurvivesSourceDenial(t *testing.T) {
 	ss := &organizationAccess{}
 	src := &sources{space: gid}
 	st := &store{item: projectDomainEntity.Project{ID: pid, OwnerID: gid, DefaultRepositoryID: rid, CreatorID: "owner", Title: "own metadata", Version: 1}}
-	svc := &application.Service{AuthorizeOrganization: ss.authorize, Sources: src, Store: st}
+	svc := &projectapp.Service{AuthorizeOrganization: ss.authorize, Sources: src, Store: st}
 	if _, err := svc.Create(ctx, "owner", "organization", "55555555-5555-4555-8555-555555555555", "cross-space-key-0001", projectDomainEntity.Content{Title: "must reject foreign source", SourceRepositoryID: rid}); !errors.Is(err, projectDomainEntity.ErrNotFound) {
 		t.Fatalf("organization membership must not authorize another organization source: %v", err)
 	}
@@ -146,7 +146,7 @@ func TestSourceHydrationFailurePreservesCanonicalMetadata(t *testing.T) {
 	for _, operation := range []string{"get", "list", "update"} {
 		t.Run(operation, func(t *testing.T) {
 			st := &progressFailureStore{store: store{item: projectDomainEntity.Project{ID: pid, OwnerID: gid, DefaultRepositoryID: rid, CreatorID: "owner", Title: "owned metadata", Version: 1}}, failure: hydration}
-			svc := &application.Service{AuthorizeOrganization: (&organizationAccess{}).authorize, Sources: &sources{space: gid}, Store: st}
+			svc := &projectapp.Service{AuthorizeOrganization: (&organizationAccess{}).authorize, Sources: &sources{space: gid}, Store: st}
 			var got projectDomainEntity.Project
 			var err error
 			switch operation {
@@ -168,7 +168,7 @@ func TestSourceHydrationFailurePreservesCanonicalMetadata(t *testing.T) {
 		})
 	}
 	st := &progressFailureStore{store: store{item: projectDomainEntity.Project{ID: pid, OwnerID: gid, DefaultRepositoryID: rid, CreatorID: "owner", Title: "before", Version: 1}}, failure: context.DeadlineExceeded}
-	svc := &application.Service{AuthorizeOrganization: (&organizationAccess{}).authorize, Sources: &sources{space: gid}, Store: st}
+	svc := &projectapp.Service{AuthorizeOrganization: (&organizationAccess{}).authorize, Sources: &sources{space: gid}, Store: st}
 	updated, err := svc.Update(ctx, "owner", "organization", gid, pid, projectDomainEntity.Update{Content: projectDomainEntity.Content{Title: "after"}, ExpectedVersion: 1})
 	if err != nil || updated.Version != 2 || st.item.Title != "after" || updated.SourceAvailable || updated.IssueCount != 0 || updated.CompletedIssueCount != 0 {
 		t.Fatalf("committed own metadata update reported failure: %+v %v", updated, err)
@@ -179,7 +179,7 @@ func TestOwnStorageAndCancellationErrorsPropagate(t *testing.T) {
 	gid, rid, pid := "11111111-1111-4111-8111-111111111111", strings.Repeat("3", 32), strings.Repeat("2", 32)
 	for _, failure := range []error{projectDomainEntity.ErrUnavailable, projectDomainEntity.ErrNotFound, context.Canceled, context.DeadlineExceeded, errors.Join(projectDomainEntity.ErrSourceUnavailable, context.Canceled), errors.Join(projectDomainEntity.ErrSourceUnavailable, context.DeadlineExceeded)} {
 		st := &progressFailureStore{store: store{item: projectDomainEntity.Project{ID: pid, OwnerID: gid, DefaultRepositoryID: rid, Title: "own", Version: 1}}, failure: failure}
-		svc := &application.Service{AuthorizeOrganization: (&organizationAccess{}).authorize, Sources: &sources{space: gid}, Store: st}
+		svc := &projectapp.Service{AuthorizeOrganization: (&organizationAccess{}).authorize, Sources: &sources{space: gid}, Store: st}
 		if _, err := svc.Get(context.Background(), "owner", "organization", gid, pid); !errors.Is(err, failure) {
 			t.Fatalf("own storage or cancellation error swallowed: %v => %v", failure, err)
 		}
@@ -198,7 +198,7 @@ func (s *store) ChangeReference(context.Context, projectApplicationPort.Scope, s
 func TestRejectNonOwnerProjectScopes(t *testing.T) {
 	for _, id := range []string{strings.Repeat("a", 32), "C" + strings.Repeat("a", 32)} {
 		st := &store{}
-		svc := application.Service{Sources: &sources{}, Store: st}
+		svc := projectapp.Service{Sources: &sources{}, Store: st}
 		_, err := svc.Create(t.Context(), "owner", "organization", id, "invalid-owner-001", projectDomainEntity.Content{Title: "project"})
 		if !errors.Is(err, projectDomainEntity.ErrNotFound) || st.item.ID != "" {
 			t.Fatal(id, err)
@@ -213,7 +213,7 @@ func (s *store) Inspections(context.Context, projectApplicationPort.Scope, strin
 func TestPersonalProjectOwner(t *testing.T) {
 	owner := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	other := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-	svc := &application.Service{Sources: &sources{space: owner}, Store: &store{}}
+	svc := &projectapp.Service{Sources: &sources{space: owner}, Store: &store{}}
 	ctx := context.Background()
 	project, err := svc.Create(ctx, owner, "user", owner, "personal-project-0001", projectDomainEntity.Content{Title: "個人專案", SourceRepositoryID: strings.Repeat("c", 32)})
 	if err != nil || project.OwnerID != owner {
@@ -228,7 +228,7 @@ func TestOrganizationScopeRequiresCurrentQualification(t *testing.T) {
 	org := "11111111-1111-4111-8111-111111111111"
 	repositoryID := strings.Repeat("f", 32)
 	eligible := true
-	svc := application.Service{Sources: &sources{space: org}, Store: &store{}, AuthorizeOrganization: func(_ context.Context, actor, owner string) error {
+	svc := projectapp.Service{Sources: &sources{space: org}, Store: &store{}, AuthorizeOrganization: func(_ context.Context, actor, owner string) error {
 		if actor != "reader" || owner != org || !eligible {
 			return projectDomainEntity.ErrNotFound
 		}

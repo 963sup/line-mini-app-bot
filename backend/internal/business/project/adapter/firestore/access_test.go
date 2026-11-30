@@ -4,12 +4,12 @@ import objectdb "github.com/963sup/line-mini-app-bot/internal/business/object/ad
 
 import (
 	milestonedb "github.com/963sup/line-mini-app-bot/internal/business/milestone/adapter/firestore"
-	repositoryApplication "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
 import (
-	projectApplication "github.com/963sup/line-mini-app-bot/internal/business/project/application"
+	projectapp "github.com/963sup/line-mini-app-bot/internal/business/project/application"
 	projectApplicationPort "github.com/963sup/line-mini-app-bot/internal/business/project/application/port"
 	projectDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/project/domain/entity"
 )
@@ -28,25 +28,25 @@ import (
 	"testing"
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
-	"github.com/963sup/line-mini-app-bot/internal/testutil/membership"
+	membershiptest "github.com/963sup/line-mini-app-bot/internal/testutil/membership"
 
 	discussiondb "github.com/963sup/line-mini-app-bot/internal/business/discussion/adapter/firestore"
 	issuedb "github.com/963sup/line-mini-app-bot/internal/business/issue/adapter/firestore"
 
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
-	projectDB "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/firestore"
+	projectdb "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/firestore"
 	projectHTTP "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/http"
 
-	repoDB "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
+	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
 
 type sourceAccess struct {
-	root               *db.DocumentRef
+	root               *firestore.DocumentRef
 	denied             bool
 	deniedRepositoryID string
 }
@@ -89,7 +89,7 @@ func TestSourceHydrationFailurePreservesProjectMetadata(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	client, err := db.NewClient(ctx, "project-decouple-local")
+	client, err := firestore.NewClient(ctx, "project-decouple-local")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestSourceHydrationFailurePreservesProjectMetadata(t *testing.T) {
 	channel := "hydration-test-" + strconv.FormatInt(time.Now().UnixNano(), 10)
 	root := client.Collection("channels").Doc(channel)
 	gid, rid, iid := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", strings.Repeat("b", 32), strings.Repeat("c", 32)
-	if _, err = membership.Organization(ctx, root.Collection("organizations").Doc(gid), "owner", "member"); err != nil {
+	if _, err = membershiptest.Organization(ctx, root.Collection("organizations").Doc(gid), "owner", "member"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = root.Collection("repositories").Doc(rid).Set(ctx, map[string]any{"id": rid, "ownerType": "ORGANIZATION", "ownerId": gid, "status": "ACTIVE", "version": int64(1)}); err != nil {
@@ -112,8 +112,8 @@ func TestSourceHydrationFailurePreservesProjectMetadata(t *testing.T) {
 	if _, err = issue.Set(ctx, issueData); err != nil {
 		t.Fatal(err)
 	}
-	store := &projectDB.Store{OrganizationVisible: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember}).VisibleTo, Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}
-	svc := &projectApplication.Service{AuthorizeOrganization: store.AuthorizeOrganization, Sources: &sourceAccess{root: root}, Store: store}
+	store := &projectdb.Store{OrganizationVisible: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember}).VisibleTo, Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}
+	svc := &projectapp.Service{AuthorizeOrganization: store.AuthorizeOrganization, Sources: &sourceAccess{root: root}, Store: store}
 	created, err := svc.Create(ctx, "owner", "organization", gid, "source-failure-key-001", projectDomainEntity.Content{Title: "owned metadata", SourceRepositoryID: rid})
 	if err != nil {
 		t.Fatal(err)
@@ -155,7 +155,7 @@ func TestSourceHydrationFailurePreservesProjectMetadata(t *testing.T) {
 	if err != nil || len(items) != 1 {
 		t.Fatalf("items fixture: %v %v", items, err)
 	}
-	if _, err = items[0].Ref.Update(ctx, []db.Update{{Path: "schemaVersion", Value: int64(0)}}); err != nil {
+	if _, err = items[0].Ref.Update(ctx, []firestore.Update{{Path: "schemaVersion", Value: int64(0)}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = svc.Get(ctx, "owner", "organization", gid, created.ID); !errors.Is(err, projectDomainEntity.ErrUnavailable) || errors.Is(err, projectDomainEntity.ErrSourceUnavailable) {
@@ -169,7 +169,7 @@ func TestOrganizationProjectStorageAndAuthorization(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	client, err := db.NewClient(ctx, "project-decouple-local")
+	client, err := firestore.NewClient(ctx, "project-decouple-local")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +183,7 @@ func TestOrganizationProjectStorageAndAuthorization(t *testing.T) {
 	gid := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	rid := strings.Repeat("b", 32)
 	iid := strings.Repeat("c", 32)
-	if _, err = membership.Organization(ctx, root.Collection("organizations").Doc(gid), "owner", "member"); err != nil {
+	if _, err = membershiptest.Organization(ctx, root.Collection("organizations").Doc(gid), "owner", "member"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = root.Collection("repositories").Doc(rid).Set(ctx, map[string]any{"id": rid, "ownerType": "ORGANIZATION", "ownerId": gid, "status": "ACTIVE", "version": int64(1)}); err != nil {
@@ -195,8 +195,8 @@ func TestOrganizationProjectStorageAndAuthorization(t *testing.T) {
 		t.Fatal(err)
 	}
 	source := &sourceAccess{root: root}
-	store := &projectDB.Store{OrganizationVisible: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember}).VisibleTo, Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}
-	svc := &projectApplication.Service{AuthorizeOrganization: store.AuthorizeOrganization, Sources: source, Store: store}
+	store := &projectdb.Store{OrganizationVisible: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember}).VisibleTo, Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}
+	svc := &projectapp.Service{AuthorizeOrganization: store.AuthorizeOrganization, Sources: source, Store: store}
 	content := projectDomainEntity.Content{Title: "Organization project", SourceRepositoryID: rid}
 	key := "stable-create-key-0001"
 	if _, err = svc.Create(ctx, "outsider", "organization", gid, key, content); !errors.Is(err, projectDomainEntity.ErrNotFound) {
@@ -215,8 +215,8 @@ func TestOrganizationProjectStorageAndAuthorization(t *testing.T) {
 	if _, err = root.Collection("organizations").Doc(gid).Collection("projects").Doc(created.ID).Get(ctx); err != nil {
 		t.Fatal(err)
 	}
-	repoStore := &repoDB.Store{Client: client, ChannelID: channel, CountIssues: issuedb.CountRepositoryIssues, CountDiscussions: discussiondb.CountRepositoryDiscussions, CountMilestones: milestonedb.CountRepositoryMilestones, CountProjects: store.CountRepositoryProjects}
-	counts, err := repoStore.Statistics(ctx, repositoryDomainEntity.Repository{ID: rid, OwnerType: repositoryDomainEntity.OwnerOrganization, OwnerID: gid, Status: "ACTIVE"})
+	repoStore := &repodb.Store{Client: client, ChannelID: channel, CountIssues: issuedb.CountRepositoryIssues, CountDiscussions: discussiondb.CountRepositoryDiscussions, CountMilestones: milestonedb.CountRepositoryMilestones, CountProjects: store.CountRepositoryProjects}
+	counts, err := repoStore.Statistics(ctx, repositoryentity.Repository{ID: rid, OwnerType: repositoryentity.OwnerOrganization, OwnerID: gid, Status: "ACTIVE"})
 	if err != nil || counts.Projects != 1 {
 		t.Fatalf("statistics must count new canonical project without legacy copy: %+v %v", counts, err)
 	}
@@ -332,7 +332,7 @@ func TestOrganizationProjectStorageAndAuthorization(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(snapshot.Data(), sourceData) {
 		t.Fatalf("Project operation mutated source Issue: %+v %v", snapshot, err)
 	}
-	if _, err = root.Collection("organizations").Doc(gid).Update(ctx, []db.Update{{Path: "disabled", Value: true}}); err != nil {
+	if _, err = root.Collection("organizations").Doc(gid).Update(ctx, []firestore.Update{{Path: "disabled", Value: true}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = store.RunUpdate(ctx, projectApplicationPort.Scope{OwnerType: "organization", OwnerID: gid, Actor: "owner"}, created.ID, func(projectApplicationPort.UpdateWork) error {
@@ -348,7 +348,7 @@ func TestPersonalRepositoryAndProject(t *testing.T) {
 		t.Skip("requires FIRESTORE_EMULATOR_HOST")
 	}
 	ctx := t.Context()
-	client, err := db.NewClient(ctx, "personal-project-test")
+	client, err := firestore.NewClient(ctx, "personal-project-test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -360,23 +360,23 @@ func TestPersonalRepositoryAndProject(t *testing.T) {
 	channel := "personal-" + strconv.FormatInt(time.Now().UnixNano(), 10)
 	root := client.Collection("channels").Doc(channel)
 	owner, other := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-	repos := &repoDB.Store{Client: client, ChannelID: channel}
+	repos := &repodb.Store{Client: client, ChannelID: channel}
 	for range 2 {
-		if err := repos.CreateRepository(ctx, owner, strings.Repeat("c", 32), "個人儲存庫", repositoryDomainEntity.OwnerUser, owner); err != nil {
+		if err := repos.CreateRepository(ctx, owner, strings.Repeat("c", 32), "個人儲存庫", repositoryentity.OwnerUser, owner); err != nil {
 			t.Fatal(err)
 		}
 	}
-	catalog := repositoryApplication.Service{Store: repos}
+	catalog := repoapp.Service{Store: repos}
 	page, err := catalog.List(ctx, owner, "", "")
 	if err != nil || len(page.Items) != 1 || page.Items[0].OwnerID != owner {
 		t.Fatalf("personal list: %+v %v", page, err)
 	}
 	rid := page.Items[0].ID
-	if _, err = catalog.Get(ctx, other, rid); !errors.Is(err, repositoryDomainEntity.ErrNotFound) {
+	if _, err = catalog.Get(ctx, other, rid); !errors.Is(err, repositoryentity.ErrNotFound) {
 		t.Fatal("foreign repository read", err)
 	}
 	access := &sourceAccess{root: root}
-	svc := projectApplication.Service{Sources: access, Store: &projectDB.Store{Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}}
+	svc := projectapp.Service{Sources: access, Store: &projectdb.Store{Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}}
 	value, err := svc.Create(ctx, owner, "user", owner, "personal-project-0001", projectDomainEntity.Content{Title: "工程", SourceRepositoryID: rid})
 	if err != nil {
 		t.Fatal(err)
@@ -452,7 +452,7 @@ func TestPersonalRepositoryAndProject(t *testing.T) {
 		t.Fatal("foreign project read", err)
 	}
 	organization := "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
-	if _, err = membership.Organization(ctx, root.Collection("organizations").Doc(organization), owner); err != nil {
+	if _, err = membershiptest.Organization(ctx, root.Collection("organizations").Doc(organization), owner); err != nil {
 		t.Fatal(err)
 	}
 	orgRepo := strings.Repeat("d", 32)
@@ -496,7 +496,7 @@ func TestCopyPersonalProjectToOrganization(t *testing.T) {
 		t.Skip("requires FIRESTORE_EMULATOR_HOST")
 	}
 	ctx := t.Context()
-	client, err := db.NewClient(ctx, "project-copy-test")
+	client, err := firestore.NewClient(ctx, "project-copy-test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -506,7 +506,7 @@ func TestCopyPersonalProjectToOrganization(t *testing.T) {
 		}
 	})
 	channel := "copy-" + strconv.FormatInt(time.Now().UnixNano(), 10)
-	store := &projectDB.Store{Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel, OrganizationVisible: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember}).VisibleTo}
+	store := &projectdb.Store{Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel, OrganizationVisible: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember}).VisibleTo}
 	root := client.Collection("channels").Doc(store.ChannelID)
 	// A user and an organization may have identical IDs in separate owner namespaces.
 	actor := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
@@ -523,7 +523,7 @@ func TestCopyPersonalProjectToOrganization(t *testing.T) {
 	if _, err := orgRef.Set(ctx, fields); err != nil {
 		t.Fatal(err)
 	}
-	svc := projectApplication.Service{Store: store, Sources: &sourceAccess{root: root}, AuthorizeOrganization: store.AuthorizeOrganization}
+	svc := projectapp.Service{Store: store, Sources: &sourceAccess{root: root}, AuthorizeOrganization: store.AuthorizeOrganization}
 	original, err := svc.Create(ctx, actor, "user", actor, "original-make-0001", projectDomainEntity.Content{Title: "Original"})
 	if err != nil {
 		t.Fatal(err)
@@ -601,7 +601,7 @@ func TestCopyPersonalProjectToOrganization(t *testing.T) {
 		t.Fatal(err)
 	}
 	{
-		_, err = qual.Update(ctx, []db.Update{{Path: "status", Value: "removed"}, {Path: "version", Value: 2}})
+		_, err = qual.Update(ctx, []firestore.Update{{Path: "status", Value: "removed"}, {Path: "version", Value: 2}})
 
 	}
 	if err != nil {
@@ -617,8 +617,8 @@ func TestCopyPersonalProjectToOrganization(t *testing.T) {
 
 }
 
-func projectSourceReaders(client *db.Client, channel string) projectDB.SourceReaders {
+func projectSourceReaders(client *firestore.Client, channel string) projectdb.SourceReaders {
 	root := client.Collection("channels").Doc(channel)
-	repos := &repoDB.Store{Client: client, ChannelID: root.ID, OrganizationVisible: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).VisibleTo}
-	return projectDB.SourceReaders{RepositoryAccess: repos.CanReadOwned, Issue: issuedb.ProjectReference, Discussion: discussiondb.ProjectReference, Object: objectdb.ProjectReference}
+	repos := &repodb.Store{Client: client, ChannelID: root.ID, OrganizationVisible: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).VisibleTo}
+	return projectdb.SourceReaders{RepositoryAccess: repos.CanReadOwned, Issue: issuedb.ProjectReference, Discussion: discussiondb.ProjectReference, Object: objectdb.ProjectReference}
 }

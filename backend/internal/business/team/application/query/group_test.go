@@ -6,28 +6,28 @@ import (
 	"strings"
 	"testing"
 
-	groupdto "github.com/963sup/line-mini-app-bot/internal/business/team/application/dto"
+	teamdto "github.com/963sup/line-mini-app-bot/internal/business/team/application/dto"
 	groupquery "github.com/963sup/line-mini-app-bot/internal/business/team/application/query"
-	groupentity "github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
-	groupevent "github.com/963sup/line-mini-app-bot/internal/business/team/domain/event"
+	teamentity "github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
+	teamevent "github.com/963sup/line-mini-app-bot/internal/business/team/domain/event"
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
 )
 
 type store struct {
-	current groupentity.Group
+	current teamentity.Group
 	missing bool
 }
 
-func (s *store) Observe(context.Context, groupevent.Observation) error { return nil }
-func (s *store) GetByID(context.Context, string) (groupentity.Group, error) {
+func (s *store) Observe(context.Context, teamevent.Observation) error { return nil }
+func (s *store) GetByID(context.Context, string) (teamentity.Group, error) {
 	if s.missing {
-		return groupentity.Group{}, groupentity.ErrNotFound
+		return teamentity.Group{}, teamentity.ErrNotFound
 	}
 	return s.current, nil
 }
 
-func (s *store) Candidates(context.Context, string, string) (groupdto.Page, error) {
-	return groupdto.Page{Items: []groupentity.Group{s.current}}, nil
+func (s *store) Candidates(context.Context, string, string) (teamdto.Page, error) {
+	return teamdto.Page{Items: []teamentity.Group{s.current}}, nil
 }
 
 type member struct {
@@ -55,7 +55,7 @@ func TestGroupMustExistAndMemberMustBeCurrent(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			s := &store{missing: tc.missing, current: groupentity.Group{ID: id, GroupID: id, Status: tc.status}}
+			s := &store{missing: tc.missing, current: teamentity.Group{ID: id, GroupID: id, Status: tc.status}}
 			m := &member{allowed: tc.allowed}
 			svc := &groupquery.Service{Store: s, Membership: m}
 			got, err := svc.Get(ctx, "actor", id)
@@ -63,7 +63,7 @@ func TestGroupMustExistAndMemberMustBeCurrent(t *testing.T) {
 				if err != nil || got.ID != id {
 					t.Fatalf("expected member Group, got %+v %v", got, err)
 				}
-			} else if !errors.Is(err, groupentity.ErrNotFound) {
+			} else if !errors.Is(err, teamentity.ErrNotFound) {
 				t.Fatalf("must deny rather than infer legacy permission: %+v %v", got, err)
 			}
 			if tc.status == "INACTIVE" && m.calls != 0 {
@@ -75,7 +75,7 @@ func TestGroupMustExistAndMemberMustBeCurrent(t *testing.T) {
 
 func TestSpaceCandidatesAreNotAuthorization(t *testing.T) {
 	id := "C" + strings.Repeat("1", 32)
-	s := &store{current: groupentity.Group{ID: id, GroupID: id, Status: "ACTIVE"}}
+	s := &store{current: teamentity.Group{ID: id, GroupID: id, Status: "ACTIVE"}}
 	m := &member{allowed: false}
 	svc := &groupquery.Service{Store: s, Membership: m}
 	page, err := svc.List(context.Background(), "actor", "")
@@ -92,7 +92,7 @@ func TestLegacyGroupContextDoesNotAcceptBusinessGroupID(t *testing.T) {
 	}
 	m := &member{allowed: true}
 	svc := &groupquery.Service{Store: &store{missing: true}, Membership: m}
-	if _, err := svc.Get(context.Background(), "actor", businessGroupID); !errors.Is(err, groupentity.ErrNotFound) {
+	if _, err := svc.Get(context.Background(), "actor", businessGroupID); !errors.Is(err, teamentity.ErrNotFound) {
 		t.Fatalf("business GroupID must not become a group authorization context: %v", err)
 	}
 	if m.calls != 0 {

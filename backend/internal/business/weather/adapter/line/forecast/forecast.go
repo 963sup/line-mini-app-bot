@@ -8,7 +8,7 @@ import (
 	"context"
 	"errors"
 
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/line"
+	linetransport "github.com/963sup/line-mini-app-bot/internal/transport/line"
 	"github.com/line/line-bot-sdk-go/v8/linebot/messaging_api"
 	"github.com/line/line-bot-sdk-go/v8/linebot/webhook"
 )
@@ -17,27 +17,27 @@ type ForecastLookup interface {
 	Lookup(context.Context, float64, float64, string) (weatherDomainEntityForecast.Forecast, error)
 }
 
-func Handler(client ForecastLookup) transport.Handler {
-	return transport.Handler{Handle: func(ctx context.Context, event webhook.EventInterface) (transport.Reply, bool, error) {
+func Handler(client ForecastLookup) linetransport.Handler {
+	return linetransport.Handler{Handle: func(ctx context.Context, event webhook.EventInterface) (linetransport.Reply, bool, error) {
 		reply, handled := ReplyForEvent(ctx, event, client)
 		return reply, handled, nil
 	}}
 }
 
-func ReplyForEvent(ctx context.Context, event webhook.EventInterface, client ForecastLookup) (transport.Reply, bool) {
+func ReplyForEvent(ctx context.Context, event webhook.EventInterface, client ForecastLookup) (linetransport.Reply, bool) {
 	e, ok := event.(webhook.MessageEvent)
-	if !ok || !transport.CanReply(e.Mode, e.ReplyToken, e.DeliveryContext) {
-		return transport.Reply{}, false
+	if !ok || !linetransport.CanReply(e.Mode, e.ReplyToken, e.DeliveryContext) {
+		return linetransport.Reply{}, false
 	}
 	g, ok := e.Source.(webhook.GroupSource)
 	if !ok || g.GroupId == "" {
-		return transport.Reply{}, false
+		return linetransport.Reply{}, false
 	}
 	m, ok := e.Message.(webhook.LocationMessageContent)
 	if !ok {
-		return transport.Reply{}, false
+		return linetransport.Reply{}, false
 	}
-	reply := transport.Reply{Token: e.ReplyToken}
+	reply := linetransport.Reply{Token: e.ReplyToken}
 	if client == nil {
 		reply.Message = &messaging_api.TextMessage{Text: "天氣查詢尚未設定。"}
 		return reply, true

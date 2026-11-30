@@ -1,8 +1,8 @@
 package entity
 
 import (
-	labelmodel "github.com/963sup/line-mini-app-bot/internal/business/label/domain"
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	labeldomain "github.com/963sup/line-mini-app-bot/internal/business/label/domain"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
 import (
@@ -76,7 +76,7 @@ func ApplyUpdate(current Discussion, actor string, input Update) (Discussion, er
 	}
 	ids := current.LabelIDs
 	if input.LabelIDs != nil {
-		ids, err = labelmodel.NormalizeIDs(*input.LabelIDs)
+		ids, err = labeldomain.NormalizeIDs(*input.LabelIDs)
 		if err != nil {
 			return Discussion{}, ErrInput
 		}
@@ -84,7 +84,7 @@ func ApplyUpdate(current Discussion, actor string, input Update) (Discussion, er
 	if c.Title == current.Title && c.Body == current.Body && slices.Equal(current.LabelIDs, ids) {
 		return current, nil
 	}
-	if current.Version >= repositoryDomainEntity.MaxResourceNumber {
+	if current.Version >= repositoryentity.MaxResourceNumber {
 		return Discussion{}, ErrConflict
 	}
 	current.Title, current.Body = c.Title, c.Body
@@ -107,7 +107,7 @@ func ApplyCommentUpdate(current Comment, actor, body string, version int64) (Com
 	if body == current.Body {
 		return current, nil
 	}
-	if current.Version >= repositoryDomainEntity.MaxResourceNumber {
+	if current.Version >= repositoryentity.MaxResourceNumber {
 		return Comment{}, ErrConflict
 	}
 	current.Body = body

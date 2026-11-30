@@ -13,7 +13,7 @@ import (
 
 	"github.com/963sup/line-mini-app-bot/internal/platform/grpcstatus"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -32,7 +32,7 @@ func referenceID(pid string, r projectDomainEntity.Reference) string {
 	return firestorekey.JSONDigest([]string{"project-repository-reference", pid, r.SourceRepositoryID, r.SourceType, "", r.SourceID})[:32]
 }
 
-func (s *Store) checkSourceRepository(tx *db.Transaction, actor string, source projectDomainEntity.Source) error {
+func (s *Store) checkSourceRepository(tx *firestore.Transaction, actor string, source projectDomainEntity.Source) error {
 	if s.Sources.RepositoryAccess == nil {
 		return projectDomainEntity.ErrUnavailable
 	}
@@ -46,7 +46,7 @@ func (s *Store) checkSourceRepository(tx *db.Transaction, actor string, source p
 	return nil
 }
 
-func (s *Store) sourceReference(tx *db.Transaction, actor string, source projectDomainEntity.Source, ref projectDomainEntity.Reference) (projectDomainEntity.Reference, error) {
+func (s *Store) sourceReference(tx *firestore.Transaction, actor string, source projectDomainEntity.Source, ref projectDomainEntity.Reference) (projectDomainEntity.Reference, error) {
 	ref.SourceRepositoryID = source.ID
 	if ref.SourceType == "issue" {
 		i, err := s.sourceIssue(tx, actor, source, ref.SourceID)
@@ -87,12 +87,12 @@ func (s *Store) ListReferences(ctx context.Context, r projectApplicationPort.Sco
 	root := s.ownerDoc(r.OwnerType, r.OwnerID)
 	parent := root.Collection("projects").Doc(pid)
 	scope := []string{"project-references-v1", s.ChannelID, r.OwnerType, r.OwnerID, actor, pid}
-	q, e := applyListCursor(parent.Collection("items").OrderBy(db.DocumentID, db.Asc), token, scope)
+	q, e := applyListCursor(parent.Collection("items").OrderBy(firestore.DocumentID, firestore.Asc), token, scope)
 	if e != nil {
 		return result, e
 	}
 	authorized := make(map[string]projectDomainEntity.Source)
-	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		result = projectApplicationDto.ReferencePage{Items: []projectDomainEntity.Reference{}}
 		if e := s.checkProjectOwner(tx, r, root); e != nil {
 			return e
@@ -161,7 +161,7 @@ func (s *Store) ListReferences(ctx context.Context, r projectApplicationPort.Sco
 			result.NextCursor = firestorekey.EncodeCursor(scope, snaps[len(snaps)-1].Ref.ID)
 		}
 		return nil
-	}, db.ReadOnly)
+	}, firestore.ReadOnly)
 	if err != nil {
 		return projectApplicationDto.ReferencePage{}, err
 	}
@@ -181,7 +181,7 @@ func (s *Store) ChangeReference(ctx context.Context, r projectApplicationPort.Sc
 	}
 	item := parent.Collection("items").Doc(itemID)
 	now := time.Now().UTC().Truncate(time.Microsecond)
-	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		if e := s.checkProjectOwner(tx, r, root); e != nil {
 			return e
 		}
@@ -272,7 +272,7 @@ func (s *Store) ReferencePresent(ctx context.Context, r projectApplicationPort.S
 	if id == "" {
 		id = referenceID(pid, ref)
 	}
-	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		present = false
 		if e := s.checkProjectOwner(tx, r, root); e != nil {
 			return e
@@ -301,6 +301,6 @@ func (s *Store) ReferencePresent(ctx context.Context, r projectApplicationPort.S
 		}
 		present = true
 		return nil
-	}, db.ReadOnly)
+	}, firestore.ReadOnly)
 	return present, err
 }

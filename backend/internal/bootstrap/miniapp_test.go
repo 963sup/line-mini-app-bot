@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
-	identityline "github.com/963sup/line-mini-app-bot/internal/platform/line"
+	lineplatform "github.com/963sup/line-mini-app-bot/internal/platform/line"
 	navigation "github.com/963sup/line-mini-app-bot/internal/transport/line/navigation"
 	"github.com/line/line-bot-sdk-go/v8/linebot/messaging_api"
 	"github.com/line/line-bot-sdk-go/v8/linebot/webhook"
@@ -53,7 +53,7 @@ func TestMiniAppProfiles(t *testing.T) {
 			}
 			mux := http.NewServeMux()
 			auth.Register(mux)
-			link := identityline.MiniAppURL(auth.LIFFID)
+			link := lineplatform.MiniAppURL(auth.LIFFID)
 			if link != "https://miniapp.line.me/"+test.liffID {
 				t.Fatalf("unexpected permanent link %q", link)
 			}
@@ -75,7 +75,7 @@ func TestMiniAppProfiles(t *testing.T) {
 			if err := json.Unmarshal(response.Body.Bytes(), &config); err != nil || response.Code != http.StatusOK || config.LIFFID != test.liffID {
 				t.Fatalf("unexpected config: %s (%v)", response.Body, err)
 			}
-			verifier := auth.Verifier.(*identityline.Verifier)
+			verifier := auth.Verifier.(*lineplatform.Verifier)
 			otherChannel := "2012412009"
 			if test.channelID == otherChannel {
 				otherChannel = "2012412007"

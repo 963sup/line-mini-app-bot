@@ -7,39 +7,39 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
-	"github.com/963sup/line-mini-app-bot/internal/business/object/application/port"
-	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
+	objectdto "github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
+	objectport "github.com/963sup/line-mini-app-bot/internal/business/object/application/port"
+	objectentity "github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/service"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/template"
 )
 
-func PrepareTemplateDraft(ctx context.Context, preparer port.TemplatePreparer, actor string, in port.DraftPreparation) (dto.TemplateDraft, error) {
+func PrepareTemplateDraft(ctx context.Context, preparer objectport.TemplatePreparer, actor string, in objectport.DraftPreparation) (objectdto.TemplateDraft, error) {
 	if actor == "" {
-		return dto.TemplateDraft{}, entity.ErrInput
+		return objectdto.TemplateDraft{}, objectentity.ErrInput
 	}
 	switch in.Source {
 	case "document":
 		if in.Filename == "" || len(in.Filename) > 255 || len(in.Data) == 0 || len(in.Data) > 8<<20 || in.Name != "" || in.Conditions != "" {
-			return dto.TemplateDraft{}, entity.ErrInput
+			return objectdto.TemplateDraft{}, objectentity.ErrInput
 		}
 	case "procedure":
 		in.Name = strings.TrimSpace(in.Name)
 		if in.Name == "" || !utf8.ValidString(in.Name) || utf8.RuneCountInString(in.Name) > 120 || utf8.RuneCountInString(in.Conditions) > 4000 || len(in.Data) != 0 || in.Filename != "" {
-			return dto.TemplateDraft{}, entity.ErrInput
+			return objectdto.TemplateDraft{}, objectentity.ErrInput
 		}
 	default:
-		return dto.TemplateDraft{}, entity.ErrInput
+		return objectdto.TemplateDraft{}, objectentity.ErrInput
 	}
 	if preparer == nil {
-		return dto.TemplateDraft{}, entity.ErrUnavailable
+		return objectdto.TemplateDraft{}, objectentity.ErrUnavailable
 	}
 	candidates, err := preparer.PrepareTemplate(ctx, actor, in)
 	if err != nil {
-		return dto.TemplateDraft{}, err
+		return objectdto.TemplateDraft{}, err
 	}
 	if len(candidates) == 0 {
-		return dto.TemplateDraft{}, port.ErrInvalidCandidate
+		return objectdto.TemplateDraft{}, objectport.ErrInvalidCandidate
 	}
 	name := in.Name
 	if in.Source == "document" {
@@ -48,7 +48,7 @@ func PrepareTemplateDraft(ctx context.Context, preparer port.TemplatePreparer, a
 	if name == "" {
 		name = "文件範本"
 	}
-	result := dto.TemplateDraft{Draft: dto.TemplateCreation{Name: name, Nodes: []template.Node{{ID: "root", Name: name}}}, Warnings: []string{}, Candidates: candidates, CandidateIndexByNode: make(map[string]int, len(candidates))}
+	result := objectdto.TemplateDraft{Draft: objectdto.TemplateCreation{Name: name, Nodes: []template.Node{{ID: "root", Name: name}}}, Warnings: []string{}, Candidates: candidates, CandidateIndexByNode: make(map[string]int, len(candidates))}
 	headings := map[string]string{}
 	for i, c := range candidates {
 		parent := "root"

@@ -4,14 +4,14 @@ import (
 	"context"
 	"errors"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/team/domain"
+	teamdomain "github.com/963sup/line-mini-app-bot/internal/business/team/domain"
 )
 
 var ErrAssignmentNotFound = errors.New("team assignment scope not found")
 
 type AssignmentWork interface {
-	Scope() (domain.AssignmentScope, error)
-	Authority(enterpriseID, actor string) (domain.AssignmentAuthority, error)
+	Scope() (teamdomain.AssignmentScope, error)
+	Authority(enterpriseID, actor string) (teamdomain.AssignmentAuthority, error)
 	Save(assigned bool) error
 }
 

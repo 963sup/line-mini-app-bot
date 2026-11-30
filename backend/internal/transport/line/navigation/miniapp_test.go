@@ -5,13 +5,13 @@ import (
 	"errors"
 	"testing"
 
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/line"
+	linetransport "github.com/963sup/line-mini-app-bot/internal/transport/line"
 
 	"github.com/line/line-bot-sdk-go/v8/linebot/messaging_api"
 	"github.com/line/line-bot-sdk-go/v8/linebot/webhook"
 )
 
-func (trigger Menu) ReplyForEvent(event webhook.EventInterface, appURL, endpointURL string) transport.Reply {
+func (trigger Menu) ReplyForEvent(event webhook.EventInterface, appURL, endpointURL string) linetransport.Reply {
 	return trigger.parseMenu(event, trigger.routes()).reply(appURL, endpointURL)
 }
 

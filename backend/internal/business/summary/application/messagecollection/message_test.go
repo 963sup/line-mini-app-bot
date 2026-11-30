@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	summaryDomainEntityMessagecollection "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/messagecollection"
+	"github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/messagecollection"
 )
 
 func TestCollectionWindow(t *testing.T) {
@@ -18,7 +18,7 @@ func TestCollectionWindow(t *testing.T) {
 		{time.Minute, true},
 		{time.Minute + time.Nanosecond, false},
 	} {
-		m := summaryDomainEntityMessagecollection.Message{ID: "m", UserID: "u", OccurredAt: now.Add(tc.offset)}
+		m := messagecollection.Message{ID: "m", UserID: "u", OccurredAt: now.Add(tc.offset)}
 		if m.CanCollect(now) != tc.want {
 			t.Errorf("offset %v: want %t", tc.offset, tc.want)
 		}
@@ -27,7 +27,7 @@ func TestCollectionWindow(t *testing.T) {
 
 func TestEditPreservesOriginalExpiryAndRejectsReplay(t *testing.T) {
 	at := time.Unix(1700000000, 0)
-	m := summaryDomainEntityMessagecollection.Message{OccurredAt: at}
+	m := messagecollection.Message{OccurredAt: at}
 	m.Retain(3)
 	if !m.ApplyEdit("first", at.UnixMilli(), 3, at) {
 		t.Fatal("edit at original timestamp rejected")

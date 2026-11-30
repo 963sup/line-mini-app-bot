@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/line"
+	linetransport "github.com/963sup/line-mini-app-bot/internal/transport/line"
 	"github.com/line/line-bot-sdk-go/v8/linebot/messaging_api"
 	"github.com/line/line-bot-sdk-go/v8/linebot/webhook"
 )
@@ -37,18 +37,18 @@ func (trigger Menu) parseMenu(event webhook.EventInterface, menuRoutes routes) m
 	switch e := event.(type) {
 	case webhook.FollowEvent:
 		user, ok := e.Source.(webhook.UserSource)
-		if !ok || user.UserId == "" || !transport.CanReply(e.Mode, e.ReplyToken, e.DeliveryContext) {
+		if !ok || user.UserId == "" || !linetransport.CanReply(e.Mode, e.ReplyToken, e.DeliveryContext) {
 			return menuRequest{}
 		}
 		return menuRequest{token: e.ReplyToken, command: "/menu"}
 	case webhook.JoinEvent:
 		group, ok := e.Source.(webhook.GroupSource)
-		if !ok || group.GroupId == "" || !transport.CanReply(e.Mode, e.ReplyToken, e.DeliveryContext) {
+		if !ok || group.GroupId == "" || !linetransport.CanReply(e.Mode, e.ReplyToken, e.DeliveryContext) {
 			return menuRequest{}
 		}
 		return menuRequest{token: e.ReplyToken, command: "join", groupID: group.GroupId}
 	case webhook.MessageEvent:
-		if !transport.CanReply(e.Mode, e.ReplyToken, e.DeliveryContext) {
+		if !linetransport.CanReply(e.Mode, e.ReplyToken, e.DeliveryContext) {
 			return menuRequest{}
 		}
 		if sticker, ok := e.Message.(webhook.StickerMessageContent); ok {
@@ -66,10 +66,10 @@ func (trigger Menu) parseMenu(event webhook.EventInterface, menuRoutes routes) m
 		source, token = e.Source, e.ReplyToken
 		command = strings.ToLower(strings.TrimSpace(text.Text))
 	case webhook.PostbackEvent:
-		if !transport.CanReply(e.Mode, e.ReplyToken, e.DeliveryContext) || e.Postback == nil {
+		if !linetransport.CanReply(e.Mode, e.ReplyToken, e.DeliveryContext) || e.Postback == nil {
 			return menuRequest{}
 		}
-		values, ok := transport.ParsePostback(e.Postback.Data)
+		values, ok := linetransport.ParsePostback(e.Postback.Data)
 		if !ok || len(values) != 1 {
 			return menuRequest{}
 		}
@@ -110,8 +110,8 @@ func (trigger Menu) parseMenu(event webhook.EventInterface, menuRoutes routes) m
 	return menuRequest{token: token, command: entry.command, groupID: groupID, textReply: entry.textReply}
 }
 
-func (m menuRequest) reply(appURL, endpointURL string, ids ...string) transport.Reply {
-	reply := transport.Reply{Token: m.token}
+func (m menuRequest) reply(appURL, endpointURL string, ids ...string) linetransport.Reply {
+	reply := linetransport.Reply{Token: m.token}
 	switch m.command {
 	case "join":
 		reply.Message = groupWelcome(appURL, m.groupID, ids...)
@@ -135,17 +135,17 @@ func (m menuRequest) reply(appURL, endpointURL string, ids ...string) transport.
 	return reply
 }
 
-func (trigger Menu) Handler(appURL, endpointURL string, lookup func(context.Context, string) (string, error)) transport.Handler {
+func (trigger Menu) Handler(appURL, endpointURL string, lookup func(context.Context, string) (string, error)) linetransport.Handler {
 	menuRoutes := trigger.routes()
-	return transport.Handler{Owner: "navigation", Commands: slices.Sorted(maps.Keys(menuRoutes.text)), Postbacks: slices.Sorted(maps.Keys(menuRoutes.postback)), Handle: func(ctx context.Context, event webhook.EventInterface) (transport.Reply, bool, error) {
+	return linetransport.Handler{Owner: "navigation", Commands: slices.Sorted(maps.Keys(menuRoutes.text)), Postbacks: slices.Sorted(maps.Keys(menuRoutes.postback)), Handle: func(ctx context.Context, event webhook.EventInterface) (linetransport.Reply, bool, error) {
 		menu := trigger.parseMenu(event, menuRoutes)
 		if menu.token == "" {
-			return transport.Reply{}, false, nil
+			return linetransport.Reply{}, false, nil
 		}
 		if menu.groupID != "" && lookup != nil {
 			id, err := lookup(ctx, menu.groupID)
 			if err != nil {
-				return transport.Reply{}, false, err
+				return linetransport.Reply{}, false, err
 			}
 			return menu.reply(appURL, endpointURL, id), true, nil
 		}

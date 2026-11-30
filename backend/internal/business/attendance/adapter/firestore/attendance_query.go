@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 	attendancedto "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/dto"
 	attendanceentity "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
@@ -62,8 +62,8 @@ func validSegment(id string) bool {
 }
 func validPageSize(size int) bool { return size >= 1 && size <= 100 }
 
-func readQuery(ctx context.Context, q db.Query) ([]*db.DocumentSnapshot, error) {
-	docs := []*db.DocumentSnapshot{}
+func readQuery(ctx context.Context, q firestore.Query) ([]*firestore.DocumentSnapshot, error) {
+	docs := []*firestore.DocumentSnapshot{}
 	for {
 		batch, err := q.Limit(queryBatchSize).Documents(ctx).GetAll()
 		if err != nil {
@@ -77,7 +77,7 @@ func readQuery(ctx context.Context, q db.Query) ([]*db.DocumentSnapshot, error) 
 	}
 }
 
-func decodeAttendance(docs []*db.DocumentSnapshot) ([]attendanceentity.Record, error) {
+func decodeAttendance(docs []*firestore.DocumentSnapshot) ([]attendanceentity.Record, error) {
 	records := make([]attendanceentity.Record, 0, len(docs))
 	for _, doc := range docs {
 		var record attendanceentity.Record
@@ -109,7 +109,7 @@ func sortRecords(records []attendanceentity.Record) {
 // monthQueries keep open shifts explicit: absent clockOutAt fields cannot satisfy inequalities.
 // Closed queries explicitly order both inequality fields before the document key.
 // The merged order is start DESC, end DESC (open shifts last), key DESC.
-func (s *Attendance) monthQueries(user, group string, start time.Time, c pageCursor) []db.Query {
+func (s *Attendance) monthQueries(user, group string, start time.Time, c pageCursor) []firestore.Query {
 	closed, open := attendanceWindowQueries(s.user(user), group, start, start.AddDate(0, 1, 0))
 	if c.ID != "" {
 		if c.End.IsZero() {
@@ -121,16 +121,16 @@ func (s *Attendance) monthQueries(user, group string, start time.Time, c pageCur
 			open = open.Where("clockInAt", "<=", c.Time)
 		}
 	}
-	return []db.Query{closed, open}
+	return []firestore.Query{closed, open}
 }
 
-func attendanceWindowQueries(employee *db.DocumentRef, group string, start, end time.Time) (closed, open db.Query) {
+func attendanceWindowQueries(employee *firestore.DocumentRef, group string, start, end time.Time) (closed, open firestore.Query) {
 	base := employee.Collection("attendance").Where("clockInAt", "<", end)
 	if group != "" {
 		base = base.Where("groupID", "==", group)
 	}
-	closed = base.Where("clockOutAt", ">", start).OrderBy("clockInAt", db.Desc).OrderBy("clockOutAt", db.Desc).OrderBy(db.DocumentID, db.Desc)
-	open = base.Where("isOpen", "==", true).OrderBy("clockInAt", db.Desc).OrderBy(db.DocumentID, db.Desc)
+	closed = base.Where("clockOutAt", ">", start).OrderBy("clockInAt", firestore.Desc).OrderBy("clockOutAt", firestore.Desc).OrderBy(firestore.DocumentID, firestore.Desc)
+	open = base.Where("isOpen", "==", true).OrderBy("clockInAt", firestore.Desc).OrderBy(firestore.DocumentID, firestore.Desc)
 	return closed, open
 }
 
@@ -170,7 +170,7 @@ func (s *Attendance) GroupsPage(ctx context.Context, user, cursor string, size i
 	}
 	page.QueryMode = "indexed"
 	groups := []string{}
-	q := s.user(user).Collection("attendanceGroups").OrderBy("groupID", db.Asc)
+	q := s.user(user).Collection("attendanceGroups").OrderBy("groupID", firestore.Asc)
 	if c.ID != "" {
 		q = q.StartAfter(c.ID)
 	}
@@ -245,7 +245,7 @@ func (s *Attendance) Record(ctx context.Context, user, group, id string) (_ atte
 	if err != nil {
 		return attendanceentity.Record{}, err
 	}
-	records, err := decodeAttendance([]*db.DocumentSnapshot{doc})
+	records, err := decodeAttendance([]*firestore.DocumentSnapshot{doc})
 	if err != nil {
 		return attendanceentity.Record{}, err
 	}

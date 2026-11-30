@@ -8,9 +8,9 @@ import (
 	"time"
 
 	milestoneapp "github.com/963sup/line-mini-app-bot/internal/business/milestone/application"
-	milestonemodel "github.com/963sup/line-mini-app-bot/internal/business/milestone/domain"
+	milestonedomain "github.com/963sup/line-mini-app-bot/internal/business/milestone/domain"
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -44,7 +44,7 @@ func Register(mux *http.ServeMux, service *milestoneapp.Service, auth Authentica
 				return nil
 			}},
 			ErrorHandlerWithOpts: func(_ context.Context, _ error, w http.ResponseWriter, _ *http.Request, _ middleware.ErrorHandlerOpts) {
-				transport.WriteRequestError(w, 400, "invalid_input", "請求資料不符合里程碑契約。", false)
+				httptransport.WriteRequestError(w, 400, "invalid_input", "請求資料不符合里程碑契約。", false)
 			},
 		})(next)
 		return http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -54,25 +54,25 @@ func Register(mux *http.ServeMux, service *milestoneapp.Service, auth Authentica
 				return
 			}
 			if service == nil {
-				transport.WriteAPIError(w, 503, "not_configured", "里程碑尚未啟用。")
+				httptransport.WriteAPIError(w, 503, "not_configured", "里程碑尚未啟用。")
 				return
 			}
 			if r.Method == http.MethodHead {
 				r = r.Clone(r.Context())
 				r.Method = http.MethodGet
 			}
-			if !transport.ValidateUniqueQuery(w, r) {
+			if !httptransport.ValidateUniqueQuery(w, r) {
 				return
 			}
 			if r.Method == http.MethodPost || r.Method == http.MethodPatch {
 				media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 				if err != nil || media != "application/json" {
-					transport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
+					httptransport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
 					return
 				}
 				r.Body = http.MaxBytesReader(w, r.Body, 65536)
 				if r.Method == http.MethodPost && len(r.Header.Values("Idempotency-Key")) != 1 {
-					transport.WriteRequestError(w, 400, "invalid_input", "請提供唯一的重試識別碼。", false)
+					httptransport.WriteRequestError(w, 400, "invalid_input", "請提供唯一的重試識別碼。", false)
 					return
 				}
 			}
@@ -83,7 +83,7 @@ func Register(mux *http.ServeMux, service *milestoneapp.Service, auth Authentica
 	})
 }
 
-func view(i milestonemodel.Milestone, actor string) generated.Milestone {
+func view(i milestonedomain.Milestone, actor string) generated.Milestone {
 	var percent *int
 	if i.IssueCount > 0 {
 		rounded := int((i.CompletedIssueCount*100 + i.IssueCount/2) / i.IssueCount)
@@ -98,18 +98,18 @@ func writeError(w http.ResponseWriter, e error) bool {
 	}
 	code, status, message := "unavailable", 503, "結果尚未確認，請重新讀取；建立請沿用原鍵重試。"
 	switch {
-	case errors.Is(e, milestonemodel.ErrInput):
+	case errors.Is(e, milestonedomain.ErrInput):
 		code, status, message = "invalid_input", 400, "輸入或同空間引用無效。"
-	case errors.Is(e, milestonemodel.ErrNotFound):
+	case errors.Is(e, milestonedomain.ErrNotFound):
 		code, status, message = "not_found", 404, "找不到此資源。"
-	case errors.Is(e, milestonemodel.ErrForbidden):
+	case errors.Is(e, milestonedomain.ErrForbidden):
 		code, status, message = "forbidden", 403, "只有建立者可以修改。"
-	case errors.Is(e, milestonemodel.ErrConflict):
+	case errors.Is(e, milestonedomain.ErrConflict):
 		code, status, message = "version_conflict", 409, "版本已更新，請重新讀取。"
-	case errors.Is(e, milestonemodel.ErrCreationConflict):
+	case errors.Is(e, milestonedomain.ErrCreationConflict):
 		code, status, message = "idempotency_conflict", 409, "建立識別碼已用於不同內容，請確認原紀錄。"
 	}
-	transport.WriteResourceError(w, status, code, message, e, code == "unavailable")
+	httptransport.WriteResourceError(w, status, code, message, e, code == "unavailable")
 	return true
 }
 
@@ -126,34 +126,34 @@ func (s *milestoneServer) ListMilestones(w http.ResponseWriter, r *http.Request,
 	for _, i := range page.Items {
 		items = append(items, view(i, authentication.UserID(r.Context())))
 	}
-	transport.WriteJSON(w, 200, generated.MilestonePage{Items: items, NextCursor: page.NextCursor})
+	httptransport.WriteJSON(w, 200, generated.MilestonePage{Items: items, NextCursor: page.NextCursor})
 }
 
 func (s *milestoneServer) GetMilestone(w http.ResponseWriter, r *http.Request, repositoryId, id string) {
 	i, e := s.service.Get(r.Context(), authentication.UserID(r.Context()), repositoryId, id)
 	if !writeError(w, e) {
-		transport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
+		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
 func (s *milestoneServer) CreateMilestone(w http.ResponseWriter, r *http.Request, repositoryId string, p generated.CreateMilestoneParams) {
 	var input generated.MilestoneCreation
-	if !transport.ReadJSON(w, r, &input, "資料無效。") {
+	if !httptransport.ReadJSON(w, r, &input, "資料無效。") {
 		return
 	}
-	i, e := s.service.Create(r.Context(), authentication.UserID(r.Context()), repositoryId, p.IdempotencyKey, milestonemodel.Content{Title: input.Title, Body: input.Body, DueDate: input.DueDate})
+	i, e := s.service.Create(r.Context(), authentication.UserID(r.Context()), repositoryId, p.IdempotencyKey, milestonedomain.Content{Title: input.Title, Body: input.Body, DueDate: input.DueDate})
 	if !writeError(w, e) {
-		transport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
+		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
 func (s *milestoneServer) UpdateMilestone(w http.ResponseWriter, r *http.Request, repositoryId, id string, _ generated.UpdateMilestoneParams) {
 	var input generated.MilestoneUpdate
-	if !transport.ReadJSON(w, r, &input, "資料無效。") {
+	if !httptransport.ReadJSON(w, r, &input, "資料無效。") {
 		return
 	}
-	i, e := s.service.Update(r.Context(), authentication.UserID(r.Context()), repositoryId, id, milestonemodel.Update{Content: milestonemodel.Content{Title: input.Title, Body: input.Body, DueDate: input.DueDate}, ExpectedVersion: input.ExpectedVersion, State: string(input.State)})
+	i, e := s.service.Update(r.Context(), authentication.UserID(r.Context()), repositoryId, id, milestonedomain.Update{Content: milestonedomain.Content{Title: input.Title, Body: input.Body, DueDate: input.DueDate}, ExpectedVersion: input.ExpectedVersion, State: string(input.State)})
 	if !writeError(w, e) {
-		transport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
+		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }

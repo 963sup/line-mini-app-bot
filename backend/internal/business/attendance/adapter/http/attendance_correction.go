@@ -15,7 +15,7 @@ import (
 	attendancequery "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/query"
 	attendanceentity "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/entity"
 	attendancevalueobject "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/valueobject"
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 )
 
@@ -33,7 +33,7 @@ func (s *attendanceServer) correct(w http.ResponseWriter, r *http.Request, id st
 	bot, app := s.bot, s.app
 
 	if bot == nil {
-		transport.WriteAPIError(w, 503, "not_configured", "出勤尚未啟用。")
+		httptransport.WriteAPIError(w, 503, "not_configured", "出勤尚未啟用。")
 		return
 	}
 	user, name, ok := app.Authenticate(w, r)
@@ -45,14 +45,14 @@ func (s *attendanceServer) correct(w http.ResponseWriter, r *http.Request, id st
 	var err error
 	if approve {
 		if !correctionIDPattern.MatchString(id) {
-			transport.WriteAPIError(w, 400, "invalid_input", "申請編號無效。")
+			httptransport.WriteAPIError(w, 400, "invalid_input", "申請編號無效。")
 			return
 		}
 		err = attendancecommand.ApproveCorrection(ctx, bot.store, user, id, time.Now().UTC())
 	} else {
 		media, _, e := mime.ParseMediaType(r.Header.Get("Content-Type"))
 		if e != nil || media != "application/json" {
-			transport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
+			httptransport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 16384)
@@ -60,13 +60,13 @@ func (s *attendanceServer) correct(w http.ResponseWriter, r *http.Request, id st
 		decoder.DisallowUnknownFields()
 		var body generated.CorrectionSubmission
 		if decoder.Decode(&body) != nil {
-			transport.WriteAPIError(w, 400, "invalid_input", "更正內容無效。")
+			httptransport.WriteAPIError(w, 400, "invalid_input", "更正內容無效。")
 			return
 		}
 		c := correctionInput(body)
 		c.ApplicantName = name
 		if decoder.Decode(new(any)) != io.EOF || (c.RecordID != "" && !correctionIDPattern.MatchString(c.RecordID)) || c.GroupID == "" || len(c.GroupID) > 128 || len(c.Breaks) > 100 {
-			transport.WriteAPIError(w, 400, "invalid_input", "更正內容無效。")
+			httptransport.WriteAPIError(w, 400, "invalid_input", "更正內容無效。")
 			return
 		}
 		if c.RecordID == "" && !bot.requireGroupMember(w, ctx, c.GroupID, user) {
@@ -79,31 +79,31 @@ func (s *attendanceServer) correct(w http.ResponseWriter, r *http.Request, id st
 			id, err = bot.store.ProposeCorrection(ctx, user, c, time.Now().UTC())
 		} else {
 			if len(r.Header.Values("Idempotency-Key")) != 1 || !attendancevalueobject.ValidCorrectionKey(key) {
-				transport.WriteAPIError(w, 400, "invalid_idempotency_key", "重試識別碼無效。")
+				httptransport.WriteAPIError(w, 400, "invalid_idempotency_key", "重試識別碼無效。")
 				return
 			}
 			id, err = bot.store.ProposeCorrectionOnce(ctx, user, key, c, time.Now().UTC())
 		}
 		if err == nil {
-			transport.WriteJSON(w, 202, generated.CorrectionAccepted{Id: id, Status: generated.Accepted})
+			httptransport.WriteJSON(w, 202, generated.CorrectionAccepted{Id: id, Status: generated.Accepted})
 			return
 		}
 	}
 	if errors.Is(err, attendanceentity.ErrIdempotencyConflict) {
-		transport.WriteAPIError(w, 409, "idempotency_conflict", "此重試識別碼已用於不同內容，請確認原申請後重新送出。")
+		httptransport.WriteAPIError(w, 409, "idempotency_conflict", "此重試識別碼已用於不同內容，請確認原申請後重新送出。")
 		return
 	}
 	if correctionHTTPError(w, err) {
 		return
 	}
-	transport.WriteJSON(w, 200, generated.CorrectionApproved{Status: generated.Approved})
+	httptransport.WriteJSON(w, 200, generated.CorrectionApproved{Status: generated.Approved})
 }
 
 func (s *attendanceServer) GetAttendanceMonthlyReport(w http.ResponseWriter, r *http.Request, params generated.GetAttendanceMonthlyReportParams) {
 	bot, app := s.bot, s.app
 
 	if bot == nil {
-		transport.WriteAPIError(w, 503, "not_configured", "出勤尚未啟用。")
+		httptransport.WriteAPIError(w, 503, "not_configured", "出勤尚未啟用。")
 		return
 	}
 	user, _, ok := app.Authenticate(w, r)
@@ -118,25 +118,25 @@ func (s *attendanceServer) GetAttendanceMonthlyReport(w http.ResponseWriter, r *
 	month, err := time.ParseInLocation("2006-01", params.Month, zone)
 	group := params.Group
 	if err != nil || group == "" || len(group) > 128 {
-		transport.WriteAPIError(w, 400, "invalid_input", "請提供群組與 YYYY-MM 月份。")
+		httptransport.WriteAPIError(w, 400, "invalid_input", "請提供群組與 YYYY-MM 月份。")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
 	report, err := attendancequery.ReadMonthlyReport(ctx, store, user, group, month)
 	if err != nil {
-		transport.WriteAPIError(w, 503, "unavailable", "暫時無法讀取紀錄。")
+		httptransport.WriteAPIError(w, 503, "unavailable", "暫時無法讀取紀錄。")
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	transport.WriteJSON(w, 200, monthlyView(report))
+	httptransport.WriteJSON(w, 200, monthlyView(report))
 }
 
 func (s *attendanceServer) ListAttendanceGroups(w http.ResponseWriter, r *http.Request) {
 	bot, app := s.bot, s.app
 
 	if bot == nil {
-		transport.WriteAPIError(w, 503, "not_configured", "出勤尚未啟用。")
+		httptransport.WriteAPIError(w, 503, "not_configured", "出勤尚未啟用。")
 		return
 	}
 	user, _, ok := app.Authenticate(w, r)
@@ -148,7 +148,7 @@ func (s *attendanceServer) ListAttendanceGroups(w http.ResponseWriter, r *http.R
 	defer cancel()
 	groups, err := store.Groups(ctx, user)
 	if err != nil {
-		transport.WriteAPIError(w, 503, "unavailable", "暫時無法查詢群組。")
+		httptransport.WriteAPIError(w, 503, "unavailable", "暫時無法查詢群組。")
 		return
 	}
 	items := []generated.GroupItem{}
@@ -156,7 +156,7 @@ func (s *attendanceServer) ListAttendanceGroups(w http.ResponseWriter, r *http.R
 		items = append(items, generated.GroupItem{Id: id, Name: bot.historyGroupName(ctx, id)})
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	transport.WriteJSON(w, 200, items)
+	httptransport.WriteJSON(w, 200, items)
 }
 
 func correctionHTTPError(w http.ResponseWriter, err error) bool {
@@ -164,11 +164,11 @@ func correctionHTTPError(w http.ResponseWriter, err error) bool {
 		return false
 	}
 	if errors.Is(err, attendanceentity.ErrCorrection) {
-		transport.WriteResourceError(w, 403, "invalid_correction", "無權限、申請已結案、時段重疊或紀錄已變動。", err, false)
+		httptransport.WriteResourceError(w, 403, "invalid_correction", "無權限、申請已結案、時段重疊或紀錄已變動。", err, false)
 	} else if errors.Is(err, attendancedto.ErrInvalidCursor) {
-		transport.WriteResourceError(w, 400, "invalid_cursor", "分頁已失效，請重新查詢。", err, false)
+		httptransport.WriteResourceError(w, 400, "invalid_cursor", "分頁已失效，請重新查詢。", err, false)
 	} else {
-		transport.WriteResourceError(w, 503, "unavailable", "暫時無法處理申請，請稍後重試。", err, true)
+		httptransport.WriteResourceError(w, 503, "unavailable", "暫時無法處理申請，請稍後重試。", err, true)
 	}
 	return true
 }
@@ -177,7 +177,7 @@ func (s *attendanceServer) correction(w http.ResponseWriter, r *http.Request, id
 	bot, app := s.bot, s.app
 
 	if bot == nil {
-		transport.WriteAPIError(w, 503, "not_configured", "出勤尚未啟用。")
+		httptransport.WriteAPIError(w, 503, "not_configured", "出勤尚未啟用。")
 		return
 	}
 	user, _, ok := app.Authenticate(w, r)
@@ -185,7 +185,7 @@ func (s *attendanceServer) correction(w http.ResponseWriter, r *http.Request, id
 		return
 	}
 	if id != "" && !correctionIDPattern.MatchString(id) {
-		transport.WriteAPIError(w, 400, "invalid_input", "申請編號無效。")
+		httptransport.WriteAPIError(w, 400, "invalid_input", "申請編號無效。")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
@@ -211,14 +211,14 @@ func (s *attendanceServer) getCorrectionDetails(w http.ResponseWriter, r *http.R
 			return
 		}
 		if review {
-			transport.WriteJSON(w, 200, correctionDetailsView(details, review))
+			httptransport.WriteJSON(w, 200, correctionDetailsView(details, review))
 			return
 		}
 		view := generated.CorrectionStatus{Id: details.ID, Status: generated.CorrectionLifecycleState(details.Status), DecisionReason: &details.DecisionReason}
 		if !details.ReviewedAt.IsZero() {
 			view.ReviewedAt = &details.ReviewedAt
 		}
-		transport.WriteJSON(w, 200, view)
+		httptransport.WriteJSON(w, 200, view)
 	})
 }
 
@@ -234,7 +234,7 @@ func (s *attendanceServer) ListAttendanceReviewerGroups(w http.ResponseWriter, r
 		for _, group := range groups {
 			items = append(items, generated.GroupItem{Id: group, Name: bot.historyGroupName(ctx, group)})
 		}
-		transport.WriteJSON(w, 200, items)
+		httptransport.WriteJSON(w, 200, items)
 	})
 }
 
@@ -249,7 +249,7 @@ func (s *attendanceServer) ListAttendanceCorrections(w http.ResponseWriter, r *h
 		review := params.Scope != nil && *params.Scope == "review"
 		group := optionalString(params.Group)
 		if review && group != "" && !validAttendanceGroup(group) {
-			transport.WriteAPIError(w, 400, "invalid_input", "審核群組格式不正確。")
+			httptransport.WriteAPIError(w, 400, "invalid_input", "審核群組格式不正確。")
 			return
 		}
 		page, err := bot.store.CorrectionsPage(ctx, user, group, cursor, review, size)
@@ -260,7 +260,7 @@ func (s *attendanceServer) ListAttendanceCorrections(w http.ResponseWriter, r *h
 		for _, item := range page.Items {
 			items = append(items, correctionDetailsView(item, review))
 		}
-		transport.WriteJSON(w, 200, generated.CorrectionPage{Items: items, NextCursor: page.NextCursor})
+		httptransport.WriteJSON(w, 200, generated.CorrectionPage{Items: items, NextCursor: page.NextCursor})
 	})
 }
 
@@ -282,7 +282,7 @@ func (s *attendanceServer) decideCorrection(w http.ResponseWriter, r *http.Reque
 			dec.DisallowUnknownFields()
 			var input generated.CorrectionDecision
 			if dec.Decode(&input) != nil || dec.Decode(new(any)) != io.EOF {
-				transport.WriteAPIError(w, 400, "invalid_input", "請填寫駁回理由。")
+				httptransport.WriteAPIError(w, 400, "invalid_input", "請填寫駁回理由。")
 				return
 			}
 			err = attendancecommand.RejectCorrection(ctx, bot.store, user, id, input.Reason, time.Now().UTC())
@@ -296,6 +296,6 @@ func (s *attendanceServer) decideCorrection(w http.ResponseWriter, r *http.Reque
 		if action == "cancel" {
 			status = generated.DecisionCancelled
 		}
-		transport.WriteJSON(w, 200, generated.CorrectionDecisionResult{Status: status})
+		httptransport.WriteJSON(w, 200, generated.CorrectionDecisionResult{Status: status})
 	})
 }

@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	documentapp "github.com/963sup/line-mini-app-bot/internal/business/object/application/document"
-	sdk "github.com/openai/openai-go/v3"
+	"github.com/openai/openai-go/v3"
 	"github.com/openai/openai-go/v3/option"
 )
 
@@ -66,7 +66,7 @@ func TestFileResponseContract(t *testing.T) {
 				}
 			}))
 			defer server.Close()
-			client := sdk.NewClient(option.WithAPIKey("test"), option.WithBaseURL(server.URL), option.WithMaxRetries(0))
+			client := openai.NewClient(option.WithAPIKey("test"), option.WithBaseURL(server.URL), option.WithMaxRetries(0))
 			extractor := Extractor{Responses: client.Responses, Model: "test"}
 			result, err := extractor.ExtractCandidates(t.Context(), documentapp.Document{Filename: tc.filename, Data: []byte("abc")})
 			if !errors.Is(err, tc.want) || len(result.Candidates) != tc.count || !json.Valid(result.RawResponse) {

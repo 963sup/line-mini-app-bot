@@ -5,7 +5,7 @@ import (
 	"errors"
 
 	repositoryApplicationPortStatistics "github.com/963sup/line-mini-app-bot/internal/business/repository/application/port/statistics"
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	repositoryDomainEntityStatistics "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity/statistics"
 )
 
@@ -19,7 +19,7 @@ func (s *Service) Get(ctx context.Context, actor, id string) (repositoryDomainEn
 		return repositoryDomainEntityStatistics.Statistics{}, repositoryDomainEntityStatistics.ErrUnavailable
 	}
 	r, e := s.Repositories.Get(ctx, actor, id)
-	if errors.Is(e, repositoryDomainEntity.ErrNotFound) {
+	if errors.Is(e, repositoryentity.ErrNotFound) {
 		return repositoryDomainEntityStatistics.Statistics{}, repositoryDomainEntityStatistics.ErrNotFound
 	}
 	if e != nil {

@@ -3,7 +3,7 @@ package line
 import (
 	summaryApplicationPortMessagecollection "github.com/963sup/line-mini-app-bot/internal/business/summary/application/port/messagecollection"
 	summaryApplicationPortSummarization "github.com/963sup/line-mini-app-bot/internal/business/summary/application/port/summarization"
-	summaryDomainEntityMessagecollection "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/messagecollection"
+	"github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/messagecollection"
 	summaryDomainEntitySummarization "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/summarization"
 )
 
@@ -18,13 +18,13 @@ import (
 type chatStub struct {
 	summaryApplicationPortMessagecollection.Store
 	summaryApplicationPortSummarization.CommandStore
-	collected           []summaryDomainEntityMessagecollection.Message
+	collected           []messagecollection.Message
 	group               string
 	commands, withdrawn int
 	job                 summaryDomainEntitySummarization.Job
 }
 
-func (s *chatStub) Collect(_ context.Context, g string, m summaryDomainEntityMessagecollection.Message) error {
+func (s *chatStub) Collect(_ context.Context, g string, m messagecollection.Message) error {
 	s.group = g
 	s.collected = append(s.collected, m)
 	return nil

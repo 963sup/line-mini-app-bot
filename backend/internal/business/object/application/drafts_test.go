@@ -6,20 +6,20 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/object/application/command"
-	"github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
-	"github.com/963sup/line-mini-app-bot/internal/business/object/application/port"
-	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
+	objectcommand "github.com/963sup/line-mini-app-bot/internal/business/object/application/command"
+	objectdto "github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
+	objectport "github.com/963sup/line-mini-app-bot/internal/business/object/application/port"
+	objectentity "github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
 )
 
 type draftPreparer struct {
 	calls      int
 	input      DraftPreparation
-	candidates []dto.Candidate
+	candidates []objectdto.Candidate
 	err        error
 }
 
-func (p *draftPreparer) PrepareTemplate(_ context.Context, actor string, in DraftPreparation) ([]dto.Candidate, error) {
+func (p *draftPreparer) PrepareTemplate(_ context.Context, actor string, in DraftPreparation) ([]objectdto.Candidate, error) {
 	p.calls++
 	p.input = in
 	if actor != "A" {
@@ -30,7 +30,7 @@ func (p *draftPreparer) PrepareTemplate(_ context.Context, actor string, in Draf
 
 func TestTemplateDraftPreparation(t *testing.T) {
 	quantity, unit := "12", "式"
-	p := &draftPreparer{candidates: []dto.Candidate{
+	p := &draftPreparer{candidates: []objectdto.Candidate{
 		{Name: "地板保護", CategoryPath: []string{"電力", "配電"}, Quantity: &quantity, Unit: &unit},
 		{Name: "地板保護", CategoryPath: []string{"電力", "接地"}, Quantity: &quantity, Unit: &unit},
 		{Name: "搬運（6組）", CategoryPath: []string{"電力", "接地"}, Quantity: &quantity, Unit: &unit},
@@ -55,7 +55,7 @@ func TestTemplateDraftPreparation(t *testing.T) {
 			t.Fatal("document quantity copied into template")
 		}
 	}
-	if _, err := command.NormalizeTemplate(result.Draft); err != nil {
+	if _, err := objectcommand.NormalizeTemplate(result.Draft); err != nil {
 		t.Fatal(err)
 	}
 	p.candidates[0].Name = strings.Repeat("長", 121)
@@ -69,13 +69,13 @@ func TestTemplateDraftRejectsBeforeProvider(t *testing.T) {
 	for _, in := range []DraftPreparation{{}, {Source: "procedure"}, {Source: "document", Filename: "x"}, {Source: "procedure", Name: "x", Data: []byte("x")}, {Source: "document", Filename: "x", Data: make([]byte, (8<<20)+1)}} {
 		p := &draftPreparer{}
 		s := &Service{TemplatePreparer: p}
-		if _, err := s.PrepareTemplateDraft(t.Context(), "A", in); !errors.Is(err, entity.ErrInput) || p.calls != 0 {
+		if _, err := s.PrepareTemplateDraft(t.Context(), "A", in); !errors.Is(err, objectentity.ErrInput) || p.calls != 0 {
 			t.Fatal(err, p.calls)
 		}
 	}
 	p := &draftPreparer{}
 	s := &Service{TemplatePreparer: p}
-	if _, err := s.PrepareTemplateDraft(t.Context(), "", DraftPreparation{Source: "procedure", Name: "x"}); !errors.Is(err, entity.ErrInput) || p.calls != 0 {
+	if _, err := s.PrepareTemplateDraft(t.Context(), "", DraftPreparation{Source: "procedure", Name: "x"}); !errors.Is(err, objectentity.ErrInput) || p.calls != 0 {
 		t.Fatal(err)
 	}
 	p.err = context.Canceled
@@ -83,7 +83,7 @@ func TestTemplateDraftRejectsBeforeProvider(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.err = nil
-	if _, err := s.PrepareTemplateDraft(t.Context(), "A", DraftPreparation{Source: "procedure", Name: "x"}); !errors.Is(err, port.ErrInvalidCandidate) {
+	if _, err := s.PrepareTemplateDraft(t.Context(), "A", DraftPreparation{Source: "procedure", Name: "x"}); !errors.Is(err, objectport.ErrInvalidCandidate) {
 		t.Fatal(err)
 	}
 }

@@ -15,7 +15,7 @@ import (
 	journalport "github.com/963sup/line-mini-app-bot/internal/business/journal/application/port"
 	journalentity "github.com/963sup/line-mini-app-bot/internal/business/journal/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -47,7 +47,7 @@ func Register(mux *http.ServeMux, service journalport.Operations, auth Authentic
 				return nil
 			}},
 			ErrorHandlerWithOpts: func(_ context.Context, _ error, w http.ResponseWriter, _ *http.Request, _ middleware.ErrorHandlerOpts) {
-				transport.WriteAPIError(w, 400, "invalid_input", "請求資料不符合日誌契約。")
+				httptransport.WriteAPIError(w, 400, "invalid_input", "請求資料不符合日誌契約。")
 			},
 		})(next)
 		return http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -62,19 +62,19 @@ func Register(mux *http.ServeMux, service journalport.Operations, auth Authentic
 			}
 			for _, values := range r.URL.Query() {
 				if len(values) > 1 {
-					transport.WriteAPIError(w, 400, "invalid_input", "請勿重複查詢參數。")
+					httptransport.WriteAPIError(w, 400, "invalid_input", "請勿重複查詢參數。")
 					return
 				}
 			}
 			if r.Method == http.MethodPost || r.Method == http.MethodPatch {
 				media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 				if err != nil || media != "application/json" {
-					transport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
+					httptransport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
 					return
 				}
 				r.Body = http.MaxBytesReader(w, r.Body, 65536)
 				if r.Method == http.MethodPost && len(r.Header.Values("Idempotency-Key")) != 1 {
-					transport.WriteAPIError(w, 400, "invalid_input", "請提供唯一的重試識別碼。")
+					httptransport.WriteAPIError(w, 400, "invalid_input", "請提供唯一的重試識別碼。")
 					return
 				}
 			}
@@ -91,13 +91,13 @@ func replyError(w http.ResponseWriter, err error) bool {
 	}
 	switch {
 	case errors.Is(err, journalentity.ErrInput):
-		transport.WriteResourceError(w, 400, "invalid_input", "日誌資料無效。", err, false)
+		httptransport.WriteResourceError(w, 400, "invalid_input", "日誌資料無效。", err, false)
 	case errors.Is(err, journalentity.ErrNotFound):
-		transport.WriteResourceError(w, 404, "not_found", "找不到日誌或關聯來源。", err, false)
+		httptransport.WriteResourceError(w, 404, "not_found", "找不到日誌或關聯來源。", err, false)
 	case errors.Is(err, journalentity.ErrConflict):
-		transport.WriteResourceError(w, 409, "idempotency_conflict", "重試識別碼已用於不同內容。", err, false)
+		httptransport.WriteResourceError(w, 409, "idempotency_conflict", "重試識別碼已用於不同內容。", err, false)
 	default:
-		transport.WriteResourceError(w, 503, "unavailable", "日誌服務暫時無法使用。", err, true)
+		httptransport.WriteResourceError(w, 503, "unavailable", "日誌服務暫時無法使用。", err, true)
 	}
 	return true
 }
@@ -106,7 +106,7 @@ func (s *journalServer) enabled(w http.ResponseWriter) bool {
 	if s.service != nil {
 		return true
 	}
-	transport.WriteAPIError(w, 503, "not_configured", "群組日誌尚未啟用。")
+	httptransport.WriteAPIError(w, 503, "not_configured", "群組日誌尚未啟用。")
 	return false
 }
 
@@ -155,7 +155,7 @@ func (s *journalServer) CreateJournal(w http.ResponseWriter, r *http.Request, p 
 	}
 	e, err := s.service.Create(r.Context(), authentication.UserID(r.Context()), p.IdempotencyKey, d)
 	if !replyError(w, err) {
-		transport.WriteJSON(w, 201, view(e))
+		httptransport.WriteJSON(w, 201, view(e))
 	}
 }
 
@@ -165,7 +165,7 @@ func (s *journalServer) GetJournal(w http.ResponseWriter, r *http.Request, id st
 	}
 	e, err := s.service.Get(r.Context(), authentication.UserID(r.Context()), id)
 	if !replyError(w, err) {
-		transport.WriteJSON(w, 200, view(e))
+		httptransport.WriteJSON(w, 200, view(e))
 	}
 }
 
@@ -205,5 +205,5 @@ func (s *journalServer) ListJournals(w http.ResponseWriter, r *http.Request, p g
 		}
 		items = append(items, journal)
 	}
-	transport.WriteJSON(w, 200, generated.JournalPage{Items: items, NextCursor: page.NextCursor})
+	httptransport.WriteJSON(w, 200, generated.JournalPage{Items: items, NextCursor: page.NextCursor})
 }

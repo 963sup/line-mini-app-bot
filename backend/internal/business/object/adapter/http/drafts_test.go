@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	object "github.com/963sup/line-mini-app-bot/internal/business/object/application"
-	"github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
+	objectapp "github.com/963sup/line-mini-app-bot/internal/business/object/application"
+	objectdto "github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
 )
 
 type prepareTemplates struct {
@@ -17,13 +17,13 @@ type prepareTemplates struct {
 	size  int
 }
 
-func (p *prepareTemplates) PrepareTemplate(_ context.Context, actor string, in object.DraftPreparation) ([]dto.Candidate, error) {
+func (p *prepareTemplates) PrepareTemplate(_ context.Context, actor string, in objectapp.DraftPreparation) ([]objectdto.Candidate, error) {
 	if actor != "A" {
 		panic("missing trusted actor")
 	}
 	p.calls++
 	p.size = len(in.Data)
-	return []dto.Candidate{{Name: "基面處理", Quote: "推導建議"}}, nil
+	return []objectdto.Candidate{{Name: "基面處理", Quote: "推導建議"}}, nil
 }
 
 func TestPrepareTemplateHTTP(t *testing.T) {
@@ -31,7 +31,7 @@ func TestPrepareTemplateHTTP(t *testing.T) {
 	writes := &store{}
 	invoke := func(body string, denied bool) *httptest.ResponseRecorder {
 		mux := http.NewServeMux()
-		Register(mux, &object.Service{TemplatePreparer: p, Store: writes}, auth{deny: denied})
+		Register(mux, &objectapp.Service{TemplatePreparer: p, Store: writes}, auth{deny: denied})
 		request := httptest.NewRequest("POST", "/api/v1/object-template-drafts", strings.NewReader(body))
 		request.Header.Set("Content-Type", "application/json")
 		response := httptest.NewRecorder()

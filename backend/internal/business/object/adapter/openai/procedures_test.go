@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	documentapp "github.com/963sup/line-mini-app-bot/internal/business/object/application/document"
-	sdk "github.com/openai/openai-go/v3"
+	"github.com/openai/openai-go/v3"
 	"github.com/openai/openai-go/v3/option"
 )
 
@@ -42,7 +42,7 @@ func TestProcedureSuggestionsAreBoundedAndUntrusted(t *testing.T) {
 				}
 			}))
 			defer server.Close()
-			client := sdk.NewClient(option.WithAPIKey("test"), option.WithBaseURL(server.URL), option.WithMaxRetries(0))
+			client := openai.NewClient(option.WithAPIKey("test"), option.WithBaseURL(server.URL), option.WithMaxRetries(0))
 			e := Extractor{Responses: client.Responses, Model: "test"}
 			result, err := e.SuggestProcedures(t.Context(), "防水", "室內")
 			if !errors.Is(err, tc.want) {

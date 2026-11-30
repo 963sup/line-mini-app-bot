@@ -6,7 +6,7 @@ import (
 	"encoding/hex"
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 	attendanceport "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/port"
 	attendanceentity "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/entity"
 	attendancepolicy "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/policy"
@@ -35,7 +35,7 @@ func (d leaveDocument) domain(id string) attendanceentity.Leave {
 	return attendanceentity.Leave{ID: id, GroupID: d.GroupID, Kind: d.Kind, Start: d.Start, End: d.End, Reason: d.Reason, CreatedAt: d.CreatedAt}
 }
 
-func (s *Attendance) leaveLaunches() *db.CollectionRef {
+func (s *Attendance) leaveLaunches() *firestore.CollectionRef {
 	return s.Client.Collection("channels").Doc(s.ChannelID).Collection("leaveLaunches")
 }
 
@@ -80,7 +80,7 @@ func (s *Attendance) SubmitLeave(ctx context.Context, launchToken, userID, reque
 	}
 	ref := s.user(userID).Collection("leaveRequests").Doc(firestorekey.Encode(requestKey))
 	var result attendanceentity.Leave
-	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		snap, err := tx.Get(ref)
 		if err == nil {
 			var old leaveDocument
@@ -123,7 +123,7 @@ func (s *Attendance) SubmitLeave(ctx context.Context, launchToken, userID, reque
 
 func (s *Attendance) RecentLeaves(ctx context.Context, user string) (_ []attendanceentity.Leave, err error) {
 	defer func() { err = translateError(err, nil) }()
-	snaps, err := s.user(user).Collection("leaveRequests").OrderBy("createdAt", db.Desc).Limit(20).Documents(ctx).GetAll()
+	snaps, err := s.user(user).Collection("leaveRequests").OrderBy("createdAt", firestore.Desc).Limit(20).Documents(ctx).GetAll()
 	if err != nil {
 		return nil, err
 	}

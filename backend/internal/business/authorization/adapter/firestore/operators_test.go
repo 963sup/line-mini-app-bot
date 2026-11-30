@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"cloud.google.com/go/firestore"
-	"github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
+	authorizationdomain "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
 	"github.com/google/uuid"
 )
 
@@ -21,7 +21,7 @@ func TestNominationReplayAndRevision(t *testing.T) {
 	defer db.Close()
 	store := Store{DB: db, Channel: uuid.NewString()}
 	group := "Caaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-	c := domain.OperatorChange{Action: "nominate", User: uuid.NewString(), Expected: "none", Ticket: "ticket", Request: uuid.NewString()}
+	c := authorizationdomain.OperatorChange{Action: "nominate", User: uuid.NewString(), Expected: "none", Ticket: "ticket", Request: uuid.NewString()}
 	if err := store.ChangeOperator(ctx, group, c); err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +29,7 @@ func TestNominationReplayAndRevision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	revoke := domain.OperatorChange{Action: "revoke", Expected: revision, Ticket: "departure", Request: uuid.NewString()}
+	revoke := authorizationdomain.OperatorChange{Action: "revoke", Expected: revision, Ticket: "departure", Request: uuid.NewString()}
 	if err := store.ChangeOperator(ctx, group, revoke); err != nil {
 		t.Fatal(err)
 	}

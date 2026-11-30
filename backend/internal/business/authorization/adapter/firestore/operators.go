@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore"
-	"github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
+	authorizationdomain "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -14,7 +14,7 @@ import (
 
 func (s Store) InspectOperator(ctx context.Context, group string) (string, string, error) {
 	if !lineid.ValidGroup(group) {
-		return "", "", domain.ErrInvalid
+		return "", "", authorizationdomain.ErrInvalid
 	}
 	doc, err := grantRef(s.DB.Collection("channels").Doc(s.Channel), group).Get(ctx)
 	if status.Code(err) == codes.NotFound {
@@ -27,12 +27,12 @@ func (s Store) InspectOperator(ctx context.Context, group string) (string, strin
 	return doc.UpdateTime.UTC().Format(time.RFC3339Nano), user, nil
 }
 
-func (s Store) ChangeOperator(ctx context.Context, group string, c domain.OperatorChange) error {
+func (s Store) ChangeOperator(ctx context.Context, group string, c authorizationdomain.OperatorChange) error {
 	if err := c.Validate(); err != nil {
 		return err
 	}
 	if !lineid.ValidGroup(group) {
-		return domain.ErrInvalid
+		return authorizationdomain.ErrInvalid
 	}
 	grant := grantRef(s.DB.Collection("channels").Doc(s.Channel), group)
 	audit := grant.Collection("operatorChanges").Doc(c.Request)

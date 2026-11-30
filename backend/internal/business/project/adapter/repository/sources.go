@@ -6,12 +6,12 @@ import (
 	"strings"
 
 	projectDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/project/domain/entity"
-	repositoryApplication "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
 type Sources struct {
-	Repositories *repositoryApplication.Service
+	Repositories *repoapp.Service
 }
 
 func (s Sources) Authorize(ctx context.Context, actor, id, expectedKind, expectedOwnerID string) (projectDomainEntity.Source, error) {
@@ -19,7 +19,7 @@ func (s Sources) Authorize(ctx context.Context, actor, id, expectedKind, expecte
 		return projectDomainEntity.Source{}, projectDomainEntity.ErrUnavailable
 	}
 	r, e := s.Repositories.Get(ctx, actor, id)
-	if errors.Is(e, repositoryDomainEntity.ErrNotFound) {
+	if errors.Is(e, repositoryentity.ErrNotFound) {
 		return projectDomainEntity.Source{}, projectDomainEntity.ErrNotFound
 	}
 	if e != nil {

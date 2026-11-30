@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore"
-	dto "github.com/963sup/line-mini-app-bot/internal/business/organization/application/dto"
-	organizationDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
+	organizationdto "github.com/963sup/line-mini-app-bot/internal/business/organization/application/dto"
+	organizationentity "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
 	firestoretx "github.com/963sup/line-mini-app-bot/internal/platform/firestore"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"github.com/google/uuid"
@@ -25,11 +25,11 @@ type (
 )
 
 // Conversation commits the resource, prompt state and replay receipt together.
-func (s Store) Conversation(ctx context.Context, user, eventID, text string, at time.Time) (*dto.CreationReply, error) {
+func (s Store) Conversation(ctx context.Context, user, eventID, text string, at time.Time) (*organizationdto.CreationReply, error) {
 	text = strings.TrimSpace(text)
 	now := time.Now()
 	id := uuid.NewString()
-	return firestoretx.RunChannel(ctx, s.DB, s.Channel, organizationDomainEntity.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*dto.CreationReply, error) {
+	return firestoretx.RunChannel(ctx, s.DB, s.Channel, organizationentity.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*organizationdto.CreationReply, error) {
 		state := root.Collection("Conversations").Doc(firestorekey.Digest([]byte(user)))
 		receipt := state.Collection("events").Doc(firestorekey.Digest([]byte(eventID)))
 		var pending pendingCreation
@@ -45,7 +45,7 @@ func (s Store) Conversation(ctx context.Context, user, eventID, text string, at 
 		}
 		snap, e = tx.Get(receipt)
 		if e == nil {
-			var reply dto.CreationReply
+			var reply organizationdto.CreationReply
 			e = snap.DataTo(&reply)
 			return &reply, e
 		}
@@ -55,7 +55,7 @@ func (s Store) Conversation(ctx context.Context, user, eventID, text string, at 
 		if at.UnixMilli() < pending.Started {
 			return nil, nil
 		}
-		reply := dto.CreationReply{}
+		reply := organizationdto.CreationReply{}
 		switch {
 		case text == "建立組織" || text == "建立企業":
 			kind := "organization"
@@ -102,13 +102,13 @@ func (s Store) Conversation(ctx context.Context, user, eventID, text string, at 
 			name := text
 			if kind == "enterprise" {
 				if s.CreateEnterprise == nil {
-					reply = dto.CreationReply{Text: "企業建立服務目前無法使用。"}
+					reply = organizationdto.CreationReply{Text: "企業建立服務目前無法使用。"}
 					pending.Kind = ""
 					break
 				}
 				err := s.CreateEnterprise(tx, root, user, id, text)
-				if errors.Is(err, organizationDomainEntity.ErrForbidden) {
-					reply = dto.CreationReply{Text: "帳號目前沒有可用的企業開通資格。"}
+				if errors.Is(err, organizationentity.ErrForbidden) {
+					reply = organizationdto.CreationReply{Text: "帳號目前沒有可用的企業開通資格。"}
 					pending.Kind = ""
 					break
 				}

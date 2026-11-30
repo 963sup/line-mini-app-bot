@@ -1,42 +1,42 @@
 package membershipdb
 
 import (
-	"github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
+	membershipdomain "github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
 	"time"
 
 	"cloud.google.com/go/firestore"
-	"github.com/963sup/line-mini-app-bot/internal/business/membership/application"
+	membershipapp "github.com/963sup/line-mini-app-bot/internal/business/membership/application"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
 
-func (w work) Roster(id string) (application.Roster, error) {
+func (w work) Roster(id string) (membershipapp.Roster, error) {
 	record, err := w.readOrganization(id)
 	if err != nil {
-		return application.Roster{}, err
+		return membershipapp.Roster{}, err
 	}
 	users, err := OrganizationRoster(w.tx, w.root, id)
-	return application.Roster{Name: record.Name, OwnerID: record.Owner, UserIDs: users}, err
+	return membershipapp.Roster{Name: record.Name, OwnerID: record.Owner, UserIDs: users}, err
 }
 
 func (w work) departureReceipt(org, actor, request string) *firestore.DocumentRef {
 	return w.root.Collection("membershipAudits").Doc(firestorekey.Encode("departure", org, actor, request))
 }
 
-func (w work) Departure(org, actor, request string) (application.Departure, bool, error) {
+func (w work) Departure(org, actor, request string) (membershipapp.Departure, bool, error) {
 	snap, err := w.tx.Get(w.departureReceipt(org, actor, request))
 	if status.Code(err) == codes.NotFound {
-		return application.Departure{}, false, nil
+		return membershipapp.Departure{}, false, nil
 	}
 	if err != nil {
-		return application.Departure{}, false, err
+		return membershipapp.Departure{}, false, err
 	}
 	var record struct {
 		TargetRef string `firestore:"targetRef"`
 	}
 	err = snap.DataTo(&record)
-	return application.Departure{TargetRef: record.TargetRef}, true, err
+	return membershipapp.Departure{TargetRef: record.TargetRef}, true, err
 }
 
 func (w work) departureMarker(org, actor string) *firestore.DocumentRef {
@@ -58,7 +58,7 @@ func (w work) LastDeparture(org, actor string) (time.Time, error) {
 	return record.At, err
 }
 
-func (w work) SaveDeparture(org, target string, d application.Departure) error {
+func (w work) SaveDeparture(org, target string, d membershipapp.Departure) error {
 	if err := w.changeOrganizationMember(org, target, false); err != nil {
 		return err
 	}
@@ -95,7 +95,7 @@ func OrganizationRoster(tx *firestore.Transaction, root *firestore.DocumentRef, 
 		if err := doc.DataTo(&r); err != nil {
 			return nil, err
 		}
-		q := domain.Qualification{Status: r.Status, Role: r.Role, Generation: r.Generation}
+		q := membershipdomain.Qualification{Status: r.Status, Role: r.Role, Generation: r.Generation}
 		if q.ActiveFor("organization") {
 			users = append(users, candidate.User)
 		}
@@ -109,7 +109,7 @@ func (w work) changeOrganizationMember(id, user string, grant bool) error {
 		return err
 	}
 	if r.Generation < 0 || r.Version < 0 || (r.Status != "" && (r.Role != "member" || r.Generation <= 0 || (r.Status != "active" && r.Status != "removed"))) {
-		return application.ErrForbidden
+		return membershipapp.ErrForbidden
 	}
 	status := "removed"
 	if grant {

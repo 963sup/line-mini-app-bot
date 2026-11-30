@@ -3,7 +3,7 @@ package firestore
 import (
 	"context"
 	"errors"
-	consent "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
+	authorizationdomain "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
 	labeldb "github.com/963sup/line-mini-app-bot/internal/business/label/adapter/firestore"
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	"net"
@@ -12,15 +12,15 @@ import (
 	"testing"
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 	authorizationdb "github.com/963sup/line-mini-app-bot/internal/business/authorization/adapter/firestore"
-	labels "github.com/963sup/line-mini-app-bot/internal/business/label/domain"
+	labeldomain "github.com/963sup/line-mini-app-bot/internal/business/label/domain"
 	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
-	repositoryapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
-	"github.com/963sup/line-mini-app-bot/internal/testutil/membership"
+	membershiptest "github.com/963sup/line-mini-app-bot/internal/testutil/membership"
 )
 
 func TestUpdateAddressPersistsOnceAndRejectsStaleVersion(t *testing.T) {
@@ -30,15 +30,15 @@ func TestUpdateAddressPersistsOnceAndRejectsStaleVersion(t *testing.T) {
 		t.Skip("requires an isolated loopback Firestore emulator")
 	}
 	ctx := context.Background()
-	client, err := db.NewClient(ctx, "repository-address-test")
+	client, err := firestore.NewClient(ctx, "repository-address-test")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = client.Close() })
 	store := &Store{Client: client, ChannelID: "channel"}
 	now := time.Now().UTC().Truncate(time.Microsecond)
-	current := repositoryDomainEntity.Repository{
-		ID: strings.Repeat("a", 32), OwnerType: repositoryDomainEntity.OwnerUser, OwnerID: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+	current := repositoryentity.Repository{
+		ID: strings.Repeat("a", 32), OwnerType: repositoryentity.OwnerUser, OwnerID: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
 		Status: "ACTIVE", Version: 1, CreatedAt: now, UpdatedAt: now,
 	}
 	if _, err := store.repositoryRef(current.ID).Set(ctx, document{
@@ -47,11 +47,11 @@ func TestUpdateAddressPersistsOnceAndRejectsStaleVersion(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	address, err := repositoryDomainEntity.NewAddress("TW", "100", "臺北市中正區")
+	address, err := repositoryentity.NewAddress("TW", "100", "臺北市中正區")
 	if err != nil {
 		t.Fatal(err)
 	}
-	service := repositoryapp.Service{AddressWriter: store}
+	service := repoapp.Service{AddressWriter: store}
 	if _, err := service.UpdateAddress(ctx, current.OwnerID, current.ID, 1, address, now.Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestUpdateAddressPersistsOnceAndRejectsStaleVersion(t *testing.T) {
 	if err != nil || persisted.Version != 2 || persisted.Address == nil || *persisted.Address != address {
 		t.Fatalf("persisted = %+v, err = %v", persisted, err)
 	}
-	if _, err := service.UpdateAddress(ctx, current.OwnerID, current.ID, 1, address, now.Add(time.Minute)); !errors.Is(err, repositoryDomainEntity.ErrConflict) {
+	if _, err := service.UpdateAddress(ctx, current.OwnerID, current.ID, 1, address, now.Add(time.Minute)); !errors.Is(err, repositoryentity.ErrConflict) {
 		t.Fatalf("stale update error = %v", err)
 	}
 	persisted, err = store.GetByID(ctx, current.ID)
@@ -75,7 +75,7 @@ func TestGroupObservationSeparatesOwnerAndBindingLifecycle(t *testing.T) {
 		t.Skip("requires an isolated loopback Firestore emulator")
 	}
 	ctx := context.Background()
-	client, err := db.NewClient(ctx, "repository-binding-test")
+	client, err := firestore.NewClient(ctx, "repository-binding-test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestGroupObservationSeparatesOwnerAndBindingLifecycle(t *testing.T) {
 	owner := "11111111-1111-4111-8111-111111111111"
 	group := "C" + strings.Repeat("2", 32)
 	at := time.Now().UTC()
-	event := repositoryDomainEntity.GroupObservation{GroupID: group, Status: "INACTIVE", EventID: "leave-first", At: at}
+	event := repositoryentity.GroupObservation{GroupID: group, Status: "INACTIVE", EventID: "leave-first", At: at}
 	if err := store.ObserveGroup(ctx, event); err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestGroupObservationSeparatesOwnerAndBindingLifecycle(t *testing.T) {
 	if err := store.ObserveGroup(ctx, event); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.GetByGroupID(ctx, group); !errors.Is(err, repositoryDomainEntity.ErrNotFound) {
+	if _, err := store.GetByGroupID(ctx, group); !errors.Is(err, repositoryentity.ErrNotFound) {
 		t.Fatal(err)
 	}
 	repos, err := store.channel().Collection("repositories").Documents(ctx).GetAll()
@@ -112,7 +112,7 @@ func TestGroupObservationSeparatesOwnerAndBindingLifecycle(t *testing.T) {
 	if _, err = store.repositoryRef(rid).Set(ctx, document{ID: rid, OwnerID: owner, OwnerType: "USER", Status: "ACTIVE", Version: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = store.lineBindingRef(group).Update(ctx, []db.Update{{Path: "repositoryId", Value: rid}}); err != nil {
+	if _, err = store.lineBindingRef(group).Update(ctx, []firestore.Update{{Path: "repositoryId", Value: rid}}); err != nil {
 		t.Fatal(err)
 	}
 	event.At, event.EventID = at.Add(2*time.Millisecond), "activity"
@@ -120,7 +120,7 @@ func TestGroupObservationSeparatesOwnerAndBindingLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	repository, err := store.GetByGroupID(ctx, group)
-	if err != nil || repository.OwnerType != repositoryDomainEntity.OwnerUser || repository.OwnerID != owner || repository.Status != "ACTIVE" || repository.InteractionGroupID != group {
+	if err != nil || repository.OwnerType != repositoryentity.OwnerUser || repository.OwnerID != owner || repository.Status != "ACTIVE" || repository.InteractionGroupID != group {
 		t.Fatalf("repository = %+v, err = %v", repository, err)
 	}
 	binding, err := store.lineBindingRef(group).Get(ctx)
@@ -142,10 +142,10 @@ func TestGroupObservationSeparatesOwnerAndBindingLifecycle(t *testing.T) {
 	if err != nil || len(page.Items) != 1 || page.Items[0].InteractionGroupID != group {
 		t.Fatalf("candidate binding projection = %+v, %v", page, err)
 	}
-	if err := store.ObserveGroup(ctx, repositoryDomainEntity.GroupObservation{GroupID: group, Status: "INACTIVE", EventID: "leave", At: at.Add(time.Second)}); err != nil {
+	if err := store.ObserveGroup(ctx, repositoryentity.GroupObservation{GroupID: group, Status: "INACTIVE", EventID: "leave", At: at.Add(time.Second)}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.GetByGroupID(ctx, group); !errors.Is(err, repositoryDomainEntity.ErrNotFound) {
+	if _, err := store.GetByGroupID(ctx, group); !errors.Is(err, repositoryentity.ErrNotFound) {
 		t.Fatalf("inactive binding lookup = %v", err)
 	}
 	persisted, err := store.GetByID(ctx, repository.ID)
@@ -160,7 +160,7 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 		t.Skip("requires loopback Firestore emulator")
 	}
 	ctx := t.Context()
-	client, err := db.NewClient(ctx, "repository-qualification-test")
+	client, err := firestore.NewClient(ctx, "repository-qualification-test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,41 +176,41 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 	organizations := orgdb.Store{DB: client, Channel: root.ID, OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember}
 	store.FormalOwner = organizations.FormalOwner
 	store.OrganizationVisible = organizations.VisibleTo
-	service := repositoryapp.Service{Store: store, AddressWriter: store, OwnerAccess: organizations}
+	service := repoapp.Service{Store: store, AddressWriter: store, OwnerAccess: organizations}
 	const rid = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	repo := root.Collection("repositories").Doc(rid)
 	if _, err := repo.Set(ctx, document{ID: rid, OwnerID: org.ID, OwnerType: "ORGANIZATION", Version: 1, Status: "ACTIVE"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := membership.Organization(ctx, org, user); err != nil {
+	if _, err := membershiptest.Organization(ctx, org, user); err != nil {
 		t.Fatal(err)
 	}
 	qual := root.Collection("memberships").Doc(firestorekey.Encode("organization", org.ID, user))
 	if _, err := qual.Set(ctx, map[string]any{"status": "active", "role": "member", "generation": 1, "version": 1}); err != nil {
 		t.Fatal(err)
 	}
-	address, err := repositoryDomainEntity.NewAddress("TW", "", "臺北")
+	address, err := repositoryentity.NewAddress("TW", "", "臺北")
 	if err != nil {
 		t.Fatal(err)
 	}
 	member := "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
-	if _, err := membership.SetActive(ctx, org, member, true); err != nil {
+	if _, err := membershiptest.SetActive(ctx, org, member, true); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := service.Get(ctx, member, rid); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.UpdateAddress(ctx, member, rid, 1, address, time.Now()); !errors.Is(err, repositoryDomainEntity.ErrNotFound) {
+	if _, err := service.UpdateAddress(ctx, member, rid, 1, address, time.Now()); !errors.Is(err, repositoryentity.ErrNotFound) {
 		t.Fatalf("ordinary member address write: %v", err)
 	}
 	other := "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
-	if _, err := membership.Organization(ctx, root.Collection("organizations").Doc("22222222-2222-4222-8222-222222222222"), other); err != nil {
+	if _, err := membershiptest.Organization(ctx, root.Collection("organizations").Doc("22222222-2222-4222-8222-222222222222"), other); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.Get(ctx, other, rid); !errors.Is(err, repositoryDomainEntity.ErrNotFound) {
+	if _, err := service.Get(ctx, other, rid); !errors.Is(err, repositoryentity.ErrNotFound) {
 		t.Fatal("cross-organization read", err)
 	}
-	if _, err := service.UpdateAddress(ctx, other, rid, 1, address, time.Now()); !errors.Is(err, repositoryDomainEntity.ErrNotFound) {
+	if _, err := service.UpdateAddress(ctx, other, rid, 1, address, time.Now()); !errors.Is(err, repositoryentity.ErrNotFound) {
 		t.Fatal("cross-organization management", err)
 	}
 	current, err := service.UpdateAddress(ctx, user, rid, 1, address, time.Now())
@@ -236,7 +236,7 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 		writing <- err
 	}()
 	var observed int64
-	err = client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	err = client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		item, err := decode(tx.Get(repo))
 		if err != nil {
 			return err
@@ -249,7 +249,7 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 	}
 	writeErr := <-writing
 	if observed == current.Version {
-		if !errors.Is(writeErr, repositoryDomainEntity.ErrNotFound) {
+		if !errors.Is(writeErr, repositoryentity.ErrNotFound) {
 			t.Fatalf("revocation first: %v", writeErr)
 		}
 	} else if observed != current.Version+1 || writeErr != nil {
@@ -259,13 +259,13 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.UpdateAddress(ctx, user, rid, current.Version, address, time.Now()); !errors.Is(err, repositoryDomainEntity.ErrNotFound) {
+	if _, err := service.UpdateAddress(ctx, user, rid, current.Version, address, time.Now()); !errors.Is(err, repositoryentity.ErrNotFound) {
 		t.Fatalf("revoked member: %v", err)
 	}
-	if _, err := labelStore.CreateLabel(ctx, scope, user, "create-label-receipt", "工程"); !errors.Is(err, labels.ErrNotFound) {
+	if _, err := labelStore.CreateLabel(ctx, scope, user, "create-label-receipt", "工程"); !errors.Is(err, labeldomain.ErrNotFound) {
 		t.Fatalf("revoked replay: %v", err)
 	}
-	if _, err := labelStore.RenameLabel(ctx, scope, user, label.ID, "協作", "已改"); !errors.Is(err, labels.ErrNotFound) {
+	if _, err := labelStore.RenameLabel(ctx, scope, user, label.ID, "協作", "已改"); !errors.Is(err, labeldomain.ErrNotFound) {
 		t.Fatalf("revoked rename: %v", err)
 	}
 	snap, err := repo.Collection("labels").Doc(label.ID).Get(ctx)
@@ -287,7 +287,7 @@ func TestRepositorySetupWithoutTeam(t *testing.T) {
 		t.Skip("requires emulator")
 	}
 	ctx := t.Context()
-	client, err := db.NewClient(ctx, "repository-governance")
+	client, err := firestore.NewClient(ctx, "repository-governance")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -298,22 +298,22 @@ func TestRepositorySetupWithoutTeam(t *testing.T) {
 	id := strings.Repeat("c", 32)
 	group := "C" + strings.Repeat("d", 32)
 	for range 2 {
-		if err := store.CreateRepository(ctx, actor, id, "Project files", repositoryDomainEntity.OwnerUser, actor); err != nil {
+		if err := store.CreateRepository(ctx, actor, id, "Project files", repositoryentity.OwnerUser, actor); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := store.CreateRepository(ctx, actor, id, "different", repositoryDomainEntity.OwnerUser, actor); err != repositoryDomainEntity.ErrConflict {
+	if err := store.CreateRepository(ctx, actor, id, "different", repositoryentity.OwnerUser, actor); err != repositoryentity.ErrConflict {
 		t.Fatal(err)
 	}
-	o := repositoryDomainEntity.GroupObservation{GroupID: group, Status: "ACTIVE", EventID: "join", At: time.Now()}
+	o := repositoryentity.GroupObservation{GroupID: group, Status: "ACTIVE", EventID: "join", At: time.Now()}
 	if err := store.ObserveGroup(ctx, o); err != nil {
 		t.Fatal(err)
 	}
 	linkID := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	unlinkID := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-	app := repositoryapp.Service{Governance: store, VerifyGroupMember: func(context.Context, string, string) (bool, error) { return true, nil }}
+	app := repoapp.Service{Governance: store, VerifyGroupMember: func(context.Context, string, string) (bool, error) { return true, nil }}
 	link := func() error { return app.ChangeLineBinding(ctx, actor, id, group, linkID, true) }
-	if err := link(); err != repositoryDomainEntity.ErrNotFound {
+	if err := link(); err != repositoryentity.ErrNotFound {
 		t.Fatal(err)
 	}
 	if _, err := store.channel().Collection("lineGroupSetupOperators").Doc(group).Set(ctx, map[string]any{"userId": actor}); err != nil {
@@ -329,10 +329,10 @@ func TestRepositorySetupWithoutTeam(t *testing.T) {
 		t.Fatalf("current owner cannot resolve: %q %v", got, err)
 	}
 	stranger := "11111111-1111-4111-8111-111111111111"
-	if _, err := store.GroupRepository(ctx, stranger, group); err != repositoryDomainEntity.ErrNotFound {
+	if _, err := store.GroupRepository(ctx, stranger, group); err != repositoryentity.ErrNotFound {
 		t.Fatal("LINE member saw private repository", err)
 	}
-	if _, err := store.GetLineBinding(ctx, stranger, id); err != repositoryDomainEntity.ErrNotFound {
+	if _, err := store.GetLineBinding(ctx, stranger, id); err != repositoryentity.ErrNotFound {
 		t.Fatal("unauthorized binding query", err)
 	}
 	o.Status = "INACTIVE"
@@ -375,7 +375,7 @@ func TestRepositorySetupWithoutTeam(t *testing.T) {
 	consent := func(key string) {
 		t.Helper()
 		for _, step := range []struct{ actor, action string }{{stranger, "request"}, {operator, "approve"}} {
-			if err := approvals.Record(ctx, consent.Binding{Group: group, Request: key, Actor: step.actor, Kind: "repository", Target: id}, step.action); err != nil {
+			if err := approvals.Record(ctx, authorizationdomain.Binding{Group: group, Request: key, Actor: step.actor, Kind: "repository", Target: id}, step.action); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -385,7 +385,7 @@ func TestRepositorySetupWithoutTeam(t *testing.T) {
 	nominate(actor)
 	nominate(operator)
 	app.VerifyGroupMember = func(_ context.Context, g, user string) (bool, error) { return g == group && user == operator, nil }
-	if err := app.ChangeLineBinding(ctx, actor, id, group, key, true); err != repositoryDomainEntity.ErrNotFound {
+	if err := app.ChangeLineBinding(ctx, actor, id, group, key, true); err != repositoryentity.ErrNotFound {
 		t.Fatalf("replaced nomination restored old consent: %v", err)
 	}
 	key = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
@@ -398,7 +398,7 @@ func TestRepositorySetupWithoutTeam(t *testing.T) {
 	}
 	nominate(actor)
 	other := strings.Repeat("e", 32)
-	if err := store.CreateRepository(ctx, actor, other, "Other", repositoryDomainEntity.OwnerUser, actor); err != nil {
+	if err := store.CreateRepository(ctx, actor, other, "Other", repositoryentity.OwnerUser, actor); err != nil {
 		t.Fatal(err)
 	}
 	app.VerifyGroupMember = func(context.Context, string, string) (bool, error) { return true, nil }
@@ -412,7 +412,7 @@ func TestRepositorySetupWithoutTeam(t *testing.T) {
 	if first != nil {
 		first, second = second, first
 	}
-	if first != nil || !errors.Is(second, repositoryDomainEntity.ErrConflict) {
+	if first != nil || !errors.Is(second, repositoryentity.ErrConflict) {
 		t.Fatal("competing links", first, second)
 	}
 

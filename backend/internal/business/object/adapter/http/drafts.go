@@ -6,16 +6,16 @@ import (
 	"net/http"
 	"time"
 
-	object "github.com/963sup/line-mini-app-bot/internal/business/object/application"
+	objectapp "github.com/963sup/line-mini-app-bot/internal/business/object/application"
 	objectport "github.com/963sup/line-mini-app-bot/internal/business/object/application/port"
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 )
 
 func (s *objectServer) PrepareObjectTemplateDraft(w http.ResponseWriter, r *http.Request, _ generated.PrepareObjectTemplateDraftParams) {
 	var in generated.ObjectTemplateDraftRequest
-	if !transport.ReadJSON(w, r, &in, "草稿請求無效。") {
+	if !httptransport.ReadJSON(w, r, &in, "草稿請求無效。") {
 		return
 	}
 	var data []byte
@@ -24,19 +24,19 @@ func (s *objectServer) PrepareObjectTemplateDraft(w http.ResponseWriter, r *http
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
 	defer cancel()
-	result, err := s.service.PrepareTemplateDraft(ctx, authentication.UserID(ctx), object.DraftPreparation{Source: string(in.Source), Filename: value(in.Filename), Data: data, Name: value(in.Name), Conditions: value(in.Conditions)})
+	result, err := s.service.PrepareTemplateDraft(ctx, authentication.UserID(ctx), objectapp.DraftPreparation{Source: string(in.Source), Filename: value(in.Filename), Data: data, Name: value(in.Name), Conditions: value(in.Conditions)})
 	if err != nil {
 		switch {
 		case errors.Is(err, objectport.ErrPreparationInvalidDocument):
-			transport.WriteAPIError(w, 400, "invalid_document", "文件格式或大小無效。")
+			httptransport.WriteAPIError(w, 400, "invalid_document", "文件格式或大小無效。")
 		case errors.Is(err, objectport.ErrPreparationProvider):
-			transport.WriteAPIError(w, 503, "provider_error", "草稿產生失敗，請稍後再試。")
+			httptransport.WriteAPIError(w, 503, "provider_error", "草稿產生失敗，請稍後再試。")
 		case errors.Is(err, objectport.ErrPreparationIncomplete):
-			transport.WriteAPIError(w, 503, "incomplete", "回應不完整，請縮小範圍後再試。")
+			httptransport.WriteAPIError(w, 503, "incomplete", "回應不完整，請縮小範圍後再試。")
 		case errors.Is(err, objectport.ErrPreparationRefused):
-			transport.WriteAPIError(w, 400, "refused", "模型拒絕此請求。")
+			httptransport.WriteAPIError(w, 400, "refused", "模型拒絕此請求。")
 		case errors.Is(err, objectport.ErrPreparationInvalidOutput), errors.Is(err, objectport.ErrInvalidCandidate):
-			transport.WriteAPIError(w, 400, "invalid_output", "沒有可用的草稿，請補充條件或更換文件。")
+			httptransport.WriteAPIError(w, 400, "invalid_output", "沒有可用的草稿，請補充條件或更換文件。")
 		default:
 			writeTemplateError(w, err)
 		}
@@ -53,5 +53,5 @@ func (s *objectServer) PrepareObjectTemplateDraft(w http.ResponseWriter, r *http
 			candidates[i].CategoryPath = &c.CategoryPath
 		}
 	}
-	transport.WriteJSON(w, 200, generated.ObjectTemplateDraftResult{CandidateIndexByNode: &result.CandidateIndexByNode, Draft: generated.ObjectTemplateDraft{Name: result.Draft.Name, Nodes: nodes}, Warnings: result.Warnings, Candidates: candidates})
+	httptransport.WriteJSON(w, 200, generated.ObjectTemplateDraftResult{CandidateIndexByNode: &result.CandidateIndexByNode, Draft: generated.ObjectTemplateDraft{Name: result.Draft.Name, Nodes: nodes}, Warnings: result.Warnings, Candidates: candidates})
 }

@@ -1,9 +1,9 @@
 package firestore
 
 import (
-	labelmodel "github.com/963sup/line-mini-app-bot/internal/business/label/domain"
+	labeldomain "github.com/963sup/line-mini-app-bot/internal/business/label/domain"
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
 import (
@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 	issuedto "github.com/963sup/line-mini-app-bot/internal/business/issue/application/dto"
 	issueport "github.com/963sup/line-mini-app-bot/internal/business/issue/application/port"
 	issueentity "github.com/963sup/line-mini-app-bot/internal/business/issue/domain/entity"
@@ -28,11 +28,11 @@ import (
 )
 
 type Numberer interface {
-	CreateNumberedResource(context.Context, repositoryDomainEntity.NumberedCreation, func(context.Context, *db.Transaction, repositoryDomainEntity.NumberedResource) error) (repositoryDomainEntity.NumberedResource, error)
+	CreateNumberedResource(context.Context, repositoryentity.NumberedCreation, func(context.Context, *firestore.Transaction, repositoryentity.NumberedResource) error) (repositoryentity.NumberedResource, error)
 }
 type Store struct {
-	RepositoryWritable func(*db.Transaction, string, string, string) (bool, error)
-	Client             *db.Client
+	RepositoryWritable func(*firestore.Transaction, string, string, string) (bool, error)
+	Client             *firestore.Client
 	ChannelID          string
 	Numbers            Numberer
 	Labels             LabelValidator
@@ -40,11 +40,11 @@ type Store struct {
 }
 
 type MilestoneValidator interface {
-	MilestoneExists(*db.Transaction, string, string) (bool, error)
+	MilestoneExists(*firestore.Transaction, string, string) (bool, error)
 }
 
 type LabelValidator interface {
-	LabelsExist(*db.Transaction, string, []string) (bool, error)
+	LabelsExist(*firestore.Transaction, string, []string) (bool, error)
 }
 
 var _ issueport.Store = (*Store)(nil)
@@ -69,7 +69,7 @@ func encode(i issueentity.Issue) document {
 	return document{i.MilestoneID, 1, i.ID, i.RepositoryID, i.Number, i.Title, i.Body, i.State, i.CreatorID, i.Version, i.CreatedAt, i.UpdatedAt, append([]string{}, i.LabelIDs...)}
 }
 
-func decode(snap *db.DocumentSnapshot, err error, repositoryID string) (issueentity.Issue, error) {
+func decode(snap *firestore.DocumentSnapshot, err error, repositoryID string) (issueentity.Issue, error) {
 	if status.Code(err) == codes.NotFound {
 		return issueentity.Issue{}, issueentity.ErrNotFound
 	}
@@ -81,17 +81,17 @@ func decode(snap *db.DocumentSnapshot, err error, repositoryID string) (issueent
 		return issueentity.Issue{}, err
 	}
 	c, err := issueentity.Normalize(issueentity.Content{Title: d.Title, Body: d.Body})
-	ids, idErr := labelmodel.NormalizeIDs(d.LabelIDs)
-	if idErr != nil || (d.MilestoneID != "" && !repositoryDomainEntity.ValidID(d.MilestoneID)) {
+	ids, idErr := labeldomain.NormalizeIDs(d.LabelIDs)
+	if idErr != nil || (d.MilestoneID != "" && !repositoryentity.ValidID(d.MilestoneID)) {
 		return issueentity.Issue{}, issueport.ErrUnavailable
 	}
-	if err != nil || !d.referenceValid(snap.Ref.ID, repositoryID) || !repositoryDomainEntity.ValidID(d.ID) || d.Number < 1 || d.Number > repositoryDomainEntity.MaxResourceNumber || d.Version < 1 || d.Version > repositoryDomainEntity.MaxResourceNumber || d.CreatorID == "" || d.CreatedAt.IsZero() || d.UpdatedAt.Before(d.CreatedAt) || c.Title != d.Title || c.Body != d.Body {
+	if err != nil || !d.referenceValid(snap.Ref.ID, repositoryID) || !repositoryentity.ValidID(d.ID) || d.Number < 1 || d.Number > repositoryentity.MaxResourceNumber || d.Version < 1 || d.Version > repositoryentity.MaxResourceNumber || d.CreatorID == "" || d.CreatedAt.IsZero() || d.UpdatedAt.Before(d.CreatedAt) || c.Title != d.Title || c.Body != d.Body {
 		return issueentity.Issue{}, issueport.ErrUnavailable
 	}
 	return issueentity.Issue{ID: d.ID, RepositoryID: d.RepositoryID, Number: d.Number, Title: d.Title, Body: d.Body, State: d.State, CreatorID: d.CreatorID, Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, LabelIDs: ids, MilestoneID: d.MilestoneID}, nil
 }
 
-func (s *Store) repositoryRef(id string) *db.DocumentRef {
+func (s *Store) repositoryRef(id string) *firestore.DocumentRef {
 	return s.Client.Collection("channels").Doc(s.ChannelID).Collection("repositories").Doc(id)
 }
 func (s *Store) ready() bool { return s != nil && s.Client != nil && s.ChannelID != "" }
@@ -108,9 +108,9 @@ func translate(err error) error {
 		}
 	}
 	switch {
-	case errors.Is(err, repositoryDomainEntity.ErrNotFound):
+	case errors.Is(err, repositoryentity.ErrNotFound):
 		return issueentity.ErrNotFound
-	case errors.Is(err, repositoryDomainEntity.ErrCreationConflict):
+	case errors.Is(err, repositoryentity.ErrCreationConflict):
 		return issueentity.ErrCreationConflict
 	default:
 		return grpcstatus.NormalizeContextError(err)
@@ -145,11 +145,11 @@ func (s *Store) List(ctx context.Context, scope repositorydto.ContentScope, acto
 	var c cursor
 	if f.Cursor != "" {
 		b, decodeErr := base64.RawURLEncoding.DecodeString(f.Cursor)
-		if decodeErr != nil || json.Unmarshal(b, &c) != nil || c.Scope != scopeKey || c.Number < 1 || c.Number > repositoryDomainEntity.MaxResourceNumber {
+		if decodeErr != nil || json.Unmarshal(b, &c) != nil || c.Scope != scopeKey || c.Number < 1 || c.Number > repositoryentity.MaxResourceNumber {
 			return result, issueentity.ErrInput
 		}
 	}
-	q := s.repositoryRef(scope.ID).Collection("issues").OrderBy("number", db.Desc)
+	q := s.repositoryRef(scope.ID).Collection("issues").OrderBy("number", firestore.Desc)
 	if c.Number != 0 {
 		q = q.StartAfter(c.Number)
 	}
@@ -195,7 +195,7 @@ func (s *Store) Create(ctx context.Context, repo repositorydto.ContentScope, act
 	if err != nil {
 		return result, err
 	}
-	reference, err := s.Numbers.CreateNumberedResource(ctx, repositoryDomainEntity.NumberedCreation{RepositoryID: repo.ID, OwnerID: repo.OwnerID, ActorID: actorID, ResourceType: "issue", IdempotencyKey: idempotencyKey, PayloadHash: firestorekey.Digest(payload)}, func(_ context.Context, tx *db.Transaction, ref repositoryDomainEntity.NumberedResource) error {
+	reference, err := s.Numbers.CreateNumberedResource(ctx, repositoryentity.NumberedCreation{RepositoryID: repo.ID, OwnerID: repo.OwnerID, ActorID: actorID, ResourceType: "issue", IdempotencyKey: idempotencyKey, PayloadHash: firestorekey.Digest(payload)}, func(_ context.Context, tx *firestore.Transaction, ref repositoryentity.NumberedResource) error {
 		i := issueentity.Issue{ID: ref.ResourceID, RepositoryID: repo.ID, Number: ref.Number, Title: c.Title, Body: c.Body, State: "open", CreatorID: actorID, Version: 1, CreatedAt: ref.CreatedAt, UpdatedAt: ref.CreatedAt}
 		return tx.Create(s.repositoryRef(repo.ID).Collection("issues").Doc(i.ID), encode(i))
 	})
@@ -221,7 +221,7 @@ func (s *Store) RunUpdate(ctx context.Context, scope repositorydto.ContentScope,
 	}
 	parent := s.repositoryRef(scope.ID)
 	ref := parent.Collection("issues").Doc(id)
-	err = s.Client.RunTransaction(ctx, func(ctx context.Context, tx *db.Transaction) error {
+	err = s.Client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
 		var err error
 		result, err = update(updateWork{tx: tx, store: s, scope: scope, parent: parent, ref: ref})
 		return err
@@ -233,17 +233,17 @@ func (s *Store) RunUpdate(ctx context.Context, scope repositorydto.ContentScope,
 }
 
 type updateWork struct {
-	tx          *db.Transaction
+	tx          *firestore.Transaction
 	store       *Store
 	scope       repositorydto.ContentScope
-	parent, ref *db.DocumentRef
+	parent, ref *firestore.DocumentRef
 }
 
 func (w updateWork) CheckRepository(actor string) error {
 	return w.store.checkWrite(w.tx, w.scope, actor)
 }
 
-func (s *Store) checkWrite(tx *db.Transaction, r repositorydto.ContentScope, actor string) error {
+func (s *Store) checkWrite(tx *firestore.Transaction, r repositorydto.ContentScope, actor string) error {
 	if s.RepositoryWritable == nil {
 		return issueport.ErrUnavailable
 	}
@@ -291,7 +291,7 @@ func (w updateWork) Save(actor string, previous, updated issueentity.Issue) erro
 	return w.tx.Create(w.ref.Collection("changes").Doc(strconv.FormatInt(updated.Version, 10)), change{actor, previous.State, updated.State, updated.Version, updated.UpdatedAt})
 }
 
-func CountRepositoryIssues(documents func(db.Query) *db.DocumentIterator, repository *db.DocumentRef, milestoneID string) (issuedto.StateCounts, error) {
+func CountRepositoryIssues(documents func(firestore.Query) *firestore.DocumentIterator, repository *firestore.DocumentRef, milestoneID string) (issuedto.StateCounts, error) {
 	q := repository.Collection("issues").Select("id", "schemaVersion", "repositoryId", "state")
 	if milestoneID != "" {
 		q = q.Where("milestoneId", "==", milestoneID)
@@ -328,7 +328,7 @@ func (d document) referenceValid(id, rid string) bool {
 }
 
 // ProjectReference reads Issue-owned fields in the caller's transaction.
-func ProjectReference(tx *db.Transaction, channel *db.DocumentRef, repositoryID, id string) (title, state string, err error) {
+func ProjectReference(tx *firestore.Transaction, channel *firestore.DocumentRef, repositoryID, id string) (title, state string, err error) {
 	snap, err := tx.Get(channel.Collection("repositories").Doc(repositoryID).Collection("issues").Doc(id))
 	if err != nil {
 		return "", "", err

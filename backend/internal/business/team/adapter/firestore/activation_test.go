@@ -18,7 +18,7 @@ import (
 	membershipapp "github.com/963sup/line-mini-app-bot/internal/business/membership/application"
 	teamapp "github.com/963sup/line-mini-app-bot/internal/business/team/application"
 	teamdomain "github.com/963sup/line-mini-app-bot/internal/business/team/domain"
-	groupevent "github.com/963sup/line-mini-app-bot/internal/business/team/domain/event"
+	teamevent "github.com/963sup/line-mini-app-bot/internal/business/team/domain/event"
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 )
 
@@ -49,7 +49,7 @@ func TestObservedTeamCanOpenWithLINEAndParentAuthority(t *testing.T) {
 	}
 	joined := time.Now()
 	observer := LINEObservation{Store: store}
-	if err := observer.Observe(ctx, groupevent.Observation{GroupID: groupID, Status: "ACTIVE", EventID: "join", At: joined}); err != nil {
+	if err := observer.Observe(ctx, teamevent.Observation{GroupID: groupID, Status: "ACTIVE", EventID: "join", At: joined}); err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _, _ = root.Collection("teams").Doc(teamID).Delete(context.Background()) }()
@@ -87,12 +87,12 @@ func TestObservedTeamCanOpenWithLINEAndParentAuthority(t *testing.T) {
 		t.Fatal(err)
 	}
 	leaveDuringLookup := func(ctx context.Context, _, _ string) (bool, error) {
-		return true, observer.Observe(ctx, groupevent.Observation{GroupID: groupID, EventID: "leave-during-opening", Status: "INACTIVE", At: joined.Add(time.Millisecond)})
+		return true, observer.Observe(ctx, teamevent.Observation{GroupID: groupID, EventID: "leave-during-opening", Status: "INACTIVE", At: joined.Add(time.Millisecond)})
 	}
 	if err := teamapp.Activate(ctx, store, leaveDuringLookup, cmd); !errors.Is(err, teamdomain.ErrActivationDenied) {
 		t.Fatalf("disconnected before commit: %v", err)
 	}
-	if err := observer.Observe(ctx, groupevent.Observation{GroupID: groupID, EventID: "join-again", Status: "ACTIVE", At: joined.Add(2 * time.Millisecond)}); err != nil {
+	if err := observer.Observe(ctx, teamevent.Observation{GroupID: groupID, EventID: "join-again", Status: "ACTIVE", At: joined.Add(2 * time.Millisecond)}); err != nil {
 		t.Fatal(err)
 	}
 	lineMember = true
@@ -166,7 +166,7 @@ func TestObservedTeamCanOpenWithLINEAndParentAuthority(t *testing.T) {
 	at := time.Now().Add(time.Second)
 	observe := func(id, status, name string, when time.Time) {
 		t.Helper()
-		if err := observer.Observe(ctx, groupevent.Observation{GroupID: groupID, EventID: id, Status: status, Name: name, At: when}); err != nil {
+		if err := observer.Observe(ctx, teamevent.Observation{GroupID: groupID, EventID: id, Status: status, Name: name, At: when}); err != nil {
 			t.Fatal(err)
 		}
 	}

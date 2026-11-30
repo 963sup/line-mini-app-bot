@@ -4,12 +4,12 @@ import (
 	"testing"
 	"time"
 
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	wikimodel "github.com/963sup/line-mini-app-bot/internal/business/wiki/domain"
 )
 
 func TestRevisionAtVersionLimit(t *testing.T) {
-	p := wikimodel.Page{AuthorID: "actor", Title: "title", Body: "body", Version: repositoryDomainEntity.MaxResourceNumber}
+	p := wikimodel.Page{AuthorID: "actor", Title: "title", Body: "body", Version: repositoryentity.MaxResourceNumber}
 	if _, changed, err := p.Revise(p.Version, p.AuthorID, p.Title, p.Body, time.Time{}); changed || err != nil {
 		t.Fatal("unchanged content at the limit should succeed")
 	}

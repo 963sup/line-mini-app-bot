@@ -10,7 +10,7 @@ import (
 
 	enterprise "github.com/963sup/line-mini-app-bot/internal/business/enterprise/domain"
 	"github.com/963sup/line-mini-app-bot/internal/business/internal/adapter/governancehttp"
-	legacy "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
+	organizationentity "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
 )
 
 type responseAuth struct{}
@@ -28,8 +28,8 @@ func TestEnterpriseErrorsPreservePublicHTTPContract(t *testing.T) {
 	}{
 		{"enterprise missing", enterprise.ErrNotFound, 404, "not_found"},
 		{"enterprise conflict", enterprise.ErrConflict, 409, "conflict"},
-		{"legacy storage missing", legacy.ErrNotFound, 404, "not_found"},
-		{"legacy provisioning denial", legacy.ErrForbidden, 403, "forbidden"},
+		{"legacy storage missing", organizationentity.ErrNotFound, 404, "not_found"},
+		{"legacy provisioning denial", organizationentity.ErrForbidden, 403, "forbidden"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			response := httptest.NewRecorder()

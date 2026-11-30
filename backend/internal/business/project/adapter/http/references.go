@@ -9,7 +9,7 @@ import (
 
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 )
 
@@ -54,12 +54,12 @@ func (s *projectServer) ListProjectReferences(w http.ResponseWriter, r *http.Req
 	for _, ref := range page.Items {
 		items = append(items, referenceView(ref))
 	}
-	transport.WriteJSON(w, 200, generated.ProjectReferencePage{Items: items, NextCursor: page.NextCursor})
+	httptransport.WriteJSON(w, 200, generated.ProjectReferencePage{Items: items, NextCursor: page.NextCursor})
 }
 
 func (s *projectServer) AddProjectReference(w http.ResponseWriter, r *http.Request, ownerType, sid, pid string, _ generated.AddProjectReferenceParams) {
 	var input generated.ProjectReferenceAddition
-	if !transport.ReadJSON(w, r, &input, "資料無效。") {
+	if !httptransport.ReadJSON(w, r, &input, "資料無效。") {
 		return
 	}
 	ref := projectDomainEntity.Reference{SourceType: string(input.SourceType), SourceID: input.SourceId}
@@ -68,14 +68,14 @@ func (s *projectServer) AddProjectReference(w http.ResponseWriter, r *http.Reque
 	}
 	value, e := s.service.AddReference(r.Context(), authentication.UserID(r.Context()), ownerType, sid, pid, ref, input.ExpectedVersion)
 	if !writeError(w, e) {
-		transport.WriteJSON(w, 200, view(value, authentication.UserID(r.Context())))
+		httptransport.WriteJSON(w, 200, view(value, authentication.UserID(r.Context())))
 	}
 }
 
 func (s *projectServer) RemoveProjectReference(w http.ResponseWriter, r *http.Request, ownerType, sid, pid, itemID string, p generated.RemoveProjectReferenceParams) {
 	value, e := s.service.RemoveReference(r.Context(), authentication.UserID(r.Context()), ownerType, sid, pid, itemID, p.ExpectedVersion)
 	if !writeError(w, e) {
-		transport.WriteJSON(w, 200, view(value, authentication.UserID(r.Context())))
+		httptransport.WriteJSON(w, 200, view(value, authentication.UserID(r.Context())))
 	}
 }
 
@@ -95,6 +95,6 @@ func (s *projectServer) GetProjectReferenceState(w http.ResponseWriter, r *http.
 	}
 	present, matches, err := s.service.ReferenceState(r.Context(), authentication.UserID(r.Context()), ownerType, ownerID, pid, ref, p.DesiredPresent)
 	if !writeError(w, err) {
-		transport.WriteJSON(w, 200, generated.ProjectReferenceState{Present: present, Matches: matches})
+		httptransport.WriteJSON(w, 200, generated.ProjectReferenceState{Present: present, Matches: matches})
 	}
 }

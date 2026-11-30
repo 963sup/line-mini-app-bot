@@ -2,12 +2,12 @@ package firestore
 
 import (
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
 import (
-	objectApplication "github.com/963sup/line-mini-app-bot/internal/business/object/application"
-	objectDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
+	objectapp "github.com/963sup/line-mini-app-bot/internal/business/object/application"
+	objectentity "github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
 )
 
 import (
@@ -16,7 +16,7 @@ import (
 	"strings"
 	"testing"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 )
 
 type progressRepos struct {
@@ -25,19 +25,19 @@ type progressRepos struct {
 
 func (p progressRepos) ContentScope(_ context.Context, actor, rid string) (repositorydto.ContentScope, error) {
 	if actor != "actor-a" && actor != "actor-b" || rid != p.r.ID {
-		return repositorydto.ContentScope{}, repositoryDomainEntity.ErrNotFound
+		return repositorydto.ContentScope{}, repositoryentity.ErrNotFound
 	}
 	return p.r, nil
 }
 
 func TestEmulatorExactProgressAndLegacyDocuments(t *testing.T) {
 	ctx, store, r := emulatorStore(t)
-	service := &objectApplication.Service{Repositories: progressRepos{r}, Store: store}
+	service := &objectapp.Service{Repositories: progressRepos{r}, Store: store}
 	c := testContent()
-	c.Type = objectDomainEntity.TypeWork
+	c.Type = objectentity.TypeWork
 	c.Quantity = "999999999999999999.999999"
 	j, e := service.Create(ctx, "actor-a", r.ID, "progress-create-key", c)
-	if e != nil || j.CompletedQuantity != "0" || j.Status != objectDomainEntity.StatusNotStarted {
+	if e != nil || j.CompletedQuantity != "0" || j.Status != objectentity.StatusNotStarted {
 		t.Fatal(j, e)
 	}
 	replay, e := service.Create(ctx, "actor-a", r.ID, "progress-create-key", c)
@@ -45,15 +45,15 @@ func TestEmulatorExactProgressAndLegacyDocuments(t *testing.T) {
 		t.Fatal(e)
 	}
 	done := "999999999999999999.999998"
-	u := objectDomainEntity.Update{Content: j.Content, CompletedQuantity: &done, ExpectedVersion: 1}
+	u := objectentity.Update{Content: j.Content, CompletedQuantity: &done, ExpectedVersion: 1}
 	updated, e := service.Update(ctx, "actor-a", r.ID, j.ID, u)
-	if e != nil || updated.Status != objectDomainEntity.StatusInProgress || updated.Version != 2 {
+	if e != nil || updated.Status != objectentity.StatusInProgress || updated.Version != 2 {
 		t.Fatal(updated, e)
 	}
-	if _, e = service.Update(ctx, "actor-b", r.ID, j.ID, u); !errors.Is(e, objectDomainEntity.ErrForbidden) {
+	if _, e = service.Update(ctx, "actor-b", r.ID, j.ID, u); !errors.Is(e, objectentity.ErrForbidden) {
 		t.Fatal("author", e)
 	}
-	if _, e = service.Update(ctx, "actor-a", r.ID, j.ID, u); !errors.Is(e, objectDomainEntity.ErrConflict) {
+	if _, e = service.Update(ctx, "actor-a", r.ID, j.ID, u); !errors.Is(e, objectentity.ErrConflict) {
 		t.Fatal("version", e)
 	}
 	u.ExpectedVersion = 2
@@ -61,9 +61,9 @@ func TestEmulatorExactProgressAndLegacyDocuments(t *testing.T) {
 	if e != nil || noOp.Version != 2 {
 		t.Fatal("absolute retry", noOp, e)
 	}
-	u.Type = objectDomainEntity.TypeNonWork
+	u.Type = objectentity.TypeNonWork
 	u.CompletedQuantity = nil
-	if _, e = service.Update(ctx, "actor-a", r.ID, j.ID, u); !errors.Is(e, objectDomainEntity.ErrProgressRemoval) {
+	if _, e = service.Update(ctx, "actor-a", r.ID, j.ID, u); !errors.Is(e, objectentity.ErrProgressRemoval) {
 		t.Fatal(e)
 	}
 	snap, e := store.repositoryRef(r.ID).Collection("objects").Doc(j.ID).Get(ctx)
@@ -72,7 +72,7 @@ func TestEmulatorExactProgressAndLegacyDocuments(t *testing.T) {
 	}
 	// Recreate a historical document+receipt with no new field and the original v1 hash.
 	legacy := testContent()
-	legacy.Type = objectDomainEntity.TypeWork
+	legacy.Type = objectentity.TypeWork
 	old, e := store.Create(ctx, r, "actor-a", "legacy-work-key-001", legacy)
 	if e != nil {
 		t.Fatal(e)
@@ -85,9 +85,9 @@ func TestEmulatorExactProgressAndLegacyDocuments(t *testing.T) {
 	if e != nil || read.CompletedQuantity != "" {
 		t.Fatal("legacy read", read, e)
 	}
-	patch := objectDomainEntity.Update{Content: legacy, Status: objectDomainEntity.StatusCompleted, ExpectedVersion: 1}
+	patch := objectentity.Update{Content: legacy, Status: objectentity.StatusCompleted, ExpectedVersion: 1}
 	read, e = service.Update(ctx, "actor-a", r.ID, old.ID, patch)
-	if e != nil || read.Status != objectDomainEntity.StatusCompleted || read.CompletedQuantity != "" {
+	if e != nil || read.Status != objectentity.StatusCompleted || read.CompletedQuantity != "" {
 		t.Fatal("legacy patch", read, e)
 	}
 	snapshot, e := store.repositoryRef(r.ID).Collection("objects").Doc(old.ID).Get(ctx)
@@ -97,21 +97,21 @@ func TestEmulatorExactProgressAndLegacyDocuments(t *testing.T) {
 	if _, exists := snapshot.Data()["completedQuantity"]; exists {
 		t.Fatal("historical absence changed")
 	}
-	c.Type = objectDomainEntity.TypeNonWork
+	c.Type = objectentity.TypeNonWork
 	non, e := service.Create(ctx, "actor-a", r.ID, "non-work-create-key", c)
 	if e != nil || non.CompletedQuantity != "" {
 		t.Fatal(non, e)
 	}
-	if _, e = service.Get(ctx, "outsider", r.ID, j.ID); !errors.Is(e, objectDomainEntity.ErrNotFound) {
+	if _, e = service.Get(ctx, "outsider", r.ID, j.ID); !errors.Is(e, objectentity.ErrNotFound) {
 		t.Fatal(e)
 	}
-	if _, e = service.Get(ctx, "actor-a", strings.Repeat("c", 32), j.ID); !errors.Is(e, objectDomainEntity.ErrNotFound) {
+	if _, e = service.Get(ctx, "actor-a", strings.Repeat("c", 32), j.ID); !errors.Is(e, objectentity.ErrNotFound) {
 		t.Fatal(e)
 	}
-	if _, e = store.repositoryRef(r.ID).Update(ctx, []db.Update{{Path: "status", Value: "ARCHIVED"}}); e != nil {
+	if _, e = store.repositoryRef(r.ID).Update(ctx, []firestore.Update{{Path: "status", Value: "ARCHIVED"}}); e != nil {
 		t.Fatal(e)
 	}
-	if _, e = service.Update(ctx, "actor-a", r.ID, j.ID, u); !errors.Is(e, objectDomainEntity.ErrNotFound) {
+	if _, e = service.Update(ctx, "actor-a", r.ID, j.ID, u); !errors.Is(e, objectentity.ErrNotFound) {
 		t.Fatal("active container", e)
 	}
 }

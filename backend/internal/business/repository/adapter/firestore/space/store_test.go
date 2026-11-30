@@ -2,7 +2,7 @@ package firestore
 
 import (
 	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	repositoryDomainEntitySpace "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity/space"
 )
 
@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 )
 
 func TestEmulatorSpaceReceiptsScopeAndPagination(t *testing.T) {
@@ -36,7 +36,7 @@ func TestEmulatorSpaceReceiptsScopeAndPagination(t *testing.T) {
 	if _, e = rand.Read(random[:]); e != nil {
 		t.Fatal(e)
 	}
-	c, e := db.NewClient(ctx, "repository-space-test-"+hex.EncodeToString(random[:]))
+	c, e := firestore.NewClient(ctx, "repository-space-test-"+hex.EncodeToString(random[:]))
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -46,7 +46,7 @@ func TestEmulatorSpaceReceiptsScopeAndPagination(t *testing.T) {
 		}
 	})
 	s := &Store{Client: c, ChannelID: "isolated-space-test"}
-	r := repositoryDomainEntity.Repository{ID: strings.Repeat("a", 32), OwnerType: repositoryDomainEntity.OwnerUser, OwnerID: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", Status: "ACTIVE"}
+	r := repositoryentity.Repository{ID: strings.Repeat("a", 32), OwnerType: repositoryentity.OwnerUser, OwnerID: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", Status: "ACTIVE"}
 	s.RepositoryWritable = (&repodb.Store{Client: c, ChannelID: s.ChannelID}).CanContribute
 	if _, e = s.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "ownerId": r.OwnerID, "ownerType": r.OwnerType, "version": 1, "status": "ACTIVE"}); e != nil {
 		t.Fatal(e)
@@ -87,7 +87,7 @@ func TestEmulatorSpaceReceiptsScopeAndPagination(t *testing.T) {
 		v.ID = hex.EncodeToString(id[:])
 		fixtures = append(fixtures, v)
 	}
-	if e = c.RunTransaction(ctx, func(ctx context.Context, tx *db.Transaction) error {
+	if e = c.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
 		for _, v := range fixtures {
 			if err := tx.Create(s.repositoryRef(r.ID).Collection("spaces").Doc(v.ID), encode(v)); err != nil {
 				return err
@@ -118,7 +118,7 @@ func TestEmulatorSpaceReceiptsScopeAndPagination(t *testing.T) {
 	if _, e = s.List(ctx, other, "actor", p.NextCursor); !errors.Is(e, repositoryDomainEntitySpace.ErrInput) {
 		t.Fatalf("repo cursor=%v", e)
 	}
-	if _, e = s.repositoryRef(r.ID).Update(ctx, []db.Update{{Path: "status", Value: "INACTIVE"}}); e != nil {
+	if _, e = s.repositoryRef(r.ID).Update(ctx, []firestore.Update{{Path: "status", Value: "INACTIVE"}}); e != nil {
 		t.Fatal(e)
 	}
 	if _, e = s.Create(ctx, r, r.OwnerID, "same-space-key-12345", "一樓"); !errors.Is(e, repositoryDomainEntitySpace.ErrNotFound) {

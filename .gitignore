@@ -32,6 +32,10 @@ __pycache__/
 !/.agents/skills/repomix-explorer/**
 !/.agents/skills/graphify/
 !/.agents/skills/graphify/**
+!/.agents/skills/semantic-development/
+!/.agents/skills/semantic-development/SKILL.md
+!/.agents/skills/semantic-development/agents/
+!/.agents/skills/semantic-development/agents/openai.yaml
 /.claude/
 /agent/
 /server

@@ -2,8 +2,8 @@ package organizationhttp
 
 import (
 	organizationapp "github.com/963sup/line-mini-app-bot/internal/business/organization/application"
-	organizationApplicationDto "github.com/963sup/line-mini-app-bot/internal/business/organization/application/dto"
-	organizationDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
+	organizationdto "github.com/963sup/line-mini-app-bot/internal/business/organization/application/dto"
+	organizationentity "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
 )
 
 import (
@@ -16,8 +16,8 @@ import (
 )
 
 type Store interface {
-	Context(ctx context.Context, user string, preference string, write bool) (*organizationApplicationDto.Context, error)
-	Create(ctx context.Context, user string, name string) (*organizationDomainEntity.Organization, error)
+	Context(ctx context.Context, user string, preference string, write bool) (*organizationdto.Context, error)
+	Create(ctx context.Context, user string, name string) (*organizationentity.Organization, error)
 	organizationapp.OwnershipStore
 }
 
@@ -59,7 +59,7 @@ func (h Handler) TransferOrganization(w http.ResponseWriter, r *http.Request, or
 			return nil, err
 		}
 		if len(input.MemberId) != 64 {
-			return nil, organizationDomainEntity.ErrInvalid
+			return nil, organizationentity.ErrInvalid
 		}
 		_, err := organizationapp.TransferOwnership(ctx, h.Store, user, organizationId, input.MemberId)
 		return nil, err

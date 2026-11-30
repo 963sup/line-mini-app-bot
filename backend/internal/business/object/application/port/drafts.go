@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
+	objectdto "github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
 )
 
 var ErrInvalidCandidate = errors.New("no usable object candidates")
@@ -17,5 +17,5 @@ type DraftPreparation struct {
 
 // TemplatePreparer is owned by Object; bootstrap adapts the read-only preparation operation.
 type TemplatePreparer interface {
-	PrepareTemplate(context.Context, string, DraftPreparation) ([]dto.Candidate, error)
+	PrepareTemplate(context.Context, string, DraftPreparation) ([]objectdto.Candidate, error)
 }

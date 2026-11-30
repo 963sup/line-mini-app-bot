@@ -8,7 +8,7 @@ import (
 	"time"
 
 	summaryApplicationPortSummarization "github.com/963sup/line-mini-app-bot/internal/business/summary/application/port/summarization"
-	summaryDomainEntityMessagecollection "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/messagecollection"
+	"github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/messagecollection"
 )
 
 type Service struct {
@@ -48,7 +48,7 @@ func (s *Service) Run(ctx context.Context, group, id string) error {
 		} else if input == "" {
 			j.Result = "最近 24 小時沒有可摘要的群組文字。"
 		} else {
-			byID := map[string]summaryDomainEntityMessagecollection.Message{}
+			byID := map[string]messagecollection.Message{}
 			for _, m := range messages {
 				byID[m.ID] = m
 			}
@@ -88,7 +88,7 @@ func (s *Service) Run(ctx context.Context, group, id string) error {
 
 // modelInput aliases users without losing the source-message association held by the job.
 // The byte budget also bounds the maximum possible input token count.
-func modelInput(messages []summaryDomainEntityMessagecollection.Message) (string, []string, bool) {
+func modelInput(messages []messagecollection.Message) (string, []string, bool) {
 	people := map[string]int{}
 	lines := make([]string, 0, len(messages))
 	sources := make([]string, 0, len(messages))

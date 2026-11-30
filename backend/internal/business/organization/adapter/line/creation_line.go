@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	dto "github.com/963sup/line-mini-app-bot/internal/business/organization/application/dto"
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/line"
+	organizationdto "github.com/963sup/line-mini-app-bot/internal/business/organization/application/dto"
+	linetransport "github.com/963sup/line-mini-app-bot/internal/transport/line"
 	"github.com/line/line-bot-sdk-go/v8/linebot/messaging_api"
 	"github.com/line/line-bot-sdk-go/v8/linebot/webhook"
 )
@@ -18,30 +18,30 @@ const (
 )
 
 type Conversation interface {
-	Conversation(context.Context, string, string, string, time.Time) (*dto.CreationReply, error)
+	Conversation(context.Context, string, string, string, time.Time) (*organizationdto.CreationReply, error)
 }
 
-func CreationHandler(store Conversation, appURL string) transport.Handler {
-	return transport.Handler{Owner: "organization", Commands: []string{CreateEnterpriseCommand, CreateOrganizationCommand}, Failure: "creation temporarily unavailable", RetryOnSendFailure: true, Handle: func(ctx context.Context, event webhook.EventInterface) (transport.Reply, bool, error) {
+func CreationHandler(store Conversation, appURL string) linetransport.Handler {
+	return linetransport.Handler{Owner: "organization", Commands: []string{CreateEnterpriseCommand, CreateOrganizationCommand}, Failure: "creation temporarily unavailable", RetryOnSendFailure: true, Handle: func(ctx context.Context, event webhook.EventInterface) (linetransport.Reply, bool, error) {
 		m, ok := event.(webhook.MessageEvent)
 		if !ok || m.Mode != "active" || m.ReplyToken == "" || m.WebhookEventId == "" {
-			return transport.Reply{}, false, nil
+			return linetransport.Reply{}, false, nil
 		}
 		user, private := m.Source.(webhook.UserSource)
 		text, ok := m.Message.(webhook.TextMessageContent)
 		if !private || user.UserId == "" || !ok {
-			return transport.Reply{}, false, nil
+			return linetransport.Reply{}, false, nil
 		}
 		if store == nil {
 			command := strings.TrimSpace(text.Text)
 			if command != CreateEnterpriseCommand && command != CreateOrganizationCommand {
-				return transport.Reply{}, false, nil
+				return linetransport.Reply{}, false, nil
 			}
-			return transport.Reply{Token: m.ReplyToken, Message: &messaging_api.TextMessage{Text: "建立服務目前無法使用，請稍後再試。"}}, true, nil
+			return linetransport.Reply{Token: m.ReplyToken, Message: &messaging_api.TextMessage{Text: "建立服務目前無法使用，請稍後再試。"}}, true, nil
 		}
 		res, e := store.Conversation(ctx, user.UserId, m.WebhookEventId, text.Text, time.UnixMilli(m.Timestamp))
 		if e != nil || res == nil {
-			return transport.Reply{}, false, e
+			return linetransport.Reply{}, false, e
 		}
 		var message messaging_api.MessageInterface = &messaging_api.TextMessage{Text: res.Text}
 		if res.ID != "" {
@@ -63,6 +63,6 @@ func CreationHandler(store Conversation, appURL string) transport.Handler {
 				message = &messaging_api.TextMessage{Text: resultText}
 			}
 		}
-		return transport.Reply{Token: m.ReplyToken, Message: message}, true, nil
+		return linetransport.Reply{Token: m.ReplyToken, Message: message}, true, nil
 	}}
 }

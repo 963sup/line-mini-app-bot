@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/dto"
+	enterprisedto "github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/dto"
 	"github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/port"
 	enterprise "github.com/963sup/line-mini-app-bot/internal/business/enterprise/domain"
 )
@@ -17,7 +17,7 @@ type commandStore struct {
 	writes     int
 }
 
-func (s *commandStore) RunOrganizationLink(_ context.Context, _, _ string, apply func(port.OrganizationLink) (*dto.Link, error)) (*dto.Link, error) {
+func (s *commandStore) RunOrganizationLink(_ context.Context, _, _ string, apply func(port.OrganizationLink) (*enterprisedto.Link, error)) (*enterprisedto.Link, error) {
 	return apply(commandWork{s})
 }
 

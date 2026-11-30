@@ -4,18 +4,18 @@ import (
 	"context"
 	"errors"
 
-	db "cloud.google.com/go/firestore"
-	"github.com/963sup/line-mini-app-bot/internal/business/identity/application"
-	"github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
+	"cloud.google.com/go/firestore"
+	identityapp "github.com/963sup/line-mini-app-bot/internal/business/identity/application"
+	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
 
-type Accounts struct{ Client *db.Client }
+type Accounts struct{ Client *firestore.Client }
 
-var _ application.Accounts = Accounts{}
+var _ identityapp.Accounts = Accounts{}
 
 type binding struct {
 	UserID   string `firestore:"userId"`
@@ -24,22 +24,22 @@ type binding struct {
 	Subject  string `firestore:"subject"`
 }
 
-func (a Accounts) ResolveOrCreate(ctx context.Context, external domain.ExternalIdentity) (domain.UserID, error) {
+func (a Accounts) ResolveOrCreate(ctx context.Context, external identitydomain.ExternalIdentity) (identitydomain.UserID, error) {
 	if !external.Valid() {
-		return "", domain.ErrInvalidIdentity
+		return "", identitydomain.ErrInvalidIdentity
 	}
 	keys := a.Client.Collection("externalIdentities")
 	ref := keys.Doc(firestorekey.Encode(external.Issuer, external.Provider, external.Subject))
 	users := a.Client.Collection("users")
 	candidate := uuid.NewString()
-	var id domain.UserID
-	err := a.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	var id identitydomain.UserID
+	err := a.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		snapshot, err := tx.Get(ref)
 		if status.Code(err) == codes.NotFound {
-			if err := tx.Create(users.Doc(candidate), map[string]any{"state": "active", "createdAt": db.ServerTimestamp}); err != nil {
+			if err := tx.Create(users.Doc(candidate), map[string]any{"state": "active", "createdAt": firestore.ServerTimestamp}); err != nil {
 				return err
 			}
-			id = domain.UserID(candidate)
+			id = identitydomain.UserID(candidate)
 			return tx.Create(ref, binding{candidate, external.Issuer, external.Provider, external.Subject})
 		}
 		if err != nil {
@@ -61,9 +61,9 @@ func (a Accounts) ResolveOrCreate(ctx context.Context, external domain.ExternalI
 			return err
 		}
 		if state != "active" {
-			return domain.ErrInactiveAccount
+			return identitydomain.ErrInactiveAccount
 		}
-		id = domain.UserID(b.UserID)
+		id = identitydomain.UserID(b.UserID)
 		return nil
 	})
 	if err != nil {
@@ -73,12 +73,12 @@ func (a Accounts) ResolveOrCreate(ctx context.Context, external domain.ExternalI
 }
 
 // ExternalSubject returns the active account's bound identifier in the requested provider.
-func (a Accounts) ExternalSubject(ctx context.Context, id domain.UserID, issuer, provider string) (string, error) {
+func (a Accounts) ExternalSubject(ctx context.Context, id identitydomain.UserID, issuer, provider string) (string, error) {
 	if uuid.Validate(string(id)) != nil {
-		return "", domain.ErrInvalidIdentity
+		return "", identitydomain.ErrInvalidIdentity
 	}
 	var subject string
-	err := a.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	err := a.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		user, err := tx.Get(a.Client.Collection("users").Doc(string(id)))
 		if err != nil {
 			return err
@@ -88,7 +88,7 @@ func (a Accounts) ExternalSubject(ctx context.Context, id domain.UserID, issuer,
 			return err
 		}
 		if state != "active" {
-			return domain.ErrInactiveAccount
+			return identitydomain.ErrInactiveAccount
 		}
 		rows, err := tx.Documents(a.Client.Collection("externalIdentities").Where("userId", "==", string(id)).Where("issuer", "==", issuer).Where("provider", "==", provider).Limit(2)).GetAll()
 		if err != nil {
@@ -104,15 +104,15 @@ func (a Accounts) ExternalSubject(ctx context.Context, id domain.UserID, issuer,
 				continue
 			}
 			if subject != "" || b.Subject == "" || b.UserID != string(id) || row.Ref.ID != firestorekey.Encode(issuer, provider, b.Subject) {
-				return domain.ErrInvalidIdentity
+				return identitydomain.ErrInvalidIdentity
 			}
 			subject = b.Subject
 		}
 		if subject == "" {
-			return domain.ErrInvalidIdentity
+			return identitydomain.ErrInvalidIdentity
 		}
 		return nil
-	}, db.ReadOnly)
+	}, firestore.ReadOnly)
 	if err != nil {
 		return "", err
 	}

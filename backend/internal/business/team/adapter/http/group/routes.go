@@ -6,11 +6,11 @@ import (
 	"net/http"
 	"time"
 
-	groupdto "github.com/963sup/line-mini-app-bot/internal/business/team/application/dto"
-	groupport "github.com/963sup/line-mini-app-bot/internal/business/team/application/port"
-	groupentity "github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
+	teamdto "github.com/963sup/line-mini-app-bot/internal/business/team/application/dto"
+	teamport "github.com/963sup/line-mini-app-bot/internal/business/team/application/port"
+	teamentity "github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 )
@@ -19,13 +19,13 @@ type Authenticator interface {
 	Authenticate(http.ResponseWriter, *http.Request) (string, string, bool)
 }
 
-func view(r groupentity.Group) generated.Group {
+func view(r teamentity.Group) generated.Group {
 	return generated.Group{Id: r.ID, GroupId: r.GroupID, Name: r.Name, Status: generated.GroupStatus(r.Status), Version: r.Version, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
 type Catalog interface {
-	Get(context.Context, string, string) (groupentity.Group, error)
-	List(context.Context, string, string) (groupdto.Page, error)
+	Get(context.Context, string, string) (teamentity.Group, error)
+	List(context.Context, string, string) (teamdto.Page, error)
 }
 
 type groupServer struct {
@@ -60,7 +60,7 @@ func (s *groupServer) read(w http.ResponseWriter, r *http.Request, id, cursor st
 		return
 	}
 	if service == nil {
-		transport.WriteAPIError(w, 503, "not_configured", "群組尚未啟用。")
+		httptransport.WriteAPIError(w, 503, "not_configured", "群組尚未啟用。")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
@@ -68,19 +68,19 @@ func (s *groupServer) read(w http.ResponseWriter, r *http.Request, id, cursor st
 	if detail {
 
 		if !lineid.ValidGroup(id) {
-			writeError(w, groupentity.ErrNotFound)
+			writeError(w, teamentity.ErrNotFound)
 			return
 		}
 		value, err := service.Get(ctx, user, id)
 		if writeError(w, err) {
 			return
 		}
-		transport.WriteJSON(w, 200, view(value))
+		httptransport.WriteJSON(w, 200, view(value))
 		return
 	}
 	values := r.URL.Query()["cursor"]
 	if len(values) > 1 || len(cursor) > 1024 {
-		writeError(w, groupport.ErrCursor)
+		writeError(w, teamport.ErrCursor)
 		return
 	}
 	page, err := service.List(ctx, user, cursor)
@@ -91,7 +91,7 @@ func (s *groupServer) read(w http.ResponseWriter, r *http.Request, id, cursor st
 	for _, item := range page.Items {
 		items = append(items, view(item))
 	}
-	transport.WriteJSON(w, 200, generated.EngineeringGroupPage{Items: items, NextCursor: page.NextCursor})
+	httptransport.WriteJSON(w, 200, generated.EngineeringGroupPage{Items: items, NextCursor: page.NextCursor})
 }
 
 func writeError(w http.ResponseWriter, err error) bool {
@@ -99,12 +99,12 @@ func writeError(w http.ResponseWriter, err error) bool {
 		return false
 	}
 	switch {
-	case errors.Is(err, groupentity.ErrNotFound):
-		transport.WriteServiceError(w, 404, "not_found", "找不到此群組。", err)
-	case errors.Is(err, groupport.ErrCursor):
-		transport.WriteServiceError(w, 400, "invalid_cursor", "分頁已失效，請重新查詢。", err)
+	case errors.Is(err, teamentity.ErrNotFound):
+		httptransport.WriteServiceError(w, 404, "not_found", "找不到此群組。", err)
+	case errors.Is(err, teamport.ErrCursor):
+		httptransport.WriteServiceError(w, 400, "invalid_cursor", "分頁已失效，請重新查詢。", err)
 	default:
-		transport.WriteServiceError(w, 503, "unavailable", "暫時無法讀取群組，請重試。", err)
+		httptransport.WriteServiceError(w, 503, "unavailable", "暫時無法讀取群組，請重試。", err)
 	}
 	return true
 }

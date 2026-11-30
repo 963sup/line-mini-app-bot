@@ -3,14 +3,14 @@ package query
 import (
 	"context"
 
-	groupdto "github.com/963sup/line-mini-app-bot/internal/business/team/application/dto"
-	groupentity "github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
+	teamdto "github.com/963sup/line-mini-app-bot/internal/business/team/application/dto"
+	teamentity "github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
 )
 
 // GroupCatalog supplies the current product membership for both reads and listings.
 type GroupCatalog interface {
-	Get(context.Context, string, string) (groupentity.Group, error)
-	List(context.Context, string, string) (groupdto.Page, error)
+	Get(context.Context, string, string) (teamentity.Group, error)
+	List(context.Context, string, string) (teamdto.Page, error)
 }
 
 // ReferenceCatalog provides access checks for journal references.

@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	documentapp "github.com/963sup/line-mini-app-bot/internal/business/object/application/document"
-	"github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
-	object "github.com/963sup/line-mini-app-bot/internal/business/object/application/port"
+	objectdto "github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
+	objectport "github.com/963sup/line-mini-app-bot/internal/business/object/application/port"
 )
 
 type extraction func(context.Context, documentapp.Document) (documentapp.Extraction, error)
@@ -42,16 +42,16 @@ func TestDocumentEntrypointsReturnOnlyUnambiguousSourceLocations(t *testing.T) {
 			return "repeated\fPump\n 12 units repeated\f", nil
 		}),
 	}
-	doc := dto.Document{Filename: "estimate.pdf", Data: []byte("%PDF-test")}
+	doc := objectdto.Document{Filename: "estimate.pdf", Data: []byte("%PDF-test")}
 	result, err := bridge.PrepareCandidates(t.Context(), "actor", "repository", doc)
 	if err != nil {
 		t.Fatal(err)
 	}
-	draft, err := bridge.PrepareTemplate(t.Context(), "actor", object.DraftPreparation{Source: "document", Filename: doc.Filename, Data: doc.Data})
+	draft, err := bridge.PrepareTemplate(t.Context(), "actor", objectport.DraftPreparation{Source: "document", Filename: doc.Filename, Data: doc.Data})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, items := range [][]dto.Candidate{result.Candidates, draft} {
+	for _, items := range [][]objectdto.Candidate{result.Candidates, draft} {
 		if len(items) != 4 || items[0].Location == nil || *items[0].Location != "第 2 頁" ||
 			items[1].Location != nil || items[2].Location != nil || items[3].Location != &provided {
 			t.Fatalf("unexpected reviewed candidates: %+v", items)
@@ -71,12 +71,12 @@ func TestObjectPreparationReturnsOnlyDeliveredCandidates(t *testing.T) {
 		}
 		return documentapp.Extraction{Candidates: []documentapp.Candidate{{Name: "item", Quote: "item"}}, RawResponse: []byte("response")}, nil
 	})}
-	doc := dto.Document{Filename: "estimate.pdf", Data: []byte("source")}
+	doc := objectdto.Document{Filename: "estimate.pdf", Data: []byte("source")}
 	result, err := b.PrepareCandidates(t.Context(), "actor", "repository", doc)
 	if err != nil || len(result.Candidates) != 1 || result.Candidates[0].Name != "item" || string(result.RawResponse) != "response" || calls != 1 {
 		t.Fatalf("result=%+v err=%v calls=%d", result, err, calls)
 	}
-	items, err := b.PrepareTemplate(t.Context(), "actor", object.DraftPreparation{Source: "document", Filename: doc.Filename, Data: doc.Data})
+	items, err := b.PrepareTemplate(t.Context(), "actor", objectport.DraftPreparation{Source: "document", Filename: doc.Filename, Data: doc.Data})
 	if err != nil || len(items) != 1 || items[0].Name != "item" || calls != 2 {
 		t.Fatalf("template=%+v err=%v calls=%d", items, err, calls)
 	}
@@ -86,7 +86,7 @@ func TestObjectPreparationReturnsOnlyDeliveredCandidates(t *testing.T) {
 	if _, err := b.PrepareCandidates(t.Context(), "actor", "", doc); err == nil || calls != 2 {
 		t.Fatalf("missing target reached extractor: %v calls=%d", err, calls)
 	}
-	if _, err := b.PrepareTemplate(t.Context(), "", object.DraftPreparation{Source: "document", Filename: doc.Filename, Data: doc.Data}); err == nil || calls != 2 {
+	if _, err := b.PrepareTemplate(t.Context(), "", objectport.DraftPreparation{Source: "document", Filename: doc.Filename, Data: doc.Data}); err == nil || calls != 2 {
 		t.Fatalf("missing template actor reached extractor: %v calls=%d", err, calls)
 	}
 }
@@ -95,8 +95,8 @@ func TestObjectPreparationPreservesProviderFailureDetails(t *testing.T) {
 	b := &documentapp.Preparation{Extract: extraction(func(context.Context, documentapp.Document) (documentapp.Extraction, error) {
 		return documentapp.Extraction{RawResponse: []byte("incomplete")}, documentapp.ErrIncomplete
 	})}
-	result, err := b.PrepareCandidates(t.Context(), "actor", "repository", dto.Document{Filename: "estimate.pdf"})
-	if !errors.Is(err, object.ErrPreparationIncomplete) || string(result.RawResponse) != "incomplete" {
+	result, err := b.PrepareCandidates(t.Context(), "actor", "repository", objectdto.Document{Filename: "estimate.pdf"})
+	if !errors.Is(err, objectport.ErrPreparationIncomplete) || string(result.RawResponse) != "incomplete" {
 		t.Fatalf("result=%+v err=%v", result, err)
 	}
 }

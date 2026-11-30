@@ -7,34 +7,34 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/object/application/port"
-	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
+	objectport "github.com/963sup/line-mini-app-bot/internal/business/object/application/port"
+	objectentity "github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/event"
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
-	repository "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
 var creationKey = regexp.MustCompile(`^[A-Za-z0-9_-]{16,128}$`)
 
 func ValidCreationKey(key string) bool { return creationKey.MatchString(key) }
 
-func Create(ctx context.Context, store port.Store, r repositorydto.ContentScope, actor string, key string, c entity.Content) (entity.Object, error) {
-	c, e := entity.NormalizeCreation(c)
+func Create(ctx context.Context, store objectport.Store, r repositorydto.ContentScope, actor string, key string, c objectentity.Content) (objectentity.Object, error) {
+	c, e := objectentity.NormalizeCreation(c)
 	if e != nil || !creationKey.MatchString(key) {
-		return entity.Object{}, entity.ErrInput
+		return objectentity.Object{}, objectentity.ErrInput
 	}
 	return store.Create(ctx, r, actor, key, c)
 }
 
-func Update(ctx context.Context, store port.Store, r repositorydto.ContentScope, actor string, id string, u entity.Update) (entity.Object, error) {
-	if !repository.ValidID(id) {
-		return entity.Object{}, entity.ErrNotFound
+func Update(ctx context.Context, store objectport.Store, r repositorydto.ContentScope, actor string, id string, u objectentity.Update) (objectentity.Object, error) {
+	if !repositoryentity.ValidID(id) {
+		return objectentity.Object{}, objectentity.ErrNotFound
 	}
 	return store.Update(ctx, r, actor, id, u)
 }
 
 // DeliverQuantityEvents leaves unconfirmed publications pending for the next run.
-func DeliverQuantityEvents(ctx context.Context, store port.QuantityEvents, publish func(context.Context, string, event.Revision) error) error {
+func DeliverQuantityEvents(ctx context.Context, store objectport.QuantityEvents, publish func(context.Context, string, event.Revision) error) error {
 	pending, err := store.PendingQuantityEvents(ctx)
 	if err != nil {
 		return err

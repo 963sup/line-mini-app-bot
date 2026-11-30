@@ -16,14 +16,14 @@ import (
 	"testing"
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 	identityhttp "github.com/963sup/line-mini-app-bot/internal/business/identity/adapter/http"
-	members "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
-	memberline "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/line"
-	membership "github.com/963sup/line-mini-app-bot/internal/business/membership/application"
-	keys "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
-	provider "github.com/963sup/line-mini-app-bot/internal/platform/line"
-	bot "github.com/963sup/line-mini-app-bot/internal/transport/line"
+	"github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
+	"github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/line"
+	membershipapp "github.com/963sup/line-mini-app-bot/internal/business/membership/application"
+	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
+	lineplatform "github.com/963sup/line-mini-app-bot/internal/platform/line"
+	linetransport "github.com/963sup/line-mini-app-bot/internal/transport/line"
 	"github.com/google/uuid"
 	"github.com/line/line-bot-sdk-go/v8/linebot/messaging_api"
 	"google.golang.org/grpc/codes"
@@ -46,7 +46,7 @@ func TestMiniAppAndInvitationShareAccount(t *testing.T) {
 		t.Skip("requires Firestore emulator")
 	}
 	ctx := t.Context()
-	client, err := db.NewClient(ctx, "demo-paired-identity")
+	client, err := firestore.NewClient(ctx, "demo-paired-identity")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,17 +55,17 @@ func TestMiniAppAndInvitationShareAccount(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	check, err := newLineAccounts("123", "123", true, func() (*db.Client, error) { return client, nil })
+	check, err := newLineAccounts("123", "123", true, func() (*firestore.Client, error) { return client, nil })
 	if err != nil {
 		t.Fatal(err)
 	}
 	subject := "U" + strings.ReplaceAll(uuid.NewString(), "-", "")
 	mux := http.NewServeMux()
-	auth := identityhttp.Authenticator{ChannelID: "11", ResolveAccount: check.Resolve, Verifier: &provider.Verifier{ChannelID: "11", Client: &http.Client{Transport: miniAppRoundTrip(func(*http.Request) (*http.Response, error) {
+	auth := identityhttp.Authenticator{ChannelID: "11", ResolveAccount: check.Resolve, Verifier: &lineplatform.Verifier{ChannelID: "11", Client: &http.Client{Transport: miniAppRoundTrip(func(*http.Request) (*http.Response, error) {
 		body := fmt.Sprintf(`{"iss":"https://access.line.me","aud":"11","sub":%q,"exp":%d}`, subject, time.Now().Add(time.Hour).Unix())
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
 	})}}}
-	auth.Sessions, err = newSessions(true, func() (*db.Client, error) { return client, nil }, "11")
+	auth.Sessions, err = newSessions(true, func() (*firestore.Client, error) { return client, nil }, "11")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestMiniAppAndInvitationShareAccount(t *testing.T) {
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &user) != nil || uuid.Validate(user.UserID) != nil || user.UserID == subject {
 		t.Fatalf("me: %d %s", w.Code, w.Body)
 	}
-	binding := client.Collection("externalIdentities").Doc(keys.Encode("https://access.line.me", "123", subject))
+	binding := client.Collection("externalIdentities").Doc(firestorekey.Encode("https://access.line.me", "123", subject))
 	snap, err := binding.Get(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -99,22 +99,22 @@ func TestMiniAppAndInvitationShareAccount(t *testing.T) {
 	}
 	store := newMembershipStore(client, uuid.NewString())
 	root := client.Collection("channels").Doc(store.Channel)
-	orgStore := orgdb.Store{DB: store.DB, Channel: store.Channel, OpenOrganization: members.OpenOrganization}
+	orgStore := orgdb.Store{DB: store.DB, Channel: store.Channel, OpenOrganization: membershipdb.OpenOrganization}
 	resource, err := orgStore.Create(ctx, "owner", "Org")
 	if err != nil {
 		t.Fatal(err)
 	}
 	org := root.Collection("organizations").Doc(resource.ID)
-	service := membership.Service{Store: store, Code: func(string, string) string { return base64.RawURLEncoding.EncodeToString(make([]byte, 32)) }}
+	service := membershipapp.Service{Store: store, Code: func(string, string) string { return base64.RawURLEncoding.EncodeToString(make([]byte, 32)) }}
 	code, err := service.Invite(ctx, "owner", "invite", org.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	rel := root.Collection("memberships").Doc(keys.Encode("organization", org.ID, accountID))
+	rel := root.Collection("memberships").Doc(firestorekey.Encode("organization", org.ID, accountID))
 	if _, err := rel.Get(ctx); status.Code(err) != codes.NotFound {
 		t.Fatalf("membership before acceptance: %v", err)
 	}
-	handler := bot.WebhookHandler("test-secret", func(context.Context, string, messaging_api.MessageInterface) error { return nil }, bot.Dispatch{ResolveAccount: check.Resolve, EarlyCommands: []bot.Handler{memberline.Handler(&service)}})
+	handler := linetransport.WebhookHandler("test-secret", func(context.Context, string, messaging_api.MessageInterface) error { return nil }, linetransport.Dispatch{ResolveAccount: check.Resolve, EarlyCommands: []linetransport.Handler{membershipline.Handler(&service)}})
 	body := fmt.Sprintf(`{"events":[{"type":"message","mode":"active","source":{"type":"user","userId":%q},"webhookEventId":"accept","replyToken":"reply","message":{"type":"text","text":%q}}]}`, subject, "接受邀請 "+code)
 	send := func() *httptest.ResponseRecorder {
 		mac := hmac.New(sha256.New, []byte("test-secret"))
@@ -127,7 +127,7 @@ func TestMiniAppAndInvitationShareAccount(t *testing.T) {
 	}
 	account := client.Collection("users").Doc(accountID)
 	setState := func(state string) {
-		if _, err := account.Update(ctx, []db.Update{{Path: "state", Value: state}}); err != nil {
+		if _, err := account.Update(ctx, []firestore.Update{{Path: "state", Value: state}}); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -1,8 +1,8 @@
 package entity
 
 import (
-	labelmodel "github.com/963sup/line-mini-app-bot/internal/business/label/domain"
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	labeldomain "github.com/963sup/line-mini-app-bot/internal/business/label/domain"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
 import (
@@ -12,7 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/issue/domain/policy"
+	issuepolicy "github.com/963sup/line-mini-app-bot/internal/business/issue/domain/policy"
 )
 
 var (
@@ -58,19 +58,19 @@ func ApplyUpdate(current Issue, actor string, input Update) (Issue, error) {
 		return Issue{}, ErrForbidden
 	}
 	content, err := Normalize(input.Content)
-	if err != nil || !policy.ValidState(input.State) || input.ExpectedVersion < 1 {
+	if err != nil || !issuepolicy.ValidState(input.State) || input.ExpectedVersion < 1 {
 		return Issue{}, ErrInput
 	}
 	if current.Version != input.ExpectedVersion {
 		return Issue{}, ErrConflict
 	}
-	allowed := policy.CanTransition(current.State, input.State)
+	allowed := issuepolicy.CanTransition(current.State, input.State)
 	if !allowed {
 		return Issue{}, ErrInput
 	}
 	ids := current.LabelIDs
 	if input.LabelIDs != nil {
-		ids, err = labelmodel.NormalizeIDs(*input.LabelIDs)
+		ids, err = labeldomain.NormalizeIDs(*input.LabelIDs)
 		if err != nil {
 			return Issue{}, ErrInput
 		}
@@ -78,14 +78,14 @@ func ApplyUpdate(current Issue, actor string, input Update) (Issue, error) {
 	milestoneID := current.MilestoneID
 	if input.MilestoneID != nil {
 		milestoneID = *input.MilestoneID
-		if milestoneID != "" && !repositoryDomainEntity.ValidID(milestoneID) {
+		if milestoneID != "" && !repositoryentity.ValidID(milestoneID) {
 			return Issue{}, ErrInput
 		}
 	}
 	if milestoneID == current.MilestoneID && current.Title == content.Title && current.Body == content.Body && current.State == input.State && slices.Equal(current.LabelIDs, ids) {
 		return current, nil
 	}
-	if current.Version >= repositoryDomainEntity.MaxResourceNumber {
+	if current.Version >= repositoryentity.MaxResourceNumber {
 		return Issue{}, ErrConflict
 	}
 	current.Title, current.Body, current.State = content.Title, content.Body, input.State

@@ -12,7 +12,7 @@ import (
 	issuedto "github.com/963sup/line-mini-app-bot/internal/business/issue/application/dto"
 	issueentity "github.com/963sup/line-mini-app-bot/internal/business/issue/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -44,7 +44,7 @@ func Register(mux *http.ServeMux, service *issueapplication.Service, auth Authen
 				return nil
 			}},
 			ErrorHandlerWithOpts: func(_ context.Context, _ error, w http.ResponseWriter, _ *http.Request, _ middleware.ErrorHandlerOpts) {
-				transport.WriteRequestError(w, 400, "invalid_input", "請求資料不符合問題契約。", false)
+				httptransport.WriteRequestError(w, 400, "invalid_input", "請求資料不符合問題契約。", false)
 			},
 		})(next)
 		return http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -54,25 +54,25 @@ func Register(mux *http.ServeMux, service *issueapplication.Service, auth Authen
 				return
 			}
 			if service == nil {
-				transport.WriteAPIError(w, 503, "not_configured", "問題尚未啟用。")
+				httptransport.WriteAPIError(w, 503, "not_configured", "問題尚未啟用。")
 				return
 			}
 			if r.Method == http.MethodHead {
 				r = r.Clone(r.Context())
 				r.Method = http.MethodGet
 			}
-			if !transport.ValidateUniqueQuery(w, r) {
+			if !httptransport.ValidateUniqueQuery(w, r) {
 				return
 			}
 			if r.Method == http.MethodPost || r.Method == http.MethodPatch {
 				media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 				if err != nil || media != "application/json" {
-					transport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
+					httptransport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
 					return
 				}
 				r.Body = http.MaxBytesReader(w, r.Body, 65536)
 				if r.Method == http.MethodPost && len(r.Header.Values("Idempotency-Key")) != 1 {
-					transport.WriteRequestError(w, 400, "invalid_input", "請提供唯一的重試識別碼。", false)
+					httptransport.WriteRequestError(w, 400, "invalid_input", "請提供唯一的重試識別碼。", false)
 					return
 				}
 			}
@@ -110,7 +110,7 @@ func writeError(w http.ResponseWriter, err error) bool {
 	case errors.Is(err, issueentity.ErrCreationConflict):
 		code, status, message = "idempotency_conflict", 409, "重試識別碼已用於不同內容，請先確認原問題。"
 	}
-	transport.WriteResourceError(w, status, code, message, err, code == "unavailable")
+	httptransport.WriteResourceError(w, status, code, message, err, code == "unavailable")
 	return true
 }
 
@@ -133,24 +133,24 @@ func (s *issueServer) ListIssues(w http.ResponseWriter, r *http.Request, reposit
 	for _, i := range page.Items {
 		items = append(items, view(i, authentication.UserID(r.Context())))
 	}
-	transport.WriteJSON(w, 200, generated.IssuePage{Items: items, NextCursor: page.NextCursor})
+	httptransport.WriteJSON(w, 200, generated.IssuePage{Items: items, NextCursor: page.NextCursor})
 }
 
 func (s *issueServer) GetIssue(w http.ResponseWriter, r *http.Request, repositoryId string, id string) {
 	i, err := s.service.Get(r.Context(), authentication.UserID(r.Context()), repositoryId, id)
 	if !writeError(w, err) {
-		transport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
+		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
 func (s *issueServer) CreateIssue(w http.ResponseWriter, r *http.Request, repositoryId string, params generated.CreateIssueParams) {
 	var input generated.IssueCreation
-	if !transport.ReadJSON(w, r, &input, "問題資料無效。") {
+	if !httptransport.ReadJSON(w, r, &input, "問題資料無效。") {
 		return
 	}
 	i, err := s.service.Create(r.Context(), authentication.UserID(r.Context()), repositoryId, params.IdempotencyKey, issueentity.Content{Title: input.Title, Body: input.Body})
 	if !writeError(w, err) {
-		transport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
+		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
@@ -159,20 +159,20 @@ func (s *issueServer) UpdateIssue(w http.ResponseWriter, r *http.Request, reposi
 		generated.IssueUpdate
 		MilestoneID json.RawMessage `json:"milestoneId"`
 	}
-	if !transport.ReadJSON(w, r, &input, "問題資料無效。") {
+	if !httptransport.ReadJSON(w, r, &input, "問題資料無效。") {
 		return
 	}
 	var milestone *string
 	if len(input.MilestoneID) > 0 {
 		v := ""
 		if string(input.MilestoneID) != "null" && json.Unmarshal(input.MilestoneID, &v) != nil {
-			transport.WriteRequestError(w, 400, "invalid_input", "里程碑資料無效。", false)
+			httptransport.WriteRequestError(w, 400, "invalid_input", "里程碑資料無效。", false)
 			return
 		}
 		milestone = &v
 	}
 	i, err := s.service.Update(r.Context(), authentication.UserID(r.Context()), repositoryId, id, issueentity.Update{Content: issueentity.Content{Title: input.Title, Body: input.Body}, State: string(input.State), ExpectedVersion: input.ExpectedVersion, LabelIDs: input.LabelIds, MilestoneID: milestone})
 	if !writeError(w, err) {
-		transport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
+		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }

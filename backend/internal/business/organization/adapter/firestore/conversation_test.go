@@ -9,7 +9,7 @@ import (
 	"cloud.google.com/go/firestore"
 	enterprisedb "github.com/963sup/line-mini-app-bot/internal/business/enterprise/adapter/firestore"
 	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
-	dto "github.com/963sup/line-mini-app-bot/internal/business/organization/application/dto"
+	organizationdto "github.com/963sup/line-mini-app-bot/internal/business/organization/application/dto"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"github.com/google/uuid"
 )
@@ -32,7 +32,7 @@ func TestCreationConversation(t *testing.T) {
 	root := db.Collection("channels").Doc(s.Channel)
 	user := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	at := time.Now().Add(-time.Minute)
-	send := func(key, text string) *dto.CreationReply {
+	send := func(key, text string) *organizationdto.CreationReply {
 		t.Helper()
 		at = at.Add(time.Millisecond)
 		r, e := s.Conversation(ctx, user, key, text, at)

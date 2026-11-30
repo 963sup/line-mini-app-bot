@@ -13,7 +13,7 @@ import (
 	attendanceport "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/port"
 	attendanceservice "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/service"
 	attendancevalueobject "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/valueobject"
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 )
 
@@ -21,7 +21,7 @@ func (s *attendanceServer) SubmitAttendancePunch(w http.ResponseWriter, r *http.
 	bot, app := s.bot, s.app
 
 	if bot == nil {
-		transport.WriteAPIError(w, 503, "not_configured", "出勤尚未啟用。")
+		httptransport.WriteAPIError(w, 503, "not_configured", "出勤尚未啟用。")
 		return
 	}
 	store := bot.store
@@ -31,7 +31,7 @@ func (s *attendanceServer) SubmitAttendancePunch(w http.ResponseWriter, r *http.
 	}
 	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || media != "application/json" {
-		transport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
+		httptransport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 2048)
@@ -39,17 +39,17 @@ func (s *attendanceServer) SubmitAttendancePunch(w http.ResponseWriter, r *http.
 	decoder.DisallowUnknownFields()
 	var input generated.PunchRequest
 	if err := decoder.Decode(&input); err != nil {
-		transport.WriteAPIError(w, 400, "invalid_input", "打卡資料無效。")
+		httptransport.WriteAPIError(w, 400, "invalid_input", "打卡資料無效。")
 		return
 	}
 	var extra any
 	if decoder.Decode(&extra) != io.EOF {
-		transport.WriteAPIError(w, 400, "invalid_input", "打卡資料無效。")
+		httptransport.WriteAPIError(w, 400, "invalid_input", "打卡資料無效。")
 		return
 	}
 	now := time.Now().UTC()
 	if !requestIDPattern.MatchString(input.RequestId) || !validAttendanceLocation(locationInput{Latitude: &input.Latitude, Longitude: &input.Longitude, AccuracyMeters: &input.AccuracyMeters, CapturedAt: &input.CapturedAt}, now) {
-		transport.WriteAPIError(w, 400, "invalid_position", "位置資料無效或過期，請重新取得位置。")
+		httptransport.WriteAPIError(w, 400, "invalid_position", "位置資料無效或過期，請重新取得位置。")
 		return
 	}
 	position := attendancevalueobject.Position{Latitude: input.Latitude, Longitude: input.Longitude, AccuracyMeters: input.AccuracyMeters, CapturedAt: input.CapturedAt}
@@ -57,14 +57,14 @@ func (s *attendanceServer) SubmitAttendancePunch(w http.ResponseWriter, r *http.
 	defer cancel()
 	result, err := store.SubmitPunch(ctx, input.RequestId, user, position, now)
 	if errors.Is(err, attendanceport.ErrInvalidRequest) {
-		transport.WriteAPIError(w, 403, "invalid_request", "此打卡連結已過期或不屬於本人，請回原群組重新操作。")
+		httptransport.WriteAPIError(w, 403, "invalid_request", "此打卡連結已過期或不屬於本人，請回原群組重新操作。")
 		return
 	}
 	if err != nil {
-		transport.WriteAPIError(w, 503, "unavailable", "暫時無法確認打卡結果，請重試或私訊查詢本人紀錄。")
+		httptransport.WriteAPIError(w, 503, "unavailable", "暫時無法確認打卡結果，請重試或私訊查詢本人紀錄。")
 		return
 	}
-	transport.WriteJSON(w, 200, bot.punchResponse(result))
+	httptransport.WriteJSON(w, 200, bot.punchResponse(result))
 }
 
 func validAttendanceLocation(input locationInput, now time.Time) bool {

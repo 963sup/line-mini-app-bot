@@ -1,10 +1,10 @@
 package dto
 
 import (
-	"github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
+	teamentity "github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
 )
 
 type Page struct {
-	Items      []entity.Group
+	Items      []teamentity.Group
 	NextCursor string
 }

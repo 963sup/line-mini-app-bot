@@ -19,7 +19,7 @@ import (
 	searchrepository "github.com/963sup/line-mini-app-bot/internal/business/search/adapter/repository"
 	searchquery "github.com/963sup/line-mini-app-bot/internal/business/search/application/query"
 	teamdb "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/firestore"
-	groupevent "github.com/963sup/line-mini-app-bot/internal/business/team/domain/event"
+	teamevent "github.com/963sup/line-mini-app-bot/internal/business/team/domain/event"
 	browser "github.com/963sup/line-mini-app-bot/internal/transport/http/browser"
 )
 
@@ -32,7 +32,7 @@ func (group chatMember) IsMember(_ context.Context, id, _ string) (bool, error) 
 func runTeamBrowser(t *testing.T, out string, mux *http.ServeMux, teams teamdb.Store, observer teamdb.LINEObservation, user, org, repoGroup string, auth *identityhttp.Authenticator, repos *repodb.Store) {
 	t.Helper()
 	group := "C" + strings.Repeat("b", 32)
-	if err := observer.Observe(t.Context(), groupevent.Observation{GroupID: group, EventID: "browser-join", Status: "ACTIVE", Name: "Browser room", At: time.Now()}); err != nil {
+	if err := observer.Observe(t.Context(), teamevent.Observation{GroupID: group, EventID: "browser-join", Status: "ACTIVE", Name: "Browser room", At: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := teams.DB.Collection("channels").Doc(teams.Channel).Collection("lineGroupSetupOperators").Doc(group).Set(t.Context(), map[string]any{"userId": user}); err != nil {

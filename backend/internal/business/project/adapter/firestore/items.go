@@ -13,7 +13,7 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"github.com/963sup/line-mini-app-bot/internal/platform/grpcstatus"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -31,14 +31,14 @@ type itemDocument struct {
 	CreatedAt          time.Time `firestore:"createdAt"`
 }
 
-func (s *Store) sourceIssue(tx *db.Transaction, actor string, source projectDomainEntity.Source, id string) (projectDomainEntity.Item, error) {
+func (s *Store) sourceIssue(tx *firestore.Transaction, actor string, source projectDomainEntity.Source, id string) (projectDomainEntity.Item, error) {
 	if err := s.checkSourceRepository(tx, actor, source); err != nil {
 		return projectDomainEntity.Item{}, err
 	}
 	return s.readIssue(tx, source.ID, id)
 }
 
-func (s *Store) readIssue(tx *db.Transaction, repositoryID, id string) (projectDomainEntity.Item, error) {
+func (s *Store) readIssue(tx *firestore.Transaction, repositoryID, id string) (projectDomainEntity.Item, error) {
 	if s.Sources.Issue == nil {
 		return projectDomainEntity.Item{}, projectDomainEntity.ErrUnavailable
 	}
@@ -49,7 +49,7 @@ func (s *Store) readIssue(tx *db.Transaction, repositoryID, id string) (projectD
 	return projectDomainEntity.Item{IssueID: id, Title: title, State: state}, err
 }
 
-func decodeItem(snap *db.DocumentSnapshot, pid string) (itemDocument, error) {
+func decodeItem(snap *firestore.DocumentSnapshot, pid string) (itemDocument, error) {
 	var d itemDocument
 	if e := snap.DataTo(&d); e != nil {
 		return itemDocument{}, e
@@ -64,7 +64,7 @@ func decodeItem(snap *db.DocumentSnapshot, pid string) (itemDocument, error) {
 	return d, nil
 }
 
-func (s *Store) readItem(tx *db.Transaction, r projectApplicationPort.Scope, pid string, snap *db.DocumentSnapshot) (projectDomainEntity.Item, error) {
+func (s *Store) readItem(tx *firestore.Transaction, r projectApplicationPort.Scope, pid string, snap *firestore.DocumentSnapshot) (projectDomainEntity.Item, error) {
 	d, e := decodeItem(snap, pid)
 	if e != nil {
 		return projectDomainEntity.Item{}, e
@@ -80,7 +80,7 @@ func (s *Store) readItem(tx *db.Transaction, r projectApplicationPort.Scope, pid
 	return i, nil
 }
 
-func requireProjectLink(tx *db.Transaction, project *db.DocumentRef, sourceID string) error {
+func requireProjectLink(tx *firestore.Transaction, project *firestore.DocumentRef, sourceID string) error {
 	_, err := tx.Get(project.Collection("linkedRepositories").Doc(sourceID))
 	if status.Code(err) == codes.NotFound {
 		return projectDomainEntity.ErrSourceUnavailable
@@ -92,7 +92,7 @@ func (s *Store) Progress(ctx context.Context, r projectApplicationPort.Scope, re
 	defer func() { err = grpcstatus.NormalizeContextError(err) }()
 	r.SourceRepositoryID = result.DefaultRepositoryID
 	parent := s.ownerDoc(r.OwnerType, r.OwnerID)
-	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		if e := s.checkProjectOwner(tx, r, parent); e != nil {
 			return e
 		}
@@ -134,7 +134,7 @@ func (s *Store) Progress(ctx context.Context, r projectApplicationPort.Scope, re
 			}
 		}
 		return nil
-	}, db.ReadOnly)
+	}, firestore.ReadOnly)
 }
 
 func (s *Store) ListItems(ctx context.Context, r projectApplicationPort.Scope, actor, pid, token string) (result projectDomainEntity.ItemPage, err error) {
@@ -146,11 +146,11 @@ func (s *Store) ListItems(ctx context.Context, r projectApplicationPort.Scope, a
 	scope := []string{s.ChannelID, r.OwnerType, r.OwnerID, actor, pid}
 	root := s.ownerDoc(r.OwnerType, r.OwnerID)
 	parent := root.Collection("projects").Doc(pid)
-	q, e := applyListCursor(parent.Collection("items").OrderBy(db.DocumentID, db.Asc), token, scope)
+	q, e := applyListCursor(parent.Collection("items").OrderBy(firestore.DocumentID, firestore.Asc), token, scope)
 	if e != nil {
 		return result, e
 	}
-	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		result = projectDomainEntity.ItemPage{Items: []projectDomainEntity.Item{}}
 		if e := s.checkProjectOwner(tx, r, root); e != nil {
 			return e
@@ -188,7 +188,7 @@ func (s *Store) ListItems(ctx context.Context, r projectApplicationPort.Scope, a
 			result.NextCursor = firestorekey.EncodeCursor(scope, snaps[len(snaps)-1].Ref.ID)
 		}
 		return nil
-	}, db.ReadOnly)
+	}, firestore.ReadOnly)
 	if err != nil {
 		return projectDomainEntity.ItemPage{}, err
 	}
@@ -208,7 +208,7 @@ func (s *Store) ChangeItem(ctx context.Context, r projectApplicationPort.Scope, 
 	}
 	ref := parent.Collection("items").Doc(itemID)
 	now := time.Now().UTC().Truncate(time.Microsecond)
-	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		if e := s.checkProjectOwner(tx, r, root); e != nil {
 			return e
 		}

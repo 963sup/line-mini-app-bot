@@ -11,7 +11,7 @@ import (
 	attendancequery "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/query"
 	attendanceentity "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/entity"
 	attendanceservice "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/service"
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 )
 
@@ -27,7 +27,7 @@ func recordView(r attendanceentity.Record) attendanceRecordView {
 func (s *attendanceServer) query(w http.ResponseWriter, r *http.Request, serve func(context.Context, attendanceport.RecordQueries, string)) {
 	bot, app := s.bot, s.app
 	if bot == nil {
-		transport.WriteAPIError(w, 503, "not_configured", "出勤尚未啟用。")
+		httptransport.WriteAPIError(w, 503, "not_configured", "出勤尚未啟用。")
 		return
 	}
 	user, _, ok := app.Authenticate(w, r)
@@ -54,7 +54,7 @@ func (s *attendanceServer) ListAttendanceGroupPage(w http.ResponseWriter, r *htt
 		for _, id := range page.Items {
 			items = append(items, generated.GroupItem{Id: id, Name: s.bot.historyGroupName(ctx, id)})
 		}
-		transport.WriteJSON(w, 200, generated.GroupPage{Items: items, NextCursor: page.NextCursor, AsOf: time.Now().UTC(), QueryMode: page.QueryMode})
+		httptransport.WriteJSON(w, 200, generated.GroupPage{Items: items, NextCursor: page.NextCursor, AsOf: time.Now().UTC(), QueryMode: page.QueryMode})
 	})
 }
 
@@ -76,7 +76,7 @@ func (s *attendanceServer) ListAttendanceRecords(w http.ResponseWriter, r *http.
 		for _, record := range page.Items {
 			items = append(items, recordView(record))
 		}
-		transport.WriteJSON(w, 200, generated.RecordPage{Items: items, NextCursor: page.NextCursor, AsOf: time.Now().UTC(), QueryMode: page.QueryMode})
+		httptransport.WriteJSON(w, 200, generated.RecordPage{Items: items, NextCursor: page.NextCursor, AsOf: time.Now().UTC(), QueryMode: page.QueryMode})
 	})
 }
 
@@ -92,7 +92,7 @@ func (s *attendanceServer) GetAttendanceMonthlySummary(w http.ResponseWriter, r 
 		}
 		calculation := calculationView(report.Calculation)
 		calculation.OtherNoticeCount = pointerInt64(report.Calculation.OtherNoticeCount())
-		transport.WriteJSON(w, 200, generated.MonthlySummary{Calculation: calculation, Count: int64(len(report.Records)), AsOf: time.Now().UTC()})
+		httptransport.WriteJSON(w, 200, generated.MonthlySummary{Calculation: calculation, Count: int64(len(report.Records)), AsOf: time.Now().UTC()})
 	})
 }
 
@@ -101,14 +101,14 @@ func (s *attendanceServer) GetAttendanceRecord(w http.ResponseWriter, r *http.Re
 		group := params.Group
 
 		if !validAttendanceGroup(group) || !correctionIDPattern.MatchString(id) {
-			transport.WriteAPIError(w, 400, "invalid_input", "請提供有效的群組與班次。")
+			httptransport.WriteAPIError(w, 400, "invalid_input", "請提供有效的群組與班次。")
 			return
 		}
 		record, err := store.Record(ctx, user, group, id)
 		if attendanceQueryError(w, err) {
 			return
 		}
-		transport.WriteJSON(w, 200, recordView(record))
+		httptransport.WriteJSON(w, 200, recordView(record))
 	})
 }
 
@@ -118,12 +118,12 @@ func attendancePageInput(w http.ResponseWriter, pageSize *int, value *string) (i
 		size = *pageSize
 	}
 	if size < 1 || size > 100 {
-		transport.WriteAPIError(w, 400, "invalid_input", "每頁筆數須介於 1 至 100。")
+		httptransport.WriteAPIError(w, 400, "invalid_input", "每頁筆數須介於 1 至 100。")
 		return 0, "", false
 	}
 	cursor := optionalString(value)
 	if len(cursor) > 4096 {
-		transport.WriteAPIError(w, 400, "invalid_cursor", "分頁已失效，請重新查詢。")
+		httptransport.WriteAPIError(w, 400, "invalid_cursor", "分頁已失效，請重新查詢。")
 		return 0, "", false
 	}
 	return size, cursor, true
@@ -145,7 +145,7 @@ func attendanceMonthInput(w http.ResponseWriter, group, value string, bot *Atten
 	}
 	month, err := time.ParseInLocation("2006-01", value, zone)
 	if err != nil || (!validAttendanceGroup(group) && (!allowAllGroups || group != "")) {
-		transport.WriteAPIError(w, 400, "invalid_input", "群組或月份格式無效。")
+		httptransport.WriteAPIError(w, 400, "invalid_input", "群組或月份格式無效。")
 		return "", time.Time{}, false
 	}
 	return group, month, true
@@ -157,18 +157,18 @@ func attendanceQueryError(w http.ResponseWriter, err error) bool {
 	}
 	switch {
 	case errors.Is(err, attendancedto.ErrInvalidCursor):
-		transport.WriteServiceError(w, 400, "invalid_cursor", "分頁已失效，請重新查詢。", err)
+		httptransport.WriteServiceError(w, 400, "invalid_cursor", "分頁已失效，請重新查詢。", err)
 	case errors.Is(err, attendanceentity.ErrRecordNotFound):
-		transport.WriteServiceError(w, 404, "not_found", "找不到此班次。", err)
+		httptransport.WriteServiceError(w, 404, "not_found", "找不到此班次。", err)
 	default:
-		transport.WriteServiceError(w, 503, "unavailable", "暫時無法讀取出勤，請重試。", err)
+		httptransport.WriteServiceError(w, 503, "unavailable", "暫時無法讀取出勤，請重試。", err)
 	}
 	return true
 }
 
 func (s *attendanceServer) GetAttendanceDailyHeadcount(w http.ResponseWriter, r *http.Request, params generated.GetAttendanceDailyHeadcountParams) {
 	if s.bot == nil {
-		transport.WriteAPIError(w, 503, "not_configured", "出勤尚未啟用。")
+		httptransport.WriteAPIError(w, 503, "not_configured", "出勤尚未啟用。")
 		return
 	}
 	user, _, ok := s.app.Authenticate(w, r)
@@ -178,7 +178,7 @@ func (s *attendanceServer) GetAttendanceDailyHeadcount(w http.ResponseWriter, r 
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
 	if s.bot.membership == nil {
-		transport.WriteAPIError(w, 503, "unavailable", "暫時無法查詢出勤參考。")
+		httptransport.WriteAPIError(w, 503, "unavailable", "暫時無法查詢出勤參考。")
 		return
 	}
 	member, err := s.bot.membership.IsMember(ctx, params.Group, user)
@@ -186,7 +186,7 @@ func (s *attendanceServer) GetAttendanceDailyHeadcount(w http.ResponseWriter, r 
 		return
 	}
 	if !member {
-		transport.WriteAPIError(w, 403, "not_member", "無法確認你是此群組成員。")
+		httptransport.WriteAPIError(w, 403, "not_member", "無法確認你是此群組成員。")
 		return
 	}
 	reader := s.bot.store
@@ -195,6 +195,6 @@ func (s *attendanceServer) GetAttendanceDailyHeadcount(w http.ResponseWriter, r 
 	start := time.Date(year, month, day, 0, 0, 0, 0, zone)
 	count, err := reader.DailyHeadcount(ctx, params.Group, start, start.AddDate(0, 0, 1))
 	if !attendanceQueryError(w, err) {
-		transport.WriteJSON(w, 200, generated.AttendanceDailyHeadcount{Count: count, AsOf: time.Now().UTC()})
+		httptransport.WriteJSON(w, 200, generated.AttendanceDailyHeadcount{Count: count, AsOf: time.Now().UTC()})
 	}
 }

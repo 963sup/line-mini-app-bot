@@ -5,9 +5,9 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore"
-	groupport "github.com/963sup/line-mini-app-bot/internal/business/team/application/port"
-	groupentity "github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
-	groupevent "github.com/963sup/line-mini-app-bot/internal/business/team/domain/event"
+	teamport "github.com/963sup/line-mini-app-bot/internal/business/team/application/port"
+	teamentity "github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
+	teamevent "github.com/963sup/line-mini-app-bot/internal/business/team/domain/event"
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -22,20 +22,20 @@ func (s LINEObservation) ref(id string) *firestore.DocumentRef {
 	return s.DB.Collection("channels").Doc(s.Channel).Collection("teamLineGroups").Doc(id)
 }
 
-func (s LINEObservation) GetByID(ctx context.Context, id string) (groupentity.Group, error) {
+func (s LINEObservation) GetByID(ctx context.Context, id string) (teamentity.Group, error) {
 	snap, err := s.ref(id).Get(ctx)
 	if status.Code(err) == codes.NotFound {
-		return groupentity.Group{}, groupentity.ErrNotFound
+		return teamentity.Group{}, teamentity.ErrNotFound
 	}
 	if err != nil {
-		return groupentity.Group{}, err
+		return teamentity.Group{}, err
 	}
 	var team struct {
 		Name         string `firestore:"name"`
 		Disconnected *bool  `firestore:"lineDisconnected"`
 	}
 	if err := snap.DataTo(&team); err != nil {
-		return groupentity.Group{}, err
+		return teamentity.Group{}, err
 	}
 	connection := ""
 	if team.Disconnected != nil {
@@ -44,13 +44,13 @@ func (s LINEObservation) GetByID(ctx context.Context, id string) (groupentity.Gr
 			connection = "INACTIVE"
 		}
 	}
-	return groupentity.Group{ID: id, GroupID: id, Name: team.Name, Status: connection}, nil
+	return teamentity.Group{ID: id, GroupID: id, Name: team.Name, Status: connection}, nil
 }
 
-func (s LINEObservation) Observe(ctx context.Context, event groupevent.Observation) error {
+func (s LINEObservation) Observe(ctx context.Context, event teamevent.Observation) error {
 	if !lineid.ValidGroup(event.GroupID) || event.EventID == "" || event.At.IsZero() ||
 		(event.Status != "ACTIVE" && event.Status != "INACTIVE") {
-		return groupport.ErrUnavailable
+		return teamport.ErrUnavailable
 	}
 	// Firestore timestamps retain microseconds. Compare at the stored precision on replay.
 	event.At = event.At.Truncate(time.Microsecond)
@@ -70,7 +70,7 @@ func (s LINEObservation) Observe(ctx context.Context, event groupevent.Observati
 			}
 			teamID = previous.TeamID
 			if previous.At.IsZero() || previous.ID == "" || previous.Disconnected == nil {
-				return groupport.ErrUnavailable
+				return teamport.ErrUnavailable
 			}
 			if event.At.Before(previous.At) || event.At.Equal(previous.At) && (event.EventID == previous.ID || *previous.Disconnected) {
 				return nil
@@ -83,7 +83,7 @@ func (s LINEObservation) Observe(ctx context.Context, event groupevent.Observati
 			fields["name"] = event.Name
 			if teamID != "" {
 				if !validTeamID(teamID) {
-					return groupport.ErrUnavailable
+					return teamport.ErrUnavailable
 				}
 				if err := tx.Update(ref.Parent.Parent.Collection("teams").Doc(teamID), []firestore.Update{{Path: "name", Value: event.Name}}); err != nil {
 					return err

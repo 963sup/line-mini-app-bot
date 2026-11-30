@@ -1,7 +1,7 @@
 package command
 
 import (
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
 import (
@@ -9,50 +9,50 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/discussion/application/port"
-	"github.com/963sup/line-mini-app-bot/internal/business/discussion/domain/entity"
+	discussionport "github.com/963sup/line-mini-app-bot/internal/business/discussion/application/port"
+	discussionentity "github.com/963sup/line-mini-app-bot/internal/business/discussion/domain/entity"
 )
 
 var creationKey = regexp.MustCompile(`^[A-Za-z0-9_-]{16,128}$`)
 
-type Service struct{ port.Access }
+type Service struct{ discussionport.Access }
 
-func (s *Service) Create(ctx context.Context, actorID, repositoryID, idempotencyKey string, content entity.Content) (entity.Discussion, error) {
+func (s *Service) Create(ctx context.Context, actorID, repositoryID, idempotencyKey string, content discussionentity.Content) (discussionentity.Discussion, error) {
 	repo, err := s.Scope(ctx, actorID, repositoryID)
 	if err != nil {
-		return entity.Discussion{}, err
+		return discussionentity.Discussion{}, err
 	}
-	content, err = entity.Normalize(content)
+	content, err = discussionentity.Normalize(content)
 	if err != nil || !creationKey.MatchString(idempotencyKey) {
-		return entity.Discussion{}, entity.ErrInput
+		return discussionentity.Discussion{}, discussionentity.ErrInput
 	}
 	return s.Store.Create(ctx, repo, actorID, idempotencyKey, content)
 }
 
-func (s *Service) Update(ctx context.Context, actor, repositoryID, id string, input entity.Update) (entity.Discussion, error) {
+func (s *Service) Update(ctx context.Context, actor, repositoryID, id string, input discussionentity.Update) (discussionentity.Discussion, error) {
 	r, err := s.Scope(ctx, actor, repositoryID)
 	if err != nil {
-		return entity.Discussion{}, err
+		return discussionentity.Discussion{}, err
 	}
-	if !repositoryDomainEntity.ValidID(id) {
-		return entity.Discussion{}, entity.ErrNotFound
+	if !repositoryentity.ValidID(id) {
+		return discussionentity.Discussion{}, discussionentity.ErrNotFound
 	}
 	now := time.Now().UTC().Truncate(time.Microsecond)
-	return s.Store.RunUpdate(ctx, r, id, func(work port.UpdateWork) (entity.Discussion, error) {
+	return s.Store.RunUpdate(ctx, r, id, func(work discussionport.UpdateWork) (discussionentity.Discussion, error) {
 		if err := work.CheckRepository(actor); err != nil {
-			return entity.Discussion{}, err
+			return discussionentity.Discussion{}, err
 		}
 		current, err := work.Current()
 		if err != nil {
-			return entity.Discussion{}, err
+			return discussionentity.Discussion{}, err
 		}
-		updated, err := entity.ApplyUpdate(current, actor, input)
+		updated, err := discussionentity.ApplyUpdate(current, actor, input)
 		if err != nil || updated.Version == current.Version {
 			return updated, err
 		}
 		if len(updated.LabelIDs) > 0 {
 			if err := work.ValidateLabels(updated.LabelIDs); err != nil {
-				return entity.Discussion{}, err
+				return discussionentity.Discussion{}, err
 			}
 		}
 		updated.UpdatedAt = now
@@ -63,28 +63,28 @@ func (s *Service) Update(ctx context.Context, actor, repositoryID, id string, in
 	})
 }
 
-func (s *Service) CreateComment(ctx context.Context, actor, repositoryID, id, key, body string) (entity.Comment, error) {
+func (s *Service) CreateComment(ctx context.Context, actor, repositoryID, id, key, body string) (discussionentity.Comment, error) {
 	r, err := s.Scope(ctx, actor, repositoryID)
 	if err != nil {
-		return entity.Comment{}, err
+		return discussionentity.Comment{}, err
 	}
-	if !repositoryDomainEntity.ValidID(id) {
-		return entity.Comment{}, entity.ErrNotFound
+	if !repositoryentity.ValidID(id) {
+		return discussionentity.Comment{}, discussionentity.ErrNotFound
 	}
-	body, err = entity.NormalizeComment(body)
+	body, err = discussionentity.NormalizeComment(body)
 	if err != nil || !creationKey.MatchString(key) {
-		return entity.Comment{}, entity.ErrInput
+		return discussionentity.Comment{}, discussionentity.ErrInput
 	}
 	return s.Store.CreateComment(ctx, r, actor, id, key, body)
 }
 
-func (s *Service) UpdateComment(ctx context.Context, actor, repositoryID, id, commentID, body string, version int64) (entity.Comment, error) {
+func (s *Service) UpdateComment(ctx context.Context, actor, repositoryID, id, commentID, body string, version int64) (discussionentity.Comment, error) {
 	r, err := s.Scope(ctx, actor, repositoryID)
 	if err != nil {
-		return entity.Comment{}, err
+		return discussionentity.Comment{}, err
 	}
-	if !repositoryDomainEntity.ValidID(id) || !repositoryDomainEntity.ValidID(commentID) {
-		return entity.Comment{}, entity.ErrNotFound
+	if !repositoryentity.ValidID(id) || !repositoryentity.ValidID(commentID) {
+		return discussionentity.Comment{}, discussionentity.ErrNotFound
 	}
 	return s.Store.UpdateComment(ctx, r, actor, id, commentID, body, version)
 }

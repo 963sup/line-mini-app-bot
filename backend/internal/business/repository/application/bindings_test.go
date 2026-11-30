@@ -7,21 +7,21 @@ import (
 	"testing"
 	"time"
 
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
 type bindingStore struct {
-	group repositoryDomainEntity.GroupObservation
+	group repositoryentity.GroupObservation
 	err   error
 }
 
-func (s *bindingStore) ObserveGroup(_ context.Context, observation repositoryDomainEntity.GroupObservation) error {
+func (s *bindingStore) ObserveGroup(_ context.Context, observation repositoryentity.GroupObservation) error {
 	s.group = observation
 	return s.err
 }
 
-func (*bindingStore) GetByGroupID(context.Context, string) (repositoryDomainEntity.Repository, error) {
-	return repositoryDomainEntity.Repository{}, repositoryDomainEntity.ErrNotFound
+func (*bindingStore) GetByGroupID(context.Context, string) (repositoryentity.Repository, error) {
+	return repositoryentity.Repository{}, repositoryentity.ErrNotFound
 }
 
 func TestBindingPassesChatAndStoreFailure(t *testing.T) {

@@ -6,30 +6,30 @@ import (
 	"strings"
 	"time"
 
-	db "cloud.google.com/go/firestore"
-	"github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
-	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
+	"cloud.google.com/go/firestore"
+	objectdto "github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
+	objectentity "github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/event"
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
-	repository "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
-	key "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"google.golang.org/api/iterator"
 )
 
-func (s *Store) ListQuantityChanges(ctx context.Context, r repositorydto.ContentScope, actor, token string) (page dto.QuantityChangePage, err error) {
+func (s *Store) ListQuantityChanges(ctx context.Context, r repositorydto.ContentScope, actor, token string) (page objectdto.QuantityChangePage, err error) {
 	defer func() { err = translate(err) }()
 	if !s.ready() {
-		return page, entity.ErrUnavailable
+		return page, objectentity.ErrUnavailable
 	}
 	repo := s.repositoryRef(r.ID)
-	q := s.Client.CollectionGroup("changes").Where("after.repositoryId", "==", r.ID).OrderBy("at", db.Desc).OrderBy(db.DocumentID, db.Desc)
+	q := s.Client.CollectionGroup("changes").Where("after.repositoryId", "==", r.ID).OrderBy("at", firestore.Desc).OrderBy(firestore.DocumentID, firestore.Desc)
 	scope := []string{"quantity-history", s.ChannelID, r.ID, actor}
 	if token != "" {
-		last, ok := key.DecodeCursor(token, scope)
+		last, ok := firestorekey.DecodeCursor(token, scope)
 		id, v, found := strings.Cut(last, "/")
 		version, e := strconv.ParseInt(v, 10, 64)
-		if !ok || !found || !repository.ValidID(id) || e != nil || version < 2 || strconv.FormatInt(version, 10) != v {
-			return page, entity.ErrInput
+		if !ok || !found || !repositoryentity.ValidID(id) || e != nil || version < 2 || strconv.FormatInt(version, 10) != v {
+			return page, objectentity.ErrInput
 		}
 		snapshot, e := repo.Collection("objects").Doc(id).Collection("changes").Doc(v).Get(ctx)
 		if e != nil {
@@ -56,7 +56,7 @@ func (s *Store) ListQuantityChanges(ctx context.Context, r repositorydto.Content
 		}
 		// Bound reads even when a repository has many name-only changes.
 		if scanned == 100 || len(page.Items) == limit {
-			page.NextCursor = key.EncodeCursor(scope, last)
+			page.NextCursor = firestorekey.EncodeCursor(scope, last)
 			break
 		}
 		scanned++
@@ -74,7 +74,7 @@ func (s *Store) ListQuantityChanges(ctx context.Context, r repositorydto.Content
 		}
 		ref := repo.Collection("objects").Doc(c.After.ID).Collection("changes").Doc(strconv.FormatInt(c.Version, 10))
 		if snapshot.Ref.Path != ref.Path || c.Before.RepositoryID != r.ID || c.After.RepositoryID != r.ID {
-			return page, entity.ErrUnavailable
+			return page, objectentity.ErrUnavailable
 		}
 		change, changed := event.QuantityChange(c.Before.Quantity, c.Before.Unit, c.After.Quantity, c.After.Unit)
 		if !changed {
@@ -85,10 +85,10 @@ func (s *Store) ListQuantityChanges(ctx context.Context, r repositorydto.Content
 			if c.ActorID == actor {
 				label = "本人"
 			} else {
-				label = "成員 " + key.JSONDigest([]string{s.ChannelID, r.ID, c.ActorID})[:12]
+				label = "成員 " + firestorekey.JSONDigest([]string{s.ChannelID, r.ID, c.ActorID})[:12]
 			}
 		}
-		page.Items = append(page.Items, dto.QuantityChange{ObjectID: c.After.ID, Name: c.After.Name, Version: c.Version, At: c.At, Actor: label, BeforeQuantity: change.BeforeQuantity, BeforeUnit: change.BeforeUnit, AfterQuantity: change.AfterQuantity, AfterUnit: change.AfterUnit})
+		page.Items = append(page.Items, objectdto.QuantityChange{ObjectID: c.After.ID, Name: c.After.Name, Version: c.Version, At: c.At, Actor: label, BeforeQuantity: change.BeforeQuantity, BeforeUnit: change.BeforeUnit, AfterQuantity: change.AfterQuantity, AfterUnit: change.AfterUnit})
 	}
 	return page, nil
 }

@@ -12,7 +12,7 @@ import (
 
 	"github.com/963sup/line-mini-app-bot/internal/platform/grpcstatus"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -58,7 +58,7 @@ func (s *Store) Inspections(ctx context.Context, r projectApplicationPort.Scope,
 	collection := item.Collection(submissions)
 	newID := collection.NewDoc().ID
 	now := time.Now().UTC()
-	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		result = []projectDomainEntity.InspectionSubmission{}
 		if err := s.checkProjectOwner(tx, r, root); err != nil {
 			return err
@@ -91,7 +91,7 @@ func (s *Store) Inspections(ctx context.Context, r projectApplicationPort.Scope,
 			if err := s.checkSourceRepository(tx, r.Actor, source); err != nil {
 				return err
 			}
-			rows, err := tx.Documents(collection.OrderBy("submittedAt", db.Desc)).GetAll()
+			rows, err := tx.Documents(collection.OrderBy("submittedAt", firestore.Desc)).GetAll()
 			if err != nil {
 				return err
 			}
@@ -135,7 +135,7 @@ func (s *Store) Inspections(ctx context.Context, r projectApplicationPort.Scope,
 		entry := projectDomainEntity.InspectionSubmission{ID: newID, Note: note, Status: "pending", SubmittedBy: r.Actor, SubmittedAt: now, SourceRepositoryID: source.ID, SourceType: ref.SourceType, SourceID: ref.SourceID, SourceVersion: ref.SourceVersion}
 		result = []projectDomainEntity.InspectionSubmission{entry}
 		// Writing the reference serializes competing submissions and reference removal.
-		if err := tx.Update(item, []db.Update{{Path: "latestInspectionId", Value: newID}}); err != nil {
+		if err := tx.Update(item, []firestore.Update{{Path: "latestInspectionId", Value: newID}}); err != nil {
 			return err
 		}
 		return tx.Create(collection.Doc(newID), inspectionDocument(entry))

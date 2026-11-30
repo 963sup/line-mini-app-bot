@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	entity "github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
+	objectentity "github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
 )
 
 func TestEmulatorObjectHierarchy(t *testing.T) {
@@ -26,11 +26,11 @@ func TestEmulatorObjectHierarchy(t *testing.T) {
 	if err != nil || grandchild.ParentID != child.ID {
 		t.Fatalf("grandchild parent = %q, error = %v", grandchild.ParentID, err)
 	}
-	if _, err := store.Create(ctx, repo, actor, "hierarchy-child", content); !errors.Is(err, entity.ErrCreationConflict) {
+	if _, err := store.Create(ctx, repo, actor, "hierarchy-child", content); !errors.Is(err, objectentity.ErrCreationConflict) {
 		t.Fatalf("changing parent on retry returned %v", err)
 	}
 	content.ParentID = strings.Repeat("f", 32)
-	if _, err := store.Create(ctx, repo, actor, "hierarchy-missing", content); !errors.Is(err, entity.ErrNotFound) {
+	if _, err := store.Create(ctx, repo, actor, "hierarchy-missing", content); !errors.Is(err, objectentity.ErrNotFound) {
 		t.Fatalf("missing parent returned %v", err)
 	}
 }

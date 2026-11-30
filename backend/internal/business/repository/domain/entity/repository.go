@@ -2,7 +2,7 @@ package entity
 
 import (
 	"errors"
-	account "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
+	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
 	"regexp"
 	"time"
 )
@@ -36,7 +36,7 @@ const (
 func ValidTypedOwner(ownerType OwnerType, id string) bool {
 	switch ownerType {
 	case OwnerUser:
-		return account.ValidUserID(id)
+		return identitydomain.ValidUserID(id)
 	case OwnerOrganization:
 		return organizationOwnerPattern.MatchString(id)
 	default:

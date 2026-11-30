@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore"
-	"github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
+	authorizationdomain "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -27,9 +27,9 @@ type proposal struct {
 func grantRef(root *firestore.DocumentRef, group string) *firestore.DocumentRef {
 	return root.Collection("lineGroupSetupOperators").Doc(group)
 }
-func (s Store) Record(ctx context.Context, b domain.Binding, action string) error {
+func (s Store) Record(ctx context.Context, b authorizationdomain.Binding, action string) error {
 	if !lineid.ValidGroup(b.Group) || !b.Valid(action) {
-		return domain.ErrInvalid
+		return authorizationdomain.ErrInvalid
 	}
 	grant := grantRef(s.DB.Collection("channels").Doc(s.Channel), b.Group)
 	ref := grant.Collection("bindingRequests").Doc(b.Request)
@@ -37,7 +37,7 @@ func (s Store) Record(ctx context.Context, b domain.Binding, action string) erro
 		snap, err := tx.Get(ref)
 		if status.Code(err) == codes.NotFound {
 			if action != "request" {
-				return domain.ErrDenied
+				return authorizationdomain.ErrDenied
 			}
 			return tx.Create(ref, map[string]any{"kind": b.Kind, "target": b.Target, "requester": b.Actor, "created": firestore.ServerTimestamp})
 		}
@@ -53,7 +53,7 @@ func (s Store) Record(ctx context.Context, b domain.Binding, action string) erro
 		if action == "approve" {
 			nomination, err := tx.Get(grant)
 			if status.Code(err) == codes.NotFound {
-				return domain.ErrDenied
+				return authorizationdomain.ErrDenied
 			}
 			if err != nil {
 				return err
@@ -61,7 +61,7 @@ func (s Store) Record(ctx context.Context, b domain.Binding, action string) erro
 			operator, _ = nomination.Data()["userId"].(string)
 			revision = nomination.UpdateTime
 		}
-		write, err := domain.Consent(p).RecordApproval(b, action, operator, revision, time.Now())
+		write, err := authorizationdomain.Consent(p).RecordApproval(b, action, operator, revision, time.Now())
 		if err != nil || !write {
 			return err
 		}
@@ -71,25 +71,25 @@ func (s Store) Record(ctx context.Context, b domain.Binding, action string) erro
 
 // bindingSigner returns the current nominated room operator. Delegated consent is bound
 // to the nomination revision, the request and the unchanged target resource.
-func bindingSigner(tx *firestore.Transaction, root *firestore.DocumentRef, b domain.Binding, resourceUpdated time.Time) (string, error) {
+func bindingSigner(tx *firestore.Transaction, root *firestore.DocumentRef, b authorizationdomain.Binding, resourceUpdated time.Time) (string, error) {
 	grant := grantRef(root, b.Group)
 	nomination, err := tx.Get(grant)
 	if status.Code(err) == codes.NotFound {
-		return "", domain.ErrDenied
+		return "", authorizationdomain.ErrDenied
 	}
 	if err != nil {
 		return "", err
 	}
 	signer, _ := nomination.Data()["userId"].(string)
-	if !domain.ValidUUID(signer) {
-		return "", domain.ErrDenied
+	if !authorizationdomain.ValidUUID(signer) {
+		return "", authorizationdomain.ErrDenied
 	}
 	if signer == b.Actor {
 		return b.Actor, nil
 	}
 	snap, err := tx.Get(grant.Collection("bindingRequests").Doc(b.Request))
 	if status.Code(err) == codes.NotFound {
-		return "", domain.ErrDenied
+		return "", authorizationdomain.ErrDenied
 	}
 	if err != nil {
 		return "", err
@@ -98,7 +98,7 @@ func bindingSigner(tx *firestore.Transaction, root *firestore.DocumentRef, b dom
 	if err := snap.DataTo(&p); err != nil {
 		return "", err
 	}
-	if err := domain.Consent(p).CheckDelegation(signer, b.Kind, b.Target, nomination.UpdateTime, resourceUpdated, time.Now()); err != nil {
+	if err := authorizationdomain.Consent(p).CheckDelegation(signer, b.Kind, b.Target, nomination.UpdateTime, resourceUpdated, time.Now()); err != nil {
 		return "", err
 	}
 	return signer, nil
@@ -106,13 +106,13 @@ func bindingSigner(tx *firestore.Transaction, root *firestore.DocumentRef, b dom
 
 // ConsumeBinding spends the nomination in the resource owner's transaction after
 // the application has verified the current LINE membership of the actual signer.
-func ConsumeBinding(tx *firestore.Transaction, root *firestore.DocumentRef, b domain.Binding, updated time.Time, verified string) error {
+func ConsumeBinding(tx *firestore.Transaction, root *firestore.DocumentRef, b authorizationdomain.Binding, updated time.Time, verified string) error {
 	signer, err := bindingSigner(tx, root, b, updated)
 	if err != nil {
 		return err
 	}
 	if signer != verified {
-		return domain.CheckMember(signer)
+		return authorizationdomain.CheckMember(signer)
 	}
 	return tx.Delete(grantRef(root, b.Group))
 }
@@ -123,13 +123,13 @@ func DirectNomination(tx *firestore.Transaction, root *firestore.DocumentRef, gr
 	ref := grantRef(root, group)
 	doc, err := tx.Get(ref)
 	if status.Code(err) == codes.NotFound {
-		return nil, domain.ErrDenied
+		return nil, authorizationdomain.ErrDenied
 	}
 	if err != nil {
 		return nil, err
 	}
 	if doc.Data()["userId"] != actor {
-		return nil, domain.ErrDenied
+		return nil, authorizationdomain.ErrDenied
 	}
 	return func() error { return tx.Delete(ref) }, nil
 }

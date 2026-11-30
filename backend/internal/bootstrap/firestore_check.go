@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	firestoreplatform "github.com/963sup/line-mini-app-bot/internal/platform/firestore"
+	firestoretx "github.com/963sup/line-mini-app-bot/internal/platform/firestore"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -35,7 +35,7 @@ func CheckFirestore(parent context.Context, args []string) (resultErr error) {
 	database := os.Getenv("FIRESTORE_DATABASE_ID")
 	ctx, cancel := context.WithTimeout(parent, 10*time.Second)
 	defer cancel()
-	client, err := firestoreplatform.NewClient(ctx, project, database)
+	client, err := firestoretx.NewClient(ctx, project, database)
 	if err != nil {
 		return err
 	}

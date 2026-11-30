@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/team/application/dto"
-	"github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
-	"github.com/963sup/line-mini-app-bot/internal/business/team/domain/event"
+	teamdto "github.com/963sup/line-mini-app-bot/internal/business/team/application/dto"
+	teamentity "github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
+	teamevent "github.com/963sup/line-mini-app-bot/internal/business/team/domain/event"
 )
 
 var (
@@ -15,9 +15,9 @@ var (
 )
 
 type Store interface {
-	Observe(context.Context, event.Observation) error
-	GetByID(context.Context, string) (entity.Group, error)
-	Candidates(context.Context, string, string) (dto.Page, error)
+	Observe(context.Context, teamevent.Observation) error
+	GetByID(context.Context, string) (teamentity.Group, error)
+	Candidates(context.Context, string, string) (teamdto.Page, error)
 }
 
 type Membership interface {

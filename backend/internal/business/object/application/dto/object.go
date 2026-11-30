@@ -3,11 +3,11 @@ package dto
 import (
 	"time"
 
-	objectDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
+	objectentity "github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
 )
 
 type Page struct {
-	Items      []objectDomainEntity.Object
+	Items      []objectentity.Object
 	NextCursor string
 }
 

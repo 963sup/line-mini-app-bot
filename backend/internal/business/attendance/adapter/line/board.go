@@ -8,7 +8,7 @@ import (
 	"time"
 
 	attendancedto "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/dto"
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/line"
+	linetransport "github.com/963sup/line-mini-app-bot/internal/transport/line"
 	"github.com/line/line-bot-sdk-go/v8/linebot/messaging_api"
 )
 
@@ -64,7 +64,7 @@ func (b *Attendance) groupStatus(ctx context.Context, group, user, command strin
 	}, nil
 }
 
-func (b *Attendance) replyGroupStatus(ctx context.Context, group, user, command, token string) (transport.Reply, bool, error) {
+func (b *Attendance) replyGroupStatus(ctx context.Context, group, user, command, token string) (linetransport.Reply, bool, error) {
 	message, err := b.groupStatus(ctx, group, user, command)
-	return transport.Reply{Token: token, Message: message}, true, err
+	return linetransport.Reply{Token: token, Message: message}, true, err
 }

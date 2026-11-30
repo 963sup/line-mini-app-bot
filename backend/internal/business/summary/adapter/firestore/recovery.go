@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -17,8 +17,8 @@ import (
 func (s *Summary) RecoverPending(ctx context.Context, run func(context.Context, string, string) error) error {
 	channel := s.Client.Collection("channels").Doc(s.ChannelID)
 	groups := channel.Collection("summaryGroups")
-	bound := func(id string) *db.DocumentRef { return groups.Doc(id).Collection("summaryJobs").Doc("!") }
-	query := s.Client.CollectionGroup("summaryJobs").OrderBy(db.DocumentID, db.Asc).EndBefore(bound("~")).Limit(50)
+	bound := func(id string) *firestore.DocumentRef { return groups.Doc(id).Collection("summaryJobs").Doc("!") }
+	query := s.Client.CollectionGroup("summaryJobs").OrderBy(firestore.DocumentID, firestore.Asc).EndBefore(bound("~")).Limit(50)
 	cursor := channel.Collection("deliveryCursors").Doc("summary")
 	start := query.StartAt(bound("!"))
 	saved, err := cursor.Get(ctx)
@@ -41,7 +41,7 @@ func (s *Summary) RecoverPending(ctx context.Context, run func(context.Context, 
 		return err
 	}
 	var failures []error
-	checkpoint := func(doc *db.DocumentSnapshot) error {
+	checkpoint := func(doc *firestore.DocumentSnapshot) error {
 		_, err := cursor.Set(ctx, map[string]string{"Group": doc.Ref.Parent.Parent.ID, "Job": doc.Ref.ID})
 		return err
 	}

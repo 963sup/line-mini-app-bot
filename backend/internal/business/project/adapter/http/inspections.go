@@ -9,7 +9,7 @@ import (
 
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 )
 
@@ -24,17 +24,17 @@ func (s *projectServer) ListInspectionSubmissions(w http.ResponseWriter, r *http
 		for _, entry := range entries {
 			views = append(views, inspectionView(entry))
 		}
-		transport.WriteJSON(w, http.StatusOK, views)
+		httptransport.WriteJSON(w, http.StatusOK, views)
 	}
 }
 
 func (s *projectServer) SubmitInspection(w http.ResponseWriter, r *http.Request, ownerType, sid, pid, item string, _ generated.SubmitInspectionParams) {
 	var input generated.InspectionInput
-	if !transport.ReadJSON(w, r, &input, "資料無效。") {
+	if !httptransport.ReadJSON(w, r, &input, "資料無效。") {
 		return
 	}
 	entries, err := s.service.Inspections(r.Context(), authentication.UserID(r.Context()), ownerType, sid, pid, item, &input.Note)
 	if !writeError(w, err) {
-		transport.WriteJSON(w, http.StatusOK, inspectionView(entries[0]))
+		httptransport.WriteJSON(w, http.StatusOK, inspectionView(entries[0]))
 	}
 }

@@ -5,7 +5,7 @@ import (
 	"errors"
 
 	identityapp "github.com/963sup/line-mini-app-bot/internal/business/identity/application"
-	"github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
+	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	lineplatform "github.com/963sup/line-mini-app-bot/internal/platform/line"
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
@@ -20,8 +20,8 @@ func (a *Accounts) Resolve(ctx context.Context, subject string) (string, error) 
 	if !lineid.ValidUser(subject) {
 		return "", authentication.ErrAccountDenied
 	}
-	id, err := a.Store.ResolveOrCreate(ctx, domain.ExternalIdentity{Issuer: lineplatform.Issuer, Provider: a.Provider, Subject: subject})
-	if errors.Is(err, domain.ErrInvalidIdentity) || errors.Is(err, domain.ErrInactiveAccount) {
+	id, err := a.Store.ResolveOrCreate(ctx, identitydomain.ExternalIdentity{Issuer: lineplatform.Issuer, Provider: a.Provider, Subject: subject})
+	if errors.Is(err, identitydomain.ErrInvalidIdentity) || errors.Is(err, identitydomain.ErrInactiveAccount) {
 		return "", authentication.ErrAccountDenied
 	}
 	return string(id), err
@@ -36,7 +36,7 @@ func (m *GroupMembership) IsMember(ctx context.Context, group, actor string) (bo
 	if m == nil || m.Accounts == nil || m.Remote == nil {
 		return false, lineplatform.ErrMembershipUnavailable
 	}
-	subject, err := m.Accounts.Store.ExternalSubject(ctx, domain.UserID(actor), lineplatform.Issuer, m.Accounts.Provider)
+	subject, err := m.Accounts.Store.ExternalSubject(ctx, identitydomain.UserID(actor), lineplatform.Issuer, m.Accounts.Provider)
 	if err != nil {
 		return false, err
 	}

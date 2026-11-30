@@ -4,13 +4,13 @@ package membershipdb
 import (
 	"context"
 	"errors"
-	entdto "github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/dto"
-	orgdto "github.com/963sup/line-mini-app-bot/internal/business/organization/application/dto"
+	enterprisedto "github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/dto"
+	organizationdto "github.com/963sup/line-mini-app-bot/internal/business/organization/application/dto"
 	"time"
 
 	"cloud.google.com/go/firestore"
-	"github.com/963sup/line-mini-app-bot/internal/business/membership/application"
-	"github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
+	membershipapp "github.com/963sup/line-mini-app-bot/internal/business/membership/application"
+	membershipdomain "github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
 
 	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
@@ -20,15 +20,15 @@ import (
 var errMissingReader = errors.New("membership resource reader unavailable")
 
 type Store struct {
-	OrganizationScope func(*firestore.Transaction, *firestore.DocumentRef, string) (orgdto.Scope, error)
-	EnterpriseScope   func(*firestore.Transaction, *firestore.DocumentRef, string) (entdto.Scope, error)
+	OrganizationScope func(*firestore.Transaction, *firestore.DocumentRef, string) (organizationdto.Scope, error)
+	EnterpriseScope   func(*firestore.Transaction, *firestore.DocumentRef, string) (enterprisedto.Scope, error)
 	TeamParent        func(*firestore.Transaction, *firestore.DocumentRef, string) (string, string, bool, error)
 	OwnerRevision     func(*firestore.Transaction, *firestore.DocumentRef, string) (string, int64, error)
 	DB                *firestore.Client
 	Channel           string
 }
 
-func (s Store) Run(ctx context.Context, fn func(application.Work) error) error {
+func (s Store) Run(ctx context.Context, fn func(membershipapp.Work) error) error {
 	root := s.DB.Collection("channels").Doc(s.Channel)
 	return s.DB.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		return fn(work{store: s, tx: tx, root: root})
@@ -52,21 +52,21 @@ type organizationRecord struct {
 
 func (w work) readOrganization(id string) (organizationRecord, error) {
 	if uuid.Validate(id) != nil || len(id) != 36 {
-		return organizationRecord{}, application.ErrForbidden
+		return organizationRecord{}, membershipapp.ErrForbidden
 	}
 	if w.store.OrganizationScope == nil || w.store.OwnerRevision == nil {
 		return organizationRecord{}, errMissingReader
 	}
 	org, err := w.store.OrganizationScope(w.tx, w.root, id)
 	if status.Code(err) == codes.NotFound || err == nil && org.Disabled {
-		return organizationRecord{}, application.ErrForbidden
+		return organizationRecord{}, membershipapp.ErrForbidden
 	}
 	if err != nil {
 		return organizationRecord{}, err
 	}
 	owner, version, err := w.store.OwnerRevision(w.tx, w.root, id)
 	if status.Code(err) == codes.NotFound || err == nil && owner == "" {
-		return organizationRecord{}, application.ErrForbidden
+		return organizationRecord{}, membershipapp.ErrForbidden
 	}
 	if err != nil {
 		return organizationRecord{}, err
@@ -76,7 +76,7 @@ func (w work) readOrganization(id string) (organizationRecord, error) {
 		return organizationRecord{}, err
 	}
 	if !q.ActiveFor("organization") {
-		return organizationRecord{}, application.ErrForbidden
+		return organizationRecord{}, membershipapp.ErrForbidden
 	}
 	return organizationRecord{Name: org.Name, Owner: owner, OwnerVersion: version}, nil
 }
@@ -94,24 +94,24 @@ func (w work) invitation(key string) *firestore.DocumentRef {
 	return w.root.Collection("membershipInvitations").Doc(key)
 }
 
-func (w work) Invitation(key string) (domain.Invitation, bool, error) {
+func (w work) Invitation(key string) (membershipdomain.Invitation, bool, error) {
 	d, err := w.tx.Get(w.invitation(key))
 	if status.Code(err) == codes.NotFound {
-		return domain.Invitation{}, false, nil
+		return membershipdomain.Invitation{}, false, nil
 	}
 	if err != nil {
-		return domain.Invitation{}, false, err
+		return membershipdomain.Invitation{}, false, err
 	}
-	var invitation domain.Invitation
+	var invitation membershipdomain.Invitation
 	err = d.DataTo(&invitation)
 	return invitation, err == nil, err
 }
 
-func (w work) CreateInvitation(key string, invitation domain.Invitation) error {
+func (w work) CreateInvitation(key string, invitation membershipdomain.Invitation) error {
 	return w.tx.Create(w.invitation(key), invitation)
 }
 
-func (w work) AcceptInvitation(key string, invitation domain.Invitation, at time.Time) error {
+func (w work) AcceptInvitation(key string, invitation membershipdomain.Invitation, at time.Time) error {
 	if err := w.changeOrganizationMember(invitation.OrganizationID, invitation.AcceptedBy, true); err != nil {
 		return err
 	}

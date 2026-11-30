@@ -4,92 +4,92 @@ import (
 	"context"
 	"errors"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/object/application/command"
-	"github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
-	"github.com/963sup/line-mini-app-bot/internal/business/object/application/port"
+	objectcommand "github.com/963sup/line-mini-app-bot/internal/business/object/application/command"
+	objectdto "github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
+	objectport "github.com/963sup/line-mini-app-bot/internal/business/object/application/port"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/application/query"
-	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
+	objectentity "github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
-	repository "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
 type Service struct {
-	QuantityHistory   port.QuantityHistory
+	QuantityHistory   objectport.QuantityHistory
 	TemplatePreparer  TemplatePreparer
-	Templates         port.TemplateStore
-	PersonalTemplates port.PersonalTemplateStore
-	CandidatePreparer port.CandidatePreparer
-	Repositories      port.Repositories
-	Store             port.Store
+	Templates         objectport.TemplateStore
+	PersonalTemplates objectport.PersonalTemplateStore
+	CandidatePreparer objectport.CandidatePreparer
+	Repositories      objectport.Repositories
+	Store             objectport.Store
 }
 
 func (s *Service) scope(ctx context.Context, actor, id string) (repositorydto.ContentScope, error) {
 	if s == nil || s.Store == nil || s.Repositories == nil {
-		return repositorydto.ContentScope{}, entity.ErrUnavailable
+		return repositorydto.ContentScope{}, objectentity.ErrUnavailable
 	}
-	if actor == "" || !repository.ValidID(id) {
-		return repositorydto.ContentScope{}, entity.ErrNotFound
+	if actor == "" || !repositoryentity.ValidID(id) {
+		return repositorydto.ContentScope{}, objectentity.ErrNotFound
 	}
 	r, err := s.Repositories.ContentScope(ctx, actor, id)
-	if errors.Is(err, repository.ErrNotFound) {
-		return repositorydto.ContentScope{}, entity.ErrNotFound
+	if errors.Is(err, repositoryentity.ErrNotFound) {
+		return repositorydto.ContentScope{}, objectentity.ErrNotFound
 	}
 	if err != nil {
 		return repositorydto.ContentScope{}, err
 	}
 	// The repository reader checks lifecycle, typed ownership and current access.
-	if r.ID != id || !repository.ValidOwnerID(r.OwnerID) {
-		return repositorydto.ContentScope{}, entity.ErrNotFound
+	if r.ID != id || !repositoryentity.ValidOwnerID(r.OwnerID) {
+		return repositorydto.ContentScope{}, objectentity.ErrNotFound
 	}
 	return r, nil
 }
 
-func (s *Service) ExtractCandidates(ctx context.Context, actor, repositoryID string, document dto.Document) (dto.CandidateResult, error) {
+func (s *Service) ExtractCandidates(ctx context.Context, actor, repositoryID string, document objectdto.Document) (objectdto.CandidateResult, error) {
 	if _, err := s.scope(ctx, actor, repositoryID); err != nil {
-		return dto.CandidateResult{}, err
+		return objectdto.CandidateResult{}, err
 	}
 	if s.CandidatePreparer == nil {
-		return dto.CandidateResult{}, entity.ErrUnavailable
+		return objectdto.CandidateResult{}, objectentity.ErrUnavailable
 	}
 	return s.CandidatePreparer.PrepareCandidates(ctx, actor, repositoryID, document)
 }
 
-func (s *Service) List(ctx context.Context, actor, id, cursor string, parent ...string) (dto.Page, error) {
+func (s *Service) List(ctx context.Context, actor, id, cursor string, parent ...string) (objectdto.Page, error) {
 	r, e := s.scope(ctx, actor, id)
 	if e != nil {
-		return dto.Page{}, e
+		return objectdto.Page{}, e
 	}
 	return query.List(ctx, s.Store, r, actor, cursor, parent...)
 }
 
-func (s *Service) Get(ctx context.Context, actor, rid, id string) (entity.Object, error) {
+func (s *Service) Get(ctx context.Context, actor, rid, id string) (objectentity.Object, error) {
 	r, e := s.scope(ctx, actor, rid)
 	if e != nil {
-		return entity.Object{}, e
+		return objectentity.Object{}, e
 	}
 	return query.Get(ctx, s.Store, r, id)
 }
 
-func (s *Service) Create(ctx context.Context, actor, rid, key string, c entity.Content) (entity.Object, error) {
+func (s *Service) Create(ctx context.Context, actor, rid, key string, c objectentity.Content) (objectentity.Object, error) {
 	r, e := s.scope(ctx, actor, rid)
 	if e != nil {
-		return entity.Object{}, e
+		return objectentity.Object{}, e
 	}
-	return command.Create(ctx, s.Store, r, actor, key, c)
+	return objectcommand.Create(ctx, s.Store, r, actor, key, c)
 }
 
-func (s *Service) Update(ctx context.Context, actor, rid, id string, u entity.Update) (entity.Object, error) {
+func (s *Service) Update(ctx context.Context, actor, rid, id string, u objectentity.Update) (objectentity.Object, error) {
 	r, e := s.scope(ctx, actor, rid)
 	if e != nil {
-		return entity.Object{}, e
+		return objectentity.Object{}, e
 	}
-	return command.Update(ctx, s.Store, r, actor, id, u)
+	return objectcommand.Update(ctx, s.Store, r, actor, id, u)
 }
 
-func (s *Service) ListQuantityChanges(ctx context.Context, actor, rid, cursor string) (dto.QuantityChangePage, error) {
+func (s *Service) ListQuantityChanges(ctx context.Context, actor, rid, cursor string) (objectdto.QuantityChangePage, error) {
 	r, err := s.scope(ctx, actor, rid)
 	if err != nil {
-		return dto.QuantityChangePage{}, err
+		return objectdto.QuantityChangePage{}, err
 	}
 	return query.ListQuantityChanges(ctx, s.QuantityHistory, r, actor, cursor)
 }

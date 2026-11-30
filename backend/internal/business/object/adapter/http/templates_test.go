@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/object/application"
-	"github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
-	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
+	objectapp "github.com/963sup/line-mini-app-bot/internal/business/object/application"
+	objectdto "github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
+	objectentity "github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/template"
 
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
@@ -19,30 +19,30 @@ import (
 )
 
 type templateStore struct {
-	snapshot dto.Template
+	snapshot objectdto.Template
 	calls    int
 }
 
-func (s *templateStore) CreateTemplate(_ context.Context, r repositorydto.ContentScope, actor, _ string, in dto.TemplateCreation) (dto.Template, error) {
+func (s *templateStore) CreateTemplate(_ context.Context, r repositorydto.ContentScope, actor, _ string, in objectdto.TemplateCreation) (objectdto.Template, error) {
 	s.calls++
-	s.snapshot = dto.Template{ID: strings.Repeat("b", 32), RepositoryID: r.ID, Name: in.Name, CreatorID: actor, Version: 1, Nodes: in.Nodes, CreatedAt: time.Now().UTC()}
+	s.snapshot = objectdto.Template{ID: strings.Repeat("b", 32), RepositoryID: r.ID, Name: in.Name, CreatorID: actor, Version: 1, Nodes: in.Nodes, CreatedAt: time.Now().UTC()}
 	return s.snapshot, nil
 }
 
-func (s *templateStore) ListTemplates(context.Context, repositorydto.ContentScope, string, string) (dto.TemplatePage, error) {
+func (s *templateStore) ListTemplates(context.Context, repositorydto.ContentScope, string, string) (objectdto.TemplatePage, error) {
 	s.calls++
-	return dto.TemplatePage{Items: []dto.Template{s.snapshot}}, nil
+	return objectdto.TemplatePage{Items: []objectdto.Template{s.snapshot}}, nil
 }
 
-func (s *templateStore) GetTemplate(context.Context, repositorydto.ContentScope, string) (dto.Template, error) {
+func (s *templateStore) GetTemplate(context.Context, repositorydto.ContentScope, string) (objectdto.Template, error) {
 	s.calls++
 	return s.snapshot, nil
 }
 
-func (s *templateStore) InstantiateTemplate(_ context.Context, _ repositorydto.ContentScope, _, _ string, snapshot dto.Template, _ string, _ []entity.Content, _ ...[]template.Node) (dto.TemplateInstance, error) {
+func (s *templateStore) InstantiateTemplate(_ context.Context, _ repositorydto.ContentScope, _, _ string, snapshot objectdto.Template, _ string, _ []objectentity.Content, _ ...[]template.Node) (objectdto.TemplateInstance, error) {
 	s.calls++
 	id := strings.Repeat("c", 32)
-	return dto.TemplateInstance{RootObjectID: id, ObjectIDs: []string{id}, TemplateID: snapshot.ID, TemplateVersion: 1, Nodes: []dto.TemplateInstanceNode{{ObjectID: id, Name: snapshot.Nodes[0].Name}}}, nil
+	return objectdto.TemplateInstance{RootObjectID: id, ObjectIDs: []string{id}, TemplateID: snapshot.ID, TemplateVersion: 1, Nodes: []objectdto.TemplateInstanceNode{{ObjectID: id, Name: snapshot.Nodes[0].Name}}}, nil
 }
 
 func TestTemplateHTTPContractAndAuthorization(t *testing.T) {
@@ -50,7 +50,7 @@ func TestTemplateHTTPContractAndAuthorization(t *testing.T) {
 	tid := strings.Repeat("b", 32)
 	templates := &templateStore{}
 	mux := http.NewServeMux()
-	service := &application.Service{Repositories: repositories{}, Store: &store{}, Templates: templates}
+	service := &objectapp.Service{Repositories: repositories{}, Store: &store{}, Templates: templates}
 	Register(mux, service, auth{})
 	invoke := func(method, path, body, key string) *httptest.ResponseRecorder {
 		request := httptest.NewRequest(method, "/api/v1/repositories/"+rid+path, strings.NewReader(body))
@@ -101,21 +101,21 @@ func TestTemplateHTTPContractAndAuthorization(t *testing.T) {
 
 type personalTemplateStore struct{ templateStore }
 
-func (s *personalTemplateStore) CreatePersonalTemplate(ctx context.Context, actor, key string, in dto.TemplateCreation) (dto.Template, error) {
+func (s *personalTemplateStore) CreatePersonalTemplate(ctx context.Context, actor, key string, in objectdto.TemplateCreation) (objectdto.Template, error) {
 	return s.CreateTemplate(ctx, repositorydto.ContentScope{}, actor, key, in)
 }
 
-func (s *personalTemplateStore) ListPersonalTemplates(ctx context.Context, actor, cursor string) (dto.TemplatePage, error) {
+func (s *personalTemplateStore) ListPersonalTemplates(ctx context.Context, actor, cursor string) (objectdto.TemplatePage, error) {
 	return s.ListTemplates(ctx, repositorydto.ContentScope{}, actor, cursor)
 }
 
-func (s *personalTemplateStore) InstantiatePersonalTemplate(context.Context, repositorydto.ContentScope, string, string, string, string, []template.Node, int64) (dto.TemplateInstance, error) {
+func (s *personalTemplateStore) InstantiatePersonalTemplate(context.Context, repositorydto.ContentScope, string, string, string, string, []template.Node, int64) (objectdto.TemplateInstance, error) {
 	panic("not used by library operations")
 }
 
 func TestPersonalTemplateLibraryDoesNotRequireRepository(t *testing.T) {
 	templates := &personalTemplateStore{}
-	service := &application.Service{PersonalTemplates: templates}
+	service := &objectapp.Service{PersonalTemplates: templates}
 	mux := http.NewServeMux()
 	Register(mux, service, auth{})
 	for _, method := range []string{"POST", "GET"} {

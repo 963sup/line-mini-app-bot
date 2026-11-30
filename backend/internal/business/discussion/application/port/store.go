@@ -2,15 +2,15 @@ package port
 
 import (
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
 import (
 	"context"
 	"errors"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/discussion/application/dto"
-	"github.com/963sup/line-mini-app-bot/internal/business/discussion/domain/entity"
+	discussiondto "github.com/963sup/line-mini-app-bot/internal/business/discussion/application/dto"
+	discussionentity "github.com/963sup/line-mini-app-bot/internal/business/discussion/domain/entity"
 )
 
 var ErrUnavailable = errors.New("discussion storage unavailable")
@@ -20,13 +20,13 @@ type (
 		ContentScope(context.Context, string, string) (repositorydto.ContentScope, error)
 	}
 	Store interface {
-		List(context.Context, repositorydto.ContentScope, string, dto.Filter) (dto.Page, error)
-		Get(context.Context, repositorydto.ContentScope, string) (entity.Discussion, error)
-		Create(context.Context, repositorydto.ContentScope, string, string, entity.Content) (entity.Discussion, error)
-		RunUpdate(ctx context.Context, scope repositorydto.ContentScope, id string, update func(UpdateWork) (entity.Discussion, error)) (entity.Discussion, error)
-		ListComments(context.Context, repositorydto.ContentScope, string, string, string) (dto.CommentPage, error)
-		CreateComment(context.Context, repositorydto.ContentScope, string, string, string, string) (entity.Comment, error)
-		UpdateComment(context.Context, repositorydto.ContentScope, string, string, string, string, int64) (entity.Comment, error)
+		List(context.Context, repositorydto.ContentScope, string, discussiondto.Filter) (discussiondto.Page, error)
+		Get(context.Context, repositorydto.ContentScope, string) (discussionentity.Discussion, error)
+		Create(context.Context, repositorydto.ContentScope, string, string, discussionentity.Content) (discussionentity.Discussion, error)
+		RunUpdate(ctx context.Context, scope repositorydto.ContentScope, id string, update func(UpdateWork) (discussionentity.Discussion, error)) (discussionentity.Discussion, error)
+		ListComments(context.Context, repositorydto.ContentScope, string, string, string) (discussiondto.CommentPage, error)
+		CreateComment(context.Context, repositorydto.ContentScope, string, string, string, string) (discussionentity.Comment, error)
+		UpdateComment(context.Context, repositorydto.ContentScope, string, string, string, string, int64) (discussionentity.Comment, error)
 	}
 )
 
@@ -40,15 +40,15 @@ func (s *Access) Scope(ctx context.Context, actor, repositoryID string) (reposit
 		return repositorydto.ContentScope{}, ErrUnavailable
 	}
 	r, err := s.Repositories.ContentScope(ctx, actor, repositoryID)
-	if errors.Is(err, repositoryDomainEntity.ErrNotFound) {
-		return repositorydto.ContentScope{}, entity.ErrNotFound
+	if errors.Is(err, repositoryentity.ErrNotFound) {
+		return repositorydto.ContentScope{}, discussionentity.ErrNotFound
 	}
 	return r, err
 }
 
 type UpdateWork interface {
 	CheckRepository(actor string) error
-	Current() (entity.Discussion, error)
+	Current() (discussionentity.Discussion, error)
 	ValidateLabels([]string) error
-	Save(actor string, previous, updated entity.Discussion) error
+	Save(actor string, previous, updated discussionentity.Discussion) error
 }

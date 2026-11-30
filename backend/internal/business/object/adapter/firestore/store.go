@@ -2,13 +2,13 @@ package firestore
 
 import (
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
 import (
-	objectApplicationDto "github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
-	objectApplicationPort "github.com/963sup/line-mini-app-bot/internal/business/object/application/port"
-	objectDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
+	objectdto "github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
+	objectport "github.com/963sup/line-mini-app-bot/internal/business/object/application/port"
+	objectentity "github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
 )
 
 import (
@@ -21,7 +21,7 @@ import (
 	"strconv"
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/event"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"github.com/963sup/line-mini-app-bot/internal/platform/grpcstatus"
@@ -30,14 +30,14 @@ import (
 )
 
 type Store struct {
-	CheckSpaceAssignment func(*db.Transaction, *db.DocumentRef, string) error
-	RepositoryWritable   func(*db.Transaction, string, string, string) (bool, error)
+	CheckSpaceAssignment func(*firestore.Transaction, *firestore.DocumentRef, string) error
+	RepositoryWritable   func(*firestore.Transaction, string, string, string) (bool, error)
 	QueueQuantityEvents  bool
-	Client               *db.Client
+	Client               *firestore.Client
 	ChannelID            string
 }
 
-var _ objectApplicationPort.Store = (*Store)(nil)
+var _ objectport.Store = (*Store)(nil)
 
 type document struct {
 	TemplateID        string    `firestore:"templateId,omitempty"`
@@ -66,33 +66,33 @@ type document struct {
 	UpdatedAt         time.Time `firestore:"updatedAt"`
 }
 
-func encode(i objectDomainEntity.Object) document {
+func encode(i objectentity.Object) document {
 	return document{TemplateID: i.TemplateID, TemplateNodeID: i.TemplateNodeID, TemplateVersion: i.TemplateVersion, ParentID: i.ParentID, SpaceID: i.SpaceID, CompletedQuantity: i.CompletedQuantity, Name: i.Name, Description: i.Description, Type: i.Type, Quantity: i.Quantity, Unit: i.Unit, SourceDocument: i.SourceDocument, SourceRevision: i.SourceRevision, SourceItemNo: i.SourceItemNo, SourcePages: i.SourcePages, MaterialCode: i.MaterialCode, SchemaVersion: 1, ID: i.ID, RepositoryID: i.RepositoryID, CreatorID: i.CreatorID, Status: i.Status, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt}
 }
 
-func decode(snap *db.DocumentSnapshot, err error, rid string) (objectDomainEntity.Object, error) {
+func decode(snap *firestore.DocumentSnapshot, err error, rid string) (objectentity.Object, error) {
 	if status.Code(err) == codes.NotFound {
-		return objectDomainEntity.Object{}, objectDomainEntity.ErrNotFound
+		return objectentity.Object{}, objectentity.ErrNotFound
 	}
 	if err != nil {
-		return objectDomainEntity.Object{}, err
+		return objectentity.Object{}, err
 	}
 	var d document
 	if e := snap.DataTo(&d); e != nil {
-		return objectDomainEntity.Object{}, e
+		return objectentity.Object{}, e
 	}
-	raw := objectDomainEntity.Content{ParentID: d.ParentID, SpaceID: d.SpaceID, CompletedQuantity: d.CompletedQuantity, Name: d.Name, Description: d.Description, Type: d.Type, Quantity: d.Quantity, Unit: d.Unit, SourceDocument: d.SourceDocument, SourceRevision: d.SourceRevision, SourceItemNo: d.SourceItemNo, SourcePages: d.SourcePages, MaterialCode: d.MaterialCode}
-	c, e := objectDomainEntity.Normalize(raw)
-	if e != nil || c != raw || d.SchemaVersion != 1 || d.ID == d.ParentID || d.ID != snap.Ref.ID || !repositoryDomainEntity.ValidID(d.ID) || d.RepositoryID != rid || d.CreatorID == "" || d.Version < 1 || d.Version > repositoryDomainEntity.MaxResourceNumber || d.CreatedAt.IsZero() || d.UpdatedAt.Before(d.CreatedAt) {
-		return objectDomainEntity.Object{}, objectDomainEntity.ErrUnavailable
+	raw := objectentity.Content{ParentID: d.ParentID, SpaceID: d.SpaceID, CompletedQuantity: d.CompletedQuantity, Name: d.Name, Description: d.Description, Type: d.Type, Quantity: d.Quantity, Unit: d.Unit, SourceDocument: d.SourceDocument, SourceRevision: d.SourceRevision, SourceItemNo: d.SourceItemNo, SourcePages: d.SourcePages, MaterialCode: d.MaterialCode}
+	c, e := objectentity.Normalize(raw)
+	if e != nil || c != raw || d.SchemaVersion != 1 || d.ID == d.ParentID || d.ID != snap.Ref.ID || !repositoryentity.ValidID(d.ID) || d.RepositoryID != rid || d.CreatorID == "" || d.Version < 1 || d.Version > repositoryentity.MaxResourceNumber || d.CreatedAt.IsZero() || d.UpdatedAt.Before(d.CreatedAt) {
+		return objectentity.Object{}, objectentity.ErrUnavailable
 	}
 	if !storedProgressValid(c, d.Status) {
-		return objectDomainEntity.Object{}, objectDomainEntity.ErrUnavailable
+		return objectentity.Object{}, objectentity.ErrUnavailable
 	}
-	return objectDomainEntity.Object{TemplateID: d.TemplateID, TemplateNodeID: d.TemplateNodeID, TemplateVersion: d.TemplateVersion, Content: c, ID: d.ID, RepositoryID: d.RepositoryID, CreatorID: d.CreatorID, Status: d.Status, Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt}, nil
+	return objectentity.Object{TemplateID: d.TemplateID, TemplateNodeID: d.TemplateNodeID, TemplateVersion: d.TemplateVersion, Content: c, ID: d.ID, RepositoryID: d.RepositoryID, CreatorID: d.CreatorID, Status: d.Status, Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt}, nil
 }
 func (s *Store) ready() bool { return s != nil && s.Client != nil && s.ChannelID != "" }
-func (s *Store) repositoryRef(id string) *db.DocumentRef {
+func (s *Store) repositoryRef(id string) *firestore.DocumentRef {
 	return s.Client.Collection("channels").Doc(s.ChannelID).Collection("repositories").Doc(id)
 }
 
@@ -100,7 +100,7 @@ func translate(e error) error {
 	if e == nil {
 		return nil
 	}
-	for _, v := range []error{objectDomainEntity.ErrProgressRemoval, objectDomainEntity.ErrInput, objectDomainEntity.ErrNotFound, objectDomainEntity.ErrForbidden, objectDomainEntity.ErrConflict, objectDomainEntity.ErrCreationConflict, objectDomainEntity.ErrUnavailable, context.Canceled, context.DeadlineExceeded} {
+	for _, v := range []error{objectentity.ErrProgressRemoval, objectentity.ErrInput, objectentity.ErrNotFound, objectentity.ErrForbidden, objectentity.ErrConflict, objectentity.ErrCreationConflict, objectentity.ErrUnavailable, context.Canceled, context.DeadlineExceeded} {
 		if errors.Is(e, v) {
 			return e
 		}
@@ -108,10 +108,10 @@ func translate(e error) error {
 	return grpcstatus.NormalizeContextError(e)
 }
 
-func (s *Store) Get(ctx context.Context, r repositorydto.ContentScope, id string) (result objectDomainEntity.Object, err error) {
+func (s *Store) Get(ctx context.Context, r repositorydto.ContentScope, id string) (result objectentity.Object, err error) {
 	defer func() { err = translate(err) }()
 	if !s.ready() {
-		return result, objectDomainEntity.ErrUnavailable
+		return result, objectentity.ErrUnavailable
 	}
 	snap, e := s.repositoryRef(r.ID).Collection("objects").Doc(id).Get(ctx)
 	return decode(snap, e, r.ID)
@@ -119,11 +119,11 @@ func (s *Store) Get(ctx context.Context, r repositorydto.ContentScope, id string
 
 type cursor struct{ Scope, ID string }
 
-func (s *Store) List(ctx context.Context, r repositorydto.ContentScope, actor, token string, parent ...string) (result objectApplicationDto.Page, err error) {
+func (s *Store) List(ctx context.Context, r repositorydto.ContentScope, actor, token string, parent ...string) (result objectdto.Page, err error) {
 	defer func() { err = translate(err) }()
-	result.Items = []objectDomainEntity.Object{}
+	result.Items = []objectentity.Object{}
 	if !s.ready() {
-		return result, objectDomainEntity.ErrUnavailable
+		return result, objectentity.ErrUnavailable
 	}
 	scopeParts := []string{s.ChannelID, r.ID, actor}
 	if len(parent) > 0 && parent[0] != "" {
@@ -133,11 +133,11 @@ func (s *Store) List(ctx context.Context, r repositorydto.ContentScope, actor, t
 	c := cursor{}
 	if token != "" {
 		b, e := base64.RawURLEncoding.DecodeString(token)
-		if e != nil || json.Unmarshal(b, &c) != nil || c.Scope != scope || !repositoryDomainEntity.ValidID(c.ID) {
-			return result, objectDomainEntity.ErrInput
+		if e != nil || json.Unmarshal(b, &c) != nil || c.Scope != scope || !repositoryentity.ValidID(c.ID) {
+			return result, objectentity.ErrInput
 		}
 	}
-	q := s.repositoryRef(r.ID).Collection("objects").OrderBy(db.DocumentID, db.Asc)
+	q := s.repositoryRef(r.ID).Collection("objects").OrderBy(firestore.DocumentID, firestore.Asc)
 	if len(parent) > 0 && parent[0] != "" {
 		q = q.Where("parentId", "==", parent[0])
 	}
@@ -155,7 +155,7 @@ func (s *Store) List(ctx context.Context, r repositorydto.ContentScope, actor, t
 	for _, snap := range docs {
 		i, e := decode(snap, nil, r.ID)
 		if e != nil {
-			return objectApplicationDto.Page{}, e
+			return objectdto.Page{}, e
 		}
 		result.Items = append(result.Items, i)
 		c = cursor{scope, i.ID}
@@ -167,16 +167,16 @@ func (s *Store) List(ctx context.Context, r repositorydto.ContentScope, actor, t
 	return result, nil
 }
 
-func (s *Store) checkWrite(tx *db.Transaction, r repositorydto.ContentScope, actor string) error {
+func (s *Store) checkWrite(tx *firestore.Transaction, r repositorydto.ContentScope, actor string) error {
 	if s.RepositoryWritable == nil {
-		return objectDomainEntity.ErrUnavailable
+		return objectentity.ErrUnavailable
 	}
 	allowed, err := s.RepositoryWritable(tx, r.ID, r.OwnerID, actor)
 	if err != nil {
 		return err
 	}
 	if !allowed {
-		return objectDomainEntity.ErrNotFound
+		return objectentity.ErrNotFound
 	}
 	return nil
 }
@@ -187,10 +187,10 @@ type receipt struct {
 	PayloadHash   string `firestore:"payloadHash"`
 }
 
-func (s *Store) Create(ctx context.Context, r repositorydto.ContentScope, actor, key string, c objectDomainEntity.Content) (result objectDomainEntity.Object, err error) {
+func (s *Store) Create(ctx context.Context, r repositorydto.ContentScope, actor, key string, c objectentity.Content) (result objectentity.Object, err error) {
 	defer func() { err = translate(err) }()
 	if !s.ready() {
-		return result, objectDomainEntity.ErrUnavailable
+		return result, objectentity.ErrUnavailable
 	}
 	var random [16]byte
 	if _, e := rand.Read(random[:]); e != nil {
@@ -203,8 +203,8 @@ func (s *Store) Create(ctx context.Context, r repositorydto.ContentScope, actor,
 	// Unnumbered Object receipts use their own namespace; no counter or number allocation.
 	rec := parent.Collection("objectCreationReceipts").Doc(firestorekey.JSONDigest([]string{actor, key}))
 	payload := creationHash(c)
-	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
-		result = objectDomainEntity.Object{}
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		result = objectentity.Object{}
 		if e := s.checkWrite(tx, r, actor); e != nil {
 			return e
 		}
@@ -217,16 +217,16 @@ func (s *Store) Create(ctx context.Context, r repositorydto.ContentScope, actor,
 			if e = prior.DataTo(&old); e != nil {
 				return e
 			}
-			if old.SchemaVersion != 1 || !repositoryDomainEntity.ValidID(old.ID) || len(old.PayloadHash) != 64 {
-				return objectDomainEntity.ErrUnavailable
+			if old.SchemaVersion != 1 || !repositoryentity.ValidID(old.ID) || len(old.PayloadHash) != 64 {
+				return objectentity.ErrUnavailable
 			}
 			if old.PayloadHash != payload {
-				return objectDomainEntity.ErrCreationConflict
+				return objectentity.ErrCreationConflict
 			}
 			snap, e := tx.Get(parent.Collection("objects").Doc(old.ID))
 			result, e = decode(snap, e, r.ID)
 			if e == nil && result.CreatorID != actor {
-				return objectDomainEntity.ErrUnavailable
+				return objectentity.ErrUnavailable
 			}
 			return e
 		}
@@ -240,7 +240,7 @@ func (s *Store) Create(ctx context.Context, r repositorydto.ContentScope, actor,
 				return parentErr
 			}
 		}
-		result, e = objectDomainEntity.New(id, r.ID, actor, c, now)
+		result, e = objectentity.New(id, r.ID, actor, c, now)
 		if e != nil {
 			return e
 		}
@@ -250,21 +250,21 @@ func (s *Store) Create(ctx context.Context, r repositorydto.ContentScope, actor,
 		return tx.Create(rec, receipt{1, id, payload})
 	})
 	if err != nil {
-		return objectDomainEntity.Object{}, err
+		return objectentity.Object{}, err
 	}
 	return result, nil
 }
 
-func (s *Store) Update(ctx context.Context, r repositorydto.ContentScope, actor, id string, u objectDomainEntity.Update) (result objectDomainEntity.Object, err error) {
+func (s *Store) Update(ctx context.Context, r repositorydto.ContentScope, actor, id string, u objectentity.Update) (result objectentity.Object, err error) {
 	defer func() { err = translate(err) }()
 	if !s.ready() {
-		return result, objectDomainEntity.ErrUnavailable
+		return result, objectentity.ErrUnavailable
 	}
 	parent := s.repositoryRef(r.ID)
 	ref := parent.Collection("objects").Doc(id)
 	now := time.Now().UTC().Truncate(time.Microsecond)
-	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
-		result = objectDomainEntity.Object{}
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		result = objectentity.Object{}
 		if e := s.checkWrite(tx, r, actor); e != nil {
 			return e
 		}
@@ -273,7 +273,7 @@ func (s *Store) Update(ctx context.Context, r repositorydto.ContentScope, actor,
 		if e != nil {
 			return e
 		}
-		result, e = objectDomainEntity.ApplyUpdate(current, actor, u)
+		result, e = objectentity.ApplyUpdate(current, actor, u)
 		if e != nil {
 			return e
 		}
@@ -299,38 +299,38 @@ func (s *Store) Update(ctx context.Context, r repositorydto.ContentScope, actor,
 		return tx.Create(ref.Collection("changes").Doc(strconv.FormatInt(result.Version, 10)), map[string]any{"actorId": actor, "actorName": u.ActorDisplayName, "version": result.Version, "at": result.UpdatedAt, "before": encode(current), "after": encode(result)})
 	})
 	if err != nil {
-		return objectDomainEntity.Object{}, err
+		return objectentity.Object{}, err
 	}
 	return result, nil
 }
 
 // validateSpace reads only below the current channel/repository parent. Business
 // Space membership never grants permission independently of the Repository.
-func (s *Store) validateSpace(tx *db.Transaction, parent *db.DocumentRef, rid, id string) error {
+func (s *Store) validateSpace(tx *firestore.Transaction, parent *firestore.DocumentRef, rid, id string) error {
 	if id == "" {
 		return nil
 	}
-	if !repositoryDomainEntity.ValidID(id) {
-		return objectDomainEntity.ErrInput
+	if !repositoryentity.ValidID(id) {
+		return objectentity.ErrInput
 	}
 	if s.CheckSpaceAssignment == nil {
-		return objectDomainEntity.ErrUnavailable
+		return objectentity.ErrUnavailable
 	}
 	err := s.CheckSpaceAssignment(tx, parent, id)
 	if status.Code(err) == codes.NotFound {
-		return objectDomainEntity.ErrInput
+		return objectentity.ErrInput
 	}
 	if err != nil {
 		return err
 	}
 	if parent.ID != rid {
-		return objectDomainEntity.ErrInput
+		return objectentity.ErrInput
 	}
 	return nil
 }
 
 // Preserve immutable v1 receipts for every legacy input; progress uses a new intent shape.
-func creationHash(c objectDomainEntity.Content) string {
+func creationHash(c objectentity.Content) string {
 	if c.ParentID != "" {
 		parentID := c.ParentID
 		c.ParentID = ""
@@ -349,7 +349,7 @@ func creationHash(c objectDomainEntity.Content) string {
 	}
 	type legacyContent struct{ Name, Description, Type, Quantity, Unit, SourceDocument, SourceRevision, SourceItemNo, SourcePages, MaterialCode string }
 	old := legacyContent{c.Name, c.Description, c.Type, c.Quantity, c.Unit, c.SourceDocument, c.SourceRevision, c.SourceItemNo, c.SourcePages, c.MaterialCode}
-	if c.CompletedQuantity == "" || (c.Type == objectDomainEntity.TypeWork && c.CompletedQuantity == "0") {
+	if c.CompletedQuantity == "" || (c.Type == objectentity.TypeWork && c.CompletedQuantity == "0") {
 		return firestorekey.JSONDigest(struct {
 			Version int
 			Content legacyContent
@@ -362,12 +362,12 @@ func creationHash(c objectDomainEntity.Content) string {
 	}{2, old, c.CompletedQuantity})
 }
 
-func (s *Store) quantityOutbox() *db.CollectionRef {
+func (s *Store) quantityOutbox() *firestore.CollectionRef {
 	return s.Client.Collection("channels").Doc(s.ChannelID).Collection("objectQuantityOutbox")
 }
 
 func (s *Store) PendingQuantityEvents(ctx context.Context) ([]event.PendingRevision, error) {
-	query := s.quantityOutbox().OrderBy(db.DocumentID, db.Asc).Limit(50)
+	query := s.quantityOutbox().OrderBy(firestore.DocumentID, firestore.Asc).Limit(50)
 	bookmark, err := s.quantityCursor().Get(ctx)
 	if err != nil && status.Code(err) != codes.NotFound {
 		return nil, err
@@ -406,7 +406,7 @@ func (s *Store) AcknowledgeQuantityEvent(ctx context.Context, id string) error {
 	return err
 }
 
-func (s *Store) quantityCursor() *db.DocumentRef {
+func (s *Store) quantityCursor() *firestore.DocumentRef {
 	return s.Client.Collection("channels").Doc(s.ChannelID).Collection("deliveryCursors").Doc("objectQuantity")
 }
 
@@ -416,7 +416,7 @@ func (s *Store) MarkQuantityEventAttempt(ctx context.Context, id string) error {
 }
 
 // ReferenceName snapshots the Object name in the transaction publishing its reference.
-func ReferenceName(tx *db.Transaction, channel *db.DocumentRef, repositoryID, id string) (string, error) {
+func ReferenceName(tx *firestore.Transaction, channel *firestore.DocumentRef, repositoryID, id string) (string, error) {
 	snap, err := tx.Get(channel.Collection("repositories").Doc(repositoryID).Collection("objects").Doc(id))
 	if err != nil {
 		return "", err
@@ -431,31 +431,31 @@ func ReferenceName(tx *db.Transaction, channel *db.DocumentRef, repositoryID, id
 	return d.Name, nil
 }
 
-func storedProgressValid(c objectDomainEntity.Content, status string) bool {
-	if !objectDomainEntity.ValidStatus(status) {
+func storedProgressValid(c objectentity.Content, status string) bool {
+	if !objectentity.ValidStatus(status) {
 		return false
 	}
-	if c.Type != objectDomainEntity.TypeWork || c.CompletedQuantity == "" {
+	if c.Type != objectentity.TypeWork || c.CompletedQuantity == "" {
 		return true
 	}
-	derived, err := objectDomainEntity.WorkStatus(c.Quantity, c.CompletedQuantity)
+	derived, err := objectentity.WorkStatus(c.Quantity, c.CompletedQuantity)
 	return err == nil && derived == status
 }
 
 // ProjectReference reads Object-owned progress and version in the caller's transaction.
-func ProjectReference(tx *db.Transaction, channel *db.DocumentRef, repositoryID, id string) (objectDomainEntity.ReferenceSnapshot, error) {
+func ProjectReference(tx *firestore.Transaction, channel *firestore.DocumentRef, repositoryID, id string) (objectentity.ReferenceSnapshot, error) {
 	snap, err := tx.Get(channel.Collection("repositories").Doc(repositoryID).Collection("objects").Doc(id))
 	if err != nil {
-		return objectDomainEntity.ReferenceSnapshot{}, err
+		return objectentity.ReferenceSnapshot{}, err
 	}
 	var d document
 	if err := snap.DataTo(&d); err != nil {
-		return objectDomainEntity.ReferenceSnapshot{}, err
+		return objectentity.ReferenceSnapshot{}, err
 	}
-	raw := objectDomainEntity.Content{Name: d.Name, Type: d.Type, Quantity: d.Quantity, Unit: d.Unit, CompletedQuantity: d.CompletedQuantity}
-	normalized, err := objectDomainEntity.Normalize(raw)
+	raw := objectentity.Content{Name: d.Name, Type: d.Type, Quantity: d.Quantity, Unit: d.Unit, CompletedQuantity: d.CompletedQuantity}
+	normalized, err := objectentity.Normalize(raw)
 	if err != nil || normalized != raw || d.SchemaVersion != 1 || d.ID != id || d.RepositoryID != repositoryID || !storedProgressValid(normalized, d.Status) {
-		return objectDomainEntity.ReferenceSnapshot{}, objectDomainEntity.ErrUnavailable
+		return objectentity.ReferenceSnapshot{}, objectentity.ErrUnavailable
 	}
-	return objectDomainEntity.ReferenceSnapshot{Name: normalized.Name, Type: normalized.Type, Quantity: normalized.Quantity, Unit: normalized.Unit, CompletedQuantity: normalized.CompletedQuantity, Status: d.Status, Version: d.Version}, nil
+	return objectentity.ReferenceSnapshot{Name: normalized.Name, Type: normalized.Type, Quantity: normalized.Quantity, Unit: normalized.Unit, CompletedQuantity: normalized.CompletedQuantity, Status: d.Status, Version: d.Version}, nil
 }

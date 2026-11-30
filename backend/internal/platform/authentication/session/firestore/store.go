@@ -6,14 +6,14 @@ import (
 	"errors"
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication/session"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
 
-type Store struct{ Client *db.Client }
+type Store struct{ Client *firestore.Client }
 
 var _ session.Store = (*Store)(nil)
 
@@ -33,7 +33,7 @@ type document struct {
 func (s *Store) Replace(ctx context.Context, previous, key string, value session.Session) error {
 	// Atomic replacement prevents issuing a new cookie while the old session remains active.
 	// A retry only repeats database operations; credentials are generated before the transaction.
-	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		if err := tx.Create(s.Client.Collection("sessions").Doc(key), document{
 			UserID: value.User.ID, DisplayName: value.User.Name, ChannelID: value.ChannelID,
 			CreatedAt: value.CreatedAt, ExpiresAt: value.ExpiresAt, CSRFHash: value.CSRFHash, SchemaVersion: 2,
@@ -59,7 +59,7 @@ func (s *Store) Get(ctx context.Context, key string) (session.Session, error) {
 	return decode(snapshot)
 }
 
-func decode(snapshot *db.DocumentSnapshot) (session.Session, error) {
+func decode(snapshot *firestore.DocumentSnapshot) (session.Session, error) {
 	var doc document
 	if err := snapshot.DataTo(&doc); err != nil {
 		return session.Session{}, errors.New("invalid session document")
@@ -84,7 +84,7 @@ func decode(snapshot *db.DocumentSnapshot) (session.Session, error) {
 func (s *Store) Renew(ctx context.Context, key, channel, csrf string, now func() time.Time) (session.Session, error) {
 	var result session.Session
 	ref := s.Client.Collection("sessions").Doc(key)
-	err := s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	err := s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		snapshot, err := tx.Get(ref)
 		if status.Code(err) == codes.NotFound {
 			return session.ErrInvalid
@@ -101,7 +101,7 @@ func (s *Store) Renew(ctx context.Context, key, channel, csrf string, now func()
 			return err
 		}
 		if changed {
-			if err := tx.Update(ref, []db.Update{
+			if err := tx.Update(ref, []firestore.Update{
 				{Path: "expiresAt", Value: value.ExpiresAt},
 				{Path: "lastRenewedAt", Value: value.LastRenewedAt},
 				{Path: "revision", Value: value.Revision},
@@ -120,7 +120,7 @@ func (s *Store) Renew(ctx context.Context, key, channel, csrf string, now func()
 
 func (s *Store) Revoke(ctx context.Context, key, channel, csrf string) error {
 	ref := s.Client.Collection("sessions").Doc(key)
-	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		snap, err := tx.Get(ref)
 		if status.Code(err) == codes.NotFound {
 			return nil

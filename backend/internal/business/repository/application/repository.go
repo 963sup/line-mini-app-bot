@@ -6,73 +6,73 @@ import (
 	"strings"
 	"time"
 
-	authorization "github.com/963sup/line-mini-app-bot/internal/business/authorization/application"
-	repositoryApplicationDto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
-	repositoryApplicationPort "github.com/963sup/line-mini-app-bot/internal/business/repository/application/port"
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	authorizationapp "github.com/963sup/line-mini-app-bot/internal/business/authorization/application"
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
+	repositoryport "github.com/963sup/line-mini-app-bot/internal/business/repository/application/port"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
 type Service struct {
-	Governance        repositoryApplicationPort.Governance
+	Governance        repositoryport.Governance
 	VerifyGroupMember func(context.Context, string, string) (bool, error)
-	Store             repositoryApplicationPort.Store
-	AddressWriter     repositoryApplicationPort.AddressWriter
-	OwnerAccess       repositoryApplicationPort.OwnerAccess
+	Store             repositoryport.Store
+	AddressWriter     repositoryport.AddressWriter
+	OwnerAccess       repositoryport.OwnerAccess
 }
 
-func (s *Service) UpdateAddress(ctx context.Context, actor, id string, expectedVersion int64, address repositoryDomainEntity.Address, now time.Time) (repositoryDomainEntity.Repository, error) {
-	if !repositoryDomainEntity.ValidID(id) || actor == "" {
-		return repositoryDomainEntity.Repository{}, repositoryDomainEntity.ErrNotFound
+func (s *Service) UpdateAddress(ctx context.Context, actor, id string, expectedVersion int64, address repositoryentity.Address, now time.Time) (repositoryentity.Repository, error) {
+	if !repositoryentity.ValidID(id) || actor == "" {
+		return repositoryentity.Repository{}, repositoryentity.ErrNotFound
 	}
 	if s.AddressWriter == nil {
-		return repositoryDomainEntity.Repository{}, repositoryDomainEntity.ErrUnavailable
+		return repositoryentity.Repository{}, repositoryentity.ErrUnavailable
 	}
-	return s.AddressWriter.RunAddressChange(ctx, id, func(current repositoryDomainEntity.Repository, owner repositoryApplicationPort.OrganizationOwner) (repositoryDomainEntity.Repository, error) {
+	return s.AddressWriter.RunAddressChange(ctx, id, func(current repositoryentity.Repository, owner repositoryport.OrganizationOwner) (repositoryentity.Repository, error) {
 		allowed, err := CanManage(actor, current, owner)
 		if err != nil {
-			return repositoryDomainEntity.Repository{}, err
+			return repositoryentity.Repository{}, err
 		}
 		if !allowed {
-			return repositoryDomainEntity.Repository{}, repositoryDomainEntity.ErrNotFound
+			return repositoryentity.Repository{}, repositoryentity.ErrNotFound
 		}
 		return current.ChangeAddress(expectedVersion, address, now)
 	})
 }
 
-func (s *Service) Get(ctx context.Context, user, id string) (repositoryDomainEntity.Repository, error) {
-	if !repositoryDomainEntity.ValidID(id) || user == "" {
-		return repositoryDomainEntity.Repository{}, repositoryDomainEntity.ErrNotFound
+func (s *Service) Get(ctx context.Context, user, id string) (repositoryentity.Repository, error) {
+	if !repositoryentity.ValidID(id) || user == "" {
+		return repositoryentity.Repository{}, repositoryentity.ErrNotFound
 	}
 	r, err := s.Store.GetByID(ctx, id)
 	if err != nil {
-		return repositoryDomainEntity.Repository{}, err
+		return repositoryentity.Repository{}, err
 	}
 	allowed, err := s.allowed(ctx, user, r)
 	if err != nil {
-		return repositoryDomainEntity.Repository{}, err
+		return repositoryentity.Repository{}, err
 	}
 	if !allowed {
-		return repositoryDomainEntity.Repository{}, repositoryDomainEntity.ErrNotFound
+		return repositoryentity.Repository{}, repositoryentity.ErrNotFound
 	}
 	return r, nil
 }
 
-func (s *Service) List(ctx context.Context, user, cursor, ownerID string) (repositoryApplicationDto.Page, error) {
-	if user == "" || (ownerID != "" && !repositoryDomainEntity.ValidOwnerID(ownerID)) {
-		return repositoryApplicationDto.Page{}, repositoryDomainEntity.ErrNotFound
+func (s *Service) List(ctx context.Context, user, cursor, ownerID string) (repositorydto.Page, error) {
+	if user == "" || (ownerID != "" && !repositoryentity.ValidOwnerID(ownerID)) {
+		return repositorydto.Page{}, repositoryentity.ErrNotFound
 	}
 	page, err := s.Store.Candidates(ctx, user, cursor, ownerID)
 	if err != nil {
-		return repositoryApplicationDto.Page{}, err
+		return repositorydto.Page{}, err
 	}
-	items := make([]repositoryDomainEntity.Repository, 0, len(page.Items))
+	items := make([]repositoryentity.Repository, 0, len(page.Items))
 	for _, r := range page.Items {
 		if ownerID != "" && r.OwnerID != ownerID {
 			continue
 		}
 		allowed, err := s.allowed(ctx, user, r)
 		if err != nil {
-			return repositoryApplicationDto.Page{}, err
+			return repositorydto.Page{}, err
 		}
 		if allowed {
 			items = append(items, r)
@@ -82,46 +82,46 @@ func (s *Service) List(ctx context.Context, user, cursor, ownerID string) (repos
 	return page, nil
 }
 
-func (s *Service) allowed(ctx context.Context, user string, r repositoryDomainEntity.Repository) (bool, error) {
+func (s *Service) allowed(ctx context.Context, user string, r repositoryentity.Repository) (bool, error) {
 	return CanRead(user, r, func(id, actor string) (bool, error) {
 		if s.OwnerAccess == nil {
-			return false, repositoryDomainEntity.ErrUnavailable
+			return false, repositoryentity.ErrUnavailable
 		}
 		return s.OwnerAccess.CanAccessOrganization(ctx, id, actor)
 	})
 }
 
-func CanManage(actor string, r repositoryDomainEntity.Repository, owner repositoryApplicationPort.OrganizationOwner) (bool, error) {
-	return authorize(actor, r, authorization.Manage, authorization.OrganizationFacts{Owner: owner})
+func CanManage(actor string, r repositoryentity.Repository, owner repositoryport.OrganizationOwner) (bool, error) {
+	return authorize(actor, r, authorizationapp.Manage, authorizationapp.OrganizationFacts{Owner: owner})
 }
 
-func CanRead(actor string, r repositoryDomainEntity.Repository, member repositoryApplicationPort.CheckOrganization) (bool, error) {
-	return authorize(actor, r, authorization.Read, authorization.OrganizationFacts{Member: member})
+func CanRead(actor string, r repositoryentity.Repository, member repositoryport.CheckOrganization) (bool, error) {
+	return authorize(actor, r, authorizationapp.Read, authorizationapp.OrganizationFacts{Member: member})
 }
 
-func CanContribute(actor string, r repositoryDomainEntity.Repository, member repositoryApplicationPort.CheckOrganization) (bool, error) {
-	return authorize(actor, r, authorization.Contribute, authorization.OrganizationFacts{Member: member})
+func CanContribute(actor string, r repositoryentity.Repository, member repositoryport.CheckOrganization) (bool, error) {
+	return authorize(actor, r, authorizationapp.Contribute, authorizationapp.OrganizationFacts{Member: member})
 }
 
-func authorize(actor string, r repositoryDomainEntity.Repository, action authorization.RepositoryAction, facts authorization.OrganizationFacts) (bool, error) {
-	if r.Status != "ACTIVE" || !repositoryDomainEntity.ValidTypedOwner(r.OwnerType, r.OwnerID) {
+func authorize(actor string, r repositoryentity.Repository, action authorizationapp.RepositoryAction, facts authorizationapp.OrganizationFacts) (bool, error) {
+	if r.Status != "ACTIVE" || !repositoryentity.ValidTypedOwner(r.OwnerType, r.OwnerID) {
 		return false, nil
 	}
-	scope := authorization.OwnerScope{Type: authorization.OwnerType(r.OwnerType), OwnerID: r.OwnerID}
+	scope := authorizationapp.OwnerScope{Type: authorizationapp.OwnerType(r.OwnerType), OwnerID: r.OwnerID}
 	allowed, err := scope.Allows(actor, action, facts)
-	if errors.Is(err, authorization.ErrFactsUnavailable) {
-		return false, repositoryDomainEntity.ErrUnavailable
+	if errors.Is(err, authorizationapp.ErrFactsUnavailable) {
+		return false, repositoryentity.ErrUnavailable
 	}
 	return allowed, err
 }
 
 // ContentScope returns only the facts needed by repository-scoped content.
-func (s *Service) ContentScope(ctx context.Context, actor, id string) (repositoryApplicationDto.ContentScope, error) {
+func (s *Service) ContentScope(ctx context.Context, actor, id string) (repositorydto.ContentScope, error) {
 	r, err := s.Get(ctx, actor, id)
 	if err != nil {
-		return repositoryApplicationDto.ContentScope{}, err
+		return repositorydto.ContentScope{}, err
 	}
-	return repositoryApplicationDto.ContentScope{ID: r.ID, OwnerID: r.OwnerID}, nil
+	return repositorydto.ContentScope{ID: r.ID, OwnerID: r.OwnerID}, nil
 }
 
 // OwnerID returns the owner visible to the actor through the normal read path.
@@ -134,7 +134,7 @@ func (s *Service) OwnerID(ctx context.Context, actor, id string) (string, string
 }
 
 func (s *Service) ChangeLineBinding(ctx context.Context, actor, id, group, request string, linked bool) error {
-	return authorization.CompleteBinding(ctx, group, s.VerifyGroupMember, func(signer string) error {
+	return authorizationapp.CompleteBinding(ctx, group, s.VerifyGroupMember, func(signer string) error {
 		return s.Governance.ChangeLineBinding(ctx, actor, id, group, request, linked, signer)
-	}, repositoryDomainEntity.ErrNotFound, repositoryDomainEntity.ErrUnavailable)
+	}, repositoryentity.ErrNotFound, repositoryentity.ErrUnavailable)
 }

@@ -1,7 +1,7 @@
 package summaryhttp
 
 import (
-	summaryApplicationSummarization "github.com/963sup/line-mini-app-bot/internal/business/summary/application/summarization"
+	summaryapp "github.com/963sup/line-mini-app-bot/internal/business/summary/application/summarization"
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
 )
 
@@ -23,7 +23,7 @@ type WorkerVerifier interface {
 	Verify(context.Context, string) error
 }
 
-func SummaryWorker(service *summaryApplicationSummarization.Service, verifier WorkerVerifier) http.HandlerFunc {
+func SummaryWorker(service *summaryapp.Service, verifier WorkerVerifier) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 80*time.Second)
 		defer cancel()

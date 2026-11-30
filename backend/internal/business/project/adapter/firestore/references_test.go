@@ -2,9 +2,9 @@ package firestore_test
 
 import (
 	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
-	projectApplication "github.com/963sup/line-mini-app-bot/internal/business/project/application"
+	projectapp "github.com/963sup/line-mini-app-bot/internal/business/project/application"
 	projectDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/project/domain/entity"
-	"github.com/963sup/line-mini-app-bot/internal/testutil/membership"
+	membershiptest "github.com/963sup/line-mini-app-bot/internal/testutil/membership"
 )
 
 import (
@@ -23,10 +23,10 @@ import (
 	"testing"
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
-	projectDB "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/firestore"
+	projectdb "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/firestore"
 	projectHTTP "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/http"
 )
 
@@ -45,14 +45,14 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	if _, e = rand.Read(random[:]); e != nil {
 		t.Fatal(e)
 	}
-	client, e := db.NewClient(ctx, "project-refs-"+hex.EncodeToString(random[:]))
+	client, e := firestore.NewClient(ctx, "project-refs-"+hex.EncodeToString(random[:]))
 	if e != nil {
 		t.Fatal(e)
 	}
 	defer func() { _ = client.Close() }()
 	root := client.Collection("channels").Doc("isolated-refs")
 	gid, rid := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", strings.Repeat("b", 32)
-	if _, e = membership.Organization(ctx, root.Collection("organizations").Doc(gid), "owner", "member"); e != nil {
+	if _, e = membershiptest.Organization(ctx, root.Collection("organizations").Doc(gid), "owner", "member"); e != nil {
 		t.Fatal(e)
 	}
 	repository := root.Collection("repositories").Doc(rid)
@@ -65,7 +65,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	issue := repository.Collection("issues").Doc(iid)
 	discussion := repository.Collection("discussions").Doc(did)
 	data := []struct {
-		ref    *db.DocumentRef
+		ref    *firestore.DocumentRef
 		fields map[string]any
 	}{{object, map[string]any{"schemaVersion": 1, "id": oid, "repositoryId": rid, "name": "Fiber", "type": "work", "quantity": "140", "unit": "M", "completedQuantity": "40", "status": "in_progress"}}, {sub, map[string]any{"schemaVersion": 1, "id": sid, "repositoryId": rid, "parentId": oid, "name": "Splice", "type": "work", "quantity": "11", "unit": "SET", "completedQuantity": "0", "status": "not_started"}}, {issue, map[string]any{"schemaVersion": 1, "id": iid, "repositoryId": rid, "title": "Question", "state": "completed"}}, {discussion, map[string]any{"schemaVersion": 1, "id": did, "repositoryId": rid, "title": "Discussion"}}}
 	for _, source := range data {
@@ -74,8 +74,8 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 		}
 	}
 	access := &sourceAccess{root: root}
-	store := &projectDB.Store{Sources: projectSourceReaders(client, root.ID), Client: client, ChannelID: root.ID, OrganizationVisible: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).VisibleTo}
-	svc := &projectApplication.Service{AuthorizeOrganization: store.AuthorizeOrganization, Sources: access, Store: store}
+	store := &projectdb.Store{Sources: projectSourceReaders(client, root.ID), Client: client, ChannelID: root.ID, OrganizationVisible: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).VisibleTo}
+	svc := &projectapp.Service{AuthorizeOrganization: store.AuthorizeOrganization, Sources: access, Store: store}
 	project, e := svc.Create(ctx, "owner", "organization", gid, "typed-reference-project", projectDomainEntity.Content{Title: "Existing project", SourceRepositoryID: rid})
 	if e != nil {
 		t.Fatal(e)
@@ -148,7 +148,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if _, e = object.Update(ctx, []db.Update{{Path: "name", Value: "Latest Fiber"}, {Path: "completedQuantity", Value: "60"}}); e != nil {
+	if _, e = object.Update(ctx, []firestore.Update{{Path: "name", Value: "Latest Fiber"}, {Path: "completedQuantity", Value: "60"}}); e != nil {
 		t.Fatal(e)
 	}
 	page, e = svc.ListReferences(ctx, "member", "organization", gid, project.ID, "")
@@ -232,7 +232,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 		}
 		cursor = page.NextCursor
 	}
-	if _, e = object.Update(ctx, []db.Update{{Path: "quantity", Value: "NaN"}}); e != nil {
+	if _, e = object.Update(ctx, []firestore.Update{{Path: "quantity", Value: "NaN"}}); e != nil {
 		t.Fatal(e)
 	}
 	page, e = svc.ListReferences(ctx, "owner", "organization", gid, project.ID, "")
@@ -244,7 +244,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 			t.Fatal("corrupt source progress exposed", ref)
 		}
 	}
-	if _, e = object.Update(ctx, []db.Update{{Path: "quantity", Value: "140"}}); e != nil {
+	if _, e = object.Update(ctx, []firestore.Update{{Path: "quantity", Value: "140"}}); e != nil {
 		t.Fatal(e)
 	}
 	if _, e = discussion.Delete(ctx); e != nil {
@@ -264,7 +264,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	second := root.Collection("repositories").Doc(secondID)
 	otherOwner := "99999999-9999-4999-8999-999999999999"
 	sourceOrg := root.Collection("organizations").Doc(otherOwner)
-	if _, e = membership.Organization(ctx, sourceOrg, "other-admin", "owner"); e != nil {
+	if _, e = membershiptest.Organization(ctx, sourceOrg, "other-admin", "owner"); e != nil {
 		t.Fatal(e)
 	}
 	if _, e = second.Set(ctx, map[string]any{"id": secondID, "ownerType": "ORGANIZATION", "ownerId": otherOwner, "status": "ACTIVE", "version": 1}); e != nil {
@@ -282,7 +282,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 		t.Fatal(e)
 	}
 	// Exercise the transaction contract independently of the outer access stub.
-	if _, e = membership.SetActive(ctx, sourceOrg, "owner", false); e != nil {
+	if _, e = membershiptest.SetActive(ctx, sourceOrg, "owner", false); e != nil {
 		t.Fatal(e)
 	}
 	if _, e = svc.AddReference(ctx, "owner", "organization", gid, project.ID, secondRef, project.Version); !errors.Is(e, projectDomainEntity.ErrNotFound) {
@@ -293,7 +293,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	if e != nil || snapshot.Data()["version"] != project.Version {
 		t.Fatal("rejected reference changed project", e)
 	}
-	if _, e = membership.SetActive(ctx, sourceOrg, "owner", true); e != nil {
+	if _, e = membershiptest.SetActive(ctx, sourceOrg, "owner", true); e != nil {
 		t.Fatal(e)
 	}
 	project, e = svc.AddReference(ctx, "owner", "organization", gid, project.ID, secondRef, project.Version)
@@ -330,7 +330,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	if _, e = second.Collection("objects").Doc(oid).Set(ctx, data[0].fields); e != nil {
 		t.Fatal(e)
 	}
-	if _, e = second.Collection("objects").Doc(oid).Update(ctx, []db.Update{{Path: "repositoryId", Value: secondID}, {Path: "version", Value: int64(1)}}); e != nil {
+	if _, e = second.Collection("objects").Doc(oid).Update(ctx, []firestore.Update{{Path: "repositoryId", Value: secondID}, {Path: "version", Value: int64(1)}}); e != nil {
 		t.Fatal(e)
 	}
 	objRef := projectDomainEntity.Reference{SourceRepositoryID: secondID, SourceType: "object", SourceID: oid}
@@ -342,7 +342,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	var inspectionItem *db.DocumentRef
+	var inspectionItem *firestore.DocumentRef
 	for _, doc := range objItems {
 		if doc.Data()["sourceType"] == "object" {
 			inspectionItem = doc.Ref
@@ -351,7 +351,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	if inspectionItem == nil {
 		t.Fatal("missing inspection target")
 	}
-	if _, e = membership.SetActive(ctx, sourceOrg, "owner", false); e != nil {
+	if _, e = membershiptest.SetActive(ctx, sourceOrg, "owner", false); e != nil {
 		t.Fatal(e)
 	}
 	text := "inspection"
@@ -370,7 +370,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if _, e = membership.SetActive(ctx, sourceOrg, "owner", true); e != nil {
+	if _, e = membershiptest.SetActive(ctx, sourceOrg, "owner", true); e != nil {
 		t.Fatal(e)
 	}
 	project, e = svc.Update(ctx, "owner", "organization", gid, project.ID, projectDomainEntity.Update{Content: projectDomainEntity.Content{Title: project.Title, Body: project.Body}, ExpectedVersion: project.Version, ItemID: secondItem, ItemStatus: "done"})
@@ -413,7 +413,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 		t.Fatal(e)
 	}
 	// Submission evidence belongs to the existing reference; submitting never edits the source.
-	if _, e = sub.Update(ctx, []db.Update{{Path: "version", Value: int64(7)}}); e != nil {
+	if _, e = sub.Update(ctx, []firestore.Update{{Path: "version", Value: int64(7)}}); e != nil {
 		t.Fatal(e)
 	}
 	beforeSource, e := sub.Get(ctx)

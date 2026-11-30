@@ -16,11 +16,11 @@ import (
 
 	journaldto "github.com/963sup/line-mini-app-bot/internal/business/journal/application/dto"
 	journalentity "github.com/963sup/line-mini-app-bot/internal/business/journal/domain/entity"
-	project "github.com/963sup/line-mini-app-bot/internal/business/project/application"
+	projectapp "github.com/963sup/line-mini-app-bot/internal/business/project/application"
 	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
-	repository "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
-	groupdto "github.com/963sup/line-mini-app-bot/internal/business/team/application/dto"
-	groupentity "github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
+	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
+	teamdto "github.com/963sup/line-mini-app-bot/internal/business/team/application/dto"
+	teamentity "github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
 )
 
 type journalGroups struct {
@@ -28,29 +28,29 @@ type journalGroups struct {
 	err     error
 }
 
-func (g *journalGroups) Get(context.Context, string, string) (groupentity.Group, error) {
-	return groupentity.Group{}, groupentity.ErrNotFound
+func (g *journalGroups) Get(context.Context, string, string) (teamentity.Group, error) {
+	return teamentity.Group{}, teamentity.ErrNotFound
 }
 
-func (g *journalGroups) List(_ context.Context, actor, cursor string) (groupdto.Page, error) {
+func (g *journalGroups) List(_ context.Context, actor, cursor string) (teamdto.Page, error) {
 	if actor != "reader" {
-		return groupdto.Page{}, groupentity.ErrNotFound
+		return teamdto.Page{}, teamentity.ErrNotFound
 	}
 	g.cursors = append(g.cursors, cursor)
 	if g.err != nil {
-		return groupdto.Page{}, g.err
+		return teamdto.Page{}, g.err
 	}
 	if cursor == "" {
-		return groupdto.Page{NextCursor: "next"}, nil
+		return teamdto.Page{NextCursor: "next"}, nil
 	}
-	return groupdto.Page{}, nil
+	return teamdto.Page{}, nil
 }
 
 func TestJournalCatalogWiring(t *testing.T) {
 	for _, date := range []string{"", "2026-11-22"} {
 		t.Run("workDate="+date, func(t *testing.T) {
 			groups := &journalGroups{}
-			service := newJournals(groups, &repodb.Store{}, &repository.Service{}, &project.Service{})
+			service := newJournals(groups, &repodb.Store{}, &repoapp.Service{}, &projectapp.Service{})
 			page, err := service.List(t.Context(), "reader", journaldto.Filter{WorkDate: date})
 			if err != nil || len(page.Items) != 0 || page.NextCursor != "" {
 				t.Fatalf("empty authorized catalog: %+v, %v", page, err)
@@ -68,7 +68,7 @@ func TestJournalCatalogWiring(t *testing.T) {
 			}
 		})
 	}
-	if service := newJournals(nil, &repodb.Store{}, &repository.Service{}, &project.Service{}); service != nil {
+	if service := newJournals(nil, &repodb.Store{}, &repoapp.Service{}, &projectapp.Service{}); service != nil {
 		t.Fatal("missing catalog must disable journals")
 	}
 }
@@ -100,7 +100,7 @@ func TestJournalTeamCatalogIntegration(t *testing.T) {
 	catalog := teamdb.GroupCatalog{Candidates: membershipdb.TeamCandidates, Store: teamdb.Store{DB: client, Channel: root.ID, TeamMember: func(*firestore.Transaction, *firestore.DocumentRef, string, string, string, string) (bool, error) {
 		return allowed, nil
 	}}}
-	service := newJournals(catalog, &repodb.Store{Client: client, ChannelID: root.ID}, &repository.Service{}, &project.Service{})
+	service := newJournals(catalog, &repodb.Store{Client: client, ChannelID: root.ID}, &repoapp.Service{}, &projectapp.Service{})
 	date := time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC)
 	entry := journalentity.Entry{ID: strings.Repeat("b", 32), CreatorID: "reader", CreatedAt: date, Draft: journalentity.Draft{
 		GroupID: id, WorkDate: date, Today: []journalentity.Work{{Name: "工作", Percent: 40}},

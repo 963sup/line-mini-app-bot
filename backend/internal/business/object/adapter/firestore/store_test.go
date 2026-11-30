@@ -8,12 +8,12 @@ import (
 	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
 	spacestore "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore/space"
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
-	"github.com/963sup/line-mini-app-bot/internal/testutil/membership"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	membershiptest "github.com/963sup/line-mini-app-bot/internal/testutil/membership"
 )
 
 import (
-	objectDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
+	objectentity "github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
 )
 
 import (
@@ -29,7 +29,7 @@ import (
 	"testing"
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 )
 
@@ -51,7 +51,7 @@ func emulatorStore(t *testing.T) (context.Context, *Store, repositorydto.Content
 	if _, err := rand.Read(random[:]); err != nil {
 		t.Fatal(err)
 	}
-	client, err := db.NewClient(ctx, "objects-test-"+hex.EncodeToString(random[:]))
+	client, err := firestore.NewClient(ctx, "objects-test-"+hex.EncodeToString(random[:]))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,23 +63,23 @@ func emulatorStore(t *testing.T) (context.Context, *Store, repositorydto.Content
 	store := &Store{Client: client, ChannelID: "isolated-object-tests"}
 	r := repositorydto.ContentScope{ID: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", OwnerID: "11111111-1111-4111-8111-111111111111"}
 	root := client.Collection("channels").Doc(store.ChannelID)
-	if _, err := membership.Organization(ctx, root.Collection("organizations").Doc(r.OwnerID), "actor-a", "actor-b", "actor", "alice", "bob"); err != nil {
+	if _, err := membershiptest.Organization(ctx, root.Collection("organizations").Doc(r.OwnerID), "actor-a", "actor-b", "actor", "alice", "bob"); err != nil {
 		t.Fatal(err)
 	}
 	repositories := &repodb.Store{Client: client, ChannelID: store.ChannelID, OrganizationVisible: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).VisibleTo}
 	store.CheckSpaceAssignment = spacestore.CheckAssignment
 	store.RepositoryWritable = repositories.CanContribute
-	if _, err := store.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "ownerType": repositoryDomainEntity.OwnerOrganization, "ownerId": r.OwnerID, "version": 1, "status": "ACTIVE"}); err != nil {
+	if _, err := store.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "ownerType": repositoryentity.OwnerOrganization, "ownerId": r.OwnerID, "version": 1, "status": "ACTIVE"}); err != nil {
 		t.Fatal(err)
 	}
 	return ctx, store, r
 }
 
-func testContent() objectDomainEntity.Content {
-	return objectDomainEntity.Content{Name: "Test engineering item", Type: "Work", Quantity: "11", Unit: "SET", SourceDocument: "test-document", SourceRevision: "v0", SourceItemNo: "10"}
+func testContent() objectentity.Content {
+	return objectentity.Content{Name: "Test engineering item", Type: "Work", Quantity: "11", Unit: "SET", SourceDocument: "test-document", SourceRevision: "v0", SourceItemNo: "10"}
 }
 
-func collectionCount(t *testing.T, ctx context.Context, parent *db.DocumentRef, name string) int {
+func collectionCount(t *testing.T, ctx context.Context, parent *firestore.DocumentRef, name string) int {
 	t.Helper()
 	docs, err := parent.Collection(name).Documents(ctx).GetAll()
 	if err != nil {
@@ -92,7 +92,7 @@ func TestEmulatorConcurrentCreationAndReceiptReplay(t *testing.T) {
 	ctx, store, r := emulatorStore(t)
 	content := testContent()
 	const callers = 6
-	results := make([]objectDomainEntity.Object, callers)
+	results := make([]objectentity.Object, callers)
 	errs := make([]error, callers)
 	var group sync.WaitGroup
 	start := make(chan struct{})
@@ -124,10 +124,10 @@ func TestEmulatorConcurrentCreationAndReceiptReplay(t *testing.T) {
 	}
 	changed := content
 	changed.Name = "Different intent"
-	if _, err := store.Create(ctx, r, "actor-a", "same-creation-key-0001", changed); !errors.Is(err, objectDomainEntity.ErrCreationConflict) {
+	if _, err := store.Create(ctx, r, "actor-a", "same-creation-key-0001", changed); !errors.Is(err, objectentity.ErrCreationConflict) {
 		t.Fatalf("changed payload error=%v", err)
 	}
-	updated, err := store.Update(ctx, r, "actor-a", results[0].ID, objectDomainEntity.Update{Content: content, Status: "completed", ExpectedVersion: 1})
+	updated, err := store.Update(ctx, r, "actor-a", results[0].ID, objectentity.Update{Content: content, Status: "completed", ExpectedVersion: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func TestEmulatorConcurrentCreationAndReceiptReplay(t *testing.T) {
 	}
 	other := r
 	other.ID = "cccccccccccccccccccccccccccccccc"
-	if _, err := store.repositoryRef(other.ID).Set(ctx, map[string]any{"id": other.ID, "ownerType": repositoryDomainEntity.OwnerOrganization, "ownerId": other.OwnerID, "version": 1, "status": "ACTIVE"}); err != nil {
+	if _, err := store.repositoryRef(other.ID).Set(ctx, map[string]any{"id": other.ID, "ownerType": repositoryentity.OwnerOrganization, "ownerId": other.OwnerID, "version": 1, "status": "ACTIVE"}); err != nil {
 		t.Fatal(err)
 	}
 	independent, err := store.Create(ctx, other, "actor-a", "same-creation-key-0001", content)
@@ -150,27 +150,27 @@ func TestEmulatorContainerAndReceiptFailuresDoNotWrite(t *testing.T) {
 	ctx, store, r := emulatorStore(t)
 	parent := store.repositoryRef(r.ID)
 	for _, mutation := range []map[string]any{
-		{"id": r.ID, "ownerType": repositoryDomainEntity.OwnerOrganization, "ownerId": r.OwnerID, "version": 1, "status": "INACTIVE"},
+		{"id": r.ID, "ownerType": repositoryentity.OwnerOrganization, "ownerId": r.OwnerID, "version": 1, "status": "INACTIVE"},
 		{"id": r.ID, "ownerType": "USER", "ownerId": "dddddddd-dddd-4ddd-8ddd-dddddddddddd", "version": 1, "status": "ACTIVE"},
 	} {
 		if _, err := parent.Set(ctx, mutation); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := store.Create(ctx, r, "actor-a", "rejected-creation-key", testContent()); !errors.Is(err, objectDomainEntity.ErrNotFound) {
+		if _, err := store.Create(ctx, r, "actor-a", "rejected-creation-key", testContent()); !errors.Is(err, objectentity.ErrNotFound) {
 			t.Fatalf("container error=%v", err)
 		}
 		if collectionCount(t, ctx, parent, "objects") != 0 || collectionCount(t, ctx, parent, "objectCreationReceipts") != 0 {
 			t.Fatal("rejected creation left resource or receipt")
 		}
 	}
-	if _, err := parent.Set(ctx, map[string]any{"id": r.ID, "ownerType": repositoryDomainEntity.OwnerOrganization, "ownerId": r.OwnerID, "version": 1, "status": "ACTIVE"}); err != nil {
+	if _, err := parent.Set(ctx, map[string]any{"id": r.ID, "ownerType": repositoryentity.OwnerOrganization, "ownerId": r.OwnerID, "version": 1, "status": "ACTIVE"}); err != nil {
 		t.Fatal(err)
 	}
 	rec := parent.Collection("objectCreationReceipts").Doc(firestorekey.JSONDigest([]string{"actor-a", "corrupt-receipt-key"}))
 	if _, err := rec.Set(ctx, map[string]any{"schemaVersion": 1, "id": "invalid", "payloadHash": "broken"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Create(ctx, r, "actor-a", "corrupt-receipt-key", testContent()); !errors.Is(err, objectDomainEntity.ErrUnavailable) {
+	if _, err := store.Create(ctx, r, "actor-a", "corrupt-receipt-key", testContent()); !errors.Is(err, objectentity.ErrUnavailable) {
 		t.Fatalf("corrupt receipt error=%v", err)
 	}
 	if collectionCount(t, ctx, parent, "objects") != 0 || collectionCount(t, ctx, parent, "objectCreationReceipts") != 1 {
@@ -184,7 +184,7 @@ func TestEmulatorUpdateChecksAuthorVersionAndPreservesNoOp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	input := objectDomainEntity.Update{Content: original.Content, Status: "in_progress", ExpectedVersion: 1}
+	input := objectentity.Update{Content: original.Content, Status: "in_progress", ExpectedVersion: 1}
 	input.SourceDocument = ""
 	input.SourceRevision = ""
 	input.SourceItemNo = ""
@@ -192,7 +192,7 @@ func TestEmulatorUpdateChecksAuthorVersionAndPreservesNoOp(t *testing.T) {
 		actor   string
 		version int64
 		want    error
-	}{{"actor-b", 1, objectDomainEntity.ErrForbidden}, {"actor-a", 2, objectDomainEntity.ErrConflict}} {
+	}{{"actor-b", 1, objectentity.ErrForbidden}, {"actor-a", 2, objectentity.ErrConflict}} {
 		input.ExpectedVersion = tc.version
 		if _, err := store.Update(ctx, r, tc.actor, original.ID, input); !errors.Is(err, tc.want) {
 			t.Fatalf("actor %s version %d error=%v", tc.actor, tc.version, err)
@@ -214,7 +214,7 @@ func TestEmulatorUpdateChecksAuthorVersionAndPreservesNoOp(t *testing.T) {
 	}
 	input.Status = "completed"
 	input.ExpectedVersion = 1
-	if _, err := store.Update(ctx, r, "actor-a", original.ID, input); !errors.Is(err, objectDomainEntity.ErrConflict) {
+	if _, err := store.Update(ctx, r, "actor-a", original.ID, input); !errors.Is(err, objectentity.ErrConflict) {
 		t.Fatalf("stale update error=%v", err)
 	}
 	stored, err := store.Get(ctx, r, original.ID)
@@ -233,10 +233,10 @@ func TestEmulatorUpdateChecksAuthorVersionAndPreservesNoOp(t *testing.T) {
 func TestEmulatorListPaginatesWithoutMissingOrDuplicateObjects(t *testing.T) {
 	ctx, store, r := emulatorStore(t)
 	now := time.Now().UTC().Truncate(time.Microsecond)
-	if err := store.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	if err := store.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		for n := 1; n <= 21; n++ {
 			id := fmt.Sprintf("%032x", n)
-			item := objectDomainEntity.Object{Content: testContent(), ID: id, RepositoryID: r.ID, CreatorID: "actor-a", Status: "not_started", Version: 1, CreatedAt: now, UpdatedAt: now}
+			item := objectentity.Object{Content: testContent(), ID: id, RepositoryID: r.ID, CreatorID: "actor-a", Status: "not_started", Version: 1, CreatedAt: now, UpdatedAt: now}
 			if err := tx.Set(store.repositoryRef(r.ID).Collection("objects").Doc(id), encode(item)); err != nil {
 				return err
 			}
@@ -264,15 +264,15 @@ func TestEmulatorListPaginatesWithoutMissingOrDuplicateObjects(t *testing.T) {
 	if err != nil || got.ID != all[0].ID || got.Content != all[0].Content {
 		t.Fatalf("get: %#v, error %v", got, err)
 	}
-	if _, err := store.List(ctx, r, "actor-b", first.NextCursor); !errors.Is(err, objectDomainEntity.ErrInput) {
+	if _, err := store.List(ctx, r, "actor-b", first.NextCursor); !errors.Is(err, objectentity.ErrInput) {
 		t.Fatalf("cursor must reject another actor: %v", err)
 	}
 	other := r
 	other.ID = "cccccccccccccccccccccccccccccccc"
-	if _, err := store.List(ctx, other, "actor-a", first.NextCursor); !errors.Is(err, objectDomainEntity.ErrInput) {
+	if _, err := store.List(ctx, other, "actor-a", first.NextCursor); !errors.Is(err, objectentity.ErrInput) {
 		t.Fatalf("cursor must reject another repository: %v", err)
 	}
-	if _, err := store.Get(ctx, other, got.ID); !errors.Is(err, objectDomainEntity.ErrNotFound) {
+	if _, err := store.Get(ctx, other, got.ID); !errors.Is(err, objectentity.ErrNotFound) {
 		t.Fatalf("get must not leak another repository: %v", err)
 	}
 }
@@ -286,7 +286,7 @@ func TestQuantityHistoryReadsCommittedVersions(t *testing.T) {
 	}
 	for i := range 27 {
 		c.Quantity = strconv.Itoa(12 + i)
-		obj, err = s.Update(ctx, r, "actor-a", obj.ID, objectDomainEntity.Update{Content: c, ExpectedVersion: obj.Version, ActorDisplayName: "測試成員"})
+		obj, err = s.Update(ctx, r, "actor-a", obj.ID, objectentity.Update{Content: c, ExpectedVersion: obj.Version, ActorDisplayName: "測試成員"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -294,14 +294,14 @@ func TestQuantityHistoryReadsCommittedVersions(t *testing.T) {
 	// A later edit to another field, a no-op, and a rejected stale write
 	// must not appear in quantity history.
 	c.Name = "renamed after quantity change"
-	obj, err = s.Update(ctx, r, "actor-a", obj.ID, objectDomainEntity.Update{Content: c, ExpectedVersion: obj.Version})
+	obj, err = s.Update(ctx, r, "actor-a", obj.ID, objectentity.Update{Content: c, ExpectedVersion: obj.Version})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.Update(ctx, r, "actor-a", obj.ID, objectDomainEntity.Update{Content: c, ExpectedVersion: obj.Version}); err != nil {
+	if _, err = s.Update(ctx, r, "actor-a", obj.ID, objectentity.Update{Content: c, ExpectedVersion: obj.Version}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.Update(ctx, r, "actor-a", obj.ID, objectDomainEntity.Update{Content: c, ExpectedVersion: 1}); !errors.Is(err, objectDomainEntity.ErrConflict) {
+	if _, err = s.Update(ctx, r, "actor-a", obj.ID, objectentity.Update{Content: c, ExpectedVersion: 1}); !errors.Is(err, objectentity.ErrConflict) {
 		t.Fatal(err)
 	}
 	page, err := s.ListQuantityChanges(ctx, r, "actor-a", "")
@@ -315,7 +315,7 @@ func TestQuantityHistoryReadsCommittedVersions(t *testing.T) {
 	if err != nil || len(next.Items) != 2 || next.Items[1].BeforeQuantity != "11" || next.NextCursor != "" {
 		t.Fatalf("unexpected next page: %+v %v", next, err)
 	}
-	if _, err = s.ListQuantityChanges(ctx, r, "other", page.NextCursor); !errors.Is(err, objectDomainEntity.ErrInput) {
+	if _, err = s.ListQuantityChanges(ctx, r, "other", page.NextCursor); !errors.Is(err, objectentity.ErrInput) {
 		t.Fatalf("cursor reused by different actor: %v", err)
 	}
 	other := *s
@@ -333,7 +333,7 @@ func TestQuantityOutboxRetriesCommittedRevision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	update := objectDomainEntity.Update{Content: obj.Content, ExpectedVersion: obj.Version}
+	update := objectentity.Update{Content: obj.Content, ExpectedVersion: obj.Version}
 	update.Quantity = "13"
 	if _, err = store.Update(ctx, repo, "actor", obj.ID, update); err != nil {
 		t.Fatal(err)

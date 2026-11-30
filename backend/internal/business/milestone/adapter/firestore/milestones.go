@@ -8,12 +8,12 @@ import (
 	"strconv"
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 	issuedto "github.com/963sup/line-mini-app-bot/internal/business/issue/application/dto"
 	milestonedto "github.com/963sup/line-mini-app-bot/internal/business/milestone/application/dto"
-	milestonemodel "github.com/963sup/line-mini-app-bot/internal/business/milestone/domain"
+	milestonedomain "github.com/963sup/line-mini-app-bot/internal/business/milestone/domain"
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"github.com/963sup/line-mini-app-bot/internal/platform/grpcstatus"
 	"google.golang.org/grpc/codes"
@@ -21,13 +21,13 @@ import (
 )
 
 type Store struct {
-	Client        *db.Client
+	Client        *firestore.Client
 	ChannelID     string
-	CanContribute func(*db.Transaction, string, string, string) (bool, error)
-	CountIssues   func(func(db.Query) *db.DocumentIterator, *db.DocumentRef, string) (issuedto.StateCounts, error)
+	CanContribute func(*firestore.Transaction, string, string, string) (bool, error)
+	CountIssues   func(func(firestore.Query) *firestore.DocumentIterator, *firestore.DocumentRef, string) (issuedto.StateCounts, error)
 }
 
-func (s *Store) repositoryRef(id string) *db.DocumentRef {
+func (s *Store) repositoryRef(id string) *firestore.DocumentRef {
 	return s.Client.Collection("channels").Doc(s.ChannelID).Collection("repositories").Doc(id)
 }
 func (s *Store) ready() bool {
@@ -48,43 +48,43 @@ type milestoneDocument struct {
 	DueDate       string    `firestore:"dueDate"`
 }
 
-func encodeMilestone(i milestonemodel.Milestone) milestoneDocument {
+func encodeMilestone(i milestonedomain.Milestone) milestoneDocument {
 	return milestoneDocument{SchemaVersion: 1, ID: i.ID, RepositoryID: i.RepositoryID, Title: i.Title, Body: i.Body, CreatorID: i.CreatorID, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt, State: i.State, DueDate: i.DueDate}
 }
 
-func decodeMilestone(snap *db.DocumentSnapshot, err error, rid string) (milestonemodel.Milestone, error) {
+func decodeMilestone(snap *firestore.DocumentSnapshot, err error, rid string) (milestonedomain.Milestone, error) {
 	if status.Code(err) == codes.NotFound {
-		return milestonemodel.Milestone{}, milestonemodel.ErrNotFound
+		return milestonedomain.Milestone{}, milestonedomain.ErrNotFound
 	}
 	if err != nil {
-		return milestonemodel.Milestone{}, err
+		return milestonedomain.Milestone{}, err
 	}
 	var d milestoneDocument
 	if e := snap.DataTo(&d); e != nil {
-		return milestonemodel.Milestone{}, e
+		return milestonedomain.Milestone{}, e
 	}
-	c, e := milestonemodel.Normalize(milestonemodel.Content{Title: d.Title, Body: d.Body, DueDate: d.DueDate})
-	if e != nil || d.SchemaVersion != 1 || d.ID != snap.Ref.ID || !repositoryDomainEntity.ValidID(d.ID) || d.RepositoryID != rid || c.Title != d.Title || c.Body != d.Body || d.CreatorID == "" || d.Version < 1 || d.Version > repositoryDomainEntity.MaxResourceNumber || d.CreatedAt.IsZero() || d.UpdatedAt.Before(d.CreatedAt) || !milestonemodel.ValidState(d.State) {
-		return milestonemodel.Milestone{}, milestonemodel.ErrUnavailable
+	c, e := milestonedomain.Normalize(milestonedomain.Content{Title: d.Title, Body: d.Body, DueDate: d.DueDate})
+	if e != nil || d.SchemaVersion != 1 || d.ID != snap.Ref.ID || !repositoryentity.ValidID(d.ID) || d.RepositoryID != rid || c.Title != d.Title || c.Body != d.Body || d.CreatorID == "" || d.Version < 1 || d.Version > repositoryentity.MaxResourceNumber || d.CreatedAt.IsZero() || d.UpdatedAt.Before(d.CreatedAt) || !milestonedomain.ValidState(d.State) {
+		return milestonedomain.Milestone{}, milestonedomain.ErrUnavailable
 	}
-	return milestonemodel.Milestone{ID: d.ID, RepositoryID: d.RepositoryID, Title: d.Title, Body: d.Body, CreatorID: d.CreatorID, Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, State: d.State, DueDate: d.DueDate}, nil
+	return milestonedomain.Milestone{ID: d.ID, RepositoryID: d.RepositoryID, Title: d.Title, Body: d.Body, CreatorID: d.CreatorID, Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, State: d.State, DueDate: d.DueDate}, nil
 }
 
-func applyMilestoneCursor(q db.Query, token string, scope any) (db.Query, error) {
+func applyMilestoneCursor(q firestore.Query, token string, scope any) (firestore.Query, error) {
 	if token != "" {
 		last, ok := firestorekey.DecodeCursor(token, scope)
-		if !ok || !repositoryDomainEntity.ValidID(last) {
-			return q, milestonemodel.ErrInput
+		if !ok || !repositoryentity.ValidID(last) {
+			return q, milestonedomain.ErrInput
 		}
 		q = q.StartAfter(last)
 	}
 	return q.Limit(21), nil
 }
 
-func (s *Store) GetMilestone(ctx context.Context, r repositorydto.ContentScope, id string) (result milestonemodel.Milestone, err error) {
+func (s *Store) GetMilestone(ctx context.Context, r repositorydto.ContentScope, id string) (result milestonedomain.Milestone, err error) {
 	defer func() { err = grpcstatus.NormalizeContextError(err) }()
 	if !s.ready() {
-		return result, milestonemodel.ErrUnavailable
+		return result, milestonedomain.ErrUnavailable
 	}
 	snap, e := s.repositoryRef(r.ID).Collection("milestones").Doc(id).Get(ctx)
 	result, err = decodeMilestone(snap, e, r.ID)
@@ -96,12 +96,12 @@ func (s *Store) GetMilestone(ctx context.Context, r repositorydto.ContentScope, 
 
 func (s *Store) ListMilestones(ctx context.Context, r repositorydto.ContentScope, actor, token string) (result milestonedto.Page, err error) {
 	defer func() { err = grpcstatus.NormalizeContextError(err) }()
-	result.Items = []milestonemodel.Milestone{}
+	result.Items = []milestonedomain.Milestone{}
 	if !s.ready() {
-		return result, milestonemodel.ErrUnavailable
+		return result, milestonedomain.ErrUnavailable
 	}
 	scope := []string{s.ChannelID, r.ID, actor}
-	q, e := applyMilestoneCursor(s.repositoryRef(r.ID).Collection("milestones").OrderBy(db.DocumentID, db.Asc), token, scope)
+	q, e := applyMilestoneCursor(s.repositoryRef(r.ID).Collection("milestones").OrderBy(firestore.DocumentID, firestore.Asc), token, scope)
 	if e != nil {
 		return result, e
 	}
@@ -135,10 +135,10 @@ type milestoneReceipt struct {
 	SchemaVersion int64  `firestore:"schemaVersion"`
 }
 
-func (s *Store) CreateMilestone(ctx context.Context, r repositorydto.ContentScope, actor, key string, c milestonemodel.Content) (result milestonemodel.Milestone, err error) {
+func (s *Store) CreateMilestone(ctx context.Context, r repositorydto.ContentScope, actor, key string, c milestonedomain.Content) (result milestonedomain.Milestone, err error) {
 	defer func() { err = grpcstatus.NormalizeContextError(err) }()
 	if !s.ready() {
-		return result, milestonemodel.ErrUnavailable
+		return result, milestonedomain.ErrUnavailable
 	}
 	var random [16]byte
 	if _, e := rand.Read(random[:]); e != nil {
@@ -154,13 +154,13 @@ func (s *Store) CreateMilestone(ctx context.Context, r repositorydto.ContentScop
 	}{1, c.Title, c.Body, c.DueDate})
 	parent := s.repositoryRef(r.ID)
 	receipt := parent.Collection("milestonesCreationReceipts").Doc(firestorekey.JSONDigest([]string{actor, key}))
-	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		allowed, err := s.CanContribute(tx, r.ID, r.OwnerID, actor)
 		if err != nil {
 			return err
 		}
 		if !allowed {
-			return milestonemodel.ErrNotFound
+			return milestonedomain.ErrNotFound
 		}
 		snap, e := tx.Get(receipt)
 		if e == nil {
@@ -168,11 +168,11 @@ func (s *Store) CreateMilestone(ctx context.Context, r repositorydto.ContentScop
 			if e := snap.DataTo(&d); e != nil {
 				return e
 			}
-			if d.SchemaVersion != 1 || !repositoryDomainEntity.ValidID(d.ID) {
-				return milestonemodel.ErrUnavailable
+			if d.SchemaVersion != 1 || !repositoryentity.ValidID(d.ID) {
+				return milestonedomain.ErrUnavailable
 			}
 			if d.PayloadHash != payload {
-				return milestonemodel.ErrCreationConflict
+				return milestonedomain.ErrCreationConflict
 			}
 			id = d.ID
 			return nil
@@ -180,7 +180,7 @@ func (s *Store) CreateMilestone(ctx context.Context, r repositorydto.ContentScop
 		if status.Code(e) != codes.NotFound {
 			return e
 		}
-		i := milestonemodel.Milestone{ID: id, RepositoryID: r.ID, Title: c.Title, Body: c.Body, CreatorID: actor, Version: 1, CreatedAt: now, UpdatedAt: now, State: "open", DueDate: c.DueDate}
+		i := milestonedomain.Milestone{ID: id, RepositoryID: r.ID, Title: c.Title, Body: c.Body, CreatorID: actor, Version: 1, CreatedAt: now, UpdatedAt: now, State: "open", DueDate: c.DueDate}
 		if e := tx.Create(parent.Collection("milestones").Doc(id), encodeMilestone(i)); e != nil {
 			return e
 		}
@@ -199,7 +199,7 @@ type milestoneChange struct {
 	Action  string    `firestore:"action"`
 }
 
-func writeMilestoneChange(tx *db.Transaction, ref *db.DocumentRef, current, result milestonemodel.Milestone, actor, action string) error {
+func writeMilestoneChange(tx *firestore.Transaction, ref *firestore.DocumentRef, current, result milestonedomain.Milestone, actor, action string) error {
 	if result.Version == current.Version {
 		return nil
 	}
@@ -213,26 +213,26 @@ func writeMilestoneChange(tx *db.Transaction, ref *db.DocumentRef, current, resu
 	return tx.Create(ref.Collection("changes").Doc(strconv.FormatInt(result.Version, 10)), milestoneChange{actor, result.Version, result.UpdatedAt, action})
 }
 
-func (s *Store) UpdateMilestone(ctx context.Context, r repositorydto.ContentScope, actor, id string, input milestonemodel.Update) (result milestonemodel.Milestone, err error) {
+func (s *Store) UpdateMilestone(ctx context.Context, r repositorydto.ContentScope, actor, id string, input milestonedomain.Update) (result milestonedomain.Milestone, err error) {
 	defer func() { err = grpcstatus.NormalizeContextError(err) }()
 	if !s.ready() {
-		return result, milestonemodel.ErrUnavailable
+		return result, milestonedomain.ErrUnavailable
 	}
 	ref := s.repositoryRef(r.ID).Collection("milestones").Doc(id)
-	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		allowed, err := s.CanContribute(tx, r.ID, r.OwnerID, actor)
 		if err != nil {
 			return err
 		}
 		if !allowed {
-			return milestonemodel.ErrNotFound
+			return milestonedomain.ErrNotFound
 		}
 		snap, e := tx.Get(ref)
 		current, e := decodeMilestone(snap, e, r.ID)
 		if e != nil {
 			return e
 		}
-		updated, e := milestonemodel.ApplyUpdate(current, actor, input)
+		updated, e := milestonedomain.ApplyUpdate(current, actor, input)
 		if e != nil {
 			return e
 		}
@@ -244,11 +244,11 @@ func (s *Store) UpdateMilestone(ctx context.Context, r repositorydto.ContentScop
 	return s.GetMilestone(ctx, r, id)
 }
 
-func (s *Store) loadMilestoneIssueCounts(ctx context.Context, r repositorydto.ContentScope, result *milestonemodel.Milestone) error {
+func (s *Store) loadMilestoneIssueCounts(ctx context.Context, r repositorydto.ContentScope, result *milestonedomain.Milestone) error {
 	if s.CountIssues == nil {
-		return milestonemodel.ErrUnavailable
+		return milestonedomain.ErrUnavailable
 	}
-	counts, err := s.CountIssues(func(q db.Query) *db.DocumentIterator { return q.Documents(ctx) }, s.repositoryRef(r.ID), result.ID)
+	counts, err := s.CountIssues(func(q firestore.Query) *firestore.DocumentIterator { return q.Documents(ctx) }, s.repositoryRef(r.ID), result.ID)
 	if err != nil {
 		return err
 	}
@@ -257,19 +257,19 @@ func (s *Store) loadMilestoneIssueCounts(ctx context.Context, r repositorydto.Co
 }
 
 // MilestoneExists reads within the caller's update transaction.
-func (s *Store) MilestoneExists(tx *db.Transaction, repositoryID, id string) (bool, error) {
+func (s *Store) MilestoneExists(tx *firestore.Transaction, repositoryID, id string) (bool, error) {
 	if !s.ready() {
 		return false, nil
 	}
 	snap, e := tx.Get(s.repositoryRef(repositoryID).Collection("milestones").Doc(id))
 	_, e = decodeMilestone(snap, e, repositoryID)
-	if errors.Is(e, milestonemodel.ErrNotFound) {
+	if errors.Is(e, milestonedomain.ErrNotFound) {
 		return false, nil
 	}
 	return e == nil, e
 }
 
-func CountRepositoryMilestones(tx *db.Transaction, parent *db.DocumentRef) (int64, error) {
+func CountRepositoryMilestones(tx *firestore.Transaction, parent *firestore.DocumentRef) (int64, error) {
 	rows, err := tx.Documents(parent.Collection("milestones").Select("id", "repositoryId", "schemaVersion")).GetAll()
 	if err != nil {
 		return 0, err
@@ -280,7 +280,7 @@ func CountRepositoryMilestones(tx *db.Transaction, parent *db.DocumentRef) (int6
 			return 0, err
 		}
 		if doc.SchemaVersion != 1 || row.Ref.ID != doc.ID || doc.RepositoryID != parent.ID {
-			return 0, milestonemodel.ErrUnavailable
+			return 0, milestonedomain.ErrUnavailable
 		}
 	}
 	return int64(len(rows)), nil

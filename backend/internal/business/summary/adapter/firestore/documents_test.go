@@ -1,7 +1,7 @@
 package firestore
 
 import (
-	summaryDomainEntityMessagecollection "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/messagecollection"
+	"github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/messagecollection"
 	summaryDomainEntitySummarization "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/summarization"
 )
 
@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 )
 
 func TestSummaryDocumentBoundaryCompatibility(t *testing.T) {
@@ -23,7 +23,7 @@ func TestSummaryDocumentBoundaryCompatibility(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	client, err := db.NewClient(ctx, "summary-boundary-local-test")
+	client, err := firestore.NewClient(ctx, "summary-boundary-local-test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestSummaryDocumentBoundaryCompatibility(t *testing.T) {
 		}
 	}()
 	now := time.Date(2026, 11, 1, 8, 0, 0, 0, time.UTC)
-	message := summaryDomainEntityMessagecollection.Message{ID: "m", EventID: "event", UserID: "actor", Text: "text", OccurredAt: now, ExpireAt: now.Add(time.Hour), Epoch: 2, EditedAt: 3}
+	message := messagecollection.Message{ID: "m", EventID: "event", UserID: "actor", Text: "text", OccurredAt: now, ExpireAt: now.Add(time.Hour), Epoch: 2, EditedAt: 3}
 	job := summaryDomainEntitySummarization.Job{ID: "j", GroupID: "g", Kind: "summary", RetryKey: "retry", Status: "pending", Epoch: 2, Revision: 3, Cutoff: now, ExpireAt: now.Add(time.Hour), Sources: []string{"m"}}
 	root := client.Collection("boundary").Doc(fmt.Sprint(time.Now().UnixNano())).Collection("docs")
 	for _, tc := range []struct {
@@ -62,7 +62,7 @@ func TestSummaryDocumentBoundaryCompatibility(t *testing.T) {
 			t.Fatal("legacy upper-case ID changed")
 		}
 		if tc.name == "message" {
-			var got summaryDomainEntityMessagecollection.Message
+			var got messagecollection.Message
 			if err := decodeMessage(a, &got); err != nil || !reflect.DeepEqual(got, message) {
 				t.Fatal("legacy message read failed", err)
 			}
@@ -80,7 +80,7 @@ func TestDuplicateUnsendKeepsSubsequentJobCurrent(t *testing.T) {
 		t.Skip("requires Firestore emulator")
 	}
 	ctx := t.Context()
-	client, err := db.NewClient(ctx, "summary-boundary-local-test")
+	client, err := firestore.NewClient(ctx, "summary-boundary-local-test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestRecoverPendingJobAfterMissingQueueDispatch(t *testing.T) {
 		t.Skip("requires Firestore emulator")
 	}
 	ctx := t.Context()
-	client, err := db.NewClient(ctx, "summary-recovery-test")
+	client, err := firestore.NewClient(ctx, "summary-recovery-test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func TestRecoverPendingJobAfterMissingQueueDispatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	ref := s.group("group").Collection("summaryJobs").Doc(job.ID)
-	if _, err := ref.Update(ctx, []db.Update{{Path: "Cutoff", Value: time.Now().Add(-time.Hour)}}); err != nil {
+	if _, err := ref.Update(ctx, []firestore.Update{{Path: "Cutoff", Value: time.Now().Add(-time.Hour)}}); err != nil {
 		t.Fatal(err)
 	}
 	calls := 0
@@ -156,7 +156,7 @@ func TestSummaryRemainsCurrentAfterUnrelatedWithdrawal(t *testing.T) {
 		t.Skip("requires Firestore emulator")
 	}
 	ctx := t.Context()
-	client, err := db.NewClient(ctx, "summary-revision-test")
+	client, err := firestore.NewClient(ctx, "summary-revision-test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +164,7 @@ func TestSummaryRemainsCurrentAfterUnrelatedWithdrawal(t *testing.T) {
 	s := Summary{Client: client, ChannelID: fmt.Sprint(time.Now().UnixNano())}
 	now := time.Now().Add(-time.Second)
 	for _, id := range []string{"source", "other"} {
-		if err := s.Collect(ctx, "group", summaryDomainEntityMessagecollection.Message{ID: id, UserID: "actor", Text: "original", OccurredAt: now}); err != nil {
+		if err := s.Collect(ctx, "group", messagecollection.Message{ID: id, UserID: "actor", Text: "original", OccurredAt: now}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -218,7 +218,7 @@ func TestSummaryLeaseTakeoverAndExpiryBlockPublication(t *testing.T) {
 		t.Skip("requires Firestore emulator")
 	}
 	ctx := t.Context()
-	client, err := db.NewClient(ctx, "summary-lease-test")
+	client, err := firestore.NewClient(ctx, "summary-lease-test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,7 +238,7 @@ func TestSummaryLeaseTakeoverAndExpiryBlockPublication(t *testing.T) {
 
 	ref := s.group(job.GroupID).Collection("summaryJobs").Doc(job.ID)
 	past := time.Now().Add(-time.Minute)
-	if _, err := ref.Update(ctx, []db.Update{{Path: "LeaseUntil", Value: past}}); err != nil {
+	if _, err := ref.Update(ctx, []firestore.Update{{Path: "LeaseUntil", Value: past}}); err != nil {
 		t.Fatal(err)
 	}
 	if current, err := s.Current(ctx, first); err == nil || current {
@@ -258,7 +258,7 @@ func TestSummaryLeaseTakeoverAndExpiryBlockPublication(t *testing.T) {
 	if current, err := s.Current(ctx, second); err != nil || !current {
 		t.Fatalf("superseded worker affected replacement: %v, %v", current, err)
 	}
-	if _, err := ref.Update(ctx, []db.Update{{Path: "ExpireAt", Value: past}}); err != nil {
+	if _, err := ref.Update(ctx, []firestore.Update{{Path: "ExpireAt", Value: past}}); err != nil {
 		t.Fatal(err)
 	}
 	if current, err := s.Current(ctx, second); err != nil || current {
@@ -271,7 +271,7 @@ func TestCleanupPageFailureIsAtomicAndReplayUsesCurrentSelection(t *testing.T) {
 		t.Skip("requires Firestore emulator")
 	}
 	ctx := t.Context()
-	client, err := db.NewClient(ctx, "summary-cleanup-test")
+	client, err := firestore.NewClient(ctx, "summary-cleanup-test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -286,7 +286,7 @@ func TestCleanupPageFailureIsAtomicAndReplayUsesCurrentSelection(t *testing.T) {
 	query := jobs.Where("Epoch", "<", 2).Limit(2)
 	failure := errors.New("stop after scheduling a deletion")
 	count := 0
-	err = s.cleanPages(ctx, query, func(tx *db.Transaction, ref *db.DocumentRef) error {
+	err = s.cleanPages(ctx, query, func(tx *firestore.Transaction, ref *firestore.DocumentRef) error {
 		count++
 		if count == 2 {
 			return failure
@@ -299,7 +299,7 @@ func TestCleanupPageFailureIsAtomicAndReplayUsesCurrentSelection(t *testing.T) {
 	if docs, err := jobs.Documents(ctx).GetAll(); err != nil || len(docs) != 3 {
 		t.Fatalf("aborted page left %d jobs: %v", len(docs), err)
 	}
-	if _, err := jobs.Doc("b").Update(ctx, []db.Update{{Path: "Epoch", Value: 2}}); err != nil {
+	if _, err := jobs.Doc("b").Update(ctx, []firestore.Update{{Path: "Epoch", Value: 2}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Purge(ctx, summaryDomainEntitySummarization.Job{GroupID: "group", Epoch: 2}); err != nil {

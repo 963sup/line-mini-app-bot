@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/project/application"
+	projectapp "github.com/963sup/line-mini-app-bot/internal/business/project/application"
 
 	projectApplicationPort "github.com/963sup/line-mini-app-bot/internal/business/project/application/port"
 
@@ -47,7 +47,7 @@ func TestReferenceIdentityAndIndependentAuthorization(t *testing.T) {
 	gid := "11111111-1111-4111-8111-111111111111"
 	st := &referenceStore{store: store{item: projectDomainEntity.Project{ID: id, OwnerID: gid, DefaultRepositoryID: id, CreatorID: "owner", Version: 1}}}
 	src := &sources{denied: true, space: gid}
-	svc := &application.Service{AuthorizeOrganization: (&organizationAccess{}).authorize, Sources: src, Store: st}
+	svc := &projectapp.Service{AuthorizeOrganization: (&organizationAccess{}).authorize, Sources: src, Store: st}
 	page, e := svc.ListReferences(context.Background(), "owner", "organization", gid, id, "")
 	if e != nil || st.hydrate || !page.Items[0].SourceUnavailable {
 		t.Fatal(page, e)

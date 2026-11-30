@@ -3,7 +3,7 @@ package firestore
 import (
 	repositoryApplicationDtoSpace "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto/space"
 	repositoryApplicationPortSpace "github.com/963sup/line-mini-app-bot/internal/business/repository/application/port/space"
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	repositoryDomainEntitySpace "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity/space"
 )
 
@@ -15,7 +15,7 @@ import (
 	"encoding/json"
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 
 	"github.com/963sup/line-mini-app-bot/internal/platform/grpcstatus"
 	"google.golang.org/grpc/codes"
@@ -25,8 +25,8 @@ import (
 )
 
 type Store struct {
-	RepositoryWritable func(*db.Transaction, string, string, string) (bool, error)
-	Client             *db.Client
+	RepositoryWritable func(*firestore.Transaction, string, string, string) (bool, error)
+	Client             *firestore.Client
 	ChannelID          string
 }
 
@@ -47,7 +47,7 @@ func encode(s repositoryDomainEntitySpace.Space) document {
 	return document{ID: s.ID, RepositoryID: s.RepositoryID, Name: s.Name, CreatorID: s.CreatorID, SchemaVersion: 1, Version: s.Version, CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt}
 }
 
-func decode(snap *db.DocumentSnapshot, err error, rid string) (repositoryDomainEntitySpace.Space, error) {
+func decode(snap *firestore.DocumentSnapshot, err error, rid string) (repositoryDomainEntitySpace.Space, error) {
 	if status.Code(err) == codes.NotFound {
 		return repositoryDomainEntitySpace.Space{}, repositoryDomainEntitySpace.ErrNotFound
 	}
@@ -59,17 +59,17 @@ func decode(snap *db.DocumentSnapshot, err error, rid string) (repositoryDomainE
 		return repositoryDomainEntitySpace.Space{}, e
 	}
 	n, e := repositoryDomainEntitySpace.NormalizeName(d.Name)
-	if e != nil || n != d.Name || d.ID != snap.Ref.ID || !repositoryDomainEntity.ValidID(d.ID) || d.RepositoryID != rid || d.SchemaVersion != 1 || d.CreatorID == "" || d.Version != 1 || d.CreatedAt.IsZero() || d.UpdatedAt.Before(d.CreatedAt) {
+	if e != nil || n != d.Name || d.ID != snap.Ref.ID || !repositoryentity.ValidID(d.ID) || d.RepositoryID != rid || d.SchemaVersion != 1 || d.CreatorID == "" || d.Version != 1 || d.CreatedAt.IsZero() || d.UpdatedAt.Before(d.CreatedAt) {
 		return repositoryDomainEntitySpace.Space{}, repositoryDomainEntitySpace.ErrUnavailable
 	}
 	return repositoryDomainEntitySpace.Space{ID: d.ID, RepositoryID: d.RepositoryID, Name: d.Name, CreatorID: d.CreatorID, Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt}, nil
 }
 func (s *Store) ready() bool { return s != nil && s.Client != nil && s.ChannelID != "" }
-func (s *Store) repositoryRef(rid string) *db.DocumentRef {
+func (s *Store) repositoryRef(rid string) *firestore.DocumentRef {
 	return s.Client.Collection("channels").Doc(s.ChannelID).Collection("repositories").Doc(rid)
 }
 
-func (s *Store) Get(ctx context.Context, r repositoryDomainEntity.Repository, id string) (result repositoryDomainEntitySpace.Space, err error) {
+func (s *Store) Get(ctx context.Context, r repositoryentity.Repository, id string) (result repositoryDomainEntitySpace.Space, err error) {
 	defer func() { err = grpcstatus.NormalizeContextError(err) }()
 	if !s.ready() {
 		return result, repositoryDomainEntitySpace.ErrUnavailable
@@ -80,7 +80,7 @@ func (s *Store) Get(ctx context.Context, r repositoryDomainEntity.Repository, id
 
 type cursor struct{ Scope, ID string }
 
-func (s *Store) List(ctx context.Context, r repositoryDomainEntity.Repository, actor, token string) (result repositoryApplicationDtoSpace.Page, err error) {
+func (s *Store) List(ctx context.Context, r repositoryentity.Repository, actor, token string) (result repositoryApplicationDtoSpace.Page, err error) {
 	defer func() { err = grpcstatus.NormalizeContextError(err) }()
 	result.Items = []repositoryDomainEntitySpace.Space{}
 	if !s.ready() {
@@ -90,11 +90,11 @@ func (s *Store) List(ctx context.Context, r repositoryDomainEntity.Repository, a
 	c := cursor{}
 	if token != "" {
 		b, e := base64.RawURLEncoding.DecodeString(token)
-		if e != nil || json.Unmarshal(b, &c) != nil || c.Scope != scope || !repositoryDomainEntity.ValidID(c.ID) {
+		if e != nil || json.Unmarshal(b, &c) != nil || c.Scope != scope || !repositoryentity.ValidID(c.ID) {
 			return result, repositoryDomainEntitySpace.ErrInput
 		}
 	}
-	q := s.repositoryRef(r.ID).Collection("spaces").OrderBy(db.DocumentID, db.Asc)
+	q := s.repositoryRef(r.ID).Collection("spaces").OrderBy(firestore.DocumentID, firestore.Asc)
 	if c.ID != "" {
 		q = q.StartAfter(c.ID)
 	}
@@ -121,7 +121,7 @@ func (s *Store) List(ctx context.Context, r repositoryDomainEntity.Repository, a
 	return result, nil
 }
 
-func (s *Store) checkWrite(tx *db.Transaction, r repositoryDomainEntity.Repository, actor string) error {
+func (s *Store) checkWrite(tx *firestore.Transaction, r repositoryentity.Repository, actor string) error {
 	if s.RepositoryWritable == nil {
 		return repositoryDomainEntitySpace.ErrUnavailable
 	}
@@ -141,7 +141,7 @@ type receipt struct {
 	PayloadHash   string `firestore:"payloadHash"`
 }
 
-func (s *Store) Create(ctx context.Context, r repositoryDomainEntity.Repository, actor, key string, name string) (result repositoryDomainEntitySpace.Space, err error) {
+func (s *Store) Create(ctx context.Context, r repositoryentity.Repository, actor, key string, name string) (result repositoryDomainEntitySpace.Space, err error) {
 	defer func() { err = grpcstatus.NormalizeContextError(err) }()
 	if !s.ready() {
 		return result, repositoryDomainEntitySpace.ErrUnavailable
@@ -157,7 +157,7 @@ func (s *Store) Create(ctx context.Context, r repositoryDomainEntity.Repository,
 	// Space receipts do not allocate repository resource numbers.
 	rec := parent.Collection("spaceCreationReceipts").Doc(firestorekey.JSONDigest([]string{actor, key}))
 	payload := firestorekey.JSONDigest(struct{ Name string }{name})
-	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		result = repositoryDomainEntitySpace.Space{}
 		if e := s.checkWrite(tx, r, actor); e != nil {
 			return e
@@ -168,7 +168,7 @@ func (s *Store) Create(ctx context.Context, r repositoryDomainEntity.Repository,
 			if e = prior.DataTo(&old); e != nil {
 				return e
 			}
-			if old.SchemaVersion != 1 || !repositoryDomainEntity.ValidID(old.ID) || len(old.PayloadHash) != 64 {
+			if old.SchemaVersion != 1 || !repositoryentity.ValidID(old.ID) || len(old.PayloadHash) != 64 {
 				return repositoryDomainEntitySpace.ErrUnavailable
 			}
 			if old.PayloadHash != payload {
@@ -197,7 +197,7 @@ func (s *Store) Create(ctx context.Context, r repositoryDomainEntity.Repository,
 }
 
 // Reference reads the scoped Space identity and label in the caller's transaction.
-func reference(tx *db.Transaction, repository *db.DocumentRef, id string) (name string, version int64, err error) {
+func reference(tx *firestore.Transaction, repository *firestore.DocumentRef, id string) (name string, version int64, err error) {
 	snap, err := tx.Get(repository.Collection("spaces").Doc(id))
 	if err != nil {
 		return "", 0, err
@@ -213,7 +213,7 @@ func reference(tx *db.Transaction, repository *db.DocumentRef, id string) (name 
 }
 
 // ReferenceName returns the label captured by a journal in its publish transaction.
-func ReferenceName(tx *db.Transaction, channel *db.DocumentRef, repositoryID, id string) (string, error) {
+func ReferenceName(tx *firestore.Transaction, channel *firestore.DocumentRef, repositoryID, id string) (string, error) {
 	name, _, err := reference(tx, channel.Collection("repositories").Doc(repositoryID), id)
 	if err == nil && name == "" {
 		return "", status.Error(codes.NotFound, "space name")
@@ -222,7 +222,7 @@ func ReferenceName(tx *db.Transaction, channel *db.DocumentRef, repositoryID, id
 }
 
 // CheckAssignment validates a current-schema Space under the authorized Repository.
-func CheckAssignment(tx *db.Transaction, repository *db.DocumentRef, id string) error {
+func CheckAssignment(tx *firestore.Transaction, repository *firestore.DocumentRef, id string) error {
 	_, version, err := reference(tx, repository, id)
 	if err == nil && version != 1 {
 		return status.Error(codes.NotFound, "space schema")

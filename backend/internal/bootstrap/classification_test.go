@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	db "cloud.google.com/go/firestore"
-	discussion "github.com/963sup/line-mini-app-bot/internal/business/discussion/domain/entity"
-	issue "github.com/963sup/line-mini-app-bot/internal/business/issue/domain/entity"
-	milestone "github.com/963sup/line-mini-app-bot/internal/business/milestone/domain"
+	"cloud.google.com/go/firestore"
+	discussionentity "github.com/963sup/line-mini-app-bot/internal/business/discussion/domain/entity"
+	issueentity "github.com/963sup/line-mini-app-bot/internal/business/issue/domain/entity"
+	milestonedomain "github.com/963sup/line-mini-app-bot/internal/business/milestone/domain"
 	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
 	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
 )
@@ -20,7 +20,7 @@ func TestCrossRepositoryClassification(t *testing.T) {
 		t.Skip("requires Firestore emulator")
 	}
 	ctx := t.Context()
-	client, err := db.NewClient(ctx, "demo-content-scope")
+	client, err := firestore.NewClient(ctx, "demo-content-scope")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,22 +44,22 @@ func TestCrossRepositoryClassification(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	goal, err := newMilestones(catalog, goals).Create(ctx, actor, other, "create-goal-00001", milestone.Content{Title: "delivery"})
+	goal, err := newMilestones(catalog, goals).Create(ctx, actor, other, "create-goal-00001", milestonedomain.Content{Title: "delivery"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	issues := newIssues(labels, goals, catalog, repos)
-	content := issue.Content{Title: "inspection"}
+	content := issueentity.Content{Title: "inspection"}
 	work, err := issues.Create(ctx, actor, local, "create-issue-0001", content)
 	if err != nil {
 		t.Fatal(err)
 	}
 	ids := []string{label.ID}
-	for _, in := range []issue.Update{
+	for _, in := range []issueentity.Update{
 		{Content: content, State: work.State, ExpectedVersion: work.Version, LabelIDs: &ids},
 		{Content: content, State: work.State, ExpectedVersion: work.Version, MilestoneID: &goal.ID},
 	} {
-		if _, err := issues.Update(ctx, actor, local, work.ID, in); !errors.Is(err, issue.ErrInput) {
+		if _, err := issues.Update(ctx, actor, local, work.ID, in); !errors.Is(err, issueentity.ErrInput) {
 			t.Fatalf("invalid issue classification: %v", err)
 		}
 	}
@@ -68,12 +68,12 @@ func TestCrossRepositoryClassification(t *testing.T) {
 		t.Fatalf("issue after rejection: %+v, %v", persisted, err)
 	}
 	discussions := newDiscussions(labels, catalog, repos)
-	topic := discussion.Content{Title: "proposal"}
+	topic := discussionentity.Content{Title: "proposal"}
 	thread, err := discussions.Create(ctx, actor, local, "create-topic-0001", topic)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := discussions.Update(ctx, actor, local, thread.ID, discussion.Update{Content: topic, ExpectedVersion: thread.Version, LabelIDs: &ids}); !errors.Is(err, discussion.ErrInput) {
+	if _, err := discussions.Update(ctx, actor, local, thread.ID, discussionentity.Update{Content: topic, ExpectedVersion: thread.Version, LabelIDs: &ids}); !errors.Is(err, discussionentity.ErrInput) {
 		t.Fatalf("invalid discussion classification: %v", err)
 	}
 	current, err := discussions.Get(ctx, actor, local, thread.ID)

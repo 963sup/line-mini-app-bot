@@ -3,39 +3,39 @@ package query
 import (
 	"context"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
-	"github.com/963sup/line-mini-app-bot/internal/business/object/application/port"
-	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
+	objectdto "github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
+	objectport "github.com/963sup/line-mini-app-bot/internal/business/object/application/port"
+	objectentity "github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
-	repository "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
-func ListTemplates(ctx context.Context, store port.TemplateStore, r repositorydto.ContentScope, actor string, cursor string) (dto.TemplatePage, error) {
+func ListTemplates(ctx context.Context, store objectport.TemplateStore, r repositorydto.ContentScope, actor string, cursor string) (objectdto.TemplatePage, error) {
 	if store == nil {
-		return dto.TemplatePage{}, entity.ErrUnavailable
+		return objectdto.TemplatePage{}, objectentity.ErrUnavailable
 	}
 	if len(cursor) > 1024 {
-		return dto.TemplatePage{}, entity.ErrInput
+		return objectdto.TemplatePage{}, objectentity.ErrInput
 	}
 	return store.ListTemplates(ctx, r, actor, cursor)
 }
 
-func GetTemplate(ctx context.Context, store port.TemplateStore, r repositorydto.ContentScope, id string) (dto.Template, error) {
+func GetTemplate(ctx context.Context, store objectport.TemplateStore, r repositorydto.ContentScope, id string) (objectdto.Template, error) {
 	if store == nil {
-		return dto.Template{}, entity.ErrUnavailable
+		return objectdto.Template{}, objectentity.ErrUnavailable
 	}
-	if !repository.ValidID(id) {
-		return dto.Template{}, entity.ErrNotFound
+	if !repositoryentity.ValidID(id) {
+		return objectdto.Template{}, objectentity.ErrNotFound
 	}
 	return store.GetTemplate(ctx, r, id)
 }
 
-func ListPersonalTemplates(ctx context.Context, store port.PersonalTemplateStore, actor string, cursor string) (dto.TemplatePage, error) {
+func ListPersonalTemplates(ctx context.Context, store objectport.PersonalTemplateStore, actor string, cursor string) (objectdto.TemplatePage, error) {
 	if actor == "" || len(cursor) > 1024 {
-		return dto.TemplatePage{}, entity.ErrInput
+		return objectdto.TemplatePage{}, objectentity.ErrInput
 	}
 	if store == nil {
-		return dto.TemplatePage{}, entity.ErrUnavailable
+		return objectdto.TemplatePage{}, objectentity.ErrUnavailable
 	}
 	return store.ListPersonalTemplates(ctx, actor, cursor)
 }

@@ -1,13 +1,13 @@
 package bootstrap
 
 import (
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 	"errors"
 	accountsdb "github.com/963sup/line-mini-app-bot/internal/business/identity/adapter/firestore"
 	identityline "github.com/963sup/line-mini-app-bot/internal/business/identity/adapter/line"
 )
 
-func newLineAccounts(miniProvider, botProvider string, configured bool, getClient func() (*db.Client, error)) (*identityline.Accounts, error) {
+func newLineAccounts(miniProvider, botProvider string, configured bool, getClient func() (*firestore.Client, error)) (*identityline.Accounts, error) {
 	if !configured || !validChannelID(miniProvider) || miniProvider != botProvider {
 		return nil, errors.New("LINE account resolution requires Firestore and matching LINE provider IDs")
 	}

@@ -9,7 +9,7 @@ import (
 
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication/session"
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 )
@@ -45,26 +45,26 @@ func (a *Authenticator) actor(w http.ResponseWriter, r *http.Request, p authenti
 			return id, p.Name, true
 		}
 		if errors.Is(err, authentication.ErrAccountDenied) {
-			transport.WriteAPIError(w, 403, "forbidden", "帳號無法使用。")
+			httptransport.WriteAPIError(w, 403, "forbidden", "帳號無法使用。")
 			return "", "", false
 		}
 	}
-	transport.WriteAPIError(w, 503, "unavailable", "暫時無法讀取帳號。")
+	httptransport.WriteAPIError(w, 503, "unavailable", "暫時無法讀取帳號。")
 	return "", "", false
 }
 
 func (a *Authenticator) verifyBearer(w http.ResponseWriter, r *http.Request) (authentication.Principal, bool) {
 	if a.ChannelID == "" {
-		transport.WriteAPIError(w, 503, "not_configured", "MINI App 尚未設定。")
+		httptransport.WriteAPIError(w, 503, "not_configured", "MINI App 尚未設定。")
 		return authentication.Principal{}, false
 	}
 	fields := strings.Fields(r.Header.Get("Authorization"))
 	if len(fields) != 2 || !strings.EqualFold(fields[0], "Bearer") {
-		transport.WriteAPIError(w, 401, "unauthenticated", "請先登入 LINE。")
+		httptransport.WriteAPIError(w, 401, "unauthenticated", "請先登入 LINE。")
 		return authentication.Principal{}, false
 	}
 	if len(fields[1]) > 16384 {
-		transport.WriteAPIError(w, 401, "unauthenticated", "無效的 LINE token。")
+		httptransport.WriteAPIError(w, 401, "unauthenticated", "無效的 LINE token。")
 		return authentication.Principal{}, false
 	}
 	user, err := a.Verifier.Verify(r.Context(), fields[1])
@@ -82,7 +82,7 @@ func (a *Authenticator) verifyBearer(w http.ResponseWriter, r *http.Request) (au
 		case errors.Is(err, authentication.ErrInvalidResponse):
 			message = "LINE 驗證回應無效。"
 		}
-		transport.WriteAPIError(w, status, code, message)
+		httptransport.WriteAPIError(w, status, code, message)
 		return authentication.Principal{}, false
 	}
 	return user, true
@@ -94,16 +94,16 @@ func (a *Authenticator) Register(mux *http.ServeMux) {
 
 func (a *Authenticator) GetMiniAppConfig(w http.ResponseWriter, r *http.Request) {
 	if a.LIFFID == "" {
-		transport.WriteAPIError(w, 503, "not_configured", "MINI App 尚未設定。")
+		httptransport.WriteAPIError(w, 503, "not_configured", "MINI App 尚未設定。")
 		return
 	}
-	transport.WriteJSON(w, 200, generated.MiniAppConfig{LiffId: a.LIFFID})
+	httptransport.WriteJSON(w, 200, generated.MiniAppConfig{LiffId: a.LIFFID})
 }
 
 func (a *Authenticator) GetCurrentUser(w http.ResponseWriter, r *http.Request) {
 	user, name, ok := a.Authenticate(w, r)
 	if ok {
-		transport.WriteJSON(w, 200, generated.CurrentUser{UserId: user, DisplayName: name})
+		httptransport.WriteJSON(w, 200, generated.CurrentUser{UserId: user, DisplayName: name})
 	}
 }
 

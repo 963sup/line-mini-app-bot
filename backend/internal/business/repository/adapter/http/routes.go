@@ -1,8 +1,8 @@
 package repositoryhttp
 
 import (
-	repositoryApplication "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
 )
 
@@ -13,7 +13,7 @@ import (
 	"net/http"
 	"time"
 
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 )
@@ -22,7 +22,7 @@ type Authenticator interface {
 	Authenticate(http.ResponseWriter, *http.Request) (string, string, bool)
 }
 
-func view(r repositoryDomainEntity.Repository) generated.Repository {
+func view(r repositoryentity.Repository) generated.Repository {
 	response := generated.Repository{Id: r.ID, OwnerType: generated.RepositoryOwnerType(r.OwnerType), OwnerId: r.OwnerID, Name: r.Name, Status: generated.RepositoryStatus(r.Status), Version: r.Version, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 	if r.Address != nil {
 		response.Address = &generated.RepositoryAddress{CountryCode: r.Address.CountryCode, PostalCode: r.Address.PostalCode, AddressLine: r.Address.AddressLine}
@@ -40,22 +40,22 @@ func (s *repositoryServer) UpdateRepositoryAddress(w http.ResponseWriter, r *htt
 		return
 	}
 	if s.service == nil {
-		transport.WriteAPIError(w, 503, "not_configured", "空間尚未啟用。")
+		httptransport.WriteAPIError(w, 503, "not_configured", "空間尚未啟用。")
 		return
 	}
 	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || media != "application/json" {
-		transport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
+		httptransport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
 	var input generated.RepositoryAddressUpdate
-	if !transport.ReadJSON(w, r, &input, "地址內容無效。") {
+	if !httptransport.ReadJSON(w, r, &input, "地址內容無效。") {
 		return
 	}
-	address, err := repositoryDomainEntity.NewAddress(input.Address.CountryCode, input.Address.PostalCode, input.Address.AddressLine)
-	if err != nil || !repositoryDomainEntity.ValidID(id) {
-		transport.WriteAPIError(w, 400, "invalid_input", "地址內容無效。")
+	address, err := repositoryentity.NewAddress(input.Address.CountryCode, input.Address.PostalCode, input.Address.AddressLine)
+	if err != nil || !repositoryentity.ValidID(id) {
+		httptransport.WriteAPIError(w, 400, "invalid_input", "地址內容無效。")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
@@ -64,17 +64,17 @@ func (s *repositoryServer) UpdateRepositoryAddress(w http.ResponseWriter, r *htt
 	if writeError(w, err) {
 		return
 	}
-	transport.WriteJSON(w, 200, view(updated))
+	httptransport.WriteJSON(w, 200, view(updated))
 }
 
 type repositoryServer struct {
-	service *repositoryApplication.Service
+	service *repoapp.Service
 	auth    Authenticator
 }
 
 var _ httpapi.RepositoryServer = (*repositoryServer)(nil)
 
-func Register(mux *http.ServeMux, service *repositoryApplication.Service, auth Authenticator) {
+func Register(mux *http.ServeMux, service *repoapp.Service, auth Authenticator) {
 	httpapi.RegisterRepositories(mux, &repositoryServer{service: service, auth: auth})
 }
 
@@ -99,33 +99,33 @@ func (s *repositoryServer) read(w http.ResponseWriter, r *http.Request, id, curs
 		return
 	}
 	if service == nil {
-		transport.WriteAPIError(w, 503, "not_configured", "空間尚未啟用。")
+		httptransport.WriteAPIError(w, 503, "not_configured", "空間尚未啟用。")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 	defer cancel()
 	if detail {
 
-		if !repositoryDomainEntity.ValidID(id) {
-			writeError(w, repositoryDomainEntity.ErrNotFound)
+		if !repositoryentity.ValidID(id) {
+			writeError(w, repositoryentity.ErrNotFound)
 			return
 		}
 		value, err := service.Get(ctx, user, id)
 		if writeError(w, err) {
 			return
 		}
-		transport.WriteJSON(w, 200, view(value))
+		httptransport.WriteJSON(w, 200, view(value))
 		return
 	}
 	values := r.URL.Query()["cursor"]
 	if len(values) > 1 || len(cursor) > 1024 {
-		writeError(w, repositoryDomainEntity.ErrCursor)
+		writeError(w, repositoryentity.ErrCursor)
 		return
 	}
 	ownerID := ""
 	if owner != nil {
-		if len(r.URL.Query()["ownerId"]) != 1 || !repositoryDomainEntity.ValidOwnerID(*owner) {
-			transport.WriteAPIError(w, 400, "invalid_input", "來源擁有者格式無效。")
+		if len(r.URL.Query()["ownerId"]) != 1 || !repositoryentity.ValidOwnerID(*owner) {
+			httptransport.WriteAPIError(w, 400, "invalid_input", "來源擁有者格式無效。")
 			return
 		}
 		ownerID = *owner
@@ -138,7 +138,7 @@ func (s *repositoryServer) read(w http.ResponseWriter, r *http.Request, id, curs
 	for _, item := range page.Items {
 		items = append(items, view(item))
 	}
-	transport.WriteJSON(w, 200, generated.RepositoryPage{Items: items, NextCursor: page.NextCursor})
+	httptransport.WriteJSON(w, 200, generated.RepositoryPage{Items: items, NextCursor: page.NextCursor})
 }
 
 func writeError(w http.ResponseWriter, err error) bool {
@@ -146,16 +146,16 @@ func writeError(w http.ResponseWriter, err error) bool {
 		return false
 	}
 	switch {
-	case errors.Is(err, repositoryDomainEntity.ErrNotFound):
-		transport.WriteServiceError(w, 404, "not_found", "找不到此空間。", err)
-	case errors.Is(err, repositoryDomainEntity.ErrCursor):
-		transport.WriteServiceError(w, 400, "invalid_cursor", "分頁已失效，請重新查詢。", err)
-	case errors.Is(err, repositoryDomainEntity.ErrInput):
-		transport.WriteServiceError(w, 400, "invalid_input", "儲存庫操作內容無效。", err)
-	case errors.Is(err, repositoryDomainEntity.ErrConflict):
-		transport.WriteServiceError(w, 409, "conflict", "空間資料已更新，請重新載入。", err)
+	case errors.Is(err, repositoryentity.ErrNotFound):
+		httptransport.WriteServiceError(w, 404, "not_found", "找不到此空間。", err)
+	case errors.Is(err, repositoryentity.ErrCursor):
+		httptransport.WriteServiceError(w, 400, "invalid_cursor", "分頁已失效，請重新查詢。", err)
+	case errors.Is(err, repositoryentity.ErrInput):
+		httptransport.WriteServiceError(w, 400, "invalid_input", "儲存庫操作內容無效。", err)
+	case errors.Is(err, repositoryentity.ErrConflict):
+		httptransport.WriteServiceError(w, 409, "conflict", "空間資料已更新，請重新載入。", err)
 	default:
-		transport.WriteServiceError(w, 503, "unavailable", "暫時無法讀取空間，請重試。", err)
+		httptransport.WriteServiceError(w, 503, "unavailable", "暫時無法讀取空間，請重試。", err)
 	}
 	return true
 }
@@ -166,16 +166,16 @@ func (s *repositoryServer) writeGovernance(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if s.service == nil || s.service.Governance == nil {
-		writeError(w, repositoryDomainEntity.ErrUnavailable)
+		writeError(w, repositoryentity.ErrUnavailable)
 		return
 	}
 	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || media != "application/json" {
-		transport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
+		httptransport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
-	if !transport.ReadJSON(w, r, input, "儲存庫操作內容無效。") {
+	if !httptransport.ReadJSON(w, r, input, "儲存庫操作內容無效。") {
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
@@ -189,7 +189,7 @@ func (s *repositoryServer) writeGovernance(w http.ResponseWriter, r *http.Reques
 func (s *repositoryServer) CreateRepository(w http.ResponseWriter, r *http.Request, id string) {
 	var input generated.CreateRepositoryJSONBody
 	s.writeGovernance(w, r, &input, func(ctx context.Context, actor string) error {
-		return s.service.Governance.CreateRepository(ctx, actor, id, input.Name, repositoryDomainEntity.OwnerType(input.OwnerType), input.OwnerId)
+		return s.service.Governance.CreateRepository(ctx, actor, id, input.Name, repositoryentity.OwnerType(input.OwnerType), input.OwnerId)
 	})
 }
 
@@ -197,7 +197,7 @@ func (s *repositoryServer) SetRepositoryLineBinding(w http.ResponseWriter, r *ht
 	var input generated.SetRepositoryLineBindingJSONBody
 	s.writeGovernance(w, r, &input, func(ctx context.Context, actor string) error {
 		if input.Action != "link" && input.Action != "unlink" {
-			return repositoryDomainEntity.ErrInput
+			return repositoryentity.ErrInput
 		}
 		return s.service.ChangeLineBinding(ctx, actor, id, input.GroupId, input.RequestId.String(), input.Action == "link")
 	})
@@ -209,12 +209,12 @@ func (s *repositoryServer) GetRepositoryLineBinding(w http.ResponseWriter, r *ht
 		return
 	}
 	if s.service == nil || s.service.Governance == nil {
-		writeError(w, repositoryDomainEntity.ErrUnavailable)
+		writeError(w, repositoryentity.ErrUnavailable)
 		return
 	}
 	group, err := s.service.Governance.GetLineBinding(r.Context(), actor, id)
 	if !writeError(w, err) {
-		transport.WriteJSON(w, 200, map[string]any{"groupId": group})
+		httptransport.WriteJSON(w, 200, map[string]any{"groupId": group})
 	}
 }
 
@@ -224,11 +224,11 @@ func (s *repositoryServer) GetGroupRepository(w http.ResponseWriter, r *http.Req
 		return
 	}
 	if !lineid.ValidGroup(groupId) {
-		writeError(w, repositoryDomainEntity.ErrInput)
+		writeError(w, repositoryentity.ErrInput)
 		return
 	}
 	if s.service == nil || s.service.Governance == nil || s.service.VerifyGroupMember == nil {
-		writeError(w, repositoryDomainEntity.ErrUnavailable)
+		writeError(w, repositoryentity.ErrUnavailable)
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
@@ -238,11 +238,11 @@ func (s *repositoryServer) GetGroupRepository(w http.ResponseWriter, r *http.Req
 		return
 	}
 	if !member {
-		writeError(w, repositoryDomainEntity.ErrNotFound)
+		writeError(w, repositoryentity.ErrNotFound)
 		return
 	}
 	id, err := s.service.Governance.GroupRepository(ctx, actor, groupId)
 	if !writeError(w, err) {
-		transport.WriteJSON(w, 200, map[string]string{"repositoryId": id})
+		httptransport.WriteJSON(w, 200, map[string]string{"repositoryId": id})
 	}
 }

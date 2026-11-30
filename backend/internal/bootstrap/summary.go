@@ -12,18 +12,18 @@ import (
 	httptransport "github.com/963sup/line-mini-app-bot/internal/transport/http"
 
 	"cloud.google.com/go/firestore"
-	storage "github.com/963sup/line-mini-app-bot/internal/business/summary/adapter/firestore"
+	summarydb "github.com/963sup/line-mini-app-bot/internal/business/summary/adapter/firestore"
 	httpadapter "github.com/963sup/line-mini-app-bot/internal/business/summary/adapter/http/summarization"
-	lineadapter "github.com/963sup/line-mini-app-bot/internal/business/summary/adapter/line"
+	summaryline "github.com/963sup/line-mini-app-bot/internal/business/summary/adapter/line"
 	"github.com/963sup/line-mini-app-bot/internal/business/summary/adapter/messaging/cloudtasks"
 	"github.com/963sup/line-mini-app-bot/internal/business/summary/adapter/summarizer"
-	summaryApplicationSummarization "github.com/963sup/line-mini-app-bot/internal/business/summary/application/summarization"
+	summaryapp "github.com/963sup/line-mini-app-bot/internal/business/summary/application/summarization"
 	identitygoogle "github.com/963sup/line-mini-app-bot/internal/platform/google"
 	lineplatform "github.com/963sup/line-mini-app-bot/internal/platform/line"
 	"golang.org/x/oauth2/google"
 )
 
-func registerSummary(ctx context.Context, mux *http.ServeMux, bot *lineplatform.Messaging, channel string, firestoreConfigured bool, getFirestore func() (*firestore.Client, error)) (*lineadapter.Summary, func(context.Context) error, error) {
+func registerSummary(ctx context.Context, mux *http.ServeMux, bot *lineplatform.Messaging, channel string, firestoreConfigured bool, getFirestore func() (*firestore.Client, error)) (*summaryline.Summary, func(context.Context) error, error) {
 	provider := os.Getenv("SUMMARY_PROVIDER")
 	keyName := "GEMINI_API_KEY"
 	if provider == "openai" {
@@ -58,8 +58,8 @@ func registerSummary(ctx context.Context, mux *http.ServeMux, bot *lineplatform.
 	if bot == nil {
 		return nil, nil, fmt.Errorf("summary requires a LINE messaging token")
 	}
-	store := &storage.Summary{Client: db, ChannelID: channel}
-	service := &summaryApplicationSummarization.Service{Store: store, Model: modelAdapter, Sender: lineadapter.SummaryDelivery{Bot: bot}}
+	store := &summarydb.Summary{Client: db, ChannelID: channel}
+	service := &summaryapp.Service{Store: store, Model: modelAdapter, Sender: summaryline.SummaryDelivery{Bot: bot}}
 	mux.HandleFunc("POST /internal/summary", httpadapter.SummaryWorker(service, &identitygoogle.Verifier{Audience: target, Email: email}))
-	return &lineadapter.Summary{Store: store, Queue: &cloudtasks.Queue{Client: auth, Name: queue, URL: target, ServiceAccount: email}}, func(ctx context.Context) error { return store.RecoverPending(ctx, service.Run) }, nil
+	return &summaryline.Summary{Store: store, Queue: &cloudtasks.Queue{Client: auth, Name: queue, URL: target, ServiceAccount: email}}, func(ctx context.Context) error { return store.RecoverPending(ctx, service.Run) }, nil
 }

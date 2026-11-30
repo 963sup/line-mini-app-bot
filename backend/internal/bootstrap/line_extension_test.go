@@ -11,45 +11,45 @@ import (
 	"strings"
 	"testing"
 
-	channel "github.com/963sup/line-mini-app-bot/internal/transport/line"
+	linetransport "github.com/963sup/line-mini-app-bot/internal/transport/line"
 	"github.com/line/line-bot-sdk-go/v8/linebot/messaging_api"
 	"github.com/line/line-bot-sdk-go/v8/linebot/webhook"
 )
 
 func TestAdditionalCapabilityAtSignedWebhook(t *testing.T) {
-	h := channel.Handler{Owner: "example", Commands: []string{"/example", "/ex"}, Postbacks: []string{"example-open"}}
-	h.Handle = func(_ context.Context, event webhook.EventInterface) (channel.Reply, bool, error) {
+	h := linetransport.Handler{Owner: "example", Commands: []string{"/example", "/ex"}, Postbacks: []string{"example-open"}}
+	h.Handle = func(_ context.Context, event webhook.EventInterface) (linetransport.Reply, bool, error) {
 		var token string
 		switch e := event.(type) {
 		case webhook.MessageEvent:
 			text, ok := e.Message.(webhook.TextMessageContent)
 			if !ok || !slices.Contains(h.Commands, text.Text) {
-				return channel.Reply{}, false, nil
+				return linetransport.Reply{}, false, nil
 			}
 			token = e.ReplyToken
 		case webhook.PostbackEvent:
 			if e.Postback == nil {
-				return channel.Reply{}, false, nil
+				return linetransport.Reply{}, false, nil
 			}
-			query, ok := channel.ParsePostback(e.Postback.Data)
+			query, ok := linetransport.ParsePostback(e.Postback.Data)
 			if !ok || !slices.Contains(h.Postbacks, query.Get("action")) {
-				return channel.Reply{}, false, nil
+				return linetransport.Reply{}, false, nil
 			}
 			token = e.ReplyToken
 		default:
-			return channel.Reply{}, false, nil
+			return linetransport.Reply{}, false, nil
 		}
-		return channel.Reply{Token: token, Message: &messaging_api.TextMessage{Text: "example"}}, true, nil
+		return linetransport.Reply{Token: token, Message: &messaging_api.TextMessage{Text: "example"}}, true, nil
 	}
 	mux := http.NewServeMux()
 	var tokens []string
-	channel.RegisterWebhook(mux, "example", "test-secret", func(_ context.Context, token string, message messaging_api.MessageInterface) error {
+	linetransport.RegisterWebhook(mux, "example", "test-secret", func(_ context.Context, token string, message messaging_api.MessageInterface) error {
 		if message.(*messaging_api.TextMessage).Text != "example" {
 			t.Fatal(message)
 		}
 		tokens = append(tokens, token)
 		return nil
-	}, channel.Dispatch{ResolveAccount: func(context.Context, string) (string, error) { return "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", nil }, Commands: []channel.Handler{h}})
+	}, linetransport.Dispatch{ResolveAccount: func(context.Context, string) (string, error) { return "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", nil }, Commands: []linetransport.Handler{h}})
 	body := `{"events":[
 		{"type":"message","message":{"type":"text","text":"/example"},"replyToken":"command"},
 		{"type":"message","message":{"type":"text","text":"/ex"},"replyToken":"alias"},

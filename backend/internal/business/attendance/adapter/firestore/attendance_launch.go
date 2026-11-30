@@ -6,7 +6,7 @@ import (
 	"encoding/hex"
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 	attendanceport "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/port"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"google.golang.org/grpc/codes"
@@ -21,7 +21,7 @@ type launch struct {
 	ExpiresAt time.Time `firestore:"expiresAt"`
 }
 
-func (s *Attendance) launches() *db.CollectionRef {
+func (s *Attendance) launches() *firestore.CollectionRef {
 	return s.Client.Collection("channels").Doc(s.ChannelID).Collection("attendanceLaunches")
 }
 
@@ -40,7 +40,7 @@ func (s *Attendance) CreateLaunch(ctx context.Context, group, action string) (_ 
 func (s *Attendance) ExchangeLaunch(ctx context.Context, token, user string) (_ string, err error) {
 	defer func() { err = translateError(err, nil) }()
 	id := firestorekey.Encode(token, user)
-	err = s.Client.RunTransaction(ctx, func(ctx context.Context, tx *db.Transaction) error {
+	err = s.Client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
 		snap, err := tx.Get(s.launches().Doc(firestorekey.Encode(token)))
 		if status.Code(err) == codes.NotFound {
 			return ErrExpiredLaunch

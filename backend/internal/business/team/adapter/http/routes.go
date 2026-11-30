@@ -7,9 +7,9 @@ import (
 	"net/http"
 
 	"github.com/963sup/line-mini-app-bot/internal/business/internal/adapter/governancehttp"
-	organizationmodel "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
+	organizationentity "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
 	teamapp "github.com/963sup/line-mini-app-bot/internal/business/team/application"
-	teamApplicationDto "github.com/963sup/line-mini-app-bot/internal/business/team/application/dto"
+	teamdto "github.com/963sup/line-mini-app-bot/internal/business/team/application/dto"
 	teamdomain "github.com/963sup/line-mini-app-bot/internal/business/team/domain"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 )
@@ -17,10 +17,10 @@ import (
 type Store interface {
 	teamapp.ActivationStore
 	teamapp.BindingStore
-	GroupTeam(context.Context, string, string) (*teamApplicationDto.LinkedTeam, error)
+	GroupTeam(context.Context, string, string) (*teamdto.LinkedTeam, error)
 	GetLineBinding(context.Context, string, string) (*string, error)
 	teamapp.AssignmentStore
-	List(ctx context.Context, user string, organizationId string) (*teamApplicationDto.Listing, error)
+	List(ctx context.Context, user string, organizationId string) (*teamdto.Listing, error)
 }
 
 type Handler struct {
@@ -42,9 +42,9 @@ func (h Handler) SetTeamManagement(w http.ResponseWriter, r *http.Request, teamI
 		err := teamapp.Activate(ctx, h.Store, h.VerifyGroupMember, teamdomain.Activation{Actor: user, TeamID: teamId, GroupID: groupID, Scope: string(input.ManagementScope), ManagementID: input.ManagementId, Maintainer: input.InitialMaintainerUserId})
 		switch {
 		case errors.Is(err, teamdomain.ErrActivationDenied):
-			return nil, organizationmodel.ErrNotFound
+			return nil, organizationentity.ErrNotFound
 		case errors.Is(err, teamdomain.ErrActivationConflict):
-			return nil, organizationmodel.ErrConflict
+			return nil, organizationentity.ErrConflict
 		default:
 			return nil, err
 		}
@@ -62,15 +62,15 @@ func (h Handler) SetTeamLineBinding(w http.ResponseWriter, r *http.Request, team
 			return nil, err
 		}
 		if input.Linked == nil {
-			return nil, organizationmodel.ErrInvalid
+			return nil, organizationentity.ErrInvalid
 		}
 		cmd := teamdomain.LineBindingChange{TeamID: teamId, Actor: user, GroupID: input.GroupID, RequestID: input.RequestID, Linked: *input.Linked}
 		err := teamapp.ChangeLineBinding(ctx, h.Store, h.VerifyGroupMember, cmd)
 		if errors.Is(err, teamdomain.ErrActivationDenied) {
-			return nil, organizationmodel.ErrNotFound
+			return nil, organizationentity.ErrNotFound
 		}
 		if errors.Is(err, teamdomain.ErrActivationConflict) {
-			return nil, organizationmodel.ErrConflict
+			return nil, organizationentity.ErrConflict
 		}
 		return nil, err
 	})
@@ -88,7 +88,7 @@ func (h Handler) changeAssignment(w http.ResponseWriter, r *http.Request, organi
 	governancehttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
 		err := teamapp.AssignEnterpriseTeam(ctx, h.Store, user, organizationID, teamID, assigned)
 		if errors.Is(err, teamapp.ErrAssignmentNotFound) {
-			return nil, organizationmodel.ErrNotFound
+			return nil, organizationentity.ErrNotFound
 		}
 		return nil, err
 	})
@@ -104,7 +104,7 @@ func (h Handler) GetTeamLineBinding(w http.ResponseWriter, r *http.Request, team
 	governancehttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
 		group, err := h.Store.GetLineBinding(ctx, user, teamId)
 		if errors.Is(err, teamdomain.ErrActivationDenied) {
-			return nil, organizationmodel.ErrNotFound
+			return nil, organizationentity.ErrNotFound
 		}
 		return map[string]any{"groupId": group}, err
 	})
@@ -113,14 +113,14 @@ func (h Handler) GetTeamLineBinding(w http.ResponseWriter, r *http.Request, team
 func (h Handler) GetGroupTeam(w http.ResponseWriter, r *http.Request, groupId string) {
 	governancehttp.Serve(w, r, h.Auth, h.Store != nil && h.VerifyGroupMember != nil, func(ctx context.Context, user string) (any, error) {
 		if !lineid.ValidGroup(groupId) {
-			return nil, organizationmodel.ErrInvalid
+			return nil, organizationentity.ErrInvalid
 		}
 		member, err := h.VerifyGroupMember(ctx, groupId, user)
 		if err != nil {
 			return nil, err
 		}
 		if !member {
-			return nil, organizationmodel.ErrNotFound
+			return nil, organizationentity.ErrNotFound
 		}
 		team, err := h.Store.GroupTeam(ctx, user, groupId)
 		if err != nil {

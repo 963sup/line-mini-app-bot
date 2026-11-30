@@ -12,7 +12,7 @@ import (
 	attendanceport "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/port"
 	attendancequery "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/query"
 	attendanceentity "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/entity"
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/line"
+	linetransport "github.com/963sup/line-mini-app-bot/internal/transport/line"
 	"github.com/line/line-bot-sdk-go/v8/linebot/messaging_api"
 	"github.com/line/line-bot-sdk-go/v8/linebot/webhook"
 )
@@ -36,11 +36,11 @@ type Backend interface {
 
 var attendanceCommands = []string{"補卡", "更正", "出勤", "漏下班", "下班提醒", "請假", "打卡", "上班", "下班", "休息開始", "休息結束", "確認休息", "出勤紀錄"}
 
-func (b *Attendance) Handler() transport.Handler {
-	return transport.Handler{Owner: "attendance", Commands: attendanceCommands, Postbacks: []string{"attendance-history"}, Handle: b.Reply, Failure: "attendance unavailable; retry safely", RetryOnSendFailure: true}
+func (b *Attendance) Handler() linetransport.Handler {
+	return linetransport.Handler{Owner: "attendance", Commands: attendanceCommands, Postbacks: []string{"attendance-history"}, Handle: b.Reply, Failure: "attendance unavailable; retry safely", RetryOnSendFailure: true}
 }
 
-func (b *Attendance) Reply(ctx context.Context, event webhook.EventInterface) (transport.Reply, bool, error) {
+func (b *Attendance) Reply(ctx context.Context, event webhook.EventInterface) (linetransport.Reply, bool, error) {
 	var source webhook.SourceInterface
 	var command, token, eventID, selectedGroup string
 	page := 0
@@ -48,68 +48,68 @@ func (b *Attendance) Reply(ctx context.Context, event webhook.EventInterface) (t
 	switch e := event.(type) {
 	case webhook.MessageEvent:
 		if e.Mode != "active" || e.ReplyToken == "" {
-			return transport.Reply{}, false, nil
+			return linetransport.Reply{}, false, nil
 		}
 		m, ok := e.Message.(webhook.TextMessageContent)
 		if !ok {
-			return transport.Reply{}, false, nil
+			return linetransport.Reply{}, false, nil
 		}
 		command = strings.TrimSpace(m.Text)
 		source, token, eventID = e.Source, e.ReplyToken, e.WebhookEventId
 	case webhook.PostbackEvent:
 		if e.Mode != "active" || e.ReplyToken == "" || e.Postback == nil {
-			return transport.Reply{}, false, nil
+			return linetransport.Reply{}, false, nil
 		}
-		values, ok := transport.ParsePostback(e.Postback.Data)
+		values, ok := linetransport.ParsePostback(e.Postback.Data)
 		if !ok {
-			return transport.Reply{}, false, nil
+			return linetransport.Reply{}, false, nil
 		}
 		action := values.Get("action")
 		if action == "attendance-history" {
 			if len(values) > 4 {
-				return transport.Reply{}, false, nil
+				return linetransport.Reply{}, false, nil
 			}
 			if _, ok := values["group"]; ok {
 				if len(values["group"]) != 1 || values.Get("group") == "" {
-					return transport.Reply{}, false, nil
+					return linetransport.Reply{}, false, nil
 				}
 				selectedGroup = values.Get("group")
 			}
 			for key, entries := range values {
 				if len(entries) != 1 || (key != "action" && key != "group" && key != "page" && key != "month") {
-					return transport.Reply{}, false, nil
+					return linetransport.Reply{}, false, nil
 				}
 			}
 			month = values.Get("month")
 			if month != "" {
 				if _, err := time.Parse("2006-01", month); err != nil || selectedGroup == "" {
-					return transport.Reply{}, false, nil
+					return linetransport.Reply{}, false, nil
 				}
 			}
 			if _, ok := values["page"]; ok {
 				var err error
 				page, err = strconv.Atoi(values.Get("page"))
 				if err != nil || page < 0 || len(values["page"]) != 1 {
-					return transport.Reply{}, false, nil
+					return linetransport.Reply{}, false, nil
 				}
 			}
 		} else if len(values) != 1 {
-			return transport.Reply{}, false, nil
+			return linetransport.Reply{}, false, nil
 		}
 		if action != "attendance-history" {
-			return transport.Reply{}, false, nil
+			return linetransport.Reply{}, false, nil
 		}
 		command = "出勤紀錄"
 		source, token, eventID = e.Source, e.ReplyToken, e.WebhookEventId
 	default:
-		return transport.Reply{}, false, nil
+		return linetransport.Reply{}, false, nil
 	}
 	history := command == "出勤紀錄" || strings.HasPrefix(command, "出勤紀錄 ")
 	if !history && !slices.Contains(attendanceCommands, command) {
-		return transport.Reply{}, false, nil
+		return linetransport.Reply{}, false, nil
 	}
-	respond := func(text string) (transport.Reply, bool, error) {
-		return transport.Reply{Token: token, Message: &messaging_api.TextMessage{Text: text}}, true, nil
+	respond := func(text string) (linetransport.Reply, bool, error) {
+		return linetransport.Reply{Token: token, Message: &messaging_api.TextMessage{Text: text}}, true, nil
 	}
 	if b == nil {
 		return respond("出勤尚未啟用。")
@@ -130,7 +130,7 @@ func (b *Attendance) Reply(ctx context.Context, event webhook.EventInterface) (t
 		if b.Store != nil {
 			groups, err := b.Store.Groups(ctx, user.UserId)
 			if err != nil {
-				return transport.Reply{}, true, err
+				return linetransport.Reply{}, true, err
 			}
 			if len(groups) == 0 {
 				return respond("目前沒有出勤紀錄。")
@@ -147,7 +147,7 @@ func (b *Attendance) Reply(ctx context.Context, event webhook.EventInterface) (t
 					return respond("您沒有這個群組的出勤紀錄，請重新選擇。")
 				}
 			} else if command == "出勤紀錄" {
-				return transport.Reply{Token: token, Message: b.historyGroups(ctx, groups, page)}, true, nil
+				return linetransport.Reply{Token: token, Message: b.historyGroups(ctx, groups, page)}, true, nil
 			} else {
 				number, err := strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(command, "出勤紀錄 ")))
 				if err != nil || number < 1 || number > len(groups) {
@@ -165,17 +165,17 @@ func (b *Attendance) Reply(ctx context.Context, event webhook.EventInterface) (t
 				start, _ = time.ParseInLocation("2006-01", month, zone)
 			}
 			if month == "" {
-				return transport.Reply{Token: token, Message: b.historyMonths(ctx, selectedGroup, page)}, true, nil
+				return linetransport.Reply{Token: token, Message: b.historyMonths(ctx, selectedGroup, page)}, true, nil
 			}
 			report, err := attendancequery.ReadMonthlyReport(ctx, b.Store, user.UserId, selectedGroup, start)
 			if err != nil {
-				return transport.Reply{}, true, err
+				return linetransport.Reply{}, true, err
 			}
-			return transport.Reply{Token: token, Message: b.historyResult(ctx, selectedGroup, report, page)}, true, nil
+			return linetransport.Reply{Token: token, Message: b.historyResult(ctx, selectedGroup, report, page)}, true, nil
 		}
 		records, err := b.Store.Recent(ctx, user.UserId)
 		if err != nil {
-			return transport.Reply{}, true, err
+			return linetransport.Reply{}, true, err
 		}
 		return respond(b.recordsText(records))
 	}
@@ -195,7 +195,7 @@ func (b *Attendance) Reply(ctx context.Context, event webhook.EventInterface) (t
 		}
 		target, err := url.Parse(b.AppURL)
 		if err != nil {
-			return transport.Reply{}, true, err
+			return linetransport.Reply{}, true, err
 		}
 		query := target.Query()
 		if command == "補卡" {
@@ -205,9 +205,9 @@ func (b *Attendance) Reply(ctx context.Context, event webhook.EventInterface) (t
 		}
 		target.RawQuery = query.Encode()
 		if command == "補卡" {
-			return transport.Reply{Token: token, Message: &messaging_api.TemplateMessage{AltText: "補卡：一律須人工審核。", Template: &messaging_api.ButtonsTemplate{Text: "漏上班、漏下班或整班皆漏時提出補卡。核准前有效紀錄不變。", Actions: []messaging_api.ActionInterface{&messaging_api.UriAction{Label: "申請補卡", Uri: target.String()}}}}}, true, nil
+			return linetransport.Reply{Token: token, Message: &messaging_api.TemplateMessage{AltText: "補卡：一律須人工審核。", Template: &messaging_api.ButtonsTemplate{Text: "漏上班、漏下班或整班皆漏時提出補卡。核准前有效紀錄不變。", Actions: []messaging_api.ActionInterface{&messaging_api.UriAction{Label: "申請補卡", Uri: target.String()}}}}}, true, nil
 		}
-		return transport.Reply{Token: token, Message: &messaging_api.TemplateMessage{AltText: "更正：選擇既有班次提出申請。", Template: &messaging_api.ButtonsTemplate{Text: "已有班次但時間不正確時，先選擇出勤紀錄再提出更正；一律須人工審核。", Actions: []messaging_api.ActionInterface{&messaging_api.UriAction{Label: "選擇出勤紀錄", Uri: target.String()}}}}}, true, nil
+		return linetransport.Reply{Token: token, Message: &messaging_api.TemplateMessage{AltText: "更正：選擇既有班次提出申請。", Template: &messaging_api.ButtonsTemplate{Text: "已有班次但時間不正確時，先選擇出勤紀錄再提出更正；一律須人工審核。", Actions: []messaging_api.ActionInterface{&messaging_api.UriAction{Label: "選擇出勤紀錄", Uri: target.String()}}}}}, true, nil
 	}
 
 	if command == "出勤" || command == "漏下班" || command == "下班提醒" {
@@ -219,10 +219,10 @@ func (b *Attendance) Reply(ctx context.Context, event webhook.EventInterface) (t
 		}
 		launch, err := b.Store.CreateLeaveLaunch(ctx, group.GroupId)
 		if err != nil {
-			return transport.Reply{}, true, err
+			return linetransport.Reply{}, true, err
 		}
 		link := b.AppURL + "?leave=" + url.QueryEscape(launch)
-		return transport.Reply{Token: token, Message: &messaging_api.TemplateMessage{
+		return linetransport.Reply{Token: token, Message: &messaging_api.TemplateMessage{
 			AltText:  "請假：開啟表單填寫，送出不代表核准。",
 			Template: &messaging_api.ButtonsTemplate{Text: "請假（30分鐘內開啟並送出）。理由不會發送到群組；送出不代表核准。", Actions: []messaging_api.ActionInterface{&messaging_api.UriAction{Label: "填寫請假", Uri: link}}},
 		}}, true, nil
@@ -238,11 +238,11 @@ func (b *Attendance) Reply(ctx context.Context, event webhook.EventInterface) (t
 	for _, action := range actions {
 		launch, err := b.Store.CreateLaunch(ctx, group.GroupId, action)
 		if err != nil {
-			return transport.Reply{}, true, err
+			return linetransport.Reply{}, true, err
 		}
 		links = append(links, b.AppURL+"?launch="+url.QueryEscape(launch))
 	}
-	return transport.Reply{Token: token, Message: AttendanceMenu(links)}, true, nil
+	return linetransport.Reply{Token: token, Message: AttendanceMenu(links)}, true, nil
 }
 
 func (b *Attendance) recordsText(records []attendanceentity.Record) string {

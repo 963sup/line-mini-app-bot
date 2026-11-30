@@ -1,7 +1,7 @@
 package projecthttp
 
 import (
-	projectApplication "github.com/963sup/line-mini-app-bot/internal/business/project/application"
+	projectapp "github.com/963sup/line-mini-app-bot/internal/business/project/application"
 	projectApplicationPort "github.com/963sup/line-mini-app-bot/internal/business/project/application/port"
 	projectDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/project/domain/entity"
 )
@@ -55,7 +55,7 @@ func (m *referenceMemory) ReferencePresent(context.Context, projectApplicationPo
 func TestReferencePostHasIdentityRetryWithoutCreationHeader(t *testing.T) {
 	gid, rid, pid := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", strings.Repeat("b", 32), strings.Repeat("c", 32)
 	m := &referenceMemory{project: projectDomainEntity.Project{ID: pid, DefaultRepositoryID: rid, OwnerID: gid, CreatorID: "owner", Title: "Project", Version: 1}}
-	svc := &projectApplication.Service{AuthorizeOrganization: func(context.Context, string, string) error { return nil }, Sources: referenceSources{}, Store: m}
+	svc := &projectapp.Service{AuthorizeOrganization: func(context.Context, string, string) error { return nil }, Sources: referenceSources{}, Store: m}
 	mux := http.NewServeMux()
 	Register(mux, svc, referenceAuth{})
 	base := "/api/v1/owners/organization/" + gid + "/projects"

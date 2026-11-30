@@ -2,11 +2,11 @@ package teamdb
 
 import (
 	"cloud.google.com/go/firestore"
-	dto "github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/dto"
+	enterprisedto "github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/dto"
 )
 
-func (s Store) EnterpriseTeams(tx *firestore.Transaction, root *firestore.DocumentRef, user, id string, admin bool, organizations []dto.Link) ([]dto.Link, error) {
-	var candidates []dto.Link
+func (s Store) EnterpriseTeams(tx *firestore.Transaction, root *firestore.DocumentRef, user, id string, admin bool, organizations []enterprisedto.Link) ([]enterprisedto.Link, error) {
+	var candidates []enterprisedto.Link
 	assigned := map[string]bool{}
 	if !admin {
 		for _, org := range organizations {
@@ -39,7 +39,7 @@ func (s Store) EnterpriseTeams(tx *firestore.Transaction, root *firestore.Docume
 			return nil, err
 		}
 		if allowed {
-			candidates = append(candidates, dto.Link{ID: d.Ref.ID, Name: team.Name})
+			candidates = append(candidates, enterprisedto.Link{ID: d.Ref.ID, Name: team.Name})
 		}
 	}
 

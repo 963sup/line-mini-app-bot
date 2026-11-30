@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	authorizationhttp "github.com/963sup/line-mini-app-bot/internal/business/authorization/adapter/http"
-	roomapp "github.com/963sup/line-mini-app-bot/internal/business/authorization/application"
+	authorizationapp "github.com/963sup/line-mini-app-bot/internal/business/authorization/application"
 	"log/slog"
 	"net"
 	"net/http"
@@ -32,32 +32,32 @@ import (
 	membershiphttp "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/http"
 	membershipapp "github.com/963sup/line-mini-app-bot/internal/business/membership/application"
 	milestonehttp "github.com/963sup/line-mini-app-bot/internal/business/milestone/adapter/http"
-	objectevents "github.com/963sup/line-mini-app-bot/internal/business/object/adapter/firestore"
+	objectdb "github.com/963sup/line-mini-app-bot/internal/business/object/adapter/firestore"
 	objecthttp "github.com/963sup/line-mini-app-bot/internal/business/object/adapter/http"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/adapter/http/document"
 	objectmessages "github.com/963sup/line-mini-app-bot/internal/business/object/adapter/messaging"
 	poppler "github.com/963sup/line-mini-app-bot/internal/business/object/adapter/poppler"
 	objectcommand "github.com/963sup/line-mini-app-bot/internal/business/object/application/command"
 	documentapp "github.com/963sup/line-mini-app-bot/internal/business/object/application/document"
-	organizationdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
-	organizationhttp "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/http"
+	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
+	orghttp "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/http"
 	organizationline "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/line"
-	projecthttp "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/http"
-	projectApplication "github.com/963sup/line-mini-app-bot/internal/business/project/application"
-	repositoryhttp "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/http"
+	projectHTTP "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/http"
+	projectapp "github.com/963sup/line-mini-app-bot/internal/business/project/application"
+	repohttp "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/http"
 	businessgrouphttp "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/http/space"
 	statisticshttp "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/http/statistics"
-	repositoryline "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/line"
-	repositoryApplication "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
+	repoline "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/line"
+	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
 	searchrepository "github.com/963sup/line-mini-app-bot/internal/business/search/adapter/repository"
 	searchquery "github.com/963sup/line-mini-app-bot/internal/business/search/application/query"
 	teamdb "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/firestore"
 	teamhttp "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/http"
 	grouphttp "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/http/group"
-	groupline "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/line"
+	teamline "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/line"
 	teamdomain "github.com/963sup/line-mini-app-bot/internal/business/team/domain"
 	wikihttp "github.com/963sup/line-mini-app-bot/internal/business/wiki/adapter/http"
-	firestoreplatform "github.com/963sup/line-mini-app-bot/internal/platform/firestore"
+	firestoretx "github.com/963sup/line-mini-app-bot/internal/platform/firestore"
 	lineplatform "github.com/963sup/line-mini-app-bot/internal/platform/line"
 	httptransport "github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
@@ -96,7 +96,7 @@ func Run() (resultErr error) {
 		if db != nil {
 			return db, nil
 		}
-		client, err := firestoreplatform.NewClient(context.Background(), project, database)
+		client, err := firestoretx.NewClient(context.Background(), project, database)
 		if err != nil {
 			return nil, err
 		}
@@ -168,9 +168,9 @@ func Run() (resultErr error) {
 	}
 	membershipLookup := lineMembership(accounts, lineConfig.token, time.Second)
 	memberships := newMembershipStore(db, lineConfig.channel)
-	var repositoryOwners *organizationdb.Store
+	var repositoryOwners *orgdb.Store
 	if sessions != nil && lineConfig.channel != "" {
-		ownerContext := &organizationdb.Store{DB: db, Channel: lineConfig.channel, OrganizationMember: memberships.OrganizationMember}
+		ownerContext := &orgdb.Store{DB: db, Channel: lineConfig.channel, OrganizationMember: memberships.OrganizationMember}
 		repositoryOwners = ownerContext
 	}
 	repositories, repositoryStore, err := newRepositories(firestoreConfigured, getFirestore, lineConfig.channel, repositoryOwners)
@@ -191,7 +191,7 @@ func Run() (resultErr error) {
 	var creation organizationline.Conversation
 	var invitations *membershipapp.Service
 	membershipHandler := membershiphttp.Handler{Auth: auth}
-	organizationHandler := organizationhttp.Handler{Auth: auth}
+	organizationHandler := orghttp.Handler{Auth: auth}
 	enterpriseHandler := enterprisehttp.Handler{Auth: auth}
 	teamHandler := teamhttp.Handler{Auth: auth}
 	if sessions != nil && lineConfig.channel != "" {
@@ -201,7 +201,7 @@ func Run() (resultErr error) {
 			DB: db, Channel: channel,
 			Role: memberships.EnterpriseRole, OpenEnterprise: membershipdb.OpenEnterprise, ParentIDs: membershipdb.ParentIDs,
 		}
-		organizationStore := organizationdb.Store{
+		organizationStore := orgdb.Store{
 			DB: db, Channel: channel,
 			OpenOrganization: membershipdb.OpenOrganization, FormalRoster: membershipdb.OrganizationRoster, ParentIDs: membershipdb.ParentIDs,
 			EnterpriseNavigation: enterpriseStore.NavigationFacts, EnterpriseScope: enterprisedb.ResourceScope,
@@ -213,7 +213,7 @@ func Run() (resultErr error) {
 		enterpriseStore.AttachOrganization = organizationStore.AttachEnterprise
 		enterpriseStore.Organizations = organizationStore.EnterpriseOrganizations
 		teamStore := teamdb.Store{
-			OrganizationScope: organizationdb.ResourceScope, EnterpriseScope: enterprisedb.ResourceScope, DirectNomination: authorizationdb.DirectNomination, ConsumeBinding: authorizationdb.ConsumeBinding,
+			OrganizationScope: orgdb.ResourceScope, EnterpriseScope: enterprisedb.ResourceScope, DirectNomination: authorizationdb.DirectNomination, ConsumeBinding: authorizationdb.ConsumeBinding,
 			EnterpriseRole: memberships.EnterpriseRole, OrganizationOwner: organizationStore.FormalOwner,
 			DB: db, Channel: channel,
 			OrganizationMember: memberships.OrganizationMember,
@@ -244,37 +244,37 @@ func Run() (resultErr error) {
 		}
 		groupCatalog = teamdb.GroupCatalog{Candidates: membershipdb.TeamCandidates, Store: teamStore}
 	}
-	var projects *projectApplication.Service
+	var projects *projectapp.Service
 	if sessions != nil {
 		projects = newProjects(db, lineConfig.channel, repositories, repositoryStore, repositoryOwners)
 	}
 	journalhttp.Register(mux, newJournals(groupCatalog, repositoryStore, repositories, projects), auth)
 	grouphttp.Register(mux, groupCatalog, auth)
-	var approvals *roomapp.RoomApprovals
+	var approvals *authorizationapp.RoomApprovals
 	if lineTeams != nil {
 		store := authorizationdb.Store{DB: db, Channel: lineConfig.channel}
-		approvals = &roomapp.RoomApprovals{Record: store.Record, IsMember: membershipLookup.IsMember}
+		approvals = &authorizationapp.RoomApprovals{Record: store.Record, IsMember: membershipLookup.IsMember}
 	}
 	httpapi.RegisterRoomApprovals(mux, authorizationhttp.Handler{Auth: auth, Approvals: approvals})
-	repositoryhttp.Register(mux, repositories, auth)
-	explorehttp.Register(mux, searchquery.Service{Repositories: searchrepository.Source{Discovery: repositoryApplication.Discovery{Store: repositoryStore}}}, auth)
+	repohttp.Register(mux, repositories, auth)
+	explorehttp.Register(mux, searchquery.Service{Repositories: searchrepository.Source{Discovery: repoapp.Discovery{Store: repositoryStore}}}, auth)
 	labelStore, milestoneStore, wikiStore := contentStores(repositoryStore)
 	wikihttp.Register(mux, newWiki(repositories, wikiStore), auth)
 	labelhttp.Register(mux, newLabels(repositories, labelStore), auth)
 	milestonehttp.Register(mux, newMilestones(repositories, milestoneStore), auth)
-	projecthttp.Register(mux, projects, auth)
+	projectHTTP.Register(mux, projects, auth)
 	statisticshttp.Register(mux, newStatistics(repositories, repositoryStore), auth)
 	issuehttp.Register(mux, newIssues(labelStore, milestoneStore, repositories, repositoryStore), auth)
 	businessgrouphttp.Register(mux, newRepositorySpaces(repositories, repositoryStore), auth)
 	objecthttp.Register(mux, newObjects(repositories, repositoryStore), auth)
 	discussionhttp.Register(mux, newDiscussions(labelStore, repositories, repositoryStore), auth)
-	var repositoryObserver *repositoryline.Observer
+	var repositoryObserver *repoline.Observer
 	if repositories != nil && repositoryStore != nil {
-		repositoryObserver = &repositoryline.Observer{Bindings: &repositoryApplication.Bindings{Store: repositoryStore}}
+		repositoryObserver = &repoline.Observer{Bindings: &repoapp.Bindings{Store: repositoryStore}}
 	}
-	var groupObserver *groupline.Observer
+	var groupObserver *teamline.Observer
 	if lineTeams != nil {
-		groupObserver = &groupline.Observer{Store: lineTeams}
+		groupObserver = &teamline.Observer{Store: lineTeams}
 	}
 	groupLookup = registerLINE(mux, lineConfig, messaging, appURL, endpointURL, punches, summaries, repositoryObserver, groupObserver, repositories, creation, invitations, accounts.Resolve)
 	server := &http.Server{
@@ -297,7 +297,7 @@ func Run() (resultErr error) {
 			return err
 		}
 		publisher := objectmessages.Publisher{Client: client, Topic: topic}
-		store := objectevents.Store{Client: repositoryStore.Client, ChannelID: repositoryStore.ChannelID}
+		store := objectdb.Store{Client: repositoryStore.Client, ChannelID: repositoryStore.ChannelID}
 		workers.Go(func() {
 			runDelivery(ctx, "object_quantity", 50*time.Second, func(batch context.Context) error {
 				return objectcommand.DeliverQuantityEvents(batch, &store, publisher.Publish)

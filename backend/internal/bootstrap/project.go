@@ -7,16 +7,16 @@ import (
 	objectdb "github.com/963sup/line-mini-app-bot/internal/business/object/adapter/firestore"
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 	projectdb "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/firestore"
-	source "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/repository"
-	projectApplication "github.com/963sup/line-mini-app-bot/internal/business/project/application"
-	repositorydb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
-	repositoryApplication "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
+	projectsource "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/repository"
+	projectapp "github.com/963sup/line-mini-app-bot/internal/business/project/application"
+	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
+	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
 )
 
-func newProjects(client *firestore.Client, channel string, repositories *repositoryApplication.Service, repoStore *repositorydb.Store, organizations *orgdb.Store) *projectApplication.Service {
+func newProjects(client *firestore.Client, channel string, repositories *repoapp.Service, repoStore *repodb.Store, organizations *orgdb.Store) *projectapp.Service {
 	if client == nil || channel == "" || organizations == nil || repoStore == nil {
 		return nil
 	}
 	projects := &projectdb.Store{Client: client, ChannelID: channel, OrganizationVisible: organizations.VisibleTo, Sources: projectdb.SourceReaders{RepositoryAccess: repoStore.CanReadOwned, Issue: issuedb.ProjectReference, Discussion: discussiondb.ProjectReference, Object: objectdb.ProjectReference}}
-	return &projectApplication.Service{AuthorizeOrganization: projects.AuthorizeOrganization, Sources: source.Sources{Repositories: repositories}, Store: projects}
+	return &projectapp.Service{AuthorizeOrganization: projects.AuthorizeOrganization, Sources: projectsource.Sources{Repositories: repositories}, Store: projects}
 }

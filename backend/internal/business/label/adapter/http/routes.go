@@ -8,9 +8,9 @@ import (
 	"time"
 
 	labelapp "github.com/963sup/line-mini-app-bot/internal/business/label/application"
-	labelmodel "github.com/963sup/line-mini-app-bot/internal/business/label/domain"
+	labeldomain "github.com/963sup/line-mini-app-bot/internal/business/label/domain"
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -44,7 +44,7 @@ func Register(mux *http.ServeMux, service *labelapp.Service, auth Authenticator)
 				return nil
 			}},
 			ErrorHandlerWithOpts: func(_ context.Context, _ error, w http.ResponseWriter, _ *http.Request, _ middleware.ErrorHandlerOpts) {
-				transport.WriteRequestError(w, 400, "invalid_input", "請求資料不符合標籤契約。", false)
+				httptransport.WriteRequestError(w, 400, "invalid_input", "請求資料不符合標籤契約。", false)
 			},
 		})(next)
 		return http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -54,25 +54,25 @@ func Register(mux *http.ServeMux, service *labelapp.Service, auth Authenticator)
 				return
 			}
 			if service == nil {
-				transport.WriteAPIError(w, 503, "not_configured", "標籤尚未啟用。")
+				httptransport.WriteAPIError(w, 503, "not_configured", "標籤尚未啟用。")
 				return
 			}
 			if r.Method == http.MethodHead {
 				r = r.Clone(r.Context())
 				r.Method = http.MethodGet
 			}
-			if !transport.ValidateUniqueQuery(w, r) {
+			if !httptransport.ValidateUniqueQuery(w, r) {
 				return
 			}
 			if r.Method == http.MethodPost || r.Method == http.MethodPatch {
 				media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 				if err != nil || media != "application/json" {
-					transport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
+					httptransport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
 					return
 				}
 				r.Body = http.MaxBytesReader(w, r.Body, 1024)
 				if r.Method == http.MethodPost && len(r.Header.Values("Idempotency-Key")) != 1 {
-					transport.WriteRequestError(w, 400, "invalid_input", "請提供唯一的重試識別碼。", false)
+					httptransport.WriteRequestError(w, 400, "invalid_input", "請提供唯一的重試識別碼。", false)
 					return
 				}
 			}
@@ -83,7 +83,7 @@ func Register(mux *http.ServeMux, service *labelapp.Service, auth Authenticator)
 	})
 }
 
-func view(item labelmodel.Label) generated.Label {
+func view(item labeldomain.Label) generated.Label {
 	return generated.Label{Id: item.ID, RepositoryId: item.RepositoryID, Name: item.Name, CreatedAt: item.CreatedAt}
 }
 
@@ -93,18 +93,18 @@ func writeError(w http.ResponseWriter, err error) bool {
 	}
 	code, status, message := "unavailable", 503, "標籤結果尚未確認，請重新載入；建立重試請沿用原識別碼。"
 	switch {
-	case errors.Is(err, labelmodel.ErrNotFound):
+	case errors.Is(err, labeldomain.ErrNotFound):
 		code, status, message = "not_found", 404, "找不到此空間。"
-	case errors.Is(err, labelmodel.ErrInput):
+	case errors.Is(err, labeldomain.ErrInput):
 		code, status, message = "invalid_input", 400, "請確認40字以內的名稱或有效分頁；名稱不得含控制字元。"
-	case errors.Is(err, labelmodel.ErrStaleName):
+	case errors.Is(err, labeldomain.ErrStaleName):
 		code, status, message = "version_conflict", 409, "名稱已更新，請重新讀取。"
-	case errors.Is(err, labelmodel.ErrNameConflict):
+	case errors.Is(err, labeldomain.ErrNameConflict):
 		code, status, message = "name_conflict", 409, "此空間已有同名標籤，請重新載入標籤。"
-	case errors.Is(err, labelmodel.ErrCreationConflict):
+	case errors.Is(err, labeldomain.ErrCreationConflict):
 		code, status, message = "idempotency_conflict", 409, "重試識別碼已用於不同名稱，請先確認原標籤。"
 	}
-	transport.WriteResourceError(w, status, code, message, err, code == "unavailable")
+	httptransport.WriteResourceError(w, status, code, message, err, code == "unavailable")
 	return true
 }
 
@@ -121,27 +121,27 @@ func (s *labelServer) ListLabels(w http.ResponseWriter, r *http.Request, reposit
 	for _, item := range page.Items {
 		items = append(items, view(item))
 	}
-	transport.WriteJSON(w, 200, generated.LabelPage{Items: items, NextCursor: page.NextCursor})
+	httptransport.WriteJSON(w, 200, generated.LabelPage{Items: items, NextCursor: page.NextCursor})
 }
 
 func (s *labelServer) CreateLabel(w http.ResponseWriter, r *http.Request, repositoryId string, params generated.CreateLabelParams) {
 	var input generated.LabelCreation
-	if !transport.ReadJSON(w, r, &input, "標籤資料無效。") {
+	if !httptransport.ReadJSON(w, r, &input, "標籤資料無效。") {
 		return
 	}
 	item, err := s.service.Create(r.Context(), authentication.UserID(r.Context()), repositoryId, params.IdempotencyKey, input.Name)
 	if !writeError(w, err) {
-		transport.WriteJSON(w, 200, view(item))
+		httptransport.WriteJSON(w, 200, view(item))
 	}
 }
 
 func (s *labelServer) RenameLabel(w http.ResponseWriter, r *http.Request, repositoryId, id string) {
 	var input generated.LabelRename
-	if !transport.ReadJSON(w, r, &input, "標籤資料無效。") {
+	if !httptransport.ReadJSON(w, r, &input, "標籤資料無效。") {
 		return
 	}
 	item, err := s.service.Rename(r.Context(), authentication.UserID(r.Context()), repositoryId, id, input.ExpectedName, input.Name)
 	if !writeError(w, err) {
-		transport.WriteJSON(w, 200, view(item))
+		httptransport.WriteJSON(w, 200, view(item))
 	}
 }

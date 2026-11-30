@@ -10,12 +10,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 	orghttp "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/http"
 	projectdb "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/firestore"
-	projecthttp "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/http"
-	sources "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/repository"
+	projectHTTP "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/http"
+	projectsource "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/repository"
 	projectapp "github.com/963sup/line-mini-app-bot/internal/business/project/application"
 	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
 	repohttp "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/http"
@@ -36,7 +36,7 @@ func TestProjectSettingsBrowserRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := t.Context()
-	client, err := db.NewClient(ctx, "project-browser-test")
+	client, err := firestore.NewClient(ctx, "project-browser-test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestProjectSettingsBrowserRoundTrip(t *testing.T) {
 	store := &projectdb.Store{Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel, OrganizationVisible: orgs.VisibleTo}
 	repos := &repoapp.Service{Store: &repodb.Store{Client: client, ChannelID: channel}}
 	mux := http.NewServeMux()
-	projecthttp.Register(mux, &projectapp.Service{AuthorizeOrganization: store.AuthorizeOrganization, Store: store, Sources: sources.Sources{Repositories: repos}}, auth{})
+	projectHTTP.Register(mux, &projectapp.Service{AuthorizeOrganization: store.AuthorizeOrganization, Store: store, Sources: projectsource.Sources{Repositories: repos}}, auth{})
 	repohttp.Register(mux, repos, auth{})
 	organizations := orghttp.Handler{Store: orgs, Auth: auth{}}
 	mux.HandleFunc("GET /api/v1/me/organization-context", organizations.GetOrganizationContext)

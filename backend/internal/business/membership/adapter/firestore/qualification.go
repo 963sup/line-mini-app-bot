@@ -2,7 +2,7 @@ package membershipdb
 
 import (
 	"cloud.google.com/go/firestore"
-	"github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
+	membershipdomain "github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
@@ -30,38 +30,38 @@ func (s Store) TeamMember(tx *firestore.Transaction, root *firestore.DocumentRef
 	return q.MatchesParent(parentKind, parentID, p), err
 }
 
-func (s Store) parentQualification(tx *firestore.Transaction, root *firestore.DocumentRef, kind, id, actor string) (domain.Qualification, error) {
+func (s Store) parentQualification(tx *firestore.Transaction, root *firestore.DocumentRef, kind, id, actor string) (membershipdomain.Qualification, error) {
 	if (kind != "organization" && kind != "enterprise") || len(id) != 36 || uuid.Validate(id) != nil {
-		return domain.Qualification{}, nil
+		return membershipdomain.Qualification{}, nil
 	}
 	var disabled bool
 	var err error
 	if kind == "organization" {
 		if s.OrganizationScope == nil {
-			return domain.Qualification{}, errMissingReader
+			return membershipdomain.Qualification{}, errMissingReader
 		}
 		resource, e := s.OrganizationScope(tx, root, id)
 		disabled, err = resource.Disabled, e
 	} else {
 		if s.EnterpriseScope == nil {
-			return domain.Qualification{}, errMissingReader
+			return membershipdomain.Qualification{}, errMissingReader
 		}
 		resource, e := s.EnterpriseScope(tx, root, id)
 		disabled, err = resource.Disabled, e
 	}
 	if status.Code(err) == codes.NotFound {
-		return domain.Qualification{}, nil
+		return membershipdomain.Qualification{}, nil
 	}
 	if err != nil {
-		return domain.Qualification{}, err
+		return membershipdomain.Qualification{}, err
 	}
 	if disabled {
-		return domain.Qualification{}, nil
+		return membershipdomain.Qualification{}, nil
 	}
 	return readQualification(tx, root, kind, id, actor)
 }
 
-func readQualification(tx *firestore.Transaction, root *firestore.DocumentRef, kind, id, actor string) (domain.Qualification, error) {
+func readQualification(tx *firestore.Transaction, root *firestore.DocumentRef, kind, id, actor string) (membershipdomain.Qualification, error) {
 	m, err := readRelationship(tx, root, kind, id, actor)
 	return m.Qualification, err
 }
@@ -80,26 +80,26 @@ type relationshipRecord struct {
 	Version          int64  `firestore:"version"`
 }
 
-func readRelationship(tx *firestore.Transaction, root *firestore.DocumentRef, kind, id, actor string) (domain.TeamMembership, error) {
+func readRelationship(tx *firestore.Transaction, root *firestore.DocumentRef, kind, id, actor string) (membershipdomain.TeamMembership, error) {
 	if actor == "" || id == "" {
-		return domain.TeamMembership{}, nil
+		return membershipdomain.TeamMembership{}, nil
 	}
 	doc, err := tx.Get(relationshipRef(root, kind, id, actor))
 	if status.Code(err) == codes.NotFound {
-		return domain.TeamMembership{}, nil
+		return membershipdomain.TeamMembership{}, nil
 	}
 	if err != nil {
-		return domain.TeamMembership{}, err
+		return membershipdomain.TeamMembership{}, err
 	}
 	var r relationshipRecord
 	if err := doc.DataTo(&r); err != nil {
-		return domain.TeamMembership{}, err
+		return membershipdomain.TeamMembership{}, err
 	}
 	return r.membership(), nil
 }
 
-func (r relationshipRecord) membership() domain.TeamMembership {
-	return domain.TeamMembership{Version: r.Version, Qualification: domain.Qualification{
+func (r relationshipRecord) membership() membershipdomain.TeamMembership {
+	return membershipdomain.TeamMembership{Version: r.Version, Qualification: membershipdomain.Qualification{
 		Status: r.Status, Role: r.Role, Generation: r.Generation,
 		ParentKind: r.ParentKind, ParentID: r.ParentID, ParentGeneration: r.ParentGeneration,
 	}}
@@ -166,7 +166,7 @@ func ParentIDs(tx *firestore.Transaction, root *firestore.DocumentRef, kind, use
 		if err := doc.DataTo(&r); err != nil {
 			return nil, err
 		}
-		if (domain.Qualification{Status: r.Status, Role: r.Role, Generation: r.Generation}).ActiveFor(kind) {
+		if (membershipdomain.Qualification{Status: r.Status, Role: r.Role, Generation: r.Generation}).ActiveFor(kind) {
 			ids = append(ids, row.ID)
 		}
 	}
@@ -219,7 +219,7 @@ func HasOtherEnterpriseOwner(tx *firestore.Transaction, root *firestore.Document
 
 func WriteEnterpriseRole(tx *firestore.Transaction, root *firestore.DocumentRef, id, user, role string) error {
 	if role != "owner" && role != "manager" && role != "member" && role != "removed" {
-		return domain.ErrInvalidQualification
+		return membershipdomain.ErrInvalidQualification
 	}
 	r, err := readRelationship(tx, root, "enterprise", id, user)
 	if err != nil {
@@ -230,7 +230,7 @@ func WriteEnterpriseRole(tx *firestore.Transaction, root *firestore.DocumentRef,
 		return nil
 	}
 	if r.Status != "" && !active && (r.Status != "removed" || r.Generation <= 0) {
-		return domain.ErrInvalidQualification
+		return membershipdomain.ErrInvalidQualification
 	}
 	status := "active"
 	if role == "removed" {

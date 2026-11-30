@@ -9,9 +9,9 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/membership/application"
+	membershipapp "github.com/963sup/line-mini-app-bot/internal/business/membership/application"
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/line"
+	linetransport "github.com/963sup/line-mini-app-bot/internal/transport/line"
 	"github.com/line/line-bot-sdk-go/v8/linebot/messaging_api"
 	"github.com/line/line-bot-sdk-go/v8/linebot/webhook"
 )
@@ -23,31 +23,31 @@ func InvitationCode(channel, secret, actor, event string) string {
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
-func Handler(service *application.Service) transport.Handler {
-	return transport.Handler{
+func Handler(service *membershipapp.Service) linetransport.Handler {
+	return linetransport.Handler{
 		Owner: "membership", Commands: []string{"邀請加入", "接受邀請", "撤銷邀請"},
 		Failure: "membership temporarily unavailable", RetryOnSendFailure: true,
-		Handle: func(ctx context.Context, event webhook.EventInterface) (transport.Reply, bool, error) {
+		Handle: func(ctx context.Context, event webhook.EventInterface) (linetransport.Reply, bool, error) {
 			m, ok := event.(webhook.MessageEvent)
 			if !ok || m.Mode != "active" || m.ReplyToken == "" || m.WebhookEventId == "" {
-				return transport.Reply{}, false, nil
+				return linetransport.Reply{}, false, nil
 			}
 			source, private := m.Source.(webhook.UserSource)
 			message, text := m.Message.(webhook.TextMessageContent)
 			if !private || !text || source.UserId == "" {
-				return transport.Reply{}, false, nil
+				return linetransport.Reply{}, false, nil
 			}
 			args := strings.Fields(message.Text)
 			if len(args) == 0 {
-				return transport.Reply{}, false, nil
+				return linetransport.Reply{}, false, nil
 			}
 			switch args[0] {
 			case "邀請加入", "接受邀請", "撤銷邀請":
 			default:
-				return transport.Reply{}, false, nil
+				return linetransport.Reply{}, false, nil
 			}
-			reply := func(text string) (transport.Reply, bool, error) {
-				return transport.Reply{Token: m.ReplyToken, Message: &messaging_api.TextMessage{Text: text}}, true, nil
+			reply := func(text string) (linetransport.Reply, bool, error) {
+				return linetransport.Reply{Token: m.ReplyToken, Message: &messaging_api.TextMessage{Text: text}}, true, nil
 			}
 			if len(args) != 2 {
 				return reply("請輸入「邀請加入 組織ID」、「接受邀請 邀請碼」或「撤銷邀請 邀請碼」。")
@@ -81,12 +81,12 @@ func Handler(service *application.Service) transport.Handler {
 				}
 			}
 			switch {
-			case errors.Is(err, application.ErrAlreadyMember):
+			case errors.Is(err, membershipapp.ErrAlreadyMember):
 				return reply("你已經是這個組織的成員。")
-			case errors.Is(err, application.ErrForbidden), errors.Is(err, application.ErrUnavailableInvitation):
+			case errors.Is(err, membershipapp.ErrForbidden), errors.Is(err, membershipapp.ErrUnavailableInvitation):
 				return reply("這筆邀請無法操作，請向組織擁有者確認。")
 			default:
-				return transport.Reply{}, true, err
+				return linetransport.Reply{}, true, err
 			}
 		},
 	}

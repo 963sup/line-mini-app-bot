@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	authorizationhttp "github.com/963sup/line-mini-app-bot/internal/business/authorization/adapter/http"
-	roomapp "github.com/963sup/line-mini-app-bot/internal/business/authorization/application"
+	authorizationapp "github.com/963sup/line-mini-app-bot/internal/business/authorization/application"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -20,7 +20,7 @@ import (
 	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
 	membershiphttp "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/http"
 	membershipapp "github.com/963sup/line-mini-app-bot/internal/business/membership/application"
-	membership "github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
+	membershipdomain "github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
 	repoline "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/line"
@@ -32,12 +32,12 @@ import (
 	teamdomain "github.com/963sup/line-mini-app-bot/internal/business/team/domain"
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication/session"
-	sessionsdb "github.com/963sup/line-mini-app-bot/internal/platform/authentication/session/firestore"
+	sessiondb "github.com/963sup/line-mini-app-bot/internal/platform/authentication/session/firestore"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
-	membershipfixtures "github.com/963sup/line-mini-app-bot/internal/testutil/membership"
+	membershiptest "github.com/963sup/line-mini-app-bot/internal/testutil/membership"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/line"
+	linetransport "github.com/963sup/line-mini-app-bot/internal/transport/line"
 	"github.com/google/uuid"
 	"github.com/line/line-bot-sdk-go/v8/linebot/webhook"
 )
@@ -70,7 +70,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	other := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	store := teamdb.LINEObservation{Store: teamdb.Store{DB: db, Channel: channel}}
 	mux := http.NewServeMux()
-	auth := &identityhttp.Authenticator{ResolveAccount: func(_ context.Context, verified string) (string, error) { return verified, nil }, Verifier: &owner, ChannelID: channel, LIFFID: "fixture", Sessions: session.New(&sessionsdb.Store{Client: db}, channel)}
+	auth := &identityhttp.Authenticator{ResolveAccount: func(_ context.Context, verified string) (string, error) { return verified, nil }, Verifier: &owner, ChannelID: channel, LIFFID: "fixture", Sessions: session.New(&sessiondb.Store{Client: db}, channel)}
 	auth.Register(mux)
 	memberships := membershipdb.Store{DB: db, Channel: channel, OrganizationScope: orgdb.ResourceScope, OwnerRevision: orgdb.OwnerRevision, EnterpriseScope: enterprisedb.ResourceScope, TeamParent: teamdb.MembershipParent}
 	invitations := &membershipapp.Service{
@@ -97,7 +97,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	httpapi.RegisterTeams(mux, teamhttp.Handler{Auth: auth, Store: teams, VerifyGroupMember: func(context.Context, string, string) (bool, error) { return verified, nil }})
 	grouphttp.Register(mux, teamdb.GroupCatalog{Store: teams, Candidates: membershipdb.TeamCandidates}, auth)
 	roomStore := authorizationdb.Store{DB: db, Channel: channel}
-	httpapi.RegisterRoomApprovals(mux, authorizationhttp.Handler{Auth: auth, Approvals: &roomapp.RoomApprovals{Record: roomStore.Record, IsMember: func(context.Context, string, string) (bool, error) { return verified, nil }}})
+	httpapi.RegisterRoomApprovals(mux, authorizationhttp.Handler{Auth: auth, Approvals: &authorizationapp.RoomApprovals{Record: roomStore.Record, IsMember: func(context.Context, string, string) (bool, error) { return verified, nil }}})
 	call := func(method, path, body string, code int) []byte {
 		t.Helper()
 		w := httptest.NewRecorder()
@@ -238,7 +238,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 		t.Fatal("missing selected enterprise")
 	}
 	event := webhook.JoinEvent{Source: webhook.GroupSource{GroupId: gid}, Mode: "active", Timestamp: time.Now().UnixMilli(), WebhookEventId: "join"}
-	group, ok := transport.DecodeGroupEvent(event)
+	group, ok := linetransport.DecodeGroupEvent(event)
 	if !ok {
 		t.Fatal("group join was discarded")
 	}
@@ -273,7 +273,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	link := "organizations/" + id + "/enterprise-teams/" + teamID
 	foreignID := uuid.NewString()
 	foreign := root.Collection("organizations").Doc(foreignID)
-	if _, err := membershipfixtures.Organization(ctx, foreign, string(owner)); err != nil {
+	if _, err := membershiptest.Organization(ctx, foreign, string(owner)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := foreign.Update(ctx, []firestore.Update{{Path: "enterpriseId", Value: uuid.NewString()}}); err != nil {
@@ -380,9 +380,9 @@ func TestWorkspaceLifecycle(t *testing.T) {
 		call("PUT", path, link, 204)
 	})
 	transfer := "organizations/" + id + "/owner"
-	memberTarget := `{"memberId":"` + membership.MemberRef(id, other) + `"}`
-	call("PUT", transfer, `{"memberId":"`+membership.MemberRef(id, string(original))+`"}`, 204)
-	call("PUT", transfer, `{"memberId":"`+membership.MemberRef(foreignID, other)+`"}`, 400)
+	memberTarget := `{"memberId":"` + membershipdomain.MemberRef(id, other) + `"}`
+	call("PUT", transfer, `{"memberId":"`+membershipdomain.MemberRef(id, string(original))+`"}`, 204)
+	call("PUT", transfer, `{"memberId":"`+membershipdomain.MemberRef(foreignID, other)+`"}`, 400)
 	call("PUT", transfer, memberTarget, 204)
 	call("PUT", transfer, memberTarget, 404)
 	orgPath := "organizations/" + id

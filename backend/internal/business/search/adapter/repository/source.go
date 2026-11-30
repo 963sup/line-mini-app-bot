@@ -4,26 +4,26 @@ import (
 	"context"
 	"errors"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/repository/application"
-	"github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
-	"github.com/963sup/line-mini-app-bot/internal/business/search/application/query"
+	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	searchquery "github.com/963sup/line-mini-app-bot/internal/business/search/application/query"
 )
 
-type Source struct{ Discovery application.Discovery }
+type Source struct{ Discovery repoapp.Discovery }
 
-var _ query.RepositorySource = Source{}
+var _ searchquery.RepositorySource = Source{}
 
-func (s Source) ListDiscoverable(ctx context.Context, actor, cursor string) (query.Page, error) {
+func (s Source) ListDiscoverable(ctx context.Context, actor, cursor string) (searchquery.Page, error) {
 	page, err := s.Discovery.ListDiscoverable(ctx, actor, cursor)
-	if errors.Is(err, entity.ErrCursor) {
-		return query.Page{}, query.ErrInput
+	if errors.Is(err, repositoryentity.ErrCursor) {
+		return searchquery.Page{}, searchquery.ErrInput
 	}
 	if err != nil {
-		return query.Page{}, err
+		return searchquery.Page{}, err
 	}
-	result := query.Page{NextCursor: page.NextCursor}
+	result := searchquery.Page{NextCursor: page.NextCursor}
 	for _, r := range page.Items {
-		result.Items = append(result.Items, query.Item{ID: r.ID, DisplayName: r.Name})
+		result.Items = append(result.Items, searchquery.Item{ID: r.ID, DisplayName: r.Name})
 	}
 	return result, nil
 }

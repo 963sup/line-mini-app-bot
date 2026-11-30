@@ -3,21 +3,21 @@ package application
 import (
 	"context"
 	"errors"
-	authorization "github.com/963sup/line-mini-app-bot/internal/business/authorization/application"
+	authorizationapp "github.com/963sup/line-mini-app-bot/internal/business/authorization/application"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/team/domain"
+	teamdomain "github.com/963sup/line-mini-app-bot/internal/business/team/domain"
 )
 
 type (
 	ActivationStore interface {
-		CommitActivation(context.Context, domain.Activation, bool) error
+		CommitActivation(context.Context, teamdomain.Activation, bool) error
 	}
 	MembershipCheck func(context.Context, string, string) (bool, error)
 )
 
-func Activate(ctx context.Context, store ActivationStore, check MembershipCheck, cmd domain.Activation) error {
+func Activate(ctx context.Context, store ActivationStore, check MembershipCheck, cmd teamdomain.Activation) error {
 	err := store.CommitActivation(ctx, cmd, false)
-	if !errors.Is(err, domain.ErrGroupMembershipRequired) {
+	if !errors.Is(err, teamdomain.ErrGroupMembershipRequired) {
 		return err
 	}
 	if check == nil {
@@ -28,17 +28,17 @@ func Activate(ctx context.Context, store ActivationStore, check MembershipCheck,
 		return err
 	}
 	if !member {
-		return domain.ErrActivationDenied
+		return teamdomain.ErrActivationDenied
 	}
 	return store.CommitActivation(ctx, cmd, true)
 }
 
 type BindingStore interface {
-	CommitLineBinding(context.Context, domain.LineBindingChange, string) error
+	CommitLineBinding(context.Context, teamdomain.LineBindingChange, string) error
 }
 
-func ChangeLineBinding(ctx context.Context, store BindingStore, check MembershipCheck, cmd domain.LineBindingChange) error {
-	return authorization.CompleteBinding(ctx, cmd.GroupID, check, func(signer string) error {
+func ChangeLineBinding(ctx context.Context, store BindingStore, check MembershipCheck, cmd teamdomain.LineBindingChange) error {
+	return authorizationapp.CompleteBinding(ctx, cmd.GroupID, check, func(signer string) error {
 		return store.CommitLineBinding(ctx, cmd, signer)
-	}, domain.ErrActivationDenied, errors.New("group membership verification unavailable"))
+	}, teamdomain.ErrActivationDenied, errors.New("group membership verification unavailable"))
 }

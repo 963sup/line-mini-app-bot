@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication/session"
-	storage "github.com/963sup/line-mini-app-bot/internal/platform/authentication/session/firestore"
+	sessiondb "github.com/963sup/line-mini-app-bot/internal/platform/authentication/session/firestore"
 )
 
 func TestRevocationAndExpiry(t *testing.T) {
@@ -17,7 +17,7 @@ func TestRevocationAndExpiry(t *testing.T) {
 		t.Skip("requires Firestore emulator")
 	}
 	ctx := t.Context()
-	client, err := db.NewClient(ctx, "identity-session-test")
+	client, err := firestore.NewClient(ctx, "identity-session-test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,7 +26,7 @@ func TestRevocationAndExpiry(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	store := &storage.Store{Client: client}
+	store := &sessiondb.Store{Client: client}
 	svc := session.New(store, "channel")
 	now := time.Now().UTC().Truncate(time.Second)
 	svc.Now = func() time.Time { return now }

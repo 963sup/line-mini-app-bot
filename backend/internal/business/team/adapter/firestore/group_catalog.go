@@ -3,13 +3,13 @@ package teamdb
 import (
 	"context"
 	"encoding/base64"
-	organizationDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
+	organizationentity "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
 	"strings"
 
 	"cloud.google.com/go/firestore"
-	groupdto "github.com/963sup/line-mini-app-bot/internal/business/team/application/dto"
-	groupport "github.com/963sup/line-mini-app-bot/internal/business/team/application/port"
-	groupentity "github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
+	teamdto "github.com/963sup/line-mini-app-bot/internal/business/team/application/dto"
+	teamport "github.com/963sup/line-mini-app-bot/internal/business/team/application/port"
+	teamentity "github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
 	firestoretx "github.com/963sup/line-mini-app-bot/internal/platform/firestore"
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
@@ -23,11 +23,11 @@ type GroupCatalog struct {
 	Candidates func(*firestore.Transaction, *firestore.DocumentRef, string, string) ([]string, string, error)
 }
 
-func (s GroupCatalog) Get(ctx context.Context, actor, id string) (groupentity.Group, error) {
+func (s GroupCatalog) Get(ctx context.Context, actor, id string) (teamentity.Group, error) {
 	if actor == "" || !lineid.ValidGroup(id) {
-		return groupentity.Group{}, groupentity.ErrNotFound
+		return teamentity.Group{}, teamentity.ErrNotFound
 	}
-	result, err := firestoretx.RunChannel(ctx, s.DB, s.Channel, organizationDomainEntity.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*groupentity.Group, error) {
+	result, err := firestoretx.RunChannel(ctx, s.DB, s.Channel, organizationentity.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*teamentity.Group, error) {
 		room, err := firestoretx.Read[roomDocument](tx, root.Collection("teamLineGroups").Doc(id))
 		if status.Code(err) == codes.NotFound {
 			return nil, nil
@@ -41,17 +41,17 @@ func (s GroupCatalog) Get(ctx context.Context, actor, id string) (groupentity.Gr
 		return s.readGroup(tx, root, actor, room.TeamID, id)
 	})
 	if err != nil {
-		return groupentity.Group{}, err
+		return teamentity.Group{}, err
 	}
 	if result == nil {
-		return groupentity.Group{}, groupentity.ErrNotFound
+		return teamentity.Group{}, teamentity.ErrNotFound
 	}
 	return *result, nil
 }
 
-func (s GroupCatalog) readGroup(tx *firestore.Transaction, root *firestore.DocumentRef, actor, id, groupID string) (*groupentity.Group, error) {
+func (s GroupCatalog) readGroup(tx *firestore.Transaction, root *firestore.DocumentRef, actor, id, groupID string) (*teamentity.Group, error) {
 	if s.TeamMember == nil {
-		return nil, groupport.ErrUnavailable
+		return nil, teamport.ErrUnavailable
 	}
 	snap, err := tx.Get(root.Collection("teams").Doc(id))
 	if status.Code(err) == codes.NotFound {
@@ -86,15 +86,15 @@ func (s GroupCatalog) readGroup(tx *firestore.Transaction, root *firestore.Docum
 	if err != nil || !ok {
 		return nil, err
 	}
-	return &groupentity.Group{
+	return &teamentity.Group{
 		ID: team.GroupID, GroupID: team.GroupID, Name: team.Name, Status: team.Status,
 		Version: snap.UpdateTime.UnixMicro(), CreatedAt: snap.CreateTime, UpdatedAt: snap.UpdateTime,
 	}, nil
 }
 
-func (s GroupCatalog) List(ctx context.Context, actor, cursor string) (groupdto.Page, error) {
+func (s GroupCatalog) List(ctx context.Context, actor, cursor string) (teamdto.Page, error) {
 	if actor == "" {
-		return groupdto.Page{}, groupentity.ErrNotFound
+		return teamdto.Page{}, teamentity.ErrNotFound
 	}
 	scope := firestorekey.JSONDigest([]string{"teamMemberships", s.Channel, actor})
 	var after string
@@ -102,14 +102,14 @@ func (s GroupCatalog) List(ctx context.Context, actor, cursor string) (groupdto.
 		raw, err := base64.RawURLEncoding.DecodeString(cursor)
 		prefix, id, ok := strings.Cut(string(raw), ":")
 		if len(cursor) > 1024 || err != nil || !ok || prefix != scope || id == "" || strings.Contains(id, "/") {
-			return groupdto.Page{}, groupport.ErrCursor
+			return teamdto.Page{}, teamport.ErrCursor
 		}
 		after = id
 	}
-	result, err := firestoretx.RunChannel(ctx, s.DB, s.Channel, organizationDomainEntity.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*groupdto.Page, error) {
-		page := &groupdto.Page{Items: []groupentity.Group{}}
+	result, err := firestoretx.RunChannel(ctx, s.DB, s.Channel, organizationentity.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*teamdto.Page, error) {
+		page := &teamdto.Page{Items: []teamentity.Group{}}
 		if s.Candidates == nil {
-			return nil, groupport.ErrUnavailable
+			return nil, teamport.ErrUnavailable
 		}
 		ids, next, err := s.Candidates(tx, root, actor, after)
 		if err != nil {
@@ -133,7 +133,7 @@ func (s GroupCatalog) List(ctx context.Context, actor, cursor string) (groupdto.
 		return page, nil
 	})
 	if err != nil {
-		return groupdto.Page{}, err
+		return teamdto.Page{}, err
 	}
 	return *result, nil
 }

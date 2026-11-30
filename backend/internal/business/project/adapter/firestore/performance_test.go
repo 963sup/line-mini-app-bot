@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 	pb "cloud.google.com/go/firestore/apiv1/firestorepb"
 	discussiondb "github.com/963sup/line-mini-app-bot/internal/business/discussion/adapter/firestore"
 	issuedb "github.com/963sup/line-mini-app-bot/internal/business/issue/adapter/firestore"
@@ -29,8 +29,8 @@ import (
 	searchquery "github.com/963sup/line-mini-app-bot/internal/business/search/application/query"
 	summarydb "github.com/963sup/line-mini-app-bot/internal/business/summary/adapter/firestore"
 	summaryapp "github.com/963sup/line-mini-app-bot/internal/business/summary/application/summarization"
-	message "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/messagecollection"
-	key "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
+	"github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/messagecollection"
+	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"google.golang.org/api/option"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -110,7 +110,7 @@ func TestEmulatorPerformanceBaseline(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	client, err := db.NewClient(ctx, "line-performance", option.WithGRPCConn(conn))
+	client, err := firestore.NewClient(ctx, "line-performance", option.WithGRPCConn(conn))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,14 +142,14 @@ func TestEmulatorPerformanceBaseline(t *testing.T) {
 				}
 				batch.Set(root.Collection("repositories").Doc(id), map[string]any{"id": id, "ownerType": "USER", "ownerId": actor, "status": "ACTIVE", "version": 1, "name": name, "discoverable": true})
 				batch.Set(parent.Collection("issues").Doc(id), map[string]any{"schemaVersion": 1, "id": id, "repositoryId": rid, "title": "Issue", "state": "completed"})
-				itemID := key.JSONDigest([]string{"project-repository-reference", pid, rid, "issue", "", id})[:32]
+				itemID := firestorekey.JSONDigest([]string{"project-repository-reference", pid, rid, "issue", "", id})[:32]
 				batch.Set(project.Collection("items").Doc(itemID), map[string]any{"schemaVersion": 2, "id": itemID, "projectId": pid, "sourceRepositoryId": rid, "sourceType": "issue", "sourceId": id, "createdBy": actor, "createdAt": now})
 			}
 			if _, err := batch.Commit(ctx); err != nil {
 				t.Fatal(err)
 			}
 			for i := range size {
-				if err := summaries.Collect(ctx, "group", message.Message{ID: fmt.Sprint(i), UserID: actor, Text: "test message", OccurredAt: now.Add(time.Duration(i) * time.Millisecond)}); err != nil {
+				if err := summaries.Collect(ctx, "group", messagecollection.Message{ID: fmt.Sprint(i), UserID: actor, Text: "test message", OccurredAt: now.Add(time.Duration(i) * time.Millisecond)}); err != nil {
 					t.Fatal(err)
 				}
 			}

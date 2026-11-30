@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/search/application/query"
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
+	searchquery "github.com/963sup/line-mini-app-bot/internal/business/search/application/query"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	httpapi "github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 )
@@ -17,7 +17,7 @@ type Authenticator interface {
 }
 
 type Searcher interface {
-	Search(ctx context.Context, actor, kind, name, cursor string) (query.Page, error)
+	Search(ctx context.Context, actor, kind, name, cursor string) (searchquery.Page, error)
 }
 
 type server struct {
@@ -45,11 +45,11 @@ func (s *server) SearchExplore(w http.ResponseWriter, r *http.Request, params ge
 	defer cancel()
 	page, err := s.service.Search(ctx, actor, string(params.Type), params.Q, cursor)
 	if err != nil {
-		if errors.Is(err, query.ErrInput) {
-			transport.WriteServiceError(w, http.StatusBadRequest, "invalid_request", "搜尋條件或分頁游標無效。", err)
+		if errors.Is(err, searchquery.ErrInput) {
+			httptransport.WriteServiceError(w, http.StatusBadRequest, "invalid_request", "搜尋條件或分頁游標無效。", err)
 			return
 		}
-		transport.WriteServiceError(w, http.StatusServiceUnavailable, "unavailable", "暫時無法搜尋，請重試。", err)
+		httptransport.WriteServiceError(w, http.StatusServiceUnavailable, "unavailable", "暫時無法搜尋，請重試。", err)
 		return
 	}
 	items := make([]generated.ExploreItem, 0, len(page.Items))
@@ -58,5 +58,5 @@ func (s *server) SearchExplore(w http.ResponseWriter, r *http.Request, params ge
 			Type: generated.ExploreItemTypeRepository, Id: item.ID, DisplayName: item.DisplayName,
 		})
 	}
-	transport.WriteJSON(w, http.StatusOK, generated.ExplorePage{Items: items, NextCursor: page.NextCursor})
+	httptransport.WriteJSON(w, http.StatusOK, generated.ExplorePage{Items: items, NextCursor: page.NextCursor})
 }

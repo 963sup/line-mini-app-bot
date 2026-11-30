@@ -5,12 +5,12 @@ import (
 
 	enterprise "github.com/963sup/line-mini-app-bot/internal/business/enterprise/domain"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/dto"
+	enterprisedto "github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/dto"
 	"github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/port"
 )
 
-func AttachOrganization(ctx context.Context, store port.Store, actor, id, organizationID string) (*dto.Link, error) {
-	return store.RunOrganizationLink(ctx, id, organizationID, func(work port.OrganizationLink) (*dto.Link, error) {
+func AttachOrganization(ctx context.Context, store port.Store, actor, id, organizationID string) (*enterprisedto.Link, error) {
+	return store.RunOrganizationLink(ctx, id, organizationID, func(work port.OrganizationLink) (*enterprisedto.Link, error) {
 		ent, err := work.Enterprise(actor)
 		if err != nil {
 			return nil, err
@@ -21,6 +21,6 @@ func AttachOrganization(ctx context.Context, store port.Store, actor, id, organi
 		if err := work.AttachForOwner(actor); err != nil {
 			return nil, err
 		}
-		return &dto.Link{ID: id, Name: ent.Name}, nil
+		return &enterprisedto.Link{ID: id, Name: ent.Name}, nil
 	})
 }

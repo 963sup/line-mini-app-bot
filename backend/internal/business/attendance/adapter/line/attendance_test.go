@@ -11,7 +11,7 @@ import (
 	attendancedto "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/dto"
 	attendanceport "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/port"
 	attendanceentity "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/entity"
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/line"
+	linetransport "github.com/963sup/line-mini-app-bot/internal/transport/line"
 	"github.com/line/line-bot-sdk-go/v8/linebot/messaging_api"
 	"github.com/line/line-bot-sdk-go/v8/linebot/webhook"
 )
@@ -110,7 +110,7 @@ func TestAttendanceWebhookRejectsUnsignedRequest(t *testing.T) {
 	b := &Attendance{Store: s}
 	r := httptest.NewRequest(http.MethodPost, "/webhooks/line/123", strings.NewReader(`{"events":[]}`))
 	w := httptest.NewRecorder()
-	transport.WebhookHandler("secret", nil, transport.Dispatch{ResolveAccount: func(context.Context, string) (string, error) { return "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", nil }, Commands: []transport.Handler{{Handle: b.Reply, Failure: "attendance unavailable"}}})(w, r)
+	linetransport.WebhookHandler("secret", nil, linetransport.Dispatch{ResolveAccount: func(context.Context, string) (string, error) { return "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", nil }, Commands: []linetransport.Handler{{Handle: b.Reply, Failure: "attendance unavailable"}}})(w, r)
 	if w.Code != http.StatusUnauthorized || s.calls != 0 {
 		t.Fatalf("status=%d calls=%d", w.Code, s.calls)
 	}

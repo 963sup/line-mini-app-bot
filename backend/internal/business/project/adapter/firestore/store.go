@@ -1,7 +1,7 @@
 package firestore
 
 import (
-	authorization "github.com/963sup/line-mini-app-bot/internal/business/authorization/application"
+	authorizationapp "github.com/963sup/line-mini-app-bot/internal/business/authorization/application"
 	projectApplicationDto "github.com/963sup/line-mini-app-bot/internal/business/project/application/dto"
 	projectApplicationPort "github.com/963sup/line-mini-app-bot/internal/business/project/application/port"
 	projectDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/project/domain/entity"
@@ -19,7 +19,7 @@ import (
 
 	"github.com/963sup/line-mini-app-bot/internal/platform/grpcstatus"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -29,15 +29,15 @@ import (
 
 type (
 	SourceReaders struct {
-		RepositoryAccess func(*db.Transaction, string, string, string, string) (bool, error)
-		Issue            func(*db.Transaction, *db.DocumentRef, string, string) (string, string, error)
-		Discussion       func(*db.Transaction, *db.DocumentRef, string, string) (string, error)
-		Object           func(*db.Transaction, *db.DocumentRef, string, string) (objectentity.ReferenceSnapshot, error)
+		RepositoryAccess func(*firestore.Transaction, string, string, string, string) (bool, error)
+		Issue            func(*firestore.Transaction, *firestore.DocumentRef, string, string) (string, string, error)
+		Discussion       func(*firestore.Transaction, *firestore.DocumentRef, string, string) (string, error)
+		Object           func(*firestore.Transaction, *firestore.DocumentRef, string, string) (objectentity.ReferenceSnapshot, error)
 	}
 	Store struct {
 		Sources             SourceReaders
-		OrganizationVisible func(*db.Transaction, *db.DocumentRef, string, string) (bool, error)
-		Client              *db.Client
+		OrganizationVisible func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
+		Client              *firestore.Client
 		ChannelID           string
 	}
 	projectDocument struct {
@@ -64,7 +64,7 @@ func (d projectDocument) belongsTo(scope projectApplicationPort.Scope) bool {
 	return projectDomainEntity.ValidTypedOwner(scope.OwnerType, d.OwnerID) && d.OwnerID == scope.OwnerID && (d.DefaultRepositoryID == "" || projectDomainEntity.ValidID(d.DefaultRepositoryID))
 }
 
-func decodeProject(snap *db.DocumentSnapshot, err error, scope projectApplicationPort.Scope) (projectDomainEntity.Project, error) {
+func decodeProject(snap *firestore.DocumentSnapshot, err error, scope projectApplicationPort.Scope) (projectDomainEntity.Project, error) {
 	if status.Code(err) == codes.NotFound {
 		return projectDomainEntity.Project{}, projectDomainEntity.ErrNotFound
 	}
@@ -82,7 +82,7 @@ func decodeProject(snap *db.DocumentSnapshot, err error, scope projectApplicatio
 	return projectDomainEntity.Project{Settings: d.Settings, ID: d.ID, DefaultRepositoryID: d.DefaultRepositoryID, OwnerID: d.OwnerID, Title: d.Title, Body: d.Body, CreatorID: d.CreatorID, Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt}, nil
 }
 
-func (s *Store) ownerDoc(kind, id string) *db.DocumentRef {
+func (s *Store) ownerDoc(kind, id string) *firestore.DocumentRef {
 	collection := "users"
 	if kind == "organization" {
 		collection = "organizations"
@@ -90,26 +90,26 @@ func (s *Store) ownerDoc(kind, id string) *db.DocumentRef {
 	return s.Client.Collection("channels").Doc(s.ChannelID).Collection(collection).Doc(id)
 }
 
-func (s *Store) channel() *db.DocumentRef {
+func (s *Store) channel() *firestore.DocumentRef {
 	return s.Client.Collection("channels").Doc(s.ChannelID)
 }
 
 func (s *Store) ready() bool { return s != nil && s.Client != nil && s.ChannelID != "" }
 func (s *Store) AuthorizeOrganization(ctx context.Context, actor, owner string) error {
-	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		return s.checkProjectOwner(tx, projectApplicationPort.Scope{OwnerType: "organization", OwnerID: owner, Actor: actor}, s.ownerDoc("organization", owner))
 	})
 }
 
-func (s *Store) checkProjectOwner(tx *db.Transaction, r projectApplicationPort.Scope, parent *db.DocumentRef) error {
-	scope := authorization.OwnerScope{OwnerID: r.OwnerID}
+func (s *Store) checkProjectOwner(tx *firestore.Transaction, r projectApplicationPort.Scope, parent *firestore.DocumentRef) error {
+	scope := authorizationapp.OwnerScope{OwnerID: r.OwnerID}
 	denied := projectDomainEntity.ErrNotFound
 	switch {
 	case r.OwnerType == "user" && projectDomainEntity.ValidOwner(r.OwnerID):
-		scope.Type = authorization.Personal
+		scope.Type = authorizationapp.Personal
 		denied = projectDomainEntity.ErrForbidden
 	case r.OwnerType == "organization" && projectDomainEntity.IsOrganizationOwner(r.OwnerID):
-		scope.Type = authorization.Organization
+		scope.Type = authorizationapp.Organization
 	default:
 		return denied
 	}
@@ -125,7 +125,7 @@ func (s *Store) checkProjectOwner(tx *db.Transaction, r projectApplicationPort.S
 	return err
 }
 
-func applyListCursor(q db.Query, token string, scope any) (db.Query, error) {
+func applyListCursor(q firestore.Query, token string, scope any) (firestore.Query, error) {
 	if token != "" {
 		last, ok := firestorekey.DecodeCursor(token, scope)
 		if !ok || !projectDomainEntity.ValidID(last) {
@@ -166,7 +166,7 @@ func (s *Store) List(ctx context.Context, r projectApplicationPort.Scope, actor,
 	}
 	parent := s.ownerDoc(r.OwnerType, r.OwnerID)
 	scope := []string{s.ChannelID, r.OwnerType, r.OwnerID, actor}
-	q, e := applyListCursor(parent.Collection("projects").OrderBy(db.DocumentID, db.Asc), token, scope)
+	q, e := applyListCursor(parent.Collection("projects").OrderBy(firestore.DocumentID, firestore.Asc), token, scope)
 	if e != nil {
 		return result, e
 	}
@@ -222,7 +222,7 @@ func (s *Store) Create(ctx context.Context, r projectApplicationPort.Scope, acto
 		creationScope = "without-source"
 	}
 	receipt := parent.Collection("projectCreationScopes").Doc(creationScope).Collection("receipts").Doc(firestorekey.JSONDigest([]string{actor, key}))
-	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		if e := s.checkProjectOwner(tx, r, parent); e != nil {
 			return e
 		}
@@ -292,7 +292,7 @@ type projectChange struct {
 	Action  string    `firestore:"action"`
 }
 
-func writeProjectChange(tx *db.Transaction, ref *db.DocumentRef, current, result projectDomainEntity.Project, actor, action string) error {
+func writeProjectChange(tx *firestore.Transaction, ref *firestore.DocumentRef, current, result projectDomainEntity.Project, actor, action string) error {
 	if result.Version == current.Version {
 		return nil
 	}
@@ -320,7 +320,7 @@ func (s *Store) RunUpdate(ctx context.Context, r projectApplicationPort.Scope, i
 	}
 	parent := s.ownerDoc(r.OwnerType, r.OwnerID)
 	ref := parent.Collection("projects").Doc(id)
-	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		if e := s.checkProjectOwner(tx, r, parent); e != nil {
 			return e
 		}
@@ -334,8 +334,8 @@ func (s *Store) RunUpdate(ctx context.Context, r projectApplicationPort.Scope, i
 
 type projectUpdateWork struct {
 	store *Store
-	tx    *db.Transaction
-	ref   *db.DocumentRef
+	tx    *firestore.Transaction
+	ref   *firestore.DocumentRef
 	scope projectApplicationPort.Scope
 }
 
@@ -384,7 +384,7 @@ func (w projectUpdateWork) CheckLinkSource(id string) error {
 func (w projectUpdateWork) Save(actor string, previous, updated projectDomainEntity.Project, changes projectApplicationPort.UpdateWrites) error {
 	if changes.ItemID != "" {
 		item := w.ref.Collection("items").Doc(changes.ItemID)
-		if err := w.tx.Update(item, []db.Update{{Path: "itemStatus", Value: changes.ItemStatus}}); err != nil {
+		if err := w.tx.Update(item, []firestore.Update{{Path: "itemStatus", Value: changes.ItemStatus}}); err != nil {
 			return err
 		}
 	}
@@ -401,7 +401,7 @@ func (w projectUpdateWork) Save(actor string, previous, updated projectDomainEnt
 	return writeProjectChange(w.tx, w.ref, previous, updated, actor, "update")
 }
 
-func (s *Store) CountRepositoryProjects(tx *db.Transaction, kind, ownerID, repositoryID string) (int64, error) {
+func (s *Store) CountRepositoryProjects(tx *firestore.Transaction, kind, ownerID, repositoryID string) (int64, error) {
 	if !projectDomainEntity.ValidTypedOwner(kind, ownerID) {
 		return 0, nil
 	}

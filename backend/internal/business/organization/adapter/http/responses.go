@@ -2,14 +2,14 @@ package organizationhttp
 
 import (
 	organizationdto "github.com/963sup/line-mini-app-bot/internal/business/organization/application/dto"
-	organizationDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
+	organizationentity "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
 )
 
 import (
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 )
 
-func organizationResponse(value *organizationDomainEntity.Organization, err error) (any, error) {
+func organizationResponse(value *organizationentity.Organization, err error) (any, error) {
 	if err != nil || value == nil {
 		return nil, err
 	}

@@ -1,7 +1,7 @@
 package firestore
 
 import (
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 
 	repositoryDomainEntityStatistics "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity/statistics"
 )
@@ -13,20 +13,20 @@ import (
 	"strings"
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 )
 
-func (s *Store) Statistics(ctx context.Context, r repositoryDomainEntity.Repository) (result repositoryDomainEntityStatistics.Statistics, err error) {
+func (s *Store) Statistics(ctx context.Context, r repositoryentity.Repository) (result repositoryDomainEntityStatistics.Statistics, err error) {
 	if !s.ready() || s.CountIssues == nil || s.CountDiscussions == nil || s.CountProjects == nil || s.CountMilestones == nil {
 		return result, repositoryDomainEntityStatistics.ErrUnavailable
 	}
-	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		result = repositoryDomainEntityStatistics.Statistics{}
 		if e := s.checkActiveRepository(tx, r); e != nil {
 			return e
 		}
 		parent := s.repositoryRef(r.ID)
-		issues, err := s.CountIssues(func(q db.Query) *db.DocumentIterator { return tx.Documents(q) }, parent, "")
+		issues, err := s.CountIssues(func(q firestore.Query) *firestore.DocumentIterator { return tx.Documents(q) }, parent, "")
 		if err != nil {
 			return err
 		}
@@ -41,7 +41,7 @@ func (s *Store) Statistics(ctx context.Context, r repositoryDomainEntity.Reposit
 		}
 		result.Milestones, err = s.CountMilestones(tx, parent)
 		return err
-	}, db.ReadOnly)
+	}, firestore.ReadOnly)
 	if err != nil {
 		return repositoryDomainEntityStatistics.Statistics{}, err
 	}
@@ -49,7 +49,7 @@ func (s *Store) Statistics(ctx context.Context, r repositoryDomainEntity.Reposit
 	return result, nil
 }
 
-func (s *Store) checkActiveRepository(tx *db.Transaction, r repositoryDomainEntity.Repository) error {
+func (s *Store) checkActiveRepository(tx *firestore.Transaction, r repositoryentity.Repository) error {
 	snap, e := tx.Get(s.repositoryRef(r.ID))
 	if status.Code(e) == codes.NotFound {
 		return repositoryDomainEntityStatistics.ErrNotFound

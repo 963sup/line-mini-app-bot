@@ -6,7 +6,7 @@ import (
 	_ "time/tzdata"
 
 	"cloud.google.com/go/firestore"
-	storage "github.com/963sup/line-mini-app-bot/internal/business/attendance/adapter/firestore"
+	attendancedb "github.com/963sup/line-mini-app-bot/internal/business/attendance/adapter/firestore"
 	attendanceport "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/port"
 )
 
@@ -52,5 +52,5 @@ func newAttendance(firestoreConfigured bool, getFirestore func() (*firestore.Cli
 	if err != nil {
 		return nil, err
 	}
-	return &attendanceDependencies{store: &storage.Attendance{Client: client, ChannelID: channel}, zone: zone}, nil
+	return &attendanceDependencies{store: &attendancedb.Attendance{Client: client, ChannelID: channel}, zone: zone}, nil
 }

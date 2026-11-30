@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
+	membershipdomain "github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
 )
 
 type invitationRetryStore func(func(Work) error) error
@@ -23,15 +23,15 @@ func (*invitationAttempt) Organization(string, string) (string, int64, bool, err
 	return "owner", 1, false, nil
 }
 
-func (w *invitationAttempt) Invitation(string) (domain.Invitation, bool, error) {
-	return domain.Invitation{OrganizationID: "org", IssuerID: "owner", OwnerVersion: 1, ExpiresAt: w.expiresAt}, true, nil
+func (w *invitationAttempt) Invitation(string) (membershipdomain.Invitation, bool, error) {
+	return membershipdomain.Invitation{OrganizationID: "org", IssuerID: "owner", OwnerVersion: 1, ExpiresAt: w.expiresAt}, true, nil
 }
 
 func (*invitationAttempt) LastDeparture(string, string) (time.Time, error) {
 	return time.Time{}, nil
 }
 
-func (w *invitationAttempt) AcceptInvitation(_ string, _ domain.Invitation, at time.Time) error {
+func (w *invitationAttempt) AcceptInvitation(_ string, _ membershipdomain.Invitation, at time.Time) error {
 	w.savedAt = at
 	return nil
 }

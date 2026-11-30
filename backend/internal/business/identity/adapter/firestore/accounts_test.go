@@ -1,9 +1,9 @@
 package firestore
 
 import (
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 	"errors"
-	"github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
+	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
 	"github.com/google/uuid"
 	"os"
 	"testing"
@@ -14,7 +14,7 @@ func TestResolveOrCreate(t *testing.T) {
 		t.Skip("requires Firestore emulator")
 	}
 	ctx := t.Context()
-	client, err := db.NewClient(ctx, "identity-accounts-test")
+	client, err := firestore.NewClient(ctx, "identity-accounts-test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -24,9 +24,9 @@ func TestResolveOrCreate(t *testing.T) {
 		}
 	})
 	accounts := Accounts{client}
-	external := domain.ExternalIdentity{Issuer: "line", Provider: "one", Subject: uuid.NewString()}
+	external := identitydomain.ExternalIdentity{Issuer: "line", Provider: "one", Subject: uuid.NewString()}
 	type result struct {
-		id  domain.UserID
+		id  identitydomain.UserID
 		err error
 	}
 	results := make(chan result, 2)
@@ -41,7 +41,7 @@ func TestResolveOrCreate(t *testing.T) {
 	if err != nil || subject != external.Subject {
 		t.Fatalf("reverse binding: %q %v", subject, err)
 	}
-	if _, err := accounts.ExternalSubject(ctx, first.id, external.Issuer, "two"); !errors.Is(err, domain.ErrInvalidIdentity) {
+	if _, err := accounts.ExternalSubject(ctx, first.id, external.Issuer, "two"); !errors.Is(err, identitydomain.ErrInvalidIdentity) {
 		t.Fatalf("unexpected provider: %v", err)
 	}
 	other := external
@@ -50,11 +50,11 @@ func TestResolveOrCreate(t *testing.T) {
 	if err != nil || id == first.id {
 		t.Fatalf("other scope: %s %v", id, err)
 	}
-	_, err = client.Collection("users").Doc(string(first.id)).Update(ctx, []db.Update{{Path: "state", Value: "disabled"}})
+	_, err = client.Collection("users").Doc(string(first.id)).Update(ctx, []firestore.Update{{Path: "state", Value: "disabled"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := accounts.ResolveOrCreate(ctx, external); !errors.Is(err, domain.ErrInactiveAccount) {
+	if _, err := accounts.ResolveOrCreate(ctx, external); !errors.Is(err, identitydomain.ErrInactiveAccount) {
 		t.Fatalf("inactive account: %v", err)
 	}
 }

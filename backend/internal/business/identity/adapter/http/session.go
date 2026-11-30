@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication/session"
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 )
 
@@ -18,7 +18,7 @@ const sessionCookie = "__Host-session"
 func (a *Authenticator) sessionReady(w http.ResponseWriter) bool {
 	w.Header().Set("Cache-Control", "no-store")
 	if a.Sessions == nil {
-		transport.WriteAPIError(w, 503, "not_configured", "登入服務尚未設定。")
+		httptransport.WriteAPIError(w, 503, "not_configured", "登入服務尚未設定。")
 		return false
 	}
 	return true
@@ -27,7 +27,7 @@ func (a *Authenticator) sessionReady(w http.ResponseWriter) bool {
 func sessionOrigin(w http.ResponseWriter, r *http.Request) bool {
 	// Cloud Run terminates TLS before Go. Never trust X-Forwarded-Host or arbitrary origins.
 	if r.Header.Get("Origin") != "https://"+r.Host || http.NewCrossOriginProtection().Check(r) != nil {
-		transport.WriteAPIError(w, 403, "forbidden", "請從原網站操作。")
+		httptransport.WriteAPIError(w, 403, "forbidden", "請從原網站操作。")
 		return false
 	}
 	return true
@@ -35,14 +35,14 @@ func sessionOrigin(w http.ResponseWriter, r *http.Request) bool {
 
 func (a *Authenticator) sessionError(w http.ResponseWriter, err error) {
 	if errors.Is(err, session.ErrCSRF) {
-		transport.WriteAPIError(w, 403, "forbidden", "請重新驗證後再操作。")
+		httptransport.WriteAPIError(w, 403, "forbidden", "請重新驗證後再操作。")
 		return
 	}
 	if errors.Is(err, session.ErrInvalid) {
-		transport.WriteAPIError(w, 401, "unauthenticated", "登入已失效，請重新驗證。")
+		httptransport.WriteAPIError(w, 401, "unauthenticated", "登入已失效，請重新驗證。")
 		return
 	}
-	transport.WriteAPIError(w, 503, "unavailable", "暫時無法讀取登入狀態。")
+	httptransport.WriteAPIError(w, 503, "unavailable", "暫時無法讀取登入狀態。")
 }
 
 func (a *Authenticator) authenticateSession(w http.ResponseWriter, r *http.Request) (session.Session, bool) {
@@ -68,7 +68,7 @@ func (a *Authenticator) authenticateSession(w http.ResponseWriter, r *http.Reque
 	// from displaying a different account's data after another tab replaces the cookie.
 	if unsafe || len(tokens) > 0 {
 		if len(tokens) != 1 || !value.CheckCSRF(tokens[0]) {
-			transport.WriteAPIError(w, 403, "forbidden", "請重新驗證後再操作。")
+			httptransport.WriteAPIError(w, 403, "forbidden", "請重新驗證後再操作。")
 			return session.Session{}, false
 		}
 	}
@@ -81,12 +81,12 @@ func (a *Authenticator) createSession(w http.ResponseWriter, r *http.Request) {
 	}
 	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || media != "application/json" {
-		transport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
+		httptransport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
 		return
 	}
 	body, err := transportSessionBody(w, r)
 	if err != nil || !body {
-		transport.WriteAPIError(w, 400, "invalid_input", "請求資料無效。")
+		httptransport.WriteAPIError(w, 400, "invalid_input", "請求資料無效。")
 		return
 	}
 	user, ok := a.verifyBearer(w, r)
@@ -112,7 +112,7 @@ func (a *Authenticator) createSession(w http.ResponseWriter, r *http.Request) {
 		Name: sessionCookie, Value: token, Path: "/", Secure: true, HttpOnly: true,
 		SameSite: http.SameSiteLaxMode, Expires: value.ExpiresAt, MaxAge: max(1, int(time.Until(value.ExpiresAt).Seconds())),
 	})
-	transport.WriteJSON(w, 200, generated.SessionResponse{
+	httptransport.WriteJSON(w, 200, generated.SessionResponse{
 		User:      generated.CurrentUser{UserId: accountID, DisplayName: user.Name},
 		CsrfToken: csrf, ExpiresAt: value.ExpiresAt,
 	})
@@ -169,12 +169,12 @@ func (a *Authenticator) refreshSession(w http.ResponseWriter, r *http.Request) {
 	}
 	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || media != "application/json" {
-		transport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
+		httptransport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
 		return
 	}
 	valid, err := transportSessionBody(w, r)
 	if err != nil || !valid {
-		transport.WriteAPIError(w, 400, "invalid_input", "請求資料無效。")
+		httptransport.WriteAPIError(w, 400, "invalid_input", "請求資料無效。")
 		return
 	}
 	cookies, tokens := r.CookiesNamed(sessionCookie), r.Header.Values("X-CSRF-Token")
@@ -204,7 +204,7 @@ func (a *Authenticator) refreshSession(w http.ResponseWriter, r *http.Request) {
 		Name: sessionCookie, Value: cookies[0].Value, Path: "/", Secure: true, HttpOnly: true,
 		SameSite: http.SameSiteLaxMode, Expires: value.ExpiresAt, MaxAge: max(1, int(time.Until(value.ExpiresAt).Seconds())),
 	})
-	transport.WriteJSON(w, 200, generated.SessionResponse{
+	httptransport.WriteJSON(w, 200, generated.SessionResponse{
 		User:      generated.CurrentUser{UserId: accountID, DisplayName: value.User.Name},
 		CsrfToken: tokens[0], ExpiresAt: value.ExpiresAt,
 	})

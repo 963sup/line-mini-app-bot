@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 	attendancedto "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/dto"
 	attendanceport "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/port"
 	attendanceentity "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/entity"
@@ -18,11 +18,11 @@ import (
 )
 
 type Attendance struct {
-	Client    *db.Client
+	Client    *firestore.Client
 	ChannelID string
 }
 
-func (s *Attendance) user(user string) *db.DocumentRef {
+func (s *Attendance) user(user string) *firestore.DocumentRef {
 	return s.Client.Collection("channels").Doc(s.ChannelID).Collection("users").Doc(firestorekey.Encode(user))
 }
 
@@ -49,7 +49,7 @@ func (s *Attendance) executePunch(ctx context.Context, command punchCommand) (at
 	state := u.Collection("attendanceStates").Doc(firestorekey.Encode(command.GroupID))
 	receipt := u.Collection("attendanceEvents").Doc(firestorekey.Encode(command.GroupID, command.EventID, command.Action))
 	var result attendancedto.PunchResult
-	err := s.Client.RunTransaction(ctx, func(ctx context.Context, tx *db.Transaction) error {
+	err := s.Client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
 		result = attendancedto.PunchResult{}
 		var request requestDocument
 		if command.RequestID != "" {
@@ -94,7 +94,7 @@ func (s *Attendance) executePunch(ctx context.Context, command punchCommand) (at
 			return tx.Create(receipt, resultDocumentFrom(result))
 		}
 		var record attendanceentity.Record
-		var ref *db.DocumentRef
+		var ref *firestore.DocumentRef
 		if active.RecordID != "" {
 			ref = u.Collection("attendance").Doc(active.RecordID)
 			snapshot, err := tx.Get(ref)
@@ -190,7 +190,7 @@ func (s *Attendance) executePunch(ctx context.Context, command punchCommand) (at
 	return result, err
 }
 
-func (s *Attendance) requests() *db.CollectionRef {
+func (s *Attendance) requests() *firestore.CollectionRef {
 	return s.Client.Collection("channels").Doc(s.ChannelID).Collection("punchRequests")
 }
 
@@ -233,7 +233,7 @@ func (s *Attendance) Groups(ctx context.Context, user string) (_ []string, err e
 
 func (s *Attendance) RecentGroup(ctx context.Context, user, group string) (_ []attendanceentity.Record, err error) {
 	defer func() { err = translateError(err, nil) }()
-	docs, err := s.user(user).Collection("attendance").Where("groupID", "==", group).OrderBy("clockInAt", db.Desc).OrderBy(db.DocumentID, db.Desc).Limit(5).Documents(ctx).GetAll()
+	docs, err := s.user(user).Collection("attendance").Where("groupID", "==", group).OrderBy("clockInAt", firestore.Desc).OrderBy(firestore.DocumentID, firestore.Desc).Limit(5).Documents(ctx).GetAll()
 	if err != nil {
 		return nil, err
 	}
@@ -262,12 +262,12 @@ func (s *Attendance) RecordsOverlappingMonth(ctx context.Context, user, group st
 
 // verifyAndRebuildRecords preserves raw-event and correction evidence checks for every read shape.
 func (s *Attendance) verifyAndRebuildRecords(ctx context.Context, user, group string, records []attendanceentity.Record) ([]attendanceentity.Record, error) {
-	rawDocs := []*db.DocumentSnapshot{}
+	rawDocs := []*firestore.DocumentSnapshot{}
 	for _, r := range records {
 		if r.SchemaVersion < 3 || r.Revision > 0 {
 			continue
 		}
-		docs, e := readQuery(ctx, s.user(user).Collection("attendanceRawEvents").Where("recordID", "==", r.RecordID).OrderBy(db.DocumentID, db.Asc))
+		docs, e := readQuery(ctx, s.user(user).Collection("attendanceRawEvents").Where("recordID", "==", r.RecordID).OrderBy(firestore.DocumentID, firestore.Asc))
 		if e != nil {
 			return nil, e
 		}
@@ -341,7 +341,7 @@ func (s *Attendance) verifyAndRebuildRecords(ctx context.Context, user, group st
 
 func (s *Attendance) Recent(ctx context.Context, user string) (_ []attendanceentity.Record, err error) {
 	defer func() { err = translateError(err, nil) }()
-	docs, err := s.user(user).Collection("attendance").OrderBy("clockInAt", db.Desc).Limit(5).Documents(ctx).GetAll()
+	docs, err := s.user(user).Collection("attendance").OrderBy("clockInAt", firestore.Desc).Limit(5).Documents(ctx).GetAll()
 	if err != nil {
 		return nil, err
 	}

@@ -8,7 +8,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
 var ErrInput = errors.New("invalid label input")
@@ -54,7 +54,7 @@ func NormalizeIDs(ids []string) ([]string, error) {
 	result := append([]string{}, ids...)
 	sort.Strings(result)
 	for i, id := range result {
-		if !repositoryDomainEntity.ValidID(id) || (i > 0 && id == result[i-1]) {
+		if !repositoryentity.ValidID(id) || (i > 0 && id == result[i-1]) {
 			return nil, ErrInput
 		}
 	}

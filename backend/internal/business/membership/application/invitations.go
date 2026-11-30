@@ -8,7 +8,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
+	membershipdomain "github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
 )
 
 var (
@@ -25,9 +25,9 @@ type Store interface {
 
 type Work interface {
 	Organization(id, userID string) (ownerID string, ownerVersion int64, isMember bool, err error)
-	Invitation(key string) (domain.Invitation, bool, error)
-	CreateInvitation(key string, invitation domain.Invitation) error
-	AcceptInvitation(key string, invitation domain.Invitation, at time.Time) error
+	Invitation(key string) (membershipdomain.Invitation, bool, error)
+	CreateInvitation(key string, invitation membershipdomain.Invitation) error
+	AcceptInvitation(key string, invitation membershipdomain.Invitation, at time.Time) error
 	RevokeInvitation(key string) error
 	Roster(organizationID string) (Roster, error)
 	Departure(organizationID, actorID, requestID string) (Departure, bool, error)
@@ -63,7 +63,7 @@ func (s Service) Invite(ctx context.Context, actor, event, organization string) 
 			}
 			return nil
 		}
-		return w.CreateInvitation(key, domain.Invitation{
+		return w.CreateInvitation(key, membershipdomain.Invitation{
 			OrganizationID: organization, IssuerID: actor, OwnerVersion: ownerVersion, ExpiresAt: now.Add(invitationLifetime),
 		})
 	})

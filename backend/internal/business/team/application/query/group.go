@@ -3,48 +3,48 @@ package query
 import (
 	"context"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/team/application/dto"
-	"github.com/963sup/line-mini-app-bot/internal/business/team/application/port"
-	"github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
+	teamdto "github.com/963sup/line-mini-app-bot/internal/business/team/application/dto"
+	teamport "github.com/963sup/line-mini-app-bot/internal/business/team/application/port"
+	teamentity "github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
 )
 
 type Service struct {
-	Store      port.Store
-	Membership port.Membership
+	Store      teamport.Store
+	Membership teamport.Membership
 }
 
-func (s *Service) Get(ctx context.Context, user, id string) (entity.Group, error) {
+func (s *Service) Get(ctx context.Context, user, id string) (teamentity.Group, error) {
 	if !lineid.ValidGroup(id) || user == "" {
-		return entity.Group{}, entity.ErrNotFound
+		return teamentity.Group{}, teamentity.ErrNotFound
 	}
 	r, err := s.Store.GetByID(ctx, id)
 	if err != nil {
-		return entity.Group{}, err
+		return teamentity.Group{}, err
 	}
 	allowed, err := s.allowed(ctx, user, r)
 	if err != nil {
-		return entity.Group{}, err
+		return teamentity.Group{}, err
 	}
 	if !allowed {
-		return entity.Group{}, entity.ErrNotFound
+		return teamentity.Group{}, teamentity.ErrNotFound
 	}
 	return r, nil
 }
 
-func (s *Service) List(ctx context.Context, user, cursor string) (dto.Page, error) {
+func (s *Service) List(ctx context.Context, user, cursor string) (teamdto.Page, error) {
 	if user == "" {
-		return dto.Page{}, entity.ErrNotFound
+		return teamdto.Page{}, teamentity.ErrNotFound
 	}
 	page, err := s.Store.Candidates(ctx, user, cursor)
 	if err != nil {
-		return dto.Page{}, err
+		return teamdto.Page{}, err
 	}
-	items := make([]entity.Group, 0, len(page.Items))
+	items := make([]teamentity.Group, 0, len(page.Items))
 	for _, r := range page.Items {
 		allowed, err := s.allowed(ctx, user, r)
 		if err != nil {
-			return dto.Page{}, err
+			return teamdto.Page{}, err
 		}
 		if allowed {
 			items = append(items, r)
@@ -54,12 +54,12 @@ func (s *Service) List(ctx context.Context, user, cursor string) (dto.Page, erro
 	return page, nil
 }
 
-func (s *Service) allowed(ctx context.Context, user string, r entity.Group) (bool, error) {
+func (s *Service) allowed(ctx context.Context, user string, r teamentity.Group) (bool, error) {
 	if r.Status != "ACTIVE" {
 		return false, nil
 	}
 	if s.Membership == nil {
-		return false, port.ErrUnavailable
+		return false, teamport.ErrUnavailable
 	}
 	return s.Membership.IsMember(ctx, r.GroupID, user)
 }

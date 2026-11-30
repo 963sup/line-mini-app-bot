@@ -8,12 +8,12 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/object/application"
-	"github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
-	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
+	objectapp "github.com/963sup/line-mini-app-bot/internal/business/object/application"
+	objectdto "github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
+	objectentity "github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/template"
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
-	repository "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
 type templateRepositories struct {
@@ -23,7 +23,7 @@ type templateRepositories struct {
 
 func (p *templateRepositories) ContentScope(context.Context, string, string) (repositorydto.ContentScope, error) {
 	if p.denied {
-		return repositorydto.ContentScope{}, repository.ErrNotFound
+		return repositorydto.ContentScope{}, repositoryentity.ErrNotFound
 	}
 	return p.r, nil
 }
@@ -31,8 +31,8 @@ func (p *templateRepositories) ContentScope(context.Context, string, string) (re
 func TestEmulatorTemplateClosedLoop(t *testing.T) {
 	ctx, store, r := emulatorStore(t)
 	repos := &templateRepositories{r: r}
-	service := application.Service{Repositories: repos, Store: store, Templates: store}
-	input := dto.TemplateCreation{Name: "工程範本", Nodes: []template.Node{{ID: "leaf", ParentID: "child", Name: "子工序", Type: "work", Quantity: "2.0", Unit: "組"}, {ID: "root", Name: "工程"}, {ID: "child", ParentID: "root", Name: "工序"}}}
+	service := objectapp.Service{Repositories: repos, Store: store, Templates: store}
+	input := objectdto.TemplateCreation{Name: "工程範本", Nodes: []template.Node{{ID: "leaf", ParentID: "child", Name: "子工序", Type: "work", Quantity: "2.0", Unit: "組"}, {ID: "root", Name: "工程"}, {ID: "child", ParentID: "root", Name: "工序"}}}
 	snapshot, e := service.CreateTemplate(ctx, "actor", r.ID, "create-template-key", input)
 	if e != nil {
 		t.Fatal(e)
@@ -42,7 +42,7 @@ func TestEmulatorTemplateClosedLoop(t *testing.T) {
 		t.Fatal(replay, e)
 	}
 	input.Name = "different"
-	if _, e = service.CreateTemplate(ctx, "actor", r.ID, "create-template-key", input); !errors.Is(e, entity.ErrCreationConflict) {
+	if _, e = service.CreateTemplate(ctx, "actor", r.ID, "create-template-key", input); !errors.Is(e, objectentity.ErrCreationConflict) {
 		t.Fatal(e)
 	}
 	page, e := service.ListTemplates(ctx, "actor", r.ID, "")
@@ -54,7 +54,7 @@ func TestEmulatorTemplateClosedLoop(t *testing.T) {
 		t.Fatal(read, e)
 	}
 	const n = 5
-	results := make([]dto.TemplateInstance, n)
+	results := make([]objectdto.TemplateInstance, n)
 	errs := make([]error, n)
 	var wg sync.WaitGroup
 	for i := range n {
@@ -93,12 +93,12 @@ func TestEmulatorTemplateClosedLoop(t *testing.T) {
 		t.Fatal(root, e)
 	}
 	_, e = service.InstantiateTemplate(ctx, "actor", r.ID, snapshot.ID, "apply-template-key", first.RootObjectID)
-	if !errors.Is(e, entity.ErrCreationConflict) {
+	if !errors.Is(e, objectentity.ErrCreationConflict) {
 		t.Fatal(e)
 	}
 	before := collectionCount(t, ctx, store.repositoryRef(r.ID), "objects")
 	_, e = service.InstantiateTemplate(ctx, "actor", r.ID, snapshot.ID, "missing-parent-key", strings.Repeat("f", 32))
-	if !errors.Is(e, entity.ErrNotFound) {
+	if !errors.Is(e, objectentity.ErrNotFound) {
 		t.Fatal(e)
 	}
 	if collectionCount(t, ctx, store.repositoryRef(r.ID), "objects") != before {
@@ -106,7 +106,7 @@ func TestEmulatorTemplateClosedLoop(t *testing.T) {
 	}
 	repos.denied = true
 	_, e = service.InstantiateTemplate(ctx, "actor", r.ID, snapshot.ID, "denied-apply-key", "")
-	if !errors.Is(e, entity.ErrNotFound) {
+	if !errors.Is(e, objectentity.ErrNotFound) {
 		t.Fatal(e)
 	}
 	repos.denied = false
@@ -119,7 +119,7 @@ func TestEmulatorTemplateClosedLoop(t *testing.T) {
 	content.Name = "獨立修改"
 	content.CompletedQuantity = "1"
 	one := "1"
-	updated, e := service.Update(ctx, "actor", r.ID, obj.ID, entity.Update{Content: content, CompletedQuantity: &one, ExpectedVersion: 1})
+	updated, e := service.Update(ctx, "actor", r.ID, obj.ID, objectentity.Update{Content: content, CompletedQuantity: &one, ExpectedVersion: 1})
 	if e != nil || updated.TemplateID != snapshot.ID || updated.TemplateNodeID != "leaf" {
 		t.Fatal(updated, e)
 	}
@@ -140,15 +140,15 @@ func TestEmulatorTemplateClosedLoop(t *testing.T) {
 func TestEmulatorTemplateRollbackAfterBufferedWrites(t *testing.T) {
 	ctx, store, r := emulatorStore(t)
 	repos := &templateRepositories{r: r}
-	service := application.Service{Repositories: repos, Store: store, Templates: store}
-	snapshot, e := service.CreateTemplate(ctx, "actor", r.ID, "rollback-create-key", dto.TemplateCreation{Name: "tree", Nodes: []template.Node{{ID: "root", Name: "root"}, {ID: "child", ParentID: "root", Name: "child"}}})
+	service := objectapp.Service{Repositories: repos, Store: store, Templates: store}
+	snapshot, e := service.CreateTemplate(ctx, "actor", r.ID, "rollback-create-key", objectdto.TemplateCreation{Name: "tree", Nodes: []template.Node{{ID: "root", Name: "root"}, {ID: "child", ParentID: "root", Name: "child"}}})
 	if e != nil {
 		t.Fatal(e)
 	}
-	plan := []entity.Content{{Name: "root"}, {Name: ""}}
+	plan := []objectentity.Content{{Name: "root"}, {Name: ""}}
 	// The second node fails after the first tx.Create has buffered a write.
 	_, e = store.InstantiateTemplate(ctx, r, "actor", "rollback-apply-key", snapshot, "", plan)
-	if !errors.Is(e, entity.ErrInput) {
+	if !errors.Is(e, objectentity.ErrInput) {
 		t.Fatal(e)
 	}
 	for _, name := range []string{"objects", "objectTemplateInstanceReceipts"} {
@@ -164,21 +164,21 @@ func TestEmulatorTemplateRollbackAfterBufferedWrites(t *testing.T) {
 
 func TestEmulatorEditedTemplate(t *testing.T) {
 	ctx, store, r := emulatorStore(t)
-	service := application.Service{Repositories: &templateRepositories{r: r}, Store: store, Templates: store}
+	service := objectapp.Service{Repositories: &templateRepositories{r: r}, Store: store, Templates: store}
 	source := []template.Node{
 		{ID: "root", Name: "電力系統"},
 		{ID: "cable", ParentID: "root", Name: "高壓線"},
 		{ID: "branch", ParentID: "root", Name: "接地工程"},
 		{ID: "leaf", ParentID: "branch", Name: "接地測試"},
 	}
-	snapshot, err := service.CreateTemplate(ctx, "actor", r.ID, "create-edited-template", dto.TemplateCreation{Name: "電力系統", Nodes: source})
+	snapshot, err := service.CreateTemplate(ctx, "actor", r.ID, "create-edited-template", objectdto.TemplateCreation{Name: "電力系統", Nodes: source})
 	if err != nil {
 		t.Fatal(err)
 	}
-	apply := func(nodes []template.Node) (dto.TemplateInstance, error) {
+	apply := func(nodes []template.Node) (objectdto.TemplateInstance, error) {
 		return service.InstantiateTemplate(ctx, "actor", r.ID, snapshot.ID, "apply-edited-template", "", nodes)
 	}
-	if _, err := apply([]template.Node{source[0], source[3]}); !errors.Is(err, entity.ErrInput) {
+	if _, err := apply([]template.Node{source[0], source[3]}); !errors.Is(err, objectentity.ErrInput) {
 		t.Fatalf("orphan should be rejected: %v", err)
 	}
 	if got := collectionCount(t, ctx, store.repositoryRef(r.ID), "objects"); got != 0 {
@@ -199,7 +199,7 @@ func TestEmulatorEditedTemplate(t *testing.T) {
 		t.Fatalf("replay: %+v %v", replay, err)
 	}
 	edits[1].Quantity = "6500"
-	if _, err := apply(edits); !errors.Is(err, entity.ErrCreationConflict) {
+	if _, err := apply(edits); !errors.Is(err, objectentity.ErrCreationConflict) {
 		t.Fatalf("changed request should conflict: %v", err)
 	}
 	if got := collectionCount(t, ctx, store.repositoryRef(r.ID), "objects"); got != 2 {
@@ -214,9 +214,9 @@ func TestEmulatorEditedTemplate(t *testing.T) {
 func TestEmulatorPersonalTemplateAcrossRepositories(t *testing.T) {
 	ctx, store, r := emulatorStore(t)
 	repos := &templateRepositories{r: r}
-	service := application.Service{Repositories: repos, Store: store, PersonalTemplates: store}
+	service := objectapp.Service{Repositories: repos, Store: store, PersonalTemplates: store}
 	nodes := []template.Node{{ID: "root", Name: "電力系統"}, {ID: "cable", ParentID: "root", Name: "線材", Unit: "米"}}
-	created, err := service.CreatePersonalTemplate(ctx, "alice", "create-personal-key", dto.TemplateCreation{Name: "電力", Nodes: nodes})
+	created, err := service.CreatePersonalTemplate(ctx, "alice", "create-personal-key", objectdto.TemplateCreation{Name: "電力", Nodes: nodes})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,15 +226,15 @@ func TestEmulatorPersonalTemplateAcrossRepositories(t *testing.T) {
 			t.Fatalf("list %s: %+v %v", actor, page, err)
 		}
 	}
-	apply := func(actor string, target repositorydto.ContentScope, plan []template.Node) (dto.TemplateInstance, error) {
+	apply := func(actor string, target repositorydto.ContentScope, plan []template.Node) (objectdto.TemplateInstance, error) {
 		repos.r = target
 		return service.InstantiatePersonalTemplate(ctx, actor, target.ID, created.ID, "apply-personal-key", "", plan)
 	}
-	if _, err := apply("bob", r, nodes); !errors.Is(err, entity.ErrNotFound) {
+	if _, err := apply("bob", r, nodes); !errors.Is(err, objectentity.ErrNotFound) {
 		t.Fatalf("foreign source: %v", err)
 	}
 	repos.denied = true
-	if _, err := apply("alice", r, nodes); !errors.Is(err, entity.ErrNotFound) {
+	if _, err := apply("alice", r, nodes); !errors.Is(err, objectentity.ErrNotFound) {
 		t.Fatalf("foreign target: %v", err)
 	}
 	repos.denied = false
@@ -247,7 +247,7 @@ func TestEmulatorPersonalTemplateAcrossRepositories(t *testing.T) {
 	}
 	r2 := r
 	r2.ID = strings.Repeat("b", 32)
-	if _, err := store.repositoryRef(r2.ID).Set(ctx, map[string]any{"id": r2.ID, "ownerType": repository.OwnerOrganization, "ownerId": r2.OwnerID, "version": 1, "status": "ACTIVE"}); err != nil {
+	if _, err := store.repositoryRef(r2.ID).Set(ctx, map[string]any{"id": r2.ID, "ownerType": repositoryentity.OwnerOrganization, "ownerId": r2.OwnerID, "version": 1, "status": "ACTIVE"}); err != nil {
 		t.Fatal(err)
 	}
 	nodes[1].Quantity = "6400"
@@ -264,7 +264,7 @@ func TestEmulatorPersonalTemplateAcrossRepositories(t *testing.T) {
 		t.Fatalf("replay: %+v %v", replay, err)
 	}
 	nodes[1].Quantity = "6500"
-	if _, err := apply("alice", r2, nodes); !errors.Is(err, entity.ErrCreationConflict) {
+	if _, err := apply("alice", r2, nodes); !errors.Is(err, objectentity.ErrCreationConflict) {
 		t.Fatalf("changed replay: %v", err)
 	}
 	if got := collectionCount(t, ctx, store.repositoryRef(r2.ID), "objects"); got != 2 {
@@ -278,8 +278,8 @@ func TestEmulatorPersonalTemplateAcrossRepositories(t *testing.T) {
 
 func TestEmulatorPersonalTemplateRevision(t *testing.T) {
 	ctx, store, r := emulatorStore(t)
-	s := application.Service{Repositories: &templateRepositories{r: r}, PersonalTemplates: store, Templates: store, Store: store}
-	first := dto.TemplateCreation{Name: "first", Nodes: []template.Node{{ID: "root", Name: "root"}}}
+	s := objectapp.Service{Repositories: &templateRepositories{r: r}, PersonalTemplates: store, Templates: store, Store: store}
+	first := objectdto.TemplateCreation{Name: "first", Nodes: []template.Node{{ID: "root", Name: "root"}}}
 	original, err := s.CreatePersonalTemplate(ctx, "alice", "original-request", first)
 	if err != nil {
 		t.Fatal(err)
@@ -296,7 +296,7 @@ func TestEmulatorPersonalTemplateRevision(t *testing.T) {
 	if err != nil || updated.ID != original.ID || updated.Version != 2 {
 		t.Fatalf("revision %+v %v", updated, err)
 	}
-	if _, err = s.CreatePersonalTemplate(ctx, "alice", "stale-request-key", edit); !errors.Is(err, entity.ErrConflict) {
+	if _, err = s.CreatePersonalTemplate(ctx, "alice", "stale-request-key", edit); !errors.Is(err, objectentity.ErrConflict) {
 		t.Fatalf("stale edit: %v", err)
 	}
 	replay, err := s.CreatePersonalTemplate(ctx, "alice", "original-request", first)
@@ -323,17 +323,17 @@ func TestEmulatorPersonalTemplateRevision(t *testing.T) {
 
 func TestEmulatorManualAndTemplateChildrenShareObjectRules(t *testing.T) {
 	ctx, store, repo := emulatorStore(t)
-	service := application.Service{Repositories: &templateRepositories{r: repo}, Store: store, PersonalTemplates: store}
-	parent, err := service.Create(ctx, "bob", repo.ID, "create-parent-object", entity.Content{Name: "parent"})
+	service := objectapp.Service{Repositories: &templateRepositories{r: repo}, Store: store, PersonalTemplates: store}
+	parent, err := service.Create(ctx, "bob", repo.ID, "create-parent-object", objectentity.Content{Name: "parent"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := entity.Content{Name: "child", ParentID: parent.ID}
+	want := objectentity.Content{Name: "child", ParentID: parent.ID}
 	manual, err := service.Create(ctx, "alice", repo.ID, "manual-child-object", want)
 	if err != nil {
 		t.Fatal(err)
 	}
-	snapshot, err := service.CreatePersonalTemplate(ctx, "alice", "create-child-template", dto.TemplateCreation{
+	snapshot, err := service.CreatePersonalTemplate(ctx, "alice", "create-child-template", objectdto.TemplateCreation{
 		Name: "child template", Nodes: []template.Node{{ID: "root", Name: want.Name}},
 	})
 	if err != nil {
@@ -347,12 +347,12 @@ func TestEmulatorManualAndTemplateChildrenShareObjectRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, obj := range []entity.Object{manual, applied} {
-		if obj.Content != want || obj.Version != 1 || obj.Status != entity.StatusNotStarted || !obj.CanEdit("alice") || obj.CanEdit("bob") {
+	for _, obj := range []objectentity.Object{manual, applied} {
+		if obj.Content != want || obj.Version != 1 || obj.Status != objectentity.StatusNotStarted || !obj.CanEdit("alice") || obj.CanEdit("bob") {
 			t.Fatalf("unexpected new child %+v", obj)
 		}
-		edit := entity.Update{Content: entity.Content{Name: "edited", Quantity: "9007199254740993.123456", Unit: "m"}, ExpectedVersion: 1}
-		if _, err := service.Update(ctx, "bob", repo.ID, obj.ID, edit); !errors.Is(err, entity.ErrForbidden) {
+		edit := objectentity.Update{Content: objectentity.Content{Name: "edited", Quantity: "9007199254740993.123456", Unit: "m"}, ExpectedVersion: 1}
+		if _, err := service.Update(ctx, "bob", repo.ID, obj.ID, edit); !errors.Is(err, objectentity.ErrForbidden) {
 			t.Fatalf("parent creator edit: %v", err)
 		}
 		saved, err := service.Update(ctx, "alice", repo.ID, obj.ID, edit)

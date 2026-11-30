@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -28,7 +28,7 @@ func registerContractAttendance(public *http.ServeMux, server httpapi.Attendance
 				if strings.HasSuffix(r.URL.Path, "/leaves") {
 					message = "請假尚未啟用。"
 				}
-				transport.WriteAPIError(w, 503, "not_configured", message)
+				httptransport.WriteAPIError(w, 503, "not_configured", message)
 			})
 		}
 		return validateAttendanceContract(spec, next, bot, app)
@@ -78,7 +78,7 @@ func validateAttendanceContract(spec *openapi3.T, next http.Handler, bot *Attend
 		if r.Method == http.MethodPost && !strings.HasSuffix(r.URL.Path, "/approve") && !strings.HasSuffix(r.URL.Path, "/cancel") {
 			media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 			if err != nil || media != "application/json" {
-				transport.WriteAPIError(w, http.StatusUnsupportedMediaType, "invalid_content_type", "請使用 JSON。")
+				httptransport.WriteAPIError(w, http.StatusUnsupportedMediaType, "invalid_content_type", "請使用 JSON。")
 				return
 			}
 			limit := int64(16384)
@@ -91,7 +91,7 @@ func validateAttendanceContract(spec *openapi3.T, next http.Handler, bot *Attend
 			r.Body = http.MaxBytesReader(w, r.Body, limit)
 		}
 		if r.Method == http.MethodPost && r.URL.Path == "/api/v1/attendance/corrections" && len(r.Header.Values("Idempotency-Key")) > 1 {
-			transport.WriteAPIError(w, http.StatusBadRequest, "invalid_idempotency_key", "重試識別碼無效。")
+			httptransport.WriteAPIError(w, http.StatusBadRequest, "invalid_idempotency_key", "重試識別碼無效。")
 			return
 		}
 		validate.ServeHTTP(w, r.WithContext(authentication.WithPrincipal(r.Context(), authentication.Principal{ID: user, Name: name})))
@@ -117,5 +117,5 @@ func contractValidationError(_ context.Context, err error, w http.ResponseWriter
 		code = "invalid_position"
 	}
 	// Never return validator details: they can contain token, location or proposal data.
-	transport.WriteAPIError(w, http.StatusBadRequest, code, "請求資料不符合 API 契約，請確認內容。")
+	httptransport.WriteAPIError(w, http.StatusBadRequest, code, "請求資料不符合 API 契約，請確認內容。")
 }

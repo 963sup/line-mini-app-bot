@@ -1,7 +1,7 @@
 package query
 
 import (
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
 import (
@@ -9,33 +9,33 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/issue/application/dto"
-	"github.com/963sup/line-mini-app-bot/internal/business/issue/application/port"
-	"github.com/963sup/line-mini-app-bot/internal/business/issue/domain/entity"
-	"github.com/963sup/line-mini-app-bot/internal/business/issue/domain/policy"
+	issuedto "github.com/963sup/line-mini-app-bot/internal/business/issue/application/dto"
+	issueport "github.com/963sup/line-mini-app-bot/internal/business/issue/application/port"
+	issueentity "github.com/963sup/line-mini-app-bot/internal/business/issue/domain/entity"
+	issuepolicy "github.com/963sup/line-mini-app-bot/internal/business/issue/domain/policy"
 )
 
-type Operations struct{ port.Access }
+type Operations struct{ issueport.Access }
 
-func (s *Operations) List(ctx context.Context, actor, repositoryID string, filter dto.Filter) (dto.Page, error) {
+func (s *Operations) List(ctx context.Context, actor, repositoryID string, filter issuedto.Filter) (issuedto.Page, error) {
 	r, err := s.Scope(ctx, actor, repositoryID)
 	if err != nil {
-		return dto.Page{}, err
+		return issuedto.Page{}, err
 	}
 	filter.Query = strings.TrimSpace(filter.Query)
-	if len(filter.Cursor) > 1024 || utf8.RuneCountInString(filter.Query) > 120 || (filter.State != "" && !policy.ValidState(filter.State)) {
-		return dto.Page{}, entity.ErrInput
+	if len(filter.Cursor) > 1024 || utf8.RuneCountInString(filter.Query) > 120 || (filter.State != "" && !issuepolicy.ValidState(filter.State)) {
+		return issuedto.Page{}, issueentity.ErrInput
 	}
 	return s.Store.List(ctx, r, actor, filter)
 }
 
-func (s *Operations) Get(ctx context.Context, actor, repositoryID, id string) (entity.Issue, error) {
+func (s *Operations) Get(ctx context.Context, actor, repositoryID, id string) (issueentity.Issue, error) {
 	r, err := s.Scope(ctx, actor, repositoryID)
 	if err != nil {
-		return entity.Issue{}, err
+		return issueentity.Issue{}, err
 	}
-	if !repositoryDomainEntity.ValidID(id) {
-		return entity.Issue{}, entity.ErrNotFound
+	if !repositoryentity.ValidID(id) {
+		return issueentity.Issue{}, issueentity.ErrNotFound
 	}
 	return s.Store.Get(ctx, r, id)
 }

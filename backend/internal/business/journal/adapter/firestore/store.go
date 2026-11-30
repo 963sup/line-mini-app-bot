@@ -3,7 +3,7 @@ package firestore
 
 import (
 	journalquery "github.com/963sup/line-mini-app-bot/internal/business/journal/application/query"
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
 import (
@@ -19,8 +19,8 @@ import (
 	"strings"
 	"time"
 
-	db "cloud.google.com/go/firestore"
-	groupentity "github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
+	"cloud.google.com/go/firestore"
+	teamentity "github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
 
 	journaldto "github.com/963sup/line-mini-app-bot/internal/business/journal/application/dto"
 	journalentity "github.com/963sup/line-mini-app-bot/internal/business/journal/domain/entity"
@@ -31,9 +31,9 @@ import (
 )
 
 type Store struct {
-	ObjectName, SpaceName func(*db.Transaction, *db.DocumentRef, string, string) (string, error)
-	RepositoryWritable    func(*db.Transaction, string, string, string) (bool, error)
-	Client                *db.Client
+	ObjectName, SpaceName func(*firestore.Transaction, *firestore.DocumentRef, string, string) (string, error)
+	RepositoryWritable    func(*firestore.Transaction, string, string, string) (bool, error)
+	Client                *firestore.Client
 	Channel               string
 	journalquery.ReferenceCatalog
 }
@@ -47,17 +47,17 @@ type receipt struct {
 	Hash       string `firestore:"hash"`
 }
 
-func (s *Store) root() *db.DocumentRef { return s.Client.Collection("channels").Doc(s.Channel) }
-func (s *Store) entries(group string) *db.CollectionRef {
+func (s *Store) root() *firestore.DocumentRef { return s.Client.Collection("channels").Doc(s.Channel) }
+func (s *Store) entries(group string) *firestore.CollectionRef {
 	return s.root().Collection("journalGroups").Doc(group).Collection("entries")
 }
 
-func (s *Store) repositoryEntries(id string) *db.CollectionRef {
+func (s *Store) repositoryEntries(id string) *firestore.CollectionRef {
 	return s.root().Collection("journalRepositories").Doc(id).Collection("entries")
 }
 
 func missing(e error) error {
-	if status.Code(e) == codes.NotFound || errors.Is(e, groupentity.ErrNotFound) || errors.Is(e, repositoryDomainEntity.ErrNotFound) || errors.Is(e, projectDomainEntity.ErrNotFound) {
+	if status.Code(e) == codes.NotFound || errors.Is(e, teamentity.ErrNotFound) || errors.Is(e, repositoryentity.ErrNotFound) || errors.Is(e, projectDomainEntity.ErrNotFound) {
 		return journalentity.ErrNotFound
 	}
 	return e
@@ -116,7 +116,7 @@ func (s *Store) checkRefs(ctx context.Context, actor, ownerType, owner string, d
 }
 
 // snapshotWork checks repository-scoped sources and captures names in the publish transaction.
-func (s *Store) snapshotWork(tx *db.Transaction, w *journalentity.Work) error {
+func (s *Store) snapshotWork(tx *firestore.Transaction, w *journalentity.Work) error {
 	if w.ObjectID == "" && len(w.SpaceIDs) == 0 {
 		return nil
 	}
@@ -126,11 +126,11 @@ func (s *Store) snapshotWork(tx *db.Transaction, w *journalentity.Work) error {
 	rid := w.Reference.ID
 	var err error
 	if w.ObjectID != "" {
-		if !repositoryDomainEntity.ValidID(w.ObjectID) {
+		if !repositoryentity.ValidID(w.ObjectID) {
 			return journalentity.ErrInput
 		}
 		if s.ObjectName == nil {
-			return repositoryDomainEntity.ErrUnavailable
+			return repositoryentity.ErrUnavailable
 		}
 		w.ObjectName, err = s.ObjectName(tx, s.root(), rid, w.ObjectID)
 		if err != nil {
@@ -140,12 +140,12 @@ func (s *Store) snapshotWork(tx *db.Transaction, w *journalentity.Work) error {
 	w.SpaceNames = nil
 	seen := map[string]bool{}
 	for _, id := range w.SpaceIDs {
-		if !repositoryDomainEntity.ValidID(id) || seen[id] {
+		if !repositoryentity.ValidID(id) || seen[id] {
 			return journalentity.ErrInput
 		}
 		seen[id] = true
 		if s.SpaceName == nil {
-			return repositoryDomainEntity.ErrUnavailable
+			return repositoryentity.ErrUnavailable
 		}
 		name, err := s.SpaceName(tx, s.root(), rid, id)
 		if err != nil {
@@ -157,11 +157,11 @@ func (s *Store) snapshotWork(tx *db.Transaction, w *journalentity.Work) error {
 }
 
 func (s *Store) Create(ctx context.Context, actorID, idempotencyKey string, d journalentity.Draft) (journalentity.Entry, error) {
-	if d.GroupID != "" || !repositoryDomainEntity.ValidID(d.RepositoryID) {
+	if d.GroupID != "" || !repositoryentity.ValidID(d.RepositoryID) {
 		return journalentity.Entry{}, journalentity.ErrInput
 	}
 	if s.RepositoryWritable == nil {
-		return journalentity.Entry{}, repositoryDomainEntity.ErrUnavailable
+		return journalentity.Entry{}, repositoryentity.ErrUnavailable
 	}
 	kind, owner, e := s.RepositoryOwner(ctx, actorID, d.RepositoryID)
 	if e != nil {
@@ -180,7 +180,7 @@ func (s *Store) Create(ctx context.Context, actorID, idempotencyKey string, d jo
 	order := d.WorkDate.Format(time.DateOnly) + "/" + entry.CreatedAt.Format("20060102T150405.000000Z") + "/" + entryID
 	target := s.repositoryEntries(d.RepositoryID).Doc(entryID)
 	locator := s.root().Collection("journalReceipts").Doc(entryID)
-	e = s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	e = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		active, err := s.RepositoryWritable(tx, d.RepositoryID, owner, actorID)
 		if err != nil {
 			return missing(err)
@@ -232,7 +232,7 @@ func (s *Store) Create(ctx context.Context, actorID, idempotencyKey string, d jo
 	return entry, nil
 }
 
-func decode(snap *db.DocumentSnapshot) (journalentity.Entry, string, error) {
+func decode(snap *firestore.DocumentSnapshot) (journalentity.Entry, string, error) {
 	var row record
 	var item journalentity.Entry
 	if e := snap.DataTo(&row); e != nil {
@@ -252,7 +252,7 @@ func (s *Store) Get(ctx context.Context, actor, id string) (journalentity.Entry,
 	if e = locator.DataTo(&r); e != nil {
 		return journalentity.Entry{}, e
 	}
-	var entries *db.CollectionRef
+	var entries *firestore.CollectionRef
 	ownerType, owner := "", r.Group
 	if r.Repository != "" {
 		kind, repositoryOwner, err := s.RepositoryOwner(ctx, actor, r.Repository)
@@ -283,7 +283,7 @@ func (s *Store) List(ctx context.Context, actor string, f journaldto.Filter) (jo
 	scopeKey := actor + "\x00" + f.GroupID + "\x00" + f.WorkDate
 	ownerType, owner := "", ""
 	if f.RepositoryID != "" {
-		if f.GroupID != "" || !repositoryDomainEntity.ValidID(f.RepositoryID) {
+		if f.GroupID != "" || !repositoryentity.ValidID(f.RepositoryID) {
 			return journaldto.Page{}, journalentity.ErrInput
 		}
 		kind, repositoryOwner, err := s.RepositoryOwner(ctx, actor, f.RepositoryID)
@@ -302,7 +302,7 @@ func (s *Store) List(ctx context.Context, actor string, f journaldto.Filter) (jo
 		}
 		after = strings.TrimPrefix(string(raw), scope)
 	}
-	collections := []*db.CollectionRef{}
+	collections := []*firestore.CollectionRef{}
 	if f.RepositoryID != "" {
 		collections = append(collections, s.repositoryEntries(f.RepositoryID))
 	} else if f.GroupID != "" {
@@ -332,7 +332,7 @@ func (s *Store) List(ctx context.Context, actor string, f journaldto.Filter) (jo
 	}
 	rows := []ordered{}
 	for _, entries := range collections {
-		q := entries.OrderBy("order", db.Desc).Limit(size + 1)
+		q := entries.OrderBy("order", firestore.Desc).Limit(size + 1)
 		if f.WorkDate != "" {
 			q = q.Where("order", ">=", f.WorkDate+"/").Where("order", "<", f.WorkDate+"0")
 		}

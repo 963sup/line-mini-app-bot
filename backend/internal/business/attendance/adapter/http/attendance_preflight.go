@@ -10,7 +10,7 @@ import (
 	"time"
 
 	attendanceport "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/port"
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 )
 
@@ -18,7 +18,7 @@ func (s *attendanceServer) PreflightAttendancePunch(w http.ResponseWriter, r *ht
 	bot, app := s.bot, s.app
 
 	if bot == nil {
-		transport.WriteAPIError(w, 503, "not_configured", "出勤尚未啟用。")
+		httptransport.WriteAPIError(w, 503, "not_configured", "出勤尚未啟用。")
 		return
 	}
 	store := bot.store
@@ -28,7 +28,7 @@ func (s *attendanceServer) PreflightAttendancePunch(w http.ResponseWriter, r *ht
 	}
 	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || media != "application/json" {
-		transport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
+		httptransport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 512)
@@ -36,19 +36,19 @@ func (s *attendanceServer) PreflightAttendancePunch(w http.ResponseWriter, r *ht
 	decoder.DisallowUnknownFields()
 	var input generated.PunchPreflightRequest
 	if decoder.Decode(&input) != nil || decoder.Decode(new(any)) != io.EOF || !requestIDPattern.MatchString(input.RequestId) {
-		transport.WriteAPIError(w, 400, "invalid_input", "打卡資料無效。")
+		httptransport.WriteAPIError(w, 400, "invalid_input", "打卡資料無效。")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
 	result, err := store.ResolvePunchAttempt(ctx, input.RequestId, user, time.Now().UTC())
 	if errors.Is(err, attendanceport.ErrInvalidRequest) {
-		transport.WriteAPIError(w, 403, "invalid_request", "此打卡連結已過期或不屬於本人，請回原群組重新操作。")
+		httptransport.WriteAPIError(w, 403, "invalid_request", "此打卡連結已過期或不屬於本人，請回原群組重新操作。")
 		return
 	}
 	if err != nil {
-		transport.WriteAPIError(w, 503, "unavailable", "暫時無法確認打卡狀態，請重試或私訊查詢本人紀錄。")
+		httptransport.WriteAPIError(w, 503, "unavailable", "暫時無法確認打卡狀態，請重試或私訊查詢本人紀錄。")
 		return
 	}
-	transport.WriteJSON(w, 200, bot.punchResponse(result))
+	httptransport.WriteJSON(w, 200, bot.punchResponse(result))
 }

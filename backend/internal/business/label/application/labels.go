@@ -7,9 +7,9 @@ import (
 
 	labeldto "github.com/963sup/line-mini-app-bot/internal/business/label/application/dto"
 	labelport "github.com/963sup/line-mini-app-bot/internal/business/label/application/port"
-	labelmodel "github.com/963sup/line-mini-app-bot/internal/business/label/domain"
+	labeldomain "github.com/963sup/line-mini-app-bot/internal/business/label/domain"
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
 var creationKey = regexp.MustCompile(`^[A-Za-z0-9_-]{16,128}$`)
@@ -21,11 +21,11 @@ type Service struct {
 
 func (s *Service) scope(ctx context.Context, actor, id string) (repositorydto.ContentScope, error) {
 	if s == nil || s.Repositories == nil || s.Store == nil {
-		return repositorydto.ContentScope{}, labelmodel.ErrUnavailable
+		return repositorydto.ContentScope{}, labeldomain.ErrUnavailable
 	}
 	r, err := s.Repositories.ContentScope(ctx, actor, id)
-	if errors.Is(err, repositoryDomainEntity.ErrNotFound) {
-		return repositorydto.ContentScope{}, labelmodel.ErrNotFound
+	if errors.Is(err, repositoryentity.ErrNotFound) {
+		return repositorydto.ContentScope{}, labeldomain.ErrNotFound
 	}
 	return r, err
 }
@@ -36,34 +36,34 @@ func (s *Service) List(ctx context.Context, actor, id, cursor string) (labeldto.
 		return labeldto.Page{}, err
 	}
 	if len(cursor) > 1024 {
-		return labeldto.Page{}, labelmodel.ErrInput
+		return labeldto.Page{}, labeldomain.ErrInput
 	}
 	return s.Store.ListLabels(ctx, r, actor, cursor)
 }
 
-func (s *Service) Create(ctx context.Context, actor, id, key, name string) (labelmodel.Label, error) {
+func (s *Service) Create(ctx context.Context, actor, id, key, name string) (labeldomain.Label, error) {
 	r, err := s.scope(ctx, actor, id)
 	if err != nil {
-		return labelmodel.Label{}, err
+		return labeldomain.Label{}, err
 	}
-	name, err = labelmodel.NormalizeName(name)
+	name, err = labeldomain.NormalizeName(name)
 	if err != nil || !creationKey.MatchString(key) {
-		return labelmodel.Label{}, labelmodel.ErrInput
+		return labeldomain.Label{}, labeldomain.ErrInput
 	}
 	return s.Store.CreateLabel(ctx, r, actor, key, name)
 }
 
-func (s *Service) Rename(ctx context.Context, actor, rid, id, expected, name string) (labelmodel.Label, error) {
+func (s *Service) Rename(ctx context.Context, actor, rid, id, expected, name string) (labeldomain.Label, error) {
 	r, err := s.scope(ctx, actor, rid)
 	if err != nil {
-		return labelmodel.Label{}, err
+		return labeldomain.Label{}, err
 	}
-	name, err = labelmodel.NormalizeName(name)
-	if err != nil || !repositoryDomainEntity.ValidID(id) {
-		return labelmodel.Label{}, labelmodel.ErrInput
+	name, err = labeldomain.NormalizeName(name)
+	if err != nil || !repositoryentity.ValidID(id) {
+		return labeldomain.Label{}, labeldomain.ErrInput
 	}
-	if original, e := labelmodel.NormalizeName(expected); e != nil || original != expected {
-		return labelmodel.Label{}, labelmodel.ErrInput
+	if original, e := labeldomain.NormalizeName(expected); e != nil || original != expected {
+		return labeldomain.Label{}, labeldomain.ErrInput
 	}
 	return s.Store.RenameLabel(ctx, r, actor, id, expected, name)
 }

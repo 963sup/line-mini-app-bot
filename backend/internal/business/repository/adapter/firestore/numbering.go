@@ -1,7 +1,7 @@
 package firestore
 
 import (
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
 import (
@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"google.golang.org/grpc/codes"
@@ -28,8 +28,8 @@ type numberDocument struct {
 	CreatedAt     time.Time `firestore:"createdAt"`
 }
 
-func (d numberDocument) model() repositoryDomainEntity.NumberedResource {
-	return repositoryDomainEntity.NumberedResource{RepositoryID: d.RepositoryID, ResourceType: d.ResourceType, ResourceID: d.ResourceID, Number: d.Number, CreatedAt: d.CreatedAt}
+func (d numberDocument) model() repositoryentity.NumberedResource {
+	return repositoryentity.NumberedResource{RepositoryID: d.RepositoryID, ResourceType: d.ResourceType, ResourceID: d.ResourceID, Number: d.Number, CreatedAt: d.CreatedAt}
 }
 
 func (d numberDocument) valid(repositoryID string, number int64) bool {
@@ -58,16 +58,16 @@ type numberReceipt struct {
 // effects: Firestore can invoke it multiple times. Replays skip create entirely.
 // A nil method error confirms commit. Errors return zero values; an ambiguous
 // commit error must be retried with the same key to discover the stored result.
-func (s *Store) CreateNumberedResource(ctx context.Context, command repositoryDomainEntity.NumberedCreation, create func(context.Context, *db.Transaction, repositoryDomainEntity.NumberedResource) error) (repositoryDomainEntity.NumberedResource, error) {
+func (s *Store) CreateNumberedResource(ctx context.Context, command repositoryentity.NumberedCreation, create func(context.Context, *firestore.Transaction, repositoryentity.NumberedResource) error) (repositoryentity.NumberedResource, error) {
 	if !command.Valid() || create == nil {
-		return repositoryDomainEntity.NumberedResource{}, repositoryDomainEntity.ErrNumberedCreation
+		return repositoryentity.NumberedResource{}, repositoryentity.ErrNumberedCreation
 	}
 	if !s.ready() {
-		return repositoryDomainEntity.NumberedResource{}, repositoryDomainEntity.ErrUnavailable
+		return repositoryentity.NumberedResource{}, repositoryentity.ErrUnavailable
 	}
 	var random [16]byte
 	if _, err := rand.Read(random[:]); err != nil {
-		return repositoryDomainEntity.NumberedResource{}, err
+		return repositoryentity.NumberedResource{}, err
 	}
 	// Allocate stable identity/time outside the retried callback, not a number.
 	resourceID, now := hex.EncodeToString(random[:]), time.Now().UTC().Truncate(time.Microsecond)
@@ -75,18 +75,18 @@ func (s *Store) CreateNumberedResource(ctx context.Context, command repositoryDo
 	counter := parent.Collection("counters").Doc("resources")
 	scope, err := json.Marshal([]string{"numbered-resource-create", command.ActorID, command.IdempotencyKey})
 	if err != nil {
-		return repositoryDomainEntity.NumberedResource{}, err
+		return repositoryentity.NumberedResource{}, err
 	}
 	receipt := parent.Collection("resourceCreationReceipts").Doc(firestorekey.Digest(scope))
-	var result repositoryDomainEntity.NumberedResource
-	err = s.Client.RunTransaction(ctx, func(ctx context.Context, tx *db.Transaction) error {
-		result = repositoryDomainEntity.NumberedResource{}
+	var result repositoryentity.NumberedResource
+	err = s.Client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
+		result = repositoryentity.NumberedResource{}
 		allowed, err := s.CanContribute(tx, command.RepositoryID, command.OwnerID, command.ActorID)
 		if err != nil {
 			return err
 		}
 		if !allowed {
-			return repositoryDomainEntity.ErrNotFound
+			return repositoryentity.ErrNotFound
 		}
 		prior, err := tx.Get(receipt)
 		if err == nil {
@@ -95,21 +95,21 @@ func (s *Store) CreateNumberedResource(ctx context.Context, command repositoryDo
 				return err
 			}
 			if stored.SchemaVersion != 1 || !stored.Resource.valid(command.RepositoryID, stored.Resource.Number) {
-				return repositoryDomainEntity.ErrUnavailable
+				return repositoryentity.ErrUnavailable
 			}
 			if stored.PayloadHash != command.PayloadHash || stored.Resource.ResourceType != command.ResourceType {
-				return repositoryDomainEntity.ErrCreationConflict
+				return repositoryentity.ErrCreationConflict
 			}
 			lookup, err := tx.Get(parent.Collection("resourceNumbers").Doc(strconv.FormatInt(stored.Resource.Number, 10)))
 			if err != nil {
-				return repositoryDomainEntity.ErrUnavailable
+				return repositoryentity.ErrUnavailable
 			}
 			var indexed numberDocument
 			if err := lookup.DataTo(&indexed); err != nil {
 				return err
 			}
 			if indexed != stored.Resource {
-				return repositoryDomainEntity.ErrUnavailable
+				return repositoryentity.ErrUnavailable
 			}
 			result = stored.Resource.model()
 			return nil
@@ -123,16 +123,16 @@ func (s *Store) CreateNumberedResource(ctx context.Context, command repositoryDo
 			if err := current.DataTo(&state); err != nil {
 				return err
 			}
-			if state.SchemaVersion != 1 || state.LastNumber < 1 || state.LastNumber > repositoryDomainEntity.MaxResourceNumber {
-				return repositoryDomainEntity.ErrUnavailable
+			if state.SchemaVersion != 1 || state.LastNumber < 1 || state.LastNumber > repositoryentity.MaxResourceNumber {
+				return repositoryentity.ErrUnavailable
 			}
 		} else if status.Code(err) != codes.NotFound {
 			return err
 		} else {
 			state.SchemaVersion = 1
 		}
-		if state.LastNumber == repositoryDomainEntity.MaxResourceNumber {
-			return repositoryDomainEntity.ErrNumberExhausted
+		if state.LastNumber == repositoryentity.MaxResourceNumber {
+			return repositoryentity.ErrNumberExhausted
 		}
 		state.LastNumber++
 		index := parent.Collection("resourceNumbers").Doc(strconv.FormatInt(state.LastNumber, 10))
@@ -141,7 +141,7 @@ func (s *Store) CreateNumberedResource(ctx context.Context, command repositoryDo
 				return err
 			}
 			// Never overwrite an existing reference if a counter was reset/corrupt.
-			return repositoryDomainEntity.ErrUnavailable
+			return repositoryentity.ErrUnavailable
 		}
 		doc := numberDocument{SchemaVersion: 1, RepositoryID: command.RepositoryID, ResourceType: command.ResourceType, ResourceID: resourceID, Number: state.LastNumber, CreatedAt: now}
 		if err := create(ctx, tx, doc.model()); err != nil {
@@ -161,34 +161,34 @@ func (s *Store) CreateNumberedResource(ctx context.Context, command repositoryDo
 		return nil
 	})
 	if err != nil {
-		return repositoryDomainEntity.NumberedResource{}, err
+		return repositoryentity.NumberedResource{}, err
 	}
 	return result, nil
 }
 
 // GetResourceNumber is a persistence lookup, not an authorization check. A future
 // domain use case must authenticate and authorize before using or exposing it.
-func (s *Store) GetResourceNumber(ctx context.Context, repositoryID string, number int64) (repositoryDomainEntity.NumberedResource, error) {
-	if !repositoryDomainEntity.ValidID(repositoryID) || number < 1 || number > repositoryDomainEntity.MaxResourceNumber {
-		return repositoryDomainEntity.NumberedResource{}, repositoryDomainEntity.ErrNotFound
+func (s *Store) GetResourceNumber(ctx context.Context, repositoryID string, number int64) (repositoryentity.NumberedResource, error) {
+	if !repositoryentity.ValidID(repositoryID) || number < 1 || number > repositoryentity.MaxResourceNumber {
+		return repositoryentity.NumberedResource{}, repositoryentity.ErrNotFound
 	}
 	if !s.ready() {
-		return repositoryDomainEntity.NumberedResource{}, repositoryDomainEntity.ErrUnavailable
+		return repositoryentity.NumberedResource{}, repositoryentity.ErrUnavailable
 	}
 	ref := s.repositoryRef(repositoryID).Collection("resourceNumbers").Doc(strconv.FormatInt(number, 10))
 	snap, err := ref.Get(ctx)
 	if status.Code(err) == codes.NotFound {
-		return repositoryDomainEntity.NumberedResource{}, repositoryDomainEntity.ErrNotFound
+		return repositoryentity.NumberedResource{}, repositoryentity.ErrNotFound
 	}
 	if err != nil {
-		return repositoryDomainEntity.NumberedResource{}, err
+		return repositoryentity.NumberedResource{}, err
 	}
 	var doc numberDocument
 	if err := snap.DataTo(&doc); err != nil {
-		return repositoryDomainEntity.NumberedResource{}, err
+		return repositoryentity.NumberedResource{}, err
 	}
 	if !doc.valid(repositoryID, number) {
-		return repositoryDomainEntity.NumberedResource{}, repositoryDomainEntity.ErrUnavailable
+		return repositoryentity.NumberedResource{}, repositoryentity.ErrUnavailable
 	}
 	return doc.model(), nil
 }

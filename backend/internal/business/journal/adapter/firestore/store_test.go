@@ -3,14 +3,14 @@ package firestore
 import (
 	journalquery "github.com/963sup/line-mini-app-bot/internal/business/journal/application/query"
 	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
-	objectstore "github.com/963sup/line-mini-app-bot/internal/business/object/adapter/firestore"
+	objectdb "github.com/963sup/line-mini-app-bot/internal/business/object/adapter/firestore"
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 	projectdb "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/firestore"
-	projectsources "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/repository"
+	projectsource "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/repository"
 	projectapp "github.com/963sup/line-mini-app-bot/internal/business/project/application"
 	spacestore "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore/space"
-	repositoryApplication "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
-	membershipfixtures "github.com/963sup/line-mini-app-bot/internal/testutil/membership"
+	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
+	membershiptest "github.com/963sup/line-mini-app-bot/internal/testutil/membership"
 )
 
 import (
@@ -23,11 +23,11 @@ import (
 	"testing"
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 
 	groupdb "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/firestore/group"
 	groupquery "github.com/963sup/line-mini-app-bot/internal/business/team/application/query"
-	groupevent "github.com/963sup/line-mini-app-bot/internal/business/team/domain/event"
+	teamevent "github.com/963sup/line-mini-app-bot/internal/business/team/domain/event"
 
 	journaldto "github.com/963sup/line-mini-app-bot/internal/business/journal/application/dto"
 	journalentity "github.com/963sup/line-mini-app-bot/internal/business/journal/domain/entity"
@@ -47,7 +47,7 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	client, e := db.NewClient(ctx, "journal-local")
+	client, e := firestore.NewClient(ctx, "journal-local")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -59,10 +59,10 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 	channel := fmt.Sprintf("test-%d", time.Now().UnixNano())
 	groups := &groupdb.Store{Client: client, ChannelID: channel}
 	g := "C" + strings.Repeat("a", 32)
-	if e := groups.Observe(ctx, groupevent.Observation{GroupID: g, Status: "ACTIVE", At: time.Now(), EventID: "join", Users: []string{"writer"}}); e != nil {
+	if e := groups.Observe(ctx, teamevent.Observation{GroupID: g, Status: "ACTIVE", At: time.Now(), EventID: "join", Users: []string{"writer"}}); e != nil {
 		t.Fatal(e)
 	}
-	store := Store{ObjectName: objectstore.ReferenceName, SpaceName: spacestore.ReferenceName, Client: client, Channel: channel, ReferenceCatalog: journalquery.ReferenceCatalog{Groups: &groupquery.Service{Store: groups, Membership: membership{}}}}
+	store := Store{ObjectName: objectdb.ReferenceName, SpaceName: spacestore.ReferenceName, Client: client, Channel: channel, ReferenceCatalog: journalquery.ReferenceCatalog{Groups: &groupquery.Service{Store: groups, Membership: membership{}}}}
 	rid := strings.Repeat("b", 32)
 	repo := client.Collection("channels").Doc(channel).Collection("repositories").Doc(rid)
 	owner := "11111111-1111-4111-8111-111111111111"
@@ -71,11 +71,11 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 		t.Fatal(e)
 	}
 	organizations := orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs, DB: client, Channel: channel}
-	if _, err := membershipfixtures.Organization(ctx, client.Collection("channels").Doc(channel).Collection("organizations").Doc(owner), "writer"); err != nil {
+	if _, err := membershiptest.Organization(ctx, client.Collection("channels").Doc(channel).Collection("organizations").Doc(owner), "writer"); err != nil {
 		t.Fatal(err)
 	}
 	repoStore := &repodb.Store{Client: client, ChannelID: channel, OrganizationVisible: organizations.VisibleTo}
-	repositories := &repositoryApplication.Service{Store: repoStore, OwnerAccess: organizations}
+	repositories := &repoapp.Service{Store: repoStore, OwnerAccess: organizations}
 	store.RepositoryWritable = repoStore.CanContribute
 	store.RepositoryOwner = repositories.OwnerID
 	draft := journalentity.Draft{RepositoryID: rid, WorkDate: time.Date(2026, 11, 18, 0, 0, 0, 0, time.UTC), Today: []journalentity.Work{{Name: "鋪設", Percent: 40}}}
@@ -118,14 +118,14 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 	}
 
 	// A linked repository can become unavailable while the publishing group remains readable.
-	projects := &projectapp.Service{Store: &projectdb.Store{Client: client, ChannelID: channel}, Sources: projectsources.Sources{Repositories: repositories}}
+	projects := &projectapp.Service{Store: &projectdb.Store{Client: client, ChannelID: channel}, Sources: projectsource.Sources{Repositories: repositories}}
 	store.ProjectOwner = projects.OwnerID
 	draft.Today[0].Reference = &journalentity.Reference{Kind: "repository", ID: rid}
 	objectID, childID, spaceID := strings.Repeat("c", 32), strings.Repeat("d", 32), strings.Repeat("e", 32)
 	object := repo.Collection("objects").Doc(objectID)
 	child := repo.Collection("objects").Doc(childID)
 	space := repo.Collection("spaces").Doc(spaceID)
-	for ref, data := range map[*db.DocumentRef]map[string]any{
+	for ref, data := range map[*firestore.DocumentRef]map[string]any{
 		object: {"id": objectID, "repositoryId": rid, "name": "父物件"},
 		child:  {"id": childID, "repositoryId": rid, "parentId": objectID, "name": "子物件"},
 		space:  {"id": spaceID, "repositoryId": rid, "name": "作業空間"},
@@ -157,8 +157,8 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 	if draft.Today[0].ObjectName != "" || len(draft.Today[0].SpaceNames) != 0 || draft.Tomorrow[0].ObjectName != "" {
 		t.Fatal("publishing mutated the caller's retry payload")
 	}
-	for _, ref := range []*db.DocumentRef{object, child, space} {
-		if _, e := ref.Update(ctx, []db.Update{{Path: "name", Value: "已改名"}}); e != nil {
+	for _, ref := range []*firestore.DocumentRef{object, child, space} {
+		if _, e := ref.Update(ctx, []firestore.Update{{Path: "name", Value: "已改名"}}); e != nil {
 			t.Fatal(e)
 		}
 	}
@@ -228,7 +228,7 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 	if err != nil || len(page.Items) != 1 || page.Items[0].ID != legacy.ID {
 		t.Fatalf("legacy list failed: %+v %v", page, err)
 	}
-	_, e = repo.Update(ctx, []db.Update{{Path: "status", Value: "INACTIVE"}})
+	_, e = repo.Update(ctx, []firestore.Update{{Path: "status", Value: "INACTIVE"}})
 	if e != nil {
 		t.Fatal(e)
 	}

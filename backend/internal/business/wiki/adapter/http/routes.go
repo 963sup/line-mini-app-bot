@@ -6,7 +6,7 @@ import (
 	wikiapp "github.com/963sup/line-mini-app-bot/internal/business/wiki/application"
 	wikimodel "github.com/963sup/line-mini-app-bot/internal/business/wiki/domain"
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -43,7 +43,7 @@ func Register(mux *http.ServeMux, service *wikiapp.Service, auth Authenticator) 
 				return nil
 			}},
 			ErrorHandlerWithOpts: func(_ context.Context, _ error, w http.ResponseWriter, _ *http.Request, _ middleware.ErrorHandlerOpts) {
-				transport.WriteRequestError(w, 400, "invalid_input", "請求資料不符合Wiki契約。", false)
+				httptransport.WriteRequestError(w, 400, "invalid_input", "請求資料不符合Wiki契約。", false)
 			},
 		})(next)
 		return http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -53,25 +53,25 @@ func Register(mux *http.ServeMux, service *wikiapp.Service, auth Authenticator) 
 				return
 			}
 			if service == nil {
-				transport.WriteAPIError(w, 503, "not_configured", "Wiki尚未啟用。")
+				httptransport.WriteAPIError(w, 503, "not_configured", "Wiki尚未啟用。")
 				return
 			}
 			if r.Method == http.MethodHead {
 				r = r.Clone(r.Context())
 				r.Method = http.MethodGet
 			}
-			if !transport.ValidateUniqueQuery(w, r) {
+			if !httptransport.ValidateUniqueQuery(w, r) {
 				return
 			}
 			if r.Method == http.MethodPost || r.Method == http.MethodPatch {
 				media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 				if err != nil || media != "application/json" {
-					transport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
+					httptransport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
 					return
 				}
 				r.Body = http.MaxBytesReader(w, r.Body, 256<<10)
 				if r.Method == http.MethodPost && len(r.Header.Values("Idempotency-Key")) != 1 {
-					transport.WriteRequestError(w, 400, "invalid_input", "請提供唯一的重試識別碼。", false)
+					httptransport.WriteRequestError(w, 400, "invalid_input", "請提供唯一的重試識別碼。", false)
 					return
 				}
 			}
@@ -88,9 +88,9 @@ func handleError(w http.ResponseWriter, e error) bool {
 	}
 	switch {
 	case errors.Is(e, wikimodel.ErrNotFound):
-		transport.WriteRequestError(w, 404, "not_found", "找不到知識庫或頁面。", false)
+		httptransport.WriteRequestError(w, 404, "not_found", "找不到知識庫或頁面。", false)
 	case errors.Is(e, wikimodel.ErrInput):
-		transport.WriteRequestError(w, 400, "invalid_input", "請確認標題、內容或分頁參數。", false)
+		httptransport.WriteRequestError(w, 400, "invalid_input", "請確認標題、內容或分頁參數。", false)
 	case errors.Is(e, wikimodel.ErrConflict):
 		var result generated.APIError
 		var reason generated.APIErrorErrorConflictReason
@@ -111,9 +111,9 @@ func handleError(w http.ResponseWriter, e error) bool {
 		if reason != "" {
 			result.Error.ConflictReason = &reason
 		}
-		transport.WriteJSON(w, http.StatusConflict, result)
+		httptransport.WriteJSON(w, http.StatusConflict, result)
 	default:
-		transport.WriteRequestError(w, 503, "unavailable", "暫時無法存取知識庫。", true)
+		httptransport.WriteRequestError(w, 503, "unavailable", "暫時無法存取知識庫。", true)
 	}
 	return true
 }
@@ -125,7 +125,7 @@ func page(p wikimodel.Page) generated.WikiPage {
 func (s *wikiServer) GetWikiPage(w http.ResponseWriter, r *http.Request, rid, id string) {
 	p, e := s.service.Get(r.Context(), authentication.UserID(r.Context()), rid, id)
 	if !handleError(w, e) {
-		transport.WriteJSON(w, 200, page(p))
+		httptransport.WriteJSON(w, 200, page(p))
 	}
 }
 
@@ -151,19 +151,19 @@ func (s *wikiServer) list(w http.ResponseWriter, r *http.Request, rid, id string
 		for _, p := range items {
 			out.Items = append(out.Items, generated.WikiSummary{Id: p.ID, Title: p.Title, Version: p.Version, UpdatedAt: p.UpdatedAt, AuthorId: p.AuthorID})
 		}
-		transport.WriteJSON(w, 200, out)
+		httptransport.WriteJSON(w, 200, out)
 		return
 	}
 	out := generated.WikiHistory{Items: []generated.WikiPage{}, NextCursor: next}
 	for _, p := range items {
 		out.Items = append(out.Items, page(p))
 	}
-	transport.WriteJSON(w, 200, out)
+	httptransport.WriteJSON(w, 200, out)
 }
 
 func (s *wikiServer) CreateWikiPage(w http.ResponseWriter, r *http.Request, rid string, params generated.CreateWikiPageParams) {
 	var in generated.WikiCreation
-	if !transport.ReadJSON(w, r, &in, "頁面資料無效。") {
+	if !httptransport.ReadJSON(w, r, &in, "頁面資料無效。") {
 		return
 	}
 	s.save(w, r, rid, "", params.IdempotencyKey, 0, in.Title, in.Body)
@@ -171,7 +171,7 @@ func (s *wikiServer) CreateWikiPage(w http.ResponseWriter, r *http.Request, rid 
 
 func (s *wikiServer) UpdateWikiPage(w http.ResponseWriter, r *http.Request, rid, id string) {
 	var in generated.WikiUpdate
-	if !transport.ReadJSON(w, r, &in, "頁面資料無效。") {
+	if !httptransport.ReadJSON(w, r, &in, "頁面資料無效。") {
 		return
 	}
 	s.save(w, r, rid, id, "", in.ExpectedVersion, in.Title, in.Body)
@@ -180,6 +180,6 @@ func (s *wikiServer) UpdateWikiPage(w http.ResponseWriter, r *http.Request, rid,
 func (s *wikiServer) save(w http.ResponseWriter, r *http.Request, rid, id, key string, v int64, title, body string) {
 	p, e := s.service.Save(r.Context(), authentication.UserID(r.Context()), rid, id, key, v, title, body)
 	if !handleError(w, e) {
-		transport.WriteJSON(w, 200, page(p))
+		httptransport.WriteJSON(w, 200, page(p))
 	}
 }

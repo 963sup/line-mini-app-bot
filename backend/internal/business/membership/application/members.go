@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
+	membershipdomain "github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
 )
 
 var (
@@ -48,14 +48,14 @@ func (s Service) ListMembers(ctx context.Context, actor, organization string) (M
 			return ErrForbidden
 		}
 		result = Members{Name: roster.Name, CanLeave: !owner, CanRemove: owner, IsOwner: owner, CanTransferOwnership: owner}
-		result.People = append(result.People, Member{ID: domain.MemberRef(organization, roster.OwnerID), Owner: true, Self: owner})
+		result.People = append(result.People, Member{ID: membershipdomain.MemberRef(organization, roster.OwnerID), Owner: true, Self: owner})
 		seen := map[string]bool{roster.OwnerID: true}
 		for _, user := range roster.UserIDs {
 			if user == "" || seen[user] {
 				continue
 			}
 			seen[user] = true
-			result.People = append(result.People, Member{ID: domain.MemberRef(organization, user), Self: user == actor, CanRemove: owner, CanReceiveOwnership: owner})
+			result.People = append(result.People, Member{ID: membershipdomain.MemberRef(organization, user), Self: user == actor, CanRemove: owner, CanReceiveOwnership: owner})
 		}
 		return nil
 	})
@@ -74,7 +74,7 @@ func (s Service) EndMembership(ctx context.Context, actor, organization, targetR
 		if targetRef != "" && actor != roster.OwnerID {
 			return ErrForbidden
 		}
-		if targetRef != "" && targetRef == domain.MemberRef(organization, roster.OwnerID) {
+		if targetRef != "" && targetRef == membershipdomain.MemberRef(organization, roster.OwnerID) {
 			return ErrOwnerMustTransfer
 		}
 		prior, exists, err := w.Departure(organization, actor, requestID)
@@ -98,7 +98,7 @@ func (s Service) EndMembership(ctx context.Context, actor, organization, targetR
 		} else {
 			target = ""
 			for _, user := range roster.UserIDs {
-				if user != "" && domain.MemberRef(organization, user) == targetRef {
+				if user != "" && membershipdomain.MemberRef(organization, user) == targetRef {
 					target = user
 					break
 				}

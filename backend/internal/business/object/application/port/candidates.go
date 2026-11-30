@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
+	objectdto "github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
 )
 
 // CandidatePreparer receives only a scope already authorized by Object.
 // It prepares read-only suggestions; Object owns any later create command.
 type CandidatePreparer interface {
-	PrepareCandidates(context.Context, string, string, dto.Document) (dto.CandidateResult, error)
+	PrepareCandidates(context.Context, string, string, objectdto.Document) (objectdto.CandidateResult, error)
 }
 
 // Preparation failures are expressed in the Object port contract.

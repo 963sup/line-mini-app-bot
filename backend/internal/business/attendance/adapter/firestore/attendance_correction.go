@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 	attendancedto "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/dto"
 	attendanceport "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/port"
 	attendanceentity "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/entity"
@@ -75,14 +75,14 @@ func (s *Attendance) proposeCorrection(ctx context.Context, user, key string, c 
 	c.NewRecord = c.RecordID == ""
 	c.UserKey, c.CreatedAt = firestorekey.Encode(user), now
 	proposals := s.Client.Collection("channels").Doc(s.ChannelID).Collection("attendanceCorrectionRequests")
-	var ref *db.DocumentRef
-	var receipt *db.DocumentRef
+	var ref *firestore.DocumentRef
+	var receipt *firestore.DocumentRef
 	if key != "" {
 		// Both paths are scoped by the authenticated user and channel. Never accept
 		// a caller-provided actor or proposal ID as the source of this scope.
 		receipt = s.user(user).Collection("attendanceCorrectionReceipts").Doc(firestorekey.Encode(key))
 	}
-	err = s.Client.RunTransaction(ctx, func(ctx context.Context, tx *db.Transaction) error {
+	err = s.Client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
 		if receipt != nil {
 			prior, err := tx.Get(receipt)
 			if err == nil {
@@ -151,7 +151,7 @@ type correctionDecision struct {
 	ReviewedAt  time.Time `firestore:"reviewedAt"`
 }
 
-func correctionBefore(tx *db.Transaction, employee *db.DocumentRef, c attendanceentity.Correction) (attendanceentity.Record, error) {
+func correctionBefore(tx *firestore.Transaction, employee *firestore.DocumentRef, c attendanceentity.Correction) (attendanceentity.Record, error) {
 	snapshot, err := tx.Get(employee.Collection("attendance").Doc(c.RecordID))
 	if c.NewRecord {
 		if isMissingCorrection(err) {
@@ -175,9 +175,9 @@ func correctionBefore(tx *db.Transaction, employee *db.DocumentRef, c attendance
 
 // Check only intervals that can overlap. The group state document still
 // serializes approval with other approvals and live punches.
-func correctionOverlap(tx *db.Transaction, employee *db.DocumentRef, c attendanceentity.Correction) error {
+func correctionOverlap(tx *firestore.Transaction, employee *firestore.DocumentRef, c attendanceentity.Correction) error {
 	closed, open := attendanceWindowQueries(employee, c.GroupID, c.Start, c.End)
-	for _, query := range []db.Query{closed, open} {
+	for _, query := range []firestore.Query{closed, open} {
 		if err := rejectOverlappingRecords(tx.Documents(query), c); err != nil {
 			return err
 		}
@@ -185,7 +185,7 @@ func correctionOverlap(tx *db.Transaction, employee *db.DocumentRef, c attendanc
 	return nil
 }
 
-func rejectOverlappingRecords(docs *db.DocumentIterator, c attendanceentity.Correction) error {
+func rejectOverlappingRecords(docs *firestore.DocumentIterator, c attendanceentity.Correction) error {
 	defer docs.Stop()
 	for {
 		doc, err := docs.Next()
@@ -208,7 +208,7 @@ func rejectOverlappingRecords(docs *db.DocumentIterator, c attendanceentity.Corr
 	}
 }
 
-func (s *Attendance) reviewerGroups(tx *db.Transaction, reviewer string) ([]string, error) {
+func (s *Attendance) reviewerGroups(tx *firestore.Transaction, reviewer string) ([]string, error) {
 	channel := s.Client.Collection("channels").Doc(s.ChannelID)
 	role, err := tx.Get(channel.Collection("attendanceReviewers").Doc(firestorekey.Encode(reviewer)))
 	if isMissingCorrection(err) {
@@ -232,7 +232,7 @@ func (s *Attendance) RunCorrectionReview(ctx context.Context, actor, id string, 
 		return attendanceentity.ErrCorrection
 	}
 	channel := s.Client.Collection("channels").Doc(s.ChannelID)
-	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		proposalRef := channel.Collection("attendanceCorrectionRequests").Doc(id)
 		proposal, err := tx.Get(proposalRef)
 		if err != nil {
@@ -249,9 +249,9 @@ func (s *Attendance) RunCorrectionReview(ctx context.Context, actor, id string, 
 
 type reviewTransaction struct {
 	store           *Attendance
-	tx              *db.Transaction
-	proposal        *db.DocumentSnapshot
-	audit, employee *db.DocumentRef
+	tx              *firestore.Transaction
+	proposal        *firestore.DocumentSnapshot
+	audit, employee *firestore.DocumentRef
 	actor           string
 }
 
@@ -296,7 +296,7 @@ func (t reviewTransaction) SaveApproval(c attendanceentity.Correction, before, a
 	if active.RecordID == c.RecordID {
 		update["recordID"] = ""
 	}
-	if err := t.tx.Set(state, update, db.MergeAll); err != nil {
+	if err := t.tx.Set(state, update, firestore.MergeAll); err != nil {
 		return err
 	}
 	ref := employee.Collection("attendance").Doc(c.RecordID)
@@ -318,7 +318,7 @@ func (t reviewTransaction) SaveApproval(c attendanceentity.Correction, before, a
 }
 
 func (t reviewTransaction) SaveDecision(d attendancepolicy.Decision, actorKey string, now time.Time) error {
-	return t.tx.Update(t.proposal.Ref, []db.Update{{Path: "status", Value: d.Status}, {Path: "decisionReason", Value: d.Reason}, {Path: "reviewerKey", Value: actorKey}, {Path: "reviewedAt", Value: now}})
+	return t.tx.Update(t.proposal.Ref, []firestore.Update{{Path: "status", Value: d.Status}, {Path: "decisionReason", Value: d.Reason}, {Path: "reviewerKey", Value: actorKey}, {Path: "reviewedAt", Value: now}})
 }
 func isMissingCorrection(err error) bool { return status.Code(err) == codes.NotFound }
 
@@ -327,7 +327,7 @@ func (s *Attendance) CorrectionStatus(ctx context.Context, user, id string) (str
 	return details.Status, err
 }
 
-func (s *Attendance) correctionDetails(tx *db.Transaction, proposal *db.DocumentSnapshot, c attendanceentity.Correction) (attendancedto.CorrectionDetails, error) {
+func (s *Attendance) correctionDetails(tx *firestore.Transaction, proposal *firestore.DocumentSnapshot, c attendanceentity.Correction) (attendancedto.CorrectionDetails, error) {
 	result := attendancedto.CorrectionDetails{Correction: c, Status: "pending"}
 	var decision correctionDecision
 	if err := proposal.DataTo(&decision); err != nil {
@@ -383,7 +383,7 @@ func (s *Attendance) correctionDetails(tx *db.Transaction, proposal *db.Document
 func (s *Attendance) CorrectionDetails(ctx context.Context, actor, id string, review bool) (_ attendancedto.CorrectionDetails, err error) {
 	defer func() { err = translateError(err, attendanceentity.ErrCorrection) }()
 	var result attendancedto.CorrectionDetails
-	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		proposal, err := tx.Get(s.Client.Collection("channels").Doc(s.ChannelID).Collection("attendanceCorrectionRequests").Doc(id))
 		if err != nil {
 			return err
@@ -405,7 +405,7 @@ func (s *Attendance) CorrectionDetails(ctx context.Context, actor, id string, re
 		}
 		result, err = s.correctionDetails(tx, proposal, c)
 		return err
-	}, db.ReadOnly)
+	}, firestore.ReadOnly)
 	return result, err
 }
 
@@ -423,11 +423,11 @@ func (s *Attendance) CorrectionsPage(ctx context.Context, actor, group, cursor s
 	if err != nil {
 		return result, err
 	}
-	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		result = attendancedto.CorrectionPage{Items: []attendancedto.CorrectionDetails{}}
 		requests := s.Client.Collection("channels").Doc(s.ChannelID).Collection("attendanceCorrectionRequests")
 		actorKey := firestorekey.Encode(actor)
-		queries := []db.Query{requests.Where("userKey", "==", actorKey)}
+		queries := []firestore.Query{requests.Where("userKey", "==", actorKey)}
 		if review {
 			groups, err := s.reviewerGroups(tx, actor)
 			if err != nil {
@@ -448,9 +448,9 @@ func (s *Attendance) CorrectionsPage(ctx context.Context, actor, group, cursor s
 				}
 			}
 		}
-		var docs []*db.DocumentSnapshot
+		var docs []*firestore.DocumentSnapshot
 		for _, q := range queries {
-			q = q.OrderBy(db.DocumentID, db.Desc)
+			q = q.OrderBy(firestore.DocumentID, firestore.Desc)
 			if c.ID != "" {
 				q = q.StartAfter(c.ID)
 			}
@@ -460,7 +460,7 @@ func (s *Attendance) CorrectionsPage(ctx context.Context, actor, group, cursor s
 			}
 			docs = append(docs, batch...)
 		}
-		slices.SortFunc(docs, func(a, b *db.DocumentSnapshot) int {
+		slices.SortFunc(docs, func(a, b *firestore.DocumentSnapshot) int {
 			return strings.Compare(b.Ref.ID, a.Ref.ID)
 		})
 		if len(docs) > size {
@@ -485,7 +485,7 @@ func (s *Attendance) CorrectionsPage(ctx context.Context, actor, group, cursor s
 			result.Items = append(result.Items, details)
 		}
 		return nil
-	}, db.ReadOnly)
+	}, firestore.ReadOnly)
 	return result, err
 }
 
@@ -518,7 +518,7 @@ type correctionAudit struct {
 	ApprovedAt  time.Time                   `firestore:"approvedAt"`
 }
 
-func decodeCorrectionAudit(snapshot *db.DocumentSnapshot, userKey, id string) (correctionAudit, error) {
+func decodeCorrectionAudit(snapshot *firestore.DocumentSnapshot, userKey, id string) (correctionAudit, error) {
 	var audit correctionAudit
 	var stored struct {
 		Proposal    correctionDocument `firestore:"proposal"`
@@ -540,10 +540,10 @@ func decodeCorrectionAudit(snapshot *db.DocumentSnapshot, userKey, id string) (c
 func (s *Attendance) ReviewerGroups(ctx context.Context, actor string) (_ []string, err error) {
 	defer func() { err = translateError(err, attendanceentity.ErrCorrection) }()
 	var groups []string
-	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		var err error
 		groups, err = s.reviewerGroups(tx, actor)
 		return err
-	}, db.ReadOnly)
+	}, firestore.ReadOnly)
 	return groups, err
 }

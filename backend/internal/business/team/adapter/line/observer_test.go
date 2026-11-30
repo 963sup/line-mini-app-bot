@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	groupdto "github.com/963sup/line-mini-app-bot/internal/business/team/application/dto"
-	groupentity "github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
-	groupevent "github.com/963sup/line-mini-app-bot/internal/business/team/domain/event"
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/line"
+	teamdto "github.com/963sup/line-mini-app-bot/internal/business/team/application/dto"
+	teamentity "github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
+	teamevent "github.com/963sup/line-mini-app-bot/internal/business/team/domain/event"
+	linetransport "github.com/963sup/line-mini-app-bot/internal/transport/line"
 	"github.com/line/line-bot-sdk-go/v8/linebot/webhook"
 )
 
@@ -18,21 +18,21 @@ type observerStore struct {
 	name               string
 	lookupErr, saveErr error
 	lookups            int
-	saved              []groupevent.Observation
+	saved              []teamevent.Observation
 }
 
-func (s *observerStore) Observe(_ context.Context, o groupevent.Observation) error {
+func (s *observerStore) Observe(_ context.Context, o teamevent.Observation) error {
 	s.saved = append(s.saved, o)
 	return s.saveErr
 }
 
-func (s *observerStore) GetByID(context.Context, string) (groupentity.Group, error) {
+func (s *observerStore) GetByID(context.Context, string) (teamentity.Group, error) {
 	s.lookups++
-	return groupentity.Group{Name: s.name}, s.lookupErr
+	return teamentity.Group{Name: s.name}, s.lookupErr
 }
 
-func (*observerStore) Candidates(context.Context, string, string) (groupdto.Page, error) {
-	return groupdto.Page{}, nil
+func (*observerStore) Candidates(context.Context, string, string) (teamdto.Page, error) {
+	return teamdto.Page{}, nil
 }
 
 func TestObserverPreservesDomainNameLifecycleAndFailures(t *testing.T) {
@@ -53,7 +53,7 @@ func TestObserverPreservesDomainNameLifecycleAndFailures(t *testing.T) {
 	}{
 		{"join refreshes name", join, "stored", nil, nil, 0, 1, 1, "ACTIVE", false},
 		{"message retains name", message, "stored", nil, nil, 1, 0, 1, "ACTIVE", false},
-		{"new group looks up name", message, "", groupentity.ErrNotFound, nil, 1, 1, 1, "ACTIVE", false},
+		{"new group looks up name", message, "", teamentity.ErrNotFound, nil, 1, 1, 1, "ACTIVE", false},
 		{"leave never looks up name", leave, "stored", nil, nil, 0, 0, 1, "INACTIVE", false},
 		{"lookup failure propagates", message, "", failure, nil, 1, 0, 0, "", true},
 		{"save failure propagates", message, "stored", nil, failure, 1, 0, 1, "ACTIVE", true},
@@ -68,7 +68,7 @@ func TestObserverPreservesDomainNameLifecycleAndFailures(t *testing.T) {
 				}
 				return "current name"
 			}}
-			group, ok := transport.DecodeGroupEvent(tc.event)
+			group, ok := linetransport.DecodeGroupEvent(tc.event)
 			if !ok {
 				t.Fatal("invalid test group event")
 			}

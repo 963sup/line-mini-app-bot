@@ -4,22 +4,22 @@ import (
 	"context"
 	"errors"
 
-	groupentity "github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
-	groupevent "github.com/963sup/line-mini-app-bot/internal/business/team/domain/event"
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/line"
+	teamentity "github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
+	teamevent "github.com/963sup/line-mini-app-bot/internal/business/team/domain/event"
+	linetransport "github.com/963sup/line-mini-app-bot/internal/transport/line"
 	"github.com/line/line-bot-sdk-go/v8/linebot/webhook"
 )
 
 type Observer struct {
 	Store interface {
-		Observe(context.Context, groupevent.Observation) error
-		GetByID(context.Context, string) (groupentity.Group, error)
+		Observe(context.Context, teamevent.Observation) error
+		GetByID(context.Context, string) (teamentity.Group, error)
 	}
 	GroupName func(context.Context, string) string
 }
 
 // Observe uses the group facts parsed by the webhook dispatcher.
-func (o *Observer) Observe(ctx context.Context, _ webhook.EventInterface, group *transport.GroupEvent) error {
+func (o *Observer) Observe(ctx context.Context, _ webhook.EventInterface, group *linetransport.GroupEvent) error {
 	if o == nil || o.Store == nil {
 		return nil
 	}
@@ -32,18 +32,18 @@ func (o *Observer) Observe(ctx context.Context, _ webhook.EventInterface, group 
 	}
 	name := ""
 	if status == "ACTIVE" && o.GroupName != nil {
-		lookupName := group.Kind == transport.GroupBotJoined
+		lookupName := group.Kind == linetransport.GroupBotJoined
 		if !lookupName {
 			current, err := o.Store.GetByID(ctx, group.GroupID)
-			if err != nil && !errors.Is(err, groupentity.ErrNotFound) {
+			if err != nil && !errors.Is(err, teamentity.ErrNotFound) {
 				return err
 			}
-			lookupName = errors.Is(err, groupentity.ErrNotFound) || current.Name == ""
+			lookupName = errors.Is(err, teamentity.ErrNotFound) || current.Name == ""
 		}
 		if lookupName {
 			name = group.ResolveName(ctx, o.GroupName)
 		}
 	}
-	err := o.Store.Observe(ctx, groupevent.Observation{GroupID: group.GroupID, Name: name, Status: status, EventID: group.EventID, At: group.At, Users: group.Users})
+	err := o.Store.Observe(ctx, teamevent.Observation{GroupID: group.GroupID, Name: name, Status: status, EventID: group.EventID, At: group.At, Users: group.Users})
 	return err
 }

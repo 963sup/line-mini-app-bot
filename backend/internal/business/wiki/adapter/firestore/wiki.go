@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	wikiport "github.com/963sup/line-mini-app-bot/internal/business/wiki/application/port"
 	wikimodel "github.com/963sup/line-mini-app-bot/internal/business/wiki/domain"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
@@ -18,12 +18,12 @@ import (
 )
 
 type Store struct {
-	Client        *db.Client
+	Client        *firestore.Client
 	ChannelID     string
-	CanContribute func(*db.Transaction, string, string, string) (bool, error)
+	CanContribute func(*firestore.Transaction, string, string, string) (bool, error)
 }
 
-func (s *Store) repositoryRef(id string) *db.DocumentRef {
+func (s *Store) repositoryRef(id string) *firestore.DocumentRef {
 	return s.Client.Collection("channels").Doc(s.ChannelID).Collection("repositories").Doc(id)
 }
 
@@ -37,7 +37,7 @@ type wikiDocument struct {
 	UpdatedAt time.Time `firestore:"updatedAt"`
 }
 
-func readWiki(snap *db.DocumentSnapshot, err error) (p wikimodel.Page, e error) {
+func readWiki(snap *firestore.DocumentSnapshot, err error) (p wikimodel.Page, e error) {
 	if status.Code(err) == codes.NotFound {
 		return p, wikimodel.ErrNotFound
 	}
@@ -57,13 +57,13 @@ func (s *Store) GetWiki(ctx context.Context, r repositorydto.ContentScope, id st
 
 func (s *Store) ListWiki(ctx context.Context, r repositorydto.ContentScope, actor, id, cursor string) ([]wikimodel.Page, string, error) {
 	pages := s.repositoryRef(r.ID).Collection("wikiPages")
-	q := pages.OrderBy(db.DocumentID, db.Asc).Select("id", "title", "authorId", "version", "updatedAt")
+	q := pages.OrderBy(firestore.DocumentID, firestore.Asc).Select("id", "title", "authorId", "version", "updatedAt")
 	if id != "" {
 		doc := pages.Doc(id)
 		if _, e := readWiki(doc.Get(ctx)); e != nil {
 			return nil, "", e
 		}
-		q = doc.Collection("revisions").OrderBy("version", db.Desc)
+		q = doc.Collection("revisions").OrderBy("version", firestore.Desc)
 	}
 	scope := []string{s.ChannelID, r.ID, actor, id}
 	if cursor != "" {
@@ -72,7 +72,7 @@ func (s *Store) ListWiki(ctx context.Context, r repositorydto.ContentScope, acto
 			return nil, "", wikimodel.ErrInput
 		}
 		if id == "" {
-			if !repositoryDomainEntity.ValidID(last) {
+			if !repositoryentity.ValidID(last) {
 				return nil, "", wikimodel.ErrInput
 			}
 			q = q.StartAfter(last)
@@ -115,7 +115,7 @@ func (s *Store) WriteWiki(ctx context.Context, r repositorydto.ContentScope, tar
 	root := s.repositoryRef(r.ID)
 	doc := root.Collection("wikiPages").Doc(id)
 	names := root.Collection("wikiTitles")
-	err := s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	err := s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		allowed, err := s.CanContribute(tx, r.ID, r.OwnerID, target.Actor)
 		if err != nil {
 			return err

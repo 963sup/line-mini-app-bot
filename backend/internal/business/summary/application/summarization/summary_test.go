@@ -7,19 +7,19 @@ import (
 	"testing"
 	"time"
 
-	summaryDomainEntityMessagecollection "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/messagecollection"
+	"github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/messagecollection"
 	summaryDomainEntitySummarization "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/summarization"
 )
 
 type memoryStore struct {
 	job         summaryDomainEntitySummarization.Job
-	messages    []summaryDomainEntityMessagecollection.Message
+	messages    []messagecollection.Message
 	current     bool
 	claimed     bool
 	saved, done int
 }
 
-func (s *memoryStore) Collect(context.Context, string, summaryDomainEntityMessagecollection.Message) error {
+func (s *memoryStore) Collect(context.Context, string, messagecollection.Message) error {
 	return nil
 }
 
@@ -33,7 +33,7 @@ func (s *memoryStore) Claim(context.Context, string, string) (summaryDomainEntit
 	return s.job, s.claimed, nil
 }
 
-func (s *memoryStore) Messages(context.Context, summaryDomainEntitySummarization.Job) ([]summaryDomainEntityMessagecollection.Message, error) {
+func (s *memoryStore) Messages(context.Context, summaryDomainEntitySummarization.Job) ([]messagecollection.Message, error) {
 	return s.messages, nil
 }
 
@@ -81,7 +81,7 @@ func (s *senderStub) Send(_ context.Context, _, _, retry string) error {
 
 func TestRunReusesSavedResultAfterPushFailure(t *testing.T) {
 	now := time.Now()
-	store := &memoryStore{claimed: true, current: true, job: summaryDomainEntitySummarization.Job{ID: "job", RetryKey: "stable", ExpireAt: now.Add(time.Hour)}, messages: []summaryDomainEntityMessagecollection.Message{{ID: "message", UserID: "user", Text: "討論", ExpireAt: now.Add(time.Hour)}}}
+	store := &memoryStore{claimed: true, current: true, job: summaryDomainEntitySummarization.Job{ID: "job", RetryKey: "stable", ExpireAt: now.Add(time.Hour)}, messages: []messagecollection.Message{{ID: "message", UserID: "user", Text: "討論", ExpireAt: now.Add(time.Hour)}}}
 	model := &modelStub{}
 	sender := &senderStub{err: errors.New("timeout")}
 	service := Service{Store: store, Model: model, Sender: sender}
@@ -96,7 +96,7 @@ func TestRunReusesSavedResultAfterPushFailure(t *testing.T) {
 
 func TestRunCancelsIfDisabledDuringGeneration(t *testing.T) {
 	now := time.Now()
-	store := &memoryStore{claimed: true, current: true, job: summaryDomainEntitySummarization.Job{ExpireAt: now.Add(time.Hour)}, messages: []summaryDomainEntityMessagecollection.Message{{ID: "m", UserID: "u", Text: "text", ExpireAt: now.Add(time.Hour)}}}
+	store := &memoryStore{claimed: true, current: true, job: summaryDomainEntitySummarization.Job{ExpireAt: now.Add(time.Hour)}, messages: []messagecollection.Message{{ID: "m", UserID: "u", Text: "text", ExpireAt: now.Add(time.Hour)}}}
 	model := &modelStub{after: func() { store.current = false }}
 	sender := &senderStub{}
 	service := Service{Store: store, Model: model, Sender: sender}
@@ -118,18 +118,18 @@ func TestRunDuplicateAndCancelledJobsDoNotCallModel(t *testing.T) {
 }
 
 func TestInputPreservesActorAndSourcesWithoutRawIDs(t *testing.T) {
-	text, ids, _ := modelInput([]summaryDomainEntityMessagecollection.Message{{ID: "m1", UserID: "secret-user", Text: "一"}, {ID: "m2", UserID: "other-user", Text: "二"}, {ID: "m3", UserID: "secret-user", Text: "三"}, {ID: "m4", Text: "撤回", Deleted: true}})
+	text, ids, _ := modelInput([]messagecollection.Message{{ID: "m1", UserID: "secret-user", Text: "一"}, {ID: "m2", UserID: "other-user", Text: "二"}, {ID: "m3", UserID: "secret-user", Text: "三"}, {ID: "m4", Text: "撤回", Deleted: true}})
 	if len(ids) != 3 || ids[2] != "m3" || strings.Contains(text, "secret-user") || strings.Count(text, "成員1") != 2 || !strings.Contains(text, "S3") || strings.Contains(text, "撤回") {
 		t.Fatal("actor aliases or citations are inconsistent")
 	}
-	_, ids, overBudget := modelInput([]summaryDomainEntityMessagecollection.Message{{ID: "huge", Text: strings.Repeat("x", 25000)}})
+	_, ids, overBudget := modelInput([]messagecollection.Message{{ID: "huge", Text: strings.Repeat("x", 25000)}})
 	if len(ids) != 0 || !overBudget {
 		t.Fatal("input budget must be bounded")
 	}
 }
 
 func TestInputSkipsOversizedMessageAndKeepsLaterSources(t *testing.T) {
-	text, ids, _ := modelInput([]summaryDomainEntityMessagecollection.Message{
+	text, ids, _ := modelInput([]messagecollection.Message{
 		{ID: "huge", Text: strings.Repeat("x", 25000)},
 		{ID: "short", Text: "保留這則"},
 	})
@@ -145,7 +145,7 @@ func (uncitedModel) Summarize(context.Context, string) (string, error) {
 }
 
 func TestRunRejectsUnknownSourceBeforeSaveOrSend(t *testing.T) {
-	store := &memoryStore{claimed: true, current: true, messages: []summaryDomainEntityMessagecollection.Message{{ID: "one", Text: "message"}}}
+	store := &memoryStore{claimed: true, current: true, messages: []messagecollection.Message{{ID: "one", Text: "message"}}}
 	sender := &senderStub{}
 	s := Service{Store: store, Model: uncitedModel{}, Sender: sender}
 	if err := s.Run(context.Background(), "g", "job"); err == nil || store.saved != 0 || sender.calls != 0 || store.done != 0 {

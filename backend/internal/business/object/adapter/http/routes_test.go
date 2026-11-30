@@ -2,13 +2,13 @@ package objecthttp
 
 import (
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
 import (
-	objectApplication "github.com/963sup/line-mini-app-bot/internal/business/object/application"
-	objectApplicationDto "github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
-	objectDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
+	objectapp "github.com/963sup/line-mini-app-bot/internal/business/object/application"
+	objectdto "github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
+	objectentity "github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
 )
 
 import (
@@ -33,37 +33,37 @@ type repositories struct{ deny bool }
 
 func (r repositories) ContentScope(_ context.Context, _, id string) (repositorydto.ContentScope, error) {
 	if r.deny {
-		return repositorydto.ContentScope{}, repositoryDomainEntity.ErrNotFound
+		return repositorydto.ContentScope{}, repositoryentity.ErrNotFound
 	}
 	return repositorydto.ContentScope{ID: id, OwnerID: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"}, nil
 }
 
 type store struct {
 	calls  int
-	input  objectDomainEntity.Content
-	update objectDomainEntity.Update
+	input  objectentity.Content
+	update objectentity.Update
 }
 
-func (s *store) List(context.Context, repositorydto.ContentScope, string, string, ...string) (objectApplicationDto.Page, error) {
+func (s *store) List(context.Context, repositorydto.ContentScope, string, string, ...string) (objectdto.Page, error) {
 	s.calls++
-	return objectApplicationDto.Page{Items: []objectDomainEntity.Object{}}, nil
+	return objectdto.Page{Items: []objectentity.Object{}}, nil
 }
 
-func (s *store) Get(context.Context, repositorydto.ContentScope, string) (objectDomainEntity.Object, error) {
+func (s *store) Get(context.Context, repositorydto.ContentScope, string) (objectentity.Object, error) {
 	s.calls++
-	return objectDomainEntity.Object{}, objectDomainEntity.ErrNotFound
+	return objectentity.Object{}, objectentity.ErrNotFound
 }
 
-func (s *store) Create(_ context.Context, r repositorydto.ContentScope, actor, _ string, c objectDomainEntity.Content) (objectDomainEntity.Object, error) {
+func (s *store) Create(_ context.Context, r repositorydto.ContentScope, actor, _ string, c objectentity.Content) (objectentity.Object, error) {
 	s.calls++
 	s.input = c
-	return objectDomainEntity.Object{Content: c, RepositoryID: r.ID, CreatorID: actor, Status: "not_started", Version: 1}, nil
+	return objectentity.Object{Content: c, RepositoryID: r.ID, CreatorID: actor, Status: "not_started", Version: 1}, nil
 }
 
-func (s *store) Update(_ context.Context, _ repositorydto.ContentScope, _, _ string, u objectDomainEntity.Update) (objectDomainEntity.Object, error) {
+func (s *store) Update(_ context.Context, _ repositorydto.ContentScope, _, _ string, u objectentity.Update) (objectentity.Object, error) {
 	s.calls++
 	s.update = u
-	return objectDomainEntity.Object{}, objectDomainEntity.ErrConflict
+	return objectentity.Object{}, objectentity.ErrConflict
 }
 
 func TestHTTPBoundariesAndSourceOmission(t *testing.T) {
@@ -92,7 +92,7 @@ func TestHTTPBoundariesAndSourceOmission(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			s := &store{}
 			mux := http.NewServeMux()
-			Register(mux, &objectApplication.Service{Repositories: repositories{deny: c.denied}, Store: s}, auth{deny: c.noAuth})
+			Register(mux, &objectapp.Service{Repositories: repositories{deny: c.denied}, Store: s}, auth{deny: c.noAuth})
 			r := httptest.NewRequest(c.method, c.path, strings.NewReader(c.body))
 			r.Header.Set("Content-Type", "application/json")
 			r.Header.Set("Idempotency-Key", strings.Repeat("k", 16))
@@ -137,7 +137,7 @@ func TestHTTPSpaceAssignmentOmissionAndClear(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			st := &store{}
 			mux := http.NewServeMux()
-			Register(mux, &objectApplication.Service{Repositories: repositories{}, Store: st}, auth{})
+			Register(mux, &objectapp.Service{Repositories: repositories{}, Store: st}, auth{})
 			path := "/api/v1/repositories/" + rid + "/objects"
 			extra := ""
 			wantStatus := 200
@@ -168,12 +168,12 @@ func TestHTTPSpaceAssignmentOmissionAndClear(t *testing.T) {
 
 type candidateProbe struct{ calls int }
 
-func (p *candidateProbe) PrepareCandidates(_ context.Context, actor, repository string, d objectApplicationDto.Document) (objectApplicationDto.CandidateResult, error) {
+func (p *candidateProbe) PrepareCandidates(_ context.Context, actor, repository string, d objectdto.Document) (objectdto.CandidateResult, error) {
 	if actor == "" || repository == "" {
 		panic("lost authorized scope")
 	}
 	p.calls++
-	return objectApplicationDto.CandidateResult{Candidates: []objectApplicationDto.Candidate{{Name: d.Filename, Quote: string(d.Data)}}}, nil
+	return objectdto.CandidateResult{Candidates: []objectdto.Candidate{{Name: d.Filename, Quote: string(d.Data)}}}, nil
 }
 
 func TestCandidateRouteChecksScopeAndDoesNotCreate(t *testing.T) {
@@ -181,7 +181,7 @@ func TestCandidateRouteChecksScopeAndDoesNotCreate(t *testing.T) {
 		probe := &candidateProbe{}
 		st := &store{}
 		mux := http.NewServeMux()
-		Register(mux, &objectApplication.Service{Repositories: repositories{deny: deny}, Store: st, CandidatePreparer: probe}, auth{})
+		Register(mux, &objectapp.Service{Repositories: repositories{deny: deny}, Store: st, CandidatePreparer: probe}, auth{})
 		r := httptest.NewRequest("POST", "/api/v1/repositories/"+strings.Repeat("a", 32)+"/objects/candidates", strings.NewReader(`{"filename":"test.txt","data":"YWJj"}`))
 		r.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()

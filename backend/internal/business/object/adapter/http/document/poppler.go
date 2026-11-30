@@ -8,7 +8,7 @@ import (
 
 	documentapp "github.com/963sup/line-mini-app-bot/internal/business/object/application/document"
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	httpapi "github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 )
@@ -32,7 +32,7 @@ func Register(mux *http.ServeMux, service *documentapp.DocumentTextService, auth
 			}
 			media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 			if err != nil || media != "application/json" {
-				transport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
+				httptransport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
 				return
 			}
 			r.Body = http.MaxBytesReader(w, r.Body, 12<<20)
@@ -43,16 +43,16 @@ func Register(mux *http.ServeMux, service *documentapp.DocumentTextService, auth
 
 func (h *Handler) ExtractPopplerText(w http.ResponseWriter, r *http.Request, _ generated.ExtractPopplerTextParams) {
 	var in generated.PopplerDocument
-	if !transport.ReadJSON(w, r, &in, "PDF 資料無效或超過大小限制。") {
+	if !httptransport.ReadJSON(w, r, &in, "PDF 資料無效或超過大小限制。") {
 		return
 	}
 	if in.Filename == "" || len(in.Filename) > 255 || len(in.Data) == 0 || len(in.Data) > 8<<20 {
-		transport.WriteAPIError(w, 400, "invalid_document", "請選擇 8 MiB 以內的非空 PDF。")
+		httptransport.WriteAPIError(w, 400, "invalid_document", "請選擇 8 MiB 以內的非空 PDF。")
 		return
 	}
 	text, err := h.Service.ExtractText(r.Context(), authentication.UserID(r.Context()), documentapp.Document{Filename: in.Filename, Data: in.Data})
 	if err == nil {
-		transport.WriteJSON(w, 200, generated.PopplerText{Text: text})
+		httptransport.WriteJSON(w, 200, generated.PopplerText{Text: text})
 		return
 	}
 	status, code, message := 500, "conversion_failed", "PDF 轉換失敗。"
@@ -74,5 +74,5 @@ func (h *Handler) ExtractPopplerText(w http.ResponseWriter, r *http.Request, _ g
 	case errors.Is(err, documentapp.ErrTextEncoding):
 		code, message = "invalid_encoding", "轉換輸出不是有效 UTF-8。"
 	}
-	transport.WriteAPIError(w, status, code, message)
+	httptransport.WriteAPIError(w, status, code, message)
 }

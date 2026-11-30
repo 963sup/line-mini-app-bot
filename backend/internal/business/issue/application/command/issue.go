@@ -1,7 +1,7 @@
 package command
 
 import (
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
 import (
@@ -9,55 +9,55 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/issue/application/port"
-	"github.com/963sup/line-mini-app-bot/internal/business/issue/domain/entity"
+	issueport "github.com/963sup/line-mini-app-bot/internal/business/issue/application/port"
+	issueentity "github.com/963sup/line-mini-app-bot/internal/business/issue/domain/entity"
 )
 
 var creationKey = regexp.MustCompile(`^[A-Za-z0-9_-]{16,128}$`)
 
-type Operations struct{ port.Access }
+type Operations struct{ issueport.Access }
 
-func (s *Operations) Create(ctx context.Context, actorID, repositoryID, idempotencyKey string, content entity.Content) (entity.Issue, error) {
+func (s *Operations) Create(ctx context.Context, actorID, repositoryID, idempotencyKey string, content issueentity.Content) (issueentity.Issue, error) {
 	repo, err := s.Scope(ctx, actorID, repositoryID)
 	if err != nil {
-		return entity.Issue{}, err
+		return issueentity.Issue{}, err
 	}
-	content, err = entity.Normalize(content)
+	content, err = issueentity.Normalize(content)
 	if err != nil || !creationKey.MatchString(idempotencyKey) {
-		return entity.Issue{}, entity.ErrInput
+		return issueentity.Issue{}, issueentity.ErrInput
 	}
 	return s.Store.Create(ctx, repo, actorID, idempotencyKey, content)
 }
 
-func (s *Operations) Update(ctx context.Context, actor, repositoryID, id string, input entity.Update) (entity.Issue, error) {
+func (s *Operations) Update(ctx context.Context, actor, repositoryID, id string, input issueentity.Update) (issueentity.Issue, error) {
 	r, err := s.Scope(ctx, actor, repositoryID)
 	if err != nil {
-		return entity.Issue{}, err
+		return issueentity.Issue{}, err
 	}
-	if !repositoryDomainEntity.ValidID(id) {
-		return entity.Issue{}, entity.ErrNotFound
+	if !repositoryentity.ValidID(id) {
+		return issueentity.Issue{}, issueentity.ErrNotFound
 	}
 	now := time.Now().UTC().Truncate(time.Microsecond)
-	return s.Store.RunUpdate(ctx, r, id, func(work port.UpdateWork) (entity.Issue, error) {
+	return s.Store.RunUpdate(ctx, r, id, func(work issueport.UpdateWork) (issueentity.Issue, error) {
 		if err := work.CheckRepository(actor); err != nil {
-			return entity.Issue{}, err
+			return issueentity.Issue{}, err
 		}
 		current, err := work.Current()
 		if err != nil {
-			return entity.Issue{}, err
+			return issueentity.Issue{}, err
 		}
-		updated, err := entity.ApplyUpdate(current, actor, input)
+		updated, err := issueentity.ApplyUpdate(current, actor, input)
 		if err != nil || updated.Version == current.Version {
 			return updated, err
 		}
 		if len(updated.LabelIDs) > 0 {
 			if err := work.ValidateLabels(updated.LabelIDs); err != nil {
-				return entity.Issue{}, err
+				return issueentity.Issue{}, err
 			}
 		}
 		if updated.MilestoneID != "" {
 			if err := work.ValidateMilestone(updated.MilestoneID); err != nil {
-				return entity.Issue{}, err
+				return issueentity.Issue{}, err
 			}
 		}
 		updated.UpdatedAt = now

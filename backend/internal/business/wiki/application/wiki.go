@@ -6,7 +6,7 @@ import (
 	"time"
 
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	wikiport "github.com/963sup/line-mini-app-bot/internal/business/wiki/application/port"
 	wikimodel "github.com/963sup/line-mini-app-bot/internal/business/wiki/domain"
 )
@@ -21,7 +21,7 @@ func (s *Service) scope(ctx context.Context, actor, id string) (repositorydto.Co
 		return repositorydto.ContentScope{}, wikimodel.ErrUnavailable
 	}
 	repo, err := s.Repositories.ContentScope(ctx, actor, id)
-	if errors.Is(err, repositoryDomainEntity.ErrNotFound) {
+	if errors.Is(err, repositoryentity.ErrNotFound) {
 		return repositorydto.ContentScope{}, wikimodel.ErrNotFound
 	}
 	return repo, err

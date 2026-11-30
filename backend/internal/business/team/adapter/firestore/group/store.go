@@ -6,12 +6,12 @@ import (
 	"encoding/json"
 	"time"
 
-	db "cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore"
 
-	groupdto "github.com/963sup/line-mini-app-bot/internal/business/team/application/dto"
-	groupport "github.com/963sup/line-mini-app-bot/internal/business/team/application/port"
-	groupentity "github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
-	groupevent "github.com/963sup/line-mini-app-bot/internal/business/team/domain/event"
+	teamdto "github.com/963sup/line-mini-app-bot/internal/business/team/application/dto"
+	teamport "github.com/963sup/line-mini-app-bot/internal/business/team/application/port"
+	teamentity "github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
+	teamevent "github.com/963sup/line-mini-app-bot/internal/business/team/domain/event"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
 	"google.golang.org/grpc/codes"
@@ -19,7 +19,7 @@ import (
 )
 
 type Store struct {
-	Client    *db.Client
+	Client    *firestore.Client
 	ChannelID string
 }
 
@@ -35,20 +35,22 @@ type document struct {
 	EventID   string    `firestore:"eventId"`
 }
 
-func (d document) model() groupentity.Group {
-	return groupentity.Group{ID: d.ID, GroupID: d.GroupID, Name: d.Name, Status: d.Status, Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt}
+func (d document) model() teamentity.Group {
+	return teamentity.Group{ID: d.ID, GroupID: d.GroupID, Name: d.Name, Status: d.Status, Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt}
 }
 
-func (s *Store) channel() *db.DocumentRef { return s.Client.Collection("channels").Doc(s.ChannelID) }
+func (s *Store) channel() *firestore.DocumentRef {
+	return s.Client.Collection("channels").Doc(s.ChannelID)
+}
 
 // The LINE group ID is the document key. Event
 // ordering prevents old deliveries from reactivating a departed group.
-func (s *Store) Observe(ctx context.Context, o groupevent.Observation) error {
+func (s *Store) Observe(ctx context.Context, o teamevent.Observation) error {
 	if !lineid.ValidGroup(o.GroupID) || o.At.IsZero() || o.EventID == "" || (o.Status != "ACTIVE" && o.Status != "INACTIVE") {
-		return groupport.ErrUnavailable
+		return teamport.ErrUnavailable
 	}
 	id, now := o.GroupID, time.Now().UTC()
-	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
+	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		ref := s.channel().Collection("groups").Doc(id)
 		d := document{ID: id, GroupID: o.GroupID, Status: o.Status, Name: o.Name, Version: 1, CreatedAt: now, UpdatedAt: now, EventAt: o.At, EventID: o.EventID}
 		writeGroup := true
@@ -97,49 +99,49 @@ func (s *Store) Observe(ctx context.Context, o groupevent.Observation) error {
 	})
 }
 
-func decode(snap *db.DocumentSnapshot, err error) (groupentity.Group, error) {
+func decode(snap *firestore.DocumentSnapshot, err error) (teamentity.Group, error) {
 	if status.Code(err) == codes.NotFound {
-		return groupentity.Group{}, groupentity.ErrNotFound
+		return teamentity.Group{}, teamentity.ErrNotFound
 	}
 	if err != nil {
-		return groupentity.Group{}, err
+		return teamentity.Group{}, err
 	}
 	d, err := decodeDocument(snap)
 	return d.model(), err
 }
 
-func decodeDocument(snap *db.DocumentSnapshot) (document, error) {
+func decodeDocument(snap *firestore.DocumentSnapshot) (document, error) {
 	var d document
 	if err := snap.DataTo(&d); err != nil {
 		return document{}, err
 	}
 	if !lineid.ValidGroup(d.ID) || d.ID != d.GroupID || d.ID != snap.Ref.ID || d.Version < 1 ||
 		(d.Status != "ACTIVE" && d.Status != "INACTIVE") {
-		return document{}, groupport.ErrUnavailable
+		return document{}, teamport.ErrUnavailable
 	}
 	return d, nil
 }
 
-func (s *Store) GetByID(ctx context.Context, id string) (groupentity.Group, error) {
+func (s *Store) GetByID(ctx context.Context, id string) (teamentity.Group, error) {
 	if !lineid.ValidGroup(id) {
-		return groupentity.Group{}, groupentity.ErrNotFound
+		return teamentity.Group{}, teamentity.ErrNotFound
 	}
 	return decode(s.channel().Collection("groups").Doc(id).Get(ctx))
 }
 
 type cursor struct{ Scope, ID string }
 
-func (s *Store) Candidates(ctx context.Context, user, value string) (groupdto.Page, error) {
-	page := groupdto.Page{Items: []groupentity.Group{}}
+func (s *Store) Candidates(ctx context.Context, user, value string) (teamdto.Page, error) {
+	page := teamdto.Page{Items: []teamentity.Group{}}
 	scope := firestorekey.Digest([]byte(s.ChannelID + ":" + user))
 	c := cursor{}
 	if value != "" {
 		b, err := base64.RawURLEncoding.DecodeString(value)
 		if len(value) > 1024 || err != nil || json.Unmarshal(b, &c) != nil || c.Scope != scope || !lineid.ValidGroup(c.ID) {
-			return page, groupport.ErrCursor
+			return page, teamport.ErrCursor
 		}
 	}
-	q := s.channel().Collection("groupUsers").Doc(firestorekey.Digest([]byte(user))).Collection("groups").OrderBy(db.DocumentID, db.Asc)
+	q := s.channel().Collection("groupUsers").Doc(firestorekey.Digest([]byte(user))).Collection("groups").OrderBy(firestore.DocumentID, firestore.Asc)
 	if c.ID != "" {
 		q = q.StartAfter(c.ID)
 	}

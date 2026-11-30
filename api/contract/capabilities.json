@@ -672,7 +672,7 @@
       "core": "backend/internal/business/summary/domain/entity/summarization/summary.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "backend/internal/business/summary/adapter/messaging/cloudtasks/summarization/queue.go"
+        "backend/internal/business/summary/adapter/messaging/cloudtasks/queue.go"
       ],
       "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
     },

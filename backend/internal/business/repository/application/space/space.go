@@ -7,7 +7,7 @@ import (
 
 	repositoryApplicationDtoSpace "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto/space"
 	repositoryApplicationPortSpace "github.com/963sup/line-mini-app-bot/internal/business/repository/application/port/space"
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	repositoryDomainEntitySpace "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity/space"
 )
 
@@ -18,22 +18,22 @@ type Service struct {
 	Store        repositoryApplicationPortSpace.Store
 }
 
-func (s *Service) scope(ctx context.Context, actor, rid string) (repositoryDomainEntity.Repository, error) {
+func (s *Service) scope(ctx context.Context, actor, rid string) (repositoryentity.Repository, error) {
 	if s == nil || s.Repositories == nil || s.Store == nil {
-		return repositoryDomainEntity.Repository{}, repositoryDomainEntitySpace.ErrUnavailable
+		return repositoryentity.Repository{}, repositoryDomainEntitySpace.ErrUnavailable
 	}
-	if actor == "" || !repositoryDomainEntity.ValidID(rid) {
-		return repositoryDomainEntity.Repository{}, repositoryDomainEntitySpace.ErrNotFound
+	if actor == "" || !repositoryentity.ValidID(rid) {
+		return repositoryentity.Repository{}, repositoryDomainEntitySpace.ErrNotFound
 	}
 	r, e := s.Repositories.Get(ctx, actor, rid)
-	if errors.Is(e, repositoryDomainEntity.ErrNotFound) {
-		return repositoryDomainEntity.Repository{}, repositoryDomainEntitySpace.ErrNotFound
+	if errors.Is(e, repositoryentity.ErrNotFound) {
+		return repositoryentity.Repository{}, repositoryDomainEntitySpace.ErrNotFound
 	}
 	if e != nil {
-		return repositoryDomainEntity.Repository{}, e
+		return repositoryentity.Repository{}, e
 	}
-	if r.ID != rid || r.Status != "ACTIVE" || !repositoryDomainEntity.ValidTypedOwner(r.OwnerType, r.OwnerID) {
-		return repositoryDomainEntity.Repository{}, repositoryDomainEntitySpace.ErrNotFound
+	if r.ID != rid || r.Status != "ACTIVE" || !repositoryentity.ValidTypedOwner(r.OwnerType, r.OwnerID) {
+		return repositoryentity.Repository{}, repositoryDomainEntitySpace.ErrNotFound
 	}
 	return r, nil
 }
@@ -54,7 +54,7 @@ func (s *Service) Get(ctx context.Context, actor, rid, id string) (repositoryDom
 	if e != nil {
 		return repositoryDomainEntitySpace.Space{}, e
 	}
-	if !repositoryDomainEntity.ValidID(id) {
+	if !repositoryentity.ValidID(id) {
 		return repositoryDomainEntitySpace.Space{}, repositoryDomainEntitySpace.ErrNotFound
 	}
 	return s.Store.Get(ctx, r, id)

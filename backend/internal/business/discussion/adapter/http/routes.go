@@ -12,7 +12,7 @@ import (
 	discussionentity "github.com/963sup/line-mini-app-bot/internal/business/discussion/domain/entity"
 
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
-	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -44,7 +44,7 @@ func Register(mux *http.ServeMux, service *discussionapp.Service, auth Authentic
 				return nil
 			}},
 			ErrorHandlerWithOpts: func(_ context.Context, _ error, w http.ResponseWriter, _ *http.Request, _ middleware.ErrorHandlerOpts) {
-				transport.WriteRequestError(w, 400, "invalid_input", "請求資料不符合討論契約。", false)
+				httptransport.WriteRequestError(w, 400, "invalid_input", "請求資料不符合討論契約。", false)
 			},
 		})(next)
 		return http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -54,25 +54,25 @@ func Register(mux *http.ServeMux, service *discussionapp.Service, auth Authentic
 				return
 			}
 			if service == nil {
-				transport.WriteAPIError(w, 503, "not_configured", "討論尚未啟用。")
+				httptransport.WriteAPIError(w, 503, "not_configured", "討論尚未啟用。")
 				return
 			}
 			if r.Method == http.MethodHead {
 				r = r.Clone(r.Context())
 				r.Method = http.MethodGet
 			}
-			if !transport.ValidateUniqueQuery(w, r) {
+			if !httptransport.ValidateUniqueQuery(w, r) {
 				return
 			}
 			if r.Method == http.MethodPost || r.Method == http.MethodPatch {
 				media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 				if err != nil || media != "application/json" {
-					transport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
+					httptransport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
 					return
 				}
 				r.Body = http.MaxBytesReader(w, r.Body, 65536)
 				if r.Method == http.MethodPost && len(r.Header.Values("Idempotency-Key")) != 1 {
-					transport.WriteRequestError(w, 400, "invalid_input", "請提供唯一的重試識別碼。", false)
+					httptransport.WriteRequestError(w, 400, "invalid_input", "請提供唯一的重試識別碼。", false)
 					return
 				}
 			}
@@ -105,7 +105,7 @@ func writeError(w http.ResponseWriter, err error) bool {
 	case errors.Is(err, discussionentity.ErrCreationConflict):
 		code, status, message = "idempotency_conflict", 409, "重試識別碼已用於不同內容，請先確認原討論。"
 	}
-	transport.WriteResourceError(w, status, code, message, err, code == "unavailable")
+	httptransport.WriteResourceError(w, status, code, message, err, code == "unavailable")
 	return true
 }
 
@@ -125,35 +125,35 @@ func (s *discussionServer) ListDiscussions(w http.ResponseWriter, r *http.Reques
 	for _, i := range page.Items {
 		items = append(items, view(i, authentication.UserID(r.Context())))
 	}
-	transport.WriteJSON(w, 200, generated.DiscussionPage{Items: items, NextCursor: page.NextCursor})
+	httptransport.WriteJSON(w, 200, generated.DiscussionPage{Items: items, NextCursor: page.NextCursor})
 }
 
 func (s *discussionServer) GetDiscussion(w http.ResponseWriter, r *http.Request, repositoryId string, id string) {
 	i, err := s.service.Get(r.Context(), authentication.UserID(r.Context()), repositoryId, id)
 	if !writeError(w, err) {
-		transport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
+		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
 func (s *discussionServer) CreateDiscussion(w http.ResponseWriter, r *http.Request, repositoryId string, params generated.CreateDiscussionParams) {
 	var input generated.DiscussionCreation
-	if !transport.ReadJSON(w, r, &input, "討論資料無效。") {
+	if !httptransport.ReadJSON(w, r, &input, "討論資料無效。") {
 		return
 	}
 	i, err := s.service.Create(r.Context(), authentication.UserID(r.Context()), repositoryId, params.IdempotencyKey, discussionentity.Content{Title: input.Title, Body: input.Body})
 	if !writeError(w, err) {
-		transport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
+		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
 func (s *discussionServer) UpdateDiscussion(w http.ResponseWriter, r *http.Request, repositoryId string, id string, _ generated.UpdateDiscussionParams) {
 	var input generated.DiscussionUpdate
-	if !transport.ReadJSON(w, r, &input, "討論資料無效。") {
+	if !httptransport.ReadJSON(w, r, &input, "討論資料無效。") {
 		return
 	}
 	i, err := s.service.Update(r.Context(), authentication.UserID(r.Context()), repositoryId, id, discussionentity.Update{Content: discussionentity.Content{Title: input.Title, Body: input.Body}, ExpectedVersion: input.ExpectedVersion, LabelIDs: input.LabelIds})
 	if !writeError(w, err) {
-		transport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
+		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
@@ -174,27 +174,27 @@ func (s *discussionServer) ListDiscussionComments(w http.ResponseWriter, r *http
 	for _, item := range page.Items {
 		items = append(items, commentView(item, authentication.UserID(r.Context())))
 	}
-	transport.WriteJSON(w, 200, generated.DiscussionCommentPage{Items: items, NextCursor: page.NextCursor})
+	httptransport.WriteJSON(w, 200, generated.DiscussionCommentPage{Items: items, NextCursor: page.NextCursor})
 }
 
 func (s *discussionServer) CreateDiscussionComment(w http.ResponseWriter, r *http.Request, repositoryId string, id string, params generated.CreateDiscussionCommentParams) {
 	var input generated.DiscussionCommentCreation
-	if !transport.ReadJSON(w, r, &input, "討論資料無效。") {
+	if !httptransport.ReadJSON(w, r, &input, "討論資料無效。") {
 		return
 	}
 	item, err := s.service.CreateComment(r.Context(), authentication.UserID(r.Context()), repositoryId, id, params.IdempotencyKey, input.Body)
 	if !writeError(w, err) {
-		transport.WriteJSON(w, 200, commentView(item, authentication.UserID(r.Context())))
+		httptransport.WriteJSON(w, 200, commentView(item, authentication.UserID(r.Context())))
 	}
 }
 
 func (s *discussionServer) UpdateDiscussionComment(w http.ResponseWriter, r *http.Request, repositoryId string, id string, commentId string, _ generated.UpdateDiscussionCommentParams) {
 	var input generated.DiscussionCommentUpdate
-	if !transport.ReadJSON(w, r, &input, "討論資料無效。") {
+	if !httptransport.ReadJSON(w, r, &input, "討論資料無效。") {
 		return
 	}
 	item, err := s.service.UpdateComment(r.Context(), authentication.UserID(r.Context()), repositoryId, id, commentId, input.Body, input.ExpectedVersion)
 	if !writeError(w, err) {
-		transport.WriteJSON(w, 200, commentView(item, authentication.UserID(r.Context())))
+		httptransport.WriteJSON(w, 200, commentView(item, authentication.UserID(r.Context())))
 	}
 }

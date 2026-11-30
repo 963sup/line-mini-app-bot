@@ -7,7 +7,7 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/command"
 	"github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/port"
 	"github.com/963sup/line-mini-app-bot/internal/business/internal/adapter/governancehttp"
-	organization "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
+	organizationentity "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 )
 
@@ -55,7 +55,7 @@ func (h Handler) SetEnterpriseMemberRole(w http.ResponseWriter, r *http.Request,
 			return nil, err
 		}
 		if input.ExpectedVersion == nil {
-			return nil, organization.ErrInvalid
+			return nil, organizationentity.ErrInvalid
 		}
 		change := command.MemberChange{EnterpriseID: enterpriseId, Actor: user, Target: input.UserId, Role: string(input.Role), ExpectedVersion: *input.ExpectedVersion, RequestID: input.RequestId}
 		if err := h.Governance.SetMemberRole(ctx, change); err != nil {
@@ -72,7 +72,7 @@ func (h Handler) GetEnterpriseMembershipState(w http.ResponseWriter, r *http.Req
 			return nil, err
 		}
 		if detail == nil || detail.MembershipVersion == nil {
-			return nil, organization.ErrNotFound
+			return nil, organizationentity.ErrNotFound
 		}
 		return generated.EnterpriseMembershipState{Version: *detail.MembershipVersion}, nil
 	})

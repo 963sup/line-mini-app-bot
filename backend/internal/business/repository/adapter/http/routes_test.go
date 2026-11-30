@@ -4,13 +4,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
 func TestViewKeepsOwnerIdentityAndInteractionProjection(t *testing.T) {
 	owner := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	group := "C" + strings.Repeat("b", 32)
-	got := view(entity.Repository{OwnerType: entity.OwnerUser, OwnerID: owner, InteractionGroupID: group})
+	got := view(repositoryentity.Repository{OwnerType: repositoryentity.OwnerUser, OwnerID: owner, InteractionGroupID: group})
 	if got.OwnerId != owner || got.OwnerType != "USER" {
 		t.Fatalf("owner = %q %q", got.OwnerType, got.OwnerId)
 	}
