@@ -98,3 +98,19 @@ flowchart LR
 ## 邊界檢查
 
 [邊界測試](../../backend/architecture_test.go)掃描 `backend/internal/` 的 Go 生產程式碼，依領域擁有者與 Domain／Application 依賴方向判定同領域核心套件；跨領域例外以該目錄下的套件路徑登錄。[回歸測試](../../backend/architecture_regression_test.go)在暫存 Go module 執行同一支掃描器，驗證允許與拒絕案例。執行方式見[驗證流程](../workflows/verification.md#後端架構測試)。
+
+## 目標模組與資料所有權
+
+業務根目錄為 backend/internal/business。identity、authorization、membership、enterprise、organization、team、repository、project、issue、milestone、label、discussion、wiki 各依需要組織 domain、application、adapter。attendance、explore、journal、object、summary、weather 保留。維持單一部署與既有 Firestore，模組數不決定資料庫或 Bounded Context 數量。
+
+| 寫入權威                                               | 使用者與公開契約                                            |
+| ------------------------------------------------------ | ----------------------------------------------------------- |
+| [Identity](../design/identity.md) 管帳號與綁定         | HTTP／LINE 驗證結果 → ResolveActor → 用例                   |
+| [Authorization](../design/authorization.md) 管決策語意 | 用例 → Decide；解析 Membership 的關係與資源擁有者提供的事實 |
+| Membership 管成員、角色及世代                          | Enterprise、Organization、Team 治理命令透過資格契約協作     |
+| Repository 管庫歸屬與啟用狀態                          | Project 引用來源；庫內模組使用歸屬事實                      |
+| [Milestone](../design/milestone.md) 管目標與歷史       | Issue 引用同庫 ID；進度讀 Issue 提供的統計                  |
+| [Label](../design/label.md) 管定義及名稱鍵             | Issue、Discussion 管各自指派                                |
+| [Wiki](../design/wiki.md) 管頁與修訂                   | 以 Repository 存取決策限制所有頁面及歷史                    |
+
+由消費端 application 定義窄 Port，bootstrap 作為 Composition Root 接入 Adapter。授權讀取歸屬事實的 Port 不得回呼需再次授權的命令。查詢組裝可合併計數與里程碑，避免雙向套件 import。Domain 禁止依賴 transport、Firestore、其他模組的 adapter；禁止跨模組直接寫 collection、平行維護會員表或新增全域 domain。交易適配須讓資格與引用驗證參與提交重試。

@@ -16,3 +16,5 @@ HTTP Adapter 解析 Bearer、Cookie、Origin 與 CSRF 標頭。Bootstrap 驗證�
 建立 Session 時產生隨機 token 與 CSRF，store 以 token 雜湊定位紀錄；以新 Session 替換既有 Session 與續期是兩項操作。讀取核對頻道及效期，續期受更新間隔、剩餘期限與絕對期限限制。登出由 Firestore Adapter 在交易內核對渠道與 CSRF，再撤銷 Session。資料庫 TTL 的清理延遲不會延長可用期限。[Session service 與 store](../../backend/internal/platform/identity/session/) · [公開契約](../../api/contract/identity/identity.yaml)
 
 認證回答本次請求由誰提出。用例再依資源、操作與當前資格裁決；同一人切換導覽範圍不改變成員關係。已進入處理的請求與稍後登出沒有跨用例的全域提交順序。[授權設計](../design/authorization.md)
+
+目前傳遞的 LINE subject 在目標架構由 [Identity](../design/identity.md) 解析為平台 UserID。

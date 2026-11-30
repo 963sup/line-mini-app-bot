@@ -57,3 +57,5 @@ OpenAPI 定義跨程序契約；前端與後端各自使用生成型別。Busine
 - [LINE 整合](line.md)
 - [部署架構](deployment.md)
 - [HTTP 契約入口](../standards/api.md#契約與產物)
+
+目標模組、資料寫入權威及跨域 Port 見[目標業務邊界](boundaries.md#目標模組與資料所有權)。
