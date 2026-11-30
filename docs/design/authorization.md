@@ -148,6 +148,8 @@ flowchart LR
 
 ## 目標模組契約
 
+目前庫權與成員資格由既有用例及 Firestore 交易核對。下列 Decide 是抽取目標。接入平台 UserID 時，須以既有會員鍵讀取同一筆權威關係；撤權後持有效 Session 的使用者也應被拒絕。[資格讀取](../../backend/internal/business/membership/adapter/firestore/qualification.go) · [身分切換條件](identity.md#實作進度與切換條件)
+
 Subject 是 Identity 解析的 Actor。Resource 由權威模組提供 ID、種類及真實歸屬；Scope 由渠道、資源類型及 ID 限定。Permission 是特定資源上的具名 Action，Role 是該 Scope 的 Permission 集合。Grant 表達 Subject 在 Scope 透過有效角色或明示委派取得權限。由 Membership 派生的 Grant 隨其關係讀取，不複製角色表。Ownership 由資源提供，建立者與擁有者各有獨立語意。
 
 Authorization 對外提供 Decide(subject, resource, action)，回傳 allow 或 deny 及內部原因。缺資料、未知 action、撤銷及越界一律拒絕。只依上列矩陣的明示邊繼承；Organization 角色不自動擴及企業，Project 可見性不授權來源內容。多條有效路徑分別求值，撤銷只使該路徑失效。資格有效到撤銷的狀態及事件由原權威保存；決策為唯讀，拒絕稽核不構成 Grant。業務模組在 allow 後檢查自己的狀態與版本。交易重試須重算資格。

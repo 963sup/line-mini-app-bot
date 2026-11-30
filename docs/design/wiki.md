@@ -1,5 +1,7 @@
 # 儲存庫 Wiki
 
+現行頁面與修訂由 Repository 模組的 Wiki 用例及 Firestore adapter 處理。抽取時沿用 PageID、修訂版本及已保存的作者識別。讀取舊修訂仍須核對讀者當下的庫權。[現行 Wiki 交易](../../backend/internal/business/repository/adapter/firestore/wiki.go)
+
 Wiki 以渠道與 RepositoryID 定位，是庫內共同維護的知識頁集合。Issue 追蹤工作，Discussion 保存對話，Object 保存工程資料；三者都不擁有 Page。庫讀者可讀頁與歷史，庫協作者可建立及編輯他人頁面，每次操作核對當前庫權。Revision 以 PageID 及遞增版本定位，提交後不可改寫。頁面建立與修訂提交是可從歷史重建的業務事件。持久化採現有交易能力，無 Git 分支或合併要求。
 
 首版提供目錄、建立、閱讀、修改及版本歷史。每頁有固定 page ID、庫內唯一標題、Markdown 內容及目前版本。首頁可由目錄進入；頁面互引使用固定 ID，改名後舊連結仍可開啟。每次有效修改由 Go 在同一交易更新頁面與修訂，保存作者、時間、標題和內容。提交時核對預期版本，過期回 409 並保留編輯草稿供使用者比對；建立請求重送沿用同一識別鍵。首版以文字與連結為主。
