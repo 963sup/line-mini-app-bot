@@ -4,7 +4,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from verify_candidate import verify_url
+from verify_candidate import smoke_test_miniapp_url
 
 
 class RollbackFailed(RuntimeError):
@@ -54,7 +54,7 @@ def main(project, region, service, expected_liff):
         status = describe()
         if active(status) != (candidate if forward else previous):
             raise ValueError("Live traffic readback mismatch")
-        verify_url(status["url"], expected_liff)
+        smoke_test_miniapp_url(status["url"], expected_liff)
 
     try:
         publish(switch, check)

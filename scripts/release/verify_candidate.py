@@ -6,7 +6,7 @@ from urllib.error import HTTPError
 from urllib.request import urlopen
 
 
-def verify(service, tag, expected_liff_id=None):
+def smoke_test_tagged_candidate(service, tag, expected_liff_id=None):
     targets = [t for t in service["status"]["traffic"] if t.get("tag") == tag]
     if len(targets) != 1:
         raise ValueError("Expected one candidate traffic tag")
@@ -14,11 +14,11 @@ def verify(service, tag, expected_liff_id=None):
     if any(t.get("revisionName") == candidate["revisionName"] and t.get("percent", 0)
            for t in service["status"]["traffic"]):
         raise ValueError("Candidate already receives production traffic")
-    verify_url(candidate["url"], expected_liff_id)
+    smoke_test_miniapp_url(candidate["url"], expected_liff_id)
     return candidate["revisionName"]
 
 
-def verify_url(url, expected_liff_id=None):
+def smoke_test_miniapp_url(url, expected_liff_id=None):
     with urlopen(url + "/api/v1/miniapp/config", timeout=15) as response:
         actual = json.load(response).get("liffId")
         if expected_liff_id and actual != expected_liff_id:
@@ -38,4 +38,5 @@ def verify_url(url, expected_liff_id=None):
 
 if __name__ == "__main__":
     source, tag, target, expected_id = sys.argv[1:]
-    Path(target).write_text(verify(json.loads(Path(source).read_text()), tag, expected_id))
+    service = json.loads(Path(source).read_text())
+    Path(target).write_text(smoke_test_tagged_candidate(service, tag, expected_id))

@@ -39,12 +39,12 @@ type MembershipServer interface {
 	RemoveOrganizationMember(w http.ResponseWriter, r *http.Request, organizationId string, memberId string, params generated.RemoveOrganizationMemberParams)
 }
 
-type PopplerServer interface {
+type PDFTextExtractionServer interface {
 	ExtractPopplerText(w http.ResponseWriter, r *http.Request, params generated.ExtractPopplerTextParams)
 }
 
 type contractServer struct {
-	PopplerServer
+	PDFTextExtractionServer
 	EnterpriseServer
 	TeamServer
 	OrganizationServer

@@ -1564,7 +1564,7 @@
       "core": "backend/internal/business/object/application/document/document.go",
       "specification": "docs/architecture/integration.md",
       "consumers": [
-        "frontend/miniapp/src/business/object/Poppler.tsx"
+        "frontend/miniapp/src/business/object/PDFTextExtraction.tsx"
       ]
     },
     {

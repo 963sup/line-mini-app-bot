@@ -1,4 +1,4 @@
-import { memberGroups } from "../memberGroups";
+import { listMemberGroupOptions } from "../memberGroupOptions";
 import { FormField } from "@/shared/FormField";
 import { PagePanel } from "@/shared/PagePanel";
 import { Button } from "@/shared/ui/button";
@@ -188,7 +188,7 @@ export function View({ mode }: { mode: Mode }) {
     setGroupLoading(true);
     setGroupError("");
     void groupsRead.run(
-      (signal) => memberGroups(request, signal, append ? groupCursor : undefined),
+      (signal) => listMemberGroupOptions(request, signal, append ? groupCursor : undefined),
       (data) => {
         setGroupLoading(false);
         const options = data.items;

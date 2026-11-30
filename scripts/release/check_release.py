@@ -21,7 +21,7 @@ class PendingCI(ValueError):
     pass
 
 
-def verify(sha, build, read=github):
+def verify_main_build_ci(sha, build, read=github):
     source = build.get("sourceProvenance", {}).get("resolvedGitSource", {})
     if (not re.fullmatch(r"[0-9a-f]{40}", sha) or not build.get("buildTriggerId")
             or source.get("revision") != sha or source.get("url", "").removesuffix(".git") != f"https://github.com/{REPO}"):
@@ -46,7 +46,7 @@ if __name__ == "__main__":
     deadline = time.monotonic() + (1800 if "--wait" in sys.argv[3:] else 0)
     while True:
         try:
-            print(verify(sha, build))
+            print(verify_main_build_ci(sha, build))
             break
         except PendingCI:
             if time.monotonic() >= deadline:

@@ -10,7 +10,7 @@ import { Status } from "@/shared/Status";
 import { Spinner } from "@/shared/ui/spinner";
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from "@/shared/ui/empty";
 
-function encode(file: File): Promise<string> {
+function readPDFBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result).split(",")[1]);
@@ -19,7 +19,7 @@ function encode(file: File): Promise<string> {
   });
 }
 
-export function Poppler() {
+export function PDFTextExtraction() {
   const { request, user } = useSession();
   const { run } = useLatestRequest();
   const locked = useRef(false);
@@ -42,7 +42,7 @@ export function Poppler() {
     setNotice("");
     void run(
       async (signal) => {
-        const data = await encode(file);
+        const data = await readPDFBase64(file);
         if (signal.aborted) throw new DOMException("操作已取消", "AbortError");
         return request(
           (client, s) =>

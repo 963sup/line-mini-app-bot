@@ -10,18 +10,23 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "release"))
 from release_lock import change_lock
-from check_release import REPO, WORKFLOW, verify
-from verify_candidate import verify as smoke
+from check_release import REPO, WORKFLOW, verify_main_build_ci
+from verify_candidate import smoke_test_tagged_candidate
 
 
 class ReleaseGate(unittest.TestCase):
     sha = "a" * 40
 
-    def verify(self, *, revision=None, main=None, runs=None):
+    def verify_build(self, *, revision=None, main=None, runs=None):
         source = {"revision": revision or self.sha, "url": f"https://github.com/{REPO}.git"}
         build = {"buildTriggerId": "trigger", "sourceProvenance": {"resolvedGitSource": source}}
-        return verify(self.sha, build, lambda path: {"object": {"sha": main or self.sha}}
-                      if path.startswith("git/ref/") else {"workflow_runs": runs})
+
+        def read(path):
+            if path.startswith("git/ref/"):
+                return {"object": {"sha": main or self.sha}}
+            return {"workflow_runs": runs}
+
+        return verify_main_build_ci(self.sha, build, read)
 
     def test_lock_generation_guards_competing_owners(self):
         name = "releases/project/region/service.lock"
@@ -64,14 +69,14 @@ class ReleaseGate(unittest.TestCase):
     def test_candidate_selection(self):
         run = dict(head_sha=self.sha, head_branch="main", event="push", path=WORKFLOW,
                    status="completed", conclusion="success", html_url="evidence")
-        self.assertEqual(self.verify(runs=[run]), "evidence")
+        self.assertEqual(self.verify_build(runs=[run]), "evidence")
         for changes in [dict(head_sha="b"*40), dict(event="pull_request"), dict(conclusion="failure"),
                         dict(status="in_progress"), dict(path=".github/workflows/other.yml")]:
             with self.subTest(changes=changes), self.assertRaises(ValueError):
-                self.verify(runs=[dict(run, **changes), run])
+                self.verify_build(runs=[dict(run, **changes), run])
         for kwargs in [dict(main="b"*40), dict(revision="b"*40), dict(runs=[])]:
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
-                self.verify(**kwargs)
+                self.verify_build(**kwargs)
 
     def test_promotion_failure_restores_traffic(self):
         from promote import publish
@@ -96,7 +101,7 @@ class ReleaseGate(unittest.TestCase):
     def test_smoke_refuses_active_candidate(self):
         traffic = [{"tag":"candidate", "revisionName":"new"}, {"revisionName":"new", "percent":100}]
         with self.assertRaisesRegex(ValueError, "production traffic"):
-            smoke({"status":{"traffic":traffic}}, "candidate")
+            smoke_test_tagged_candidate({"status":{"traffic":traffic}}, "candidate")
 
 
 if __name__ == "__main__":

@@ -23,7 +23,7 @@ type (
 )
 
 func Register(mux *http.ServeMux, service *documentapp.DocumentTextService, auth Authenticator) {
-	httpapi.RegisterPoppler(mux, &Handler{Service: service}, func(next http.Handler) http.Handler {
+	httpapi.RegisterPDFTextExtraction(mux, &Handler{Service: service}, func(next http.Handler) http.Handler {
 		return http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "no-store")
 			actor, name, ok := auth.Authenticate(w, r)
