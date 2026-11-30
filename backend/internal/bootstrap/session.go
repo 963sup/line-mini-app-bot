@@ -2,8 +2,8 @@ package bootstrap
 
 import (
 	"cloud.google.com/go/firestore"
-	"github.com/963sup/line-mini-app-bot/internal/platform/identity/session"
-	storage "github.com/963sup/line-mini-app-bot/internal/platform/identity/session/firestore"
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication/session"
+	storage "github.com/963sup/line-mini-app-bot/internal/platform/authentication/session/firestore"
 )
 
 func newSessions(firestoreConfigured bool, getFirestore func() (*firestore.Client, error), channel string) (*session.Service, error) {

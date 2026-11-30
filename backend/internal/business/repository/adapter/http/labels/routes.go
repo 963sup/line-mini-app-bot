@@ -12,7 +12,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/963sup/line-mini-app-bot/internal/platform/identity"
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
@@ -41,7 +41,7 @@ func Register(mux *http.ServeMux, service *repositoryApplicationLabels.Service, 
 		validate := middleware.OapiRequestValidatorWithOptions(&document, &middleware.Options{
 			DoNotValidateServers: true,
 			Options: openapi3filter.Options{AuthenticationFunc: func(ctx context.Context, _ *openapi3filter.AuthenticationInput) error {
-				if _, ok := identity.FromContext(ctx); !ok {
+				if _, ok := authentication.FromContext(ctx); !ok {
 					return errors.New("unverified identity")
 				}
 				return nil
@@ -81,7 +81,7 @@ func Register(mux *http.ServeMux, service *repositoryApplicationLabels.Service, 
 			}
 			ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 			defer cancel()
-			validate.ServeHTTP(w, r.WithContext(identity.WithUser(ctx, identity.User{ID: user, Name: name})))
+			validate.ServeHTTP(w, r.WithContext(authentication.WithPrincipal(ctx, authentication.Principal{ID: user, Name: name})))
 		}))
 	})
 }
@@ -116,7 +116,7 @@ func (s *labelServer) ListLabels(w http.ResponseWriter, r *http.Request, reposit
 	if params.Cursor != nil {
 		cursor = *params.Cursor
 	}
-	page, err := s.service.List(r.Context(), identity.UserID(r.Context()), repositoryId, cursor)
+	page, err := s.service.List(r.Context(), authentication.UserID(r.Context()), repositoryId, cursor)
 	if writeError(w, err) {
 		return
 	}
@@ -132,7 +132,7 @@ func (s *labelServer) CreateLabel(w http.ResponseWriter, r *http.Request, reposi
 	if !transport.ReadJSON(w, r, &input, "標籤資料無效。") {
 		return
 	}
-	item, err := s.service.Create(r.Context(), identity.UserID(r.Context()), repositoryId, params.IdempotencyKey, input.Name)
+	item, err := s.service.Create(r.Context(), authentication.UserID(r.Context()), repositoryId, params.IdempotencyKey, input.Name)
 	if !writeError(w, err) {
 		transport.WriteJSON(w, 200, view(item))
 	}
@@ -143,7 +143,7 @@ func (s *labelServer) RenameLabel(w http.ResponseWriter, r *http.Request, reposi
 	if !transport.ReadJSON(w, r, &input, "標籤資料無效。") {
 		return
 	}
-	item, err := s.service.Rename(r.Context(), identity.UserID(r.Context()), repositoryId, id, input.ExpectedName, input.Name)
+	item, err := s.service.Rename(r.Context(), authentication.UserID(r.Context()), repositoryId, id, input.ExpectedName, input.Name)
 	if !writeError(w, err) {
 		transport.WriteJSON(w, 200, view(item))
 	}

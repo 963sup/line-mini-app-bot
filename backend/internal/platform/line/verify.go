@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/963sup/line-mini-app-bot/internal/platform/identity"
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 )
 
 type Verifier struct {
@@ -17,7 +17,7 @@ type Verifier struct {
 	Client    *http.Client
 }
 
-func (v *Verifier) Verify(ctx context.Context, token string) (identity.User, error) {
+func (v *Verifier) Verify(ctx context.Context, token string) (authentication.Principal, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	form := url.Values{"id_token": {token}, "client_id": {v.ChannelID}}
@@ -28,20 +28,20 @@ func (v *Verifier) Verify(ctx context.Context, token string) (identity.User, err
 		strings.NewReader(form.Encode()),
 	)
 	if err != nil {
-		return identity.User{}, identity.ErrUnavailable
+		return authentication.Principal{}, authentication.ErrUnavailable
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	response, err := v.Client.Do(req)
 	if err != nil {
-		return identity.User{}, identity.ErrUnavailable
+		return authentication.Principal{}, authentication.ErrUnavailable
 	}
 	// The response is read-only; closing cannot commit application state.
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode == http.StatusBadRequest || response.StatusCode == http.StatusUnauthorized {
-		return identity.User{}, &identity.TokenRejection{HTTPStatus: response.StatusCode}
+		return authentication.Principal{}, &authentication.TokenRejection{HTTPStatus: response.StatusCode}
 	}
 	if response.StatusCode != http.StatusOK {
-		return identity.User{}, identity.ErrUnavailable
+		return authentication.Principal{}, authentication.ErrUnavailable
 	}
 	var claims struct {
 		Issuer   string `json:"iss"`
@@ -51,12 +51,12 @@ func (v *Verifier) Verify(ctx context.Context, token string) (identity.User, err
 		Name     string `json:"name"`
 	}
 	if err := json.NewDecoder(io.LimitReader(response.Body, 16<<10)).Decode(&claims); err != nil {
-		return identity.User{}, identity.ErrInvalidResponse
+		return authentication.Principal{}, authentication.ErrInvalidResponse
 	}
 	validChannel := claims.Issuer == "https://access.line.me" && claims.Audience == v.ChannelID
 	validUser := claims.Subject != "" && claims.Expires > time.Now().Unix()
 	if !validChannel || !validUser {
-		return identity.User{}, identity.ErrInvalidClaims
+		return authentication.Principal{}, authentication.ErrInvalidClaims
 	}
-	return identity.User{ID: claims.Subject, Name: claims.Name, ExpiresAt: time.Unix(claims.Expires, 0)}, nil
+	return authentication.Principal{ID: claims.Subject, Name: claims.Name, ExpiresAt: time.Unix(claims.Expires, 0)}, nil
 }

@@ -8,13 +8,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/963sup/line-mini-app-bot/internal/platform/identity"
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 )
 
 type rejectedVerifier struct{ err error }
 
-func (v rejectedVerifier) Verify(context.Context, string) (identity.User, error) {
-	return identity.User{}, v.err
+func (v rejectedVerifier) Verify(context.Context, string) (authentication.Principal, error) {
+	return authentication.Principal{}, v.err
 }
 
 func TestRejectedTokenMessageDoesNotExposeProviderDetail(t *testing.T) {
@@ -22,9 +22,9 @@ func TestRejectedTokenMessageDoesNotExposeProviderDetail(t *testing.T) {
 		err        error
 		diagnostic string
 	}{
-		{&identity.TokenRejection{HTTPStatus: 400}, "LINE HTTP 400"},
-		{&identity.TokenRejection{HTTPStatus: 401}, "LINE HTTP 401"},
-		{fmt.Errorf("%w: private@example.com private-token", identity.ErrRejectedToken), ""},
+		{&authentication.TokenRejection{HTTPStatus: 400}, "LINE HTTP 400"},
+		{&authentication.TokenRejection{HTTPStatus: 401}, "LINE HTTP 401"},
+		{fmt.Errorf("%w: private@example.com private-token", authentication.ErrRejectedToken), ""},
 	} {
 		a := Authenticator{ChannelID: "123", Verifier: rejectedVerifier{tc.err}}
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/me", nil)

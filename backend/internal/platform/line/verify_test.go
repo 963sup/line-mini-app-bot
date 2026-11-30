@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/963sup/line-mini-app-bot/internal/platform/identity"
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 )
 
 type verifierTransport func(*http.Request) (*http.Response, error)
@@ -24,12 +24,12 @@ func TestIdentityVerifierPreservesClaimChecks(t *testing.T) {
 		want                            error
 	}{
 		{"valid", "https://access.line.me", "actor", "123", time.Now().Add(time.Hour).Unix(), 200, nil},
-		{"issuer", "https://invalid.example", "actor", "123", time.Now().Add(time.Hour).Unix(), 200, identity.ErrInvalidClaims},
-		{"audience", "https://access.line.me", "actor", "456", time.Now().Add(time.Hour).Unix(), 200, identity.ErrInvalidClaims},
-		{"missing actor", "https://access.line.me", "", "123", time.Now().Add(time.Hour).Unix(), 200, identity.ErrInvalidClaims},
-		{"expired", "https://access.line.me", "actor", "123", time.Now().Add(-time.Hour).Unix(), 200, identity.ErrInvalidClaims},
-		{"rejected", "", "", "", 0, 400, identity.ErrRejectedToken},
-		{"unavailable", "", "", "", 0, 500, identity.ErrUnavailable},
+		{"issuer", "https://invalid.example", "actor", "123", time.Now().Add(time.Hour).Unix(), 200, authentication.ErrInvalidClaims},
+		{"audience", "https://access.line.me", "actor", "456", time.Now().Add(time.Hour).Unix(), 200, authentication.ErrInvalidClaims},
+		{"missing actor", "https://access.line.me", "", "123", time.Now().Add(time.Hour).Unix(), 200, authentication.ErrInvalidClaims},
+		{"expired", "https://access.line.me", "actor", "123", time.Now().Add(-time.Hour).Unix(), 200, authentication.ErrInvalidClaims},
+		{"rejected", "", "", "", 0, 400, authentication.ErrRejectedToken},
+		{"unavailable", "", "", "", 0, 500, authentication.ErrUnavailable},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			v := &Verifier{ChannelID: "123", Client: &http.Client{Transport: verifierTransport(func(r *http.Request) (*http.Response, error) {
@@ -59,11 +59,11 @@ func TestRejectedTokenExposesOnlyProviderStatus(t *testing.T) {
 			return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(`{"error":"invalid_request","error_description":"private@example.com token%2Fencoded private-token"}`))}, nil
 		})}}
 		_, err := v.Verify(context.Background(), "private-token")
-		var rejected *identity.TokenRejection
-		if !errors.Is(err, identity.ErrRejectedToken) || !errors.As(err, &rejected) || rejected.HTTPStatus != status {
+		var rejected *authentication.TokenRejection
+		if !errors.Is(err, authentication.ErrRejectedToken) || !errors.As(err, &rejected) || rejected.HTTPStatus != status {
 			t.Fatalf("lost rejection status: %v", err)
 		}
-		if err.Error() != identity.ErrRejectedToken.Error() {
+		if err.Error() != authentication.ErrRejectedToken.Error() {
 			t.Fatal("provider body escaped error boundary")
 		}
 	}

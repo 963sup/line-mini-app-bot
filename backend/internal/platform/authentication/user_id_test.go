@@ -1,4 +1,4 @@
-package identity
+package authentication
 
 import (
 	"context"
@@ -7,7 +7,7 @@ import (
 
 func TestUserID(t *testing.T) {
 	ctx := context.Background()
-	if UserID(ctx) != "" || UserID(WithUser(ctx, User{ID: "actor"})) != "actor" {
+	if UserID(ctx) != "" || UserID(WithPrincipal(ctx, Principal{ID: "actor"})) != "actor" {
 		t.Fatal("unexpected user ID")
 	}
 }

@@ -11,7 +11,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/963sup/line-mini-app-bot/internal/platform/identity"
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
@@ -40,7 +40,7 @@ func Register(mux *http.ServeMux, service *repositoryApplicationStatistics.Servi
 		validate := middleware.OapiRequestValidatorWithOptions(&document, &middleware.Options{
 			DoNotValidateServers: true,
 			Options: openapi3filter.Options{AuthenticationFunc: func(ctx context.Context, _ *openapi3filter.AuthenticationInput) error {
-				if _, ok := identity.FromContext(ctx); !ok {
+				if _, ok := authentication.FromContext(ctx); !ok {
 					return errors.New("unverified identity")
 				}
 				return nil
@@ -68,13 +68,13 @@ func Register(mux *http.ServeMux, service *repositoryApplicationStatistics.Servi
 			}
 			ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 			defer cancel()
-			validate.ServeHTTP(w, r.WithContext(identity.WithUser(ctx, identity.User{ID: user, Name: name})))
+			validate.ServeHTTP(w, r.WithContext(authentication.WithPrincipal(ctx, authentication.Principal{ID: user, Name: name})))
 		}))
 	})
 }
 
 func (s *statisticsServer) GetRepositoryStatistics(w http.ResponseWriter, r *http.Request, repositoryId string) {
-	u, _ := identity.FromContext(r.Context())
+	u, _ := authentication.FromContext(r.Context())
 	v, e := s.service.Get(r.Context(), u.ID, repositoryId)
 	if e != nil {
 		if errors.Is(e, repositoryDomainEntityStatistics.ErrNotFound) {

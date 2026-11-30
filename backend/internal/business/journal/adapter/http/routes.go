@@ -14,7 +14,7 @@ import (
 	journaldto "github.com/963sup/line-mini-app-bot/internal/business/journal/application/dto"
 	journalport "github.com/963sup/line-mini-app-bot/internal/business/journal/application/port"
 	journalentity "github.com/963sup/line-mini-app-bot/internal/business/journal/domain/entity"
-	"github.com/963sup/line-mini-app-bot/internal/platform/identity"
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
@@ -41,7 +41,7 @@ func Register(mux *http.ServeMux, service journalport.Operations, auth Authentic
 		validate := middleware.OapiRequestValidatorWithOptions(&document, &middleware.Options{
 			DoNotValidateServers: true,
 			Options: openapi3filter.Options{AuthenticationFunc: func(ctx context.Context, _ *openapi3filter.AuthenticationInput) error {
-				if _, ok := identity.FromContext(ctx); !ok {
+				if _, ok := authentication.FromContext(ctx); !ok {
 					return errors.New("unverified identity")
 				}
 				return nil
@@ -80,7 +80,7 @@ func Register(mux *http.ServeMux, service journalport.Operations, auth Authentic
 			}
 			ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 			defer cancel()
-			validate.ServeHTTP(w, r.WithContext(identity.WithUser(ctx, identity.User{ID: user, Name: name})))
+			validate.ServeHTTP(w, r.WithContext(authentication.WithPrincipal(ctx, authentication.Principal{ID: user, Name: name})))
 		}))
 	})
 }
@@ -153,7 +153,7 @@ func (s *journalServer) CreateJournal(w http.ResponseWriter, r *http.Request, p 
 	for _, i := range b.TomorrowItems {
 		d.Tomorrow = append(d.Tomorrow, journalentity.Work{Name: i.Name, Percent: i.ExpectedCompletionPercent, Reference: source(i.Reference), ObjectID: i.ObjectId, SpaceIDs: i.SpaceIds})
 	}
-	e, err := s.service.Create(r.Context(), identity.UserID(r.Context()), p.IdempotencyKey, d)
+	e, err := s.service.Create(r.Context(), authentication.UserID(r.Context()), p.IdempotencyKey, d)
 	if !replyError(w, err) {
 		transport.WriteJSON(w, 201, view(e))
 	}
@@ -163,7 +163,7 @@ func (s *journalServer) GetJournal(w http.ResponseWriter, r *http.Request, id st
 	if !s.enabled(w) {
 		return
 	}
-	e, err := s.service.Get(r.Context(), identity.UserID(r.Context()), id)
+	e, err := s.service.Get(r.Context(), authentication.UserID(r.Context()), id)
 	if !replyError(w, err) {
 		transport.WriteJSON(w, 200, view(e))
 	}
@@ -186,7 +186,7 @@ func (s *journalServer) ListJournals(w http.ResponseWriter, r *http.Request, p g
 	if p.Cursor != nil {
 		f.Cursor = *p.Cursor
 	}
-	page, err := s.service.List(r.Context(), identity.UserID(r.Context()), f)
+	page, err := s.service.List(r.Context(), authentication.UserID(r.Context()), f)
 	if replyError(w, err) {
 		return
 	}

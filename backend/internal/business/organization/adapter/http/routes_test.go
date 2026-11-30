@@ -26,10 +26,10 @@ import (
 	grouphttp "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/http/group"
 	teamline "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/line"
 	teamdomain "github.com/963sup/line-mini-app-bot/internal/business/team/domain"
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication/session"
+	sessionsdb "github.com/963sup/line-mini-app-bot/internal/platform/authentication/session/firestore"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
-	"github.com/963sup/line-mini-app-bot/internal/platform/identity"
-	"github.com/963sup/line-mini-app-bot/internal/platform/identity/session"
-	sessionsdb "github.com/963sup/line-mini-app-bot/internal/platform/identity/session/firestore"
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/groupapproval"
 	"github.com/963sup/line-mini-app-bot/internal/testutil/membershipfixture"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
@@ -42,11 +42,11 @@ import (
 
 type actor string
 
-func (a *actor) Verify(_ context.Context, token string) (identity.User, error) {
+func (a *actor) Verify(_ context.Context, token string) (authentication.Principal, error) {
 	if token != "fixture" {
-		return identity.User{}, identity.ErrRejectedToken
+		return authentication.Principal{}, authentication.ErrRejectedToken
 	}
-	return identity.User{ID: string(*a), Name: "Tester", ExpiresAt: time.Now().Add(time.Hour)}, nil
+	return authentication.Principal{ID: string(*a), Name: "Tester", ExpiresAt: time.Now().Add(time.Hour)}, nil
 }
 
 type member bool

@@ -11,7 +11,7 @@ import (
 	issueapplication "github.com/963sup/line-mini-app-bot/internal/business/issue/application"
 	issuedto "github.com/963sup/line-mini-app-bot/internal/business/issue/application/dto"
 	issueentity "github.com/963sup/line-mini-app-bot/internal/business/issue/domain/entity"
-	"github.com/963sup/line-mini-app-bot/internal/platform/identity"
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
@@ -38,7 +38,7 @@ func Register(mux *http.ServeMux, service *issueapplication.Service, auth Authen
 		validate := middleware.OapiRequestValidatorWithOptions(&document, &middleware.Options{
 			DoNotValidateServers: true,
 			Options: openapi3filter.Options{AuthenticationFunc: func(ctx context.Context, _ *openapi3filter.AuthenticationInput) error {
-				if _, ok := identity.FromContext(ctx); !ok {
+				if _, ok := authentication.FromContext(ctx); !ok {
 					return errors.New("unverified identity")
 				}
 				return nil
@@ -78,7 +78,7 @@ func Register(mux *http.ServeMux, service *issueapplication.Service, auth Authen
 			}
 			ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 			defer cancel()
-			validate.ServeHTTP(w, r.WithContext(identity.WithUser(ctx, identity.User{ID: user, Name: name})))
+			validate.ServeHTTP(w, r.WithContext(authentication.WithPrincipal(ctx, authentication.Principal{ID: user, Name: name})))
 		}))
 	})
 }
@@ -125,21 +125,21 @@ func (s *issueServer) ListIssues(w http.ResponseWriter, r *http.Request, reposit
 	if params.Query != nil {
 		f.Query = *params.Query
 	}
-	page, err := s.service.List(r.Context(), identity.UserID(r.Context()), repositoryId, f)
+	page, err := s.service.List(r.Context(), authentication.UserID(r.Context()), repositoryId, f)
 	if writeError(w, err) {
 		return
 	}
 	items := make([]generated.Issue, 0, len(page.Items))
 	for _, i := range page.Items {
-		items = append(items, view(i, identity.UserID(r.Context())))
+		items = append(items, view(i, authentication.UserID(r.Context())))
 	}
 	transport.WriteJSON(w, 200, generated.IssuePage{Items: items, NextCursor: page.NextCursor})
 }
 
 func (s *issueServer) GetIssue(w http.ResponseWriter, r *http.Request, repositoryId string, id string) {
-	i, err := s.service.Get(r.Context(), identity.UserID(r.Context()), repositoryId, id)
+	i, err := s.service.Get(r.Context(), authentication.UserID(r.Context()), repositoryId, id)
 	if !writeError(w, err) {
-		transport.WriteJSON(w, 200, view(i, identity.UserID(r.Context())))
+		transport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
@@ -148,9 +148,9 @@ func (s *issueServer) CreateIssue(w http.ResponseWriter, r *http.Request, reposi
 	if !transport.ReadJSON(w, r, &input, "問題資料無效。") {
 		return
 	}
-	i, err := s.service.Create(r.Context(), identity.UserID(r.Context()), repositoryId, params.IdempotencyKey, issueentity.Content{Title: input.Title, Body: input.Body})
+	i, err := s.service.Create(r.Context(), authentication.UserID(r.Context()), repositoryId, params.IdempotencyKey, issueentity.Content{Title: input.Title, Body: input.Body})
 	if !writeError(w, err) {
-		transport.WriteJSON(w, 200, view(i, identity.UserID(r.Context())))
+		transport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
@@ -171,8 +171,8 @@ func (s *issueServer) UpdateIssue(w http.ResponseWriter, r *http.Request, reposi
 		}
 		milestone = &v
 	}
-	i, err := s.service.Update(r.Context(), identity.UserID(r.Context()), repositoryId, id, issueentity.Update{Content: issueentity.Content{Title: input.Title, Body: input.Body}, State: string(input.State), ExpectedVersion: input.ExpectedVersion, LabelIDs: input.LabelIds, MilestoneID: milestone})
+	i, err := s.service.Update(r.Context(), authentication.UserID(r.Context()), repositoryId, id, issueentity.Update{Content: issueentity.Content{Title: input.Title, Body: input.Body}, State: string(input.State), ExpectedVersion: input.ExpectedVersion, LabelIDs: input.LabelIds, MilestoneID: milestone})
 	if !writeError(w, err) {
-		transport.WriteJSON(w, 200, view(i, identity.UserID(r.Context())))
+		transport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }

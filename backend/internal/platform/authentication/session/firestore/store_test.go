@@ -7,9 +7,9 @@ import (
 	"time"
 
 	db "cloud.google.com/go/firestore"
-	"github.com/963sup/line-mini-app-bot/internal/platform/identity"
-	"github.com/963sup/line-mini-app-bot/internal/platform/identity/session"
-	storage "github.com/963sup/line-mini-app-bot/internal/platform/identity/session/firestore"
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication/session"
+	storage "github.com/963sup/line-mini-app-bot/internal/platform/authentication/session/firestore"
 )
 
 func TestRevocationAndExpiry(t *testing.T) {
@@ -30,7 +30,7 @@ func TestRevocationAndExpiry(t *testing.T) {
 	svc := session.New(store, "channel")
 	now := time.Now().UTC().Truncate(time.Second)
 	svc.Now = func() time.Time { return now }
-	_, token, csrf, err := svc.Create(ctx, identity.User{ID: "actor", ExpiresAt: now.Add(time.Hour)}, "")
+	_, token, csrf, err := svc.Create(ctx, authentication.Principal{ID: "actor", ExpiresAt: now.Add(time.Hour)}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

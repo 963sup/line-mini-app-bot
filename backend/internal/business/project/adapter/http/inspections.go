@@ -7,7 +7,7 @@ import (
 import (
 	"net/http"
 
-	"github.com/963sup/line-mini-app-bot/internal/platform/identity"
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 
 	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
@@ -18,7 +18,7 @@ func inspectionView(v projectDomainEntity.InspectionSubmission) generated.Inspec
 }
 
 func (s *projectServer) ListInspectionSubmissions(w http.ResponseWriter, r *http.Request, sid, pid, item string) {
-	entries, err := s.service.Inspections(r.Context(), identity.UserID(r.Context()), sid, pid, item, nil)
+	entries, err := s.service.Inspections(r.Context(), authentication.UserID(r.Context()), sid, pid, item, nil)
 	if !writeError(w, err) {
 		views := make([]generated.InspectionSubmission, 0, len(entries))
 		for _, entry := range entries {
@@ -33,7 +33,7 @@ func (s *projectServer) SubmitInspection(w http.ResponseWriter, r *http.Request,
 	if !transport.ReadJSON(w, r, &input, "資料無效。") {
 		return
 	}
-	entries, err := s.service.Inspections(r.Context(), identity.UserID(r.Context()), sid, pid, item, &input.Note)
+	entries, err := s.service.Inspections(r.Context(), authentication.UserID(r.Context()), sid, pid, item, &input.Note)
 	if !writeError(w, err) {
 		transport.WriteJSON(w, http.StatusOK, inspectionView(entries[0]))
 	}

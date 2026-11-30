@@ -11,7 +11,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/963sup/line-mini-app-bot/internal/platform/identity"
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 )
 
 var (
@@ -27,7 +27,7 @@ const (
 )
 
 type Session struct {
-	User                             identity.User
+	User                             authentication.Principal
 	ChannelID                        string
 	CreatedAt, ExpiresAt             time.Time
 	CSRFHash                         string
@@ -77,7 +77,7 @@ func randomToken() string {
 	return base64.RawURLEncoding.EncodeToString(raw[:])
 }
 
-func (s *Service) Create(ctx context.Context, user identity.User, previous string) (Session, string, string, error) {
+func (s *Service) Create(ctx context.Context, user authentication.Principal, previous string) (Session, string, string, error) {
 	now := s.now()
 	absolute := now.Add(AbsoluteLifetime)
 	if user.ExpiresAt.Before(absolute) {

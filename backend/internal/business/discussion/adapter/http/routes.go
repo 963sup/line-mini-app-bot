@@ -11,7 +11,7 @@ import (
 	discussiondto "github.com/963sup/line-mini-app-bot/internal/business/discussion/application/dto"
 	discussionentity "github.com/963sup/line-mini-app-bot/internal/business/discussion/domain/entity"
 
-	"github.com/963sup/line-mini-app-bot/internal/platform/identity"
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
@@ -38,7 +38,7 @@ func Register(mux *http.ServeMux, service *discussionapp.Service, auth Authentic
 		validate := middleware.OapiRequestValidatorWithOptions(&document, &middleware.Options{
 			DoNotValidateServers: true,
 			Options: openapi3filter.Options{AuthenticationFunc: func(ctx context.Context, _ *openapi3filter.AuthenticationInput) error {
-				if _, ok := identity.FromContext(ctx); !ok {
+				if _, ok := authentication.FromContext(ctx); !ok {
 					return errors.New("unverified identity")
 				}
 				return nil
@@ -78,7 +78,7 @@ func Register(mux *http.ServeMux, service *discussionapp.Service, auth Authentic
 			}
 			ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 			defer cancel()
-			validate.ServeHTTP(w, r.WithContext(identity.WithUser(ctx, identity.User{ID: user, Name: name})))
+			validate.ServeHTTP(w, r.WithContext(authentication.WithPrincipal(ctx, authentication.Principal{ID: user, Name: name})))
 		}))
 	})
 }
@@ -117,21 +117,21 @@ func (s *discussionServer) ListDiscussions(w http.ResponseWriter, r *http.Reques
 	if params.Query != nil {
 		f.Query = *params.Query
 	}
-	page, err := s.service.List(r.Context(), identity.UserID(r.Context()), repositoryId, f)
+	page, err := s.service.List(r.Context(), authentication.UserID(r.Context()), repositoryId, f)
 	if writeError(w, err) {
 		return
 	}
 	items := make([]generated.Discussion, 0, len(page.Items))
 	for _, i := range page.Items {
-		items = append(items, view(i, identity.UserID(r.Context())))
+		items = append(items, view(i, authentication.UserID(r.Context())))
 	}
 	transport.WriteJSON(w, 200, generated.DiscussionPage{Items: items, NextCursor: page.NextCursor})
 }
 
 func (s *discussionServer) GetDiscussion(w http.ResponseWriter, r *http.Request, repositoryId string, id string) {
-	i, err := s.service.Get(r.Context(), identity.UserID(r.Context()), repositoryId, id)
+	i, err := s.service.Get(r.Context(), authentication.UserID(r.Context()), repositoryId, id)
 	if !writeError(w, err) {
-		transport.WriteJSON(w, 200, view(i, identity.UserID(r.Context())))
+		transport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
@@ -140,9 +140,9 @@ func (s *discussionServer) CreateDiscussion(w http.ResponseWriter, r *http.Reque
 	if !transport.ReadJSON(w, r, &input, "討論資料無效。") {
 		return
 	}
-	i, err := s.service.Create(r.Context(), identity.UserID(r.Context()), repositoryId, params.IdempotencyKey, discussionentity.Content{Title: input.Title, Body: input.Body})
+	i, err := s.service.Create(r.Context(), authentication.UserID(r.Context()), repositoryId, params.IdempotencyKey, discussionentity.Content{Title: input.Title, Body: input.Body})
 	if !writeError(w, err) {
-		transport.WriteJSON(w, 200, view(i, identity.UserID(r.Context())))
+		transport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
@@ -151,9 +151,9 @@ func (s *discussionServer) UpdateDiscussion(w http.ResponseWriter, r *http.Reque
 	if !transport.ReadJSON(w, r, &input, "討論資料無效。") {
 		return
 	}
-	i, err := s.service.Update(r.Context(), identity.UserID(r.Context()), repositoryId, id, discussionentity.Update{Content: discussionentity.Content{Title: input.Title, Body: input.Body}, ExpectedVersion: input.ExpectedVersion, LabelIDs: input.LabelIds})
+	i, err := s.service.Update(r.Context(), authentication.UserID(r.Context()), repositoryId, id, discussionentity.Update{Content: discussionentity.Content{Title: input.Title, Body: input.Body}, ExpectedVersion: input.ExpectedVersion, LabelIDs: input.LabelIds})
 	if !writeError(w, err) {
-		transport.WriteJSON(w, 200, view(i, identity.UserID(r.Context())))
+		transport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
@@ -166,13 +166,13 @@ func (s *discussionServer) ListDiscussionComments(w http.ResponseWriter, r *http
 	if params.Cursor != nil {
 		cursor = *params.Cursor
 	}
-	page, err := s.service.ListComments(r.Context(), identity.UserID(r.Context()), repositoryId, id, cursor)
+	page, err := s.service.ListComments(r.Context(), authentication.UserID(r.Context()), repositoryId, id, cursor)
 	if writeError(w, err) {
 		return
 	}
 	items := make([]generated.DiscussionComment, 0, len(page.Items))
 	for _, item := range page.Items {
-		items = append(items, commentView(item, identity.UserID(r.Context())))
+		items = append(items, commentView(item, authentication.UserID(r.Context())))
 	}
 	transport.WriteJSON(w, 200, generated.DiscussionCommentPage{Items: items, NextCursor: page.NextCursor})
 }
@@ -182,9 +182,9 @@ func (s *discussionServer) CreateDiscussionComment(w http.ResponseWriter, r *htt
 	if !transport.ReadJSON(w, r, &input, "討論資料無效。") {
 		return
 	}
-	item, err := s.service.CreateComment(r.Context(), identity.UserID(r.Context()), repositoryId, id, params.IdempotencyKey, input.Body)
+	item, err := s.service.CreateComment(r.Context(), authentication.UserID(r.Context()), repositoryId, id, params.IdempotencyKey, input.Body)
 	if !writeError(w, err) {
-		transport.WriteJSON(w, 200, commentView(item, identity.UserID(r.Context())))
+		transport.WriteJSON(w, 200, commentView(item, authentication.UserID(r.Context())))
 	}
 }
 
@@ -193,8 +193,8 @@ func (s *discussionServer) UpdateDiscussionComment(w http.ResponseWriter, r *htt
 	if !transport.ReadJSON(w, r, &input, "討論資料無效。") {
 		return
 	}
-	item, err := s.service.UpdateComment(r.Context(), identity.UserID(r.Context()), repositoryId, id, commentId, input.Body, input.ExpectedVersion)
+	item, err := s.service.UpdateComment(r.Context(), authentication.UserID(r.Context()), repositoryId, id, commentId, input.Body, input.ExpectedVersion)
 	if !writeError(w, err) {
-		transport.WriteJSON(w, 200, commentView(item, identity.UserID(r.Context())))
+		transport.WriteJSON(w, 200, commentView(item, authentication.UserID(r.Context())))
 	}
 }

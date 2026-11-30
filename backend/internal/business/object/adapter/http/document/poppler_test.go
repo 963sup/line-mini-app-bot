@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	operations "github.com/963sup/line-mini-app-bot/internal/business/object/application/document"
-	"github.com/963sup/line-mini-app-bot/internal/platform/identity"
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 )
 
@@ -34,7 +34,7 @@ func TestExtractionErrorResponses(t *testing.T) {
 		t.Run(tc.code, func(t *testing.T) {
 			h := Handler{Service: &operations.DocumentTextService{Extractor: failedExtraction{tc.err}}}
 			req := httptest.NewRequest("POST", "/", strings.NewReader(`{"filename":"sample.pdf","data":"JVBERi0="}`))
-			req = req.WithContext(identity.WithUser(req.Context(), identity.User{ID: "actor"}))
+			req = req.WithContext(authentication.WithPrincipal(req.Context(), authentication.Principal{ID: "actor"}))
 			w := httptest.NewRecorder()
 			h.ExtractPopplerText(w, req, generated.ExtractPopplerTextParams{})
 			var result struct{ Error struct{ Code string } }

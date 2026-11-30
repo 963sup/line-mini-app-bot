@@ -12,7 +12,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/963sup/line-mini-app-bot/internal/platform/identity"
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
@@ -41,7 +41,7 @@ func Register(mux *http.ServeMux, service *repositoryApplicationMilestones.Servi
 		validate := middleware.OapiRequestValidatorWithOptions(&document, &middleware.Options{
 			DoNotValidateServers: true,
 			Options: openapi3filter.Options{AuthenticationFunc: func(ctx context.Context, _ *openapi3filter.AuthenticationInput) error {
-				if _, ok := identity.FromContext(ctx); !ok {
+				if _, ok := authentication.FromContext(ctx); !ok {
 					return errors.New("unverified identity")
 				}
 				return nil
@@ -81,7 +81,7 @@ func Register(mux *http.ServeMux, service *repositoryApplicationMilestones.Servi
 			}
 			ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 			defer cancel()
-			validate.ServeHTTP(w, r.WithContext(identity.WithUser(ctx, identity.User{ID: user, Name: name})))
+			validate.ServeHTTP(w, r.WithContext(authentication.WithPrincipal(ctx, authentication.Principal{ID: user, Name: name})))
 		}))
 	})
 }
@@ -121,21 +121,21 @@ func (s *milestoneServer) ListMilestones(w http.ResponseWriter, r *http.Request,
 	if p.Cursor != nil {
 		cursor = *p.Cursor
 	}
-	page, e := s.service.List(r.Context(), identity.UserID(r.Context()), repositoryId, cursor)
+	page, e := s.service.List(r.Context(), authentication.UserID(r.Context()), repositoryId, cursor)
 	if writeError(w, e) {
 		return
 	}
 	items := make([]generated.Milestone, 0, len(page.Items))
 	for _, i := range page.Items {
-		items = append(items, view(i, identity.UserID(r.Context())))
+		items = append(items, view(i, authentication.UserID(r.Context())))
 	}
 	transport.WriteJSON(w, 200, generated.MilestonePage{Items: items, NextCursor: page.NextCursor})
 }
 
 func (s *milestoneServer) GetMilestone(w http.ResponseWriter, r *http.Request, repositoryId, id string) {
-	i, e := s.service.Get(r.Context(), identity.UserID(r.Context()), repositoryId, id)
+	i, e := s.service.Get(r.Context(), authentication.UserID(r.Context()), repositoryId, id)
 	if !writeError(w, e) {
-		transport.WriteJSON(w, 200, view(i, identity.UserID(r.Context())))
+		transport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
@@ -144,9 +144,9 @@ func (s *milestoneServer) CreateMilestone(w http.ResponseWriter, r *http.Request
 	if !transport.ReadJSON(w, r, &input, "資料無效。") {
 		return
 	}
-	i, e := s.service.Create(r.Context(), identity.UserID(r.Context()), repositoryId, p.IdempotencyKey, repositoryDomainEntityMilestones.Content{Title: input.Title, Body: input.Body, DueDate: input.DueDate})
+	i, e := s.service.Create(r.Context(), authentication.UserID(r.Context()), repositoryId, p.IdempotencyKey, repositoryDomainEntityMilestones.Content{Title: input.Title, Body: input.Body, DueDate: input.DueDate})
 	if !writeError(w, e) {
-		transport.WriteJSON(w, 200, view(i, identity.UserID(r.Context())))
+		transport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
@@ -155,8 +155,8 @@ func (s *milestoneServer) UpdateMilestone(w http.ResponseWriter, r *http.Request
 	if !transport.ReadJSON(w, r, &input, "資料無效。") {
 		return
 	}
-	i, e := s.service.Update(r.Context(), identity.UserID(r.Context()), repositoryId, id, repositoryDomainEntityMilestones.Update{Content: repositoryDomainEntityMilestones.Content{Title: input.Title, Body: input.Body, DueDate: input.DueDate}, ExpectedVersion: input.ExpectedVersion, State: string(input.State)})
+	i, e := s.service.Update(r.Context(), authentication.UserID(r.Context()), repositoryId, id, repositoryDomainEntityMilestones.Update{Content: repositoryDomainEntityMilestones.Content{Title: input.Title, Body: input.Body, DueDate: input.DueDate}, ExpectedVersion: input.ExpectedVersion, State: string(input.State)})
 	if !writeError(w, e) {
-		transport.WriteJSON(w, 200, view(i, identity.UserID(r.Context())))
+		transport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }

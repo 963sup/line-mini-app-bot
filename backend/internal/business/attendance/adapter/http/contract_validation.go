@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/963sup/line-mini-app-bot/internal/platform/identity"
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/getkin/kin-openapi/openapi3"
@@ -41,7 +41,7 @@ func validateAttendanceContract(spec *openapi3.T, next http.Handler, bot *Attend
 	validate := middleware.OapiRequestValidatorWithOptions(&document, &middleware.Options{
 		DoNotValidateServers: true,
 		Options: openapi3filter.Options{AuthenticationFunc: func(ctx context.Context, _ *openapi3filter.AuthenticationInput) error {
-			if _, ok := identity.FromContext(ctx); !ok {
+			if _, ok := authentication.FromContext(ctx); !ok {
 				return errors.New("identity was not verified")
 			}
 			return nil
@@ -94,7 +94,7 @@ func validateAttendanceContract(spec *openapi3.T, next http.Handler, bot *Attend
 			transport.WriteAPIError(w, http.StatusBadRequest, "invalid_idempotency_key", "重試識別碼無效。")
 			return
 		}
-		validate.ServeHTTP(w, r.WithContext(identity.WithUser(r.Context(), identity.User{ID: user, Name: name})))
+		validate.ServeHTTP(w, r.WithContext(authentication.WithPrincipal(r.Context(), authentication.Principal{ID: user, Name: name})))
 	}))
 }
 

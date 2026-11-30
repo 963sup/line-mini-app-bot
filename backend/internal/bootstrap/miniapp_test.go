@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/963sup/line-mini-app-bot/internal/platform/identity"
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	identityline "github.com/963sup/line-mini-app-bot/internal/platform/line"
 	navigation "github.com/963sup/line-mini-app-bot/internal/transport/line/navigation"
 	"github.com/line/line-bot-sdk-go/v8/linebot/messaging_api"
@@ -92,7 +92,7 @@ func TestMiniAppProfiles(t *testing.T) {
 				if audience == test.channelID && err != nil {
 					t.Fatal(err)
 				}
-				if audience != test.channelID && !errors.Is(err, identity.ErrInvalidClaims) {
+				if audience != test.channelID && !errors.Is(err, authentication.ErrInvalidClaims) {
 					t.Fatalf("accepted another audience: %v", err)
 				}
 			}

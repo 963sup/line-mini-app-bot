@@ -15,7 +15,7 @@ import (
 
 	objectport "github.com/963sup/line-mini-app-bot/internal/business/object/application/port"
 
-	"github.com/963sup/line-mini-app-bot/internal/platform/identity"
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
@@ -44,7 +44,7 @@ func Register(mux *http.ServeMux, service *objectApplication.Service, auth Authe
 		validate := middleware.OapiRequestValidatorWithOptions(&document, &middleware.Options{
 			DoNotValidateServers: true,
 			Options: openapi3filter.Options{AuthenticationFunc: func(ctx context.Context, _ *openapi3filter.AuthenticationInput) error {
-				if _, ok := identity.FromContext(ctx); !ok {
+				if _, ok := authentication.FromContext(ctx); !ok {
 					return errors.New("unverified identity")
 				}
 				return nil
@@ -91,7 +91,7 @@ func Register(mux *http.ServeMux, service *objectApplication.Service, auth Authe
 			}
 			ctx, cancel := context.WithTimeout(r.Context(), timeout)
 			defer cancel()
-			validate.ServeHTTP(w, r.WithContext(identity.WithUser(ctx, identity.User{ID: user, Name: name})))
+			validate.ServeHTTP(w, r.WithContext(authentication.WithPrincipal(ctx, authentication.Principal{ID: user, Name: name})))
 		}))
 	})
 }
@@ -144,21 +144,21 @@ func (s *objectServer) ListObjects(w http.ResponseWriter, r *http.Request, rid s
 	if p.Cursor != nil {
 		cursor = *p.Cursor
 	}
-	page, e := s.service.List(r.Context(), identity.UserID(r.Context()), rid, cursor, value(p.ParentId))
+	page, e := s.service.List(r.Context(), authentication.UserID(r.Context()), rid, cursor, value(p.ParentId))
 	if writeError(w, e) {
 		return
 	}
 	items := make([]generated.Object, 0, len(page.Items))
 	for _, i := range page.Items {
-		items = append(items, view(i, identity.UserID(r.Context())))
+		items = append(items, view(i, authentication.UserID(r.Context())))
 	}
 	transport.WriteJSON(w, 200, generated.ObjectPage{Items: items, NextCursor: page.NextCursor})
 }
 
 func (s *objectServer) GetObject(w http.ResponseWriter, r *http.Request, rid, id string) {
-	i, e := s.service.Get(r.Context(), identity.UserID(r.Context()), rid, id)
+	i, e := s.service.Get(r.Context(), authentication.UserID(r.Context()), rid, id)
 	if !writeError(w, e) {
-		transport.WriteJSON(w, 200, view(i, identity.UserID(r.Context())))
+		transport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
@@ -175,9 +175,9 @@ func (s *objectServer) CreateObject(w http.ResponseWriter, r *http.Request, rid 
 		return
 	}
 	c := objectDomainEntity.Content{ParentID: value(in.ParentId), SpaceID: value(in.SpaceId), CompletedQuantity: value(in.CompletedQuantity), Name: in.Name, Description: value(in.Description), Type: value(in.Type), Quantity: value(in.Quantity), Unit: value(in.Unit), SourceDocument: value(in.SourceDocument), SourceRevision: value(in.SourceRevision), SourceItemNo: value(in.SourceItemNo), SourcePages: value(in.SourcePages), MaterialCode: value(in.MaterialCode)}
-	i, e := s.service.Create(r.Context(), identity.UserID(r.Context()), rid, p.IdempotencyKey, c)
+	i, e := s.service.Create(r.Context(), authentication.UserID(r.Context()), rid, p.IdempotencyKey, c)
 	if !writeError(w, e) {
-		transport.WriteJSON(w, 200, view(i, identity.UserID(r.Context())))
+		transport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
@@ -187,11 +187,11 @@ func (s *objectServer) UpdateObject(w http.ResponseWriter, r *http.Request, rid,
 		return
 	}
 	u := objectDomainEntity.Update{SpaceID: in.SpaceId, Content: objectDomainEntity.Content{CompletedQuantity: value(in.CompletedQuantity), Name: in.Name, Description: in.Description, Type: in.Type, Quantity: in.Quantity, Unit: in.Unit, SourceDocument: value(in.SourceDocument), SourceRevision: value(in.SourceRevision), SourceItemNo: value(in.SourceItemNo), SourcePages: value(in.SourcePages), MaterialCode: value(in.MaterialCode)}, Status: statusValue(in.Status), CompletedQuantity: in.CompletedQuantity, ExpectedVersion: in.ExpectedVersion, Sources: objectDomainEntity.SourceUpdate{SourceDocument: in.SourceDocument, SourceRevision: in.SourceRevision, SourceItemNo: in.SourceItemNo, SourcePages: in.SourcePages, MaterialCode: in.MaterialCode}}
-	actor, _ := identity.FromContext(r.Context())
+	actor, _ := authentication.FromContext(r.Context())
 	u.ActorDisplayName = actor.Name
 	i, e := s.service.Update(r.Context(), actor.ID, rid, id, u)
 	if !writeError(w, e) {
-		transport.WriteJSON(w, 200, view(i, identity.UserID(r.Context())))
+		transport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
@@ -211,7 +211,7 @@ func (s *objectServer) ExtractObjectCandidates(w http.ResponseWriter, r *http.Re
 		transport.WriteAPIError(w, 400, "invalid_document", "請選擇 8 MiB 以內的非空文件。")
 		return
 	}
-	result, err := s.service.ExtractCandidates(r.Context(), identity.UserID(r.Context()), rid, objectApplicationDto.Document{Filename: in.Filename, Data: in.Data})
+	result, err := s.service.ExtractCandidates(r.Context(), authentication.UserID(r.Context()), rid, objectApplicationDto.Document{Filename: in.Filename, Data: in.Data})
 	out := generated.ObjectCandidateResult{Status: "completed", Candidates: []generated.ObjectCandidate{}, RawResponse: string(result.RawResponse)}
 	switch {
 	case err == nil:
@@ -251,7 +251,7 @@ func templateVersion(n int64) *int64 {
 }
 
 func (s *objectServer) ListObjectQuantityChanges(w http.ResponseWriter, r *http.Request, rid string, p generated.ListObjectQuantityChangesParams) {
-	page, err := s.service.ListQuantityChanges(r.Context(), identity.UserID(r.Context()), rid, value(p.Cursor))
+	page, err := s.service.ListQuantityChanges(r.Context(), authentication.UserID(r.Context()), rid, value(p.Cursor))
 	if writeError(w, err) {
 		return
 	}

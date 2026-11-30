@@ -1,4 +1,4 @@
-package identity
+package authentication
 
 import (
 	"context"
@@ -7,12 +7,12 @@ import (
 )
 
 type (
-	User struct {
+	Principal struct {
 		ID, Name  string
 		ExpiresAt time.Time
 	}
 	Verifier interface {
-		Verify(context.Context, string) (User, error)
+		Verify(context.Context, string) (Principal, error)
 	}
 )
 
@@ -31,12 +31,12 @@ func (e *TokenRejection) Unwrap() error { return ErrRejectedToken }
 
 type userKey struct{}
 
-func WithUser(ctx context.Context, user User) context.Context {
+func WithPrincipal(ctx context.Context, user Principal) context.Context {
 	return context.WithValue(ctx, userKey{}, user)
 }
 
-func FromContext(ctx context.Context) (User, bool) {
-	user, ok := ctx.Value(userKey{}).(User)
+func FromContext(ctx context.Context) (Principal, bool) {
+	user, ok := ctx.Value(userKey{}).(Principal)
 	return user, ok && user.ID != ""
 }
 

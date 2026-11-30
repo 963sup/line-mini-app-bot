@@ -13,7 +13,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/963sup/line-mini-app-bot/internal/platform/identity"
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
@@ -42,7 +42,7 @@ func Register(mux *http.ServeMux, service *repositoryApplicationWiki.Service, au
 		validate := middleware.OapiRequestValidatorWithOptions(&document, &middleware.Options{
 			DoNotValidateServers: true,
 			Options: openapi3filter.Options{AuthenticationFunc: func(ctx context.Context, _ *openapi3filter.AuthenticationInput) error {
-				if _, ok := identity.FromContext(ctx); !ok {
+				if _, ok := authentication.FromContext(ctx); !ok {
 					return errors.New("unverified identity")
 				}
 				return nil
@@ -82,7 +82,7 @@ func Register(mux *http.ServeMux, service *repositoryApplicationWiki.Service, au
 			}
 			ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 			defer cancel()
-			validate.ServeHTTP(w, r.WithContext(identity.WithUser(ctx, identity.User{ID: user, Name: name})))
+			validate.ServeHTTP(w, r.WithContext(authentication.WithPrincipal(ctx, authentication.Principal{ID: user, Name: name})))
 		}))
 	})
 }
@@ -128,7 +128,7 @@ func page(p repositoryDomainEntityWiki.Page) generated.WikiPage {
 }
 
 func (s *wikiServer) GetWikiPage(w http.ResponseWriter, r *http.Request, rid, id string) {
-	p, e := s.service.Get(r.Context(), identity.UserID(r.Context()), rid, id)
+	p, e := s.service.Get(r.Context(), authentication.UserID(r.Context()), rid, id)
 	if !handleError(w, e) {
 		transport.WriteJSON(w, 200, page(p))
 	}
@@ -147,7 +147,7 @@ func (s *wikiServer) list(w http.ResponseWriter, r *http.Request, rid, id string
 	if cursor != nil {
 		token = *cursor
 	}
-	items, next, e := s.service.List(r.Context(), identity.UserID(r.Context()), rid, id, token)
+	items, next, e := s.service.List(r.Context(), authentication.UserID(r.Context()), rid, id, token)
 	if handleError(w, e) {
 		return
 	}
@@ -183,7 +183,7 @@ func (s *wikiServer) UpdateWikiPage(w http.ResponseWriter, r *http.Request, rid,
 }
 
 func (s *wikiServer) save(w http.ResponseWriter, r *http.Request, rid, id, key string, v int64, title, body string) {
-	p, e := s.service.Save(r.Context(), identity.UserID(r.Context()), rid, id, key, v, title, body)
+	p, e := s.service.Save(r.Context(), authentication.UserID(r.Context()), rid, id, key, v, title, body)
 	if !handleError(w, e) {
 		transport.WriteJSON(w, 200, page(p))
 	}

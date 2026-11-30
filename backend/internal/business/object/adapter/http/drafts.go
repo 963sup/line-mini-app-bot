@@ -8,7 +8,7 @@ import (
 
 	object "github.com/963sup/line-mini-app-bot/internal/business/object/application"
 	objectport "github.com/963sup/line-mini-app-bot/internal/business/object/application/port"
-	"github.com/963sup/line-mini-app-bot/internal/platform/identity"
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 )
@@ -24,7 +24,7 @@ func (s *objectServer) PrepareObjectTemplateDraft(w http.ResponseWriter, r *http
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
 	defer cancel()
-	result, err := s.service.PrepareTemplateDraft(ctx, identity.UserID(ctx), object.DraftPreparation{Source: string(in.Source), Filename: value(in.Filename), Data: data, Name: value(in.Name), Conditions: value(in.Conditions)})
+	result, err := s.service.PrepareTemplateDraft(ctx, authentication.UserID(ctx), object.DraftPreparation{Source: string(in.Source), Filename: value(in.Filename), Data: data, Name: value(in.Name), Conditions: value(in.Conditions)})
 	if err != nil {
 		switch {
 		case errors.Is(err, objectport.ErrPreparationInvalidDocument):

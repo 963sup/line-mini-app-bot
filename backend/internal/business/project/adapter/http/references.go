@@ -7,7 +7,7 @@ import (
 import (
 	"net/http"
 
-	"github.com/963sup/line-mini-app-bot/internal/platform/identity"
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 
 	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
@@ -46,7 +46,7 @@ func (s *projectServer) ListProjectReferences(w http.ResponseWriter, r *http.Req
 	if p.Cursor != nil {
 		cursor = *p.Cursor
 	}
-	page, e := s.service.ListReferences(r.Context(), identity.UserID(r.Context()), sid, pid, cursor)
+	page, e := s.service.ListReferences(r.Context(), authentication.UserID(r.Context()), sid, pid, cursor)
 	if writeError(w, e) {
 		return
 	}
@@ -66,16 +66,16 @@ func (s *projectServer) AddProjectReference(w http.ResponseWriter, r *http.Reque
 	if input.SourceRepositoryId != nil {
 		ref.SourceRepositoryID = *input.SourceRepositoryId
 	}
-	value, e := s.service.AddReference(r.Context(), identity.UserID(r.Context()), sid, pid, ref, input.ExpectedVersion)
+	value, e := s.service.AddReference(r.Context(), authentication.UserID(r.Context()), sid, pid, ref, input.ExpectedVersion)
 	if !writeError(w, e) {
-		transport.WriteJSON(w, 200, view(value, identity.UserID(r.Context())))
+		transport.WriteJSON(w, 200, view(value, authentication.UserID(r.Context())))
 	}
 }
 
 func (s *projectServer) RemoveProjectReference(w http.ResponseWriter, r *http.Request, sid, pid, itemID string, p generated.RemoveProjectReferenceParams) {
-	value, e := s.service.RemoveReference(r.Context(), identity.UserID(r.Context()), sid, pid, itemID, p.ExpectedVersion)
+	value, e := s.service.RemoveReference(r.Context(), authentication.UserID(r.Context()), sid, pid, itemID, p.ExpectedVersion)
 	if !writeError(w, e) {
-		transport.WriteJSON(w, 200, view(value, identity.UserID(r.Context())))
+		transport.WriteJSON(w, 200, view(value, authentication.UserID(r.Context())))
 	}
 }
 
@@ -93,7 +93,7 @@ func (s *projectServer) GetProjectReferenceState(w http.ResponseWriter, r *http.
 	if p.SourceId != nil {
 		ref.SourceID = *p.SourceId
 	}
-	present, matches, err := s.service.ReferenceState(r.Context(), identity.UserID(r.Context()), ownerID, pid, ref, p.DesiredPresent)
+	present, matches, err := s.service.ReferenceState(r.Context(), authentication.UserID(r.Context()), ownerID, pid, ref, p.DesiredPresent)
 	if !writeError(w, err) {
 		transport.WriteJSON(w, 200, generated.ProjectReferenceState{Present: present, Matches: matches})
 	}

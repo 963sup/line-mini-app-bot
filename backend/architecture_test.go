@@ -40,11 +40,11 @@ func TestDependencyBoundaries(t *testing.T) {
 		"business/object/application/command":     {"business/repository/domain/entity"},
 		"business/object/application/query":       {"business/repository/domain/entity"},
 		"business/object/application/port":        {"business/repository/domain/entity"},
-		"platform/identity":                       {},
+		"platform/authentication":                 {},
 	}
 	allowedTransport := map[string][]string{
 		"transport/line":             {"platform/line", "platform/line/lineid"},
-		"transport/http/identity":    {"platform/identity", "platform/identity/session", "transport/http", "transport/http/api", "transport/http/api/generated"},
+		"transport/http/identity":    {"platform/authentication", "platform/authentication/session", "transport/http", "transport/http/api", "transport/http/api/generated"},
 		"transport/http/api":         {"transport/http", "transport/http/api/generated"},
 		"transport/http/geolocation": {"transport/http/browser"},
 		"transport/line/navigation":  {"transport/line"},

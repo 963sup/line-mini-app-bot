@@ -7,7 +7,7 @@ import (
 	"net/http"
 
 	operations "github.com/963sup/line-mini-app-bot/internal/business/object/application/document"
-	"github.com/963sup/line-mini-app-bot/internal/platform/identity"
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
 	httpapi "github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
@@ -36,7 +36,7 @@ func Register(mux *http.ServeMux, service *operations.DocumentTextService, auth 
 				return
 			}
 			r.Body = http.MaxBytesReader(w, r.Body, 12<<20)
-			next.ServeHTTP(w, r.WithContext(identity.WithUser(r.Context(), identity.User{ID: actor, Name: name})))
+			next.ServeHTTP(w, r.WithContext(authentication.WithPrincipal(r.Context(), authentication.Principal{ID: actor, Name: name})))
 		}))
 	})
 }
@@ -50,7 +50,7 @@ func (h *Handler) ExtractPopplerText(w http.ResponseWriter, r *http.Request, _ g
 		transport.WriteAPIError(w, 400, "invalid_document", "請選擇 8 MiB 以內的非空 PDF。")
 		return
 	}
-	text, err := h.Service.ExtractText(r.Context(), identity.UserID(r.Context()), operations.Document{Filename: in.Filename, Data: in.Data})
+	text, err := h.Service.ExtractText(r.Context(), authentication.UserID(r.Context()), operations.Document{Filename: in.Filename, Data: in.Data})
 	if err == nil {
 		transport.WriteJSON(w, 200, generated.PopplerText{Text: text})
 		return

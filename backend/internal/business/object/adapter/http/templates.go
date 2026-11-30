@@ -8,7 +8,7 @@ import (
 
 	"github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/template"
-	"github.com/963sup/line-mini-app-bot/internal/platform/identity"
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 )
@@ -37,7 +37,7 @@ func (s *objectServer) CreateObjectTemplate(w http.ResponseWriter, r *http.Reque
 	for i, n := range in.Nodes {
 		nodes[i] = template.Node{ID: n.Id, ParentID: value(n.ParentId), Name: n.Name, Description: value(n.Description), Type: value(n.Type), Quantity: value(n.Quantity), Unit: value(n.Unit)}
 	}
-	actor := identity.UserID(r.Context())
+	actor := authentication.UserID(r.Context())
 	input := dto.TemplateCreation{Name: in.Name, Nodes: nodes}
 	if in.TemplateId != nil || in.BaseVersion != nil {
 		if rid != "" || in.TemplateId == nil || in.BaseVersion == nil || *in.BaseVersion < 1 || *in.TemplateId == "" {
@@ -60,7 +60,7 @@ func (s *objectServer) CreateObjectTemplate(w http.ResponseWriter, r *http.Reque
 }
 
 func (s *objectServer) ListObjectTemplates(w http.ResponseWriter, r *http.Request, rid string, p generated.ListObjectTemplatesParams) {
-	actor := identity.UserID(r.Context())
+	actor := authentication.UserID(r.Context())
 	var page dto.TemplatePage
 	var e error
 	if p.Scope != nil && *p.Scope == "personal" {
@@ -79,7 +79,7 @@ func (s *objectServer) ListObjectTemplates(w http.ResponseWriter, r *http.Reques
 }
 
 func (s *objectServer) GetObjectTemplate(w http.ResponseWriter, r *http.Request, rid, id string) {
-	t, e := s.service.GetTemplate(r.Context(), identity.UserID(r.Context()), rid, id)
+	t, e := s.service.GetTemplate(r.Context(), authentication.UserID(r.Context()), rid, id)
 	if !writeTemplateError(w, e) {
 		transport.WriteJSON(w, 200, templateView(t))
 	}
@@ -98,7 +98,7 @@ func (s *objectServer) InstantiateObjectTemplate(w http.ResponseWriter, r *http.
 		}
 		edits = append(edits, nodes)
 	}
-	actor := identity.UserID(r.Context())
+	actor := authentication.UserID(r.Context())
 	var result dto.TemplateInstance
 	var e error
 	if p.Scope != nil && *p.Scope == "personal" {

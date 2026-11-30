@@ -10,7 +10,7 @@ import (
 
 	journaldto "github.com/963sup/line-mini-app-bot/internal/business/journal/application/dto"
 	journalentity "github.com/963sup/line-mini-app-bot/internal/business/journal/domain/entity"
-	"github.com/963sup/line-mini-app-bot/internal/platform/identity"
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 )
 
@@ -134,7 +134,7 @@ func TestJournalRoutes(t *testing.T) {
 		// The adapter itself must not promote client names to authoritative snapshots,
 		// even when invoked without the request validator.
 		r := httptest.NewRequest("POST", base, strings.NewReader(spoofed))
-		r = r.WithContext(identity.WithUser(r.Context(), identity.User{ID: "actor"}))
+		r = r.WithContext(authentication.WithPrincipal(r.Context(), authentication.Principal{ID: "actor"}))
 		w := httptest.NewRecorder()
 		(&journalServer{f}).CreateJournal(w, r, generated.CreateJournalParams{IdempotencyKey: key})
 		if w.Code != 201 || f.saved.Today[0].ObjectName != "" || len(f.saved.Today[0].SpaceNames) != 0 {

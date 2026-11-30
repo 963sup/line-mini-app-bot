@@ -7,8 +7,8 @@ import (
 	"time"
 
 	db "cloud.google.com/go/firestore"
-	"github.com/963sup/line-mini-app-bot/internal/platform/identity"
-	"github.com/963sup/line-mini-app-bot/internal/platform/identity/session"
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication/session"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -71,7 +71,7 @@ func decode(snapshot *db.DocumentSnapshot) (session.Session, error) {
 		return session.Session{}, session.ErrInvalid
 	}
 	value := session.Session{
-		User: identity.User{ID: doc.UserID, Name: doc.DisplayName}, ChannelID: doc.ChannelID,
+		User: authentication.Principal{ID: doc.UserID, Name: doc.DisplayName}, ChannelID: doc.ChannelID,
 		CreatedAt: doc.CreatedAt, ExpiresAt: doc.ExpiresAt, CSRFHash: doc.CSRFHash,
 	}
 	if doc.SchemaVersion == 2 {
