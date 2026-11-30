@@ -42,6 +42,7 @@ export type EditorNavigation = {
 
 export function View({
   ref,
+  ownerType,
   ownerId,
   projectId,
   initialSource,
@@ -53,12 +54,13 @@ export function View({
   canWrite,
 }: {
   ref?: Ref<EditorNavigation>;
+  ownerType: "user" | "organization";
   ownerId: string;
   projectId: string;
   initialSource: string;
   copyFrom?: Creation["copyFrom"];
-  destinations: { id: string; name: string }[];
-  onCopy: (destination: string) => void;
+  destinations: { kind: "user" | "organization"; id: string; name: string }[];
+  onCopy: (kind: "user" | "organization", destination: string) => void;
   onSelect: (id: string) => void;
   onBlocked: (value: boolean) => void;
   canWrite: () => boolean;
@@ -139,7 +141,9 @@ export function View({
       focusOnOpen.current = false;
     }
   }, [mode, projectId]);
-  const copyDestinations = destinations.filter((owner) => owner.id !== ownerId);
+  const copyDestinations = destinations.filter(
+    (owner) => owner.kind !== ownerType || owner.id !== ownerId,
+  );
   const canEdit = selected?.canEdit === true;
 
   const load = useCallback(
@@ -155,9 +159,12 @@ export function View({
         (signal) =>
           request(
             (client, s) =>
-              client.GET("/api/v1/owners/{ownerId}/projects", {
+              client.GET("/api/v1/owners/{ownerType}/{ownerId}/projects", {
                 signal: s,
-                params: { path: { ownerId }, query: { cursor: nextCursor || undefined } },
+                params: {
+                  path: { ownerType, ownerId },
+                  query: { cursor: nextCursor || undefined },
+                },
               }),
             { signal },
           ),
@@ -180,7 +187,7 @@ export function View({
         },
       );
     },
-    [user, request, ownerId, readRun],
+    [user, request, ownerType, ownerId, readRun],
   );
   useEffect(() => {
     load();
@@ -213,9 +220,9 @@ export function View({
         (signal) =>
           request(
             (client, s) =>
-              client.GET("/api/v1/owners/{ownerId}/projects/{id}", {
+              client.GET("/api/v1/owners/{ownerType}/{ownerId}/projects/{id}", {
                 signal: s,
-                params: { path: { ownerId, id } },
+                params: { path: { ownerType, ownerId, id } },
               }),
             { signal },
           ),
@@ -230,7 +237,7 @@ export function View({
         },
       );
     },
-    [user, request, ownerId, detailRequest.run, show, canWrite],
+    [user, request, ownerType, ownerId, detailRequest.run, show, canWrite],
   );
   useEffect(() => {
     detailRequest.cancel();
@@ -311,9 +318,9 @@ export function View({
       (signal) =>
         request(
           (client, s) =>
-            client.POST("/api/v1/owners/{ownerId}/projects", {
+            client.POST("/api/v1/owners/{ownerType}/{ownerId}/projects", {
               signal: s,
-              params: { path: { ownerId }, header: { "Idempotency-Key": pending.key } },
+              params: { path: { ownerType, ownerId }, header: { "Idempotency-Key": pending.key } },
               body: pending.body,
             }),
           { signal },
@@ -361,9 +368,9 @@ export function View({
       (signal) =>
         request(
           (client, s) =>
-            client.PATCH("/api/v1/owners/{ownerId}/projects/{id}", {
+            client.PATCH("/api/v1/owners/{ownerType}/{ownerId}/projects/{id}", {
               signal: s,
-              params: { path: { ownerId, id } },
+              params: { path: { ownerType, ownerId, id } },
               body: {
                 title: title.trim(),
                 body: body.trim(),
@@ -514,13 +521,19 @@ export function View({
                     value=""
                     disabled={busy || detailBusy || uncertain || referencesBlocked}
                     onChange={(event) => {
-                      const destination = event.target.value;
-                      if (destination) discard.navigate(() => onCopy(destination));
+                      const destination = copyDestinations.find(
+                        (owner) => owner.kind + ":" + owner.id === event.target.value,
+                      );
+                      if (destination)
+                        discard.navigate(() => onCopy(destination.kind, destination.id));
                     }}
                   >
                     <NativeSelectOption value="">選擇副本目的地</NativeSelectOption>
                     {copyDestinations.map((owner) => (
-                      <NativeSelectOption key={owner.id} value={owner.id}>
+                      <NativeSelectOption
+                        key={owner.kind + ":" + owner.id}
+                        value={owner.kind + ":" + owner.id}
+                      >
                         {owner.name}
                       </NativeSelectOption>
                     ))}
@@ -583,6 +596,7 @@ export function View({
                 </FieldSet>
                 {mode === "create" && !copyFrom && (
                   <SourcePicker
+                    ownerType={ownerType}
                     key={ownerId}
                     ownerId={ownerId}
                     initialSource={initialSource}
@@ -607,6 +621,7 @@ export function View({
       )}
       {selected && (
         <Items
+          ownerType={ownerType}
           key={selected.id + ":" + selected.version}
           ownerId={ownerId}
           sourceRepositoryId={selected.defaultRepositoryId ?? ""}

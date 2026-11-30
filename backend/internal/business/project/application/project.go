@@ -8,7 +8,6 @@ import (
 	projectApplicationDto "github.com/963sup/line-mini-app-bot/internal/business/project/application/dto"
 	projectApplicationPort "github.com/963sup/line-mini-app-bot/internal/business/project/application/port"
 	projectDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/project/domain/entity"
-	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
 )
 
 var creationKey = regexp.MustCompile(`^[A-Za-z0-9_-]{16,128}$`)
@@ -20,18 +19,18 @@ type Service struct {
 	Store   projectApplicationPort.Store
 }
 
-func (s *Service) resolveProjectScope(ctx context.Context, actor, id string) (projectApplicationPort.Scope, error) {
+func (s *Service) resolveProjectScope(ctx context.Context, actor, ownerType, id string) (projectApplicationPort.Scope, error) {
 	if s == nil || s.Sources == nil || s.Store == nil {
 		return projectApplicationPort.Scope{}, projectDomainEntity.ErrUnavailable
 	}
-	scope := projectApplicationPort.Scope{OwnerID: id, Actor: actor}
-	if projectDomainEntity.IsOrganizationOwner(scope.OwnerID) {
+	scope := projectApplicationPort.Scope{OwnerType: ownerType, OwnerID: id, Actor: actor}
+	if ownerType == "organization" && projectDomainEntity.IsOrganizationOwner(scope.OwnerID) {
 		if s.AuthorizeOrganization == nil {
 			return scope, projectDomainEntity.ErrUnavailable
 		}
 		return scope, s.AuthorizeOrganization(ctx, actor, scope.OwnerID)
 	}
-	if lineid.ValidUser(scope.OwnerID) {
+	if ownerType == "user" && projectDomainEntity.ValidOwner(scope.OwnerID) {
 		if actor != scope.OwnerID {
 			return projectApplicationPort.Scope{}, projectDomainEntity.ErrNotFound
 		}
@@ -45,7 +44,7 @@ func (s *Service) progress(ctx context.Context, r projectApplicationPort.Scope, 
 		p.SourceAvailable = false
 		return nil
 	}
-	_, err := s.Sources.Authorize(ctx, r.Actor, p.DefaultRepositoryID, r.OwnerID)
+	_, err := s.Sources.Authorize(ctx, r.Actor, p.DefaultRepositoryID, r.OwnerType, r.OwnerID)
 	if err != nil {
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			return err
@@ -76,8 +75,8 @@ func (s *Service) committed(ctx context.Context, r projectApplicationPort.Scope,
 	return p, nil
 }
 
-func (s *Service) List(ctx context.Context, actor, ownerID, cursor string) (projectApplicationDto.Page, error) {
-	r, e := s.resolveProjectScope(ctx, actor, ownerID)
+func (s *Service) List(ctx context.Context, actor, ownerType, ownerID, cursor string) (projectApplicationDto.Page, error) {
+	r, e := s.resolveProjectScope(ctx, actor, ownerType, ownerID)
 	if e != nil {
 		return projectApplicationDto.Page{}, e
 	}
@@ -96,8 +95,8 @@ func (s *Service) List(ctx context.Context, actor, ownerID, cursor string) (proj
 	return page, nil
 }
 
-func (s *Service) Get(ctx context.Context, actor, ownerID, id string) (projectDomainEntity.Project, error) {
-	r, e := s.resolveProjectScope(ctx, actor, ownerID)
+func (s *Service) Get(ctx context.Context, actor, ownerType, ownerID, id string) (projectDomainEntity.Project, error) {
+	r, e := s.resolveProjectScope(ctx, actor, ownerType, ownerID)
 	if e != nil {
 		return projectDomainEntity.Project{}, e
 	}
@@ -111,13 +110,13 @@ func (s *Service) Get(ctx context.Context, actor, ownerID, id string) (projectDo
 	return result, err
 }
 
-func (s *Service) Create(ctx context.Context, actor, ownerID, key string, c projectDomainEntity.Content) (projectDomainEntity.Project, error) {
-	r, e := s.resolveProjectScope(ctx, actor, ownerID)
+func (s *Service) Create(ctx context.Context, actor, ownerType, ownerID, key string, c projectDomainEntity.Content) (projectDomainEntity.Project, error) {
+	r, e := s.resolveProjectScope(ctx, actor, ownerType, ownerID)
 	if e != nil {
 		return projectDomainEntity.Project{}, e
 	}
 	if c.CopyOwnerID != "" || c.CopyProjectID != "" {
-		if c.SourceRepositoryID != "" || !projectDomainEntity.ValidID(c.CopyProjectID) || !projectDomainEntity.ValidOwner(c.CopyOwnerID) {
+		if c.SourceRepositoryID != "" || !projectDomainEntity.ValidID(c.CopyProjectID) || !projectDomainEntity.ValidTypedOwner(c.CopyOwnerType, c.CopyOwnerID) {
 			return projectDomainEntity.Project{}, projectDomainEntity.ErrInput
 		}
 	}
@@ -125,7 +124,7 @@ func (s *Service) Create(ctx context.Context, actor, ownerID, key string, c proj
 		if !projectDomainEntity.ValidID(c.SourceRepositoryID) {
 			return projectDomainEntity.Project{}, projectDomainEntity.ErrInput
 		}
-		if _, e = s.Sources.Authorize(ctx, actor, c.SourceRepositoryID, r.OwnerID); e != nil {
+		if _, e = s.Sources.Authorize(ctx, actor, c.SourceRepositoryID, r.OwnerType, r.OwnerID); e != nil {
 			return projectDomainEntity.Project{}, e
 		}
 	}
@@ -138,8 +137,8 @@ func (s *Service) Create(ctx context.Context, actor, ownerID, key string, c proj
 	return s.committed(ctx, r, value, e)
 }
 
-func (s *Service) Update(ctx context.Context, actor, ownerID, id string, input projectDomainEntity.Update) (projectDomainEntity.Project, error) {
-	r, e := s.resolveProjectScope(ctx, actor, ownerID)
+func (s *Service) Update(ctx context.Context, actor, ownerType, ownerID, id string, input projectDomainEntity.Update) (projectDomainEntity.Project, error) {
+	r, e := s.resolveProjectScope(ctx, actor, ownerType, ownerID)
 	if e != nil {
 		return projectDomainEntity.Project{}, e
 	}
@@ -159,7 +158,7 @@ func (s *Service) Update(ctx context.Context, actor, ownerID, id string, input p
 			if !projectDomainEntity.ValidID(input.LinkRepositoryID) {
 				return projectDomainEntity.Project{}, projectDomainEntity.ErrInput
 			}
-			r.SelectedSource, e = s.Sources.Authorize(ctx, actor, input.LinkRepositoryID, "")
+			r.SelectedSource, e = s.Sources.Authorize(ctx, actor, input.LinkRepositoryID, "", "")
 			if e != nil {
 				return projectDomainEntity.Project{}, e
 			}
@@ -221,8 +220,8 @@ func updateProject(work projectApplicationPort.UpdateWork, actor string, input p
 	return work.Save(actor, current, updated, writes)
 }
 
-func (s *Service) ListItems(ctx context.Context, actor, ownerID, id, cursor string) (projectDomainEntity.ItemPage, error) {
-	r, e := s.resolveProjectScope(ctx, actor, ownerID)
+func (s *Service) ListItems(ctx context.Context, actor, ownerType, ownerID, id, cursor string) (projectDomainEntity.ItemPage, error) {
+	r, e := s.resolveProjectScope(ctx, actor, ownerType, ownerID)
 	if e != nil {
 		return projectDomainEntity.ItemPage{}, e
 	}
@@ -236,15 +235,15 @@ func (s *Service) ListItems(ctx context.Context, actor, ownerID, id, cursor stri
 	if value.DefaultRepositoryID == "" {
 		return projectDomainEntity.ItemPage{Items: []projectDomainEntity.Item{}}, nil
 	}
-	if _, e = s.Sources.Authorize(ctx, actor, value.DefaultRepositoryID, r.OwnerID); e != nil {
+	if _, e = s.Sources.Authorize(ctx, actor, value.DefaultRepositoryID, r.OwnerType, r.OwnerID); e != nil {
 		return projectDomainEntity.ItemPage{}, e
 	}
 	r.SourceRepositoryID = value.DefaultRepositoryID
 	return s.Store.ListItems(ctx, r, actor, id, cursor)
 }
 
-func (s *Service) ChangeItem(ctx context.Context, actor, ownerID, id, target string, add bool, version int64) (projectDomainEntity.Project, error) {
-	r, e := s.resolveProjectScope(ctx, actor, ownerID)
+func (s *Service) ChangeItem(ctx context.Context, actor, ownerType, ownerID, id, target string, add bool, version int64) (projectDomainEntity.Project, error) {
+	r, e := s.resolveProjectScope(ctx, actor, ownerType, ownerID)
 	if e != nil {
 		return projectDomainEntity.Project{}, e
 	}
@@ -255,7 +254,7 @@ func (s *Service) ChangeItem(ctx context.Context, actor, ownerID, id, target str
 	if e != nil {
 		return projectDomainEntity.Project{}, e
 	}
-	if _, e = s.Sources.Authorize(ctx, actor, value.DefaultRepositoryID, r.OwnerID); e != nil {
+	if _, e = s.Sources.Authorize(ctx, actor, value.DefaultRepositoryID, r.OwnerType, r.OwnerID); e != nil {
 		return projectDomainEntity.Project{}, e
 	}
 	r.SourceRepositoryID = value.DefaultRepositoryID
@@ -264,8 +263,8 @@ func (s *Service) ChangeItem(ctx context.Context, actor, ownerID, id, target str
 }
 
 // OwnerID returns the owner visible to the actor through the normal read path.
-func (s *Service) OwnerID(ctx context.Context, actor, ownerID, id string) (string, error) {
-	item, err := s.Get(ctx, actor, ownerID, id)
+func (s *Service) OwnerID(ctx context.Context, actor, ownerType, ownerID, id string) (string, error) {
+	item, err := s.Get(ctx, actor, ownerType, ownerID, id)
 	if err != nil {
 		return "", err
 	}

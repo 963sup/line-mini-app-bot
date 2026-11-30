@@ -22,7 +22,7 @@ func (referenceAuth) Authenticate(http.ResponseWriter, *http.Request) (string, s
 
 type referenceSources struct{}
 
-func (referenceSources) Authorize(_ context.Context, _, rid, sid string) (projectDomainEntity.Source, error) {
+func (referenceSources) Authorize(_ context.Context, _, rid, kind, sid string) (projectDomainEntity.Source, error) {
 	return projectDomainEntity.Source{ID: rid, OwnerID: sid}, nil
 }
 
@@ -58,7 +58,7 @@ func TestReferencePostHasIdentityRetryWithoutCreationHeader(t *testing.T) {
 	svc := &projectApplication.Service{AuthorizeOrganization: func(context.Context, string, string) error { return nil }, Sources: referenceSources{}, Store: m}
 	mux := http.NewServeMux()
 	Register(mux, svc, referenceAuth{})
-	base := "/api/v1/owners/" + gid + "/projects"
+	base := "/api/v1/owners/organization/" + gid + "/projects"
 	body := `{"sourceType":"object","sourceId":"` + strings.Repeat("d", 32) + `","expectedVersion":1}`
 	req := httptest.NewRequest("POST", base+"/"+pid+"/references", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")

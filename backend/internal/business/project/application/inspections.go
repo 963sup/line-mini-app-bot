@@ -8,7 +8,7 @@ import (
 	projectDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/project/domain/entity"
 )
 
-func (s *Service) Inspections(ctx context.Context, actor, ownerID, projectID, itemID string, note *string) ([]projectDomainEntity.InspectionSubmission, error) {
+func (s *Service) Inspections(ctx context.Context, actor, ownerType, ownerID, projectID, itemID string, note *string) ([]projectDomainEntity.InspectionSubmission, error) {
 	if !projectDomainEntity.ValidID(itemID) {
 		return nil, projectDomainEntity.ErrInput
 	}
@@ -19,7 +19,7 @@ func (s *Service) Inspections(ctx context.Context, actor, ownerID, projectID, it
 			return nil, projectDomainEntity.ErrInput
 		}
 	}
-	scope, _, err := s.projectScope(ctx, actor, ownerID, projectID)
+	scope, _, err := s.projectScope(ctx, actor, ownerType, ownerID, projectID)
 	if err != nil {
 		return nil, err
 	}

@@ -11,6 +11,10 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
 )
 
+func ValidTypedOwner(kind, id string) bool {
+	return kind == "user" && ValidOwner(id) || kind == "organization" && IsOrganizationOwner(id)
+}
+
 func ValidOwner(id string) bool { return lineid.ValidUser(id) || IsOrganizationOwner(id) }
 
 // Organization owners use the canonical UUID stored by the organization domain.
@@ -86,7 +90,7 @@ type Project struct {
 
 func (v Project) CanEdit(actor string) bool { return actor != "" && actor == v.CreatorID }
 
-type Content struct{ Title, Body, SourceRepositoryID, CopyOwnerID, CopyProjectID string }
+type Content struct{ Title, Body, SourceRepositoryID, CopyOwnerType, CopyOwnerID, CopyProjectID string }
 
 type Update struct {
 	Settings *Settings
@@ -146,7 +150,7 @@ func ApplyUpdate(current Project, actor string, input Update) (Project, error) {
 	return current, nil
 }
 
-type Source struct{ ID, OwnerID string }
+type Source struct{ ID, OwnerType, OwnerID string }
 
 const MaxVersion int64 = 1<<53 - 1
 

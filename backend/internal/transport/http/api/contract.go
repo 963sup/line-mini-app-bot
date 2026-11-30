@@ -156,19 +156,19 @@ type GroupServer interface {
 	GetGroup(w http.ResponseWriter, r *http.Request, id string)
 }
 type OwnerProjectServer interface {
-	GetProjectReferenceState(w http.ResponseWriter, r *http.Request, ownerId string, id string, params generated.GetProjectReferenceStateParams)
-	ListInspectionSubmissions(w http.ResponseWriter, r *http.Request, ownerId string, id string, itemId string)
-	SubmitInspection(w http.ResponseWriter, r *http.Request, ownerId string, id string, itemId string, params generated.SubmitInspectionParams)
-	ListProjectReferences(w http.ResponseWriter, r *http.Request, ownerId string, id string, params generated.ListProjectReferencesParams)
-	AddProjectReference(w http.ResponseWriter, r *http.Request, ownerId string, id string, params generated.AddProjectReferenceParams)
-	RemoveProjectReference(w http.ResponseWriter, r *http.Request, ownerId string, id string, itemId string, params generated.RemoveProjectReferenceParams)
-	ListOwnerProjects(w http.ResponseWriter, r *http.Request, ownerId string, params generated.ListOwnerProjectsParams)
-	CreateOwnerProject(w http.ResponseWriter, r *http.Request, ownerId string, params generated.CreateOwnerProjectParams)
-	GetOwnerProject(w http.ResponseWriter, r *http.Request, ownerId string, id string)
-	UpdateOwnerProject(w http.ResponseWriter, r *http.Request, ownerId string, id string, params generated.UpdateOwnerProjectParams)
-	ListOwnerProjectItems(w http.ResponseWriter, r *http.Request, ownerId string, id string, params generated.ListOwnerProjectItemsParams)
-	AddOwnerProjectItem(w http.ResponseWriter, r *http.Request, ownerId string, id string, params generated.AddOwnerProjectItemParams)
-	RemoveOwnerProjectItem(w http.ResponseWriter, r *http.Request, ownerId string, id string, itemId string, params generated.RemoveOwnerProjectItemParams)
+	GetProjectReferenceState(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, params generated.GetProjectReferenceStateParams)
+	ListInspectionSubmissions(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, itemId string)
+	SubmitInspection(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, itemId string, params generated.SubmitInspectionParams)
+	ListProjectReferences(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, params generated.ListProjectReferencesParams)
+	AddProjectReference(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, params generated.AddProjectReferenceParams)
+	RemoveProjectReference(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, itemId string, params generated.RemoveProjectReferenceParams)
+	ListOwnerProjects(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, params generated.ListOwnerProjectsParams)
+	CreateOwnerProject(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, params generated.CreateOwnerProjectParams)
+	GetOwnerProject(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string)
+	UpdateOwnerProject(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, params generated.UpdateOwnerProjectParams)
+	ListOwnerProjectItems(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, params generated.ListOwnerProjectItemsParams)
+	AddOwnerProjectItem(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, params generated.AddOwnerProjectItemParams)
+	RemoveOwnerProjectItem(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, itemId string, params generated.RemoveOwnerProjectItemParams)
 }
 
 type ObjectServer interface {

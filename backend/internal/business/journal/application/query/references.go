@@ -16,6 +16,6 @@ type GroupCatalog interface {
 // ReferenceCatalog provides access checks for journal references.
 type ReferenceCatalog struct {
 	Groups          GroupCatalog
-	RepositoryOwner func(ctx context.Context, actor, id string) (string, error)
-	ProjectOwner    func(ctx context.Context, actor, group, id string) (string, error)
+	RepositoryOwner func(ctx context.Context, actor, id string) (string, string, error)
+	ProjectOwner    func(ctx context.Context, actor, ownerType, group, id string) (string, error)
 }

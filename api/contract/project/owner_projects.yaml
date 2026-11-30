@@ -1,6 +1,6 @@
 {
   "paths": {
-    "/api/v1/owners/{ownerId}/projects": {
+    "/api/v1/owners/{ownerType}/{ownerId}/projects": {
       "get": {
         "operationId": "listOwnerProjects",
         "summary": "Owner-scoped Project; source Repository only supplies authorized read references",
@@ -13,6 +13,15 @@
           }
         ],
         "parameters": [
+          {
+            "name": "ownerType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(user|organization)$"
+            }
+          },
           {
             "in": "path",
             "name": "ownerId",
@@ -77,6 +86,15 @@
           }
         ],
         "parameters": [
+          {
+            "name": "ownerType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(user|organization)$"
+            }
+          },
           {
             "in": "path",
             "name": "ownerId",
@@ -143,7 +161,7 @@
         }
       }
     },
-    "/api/v1/owners/{ownerId}/projects/{id}": {
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}": {
       "get": {
         "operationId": "getOwnerProject",
         "summary": "Owner-scoped Project; source Repository only supplies authorized read references",
@@ -156,6 +174,15 @@
           }
         ],
         "parameters": [
+          {
+            "name": "ownerType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(user|organization)$"
+            }
+          },
           {
             "in": "path",
             "name": "ownerId",
@@ -221,6 +248,15 @@
           }
         ],
         "parameters": [
+          {
+            "name": "ownerType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(user|organization)$"
+            }
+          },
           {
             "in": "path",
             "name": "ownerId",
@@ -293,7 +329,7 @@
         }
       }
     },
-    "/api/v1/owners/{ownerId}/projects/{id}/items": {
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items": {
       "get": {
         "operationId": "listOwnerProjectItems",
         "summary": "Owner-scoped Project; source Repository only supplies authorized read references",
@@ -306,6 +342,15 @@
           }
         ],
         "parameters": [
+          {
+            "name": "ownerType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(user|organization)$"
+            }
+          },
           {
             "in": "path",
             "name": "ownerId",
@@ -380,6 +425,15 @@
         ],
         "parameters": [
           {
+            "name": "ownerType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(user|organization)$"
+            }
+          },
+          {
             "in": "path",
             "name": "ownerId",
             "required": true,
@@ -450,7 +504,7 @@
         }
       }
     },
-    "/api/v1/owners/{ownerId}/projects/{id}/items/{itemId}": {
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items/{itemId}": {
       "delete": {
         "operationId": "removeOwnerProjectItem",
         "summary": "Owner-scoped Project; source Repository only supplies authorized read references",
@@ -463,6 +517,15 @@
           }
         ],
         "parameters": [
+          {
+            "name": "ownerType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(user|organization)$"
+            }
+          },
           {
             "in": "path",
             "name": "ownerId",
@@ -573,7 +636,8 @@
             "additionalProperties": false,
             "required": [
               "ownerId",
-              "projectId"
+              "projectId",
+              "ownerType"
             ],
             "properties": {
               "ownerId": {
@@ -583,6 +647,10 @@
               "projectId": {
                 "type": "string",
                 "pattern": "^[a-f0-9]{32}$"
+              },
+              "ownerType": {
+                "type": "string",
+                "pattern": "^(user|organization)$"
               }
             }
           }

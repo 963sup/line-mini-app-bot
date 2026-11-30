@@ -14,10 +14,10 @@ func TestProjectOwnershipIndependentOfSelectedRepository(t *testing.T) {
 	owner := "U" + strings.Repeat("a", 32)
 	defaultRepo, otherRepo := strings.Repeat("b", 32), strings.Repeat("c", 32)
 	doc := encodeProject(projectDomainEntity.Project{OwnerID: owner, DefaultRepositoryID: defaultRepo})
-	if !doc.belongsTo(projectApplicationPort.Scope{OwnerID: owner, SourceRepositoryID: otherRepo}) {
+	if !doc.belongsTo(projectApplicationPort.Scope{OwnerType: "user", OwnerID: owner, SourceRepositoryID: otherRepo}) {
 		t.Fatal("selecting another repository changed ownership")
 	}
-	if doc.belongsTo(projectApplicationPort.Scope{OwnerID: "C" + otherRepo, SourceRepositoryID: defaultRepo}) {
+	if doc.belongsTo(projectApplicationPort.Scope{OwnerType: "user", OwnerID: "C" + otherRepo, SourceRepositoryID: defaultRepo}) {
 		t.Fatal("default repository granted access across Groups")
 	}
 }

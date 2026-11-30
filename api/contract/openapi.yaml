@@ -122,17 +122,17 @@
     "/api/v1/groups/{id}": {
       "$ref": "./group/groups.yaml#/paths/~1api~1v1~1groups~1{id}"
     },
-    "/api/v1/owners/{ownerId}/projects": {
-      "$ref": "./project/owner_projects.yaml#/paths/~1api~1v1~1owners~1{ownerId}~1projects"
+    "/api/v1/owners/{ownerType}/{ownerId}/projects": {
+      "$ref": "./project/owner_projects.yaml#/paths/~1api~1v1~1owners~1{ownerType}~1{ownerId}~1projects"
     },
-    "/api/v1/owners/{ownerId}/projects/{id}": {
-      "$ref": "./project/owner_projects.yaml#/paths/~1api~1v1~1owners~1{ownerId}~1projects~1{id}"
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}": {
+      "$ref": "./project/owner_projects.yaml#/paths/~1api~1v1~1owners~1{ownerType}~1{ownerId}~1projects~1{id}"
     },
-    "/api/v1/owners/{ownerId}/projects/{id}/items": {
-      "$ref": "./project/owner_projects.yaml#/paths/~1api~1v1~1owners~1{ownerId}~1projects~1{id}~1items"
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items": {
+      "$ref": "./project/owner_projects.yaml#/paths/~1api~1v1~1owners~1{ownerType}~1{ownerId}~1projects~1{id}~1items"
     },
-    "/api/v1/owners/{ownerId}/projects/{id}/items/{itemId}": {
-      "$ref": "./project/owner_projects.yaml#/paths/~1api~1v1~1owners~1{ownerId}~1projects~1{id}~1items~1{itemId}"
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items/{itemId}": {
+      "$ref": "./project/owner_projects.yaml#/paths/~1api~1v1~1owners~1{ownerType}~1{ownerId}~1projects~1{id}~1items~1{itemId}"
     },
     "/api/v1/repositories/{repositoryId}/objects": {
       "$ref": "./object/objects.yaml#/paths/~1api~1v1~1repositories~1{repositoryId}~1objects"
@@ -140,11 +140,11 @@
     "/api/v1/repositories/{repositoryId}/objects/{id}": {
       "$ref": "./object/objects.yaml#/paths/~1api~1v1~1repositories~1{repositoryId}~1objects~1{id}"
     },
-    "/api/v1/owners/{ownerId}/projects/{id}/references": {
-      "$ref": "./project/references.yaml#/paths/~1api~1v1~1owners~1{ownerId}~1projects~1{id}~1references"
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references": {
+      "$ref": "./project/references.yaml#/paths/~1api~1v1~1owners~1{ownerType}~1{ownerId}~1projects~1{id}~1references"
     },
-    "/api/v1/owners/{ownerId}/projects/{id}/references/{itemId}": {
-      "$ref": "./project/references.yaml#/paths/~1api~1v1~1owners~1{ownerId}~1projects~1{id}~1references~1{itemId}"
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId}": {
+      "$ref": "./project/references.yaml#/paths/~1api~1v1~1owners~1{ownerType}~1{ownerId}~1projects~1{id}~1references~1{itemId}"
     },
     "/api/v1/repositories/{repositoryId}/spaces": {
       "$ref": "./repository/spaces.yaml#/paths/~1api~1v1~1repositories~1{repositoryId}~1spaces"
@@ -158,8 +158,8 @@
     "/api/v1/journals/{journalId}": {
       "$ref": "./journal/journals.yaml#/paths/~1api~1v1~1journals~1{journalId}"
     },
-    "/api/v1/owners/{ownerId}/projects/{id}/references/{itemId}/inspection-submissions": {
-      "$ref": "./project/inspection_submissions.yaml#/paths/~1api~1v1~1owners~1{ownerId}~1projects~1{id}~1references~1{itemId}~1inspection-submissions"
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId}/inspection-submissions": {
+      "$ref": "./project/inspection_submissions.yaml#/paths/~1api~1v1~1owners~1{ownerType}~1{ownerId}~1projects~1{id}~1references~1{itemId}~1inspection-submissions"
     },
     "/api/v1/repositories/{repositoryId}/labels/{id}": {
       "$ref": "./repository/labels.yaml#/paths/~1api~1v1~1repositories~1{repositoryId}~1labels~1{id}"
@@ -173,8 +173,8 @@
     "/api/v1/repositories/{repositoryId}/wiki-pages/{id}/revisions": {
       "$ref": "./repository/wiki.yaml#/paths/~1api~1v1~1repositories~1{repositoryId}~1wiki-pages~1{id}~1revisions"
     },
-    "/api/v1/owners/{ownerId}/projects/{id}/reference-state": {
-      "$ref": "./project/references.yaml#/paths/~1api~1v1~1owners~1{ownerId}~1projects~1{id}~1reference-state"
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/reference-state": {
+      "$ref": "./project/references.yaml#/paths/~1api~1v1~1owners~1{ownerType}~1{ownerId}~1projects~1{id}~1reference-state"
     },
     "/api/v1/me/organization-context": {
       "$ref": "./organization/context.yaml#/paths/~1api~1v1~1me~1organization-context"

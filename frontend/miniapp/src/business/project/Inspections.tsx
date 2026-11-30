@@ -13,15 +13,17 @@ import { Empty, EmptyHeader, EmptyTitle } from "@/shared/ui/empty";
 
 type Submission = components["schemas"]["InspectionSubmission"];
 const endpoint =
-  "/api/v1/owners/{ownerId}/projects/{id}/references/{itemId}/inspection-submissions";
+  "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId}/inspection-submissions";
 
 export function Inspections({
   canSubmit,
+  ownerType,
   ownerId,
   projectId,
   itemId,
 }: {
   canSubmit: boolean;
+  ownerType: "user" | "organization";
   ownerId: string;
   projectId: string;
   itemId: string;
@@ -38,7 +40,7 @@ export function Inspections({
     lock.current = true;
     setBusy(true);
     setStatus("");
-    const params = { path: { ownerId, id: projectId, itemId } };
+    const params = { path: { ownerType, ownerId, id: projectId, itemId } };
     void run(
       async (signal) => {
         if (submit) {

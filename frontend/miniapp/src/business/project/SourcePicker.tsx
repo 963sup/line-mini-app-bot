@@ -11,6 +11,7 @@ import { NativeSelect, NativeSelectOption } from "@/shared/ui/native_select";
 
 type Repository = components["schemas"]["Repository"];
 export function SourcePicker({
+  ownerType,
   ownerId,
   initialSource,
   value,
@@ -18,6 +19,7 @@ export function SourcePicker({
   onPrefill,
   disabled,
 }: {
+  ownerType?: "user" | "organization";
   ownerId: string;
   initialSource: string;
   value: string;
@@ -51,7 +53,14 @@ export function SourcePicker({
           ),
         (page) => {
           setItems((previous) => [
-            ...new Map([...previous, ...page.items].map((item) => [item.id, item])).values(),
+            ...new Map(
+              [
+                ...previous,
+                ...page.items.filter(
+                  (item) => !ownerType || item.ownerType.toLowerCase() === ownerType,
+                ),
+              ].map((item) => [item.id, item]),
+            ).values(),
           ]);
           setCursor(page.nextCursor);
           setBusy(false);
@@ -69,7 +78,7 @@ export function SourcePicker({
         },
       );
     },
-    [user, ownerId, request, list.run, detail.cancel, onPrefill, onChange],
+    [user, ownerType, ownerId, request, list.run, detail.cancel, onPrefill, onChange],
   );
   useEffect(() => {
     load();
@@ -88,7 +97,7 @@ export function SourcePicker({
           { signal },
         ),
       (item) => {
-        if (ownerId && item.ownerId !== ownerId) {
+        if (ownerId && (item.ownerId !== ownerId || item.ownerType.toLowerCase() !== ownerType)) {
           setStatus("來源擁有者不符或無法讀取。");
           return;
         }
@@ -100,7 +109,17 @@ export function SourcePicker({
       (error) => setStatus(errorMessage(error)),
     );
     return detail.cancel;
-  }, [user, initialSource, ownerId, request, detail.run, detail.cancel, onPrefill, onChange]);
+  }, [
+    user,
+    initialSource,
+    ownerType,
+    ownerId,
+    request,
+    detail.run,
+    detail.cancel,
+    onPrefill,
+    onChange,
+  ]);
   return (
     <>
       <FormField>

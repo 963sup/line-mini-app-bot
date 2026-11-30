@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	repositoryApplicationDto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
@@ -120,12 +121,12 @@ func authorizedOwner(user string, r repositoryDomainEntity.Repository, check rep
 }
 
 // OwnerID returns the owner visible to the actor through the normal read path.
-func (s *Service) OwnerID(ctx context.Context, actor, id string) (string, error) {
+func (s *Service) OwnerID(ctx context.Context, actor, id string) (string, string, error) {
 	item, err := s.Get(ctx, actor, id)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	return item.OwnerID, nil
+	return strings.ToLower(string(item.OwnerType)), item.OwnerID, nil
 }
 
 func (s *Service) ChangeLineBinding(ctx context.Context, actor, id, group, request string, linked bool) error {

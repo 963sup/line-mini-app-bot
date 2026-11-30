@@ -29,7 +29,6 @@ func TestDependencyBoundaries(t *testing.T) {
 		"business/journal/application/query":      {"business/team/application/dto", "business/team/domain/entity"},
 		"platform/line/lineid":                    {},
 		"business/team/application/query":         {"platform/line/lineid"},
-		"business/project/application":            {"platform/line/lineid"},
 		"business/project/domain/entity":          {"platform/line/lineid"},
 		"business/discussion/domain/entity":       {"business/repository/domain/entity", "business/repository/domain/entity/labels"},
 		"business/discussion/application/port":    {"business/repository/domain/entity"},

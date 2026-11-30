@@ -34,7 +34,7 @@ const submissions = "inspectionSubmissions"
 
 func (s *Store) Inspections(ctx context.Context, r projectApplicationPort.Scope, pid, itemID, note string) (result []projectDomainEntity.InspectionSubmission, err error) {
 	defer func() { err = grpcstatus.NormalizeContextError(err) }()
-	root := s.ownerDoc(r.OwnerID)
+	root := s.ownerDoc(r.OwnerType, r.OwnerID)
 	project := root.Collection("projects").Doc(pid)
 	item := project.Collection("items").Doc(itemID)
 	snap, err := item.Get(ctx)
@@ -51,7 +51,7 @@ func (s *Store) Inspections(ctx context.Context, r projectApplicationPort.Scope,
 	if !itemReference(d).SupportsInspection() {
 		return nil, projectDomainEntity.ErrInput
 	}
-	source, err := r.Sources.Authorize(ctx, r.Actor, d.SourceRepositoryID, "")
+	source, err := r.Sources.Authorize(ctx, r.Actor, d.SourceRepositoryID, "", "")
 	if err != nil {
 		return nil, err
 	}

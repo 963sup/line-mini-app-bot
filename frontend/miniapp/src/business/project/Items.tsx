@@ -41,6 +41,7 @@ const states: Record<string, string> = {
   closed: "已結束",
 };
 type Props = {
+  ownerType: "user" | "organization";
   ownerId: string;
   sourceRepositoryId: string;
   project: Project;
@@ -51,6 +52,7 @@ type Props = {
   onRefresh: () => void;
 };
 export function Items({
+  ownerType,
   ownerId,
   sourceRepositoryId: initialRepositoryId,
   project,
@@ -140,9 +142,12 @@ export function Items({
         (signal) =>
           request(
             (client, s) =>
-              client.GET("/api/v1/owners/{ownerId}/projects/{id}/references", {
+              client.GET("/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references", {
                 signal: s,
-                params: { path: { ownerId, id: project.id }, query: { cursor: next || undefined } },
+                params: {
+                  path: { ownerType, ownerId, id: project.id },
+                  query: { cursor: next || undefined },
+                },
               }),
             { signal },
           ),
@@ -168,7 +173,7 @@ export function Items({
         },
       );
     },
-    [user, request, read.run, ownerId, project.id],
+    [user, request, read.run, ownerType, ownerId, project.id],
   );
   const loadParents = useCallback(
     (next = "") => {
@@ -379,16 +384,19 @@ export function Items({
         request(
           (client, s) =>
             "itemId" in attempt
-              ? client.DELETE("/api/v1/owners/{ownerId}/projects/{id}/references/{itemId}", {
-                  signal: s,
-                  params: {
-                    path: { ownerId, id: project.id, itemId: attempt.itemId },
-                    query: { expectedVersion: attempt.version },
+              ? client.DELETE(
+                  "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId}",
+                  {
+                    signal: s,
+                    params: {
+                      path: { ownerType, ownerId, id: project.id, itemId: attempt.itemId },
+                      query: { expectedVersion: attempt.version },
+                    },
                   },
-                })
-              : client.POST("/api/v1/owners/{ownerId}/projects/{id}/references", {
+                )
+              : client.POST("/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references", {
                   signal: s,
-                  params: { path: { ownerId, id: project.id } },
+                  params: { path: { ownerType, ownerId, id: project.id } },
                   body: attempt.body,
                 }),
           { signal },
@@ -430,9 +438,9 @@ export function Items({
       (signal) =>
         request(
           (client, s) =>
-            client.PATCH("/api/v1/owners/{ownerId}/projects/{id}", {
+            client.PATCH("/api/v1/owners/{ownerType}/{ownerId}/projects/{id}", {
               signal: s,
-              params: { path: { ownerId, id: project.id } },
+              params: { path: { ownerType, ownerId, id: project.id } },
               body: {
                 title: project.title,
                 body: project.body,
@@ -479,10 +487,10 @@ export function Items({
       (signal) =>
         request(
           (client, s) =>
-            client.GET("/api/v1/owners/{ownerId}/projects/{id}/reference-state", {
+            client.GET("/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/reference-state", {
               signal: s,
               params: {
-                path: { ownerId, id: project.id },
+                path: { ownerType, ownerId, id: project.id },
                 query:
                   "itemId" in attempt
                     ? { itemId: attempt.itemId, desiredPresent: false }
@@ -617,6 +625,7 @@ export function Items({
                       {(item.inspectionMode === "history_only" ||
                         item.inspectionMode === "submit_if_empty") && (
                         <Inspections
+                          ownerType={ownerType}
                           key={item.inspectionMode}
                           canSubmit={item.inspectionMode === "submit_if_empty"}
                           ownerId={ownerId}

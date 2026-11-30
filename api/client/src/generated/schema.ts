@@ -657,7 +657,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/owners/{ownerId}/projects": {
+    "/api/v1/owners/{ownerType}/{ownerId}/projects": {
         parameters: {
             query?: never;
             header?: never;
@@ -675,7 +675,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/owners/{ownerId}/projects/{id}": {
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -693,7 +693,7 @@ export interface paths {
         patch: operations["updateOwnerProject"];
         trace?: never;
     };
-    "/api/v1/owners/{ownerId}/projects/{id}/items": {
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items": {
         parameters: {
             query?: never;
             header?: never;
@@ -711,7 +711,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/owners/{ownerId}/projects/{id}/items/{itemId}": {
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items/{itemId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -764,7 +764,7 @@ export interface paths {
         patch: operations["updateObject"];
         trace?: never;
     };
-    "/api/v1/owners/{ownerId}/projects/{id}/references": {
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references": {
         parameters: {
             query?: never;
             header?: never;
@@ -782,7 +782,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/owners/{ownerId}/projects/{id}/references/{itemId}": {
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -869,7 +869,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/owners/{ownerId}/projects/{id}/references/{itemId}/inspection-submissions": {
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId}/inspection-submissions": {
         parameters: {
             query?: never;
             header?: never;
@@ -957,7 +957,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/owners/{ownerId}/projects/{id}/reference-state": {
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/reference-state": {
         parameters: {
             query?: never;
             header?: never;
@@ -1786,6 +1786,7 @@ export interface components {
             copyFrom?: {
                 ownerId: string;
                 projectId: string;
+                ownerType: string;
             };
         };
         Object: {
@@ -5703,6 +5704,7 @@ export interface operations {
             };
             header?: never;
             path: {
+                ownerType: string;
                 ownerId: string;
             };
             cookie?: never;
@@ -5737,6 +5739,7 @@ export interface operations {
                 "X-CSRF-Token"?: string;
             };
             path: {
+                ownerType: string;
                 ownerId: string;
             };
             cookie?: never;
@@ -5770,6 +5773,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                ownerType: string;
                 ownerId: string;
                 id: string;
             };
@@ -5803,6 +5807,7 @@ export interface operations {
                 "X-CSRF-Token"?: string;
             };
             path: {
+                ownerType: string;
                 ownerId: string;
                 id: string;
             };
@@ -5839,6 +5844,7 @@ export interface operations {
             };
             header?: never;
             path: {
+                ownerType: string;
                 ownerId: string;
                 id: string;
             };
@@ -5871,6 +5877,7 @@ export interface operations {
                 "X-CSRF-Token"?: string;
             };
             path: {
+                ownerType: string;
                 ownerId: string;
                 id: string;
             };
@@ -5909,6 +5916,7 @@ export interface operations {
                 "X-CSRF-Token"?: string;
             };
             path: {
+                ownerType: string;
                 ownerId: string;
                 id: string;
                 itemId: string;
@@ -6080,6 +6088,7 @@ export interface operations {
             };
             header?: never;
             path: {
+                ownerType: string;
                 ownerId: string;
                 id: string;
             };
@@ -6112,6 +6121,7 @@ export interface operations {
                 "X-CSRF-Token"?: string;
             };
             path: {
+                ownerType: string;
                 ownerId: string;
                 id: string;
             };
@@ -6150,6 +6160,7 @@ export interface operations {
                 "X-CSRF-Token"?: string;
             };
             path: {
+                ownerType: string;
                 ownerId: string;
                 id: string;
                 itemId: string;
@@ -6499,6 +6510,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                ownerType: string;
                 ownerId: string;
                 id: string;
                 itemId: string;
@@ -6532,6 +6544,7 @@ export interface operations {
                 "X-CSRF-Token"?: string;
             };
             path: {
+                ownerType: string;
                 ownerId: string;
                 id: string;
                 itemId: string;
@@ -6769,6 +6782,7 @@ export interface operations {
             };
             header?: never;
             path: {
+                ownerType: string;
                 ownerId: string;
                 id: string;
             };

@@ -28,7 +28,7 @@ type sources struct {
 	space  string
 }
 
-func (s *sources) Authorize(_ context.Context, a, id, owner string) (projectDomainEntity.Source, error) {
+func (s *sources) Authorize(_ context.Context, a, id, kind, owner string) (projectDomainEntity.Source, error) {
 	if s.denied || a == "outsider" || owner != "" && owner != s.space {
 		return projectDomainEntity.Source{}, projectDomainEntity.ErrNotFound
 	}
@@ -94,37 +94,37 @@ func TestOrganizationProjectMetadataSurvivesSourceDenial(t *testing.T) {
 	src := &sources{space: gid}
 	st := &store{item: projectDomainEntity.Project{ID: pid, OwnerID: gid, DefaultRepositoryID: rid, CreatorID: "owner", Title: "own metadata", Version: 1}}
 	svc := &application.Service{AuthorizeOrganization: ss.authorize, Sources: src, Store: st}
-	if _, err := svc.Create(ctx, "owner", "55555555-5555-4555-8555-555555555555", "cross-space-key-0001", projectDomainEntity.Content{Title: "must reject foreign source", SourceRepositoryID: rid}); !errors.Is(err, projectDomainEntity.ErrNotFound) {
+	if _, err := svc.Create(ctx, "owner", "organization", "55555555-5555-4555-8555-555555555555", "cross-space-key-0001", projectDomainEntity.Content{Title: "must reject foreign source", SourceRepositoryID: rid}); !errors.Is(err, projectDomainEntity.ErrNotFound) {
 		t.Fatalf("organization membership must not authorize another organization source: %v", err)
 	}
 	src.denied = true
-	got, e := svc.Get(ctx, "owner", gid, pid)
+	got, e := svc.Get(ctx, "owner", "organization", gid, pid)
 	if e != nil || got.Title != "own metadata" || got.SourceAvailable || st.progress != 0 {
 		t.Fatalf("own metadata must survive source denial without progress: %+v %v calls=%d", got, e, st.progress)
 	}
-	page, e := svc.List(ctx, "owner", gid, "")
+	page, e := svc.List(ctx, "owner", "organization", gid, "")
 	if e != nil || len(page.Items) != 1 || page.Items[0].SourceAvailable {
 		t.Fatalf("organization list must remain own metadata: %+v %v", page, e)
 	}
-	if _, e = svc.ListItems(ctx, "owner", gid, pid, ""); !errors.Is(e, projectDomainEntity.ErrNotFound) {
+	if _, e = svc.ListItems(ctx, "owner", "organization", gid, pid, ""); !errors.Is(e, projectDomainEntity.ErrNotFound) {
 		t.Fatalf("source item read must deny after source revoke: %v", e)
 	}
-	if _, e = svc.ChangeItem(ctx, "owner", gid, pid, strings.Repeat("4", 32), true, 1); !errors.Is(e, projectDomainEntity.ErrNotFound) {
+	if _, e = svc.ChangeItem(ctx, "owner", "organization", gid, pid, strings.Repeat("4", 32), true, 1); !errors.Is(e, projectDomainEntity.ErrNotFound) {
 		t.Fatalf("source item mutation must deny after revoke: %v", e)
 	}
-	_, e = svc.Update(ctx, "owner", gid, pid, projectDomainEntity.Update{Content: projectDomainEntity.Content{Title: "edited own metadata"}, ExpectedVersion: 1})
+	_, e = svc.Update(ctx, "owner", "organization", gid, pid, projectDomainEntity.Update{Content: projectDomainEntity.Content{Title: "edited own metadata"}, ExpectedVersion: 1})
 	if e != nil {
 		t.Fatalf("own metadata update must not require source: %v", e)
 	}
-	if _, e = svc.Update(ctx, "member", gid, pid, projectDomainEntity.Update{Content: projectDomainEntity.Content{Title: "forbidden"}, ExpectedVersion: 2}); !errors.Is(e, projectDomainEntity.ErrForbidden) {
+	if _, e = svc.Update(ctx, "member", "organization", gid, pid, projectDomainEntity.Update{Content: projectDomainEntity.Content{Title: "forbidden"}, ExpectedVersion: 2}); !errors.Is(e, projectDomainEntity.ErrForbidden) {
 		t.Fatalf("member cannot manage another Project: %v", e)
 	}
 	ss.denied = true
 	src.denied = false
-	if _, e = svc.List(ctx, "owner", gid, ""); !errors.Is(e, projectDomainEntity.ErrNotFound) {
+	if _, e = svc.List(ctx, "owner", "organization", gid, ""); !errors.Is(e, projectDomainEntity.ErrNotFound) {
 		t.Fatalf("revocation must deny owner access: %v", e)
 	}
-	if _, e = svc.List(ctx, "owner", rid, ""); !errors.Is(e, projectDomainEntity.ErrNotFound) {
+	if _, e = svc.List(ctx, "owner", "organization", rid, ""); !errors.Is(e, projectDomainEntity.ErrNotFound) {
 		t.Fatalf("source access cannot grant owner access: %v", e)
 	}
 }
@@ -151,16 +151,16 @@ func TestSourceHydrationFailurePreservesCanonicalMetadata(t *testing.T) {
 			var err error
 			switch operation {
 			case "get":
-				got, err = svc.Get(ctx, "owner", gid, pid)
+				got, err = svc.Get(ctx, "owner", "organization", gid, pid)
 			case "list":
 				var page projectApplicationDto.Page
-				page, err = svc.List(ctx, "owner", gid, "")
+				page, err = svc.List(ctx, "owner", "organization", gid, "")
 				if len(page.Items) != 1 {
 					t.Fatalf("own Project disappeared: %+v %v", page, err)
 				}
 				got = page.Items[0]
 			case "update":
-				got, err = svc.Update(ctx, "owner", gid, pid, projectDomainEntity.Update{Content: projectDomainEntity.Content{Title: "owned metadata"}, ExpectedVersion: 1})
+				got, err = svc.Update(ctx, "owner", "organization", gid, pid, projectDomainEntity.Update{Content: projectDomainEntity.Content{Title: "owned metadata"}, ExpectedVersion: 1})
 			}
 			if err != nil || got.ID != pid || got.Title != "owned metadata" || got.SourceAvailable || got.IssueCount != 0 || got.CompletedIssueCount != 0 {
 				t.Fatalf("source hydration must not hide metadata or expose partial counts: %+v %v", got, err)
@@ -169,7 +169,7 @@ func TestSourceHydrationFailurePreservesCanonicalMetadata(t *testing.T) {
 	}
 	st := &progressFailureStore{store: store{item: projectDomainEntity.Project{ID: pid, OwnerID: gid, DefaultRepositoryID: rid, CreatorID: "owner", Title: "before", Version: 1}}, failure: context.DeadlineExceeded}
 	svc := &application.Service{AuthorizeOrganization: (&organizationAccess{}).authorize, Sources: &sources{space: gid}, Store: st}
-	updated, err := svc.Update(ctx, "owner", gid, pid, projectDomainEntity.Update{Content: projectDomainEntity.Content{Title: "after"}, ExpectedVersion: 1})
+	updated, err := svc.Update(ctx, "owner", "organization", gid, pid, projectDomainEntity.Update{Content: projectDomainEntity.Content{Title: "after"}, ExpectedVersion: 1})
 	if err != nil || updated.Version != 2 || st.item.Title != "after" || updated.SourceAvailable || updated.IssueCount != 0 || updated.CompletedIssueCount != 0 {
 		t.Fatalf("committed own metadata update reported failure: %+v %v", updated, err)
 	}
@@ -180,7 +180,7 @@ func TestOwnStorageAndCancellationErrorsPropagate(t *testing.T) {
 	for _, failure := range []error{projectDomainEntity.ErrUnavailable, projectDomainEntity.ErrNotFound, context.Canceled, context.DeadlineExceeded, errors.Join(projectDomainEntity.ErrSourceUnavailable, context.Canceled), errors.Join(projectDomainEntity.ErrSourceUnavailable, context.DeadlineExceeded)} {
 		st := &progressFailureStore{store: store{item: projectDomainEntity.Project{ID: pid, OwnerID: gid, DefaultRepositoryID: rid, Title: "own", Version: 1}}, failure: failure}
 		svc := &application.Service{AuthorizeOrganization: (&organizationAccess{}).authorize, Sources: &sources{space: gid}, Store: st}
-		if _, err := svc.Get(context.Background(), "owner", gid, pid); !errors.Is(err, failure) {
+		if _, err := svc.Get(context.Background(), "owner", "organization", gid, pid); !errors.Is(err, failure) {
 			t.Fatalf("own storage or cancellation error swallowed: %v => %v", failure, err)
 		}
 	}
@@ -199,7 +199,7 @@ func TestRejectNonOwnerProjectScopes(t *testing.T) {
 	for _, id := range []string{strings.Repeat("a", 32), "C" + strings.Repeat("a", 32)} {
 		st := &store{}
 		svc := application.Service{Sources: &sources{}, Store: st}
-		_, err := svc.Create(t.Context(), "owner", id, "invalid-owner-001", projectDomainEntity.Content{Title: "project"})
+		_, err := svc.Create(t.Context(), "owner", "organization", id, "invalid-owner-001", projectDomainEntity.Content{Title: "project"})
 		if !errors.Is(err, projectDomainEntity.ErrNotFound) || st.item.ID != "" {
 			t.Fatal(id, err)
 		}
@@ -215,11 +215,11 @@ func TestPersonalProjectOwner(t *testing.T) {
 	other := "U" + strings.Repeat("b", 32)
 	svc := &application.Service{Sources: &sources{space: owner}, Store: &store{}}
 	ctx := context.Background()
-	project, err := svc.Create(ctx, owner, owner, "personal-project-0001", projectDomainEntity.Content{Title: "個人專案", SourceRepositoryID: strings.Repeat("c", 32)})
+	project, err := svc.Create(ctx, owner, "user", owner, "personal-project-0001", projectDomainEntity.Content{Title: "個人專案", SourceRepositoryID: strings.Repeat("c", 32)})
 	if err != nil || project.OwnerID != owner {
 		t.Fatalf("create personal project: %+v %v", project, err)
 	}
-	if _, err = svc.Get(ctx, other, owner, project.ID); !errors.Is(err, projectDomainEntity.ErrNotFound) {
+	if _, err = svc.Get(ctx, other, "user", owner, project.ID); !errors.Is(err, projectDomainEntity.ErrNotFound) {
 		t.Fatalf("foreign personal owner: %v", err)
 	}
 }
@@ -234,12 +234,12 @@ func TestOrganizationScopeRequiresCurrentQualification(t *testing.T) {
 		}
 		return nil
 	}}
-	if _, err := svc.List(t.Context(), "reader", org, ""); err != nil {
+	if _, err := svc.List(t.Context(), "reader", "organization", org, ""); err != nil {
 		t.Fatalf("permitted organization scope: %v", err)
 	}
 	eligible = false
 	for _, scope := range []string{org, repositoryID} {
-		if _, err := svc.List(t.Context(), "reader", scope, ""); !errors.Is(err, projectDomainEntity.ErrNotFound) {
+		if _, err := svc.List(t.Context(), "reader", "organization", scope, ""); !errors.Is(err, projectDomainEntity.ErrNotFound) {
 			t.Fatalf("revoked scope %s: %v", scope, err)
 		}
 	}

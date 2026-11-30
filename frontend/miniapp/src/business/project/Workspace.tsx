@@ -7,19 +7,31 @@ import { Status } from "@/shared/Status";
 import { Button } from "@/shared/ui/button";
 import { View, type EditorNavigation } from "./View";
 
-type CopySource = { ownerId: string; projectId: string };
-type Route = { owner: string; project: string; source: string; copyFrom?: CopySource };
-const emptyRoute: Route = { owner: "", project: "", source: "" };
+type OwnerType = "user" | "organization";
+type CopySource = { ownerType: OwnerType; ownerId: string; projectId: string };
+type Route = {
+  kind: OwnerType;
+  owner: string;
+  project: string;
+  source: string;
+  copyFrom?: CopySource;
+};
+const emptyRoute: Route = { kind: "user", owner: "", project: "", source: "" };
 
 function readRoute(): Route {
   const query = new URLSearchParams(location.search);
   const ownerId = query.get("fromOwner");
   const projectId = query.get("fromProject");
+  const fromType = query.get("fromType");
   return {
+    kind: query.get("ownerType") === "organization" ? "organization" : "user",
     owner: query.get("owner") || "",
     project: query.get("project") || "",
     source: query.get("source") || "",
-    copyFrom: ownerId && projectId ? { ownerId, projectId } : undefined,
+    copyFrom:
+      ownerId && projectId && (fromType === "user" || fromType === "organization")
+        ? { ownerType: fromType, ownerId, projectId }
+        : undefined,
   };
 }
 
@@ -85,14 +97,18 @@ function AuthenticatedWorkspace() {
   }, [user?.userId]);
 
   const navigate = useCallback(
-    (owner: string, project = "", source = "", copyFrom?: CopySource) => {
+    (kind: OwnerType, owner: string, project = "", source = "", copyFrom?: CopySource) => {
       if (blocked.current) return;
       navigating.current = true;
-      const next = { owner, project, source, copyFrom };
+      const next = { kind, owner, project, source, copyFrom };
       const query = new URLSearchParams();
-      if (owner) query.set("owner", owner);
+      if (owner) {
+        query.set("ownerType", kind);
+        query.set("owner", owner);
+      }
       if (project) query.set("project", project);
       if (copyFrom) {
+        query.set("fromType", copyFrom.ownerType);
         query.set("fromOwner", copyFrom.ownerId);
         query.set("fromProject", copyFrom.projectId);
       }
@@ -109,30 +125,36 @@ function AuthenticatedWorkspace() {
 
   const owners = user
     ? [
-        { id: user.userId, name: "我的" },
-        ...organizations.map((org) => ({ id: org.organizationId, name: org.name })),
+        { kind: "user" as const, id: user.userId, name: "我的" },
+        ...organizations.map((org) => ({
+          kind: "organization" as const,
+          id: org.organizationId,
+          name: org.name,
+        })),
       ]
     : [];
-  const active = organizations.some((org) => org.organizationId === route.owner);
+  const active =
+    route.kind === "organization" &&
+    organizations.some((org) => org.organizationId === route.owner);
   const selectProject = useCallback(
-    (id: string) => navigate(route.owner, id, route.source),
-    [navigate, route.owner, route.source],
+    (id: string) => navigate(route.kind, route.owner, id, route.source),
+    [navigate, route.kind, route.owner, route.source],
   );
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <PagePanel heading="擁有者">
         <nav aria-label="擁有者" className="flex flex-wrap gap-2">
           {owners.map((owner) => {
-            const current = owner.id === route.owner;
+            const current = route.kind === owner.kind && owner.id === route.owner;
             return (
               <Button
-                key={owner.id}
+                key={owner.kind + ":" + owner.id}
                 variant={current ? "default" : "outline"}
                 className="h-auto min-h-11 max-w-full whitespace-normal text-left [overflow-wrap:anywhere]"
                 disabled={writeBlocked}
                 aria-current={current ? "page" : undefined}
                 onClick={() => {
-                  const select = () => navigate(owner.id);
+                  const select = () => navigate(owner.kind, owner.id);
                   if (editor.current) editor.current.navigate(select);
                   else select();
                 }}
@@ -149,21 +171,26 @@ function AuthenticatedWorkspace() {
             <Button onClick={refresh}>重試讀取組織</Button>
           </>
         )}
-        {ready && context && !active && route.owner !== user?.userId && (
+        {ready && context && !active && (route.kind !== "user" || route.owner !== user?.userId) && (
           <Status role="status">無法開啟此組織。</Status>
         )}
       </PagePanel>
-      {user && (active || route.owner === user.userId) && (
+      {user && (active || (route.kind === "user" && route.owner === user.userId)) && (
         <View
-          key={route.owner}
+          key={route.kind + ":" + route.owner}
+          ownerType={route.kind}
           ref={editor}
           ownerId={route.owner}
           projectId={route.project}
           initialSource={route.source}
           copyFrom={route.copyFrom}
           destinations={owners}
-          onCopy={(destination) =>
-            navigate(destination, "new", "", { ownerId: route.owner, projectId: route.project })
+          onCopy={(kind, destination) =>
+            navigate(kind, destination, "new", "", {
+              ownerType: route.kind,
+              ownerId: route.owner,
+              projectId: route.project,
+            })
           }
           onSelect={selectProject}
           onBlocked={onBlocked}

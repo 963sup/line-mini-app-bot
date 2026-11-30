@@ -9,6 +9,7 @@ import (
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	db "cloud.google.com/go/firestore"
@@ -36,7 +37,7 @@ func (s *Store) Statistics(ctx context.Context, r repositoryDomainEntity.Reposit
 		if err != nil {
 			return err
 		}
-		result.Projects, err = s.CountProjects(tx, r.OwnerID, r.ID)
+		result.Projects, err = s.CountProjects(tx, strings.ToLower(string(r.OwnerType)), r.OwnerID, r.ID)
 		if err != nil {
 			return err
 		}

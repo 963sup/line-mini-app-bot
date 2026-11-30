@@ -1,6 +1,6 @@
 {
   "paths": {
-    "/api/v1/owners/{ownerId}/projects/{id}/references/{itemId}/inspection-submissions": {
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId}/inspection-submissions": {
       "get": {
         "operationId": "listInspectionSubmissions",
         "summary": "查看引用的驗收紀錄",
@@ -13,6 +13,15 @@
           }
         ],
         "parameters": [
+          {
+            "name": "ownerType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(user|organization)$"
+            }
+          },
           {
             "in": "path",
             "name": "ownerId",
@@ -90,6 +99,15 @@
           }
         ],
         "parameters": [
+          {
+            "name": "ownerType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(user|organization)$"
+            }
+          },
           {
             "in": "path",
             "name": "ownerId",

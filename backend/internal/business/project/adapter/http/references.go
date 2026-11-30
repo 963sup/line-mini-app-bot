@@ -41,12 +41,12 @@ func referenceView(ref projectDomainEntity.Reference) generated.ProjectReference
 	return out
 }
 
-func (s *projectServer) ListProjectReferences(w http.ResponseWriter, r *http.Request, sid, pid string, p generated.ListProjectReferencesParams) {
+func (s *projectServer) ListProjectReferences(w http.ResponseWriter, r *http.Request, ownerType, sid, pid string, p generated.ListProjectReferencesParams) {
 	cursor := ""
 	if p.Cursor != nil {
 		cursor = *p.Cursor
 	}
-	page, e := s.service.ListReferences(r.Context(), authentication.UserID(r.Context()), sid, pid, cursor)
+	page, e := s.service.ListReferences(r.Context(), authentication.UserID(r.Context()), ownerType, sid, pid, cursor)
 	if writeError(w, e) {
 		return
 	}
@@ -57,7 +57,7 @@ func (s *projectServer) ListProjectReferences(w http.ResponseWriter, r *http.Req
 	transport.WriteJSON(w, 200, generated.ProjectReferencePage{Items: items, NextCursor: page.NextCursor})
 }
 
-func (s *projectServer) AddProjectReference(w http.ResponseWriter, r *http.Request, sid, pid string, _ generated.AddProjectReferenceParams) {
+func (s *projectServer) AddProjectReference(w http.ResponseWriter, r *http.Request, ownerType, sid, pid string, _ generated.AddProjectReferenceParams) {
 	var input generated.ProjectReferenceAddition
 	if !transport.ReadJSON(w, r, &input, "資料無效。") {
 		return
@@ -66,20 +66,20 @@ func (s *projectServer) AddProjectReference(w http.ResponseWriter, r *http.Reque
 	if input.SourceRepositoryId != nil {
 		ref.SourceRepositoryID = *input.SourceRepositoryId
 	}
-	value, e := s.service.AddReference(r.Context(), authentication.UserID(r.Context()), sid, pid, ref, input.ExpectedVersion)
+	value, e := s.service.AddReference(r.Context(), authentication.UserID(r.Context()), ownerType, sid, pid, ref, input.ExpectedVersion)
 	if !writeError(w, e) {
 		transport.WriteJSON(w, 200, view(value, authentication.UserID(r.Context())))
 	}
 }
 
-func (s *projectServer) RemoveProjectReference(w http.ResponseWriter, r *http.Request, sid, pid, itemID string, p generated.RemoveProjectReferenceParams) {
-	value, e := s.service.RemoveReference(r.Context(), authentication.UserID(r.Context()), sid, pid, itemID, p.ExpectedVersion)
+func (s *projectServer) RemoveProjectReference(w http.ResponseWriter, r *http.Request, ownerType, sid, pid, itemID string, p generated.RemoveProjectReferenceParams) {
+	value, e := s.service.RemoveReference(r.Context(), authentication.UserID(r.Context()), ownerType, sid, pid, itemID, p.ExpectedVersion)
 	if !writeError(w, e) {
 		transport.WriteJSON(w, 200, view(value, authentication.UserID(r.Context())))
 	}
 }
 
-func (s *projectServer) GetProjectReferenceState(w http.ResponseWriter, r *http.Request, ownerID, pid string, p generated.GetProjectReferenceStateParams) {
+func (s *projectServer) GetProjectReferenceState(w http.ResponseWriter, r *http.Request, ownerType, ownerID, pid string, p generated.GetProjectReferenceStateParams) {
 	ref := projectDomainEntity.Reference{}
 	if p.ItemId != nil {
 		ref.ID = *p.ItemId
@@ -93,7 +93,7 @@ func (s *projectServer) GetProjectReferenceState(w http.ResponseWriter, r *http.
 	if p.SourceId != nil {
 		ref.SourceID = *p.SourceId
 	}
-	present, matches, err := s.service.ReferenceState(r.Context(), authentication.UserID(r.Context()), ownerID, pid, ref, p.DesiredPresent)
+	present, matches, err := s.service.ReferenceState(r.Context(), authentication.UserID(r.Context()), ownerType, ownerID, pid, ref, p.DesiredPresent)
 	if !writeError(w, err) {
 		transport.WriteJSON(w, 200, generated.ProjectReferenceState{Present: present, Matches: matches})
 	}

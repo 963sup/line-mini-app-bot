@@ -43,7 +43,7 @@ with sync_playwright() as playwright:
     expect(page).to_have_url(draft_url)
     expect(field("標題", exact=True)).to_have_value("")
     field("標題", exact=True).fill("Maintenance")
-    personal_projects = f"{base}/api/v1/owners/{actor}/projects"
+    personal_projects = f"{base}/api/v1/owners/user/{actor}/projects"
     committed_ids = []
 
     def drop_create_response(route):
@@ -68,7 +68,7 @@ with sync_playwright() as playwright:
     field("檢視名稱").fill("Triage")
     button("儲存內容").click()
     expect(page.get_by_text("已更新專案。", exact=True)).to_be_visible()
-    field("複製到另一個擁有者").select_option(organization)
+    field("複製到另一個擁有者").select_option("organization:" + organization)
     field("標題", exact=True).fill("Audit")
     button("建立專案").click()
     expect(field("欄位名稱")).to_have_value("Priority")

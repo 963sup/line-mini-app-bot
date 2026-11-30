@@ -64,9 +64,11 @@
 
 | 位置               | Project 路徑                                                             |
 | ------------------ | ------------------------------------------------------------------------ |
-| HTTP               | /api/v1/owners/{ownerId}/projects/{id}                                   |
+| HTTP               | /api/v1/owners/{ownerType}/{ownerId}/projects/{id}                       |
 | Firestore 個人專案 | channels/{channelId}/users/{userId}/projects/{projectId}                 |
 | Firestore 組織專案 | channels/{channelId}/organizations/{organizationId}/projects/{projectId} |
+
+專案路徑的 ownerType 為 user 或 organization。兩者可以有相同 UUID；伺服器依明示類型選擇集合、查驗本人或組織成員資格。跨擁有者複製時，copyFrom 同樣攜帶來源類型。
 
 - Project 文件保存 ownerId；沒有初始來源時，對外回應省略 defaultRepositoryId。同一擁有者底下的 projectCreationScopes 保存建立收據，Project 底下的 linkedRepositories 保存庫連結；每筆引用以 sourceRepositoryId 定位來源。
 

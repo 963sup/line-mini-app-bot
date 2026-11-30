@@ -68,18 +68,18 @@ func (s *Store) group(ctx context.Context, actor, group string) error {
 	return missing(e)
 }
 
-func (s *Store) reference(ctx context.Context, actor, group string, r journalentity.Reference) error {
+func (s *Store) reference(ctx context.Context, actor, ownerType, group string, r journalentity.Reference) error {
 	switch r.Kind {
 	case "repository":
-		owner, e := s.RepositoryOwner(ctx, actor, r.ID)
+		kind, owner, e := s.RepositoryOwner(ctx, actor, r.ID)
 		if e != nil {
 			return missing(e)
 		}
-		if owner == group {
+		if kind == ownerType && owner == group {
 			return nil
 		}
 	case "project":
-		owner, e := s.ProjectOwner(ctx, actor, group, r.ID)
+		owner, e := s.ProjectOwner(ctx, actor, ownerType, group, r.ID)
 		if e != nil {
 			return missing(e)
 		}
@@ -90,7 +90,7 @@ func (s *Store) reference(ctx context.Context, actor, group string, r journalent
 	return journalentity.ErrNotFound
 }
 
-func (s *Store) checkRefs(ctx context.Context, actor, owner string, d journalentity.Draft, redact bool, cache map[journalentity.Reference]error) error {
+func (s *Store) checkRefs(ctx context.Context, actor, ownerType, owner string, d journalentity.Draft, redact bool, cache map[journalentity.Reference]error) error {
 	for _, rows := range [][]journalentity.Work{d.Today, d.Tomorrow} {
 		for i := range rows {
 			work := &rows[i]
@@ -103,7 +103,7 @@ func (s *Store) checkRefs(ctx context.Context, actor, owner string, d journalent
 				if d.RepositoryID != "" && r.Kind == "repository" && r.ID != d.RepositoryID {
 					err = journalentity.ErrNotFound
 				} else {
-					err = s.reference(ctx, actor, owner, r)
+					err = s.reference(ctx, actor, ownerType, owner, r)
 				}
 				cache[r] = err
 			}
@@ -163,11 +163,11 @@ func (s *Store) Create(ctx context.Context, actorID, idempotencyKey string, d jo
 	if s.RepositoryWritable == nil {
 		return journalentity.Entry{}, repositoryDomainEntity.ErrUnavailable
 	}
-	owner, e := s.RepositoryOwner(ctx, actorID, d.RepositoryID)
+	kind, owner, e := s.RepositoryOwner(ctx, actorID, d.RepositoryID)
 	if e != nil {
 		return journalentity.Entry{}, missing(e)
 	}
-	if e := s.checkRefs(ctx, actorID, owner, d, false, map[journalentity.Reference]error{}); e != nil {
+	if e := s.checkRefs(ctx, actorID, kind, owner, d, false, map[journalentity.Reference]error{}); e != nil {
 		return journalentity.Entry{}, e
 	}
 	entryID := firestorekey.Digest([]byte(actorID + "\x00" + idempotencyKey))[:32]
@@ -253,13 +253,13 @@ func (s *Store) Get(ctx context.Context, actor, id string) (journalentity.Entry,
 		return journalentity.Entry{}, e
 	}
 	var entries *db.CollectionRef
-	owner := r.Group
+	ownerType, owner := "", r.Group
 	if r.Repository != "" {
-		repositoryOwner, err := s.RepositoryOwner(ctx, actor, r.Repository)
+		kind, repositoryOwner, err := s.RepositoryOwner(ctx, actor, r.Repository)
 		if err != nil {
 			return journalentity.Entry{}, missing(err)
 		}
-		owner = repositoryOwner
+		ownerType, owner = kind, repositoryOwner
 		entries = s.repositoryEntries(r.Repository)
 	} else {
 		if e = s.group(ctx, actor, r.Group); e != nil {
@@ -273,7 +273,7 @@ func (s *Store) Get(ctx context.Context, actor, id string) (journalentity.Entry,
 	}
 	item, _, e := decode(snap)
 	if e == nil {
-		e = s.checkRefs(ctx, actor, owner, item.Draft, true, map[journalentity.Reference]error{})
+		e = s.checkRefs(ctx, actor, ownerType, owner, item.Draft, true, map[journalentity.Reference]error{})
 	}
 	return item, e
 }
@@ -281,16 +281,16 @@ func (s *Store) Get(ctx context.Context, actor, id string) (journalentity.Entry,
 func (s *Store) List(ctx context.Context, actor string, f journaldto.Filter) (journaldto.Page, error) {
 	const size = 20
 	scopeKey := actor + "\x00" + f.GroupID + "\x00" + f.WorkDate
-	owner := ""
+	ownerType, owner := "", ""
 	if f.RepositoryID != "" {
 		if f.GroupID != "" || !repositoryDomainEntity.ValidID(f.RepositoryID) {
 			return journaldto.Page{}, journalentity.ErrInput
 		}
-		repositoryOwner, err := s.RepositoryOwner(ctx, actor, f.RepositoryID)
+		kind, repositoryOwner, err := s.RepositoryOwner(ctx, actor, f.RepositoryID)
 		if err != nil {
 			return journaldto.Page{}, missing(err)
 		}
-		owner = repositoryOwner
+		ownerType, owner = kind, repositoryOwner
 		scopeKey += "\x00" + f.RepositoryID
 	}
 	scope := firestorekey.Digest([]byte(scopeKey)) + "/"
@@ -369,7 +369,7 @@ func (s *Store) List(ctx context.Context, actor string, f journaldto.Filter) (jo
 		if caches[g] == nil {
 			caches[g] = map[journalentity.Reference]error{}
 		}
-		if e := s.checkRefs(ctx, actor, g, r.item.Draft, true, caches[g]); e != nil {
+		if e := s.checkRefs(ctx, actor, ownerType, g, r.item.Draft, true, caches[g]); e != nil {
 			return journaldto.Page{}, e
 		}
 		page.Items = append(page.Items, r.item)

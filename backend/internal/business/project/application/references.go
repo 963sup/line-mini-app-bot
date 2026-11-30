@@ -9,8 +9,8 @@ import (
 	projectDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/project/domain/entity"
 )
 
-func (s *Service) projectScope(ctx context.Context, actor, ownerID, pid string) (projectApplicationPort.Scope, projectDomainEntity.Project, error) {
-	r, e := s.resolveProjectScope(ctx, actor, ownerID)
+func (s *Service) projectScope(ctx context.Context, actor, ownerType, ownerID, pid string) (projectApplicationPort.Scope, projectDomainEntity.Project, error) {
+	r, e := s.resolveProjectScope(ctx, actor, ownerType, ownerID)
 	if e != nil {
 		return projectApplicationPort.Scope{}, projectDomainEntity.Project{}, e
 	}
@@ -26,8 +26,8 @@ func (s *Service) projectScope(ctx context.Context, actor, ownerID, pid string) 
 	return r, p, nil
 }
 
-func (s *Service) ListReferences(ctx context.Context, actor, ownerID, pid, cursor string) (projectApplicationDto.ReferencePage, error) {
-	r, _, e := s.projectScope(ctx, actor, ownerID, pid)
+func (s *Service) ListReferences(ctx context.Context, actor, ownerType, ownerID, pid, cursor string) (projectApplicationDto.ReferencePage, error) {
+	r, _, e := s.projectScope(ctx, actor, ownerType, ownerID, pid)
 	if e != nil {
 		return projectApplicationDto.ReferencePage{}, e
 	}
@@ -37,15 +37,15 @@ func (s *Service) ListReferences(ctx context.Context, actor, ownerID, pid, curso
 	if r.SourceRepositoryID == "" {
 		return s.Store.ListReferences(ctx, r, actor, pid, cursor, false)
 	}
-	_, e = s.Sources.Authorize(ctx, actor, r.SourceRepositoryID, r.OwnerID)
+	_, e = s.Sources.Authorize(ctx, actor, r.SourceRepositoryID, r.OwnerType, r.OwnerID)
 	if errors.Is(e, context.Canceled) || errors.Is(e, context.DeadlineExceeded) {
 		return projectApplicationDto.ReferencePage{}, e
 	}
 	return s.Store.ListReferences(ctx, r, actor, pid, cursor, e == nil)
 }
 
-func (s *Service) AddReference(ctx context.Context, actor, ownerID, pid string, ref projectDomainEntity.Reference, version int64) (projectDomainEntity.Project, error) {
-	r, p, e := s.projectScope(ctx, actor, ownerID, pid)
+func (s *Service) AddReference(ctx context.Context, actor, ownerType, ownerID, pid string, ref projectDomainEntity.Reference, version int64) (projectDomainEntity.Project, error) {
+	r, p, e := s.projectScope(ctx, actor, ownerType, ownerID, pid)
 	if e != nil {
 		return projectDomainEntity.Project{}, e
 	}
@@ -56,14 +56,14 @@ func (s *Service) AddReference(ctx context.Context, actor, ownerID, pid string, 
 		return projectDomainEntity.Project{}, projectDomainEntity.ErrInput
 	}
 	sourceID := ref.SourceRepositoryID
-	expectedOwner := ""
+	expectedKind, expectedOwner := "", ""
 	if sourceID == "" || sourceID == r.SourceRepositoryID {
 		sourceID = r.SourceRepositoryID
-		expectedOwner = r.OwnerID
+		expectedKind, expectedOwner = r.OwnerType, r.OwnerID
 	} else if !projectDomainEntity.ValidID(sourceID) {
 		return projectDomainEntity.Project{}, projectDomainEntity.ErrInput
 	}
-	r.SelectedSource, e = s.Sources.Authorize(ctx, actor, sourceID, expectedOwner)
+	r.SelectedSource, e = s.Sources.Authorize(ctx, actor, sourceID, expectedKind, expectedOwner)
 	if e != nil {
 		return projectDomainEntity.Project{}, e
 	}
@@ -72,8 +72,8 @@ func (s *Service) AddReference(ctx context.Context, actor, ownerID, pid string, 
 	return s.committed(ctx, r, result, e)
 }
 
-func (s *Service) RemoveReference(ctx context.Context, actor, ownerID, pid, itemID string, version int64) (projectDomainEntity.Project, error) {
-	r, p, e := s.projectScope(ctx, actor, ownerID, pid)
+func (s *Service) RemoveReference(ctx context.Context, actor, ownerType, ownerID, pid, itemID string, version int64) (projectDomainEntity.Project, error) {
+	r, p, e := s.projectScope(ctx, actor, ownerType, ownerID, pid)
 	if e != nil {
 		return projectDomainEntity.Project{}, e
 	}
@@ -88,8 +88,8 @@ func (s *Service) RemoveReference(ctx context.Context, actor, ownerID, pid, item
 }
 
 // ReferenceState checks the current state, not the outcome of a past request.
-func (s *Service) ReferenceState(ctx context.Context, actor, ownerID, pid string, ref projectDomainEntity.Reference, desired bool) (present, matches bool, err error) {
-	r, p, err := s.projectScope(ctx, actor, ownerID, pid)
+func (s *Service) ReferenceState(ctx context.Context, actor, ownerType, ownerID, pid string, ref projectDomainEntity.Reference, desired bool) (present, matches bool, err error) {
+	r, p, err := s.projectScope(ctx, actor, ownerType, ownerID, pid)
 	if err != nil {
 		return false, false, err
 	}

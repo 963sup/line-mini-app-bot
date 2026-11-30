@@ -12,6 +12,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
@@ -28,7 +29,7 @@ type Store struct {
 	OrganizationVisible func(*db.Transaction, *db.DocumentRef, string, string) (bool, error)
 	CountIssues         func(func(db.Query) *db.DocumentIterator, *db.DocumentRef, string) (issuedto.StateCounts, error)
 	CountDiscussions    func(*db.Transaction, *db.DocumentRef) (int64, error)
-	CountProjects       func(*db.Transaction, string, string) (int64, error)
+	CountProjects       func(*db.Transaction, string, string, string) (int64, error)
 	Client              *db.Client
 	ChannelID           string
 }
@@ -158,6 +159,17 @@ func (s *Store) CanContribute(tx *db.Transaction, id, owner, actor string) (bool
 
 // CanRead checks the repository and its owner in the caller’s transaction.
 func (s *Store) CanRead(tx *db.Transaction, id, owner, actor string) (bool, error) {
+	return s.canReadOwner(tx, id, "", owner, actor)
+}
+
+func (s *Store) CanReadOwned(tx *db.Transaction, id, kind, owner, actor string) (bool, error) {
+	if kind != "user" && kind != "organization" {
+		return false, nil
+	}
+	return s.canReadOwner(tx, id, kind, owner, actor)
+}
+
+func (s *Store) canReadOwner(tx *db.Transaction, id, kind, owner, actor string) (bool, error) {
 	current, err := decode(tx.Get(s.repositoryRef(id)))
 	if err == repositoryDomainEntity.ErrNotFound {
 		return false, nil
@@ -165,7 +177,7 @@ func (s *Store) CanRead(tx *db.Transaction, id, owner, actor string) (bool, erro
 	if err != nil {
 		return false, err
 	}
-	if current.OwnerID != owner {
+	if current.OwnerID != owner || kind != "" && strings.ToLower(string(current.OwnerType)) != kind {
 		return false, nil
 	}
 	return repositoryapp.CanRead(actor, current, s.organizationCheck(tx))

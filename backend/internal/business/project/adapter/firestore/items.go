@@ -72,7 +72,7 @@ func (s *Store) readItem(tx *db.Transaction, r projectApplicationPort.Scope, pid
 	if d.SourceRepositoryID != r.SourceRepositoryID || itemReference(d).SourceType != "issue" {
 		return projectDomainEntity.Item{}, projectDomainEntity.ErrInput
 	}
-	i, e := s.sourceIssue(tx, r.Actor, projectDomainEntity.Source{ID: r.SourceRepositoryID, OwnerID: r.OwnerID}, d.SourceID)
+	i, e := s.sourceIssue(tx, r.Actor, projectDomainEntity.Source{ID: r.SourceRepositoryID, OwnerType: r.OwnerType, OwnerID: r.OwnerID}, d.SourceID)
 	if e != nil {
 		return projectDomainEntity.Item{}, e
 	}
@@ -91,7 +91,7 @@ func requireProjectLink(tx *db.Transaction, project *db.DocumentRef, sourceID st
 func (s *Store) Progress(ctx context.Context, r projectApplicationPort.Scope, result *projectDomainEntity.Project) (err error) {
 	defer func() { err = grpcstatus.NormalizeContextError(err) }()
 	r.SourceRepositoryID = result.DefaultRepositoryID
-	parent := s.ownerDoc(r.OwnerID)
+	parent := s.ownerDoc(r.OwnerType, r.OwnerID)
 	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
 		if e := s.checkProjectOwner(tx, r, parent); e != nil {
 			return e
@@ -105,7 +105,7 @@ func (s *Store) Progress(ctx context.Context, r projectApplicationPort.Scope, re
 		if e != nil {
 			return e
 		}
-		source := projectDomainEntity.Source{ID: r.SourceRepositoryID, OwnerID: r.OwnerID}
+		source := projectDomainEntity.Source{ID: r.SourceRepositoryID, OwnerType: r.OwnerType, OwnerID: r.OwnerID}
 		for _, snap := range snaps {
 			d, e := decodeItem(snap, result.ID)
 			if e != nil {
@@ -143,8 +143,8 @@ func (s *Store) ListItems(ctx context.Context, r projectApplicationPort.Scope, a
 	if !s.ready() {
 		return result, projectDomainEntity.ErrUnavailable
 	}
-	scope := []string{s.ChannelID, r.OwnerID, actor, pid}
-	root := s.ownerDoc(r.OwnerID)
+	scope := []string{s.ChannelID, r.OwnerType, r.OwnerID, actor, pid}
+	root := s.ownerDoc(r.OwnerType, r.OwnerID)
 	parent := root.Collection("projects").Doc(pid)
 	q, e := applyListCursor(parent.Collection("items").OrderBy(db.DocumentID, db.Asc), token, scope)
 	if e != nil {
@@ -200,7 +200,7 @@ func (s *Store) ChangeItem(ctx context.Context, r projectApplicationPort.Scope, 
 	if !s.ready() {
 		return result, projectDomainEntity.ErrUnavailable
 	}
-	root := s.ownerDoc(r.OwnerID)
+	root := s.ownerDoc(r.OwnerType, r.OwnerID)
 	parent := root.Collection("projects").Doc(pid)
 	itemID := target
 	if add {
@@ -234,7 +234,7 @@ func (s *Store) ChangeItem(ctx context.Context, r projectApplicationPort.Scope, 
 			}
 		}
 		if add {
-			if _, e := s.sourceIssue(tx, r.Actor, projectDomainEntity.Source{ID: r.SourceRepositoryID, OwnerID: r.OwnerID}, target); e != nil {
+			if _, e := s.sourceIssue(tx, r.Actor, projectDomainEntity.Source{ID: r.SourceRepositoryID, OwnerType: r.OwnerType, OwnerID: r.OwnerID}, target); e != nil {
 				return e
 			}
 		}

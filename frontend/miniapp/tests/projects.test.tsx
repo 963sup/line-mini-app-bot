@@ -38,6 +38,7 @@ const project = {
   updatedAt: "2026-11-01T00:00:00Z",
 };
 const repository = {
+  ownerType: "ORGANIZATION",
   id: rid,
   ownerId: sa,
   name: "Source A",
@@ -195,7 +196,7 @@ test("projects are a sidebar peer and open independently through Group APIs", as
     await f.click("Group A");
     assert.ok(
       f.requests.some(
-        (request) => new URL(request.url).pathname === `/api/v1/owners/${sa}/projects`,
+        (request) => new URL(request.url).pathname === `/api/v1/owners/organization/${sa}/projects`,
       ),
     );
     assert.equal(
@@ -210,17 +211,21 @@ test("projects are a sidebar peer and open independently through Group APIs", as
 });
 
 test("Project deep links and popstate reauthorize Group and reset previous Project detail", async () => {
-  const f = await fixture(`/miniapp/projects?owner=${sa}&project=${pid}`, normal);
+  const f = await fixture(
+    `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
+    normal,
+  );
   try {
     assert.ok(document.body.textContent!.includes("Project body"));
     await f.click("Group B");
     assert.equal(new URLSearchParams(location.search).get("owner"), sb);
     assert.ok(!document.body.textContent!.includes("Project body"));
-    await f.route(`/miniapp/projects?owner=${sa}&project=${pid}`);
+    await f.route(`/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`);
     assert.ok(document.body.textContent!.includes("Project body"));
     assert.equal(
       f.requests.filter(
-        (request) => new URL(request.url).pathname === `/api/v1/owners/${sa}/projects/${pid}`,
+        (request) =>
+          new URL(request.url).pathname === `/api/v1/owners/organization/${sa}/projects/${pid}`,
       ).length,
       2,
     );
@@ -232,7 +237,7 @@ test("Project deep links and popstate reauthorize Group and reset previous Proje
 test("identity changes reject late Group detail even when fetch ignores cancellation", async () => {
   let finish!: (response: Response) => void;
   const f = await fixture(
-    `/miniapp/projects?owner=${sa}&project=${pid}`,
+    `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
     async (request, actor) => {
       if (new URL(request.url).pathname === "/api/v1/me/organization-context") {
         if (actor === "A")
@@ -257,7 +262,8 @@ test("identity changes reject late Group detail even when fetch ignores cancella
     assert.ok(!document.body.textContent!.includes("Project body"));
     assert.ok(
       !f.requests.some(
-        (request) => new URL(request.url).pathname === `/api/v1/owners/${sa}/projects/${pid}`,
+        (request) =>
+          new URL(request.url).pathname === `/api/v1/owners/organization/${sa}/projects/${pid}`,
       ),
     );
   } finally {
@@ -267,15 +273,18 @@ test("identity changes reject late Group detail even when fetch ignores cancella
 
 test("canonical create retries retain source, payload and key after an unknown result", async () => {
   const posts: { key: string | null; body: unknown }[] = [];
-  const f = await fixture(`/miniapp/projects?owner=${sa}&source=${rid}`, async (request) => {
-    if (request.method === "POST" && new URL(request.url).pathname.endsWith("/projects")) {
-      posts.push({ key: request.headers.get("Idempotency-Key"), body: await request.json() });
-      return posts.length === 1
-        ? Response.json({ error: { code: "unavailable", message: "結果不明" } }, { status: 503 })
-        : Response.json(project);
-    }
-    return normal(request);
-  });
+  const f = await fixture(
+    `/miniapp/projects?ownerType=organization&owner=${sa}&source=${rid}`,
+    async (request) => {
+      if (request.method === "POST" && new URL(request.url).pathname.endsWith("/projects")) {
+        posts.push({ key: request.headers.get("Idempotency-Key"), body: await request.json() });
+        return posts.length === 1
+          ? Response.json({ error: { code: "unavailable", message: "結果不明" } }, { status: 503 })
+          : Response.json(project);
+      }
+      return normal(request);
+    },
+  );
   try {
     await f.click("新增專案");
     const input = document.querySelector<HTMLInputElement>('input[maxlength="120"]')!;
@@ -302,7 +311,7 @@ test("canonical create retries retain source, payload and key after an unknown r
 
 test("a source deep link from another Group cannot become a creation source", async () => {
   const f = await fixture(
-    `/miniapp/projects?owner=${sa}&source=${rid}&project=new`,
+    `/miniapp/projects?ownerType=organization&owner=${sa}&source=${rid}&project=new`,
     async (request) => {
       const path = new URL(request.url).pathname;
       if (path === "/api/v1/repositories") {
@@ -329,11 +338,14 @@ test("a source deep link from another Group cannot become a creation source", as
 });
 
 test("unreadable source preserves Project metadata without inventing progress or fetching source items", async () => {
-  const f = await fixture(`/miniapp/projects?owner=${sa}&project=${pid}`, async (request) => {
-    if (new URL(request.url).pathname.endsWith("/projects/" + pid))
-      return Response.json({ ...project, sourceAvailable: false });
-    return normal(request);
-  });
+  const f = await fixture(
+    `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
+    async (request) => {
+      if (new URL(request.url).pathname.endsWith("/projects/" + pid))
+        return Response.json({ ...project, sourceAvailable: false });
+      return normal(request);
+    },
+  );
   try {
     assert.ok(document.body.textContent!.includes("來源儲存庫目前不可讀取"));
     assert.ok(document.body.textContent!.includes("Project body"));
@@ -418,10 +430,12 @@ test("Project reference list shows current four typed sources without mixed prog
       sourceState: "",
     }),
   ];
-  const f = await fixture(`/miniapp/projects?owner=${sa}&project=${pid}`, async (request) =>
-    new URL(request.url).pathname.endsWith("/references")
-      ? Response.json({ items: refs, nextCursor: "" })
-      : sourceCatalog(request),
+  const f = await fixture(
+    `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
+    async (request) =>
+      new URL(request.url).pathname.endsWith("/references")
+        ? Response.json({ items: refs, nextCursor: "" })
+        : sourceCatalog(request),
   );
   try {
     for (const title of ["最新物件", "最新子工序", "最新問題", "最新討論"])
@@ -443,13 +457,16 @@ test("Project reference list shows current four typed sources without mixed prog
 for (const kind of ["object", "subobject", "issue", "discussion"])
   test(`Project adds ${kind} by source catalog with exact typed identity`, async () => {
     const bodies: Record<string, unknown>[] = [];
-    const f = await fixture(`/miniapp/projects?owner=${sa}&project=${pid}`, async (request) => {
-      if (request.method === "POST" && new URL(request.url).pathname.endsWith("/references")) {
-        bodies.push(await request.json());
-        return Response.json({ ...project, version: 4 });
-      }
-      return sourceCatalog(request);
-    });
+    const f = await fixture(
+      `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
+      async (request) => {
+        if (request.method === "POST" && new URL(request.url).pathname.endsWith("/references")) {
+          bodies.push(await request.json());
+          return Response.json({ ...project, version: 4 });
+        }
+        return sourceCatalog(request);
+      },
+    );
     try {
       await f.chooseKind(kind);
       if (kind === "subobject") {
@@ -476,22 +493,25 @@ for (const kind of ["object", "subobject", "issue", "discussion"])
 test("unknown reference add retains body after forbidden retry and blocks metadata/Project/Group navigation", async () => {
   const attempts: unknown[] = [];
   let metadataWrites = 0;
-  const f = await fixture(`/miniapp/projects?owner=${sa}&project=${pid}`, async (request) => {
-    const path = new URL(request.url).pathname;
-    if (request.method === "POST" && path.endsWith("/references")) {
-      attempts.push(await request.json());
-      assert.equal(request.headers.get("Idempotency-Key"), null);
-      if (attempts.length === 1) throw new Error("unknown");
-      if (attempts.length === 2)
-        return Response.json(
-          { error: { code: "forbidden", message: "forbidden" } },
-          { status: 403 },
-        );
-      return Response.json({ ...project, version: 4 });
-    }
-    if (request.method === "PATCH") metadataWrites++;
-    return sourceCatalog(request);
-  });
+  const f = await fixture(
+    `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
+    async (request) => {
+      const path = new URL(request.url).pathname;
+      if (request.method === "POST" && path.endsWith("/references")) {
+        attempts.push(await request.json());
+        assert.equal(request.headers.get("Idempotency-Key"), null);
+        if (attempts.length === 1) throw new Error("unknown");
+        if (attempts.length === 2)
+          return Response.json(
+            { error: { code: "forbidden", message: "forbidden" } },
+            { status: 403 },
+          );
+        return Response.json({ ...project, version: 4 });
+      }
+      if (request.method === "PATCH") metadataWrites++;
+      return sourceCatalog(request);
+    },
+  );
   try {
     await f.select("選擇既有", sourceId);
     await f.click("加入專案");
@@ -533,31 +553,34 @@ test("unknown reference add retains body after forbidden retry and blocks metada
 
 test("unavailable source strips all old display payload but owner can remove reference with frozen retry", async () => {
   const deletes: string[] = [];
-  const f = await fixture(`/miniapp/projects?owner=${sa}&project=${pid}`, async (request) => {
-    const path = new URL(request.url).pathname;
-    if (path.endsWith("/projects/" + pid))
-      return Response.json({ ...project, sourceAvailable: false });
-    if (request.method === "DELETE") {
-      deletes.push(request.url);
-      if (deletes.length === 1) throw new Error("unknown");
-      return Response.json({ ...project, sourceAvailable: false, version: 4 });
-    }
-    if (path.endsWith("/references"))
-      return Response.json({
-        items: [
-          reference({
-            sourceType: "object",
-            sourceUnavailable: true,
-            sourceTitle: "不得顯示的舊秘密",
-            quantity: "999999",
-            unit: "秘密單位",
-            completedQuantity: "999",
-          }),
-        ],
-        nextCursor: "",
-      });
-    return normal(request);
-  });
+  const f = await fixture(
+    `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
+    async (request) => {
+      const path = new URL(request.url).pathname;
+      if (path.endsWith("/projects/" + pid))
+        return Response.json({ ...project, sourceAvailable: false });
+      if (request.method === "DELETE") {
+        deletes.push(request.url);
+        if (deletes.length === 1) throw new Error("unknown");
+        return Response.json({ ...project, sourceAvailable: false, version: 4 });
+      }
+      if (path.endsWith("/references"))
+        return Response.json({
+          items: [
+            reference({
+              sourceType: "object",
+              sourceUnavailable: true,
+              sourceTitle: "不得顯示的舊秘密",
+              quantity: "999999",
+              unit: "秘密單位",
+              completedQuantity: "999",
+            }),
+          ],
+          nextCursor: "",
+        });
+      return normal(request);
+    },
+  );
   try {
     assert.ok(!document.body.textContent!.includes("不得顯示的舊秘密"));
     assert.ok(!document.body.textContent!.includes("秘密單位"));
@@ -578,10 +601,14 @@ test("unavailable source strips all old display payload but owner can remove ref
 
 test("reference source-kind change synchronously invalidates old selected source", async () => {
   let posts = 0;
-  const f = await fixture(`/miniapp/projects?owner=${sa}&project=${pid}`, async (request) => {
-    if (request.method === "POST" && new URL(request.url).pathname.endsWith("/references")) posts++;
-    return sourceCatalog(request);
-  });
+  const f = await fixture(
+    `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
+    async (request) => {
+      if (request.method === "POST" && new URL(request.url).pathname.endsWith("/references"))
+        posts++;
+      return sourceCatalog(request);
+    },
+  );
   try {
     await f.select("選擇既有", sourceId);
     const add = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
@@ -605,14 +632,17 @@ test("reference source-kind change synchronously invalidates old selected source
 });
 
 test("member reads references while only Project creator receives source selection and removal controls", async () => {
-  const f = await fixture(`/miniapp/projects?owner=${sa}&project=${pid}`, async (request) => {
-    const path = new URL(request.url).pathname;
-    if (path.endsWith("/projects/" + pid))
-      return Response.json({ ...project, canEdit: false, creatorId: "B" });
-    if (path.endsWith("/references"))
-      return Response.json({ items: [reference()], nextCursor: "" });
-    return normal(request);
-  });
+  const f = await fixture(
+    `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
+    async (request) => {
+      const path = new URL(request.url).pathname;
+      if (path.endsWith("/projects/" + pid))
+        return Response.json({ ...project, canEdit: false, creatorId: "B" });
+      if (path.endsWith("/references"))
+        return Response.json({ items: [reference()], nextCursor: "" });
+      return normal(request);
+    },
+  );
   try {
     assert.match(document.body.textContent!, /最新問題/);
     assert.ok(
@@ -634,17 +664,20 @@ for (const first of ["reference", "metadata"])
   test(`Project metadata and reference write handshake is synchronous (${first} first)`, async () => {
     let references = 0,
       metadata = 0;
-    const f = await fixture(`/miniapp/projects?owner=${sa}&project=${pid}`, async (request) => {
-      if (request.method === "POST" && new URL(request.url).pathname.endsWith("/references")) {
-        references++;
-        throw new Error("unknown reference");
-      }
-      if (request.method === "PATCH") {
-        metadata++;
-        throw new Error("unknown metadata");
-      }
-      return sourceCatalog(request);
-    });
+    const f = await fixture(
+      `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
+      async (request) => {
+        if (request.method === "POST" && new URL(request.url).pathname.endsWith("/references")) {
+          references++;
+          throw new Error("unknown reference");
+        }
+        if (request.method === "PATCH") {
+          metadata++;
+          throw new Error("unknown metadata");
+        }
+        return sourceCatalog(request);
+      },
+    );
     try {
       await f.select("選擇既有", sourceId);
       const add = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
@@ -673,7 +706,7 @@ for (const scope of ["group", "identity"])
     let release: ((value: Response) => void) | undefined;
     let aborted = false;
     const f = await fixture(
-      `/miniapp/projects?owner=${sa}&project=${pid}`,
+      `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
       async (request, actor) => {
         if (new URL(request.url).pathname.endsWith("/references")) {
           if (actor !== "A") return Response.json({ items: [], nextCursor: "" });
@@ -705,16 +738,19 @@ for (const scope of ["group", "identity"])
 
 test("Project reference parent change rejects stale selected child in the same batch", async () => {
   let posts = 0;
-  const f = await fixture(`/miniapp/projects?owner=${sa}&project=${pid}`, async (request) => {
-    const path = new URL(request.url).pathname;
-    if (request.method === "POST" && path.endsWith("/references")) posts++;
-    if (path.endsWith("/objects") && !new URL(request.url).searchParams.has("parentId"))
-      return Response.json({
-        items: [objectSource, { ...objectSource, id: "2".repeat(32), name: "另一父物件" }],
-        nextCursor: "",
-      });
-    return sourceCatalog(request);
-  });
+  const f = await fixture(
+    `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
+    async (request) => {
+      const path = new URL(request.url).pathname;
+      if (request.method === "POST" && path.endsWith("/references")) posts++;
+      if (path.endsWith("/objects") && !new URL(request.url).searchParams.has("parentId"))
+        return Response.json({
+          items: [objectSource, { ...objectSource, id: "2".repeat(32), name: "另一父物件" }],
+          nextCursor: "",
+        });
+      return sourceCatalog(request);
+    },
+  );
   try {
     await f.chooseKind("subobject");
     await f.select("父物件", parentId);
@@ -739,19 +775,22 @@ test("Project reference parent change rejects stale selected child in the same b
 
 test("Project unknown update retains reload control after a failed detail read", async () => {
   let reads = 0;
-  const f = await fixture(`/miniapp/projects?owner=${sa}&project=${pid}`, async (request) => {
-    if (request.method === "PATCH") throw new Error("unknown update");
-    if (new URL(request.url).pathname.endsWith("/projects/" + pid)) {
-      reads++;
-      if (reads === 2)
-        return Response.json(
-          { error: { code: "unavailable", message: "暫時讀取失敗" } },
-          { status: 503 },
-        );
-      return Response.json(project);
-    }
-    return normal(request);
-  });
+  const f = await fixture(
+    `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
+    async (request) => {
+      if (request.method === "PATCH") throw new Error("unknown update");
+      if (new URL(request.url).pathname.endsWith("/projects/" + pid)) {
+        reads++;
+        if (reads === 2)
+          return Response.json(
+            { error: { code: "unavailable", message: "暫時讀取失敗" } },
+            { status: 503 },
+          );
+        return Response.json(project);
+      }
+      return normal(request);
+    },
+  );
   try {
     await f.click("儲存內容");
     await f.click("重新讀取專案");
@@ -772,41 +811,44 @@ test("unknown committed reference can be reconciled after source permission loss
   let present = false,
     posts = 0,
     deletes = 0;
-  const f = await fixture(`/miniapp/projects?owner=${sa}&project=${pid}`, async (request) => {
-    const path = new URL(request.url).pathname;
-    if (path.endsWith("/references") && request.method === "POST") {
-      posts++;
-      if (posts === 1) {
-        present = true;
-        throw new Error("committed reply lost");
+  const f = await fixture(
+    `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
+    async (request) => {
+      const path = new URL(request.url).pathname;
+      if (path.endsWith("/references") && request.method === "POST") {
+        posts++;
+        if (posts === 1) {
+          present = true;
+          throw new Error("committed reply lost");
+        }
+        return Response.json(
+          { error: { code: "forbidden", message: "來源無法存取" } },
+          { status: 403 },
+        );
       }
-      return Response.json(
-        { error: { code: "forbidden", message: "來源無法存取" } },
-        { status: 403 },
-      );
-    }
-    if (path.endsWith("/reference-state")) {
-      const query = new URL(request.url).searchParams;
-      assert.equal(query.get("sourceId"), sourceId);
-      assert.equal(query.get("desiredPresent"), "true");
-      return Response.json({ present, matches: present });
-    }
-    if (request.method === "DELETE") {
-      deletes++;
-      present = false;
-      return Response.json({ ...project, version: 5, sourceAvailable: false });
-    }
-    if (path.endsWith("/projects/" + pid) && posts)
-      return Response.json({ ...project, version: 4, sourceAvailable: false });
-    if (path.endsWith("/references"))
-      return Response.json({
-        items: present
-          ? [reference({ sourceUnavailable: true, sourceTitle: "不應顯示的來源" })]
-          : [],
-        nextCursor: "",
-      });
-    return sourceCatalog(request);
-  });
+      if (path.endsWith("/reference-state")) {
+        const query = new URL(request.url).searchParams;
+        assert.equal(query.get("sourceId"), sourceId);
+        assert.equal(query.get("desiredPresent"), "true");
+        return Response.json({ present, matches: present });
+      }
+      if (request.method === "DELETE") {
+        deletes++;
+        present = false;
+        return Response.json({ ...project, version: 5, sourceAvailable: false });
+      }
+      if (path.endsWith("/projects/" + pid) && posts)
+        return Response.json({ ...project, version: 4, sourceAvailable: false });
+      if (path.endsWith("/references"))
+        return Response.json({
+          items: present
+            ? [reference({ sourceUnavailable: true, sourceTitle: "不應顯示的來源" })]
+            : [],
+          nextCursor: "",
+        });
+      return sourceCatalog(request);
+    },
+  );
   try {
     await f.select("選擇既有", sourceId);
     await f.click("加入專案");
@@ -831,23 +873,29 @@ test("unknown committed reference can be reconciled after source permission loss
 test("creator links a repository from a second group before adding its issue", async () => {
   const second = "2".repeat(32);
   const writes: Record<string, unknown>[] = [];
-  const f = await fixture(`/miniapp/projects?owner=${sa}&project=${pid}`, async (request) => {
-    const path = new URL(request.url).pathname;
-    if (path === "/api/v1/repositories")
-      return Response.json({
-        items: [repository, { ...repository, id: second, ownerId: sb, name: "Source B" }],
-        nextCursor: "",
-      });
-    if (request.method === "PATCH" || (request.method === "POST" && path.endsWith("/references"))) {
-      writes.push(await request.json());
-      return Response.json({
-        ...project,
-        linkedRepositoryIds: [rid, second],
-        version: 3 + writes.length,
-      });
-    }
-    return sourceCatalog(request);
-  });
+  const f = await fixture(
+    `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
+    async (request) => {
+      const path = new URL(request.url).pathname;
+      if (path === "/api/v1/repositories")
+        return Response.json({
+          items: [repository, { ...repository, id: second, ownerId: sb, name: "Source B" }],
+          nextCursor: "",
+        });
+      if (
+        request.method === "PATCH" ||
+        (request.method === "POST" && path.endsWith("/references"))
+      ) {
+        writes.push(await request.json());
+        return Response.json({
+          ...project,
+          linkedRepositoryIds: [rid, second],
+          version: 3 + writes.length,
+        });
+      }
+      return sourceCatalog(request);
+    },
+  );
   try {
     await f.select("來源儲存庫", second);
     await f.click("連結此儲存庫");
@@ -875,23 +923,26 @@ test("inspection on a SubObject submits once and reads the saved pending result"
     sourceType: "object",
   };
   let writes = 0;
-  const f = await fixture(`/miniapp/projects?owner=${sa}&project=${pid}`, async (req) => {
-    const path = new URL(req.url).pathname;
-    if (path.endsWith("/references"))
-      return Response.json({
-        items: [reference({ sourceType: "object", inspectionMode: "submit_if_empty" })],
-        nextCursor: "",
-      });
-    if (path.endsWith("/inspection-submissions")) {
-      if (req.method === "POST") {
-        assert.deepEqual(await req.json(), { note: saved.note });
-        writes++;
-        return Response.json(saved);
+  const f = await fixture(
+    `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
+    async (req) => {
+      const path = new URL(req.url).pathname;
+      if (path.endsWith("/references"))
+        return Response.json({
+          items: [reference({ sourceType: "object", inspectionMode: "submit_if_empty" })],
+          nextCursor: "",
+        });
+      if (path.endsWith("/inspection-submissions")) {
+        if (req.method === "POST") {
+          assert.deepEqual(await req.json(), { note: saved.note });
+          writes++;
+          return Response.json(saved);
+        }
+        return Response.json(writes ? [saved] : []);
       }
-      return Response.json(writes ? [saved] : []);
-    }
-    return sourceCatalog(req);
-  });
+      return sourceCatalog(req);
+    },
+  );
   try {
     await f.click("查看驗收紀錄");
     const field = [...document.querySelectorAll("label")]
@@ -923,7 +974,7 @@ test("personal projects use the signed-in owner without looking up a group", asy
     await f.verifyAs(owner);
     await f.click("我的");
     const paths = f.requests.map((request) => new URL(request.url).pathname);
-    assert.ok(paths.includes(`/api/v1/owners/${owner}/projects`));
+    assert.ok(paths.includes(`/api/v1/owners/user/${owner}/projects`));
     assert.ok(!paths.includes(`/api/v1/groups/${owner}`));
   } finally {
     await f.dispose();
@@ -932,18 +983,21 @@ test("personal projects use the signed-in owner without looking up a group", asy
 
 test("temporary pagination failure preserves references and retries the same cursor", async () => {
   const cursors: (string | null)[] = [];
-  const f = await fixture(`/miniapp/projects?owner=${sa}&project=${pid}`, async (request) => {
-    const url = new URL(request.url);
-    if (!url.pathname.endsWith("/references")) return sourceCatalog(request);
-    cursors.push(url.searchParams.get("cursor"));
-    if (cursors.length === 2) throw new TypeError("network offline");
-    if (!url.searchParams.has("cursor"))
-      return Response.json({ items: [reference()], nextCursor: "next" });
-    return Response.json({
-      items: [reference({ id: "2".repeat(32), sourceTitle: "第二頁問題" })],
-      nextCursor: "",
-    });
-  });
+  const f = await fixture(
+    `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
+    async (request) => {
+      const url = new URL(request.url);
+      if (!url.pathname.endsWith("/references")) return sourceCatalog(request);
+      cursors.push(url.searchParams.get("cursor"));
+      if (cursors.length === 2) throw new TypeError("network offline");
+      if (!url.searchParams.has("cursor"))
+        return Response.json({ items: [reference()], nextCursor: "next" });
+      return Response.json({
+        items: [reference({ id: "2".repeat(32), sourceTitle: "第二頁問題" })],
+        nextCursor: "",
+      });
+    },
+  );
   try {
     await f.click("載入更多專案引用");
     assert.match(document.body.textContent!, /最新問題/);
@@ -957,21 +1011,24 @@ test("temporary pagination failure preserves references and retries the same cur
 
 test("copy selects a destination and submits the source project without linking repositories", async () => {
   const posts: unknown[] = [];
-  const f = await fixture(`/miniapp/projects?owner=${sa}&project=${pid}`, async (request) => {
-    if (request.method === "POST") {
-      assert.equal(new URL(request.url).pathname, `/api/v1/owners/${sb}/projects`);
-      posts.push(await request.json());
-      return Response.json({
-        ...project,
-        ownerId: sb,
-        id: "e".repeat(32),
-        defaultRepositoryId: undefined,
-      });
-    }
-    return normal(request);
-  });
+  const f = await fixture(
+    `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
+    async (request) => {
+      if (request.method === "POST") {
+        assert.equal(new URL(request.url).pathname, `/api/v1/owners/organization/${sb}/projects`);
+        posts.push(await request.json());
+        return Response.json({
+          ...project,
+          ownerId: sb,
+          id: "e".repeat(32),
+          defaultRepositoryId: undefined,
+        });
+      }
+      return normal(request);
+    },
+  );
   try {
-    await f.select("複製到另一個擁有者", sb);
+    await f.select("複製到另一個擁有者", "organization:" + sb);
     const input = document.querySelector<HTMLInputElement>('input[maxlength="120"]')!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!.call(
@@ -983,7 +1040,11 @@ test("copy selects a destination and submits the source project without linking 
     });
     await f.click("建立專案");
     assert.deepEqual(posts, [
-      { title: "Audit copy", body: "", copyFrom: { ownerId: sa, projectId: pid } },
+      {
+        title: "Audit copy",
+        body: "",
+        copyFrom: { ownerType: "organization", ownerId: sa, projectId: pid },
+      },
     ]);
     assert.equal(new URLSearchParams(location.search).get("project"), "e".repeat(32));
   } finally {
@@ -995,33 +1056,40 @@ test("save field options and a view, then edit the copied settings independently
   type Settings = import("@repo/api-client").components["schemas"]["ProjectSettings"];
   const copyId = "e".repeat(32);
   const projects = new Map<string, typeof project & { settings?: Settings }>([[pid, project]]);
-  const f = await fixture(`/miniapp/projects?owner=${sa}&project=${pid}`, async (request) => {
-    const path = new URL(request.url).pathname;
-    const id = path.split("/").at(-1)!;
-    if (request.method === "PATCH" && projects.has(id)) {
-      const input = await request.json();
-      const current = projects.get(id)!;
-      assert.equal(input.expectedVersion, current.version);
-      const updated = { ...current, settings: input.settings, version: current.version + 1 };
-      projects.set(id, updated);
-      return Response.json(updated);
-    }
-    if (request.method === "POST" && path.endsWith("/projects")) {
-      const input = await request.json();
-      assert.deepEqual(input.copyFrom, { ownerId: sa, projectId: pid });
-      const copy = {
-        ...structuredClone(projects.get(pid)!),
-        ownerId: sb,
-        id: copyId,
-        title: input.title,
-        version: 1,
-      };
-      projects.set(copyId, copy);
-      return Response.json(copy);
-    }
-    if (projects.has(id)) return Response.json(projects.get(id));
-    return normal(request);
-  });
+  const f = await fixture(
+    `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
+    async (request) => {
+      const path = new URL(request.url).pathname;
+      const id = path.split("/").at(-1)!;
+      if (request.method === "PATCH" && projects.has(id)) {
+        const input = await request.json();
+        const current = projects.get(id)!;
+        assert.equal(input.expectedVersion, current.version);
+        const updated = { ...current, settings: input.settings, version: current.version + 1 };
+        projects.set(id, updated);
+        return Response.json(updated);
+      }
+      if (request.method === "POST" && path.endsWith("/projects")) {
+        const input = await request.json();
+        assert.deepEqual(input.copyFrom, {
+          ownerType: "organization",
+          ownerId: sa,
+          projectId: pid,
+        });
+        const copy = {
+          ...structuredClone(projects.get(pid)!),
+          ownerId: sb,
+          id: copyId,
+          title: input.title,
+          version: 1,
+        };
+        projects.set(copyId, copy);
+        return Response.json(copy);
+      }
+      if (projects.has(id)) return Response.json(projects.get(id));
+      return normal(request);
+    },
+  );
   async function fill(label: string, value: string) {
     const element = [...document.querySelectorAll("label")]
       .find((node) => node.textContent?.startsWith(label))
@@ -1046,7 +1114,7 @@ test("save field options and a view, then edit the copied settings independently
     const settings = projects.get(pid)!.settings!;
     assert.deepEqual(settings.fields[0].options, ["High", "Low"]);
     assert.equal(settings.views[0].fieldId, settings.fields[0].id);
-    await f.select("複製到另一個擁有者", sb);
+    await f.select("複製到另一個擁有者", "organization:" + sb);
     await fill("標題", "Audit");
     await f.click("建立專案");
     await fill("欄位名稱", "Severity");
@@ -1060,17 +1128,20 @@ test("save field options and a view, then edit the copied settings independently
 
 test("project list keeps the first page and retries the failed cursor", async () => {
   const cursors: (string | null)[] = [];
-  const f = await fixture(`/miniapp/projects?owner=${sa}`, async (request) => {
-    const url = new URL(request.url);
-    if (!url.pathname.endsWith("/projects")) return normal(request);
-    cursors.push(url.searchParams.get("cursor"));
-    if (cursors.length === 2) throw new TypeError("network offline");
-    return Response.json(
-      cursors.length === 1
-        ? { items: [project], nextCursor: "next" }
-        : { items: [{ ...project, id: "2".repeat(32), title: "第二頁專案" }], nextCursor: "" },
-    );
-  });
+  const f = await fixture(
+    `/miniapp/projects?ownerType=organization&owner=${sa}`,
+    async (request) => {
+      const url = new URL(request.url);
+      if (!url.pathname.endsWith("/projects")) return normal(request);
+      cursors.push(url.searchParams.get("cursor"));
+      if (cursors.length === 2) throw new TypeError("network offline");
+      return Response.json(
+        cursors.length === 1
+          ? { items: [project], nextCursor: "next" }
+          : { items: [{ ...project, id: "2".repeat(32), title: "第二頁專案" }], nextCursor: "" },
+      );
+    },
+  );
   try {
     await f.click("載入更多專案");
     assert.ok(document.body.textContent!.includes(project.title));
@@ -1083,7 +1154,10 @@ test("project list keeps the first page and retries the failed cursor", async ()
 });
 
 test("owner navigation preserves a project draft until discard is confirmed", async () => {
-  const f = await fixture(`/miniapp/projects?owner=${sa}&project=new`, normal);
+  const f = await fixture(
+    `/miniapp/projects?ownerType=organization&owner=${sa}&project=new`,
+    normal,
+  );
   try {
     await f.select("來源儲存庫", rid);
     await f.click("Group B");
@@ -1099,7 +1173,10 @@ test("owner navigation preserves a project draft until discard is confirmed", as
 });
 
 test("clearing a prefilled project source is an edit and restoring it makes the form clean", async () => {
-  const f = await fixture(`/miniapp/projects?owner=${sa}&project=new&source=${rid}`, normal);
+  const f = await fixture(
+    `/miniapp/projects?ownerType=organization&owner=${sa}&project=new&source=${rid}`,
+    normal,
+  );
   try {
     assert.equal(document.querySelector<HTMLSelectElement>("form select")!.value, rid);
     await f.select("來源儲存庫", "");
@@ -1116,16 +1193,19 @@ test("clearing a prefilled project source is an edit and restoring it makes the 
 
 test("a rejected project update stays editable without rereading the project", async () => {
   let writes = 0;
-  const f = await fixture(`/miniapp/projects?owner=${sa}&project=${pid}`, async (request) => {
-    if (request.method !== "PATCH") return normal(request);
-    writes++;
-    return writes === 1
-      ? Response.json(
-          { error: { code: "invalid_input", message: "欄位無效", retrySameRequest: false } },
-          { status: 400 },
-        )
-      : Response.json(project);
-  });
+  const f = await fixture(
+    `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
+    async (request) => {
+      if (request.method !== "PATCH") return normal(request);
+      writes++;
+      return writes === 1
+        ? Response.json(
+            { error: { code: "invalid_input", message: "欄位無效", retrySameRequest: false } },
+            { status: 400 },
+          )
+        : Response.json(project);
+    },
+  );
   try {
     await f.click("儲存內容");
     assert.match(document.body.textContent!, /欄位無效/);

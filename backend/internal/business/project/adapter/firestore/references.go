@@ -36,7 +36,7 @@ func (s *Store) checkSourceRepository(tx *db.Transaction, actor string, source p
 	if s.Sources.RepositoryAccess == nil {
 		return projectDomainEntity.ErrUnavailable
 	}
-	active, err := s.Sources.RepositoryAccess(tx, source.ID, source.OwnerID, actor)
+	active, err := s.Sources.RepositoryAccess(tx, source.ID, source.OwnerType, source.OwnerID, actor)
 	if err != nil {
 		return err
 	}
@@ -84,9 +84,9 @@ func (s *Store) ListReferences(ctx context.Context, r projectApplicationPort.Sco
 	if !s.ready() {
 		return result, projectDomainEntity.ErrUnavailable
 	}
-	root := s.ownerDoc(r.OwnerID)
+	root := s.ownerDoc(r.OwnerType, r.OwnerID)
 	parent := root.Collection("projects").Doc(pid)
-	scope := []string{"project-references-v1", s.ChannelID, r.OwnerID, actor, pid}
+	scope := []string{"project-references-v1", s.ChannelID, r.OwnerType, r.OwnerID, actor, pid}
 	q, e := applyListCursor(parent.Collection("items").OrderBy(db.DocumentID, db.Asc), token, scope)
 	if e != nil {
 		return result, e
@@ -115,14 +115,14 @@ func (s *Store) ListReferences(ctx context.Context, r projectApplicationPort.Sco
 				return e
 			}
 			ref := itemReference(d)
-			selected := projectDomainEntity.Source{ID: r.SourceRepositoryID, OwnerID: r.OwnerID}
+			selected := projectDomainEntity.Source{ID: r.SourceRepositoryID, OwnerType: r.OwnerType, OwnerID: r.OwnerID}
 			allowed := hydrate
 			if ref.SourceRepositoryID != r.SourceRepositoryID {
 				allowed = false
 				source, checked := authorized[ref.SourceRepositoryID]
 				if !checked && r.Sources != nil {
 					var authErr error
-					source, authErr = r.Sources.Authorize(ctx, actor, ref.SourceRepositoryID, "")
+					source, authErr = r.Sources.Authorize(ctx, actor, ref.SourceRepositoryID, "", "")
 					if errors.Is(authErr, context.Canceled) || errors.Is(authErr, context.DeadlineExceeded) {
 						return authErr
 					}
@@ -173,7 +173,7 @@ func (s *Store) ChangeReference(ctx context.Context, r projectApplicationPort.Sc
 	if !s.ready() {
 		return result, projectDomainEntity.ErrUnavailable
 	}
-	root := s.ownerDoc(r.OwnerID)
+	root := s.ownerDoc(r.OwnerType, r.OwnerID)
 	parent := root.Collection("projects").Doc(pid)
 	itemID := ref.ID
 	if add {
@@ -266,7 +266,7 @@ func (s *Store) ReferencePresent(ctx context.Context, r projectApplicationPort.S
 	if !s.ready() {
 		return false, projectDomainEntity.ErrUnavailable
 	}
-	root := s.ownerDoc(r.OwnerID)
+	root := s.ownerDoc(r.OwnerType, r.OwnerID)
 	parent := root.Collection("projects").Doc(pid)
 	id := ref.ID
 	if id == "" {

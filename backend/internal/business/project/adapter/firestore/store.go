@@ -18,8 +18,6 @@ import (
 
 	"github.com/963sup/line-mini-app-bot/internal/platform/grpcstatus"
 
-	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
-
 	db "cloud.google.com/go/firestore"
 
 	"google.golang.org/grpc/codes"
@@ -30,7 +28,7 @@ import (
 
 type (
 	SourceReaders struct {
-		RepositoryAccess func(*db.Transaction, string, string, string) (bool, error)
+		RepositoryAccess func(*db.Transaction, string, string, string, string) (bool, error)
 		Issue            func(*db.Transaction, *db.DocumentRef, string, string) (string, string, error)
 		Discussion       func(*db.Transaction, *db.DocumentRef, string, string) (string, error)
 		Object           func(*db.Transaction, *db.DocumentRef, string, string) (objectentity.ReferenceSnapshot, error)
@@ -62,7 +60,7 @@ func encodeProject(i projectDomainEntity.Project) projectDocument {
 }
 
 func (d projectDocument) belongsTo(scope projectApplicationPort.Scope) bool {
-	return projectDomainEntity.ValidOwner(d.OwnerID) && d.OwnerID == scope.OwnerID && (d.DefaultRepositoryID == "" || projectDomainEntity.ValidID(d.DefaultRepositoryID))
+	return projectDomainEntity.ValidTypedOwner(scope.OwnerType, d.OwnerID) && d.OwnerID == scope.OwnerID && (d.DefaultRepositoryID == "" || projectDomainEntity.ValidID(d.DefaultRepositoryID))
 }
 
 func decodeProject(snap *db.DocumentSnapshot, err error, scope projectApplicationPort.Scope) (projectDomainEntity.Project, error) {
@@ -83,9 +81,9 @@ func decodeProject(snap *db.DocumentSnapshot, err error, scope projectApplicatio
 	return projectDomainEntity.Project{Settings: d.Settings, ID: d.ID, DefaultRepositoryID: d.DefaultRepositoryID, OwnerID: d.OwnerID, Title: d.Title, Body: d.Body, CreatorID: d.CreatorID, Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt}, nil
 }
 
-func (s *Store) ownerDoc(id string) *db.DocumentRef {
+func (s *Store) ownerDoc(kind, id string) *db.DocumentRef {
 	collection := "users"
-	if projectDomainEntity.IsOrganizationOwner(id) {
+	if kind == "organization" {
 		collection = "organizations"
 	}
 	return s.Client.Collection("channels").Doc(s.ChannelID).Collection(collection).Doc(id)
@@ -98,18 +96,18 @@ func (s *Store) channel() *db.DocumentRef {
 func (s *Store) ready() bool { return s != nil && s.Client != nil && s.ChannelID != "" }
 func (s *Store) AuthorizeOrganization(ctx context.Context, actor, owner string) error {
 	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
-		return s.checkProjectOwner(tx, projectApplicationPort.Scope{OwnerID: owner, Actor: actor}, s.ownerDoc(owner))
+		return s.checkProjectOwner(tx, projectApplicationPort.Scope{OwnerType: "organization", OwnerID: owner, Actor: actor}, s.ownerDoc("organization", owner))
 	})
 }
 
 func (s *Store) checkProjectOwner(tx *db.Transaction, r projectApplicationPort.Scope, parent *db.DocumentRef) error {
-	if lineid.ValidUser(r.OwnerID) {
+	if r.OwnerType == "user" && projectDomainEntity.ValidOwner(r.OwnerID) {
 		if r.OwnerID != r.Actor {
 			return projectDomainEntity.ErrForbidden
 		}
 		return nil
 	}
-	if projectDomainEntity.IsOrganizationOwner(r.OwnerID) {
+	if r.OwnerType == "organization" && projectDomainEntity.IsOrganizationOwner(r.OwnerID) {
 		if s.OrganizationVisible == nil {
 			return projectDomainEntity.ErrUnavailable
 		}
@@ -138,7 +136,7 @@ func (s *Store) Get(ctx context.Context, r projectApplicationPort.Scope, id stri
 	if !s.ready() {
 		return result, projectDomainEntity.ErrUnavailable
 	}
-	parent := s.ownerDoc(r.OwnerID)
+	parent := s.ownerDoc(r.OwnerType, r.OwnerID)
 	snap, e := parent.Collection("projects").Doc(id).Get(ctx)
 	result, err = decodeProject(snap, e, r)
 	if err == nil {
@@ -161,8 +159,8 @@ func (s *Store) List(ctx context.Context, r projectApplicationPort.Scope, actor,
 	if !s.ready() {
 		return result, projectDomainEntity.ErrUnavailable
 	}
-	parent := s.ownerDoc(r.OwnerID)
-	scope := []string{s.ChannelID, r.OwnerID, actor}
+	parent := s.ownerDoc(r.OwnerType, r.OwnerID)
+	scope := []string{s.ChannelID, r.OwnerType, r.OwnerID, actor}
 	q, e := applyListCursor(parent.Collection("projects").OrderBy(db.DocumentID, db.Asc), token, scope)
 	if e != nil {
 		return result, e
@@ -176,7 +174,7 @@ func (s *Store) List(ctx context.Context, r projectApplicationPort.Scope, actor,
 		snaps = snaps[:20]
 	}
 	for _, snap := range snaps {
-		i, e := decodeProject(snap, nil, projectApplicationPort.Scope{OwnerID: r.OwnerID})
+		i, e := decodeProject(snap, nil, projectApplicationPort.Scope{OwnerType: r.OwnerType, OwnerID: r.OwnerID})
 		if e != nil {
 			return projectApplicationDto.Page{}, e
 		}
@@ -211,9 +209,9 @@ func (s *Store) Create(ctx context.Context, r projectApplicationPort.Scope, acto
 		Body    string `json:"body"`
 	}{1, c.Title, c.Body})
 	if c.CopyProjectID != "" {
-		payload = firestorekey.JSONDigest([]string{payload, c.CopyOwnerID, c.CopyProjectID})
+		payload = firestorekey.JSONDigest([]string{payload, c.CopyOwnerType, c.CopyOwnerID, c.CopyProjectID})
 	}
-	parent := s.ownerDoc(r.OwnerID)
+	parent := s.ownerDoc(r.OwnerType, r.OwnerID)
 	creationScope := r.SourceRepositoryID
 	if creationScope == "" {
 		creationScope = "without-source"
@@ -224,7 +222,7 @@ func (s *Store) Create(ctx context.Context, r projectApplicationPort.Scope, acto
 			return e
 		}
 		if r.SourceRepositoryID != "" {
-			if e := s.checkSourceRepository(tx, r.Actor, projectDomainEntity.Source{ID: r.SourceRepositoryID, OwnerID: r.OwnerID}); e != nil {
+			if e := s.checkSourceRepository(tx, r.Actor, projectDomainEntity.Source{ID: r.SourceRepositoryID, OwnerType: r.OwnerType, OwnerID: r.OwnerID}); e != nil {
 				return e
 			}
 		}
@@ -248,8 +246,8 @@ func (s *Store) Create(ctx context.Context, r projectApplicationPort.Scope, acto
 		}
 		var settings projectDomainEntity.Settings
 		if c.CopyProjectID != "" {
-			sourceOwner := s.ownerDoc(c.CopyOwnerID)
-			sourceScope := projectApplicationPort.Scope{OwnerID: c.CopyOwnerID, Actor: actor}
+			sourceOwner := s.ownerDoc(c.CopyOwnerType, c.CopyOwnerID)
+			sourceScope := projectApplicationPort.Scope{OwnerType: c.CopyOwnerType, OwnerID: c.CopyOwnerID, Actor: actor}
 			if err := s.checkProjectOwner(tx, sourceScope, sourceOwner); err != nil {
 				if errors.Is(err, projectDomainEntity.ErrForbidden) {
 					return projectDomainEntity.ErrNotFound
@@ -315,7 +313,7 @@ func (s *Store) RunUpdate(ctx context.Context, r projectApplicationPort.Scope, i
 		}
 		r.SourceRepositoryID = value.DefaultRepositoryID
 	}
-	parent := s.ownerDoc(r.OwnerID)
+	parent := s.ownerDoc(r.OwnerType, r.OwnerID)
 	ref := parent.Collection("projects").Doc(id)
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *db.Transaction) error {
 		if e := s.checkProjectOwner(tx, r, parent); e != nil {
@@ -368,7 +366,7 @@ func (w projectUpdateWork) CheckLinkSource(id string) error {
 	if w.store.Sources.RepositoryAccess == nil {
 		return projectDomainEntity.ErrUnavailable
 	}
-	ok, err := w.store.Sources.RepositoryAccess(w.tx, id, w.scope.SelectedSource.OwnerID, w.scope.Actor)
+	ok, err := w.store.Sources.RepositoryAccess(w.tx, id, w.scope.SelectedSource.OwnerType, w.scope.SelectedSource.OwnerID, w.scope.Actor)
 	if err != nil {
 		return err
 	}
@@ -398,11 +396,11 @@ func (w projectUpdateWork) Save(actor string, previous, updated projectDomainEnt
 	return writeProjectChange(w.tx, w.ref, previous, updated, actor, "update")
 }
 
-func (s *Store) CountRepositoryProjects(tx *db.Transaction, ownerID, repositoryID string) (int64, error) {
-	if !projectDomainEntity.ValidOwner(ownerID) {
+func (s *Store) CountRepositoryProjects(tx *db.Transaction, kind, ownerID, repositoryID string) (int64, error) {
+	if !projectDomainEntity.ValidTypedOwner(kind, ownerID) {
 		return 0, nil
 	}
-	q := s.ownerDoc(ownerID).Collection("projects").Where("defaultRepositoryId", "==", repositoryID).Select("id", "schemaVersion", "ownerId", "defaultRepositoryId")
+	q := s.ownerDoc(kind, ownerID).Collection("projects").Where("defaultRepositoryId", "==", repositoryID).Select("id", "schemaVersion", "ownerId", "defaultRepositoryId")
 	rows, err := tx.Documents(q).GetAll()
 	if err != nil {
 		return 0, err
