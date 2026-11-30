@@ -1,3 +1,4 @@
+// Package query implements cross-resource search over authorized candidates.
 package query
 
 import (

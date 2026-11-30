@@ -2,6 +2,8 @@
 
 本文為實作提案。Topic 提供跨儲存庫的主題分類與瀏覽，例如 `firestore`。[Label](label.md) 負責儲存庫內的工作分類。
 
+目前已有 slug 值物件及依讀者查詢的應用介面，尚未接上資料儲存、API 或頁面。骨架使用小寫英數及單一連字號分段，長度上限 50。 [Topic 讀取用例](../../backend/internal/business/topic/application/query/topic.go)
+
 ## 責任與授權
 
 - Topic 管理標準名稱、唯一 slug 和主題頁。Repository 管理自己與 Topic 的關聯，沿用 Repository 管理權限。

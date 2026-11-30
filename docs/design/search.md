@@ -1,6 +1,6 @@
 # Search 跨領域搜尋
 
-本文為實作提案。現行搜尋由 [Explore](explore.md) 提供，僅支援 Repository。Search 將承接關鍵字、分類、排序與分頁，各來源領域負責決定資源是否可讀和哪些欄位能回傳。
+現行 Search 查詢用例透過 [Explore](explore.md) 的 HTTP 入口提供，僅支援 Repository。Search 負責關鍵字比對與游標，Repository 決定候選可見性。以下擴充範圍為提案，各來源領域仍負責決定資源是否可讀和哪些欄位能回傳。
 
 ## 搜尋範圍
 
@@ -21,7 +21,7 @@
 
 ## 契約與驗收
 
-最小服務提供 `Search(ctx, actor, request)`，依類型呼叫來源的分頁查詢。先以既有 Repository discovery 接出真實結果，再接帳號來源。將既有 Explore handler 作為相容入口，由 bootstrap 注入服務與來源。每新增一類結果，同步更新契約、前端消費端與路由測試。
+現行服務接收登入者、類型、名稱與游標，由 bootstrap 注入 Repository discovery 來源。後續新增帳號來源時，沿用既有 Explore handler 作為相容入口。每新增一類結果，同步更新契約、前端消費端與路由測試。
 
 沿用現有 Explore 查詢入口，擴充前先核對既有消費端與契約相容性。首版每次查一種類型，游標綁定登入帳號、類型、正規化查詢和篩選。每頁依來源當下的政策篩選，再回傳允許公開的摘要。來源失敗回報錯誤。空頁若附續頁游標，仍可繼續讀取。
 

@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/explore/application/query"
 	"github.com/963sup/line-mini-app-bot/internal/business/repository/application"
 	"github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	"github.com/963sup/line-mini-app-bot/internal/business/search/application/query"
 )
 
 type Source struct{ Discovery application.Discovery }

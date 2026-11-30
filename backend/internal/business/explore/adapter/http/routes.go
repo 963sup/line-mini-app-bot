@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/explore/application/query"
+	"github.com/963sup/line-mini-app-bot/internal/business/search/application/query"
 	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
 	httpapi "github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
@@ -16,14 +16,18 @@ type Authenticator interface {
 	Authenticate(http.ResponseWriter, *http.Request) (string, string, bool)
 }
 
+type Searcher interface {
+	Search(ctx context.Context, actor, kind, name, cursor string) (query.Page, error)
+}
+
 type server struct {
-	service query.Service
+	service Searcher
 	auth    Authenticator
 }
 
 var _ httpapi.ExploreServer = (*server)(nil)
 
-func Register(mux *http.ServeMux, service query.Service, auth Authenticator) {
+func Register(mux *http.ServeMux, service Searcher, auth Authenticator) {
 	httpapi.RegisterExplore(mux, &server{service: service, auth: auth})
 }
 
