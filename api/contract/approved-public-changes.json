@@ -68,5 +68,70 @@
     "operation": "DELETE /api/v1/organizations/{organizationId}/enterprise-teams/{teamId}",
     "before": "6733d4407c787f8c7c24c1fc0e8452cd5d94339d369c173cc7801df8de0542a3",
     "after": "6c37dd96729cde265b94cb840f4da3974612d46a4f7145988c8dcbb4f8b95aa5"
+  },
+  {
+    "operation": "GET /api/v1/owners/{ownerId}/projects",
+    "before": "62921f4b532b8a5d43ebd5fb84840b79c4213d70f57fd272a91ee772bfed5da1",
+    "after": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  {
+    "operation": "POST /api/v1/owners/{ownerId}/projects",
+    "before": "d5b66de06248ef81d733317e9cca9e9ff728e549eb25347296e25c573ba57555",
+    "after": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  {
+    "operation": "GET /api/v1/owners/{ownerId}/projects/{id}",
+    "before": "42115e540404ac273282ded7db08ad9d0f0fdc7c90f8fd5349cd97a7d8f64e40",
+    "after": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  {
+    "operation": "PATCH /api/v1/owners/{ownerId}/projects/{id}",
+    "before": "af73e871caa39ab235199c0cd4548c204056a0ecde1f099a54514b45c70fe522",
+    "after": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  {
+    "operation": "GET /api/v1/owners/{ownerId}/projects/{id}/items",
+    "before": "8215263ba58077e84a049e3ed8d644ce39f236f9e691b119335a54a7f2d4e9b3",
+    "after": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  {
+    "operation": "POST /api/v1/owners/{ownerId}/projects/{id}/items",
+    "before": "be320e9477081a0c6d8e881742cc2412943c70b0d38238b01e5e56d0f7800633",
+    "after": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  {
+    "operation": "DELETE /api/v1/owners/{ownerId}/projects/{id}/items/{itemId}",
+    "before": "6d45643db0af6ce7ef3703035a08e4516c6751368766ea818019003a3f3fa755",
+    "after": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  {
+    "operation": "GET /api/v1/owners/{ownerId}/projects/{id}/references",
+    "before": "ba18c8c48cceb26a6b3edde8bcc04bb7731d8615d9f382c93dbb9761c1087ef4",
+    "after": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  {
+    "operation": "POST /api/v1/owners/{ownerId}/projects/{id}/references",
+    "before": "6cdfc88702761b80a45484a0a1ad3e9981737a085c12883a05806c1890c9f534",
+    "after": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  {
+    "operation": "DELETE /api/v1/owners/{ownerId}/projects/{id}/references/{itemId}",
+    "before": "7c52fe6e4a50e8b577e098038da7024da2bf206bd0f54f06db390b534afa0955",
+    "after": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  {
+    "operation": "GET /api/v1/owners/{ownerId}/projects/{id}/references/{itemId}/inspection-submissions",
+    "before": "81b011a626ea16243d3b27c2f3e9790a3e2f8431d29e96d894f2dda3c36a3ea4",
+    "after": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  {
+    "operation": "POST /api/v1/owners/{ownerId}/projects/{id}/references/{itemId}/inspection-submissions",
+    "before": "d9c690c83e1078349ad68e6f4c8c53ccea0929c37eb6f0c7389d12ababca97ac",
+    "after": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  {
+    "operation": "GET /api/v1/owners/{ownerId}/projects/{id}/reference-state",
+    "before": "6ec809ad942c3759f59dd16ff6bfb46f17cd5ff64eefa16901463e61d4684ca2",
+    "after": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   }
 ]
