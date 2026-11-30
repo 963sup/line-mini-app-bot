@@ -11,6 +11,27 @@ owner: LINE integration
 
 已逐一檢查 `bootstrap/line*`、`transport/line`、`platform/line`、所有 `business/*/adapter/line`、Webhook 指令與 postback 登錄、Messaging 發送、Rich Menu 與 `frontend/miniapp`。Room 沒有核准的業務規則，維持不支援；MINI App 的 DDD、授權、OpenAPI 與資料模型未變更。
 
+## 從聊天室到正式操作
+
+```mermaid
+flowchart LR
+  webhook[已驗簽的 LINE webhook] --> private[私聊 follow]
+  private --> nav[個人導覽]
+  rich[Rich Menu] --> app[MINI App]
+  nav --> app
+  webhook --> group[群組事件解析]
+  group --> team[Team 聊天室觀察]
+  group --> repo[Repository 聊天室觀察]
+  group --> flex[群組公開設定入口]
+  flex --> app
+  app --> identity[驗證 LINE 身分及 Session]
+  identity --> action[具名資源操作與正式資格]
+  action --> tx[Firestore 交易內重查與提交]
+  tx --> result[本人可見的結果]
+```
+
+同一聊天室可同時連結 Team 及 Repository。兩條解析路徑分別驗證群組資格及業務資源權限。公開訊息只提供入口；資源名稱與操作結果透過本人已登入的 MINI App 呈現。
+
 ## 現行入口總覽
 
 本表登錄 LINE 平台可直接觸發的 Chat、Group 與 App 入口，以及沒有畫面的 observer 與背景交付。MINI App 內部頁面跳轉、一般業務 API 與前端元件事件不重複算成 LINE 入口。
@@ -396,3 +417,7 @@ Confirm、Image Carousel 與 Imagemap 沒有目前需求，因此維持零實作
 ## 驗證與量測
 
 `backend/line_interaction_architecture_test.go` 禁止兩個已登記檔案以外的正式碼建立 Flex。各 Adapter 測試核對具體 SDK 型別、標籤、Action、payload、URI 與私聊／群組限制。最終 LOC、依賴變化及全量測試結果以本次變更的交付報告為準。
+
+隔離環境的跨層驗收使用同一個 Enterprise、Organization 與 LINE Group。Join 經兩個正式 Observer 更新聊天室觀察；企業治理者設定 Team，受邀者加入組織。Chromium 使用正式 Session API、HTTPS Cookie 與 CSRF，從群組入口建立個人 Repository 並連結，確認同一畫面可見 Team 與 Repository，再解除庫連結。另一個聊天室用來驗證團隊開通與出勤補正仍送出外部 GroupID。測試以組織交接、退出、Team 撤權及解除後重送驗證恢復路徑。[跨層生命週期](../../backend/internal/business/organization/adapter/http/routes_test.go) · [瀏覽器操作](../../backend/internal/business/organization/adapter/http/testdata/team_browser.py)
+
+一般 Team 成員的授予與撤銷目前只能在 Application 用例驗證，產品沒有對應操作入口。群組首次設定的指定人由測試預置。實際 LINE 登入、裝置上的 Rich Menu／Flex 開啟、群組資格提供者及推播交付仍須以測試帳號和實機驗收。

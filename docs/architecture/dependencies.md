@@ -39,26 +39,33 @@ Go 模組版本以 `backend/go.mod`／`go.sum` 為準；Node 套件以各 `packa
 
 ## 業務套件的實際匯入
 
-以下是 b224924a 中 backend/internal/business 下 271 個非測試 Go 檔案的直接跨目錄匯入，以業務目錄合併節點。共 145 個有生產碼的套件，其中 96 個只有一個生產檔；檔案數只用於定位，不能據此認定應合併。執行期合作也可能完全透過 bootstrap 注入，參見 [Context Map](boundaries.md#context-map)。
+以下依 S5 生產碼的 Go AST 計算直接匯入。一條邊代表至少一個來源套件匯入目標業務目錄中的套件。執行期透過 bootstrap 注入的協作另見 [Context Map](boundaries.md#context-map)。
 
 ```mermaid
 flowchart LR
   discussion --> repository
   issue --> repository
   repository --> issue
-  enterprise --> organization & team & sharedDoc
+  enterprise --> organization & sharedDoc
   organization --> membership & enterprise & sharedDoc
   team --> membership & enterprise & organization & sharedDoc
-  sharedDoc["business/internal 共用持久化"] --> organization
-  journal --> repository & project & team & object
+  sharedDoc["business/internal 持久化及交易"] --> enterprise & organization
+  journal --> repository & project & team
   object --> repository
-  project --> repository & team & object
+  project --> repository & object
   explore --> repository
   attendance
   summary
   weather
 ```
 
-此圖的雙向邊表示不同套件在業務層級互相認識。Go 套件本身仍可無環編譯。以 Repository 與 Issue 為例，Issue 使用庫範圍與標籤型別，反向則使用 Issue 的計數結果。基準版 Journal 直接匯入 Object 與 Space 的 Firestore adapter。後續修正已改由 bootstrap 提供兩個交易內名稱查詢；Object 的 Space 指派檢查亦採相同接線。[Journal 快照](../../backend/internal/business/journal/adapter/firestore/store.go) · [架構檢查範圍](../../backend/architecture_test.go)
+S4 基準 `f30f1dff` 與 S5 生產碼修改後的 `0617613e` 均有 272 個業務 Go 檔案、21 條跨業務目錄直接依賴。Go 套件可無環編譯。圖中的雙向邊彙總了不同套件，例如 Issue 使用庫範圍與標籤，Repository 統計使用 Issue 計數結果。
 
-從基準提交重算時，用 `git ls-tree -r --name-only b224924a -- backend/internal/business` 列出以 .go 結尾且非 _test.go 的檔案；以父目錄計算套件。從該版每檔的 import 中擷取 module/internal/business/ 之後第一個目錄，排除自身，對來源與目標目錄去重。此口徑不包含平台、測試、前端或執行期注入。
+| 同範圍的生產碼量測           |    S4 |    S5 |
+| ---------------------------- | ----: | ----: |
+| Backend Go 行數              | 27134 | 27062 |
+| MINI App src 的 TS／TSX 行數 | 24463 | 24463 |
+| Backend Go 套件              |   165 |   165 |
+| Backend Go 函式與方法宣告    |  1085 |  1084 |
+
+行數計算換行字元；排除 generated、testutil、testdata、Go 測試及 AST 標記為生成的 Go 檔案。跨業務依賴按 `internal/business` 下首層目錄去重。首次 LINE follow 原需讀取個人綁定並寫入綁定、儲存庫與候選索引；現在這三類文件的讀寫均為零。這是程式路徑的文件操作數，實際帳單與延遲未量測。使用者可直接進入個人導覽，需要儲存庫時再明確送出建立表單。
