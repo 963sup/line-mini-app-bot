@@ -1,16 +1,28 @@
-# 架構測試（Architecture Testing）
+# 領域、契約與架構測試
+
+依風險選擇領域、用例、契約、儲存整合及架構測試。專案執行方式見[測試規範](../../standards/testing.md)與[驗證流程](../../workflows/verification.md)。
+
+<a id="domain-testing"></a>
+
+## 領域測試（Domain Testing）
+
+用業務例子檢驗模型規則及狀態轉換。
+
+以可控制的時間與領域事實測邊界，覆蓋合法、拒絕與拒絕後狀態保留。
+
+同時測到期前、到期當下與已撤銷的情況；交易並行另用真實儲存整合驗證。
+
+<a id="architecture-testing"></a>
+
+## 架構測試（Architecture Testing）
 
 把依賴與邊界約束轉為可自動檢查的規則。
 
-## 設計時要確認
-
 對 Go import 圖檢查 domain 是否依賴 SDK 和 Adapter，對埠另做契約測試；例外須具名並有理由。
-
-## 示例
 
 一個測試抓 domain 引入資料庫，另一個以真正儲存驗證版本衝突。
 
-## 用同一組案例驗證兩種 Adapter
+### 用同一組案例驗證兩種 Adapter
 
 假設出站 Port 承諾依預期版本更新：先讓兩個寫入者讀到相同版本，再各自提交不同內容。驗收要看最終狀態、成功次數、衝突語意與失敗方有無部分寫入。把同一組案例交給記憶體替身和儲存 Adapter；替身可重現用例分支，儲存實作另須在其支援的交易環境驗證。若替身總是成功，通過的用例測試無法支持併發保證。
 
@@ -22,7 +34,3 @@
 | 原始碼依賴方向         | 套件依賴檢查                             | 規則是否真的由正確的上下文負責      |
 
 判斷測試覆蓋範圍時，核對其斷言是否驗證版本衝突、最終狀態及失敗方沒有部分寫入。
-
-## 延伸閱讀
-
-[dependency-rule](dependency_rule.md) · [domain-testing](domain_testing.md) · [driven-adapter](driven_adapter.md) · [DDD 設計索引](design_guide.md)

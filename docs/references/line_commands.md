@@ -43,10 +43,8 @@
 
 「物件範本」回覆個人範本庫的 Mini App 連結。開啟後沿用登入流程，套用時核對目標儲存庫權限。[物件範本規格](../design/domain_rules.md#object)
 
-## 私聊 Rich Menu
+## 聊天室選單
 
-使用三張 **2500 × 1686 px PNG**，上方切換「上班、支援、下班」，中間執行當前情境操作，底部左側切回預設 Compact 選單，點選已變色的當前分頁以 Quick Reply 提供「補卡、更正、請假、審核、儲存庫」入口，右側開啟 MINI App 首頁。出勤直接使用上方情境頁，不另設六格選單。審核資料依既有權限提供。請假頁可查詢本人紀錄，提出申請仍需從群組取得請假入口。
+私聊可透過 Rich Menu 開啟「上班、支援、下班」情境入口及 MINI App。提出請假申請時使用群組的「請假」指令。群組可用「功能」或已設定的選單貼圖開啟本群入口，首次可回覆的 Bot 入群事件另顯示協作卡。
 
-群組一般聊天與 Bot 入群保持安靜。明確輸入「功能」或使用已設定的選單貼圖才顯示本群組入口。群組專用的「打卡」等指令仍可直接使用。
-
-[選單定義](../../backend/internal/transport/line/navigation/rich_menu.go)
+[聊天室底部選單](../architecture/line.md#聊天室底部選單) · [Rich Menu 交付與發布](../design/line_interaction_model.md#rich-menu-交付與發布) · [選單定義](../../backend/internal/transport/line/navigation/rich_menu.go)

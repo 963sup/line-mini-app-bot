@@ -75,6 +75,7 @@
 - [DDD 與 Hexagonal Architecture](references/ddd_hexagonal/README.md)
 - [LINE Bot 聊天指令](references/line_commands.md)
 - [外部系統](references/external_systems.md)
+- [參考文件遷移對照](references/migration.md)
 
 ## 文件狀態
 

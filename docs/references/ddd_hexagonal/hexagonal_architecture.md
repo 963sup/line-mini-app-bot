@@ -1,10 +1,19 @@
-# 六邊形架構（Hexagonal Architecture）
+# 六邊形架構
+
+下文描述通用 Ports and Adapters 及假設性 Go 實作。專案的實際依賴見[架構邊界](../../architecture/boundaries.md)。
+
+<a id="hexagonal-architecture"></a>
+
+## 六邊形架構（Hexagonal Architecture）
 
 六邊形架構也稱 Ports and Adapters：以應用程式的能力為邊界，讓業務不依賴特定輸入介面、資料庫或遠端服務。重點是內部與外部的分離；六個邊只是畫法，不代表六層、六個 Port 或六個目錄。
 
-DDD 用限界上下文界定模型與業務規則的歸屬。六邊形架構用 Port 與 Adapter 保護這些模型及規則，讓 HTTP、Webhook 或資料庫的細節留在核心之外。[DDD 設計索引](design_guide.md#用例與架構落地)
+DDD 用限界上下文界定模型與業務規則的歸屬。六邊形架構用 Port 與 Adapter 保護這些模型及規則，讓 HTTP、Webhook 或資料庫的細節留在核心之外。[DDD 設計索引](README.md#design-guide)
 
-## 核心、Port、Adapter 與組裝
+<a id="port"></a>
+<a id="adapter"></a>
+
+### 核心、Port、Adapter 與組裝
 
 | 概念             | 責任                                               | 不應混入的內容                            |
 | ---------------- | -------------------------------------------------- | ----------------------------------------- |
@@ -15,12 +24,21 @@ DDD 用限界上下文界定模型與業務規則的歸屬。六邊形架構用 
 
 Port 是契約，不等於網路連接埠或 Go interface 關鍵字。公開用例函數或方法也能作為入站 Port；interface 只是一種實作方式。一個 Port 可有多個 Adapter，一個 Adapter 也可實作同一技術下的多項能力。
 
-## 入站與出站依誰驅動判斷
+### 入站與出站依誰驅動判斷
 
-| 方向          | 誰驅動互動               | 通用示例                                | 核心與 Adapter 的關係                          |
-| ------------- | ------------------------ | --------------------------------------- | ---------------------------------------------- |
-| 入站／Driving | 外部要求應用執行能力     | HTTP handler、Webhook handler、批次入口 | Adapter 呼叫用例；核心不需知道請求來自哪種技術 |
-| 出站／Driven  | 應用需要外部完成某項能力 | 儲存、群組資格查詢、訊息傳送            | 用例依賴能力契約，Adapter 實作它               |
+<a id="driving-port"></a>
+<a id="driving-adapter"></a>
+
+#### 入站 Port 與 Adapter
+
+入站 Port 表達外部可驅動的應用能力。例如 `AcceptInvitation` 回傳已提交結果或具名拒絕。HTTP、Webhook、CLI 或測試可呼叫同一契約。入站 Adapter 解析輸入、驗證身分並映射回應，業務資格由用例與模型判定。
+
+<a id="driven-port"></a>
+<a id="driven-adapter"></a>
+
+#### 出站 Port 與 Adapter
+
+應用透過出站 Port 表達所需的外部能力。出站 Adapter 實作契約，映射儲存、第三方 API 或訊息服務的技術語意。例如 `InvitationStore.Save` 接受預期版本，資料庫 Adapter 以版本條件保存並回報衝突，也可把保存與防重收據綁定至同一工作單元。
 
 依「互動用途」分類，不依網路封包方向：HTTP response 不是出站 Port；HTTP client 查外部資格才是出站互動。訊息送入與訊息送出可以是兩個不同角色的 Adapter。
 
@@ -28,9 +46,9 @@ Webhook 發送者和瀏覽器登入者的身分有不同來源，各自由入站
 
 <a id="執行與程式碼依賴"></a>
 
-## 執行流程與程式依賴
+### 執行流程與程式依賴
 
-### 執行時互動
+#### 執行時互動
 
 開發與維運指引；箭頭表示發起呼叫，結果沿呼叫路徑回傳。
 
@@ -46,7 +64,10 @@ flowchart LR
 
 用例可多次讀取事實與呼叫模型；圖不表示每次操作都必須用到所有節點。純運算可能不需要出站 Port。
 
-### 程式碼依賴
+<a id="dependency-rule"></a>
+<a id="dependency-inversion"></a>
+
+#### 程式碼依賴
 
 開發與維運指引；箭頭表示原始碼 import／型別依賴，Port 節點代表獨立契約套件。
 
@@ -64,23 +85,17 @@ flowchart TB
 
 執行時用例呼叫注入的出站實作，但 Application 不 import 該實作。這是依賴反轉；不是要求所有箭頭在執行時也向內。Adapter 可以依賴內層型別，內層不能為了呼叫 Adapter 而反向 import SDK。
 
-DDD 的上下文映射箭頭則表示事實與契約的影響方向，與上面兩種圖不同，見[Context Map](context_map.md)。畫圖時必須註明箭頭語意。
+DDD 的上下文映射箭頭則表示事實與契約的影響方向，與上面兩種圖不同，見[Context Map](context_integration.md#context-map)。畫圖時必須註明箭頭語意。
 
-## Application 與 Domain 各做什麼
+[應用服務](application_service.md#application-service)協調用例，[領域規則](domain_rules.md#domain-authorization)說明可信身分、資格與當前狀態的責任。
 
-| 問題                                         | 責任                                             |
-| -------------------------------------------- | ------------------------------------------------ |
-| 哪個 Actor 要對哪個 Resource 做哪個 Action？ | Application 接受入站已驗證事實並協調             |
-| 哪個角色可以執行此操作？                     | 所屬領域的政策；Application 取得當前事實並套用   |
-| 已撤銷的邀請能否接受？                       | Domain 的合法狀態轉換                            |
-| 本次要載入哪些資料、共同保存哪些結果？       | Application 表達需要的原子工作，Adapter 實現交易 |
-| 如何解析 JSON、回 HTTP 錯誤？                | 入站 Adapter                                     |
-| 如何把 gRPC unavailable 轉成穩定錯誤？       | 出站 Adapter                                     |
-| 使用哪個資料庫 client、timeout 或 Secret？   | 組裝及技術設定                                   |
+<a id="composition-root"></a>
 
-Application 不只是轉呼叫一層：它擁有用例順序、失敗與提交語意。Domain 也不只是 DTO：它保護不變條件。授權與狀態規則的分工見[領域授權](domain_authorization.md)。
+### 組裝根（Composition Root）
 
-## 如何定義 Port
+入口附近建立 client 與具體 Adapter，注入用例，再把用例交給 HTTP Handler 等入口。組裝根也管理外部資源啟停與設定，業務規則仍由核心擁有。
+
+### 如何定義 Port
 
 由消費端定義所需能力時，Application 依用例需求定義出站 Port。入站 Adapter 若只需要某個服務的少數方法，也可在消費端定義小介面；不要因此複製整套用例型別。
 
@@ -96,15 +111,15 @@ Application 不只是轉呼叫一層：它擁有用例順序、失敗與提交�
 
 Go 的 I/O 契約可接受 `context.Context`；純領域決策以必要的值與事實作參數。context 不用來偷偷攜帶 SDK transaction 或可由客戶端偽造的角色。
 
-## 跨邊界資料與錯誤
+### 跨邊界資料與錯誤
 
-入站 DTO、用例命令／結果、Domain 模型與持久化文件 有不同目的。Adapter 負責明確轉換；不要為少寫轉換而在 Domain 加 HTTP 或持久化標籤，也不要求每次傳遞都無條件複製所有型別。
+入站 DTO、用例命令／結果、Domain 模型與持久化文件有不同目的。Adapter 負責明確轉換；不要為少寫轉換而在 Domain 加 HTTP 或持久化標籤，也不要求每次傳遞都無條件複製所有型別。
 
 錯誤在技術邊界轉為核心契約可理解的類別。不可用不等於不存在，查不到資格不等於資格有效。HTTP 再依既有公開契約轉成 status 與 envelope；核心不選 HTTP status。取消與期限保留可識別語意，但逾時不能自行推定沒有提交。
 
 客戶端傳入 userId、resourceId 或 role 的格式合法，仍不代表它們具有操作權。驗證身分、授權操作與驗證領域狀態是三件事。
 
-## 交易與 Unit of Work
+### 交易與 Unit of Work
 
 Port 隔離技術不自動保證原子性。若用例需要最新授權、邀請與成員一起成立，須設計工作單元，讓相關讀取與寫入共用一致性機制。
 
@@ -134,9 +149,9 @@ AcceptInvitation(actor, command):
 
 `work` 暴露的是用例能力，SDK transaction 僅在 Adapter 內。不同 reader 若未綁定同一交易，將它們放進一個結構也不會產生原子性。外部服務查詢無法加入本機資料庫交易，須另行定義證據有效時間與失敗策略，不可宣稱一併原子提交。
 
-冪等回放的回傳可見性、request 指紋與目前身分仍須按操作契約定義。交易重跑不得發通知或洩漏失敗嘗試的結果；提交後通知失敗也不能重新建立資格。跨 Aggregate、本機交易、重送及結果未知的細節見[一致性](consistency.md)。
+冪等回放的回傳可見性、request 指紋與目前身分仍須按操作契約定義。交易重跑不得發通知或洩漏失敗嘗試的結果；提交後通知失敗也不能重新建立資格。跨 Aggregate、本機交易、重送及結果未知的細節見[一致性](consistency.md#consistency)。
 
-## 跨限界上下文接線
+### 跨限界上下文接線
 
 另一個業務上下文即使在同一程序內，也有自己的模型與契約。消費方的出站 Adapter 可以呼叫提供方公開的應用能力，將結果轉成自己需要的事實；不要直接讀對方的 collection 或 import 對方儲存 Adapter。
 
@@ -146,7 +161,7 @@ AcceptInvitation(actor, command):
 
 避免 A 的資格查詢同步呼叫 B，B 的政策又回頭查 A。把所需事實與純決策分開，明定誰先取得什麼，才能讓失敗、期限與一致性可追蹤。bootstrap 組裝依賴，實際模型轉譯留在具名整合 Adapter。
 
-## Go 檔案配置範例
+### Go 檔案配置範例
 
 這棵檔案樹從 API 契約開始，再展開 Go 後端分層與前端入口。尖括號是待替換的名稱。先確認用例與依賴，再建立所需檔案；小模組可合併套件。
 
@@ -213,7 +228,7 @@ AcceptInvitation(actor, command):
         └── <view>.tsx                                # 用 shadcn/ui 呈現與處理輸入，透過 API 客戶端呼叫後端
 ```
 
-### Go 實作的關鍵限制
+#### Go 實作的關鍵限制
 
 - 小型限界上下文可直接用 `domain/*.go`、`application/*.go`。只有封裝或依賴有實際需求才拆子套件。
 - 聚合根與保護同一不變條件的邏輯應保持內聚。若分包迫使公開可直接修改的內部狀態，應先重新檢視分包。檔案樹中的 `entity` 位置不決定哪些實體是聚合根。
@@ -221,7 +236,7 @@ AcceptInvitation(actor, command):
 - `command` 與 `query` 可按用例需求分類，共用資料來源；此拆分不要求完整 CQRS。
 - Adapter 可依賴核心契約。核心不可 import 具體 Adapter 或使用它的 SDK 型別。Bootstrap 負責接線，業務政策及狀態轉換由核心擁有。
 
-## 如何核對設計
+### 如何核對設計
 
 | 核對層面    | 應取得的證據                                     |
 | ----------- | ------------------------------------------------ |
@@ -235,8 +250,6 @@ AcceptInvitation(actor, command):
 
 常見反例：handler 直接讀庫再決定角色、核心 import SDK、Adapter 彼此串接以繞過用例、只有 CRUD interface 卻沒有業務契約、Unit of Work 各方法實際開不同交易、bootstrap 長出業務規則。這些都不能靠重新命名目錄修正。
 
-## 來源與適用限制
+### 來源與適用限制
 
 概念來源：[Alistair Cockburn：Hexagonal Architecture 原文](https://alistair.cockburn.us/hexagonal-architecture)，2005-09-04 v0.9，2026-11-21 查閱。[Domain-Driven Hexagon](https://github.com/sairyss/domain-driven-hexagon)提供另一種依賴與組裝示例。
-
-[DDD 設計索引](design_guide.md) · [Application Service](application_service.md) · [上下文整合模式](context_mapping_patterns.md) · [Factory](factory.md)
