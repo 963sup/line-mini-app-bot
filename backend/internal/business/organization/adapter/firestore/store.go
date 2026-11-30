@@ -28,6 +28,11 @@ type organizationDocument struct {
 	Enterprise string `firestore:"enterpriseId"`
 }
 
+type enterpriseLabel struct {
+	Name     string `firestore:"name"`
+	Disabled bool   `firestore:"disabled"`
+}
+
 type Store struct {
 	OpenOrganization func(*firestore.Transaction, *firestore.DocumentRef, string, string) error
 	FormalRoster     func(*firestore.Transaction, *firestore.DocumentRef, string) ([]string, error)
@@ -140,7 +145,7 @@ func (s Store) Context(ctx context.Context, user string, preference string, writ
 			if o.Enterprise != "" {
 				label, known := labels[o.Enterprise]
 				if !known {
-					ent, err := orgstore.Read[organizationDocument](tx, root.Collection("enterprises").Doc(o.Enterprise))
+					ent, err := orgstore.Read[enterpriseLabel](tx, root.Collection("enterprises").Doc(o.Enterprise))
 					if err != nil && status.Code(err) != codes.NotFound {
 						return nil, err
 					}
