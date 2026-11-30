@@ -8,11 +8,11 @@ import (
 	"time"
 
 	"github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/messagecollection"
-	summaryDomainEntitySummarization "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/summarization"
+	summaryentity "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/summarization"
 )
 
 type memoryStore struct {
-	job         summaryDomainEntitySummarization.Job
+	job         summaryentity.Job
 	messages    []messagecollection.Message
 	current     bool
 	claimed     bool
@@ -25,34 +25,34 @@ func (s *memoryStore) Collect(context.Context, string, messagecollection.Message
 
 func (s *memoryStore) Unsend(context.Context, string, string) error { return nil }
 
-func (s *memoryStore) Command(context.Context, string, string, string, int64) (summaryDomainEntitySummarization.Job, error) {
+func (s *memoryStore) Command(context.Context, string, string, string, int64) (summaryentity.Job, error) {
 	return s.job, nil
 }
 
-func (s *memoryStore) Claim(context.Context, string, string) (summaryDomainEntitySummarization.Job, bool, error) {
+func (s *memoryStore) Claim(context.Context, string, string) (summaryentity.Job, bool, error) {
 	return s.job, s.claimed, nil
 }
 
-func (s *memoryStore) Messages(context.Context, summaryDomainEntitySummarization.Job) ([]messagecollection.Message, error) {
+func (s *memoryStore) Messages(context.Context, summaryentity.Job) ([]messagecollection.Message, error) {
 	return s.messages, nil
 }
 
-func (s *memoryStore) SaveResult(_ context.Context, j summaryDomainEntitySummarization.Job) error {
+func (s *memoryStore) SaveResult(_ context.Context, j summaryentity.Job) error {
 	s.job = j
 	s.saved++
 	return nil
 }
 
-func (s *memoryStore) Current(context.Context, summaryDomainEntitySummarization.Job) (bool, error) {
+func (s *memoryStore) Current(context.Context, summaryentity.Job) (bool, error) {
 	return s.current, nil
 }
 
-func (s *memoryStore) Done(context.Context, summaryDomainEntitySummarization.Job) error {
+func (s *memoryStore) Done(context.Context, summaryentity.Job) error {
 	s.done++
 	return nil
 }
 
-func (s *memoryStore) Purge(context.Context, summaryDomainEntitySummarization.Job) error { return nil }
+func (s *memoryStore) Purge(context.Context, summaryentity.Job) error { return nil }
 
 type modelStub struct {
 	calls int
@@ -81,7 +81,7 @@ func (s *senderStub) Send(_ context.Context, _, _, retry string) error {
 
 func TestRunReusesSavedResultAfterPushFailure(t *testing.T) {
 	now := time.Now()
-	store := &memoryStore{claimed: true, current: true, job: summaryDomainEntitySummarization.Job{ID: "job", RetryKey: "stable", ExpireAt: now.Add(time.Hour)}, messages: []messagecollection.Message{{ID: "message", UserID: "user", Text: "討論", ExpireAt: now.Add(time.Hour)}}}
+	store := &memoryStore{claimed: true, current: true, job: summaryentity.Job{ID: "job", RetryKey: "stable", ExpireAt: now.Add(time.Hour)}, messages: []messagecollection.Message{{ID: "message", UserID: "user", Text: "討論", ExpireAt: now.Add(time.Hour)}}}
 	model := &modelStub{}
 	sender := &senderStub{err: errors.New("timeout")}
 	service := Service{Store: store, Model: model, Sender: sender}
@@ -96,7 +96,7 @@ func TestRunReusesSavedResultAfterPushFailure(t *testing.T) {
 
 func TestRunCancelsIfDisabledDuringGeneration(t *testing.T) {
 	now := time.Now()
-	store := &memoryStore{claimed: true, current: true, job: summaryDomainEntitySummarization.Job{ExpireAt: now.Add(time.Hour)}, messages: []messagecollection.Message{{ID: "m", UserID: "u", Text: "text", ExpireAt: now.Add(time.Hour)}}}
+	store := &memoryStore{claimed: true, current: true, job: summaryentity.Job{ExpireAt: now.Add(time.Hour)}, messages: []messagecollection.Message{{ID: "m", UserID: "u", Text: "text", ExpireAt: now.Add(time.Hour)}}}
 	model := &modelStub{after: func() { store.current = false }}
 	sender := &senderStub{}
 	service := Service{Store: store, Model: model, Sender: sender}

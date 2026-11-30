@@ -14,7 +14,7 @@ func ValidTypedOwner(kind, id string) bool {
 	return kind == "user" && identitydomain.ValidUserID(id) || kind == "organization" && IsOrganizationOwner(id)
 }
 
-func ValidOwner(id string) bool { return identitydomain.ValidUserID(id) || IsOrganizationOwner(id) }
+func ValidOwnerID(id string) bool { return identitydomain.ValidUserID(id) || IsOrganizationOwner(id) }
 
 // Organization owners use the canonical UUID stored by the organization domain.
 var organizationID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)

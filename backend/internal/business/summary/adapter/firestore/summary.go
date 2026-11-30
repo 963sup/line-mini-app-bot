@@ -2,7 +2,7 @@ package firestore
 
 import (
 	"github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/messagecollection"
-	summaryDomainEntitySummarization "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/summarization"
+	summaryentity "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/summarization"
 )
 
 import (
@@ -146,11 +146,11 @@ func (s *Summary) unsendOperation(ctx context.Context, g, id string) error {
 	})
 }
 
-func (s *Summary) commandOperation(ctx context.Context, g, event, command string, timestamp int64) (summaryDomainEntitySummarization.Job, error) {
+func (s *Summary) commandOperation(ctx context.Context, g, event, command string, timestamp int64) (summaryentity.Job, error) {
 	root := s.group(g)
 	id := firestorekey.Encode(event)
 	ref := root.Collection("summaryJobs").Doc(id)
-	var job summaryDomainEntitySummarization.Job
+	var job summaryentity.Job
 	now := time.Now().UTC()
 	retry := uuid.NewString()
 	err := s.Client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
@@ -165,7 +165,7 @@ func (s *Summary) commandOperation(ctx context.Context, g, event, command string
 		if e != nil {
 			return e
 		}
-		job = summaryDomainEntitySummarization.Job{ID: id, GroupID: g, Kind: "summary", Status: "pending", Cutoff: now, ExpireAt: now.Add(24 * time.Hour), RetryKey: retry}
+		job = summaryentity.Job{ID: id, GroupID: g, Kind: "summary", Status: "pending", Cutoff: now, ExpireAt: now.Add(24 * time.Hour), RetryKey: retry}
 		job.Epoch, job.Revision = st.Epoch, st.Revision
 		if e := tx.Set(root, st); e != nil {
 			return e
@@ -175,8 +175,8 @@ func (s *Summary) commandOperation(ctx context.Context, g, event, command string
 	return job, err
 }
 
-func (s *Summary) claimOperation(ctx context.Context, g, id string) (summaryDomainEntitySummarization.Job, bool, error) {
-	var j summaryDomainEntitySummarization.Job
+func (s *Summary) claimOperation(ctx context.Context, g, id string) (summaryentity.Job, bool, error) {
+	var j summaryentity.Job
 	claimed := false
 	root := s.group(g)
 	ref := root.Collection("summaryJobs").Doc(id)
@@ -211,7 +211,7 @@ func (s *Summary) claimOperation(ctx context.Context, g, id string) (summaryDoma
 	return j, claimed, err
 }
 
-func (s *Summary) messagesOperation(ctx context.Context, j summaryDomainEntitySummarization.Job) ([]messagecollection.Message, error) {
+func (s *Summary) messagesOperation(ctx context.Context, j summaryentity.Job) ([]messagecollection.Message, error) {
 	// One range/order field: no composite index required. Filter epochs and TTL in code.
 	docs, e := s.group(j.GroupID).Collection("summaryMessages").Where("OccurredAt", ">=", j.Cutoff.Add(-24*time.Hour)).Where("OccurredAt", "<=", j.Cutoff).OrderBy("OccurredAt", firestore.Desc).Limit(100).Documents(ctx).GetAll()
 	if e != nil {
@@ -241,7 +241,7 @@ func existingState(tx *firestore.Transaction, root *firestore.DocumentRef) (chat
 }
 
 // Read the exact source versions inside the same snapshot as the job.
-func sourcesCurrent(tx *firestore.Transaction, root *firestore.DocumentRef, j summaryDomainEntitySummarization.Job, now time.Time) (bool, error) {
+func sourcesCurrent(tx *firestore.Transaction, root *firestore.DocumentRef, j summaryentity.Job, now time.Time) (bool, error) {
 	if j.SourceEdits == nil || len(j.SourceEdits) != len(j.Sources) {
 		return false, nil
 	}
@@ -271,7 +271,7 @@ func sourcesCurrent(tx *firestore.Transaction, root *firestore.DocumentRef, j su
 	return true, nil
 }
 
-func (s *Summary) saveResultOperation(ctx context.Context, j summaryDomainEntitySummarization.Job) error {
+func (s *Summary) saveResultOperation(ctx context.Context, j summaryentity.Job) error {
 	root := s.group(j.GroupID)
 	ref := root.Collection("summaryJobs").Doc(j.ID)
 	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
@@ -300,8 +300,8 @@ func (s *Summary) saveResultOperation(ctx context.Context, j summaryDomainEntity
 	})
 }
 
-func transactionJob(tx *firestore.Transaction, ref *firestore.DocumentRef) (summaryDomainEntitySummarization.Job, error) {
-	var job summaryDomainEntitySummarization.Job
+func transactionJob(tx *firestore.Transaction, ref *firestore.DocumentRef) (summaryentity.Job, error) {
+	var job summaryentity.Job
 	snap, err := tx.Get(ref)
 	if err != nil {
 		return job, err
@@ -310,11 +310,11 @@ func transactionJob(tx *firestore.Transaction, ref *firestore.DocumentRef) (summ
 	return job, err
 }
 
-func publishable(j summaryDomainEntitySummarization.Job, st chatState, now time.Time) bool {
+func publishable(j summaryentity.Job, st chatState, now time.Time) bool {
 	return j.Status == "pending" && j.Epoch == st.Epoch && j.ExpireAt.After(now)
 }
 
-func (s *Summary) doneOperation(ctx context.Context, j summaryDomainEntitySummarization.Job) error {
+func (s *Summary) doneOperation(ctx context.Context, j summaryentity.Job) error {
 	ref := s.group(j.GroupID).Collection("summaryJobs").Doc(j.ID)
 	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		stored, err := transactionJob(tx, ref)
@@ -328,7 +328,7 @@ func (s *Summary) doneOperation(ctx context.Context, j summaryDomainEntitySummar
 	})
 }
 
-func (s *Summary) currentOperation(ctx context.Context, j summaryDomainEntitySummarization.Job) (bool, error) {
+func (s *Summary) currentOperation(ctx context.Context, j summaryentity.Job) (bool, error) {
 	root := s.group(j.GroupID)
 	ref := root.Collection("summaryJobs").Doc(j.ID)
 	var current bool
@@ -361,7 +361,7 @@ func (s *Summary) currentOperation(ctx context.Context, j summaryDomainEntitySum
 	return current, err
 }
 
-func (s *Summary) purgeOperation(ctx context.Context, j summaryDomainEntitySummarization.Job) error {
+func (s *Summary) purgeOperation(ctx context.Context, j summaryentity.Job) error {
 	root := s.group(j.GroupID)
 	for _, collection := range []string{"summaryMessages", "summaryJobs"} {
 		query := root.Collection(collection).Where("Epoch", "<", j.Epoch).Limit(200)

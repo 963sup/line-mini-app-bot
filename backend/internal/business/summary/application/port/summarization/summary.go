@@ -4,20 +4,20 @@ import (
 	"context"
 
 	"github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/messagecollection"
-	summaryDomainEntitySummarization "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/summarization"
+	summaryentity "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/summarization"
 )
 
 type CommandStore interface {
-	Command(context.Context, string, string, string, int64) (summaryDomainEntitySummarization.Job, error)
+	Command(context.Context, string, string, string, int64) (summaryentity.Job, error)
 }
 
 type Store interface {
-	Claim(context.Context, string, string) (summaryDomainEntitySummarization.Job, bool, error)
-	Messages(context.Context, summaryDomainEntitySummarization.Job) ([]messagecollection.Message, error)
-	SaveResult(context.Context, summaryDomainEntitySummarization.Job) error
-	Current(context.Context, summaryDomainEntitySummarization.Job) (bool, error)
-	Done(context.Context, summaryDomainEntitySummarization.Job) error
-	Purge(context.Context, summaryDomainEntitySummarization.Job) error
+	Claim(context.Context, string, string) (summaryentity.Job, bool, error)
+	Messages(context.Context, summaryentity.Job) ([]messagecollection.Message, error)
+	SaveResult(context.Context, summaryentity.Job) error
+	Current(context.Context, summaryentity.Job) (bool, error)
+	Done(context.Context, summaryentity.Job) error
+	Purge(context.Context, summaryentity.Job) error
 }
 
 type Model interface {
@@ -25,7 +25,7 @@ type Model interface {
 }
 
 type Queue interface {
-	Enqueue(context.Context, summaryDomainEntitySummarization.Job) error
+	Enqueue(context.Context, summaryentity.Job) error
 }
 
 type Sender interface {

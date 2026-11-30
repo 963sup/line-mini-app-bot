@@ -7,9 +7,9 @@ import (
 	"github.com/line/line-bot-sdk-go/v8/linebot/webhook"
 )
 
-// businessEvent adapts signed provider identities before dispatch to business handlers.
+// resolveEventUserIDs adapts signed provider identities before dispatch to business handlers.
 // The decoded request, group identifiers, message identifiers and reply tokens remain intact.
-func businessEvent(ctx context.Context, event webhook.EventInterface, resolve func(context.Context, string) (string, error)) (webhook.EventInterface, error) {
+func resolveEventUserIDs(ctx context.Context, event webhook.EventInterface, resolve func(context.Context, string) (string, error)) (webhook.EventInterface, error) {
 	lookup := func(id string) (string, error) {
 		if id == "" {
 			return "", nil

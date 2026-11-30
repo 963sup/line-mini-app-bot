@@ -1,7 +1,7 @@
 package line
 
 import (
-	summaryApplicationPort "github.com/963sup/line-mini-app-bot/internal/business/summary/application/port"
+	summaryport "github.com/963sup/line-mini-app-bot/internal/business/summary/application/port"
 )
 
 import (
@@ -23,7 +23,7 @@ func (d SummaryDelivery) Send(ctx context.Context, group, text, retry string) er
 		if errors.Is(e, context.DeadlineExceeded) {
 			return context.DeadlineExceeded
 		}
-		return summaryApplicationPort.ErrDeliveryUnavailable
+		return summaryport.ErrDeliveryUnavailable
 	}
 	return nil
 }

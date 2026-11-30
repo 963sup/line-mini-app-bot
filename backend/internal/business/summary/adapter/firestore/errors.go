@@ -1,7 +1,7 @@
 package firestore
 
 import (
-	summaryApplicationPort "github.com/963sup/line-mini-app-bot/internal/business/summary/application/port"
+	summaryport "github.com/963sup/line-mini-app-bot/internal/business/summary/application/port"
 )
 
 import (
@@ -16,7 +16,7 @@ func translateError(err, missing error) error {
 	if err == nil {
 		return nil
 	}
-	if errors.Is(err, summaryApplicationPort.ErrUnavailable) {
+	if errors.Is(err, summaryport.ErrUnavailable) {
 		return err
 	}
 	if errors.Is(err, context.Canceled) {

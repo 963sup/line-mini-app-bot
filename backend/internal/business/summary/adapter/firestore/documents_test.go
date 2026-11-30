@@ -2,7 +2,7 @@ package firestore
 
 import (
 	"github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/messagecollection"
-	summaryDomainEntitySummarization "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/summarization"
+	summaryentity "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/summarization"
 )
 
 import (
@@ -34,7 +34,7 @@ func TestSummaryDocumentBoundaryCompatibility(t *testing.T) {
 	}()
 	now := time.Date(2026, 11, 1, 8, 0, 0, 0, time.UTC)
 	message := messagecollection.Message{ID: "m", EventID: "event", UserID: "actor", Text: "text", OccurredAt: now, ExpireAt: now.Add(time.Hour), Epoch: 2, EditedAt: 3}
-	job := summaryDomainEntitySummarization.Job{ID: "j", GroupID: "g", Kind: "summary", RetryKey: "retry", Status: "pending", Epoch: 2, Revision: 3, Cutoff: now, ExpireAt: now.Add(time.Hour), Sources: []string{"m"}}
+	job := summaryentity.Job{ID: "j", GroupID: "g", Kind: "summary", RetryKey: "retry", Status: "pending", Epoch: 2, Revision: 3, Cutoff: now, ExpireAt: now.Add(time.Hour), Sources: []string{"m"}}
 	root := client.Collection("boundary").Doc(fmt.Sprint(time.Now().UnixNano())).Collection("docs")
 	for _, tc := range []struct {
 		name     string
@@ -67,7 +67,7 @@ func TestSummaryDocumentBoundaryCompatibility(t *testing.T) {
 				t.Fatal("legacy message read failed", err)
 			}
 		} else {
-			var got summaryDomainEntitySummarization.Job
+			var got summaryentity.Job
 			if err := decodeJob(a, &got); err != nil || !reflect.DeepEqual(got, job) {
 				t.Fatal("legacy job read failed", err)
 			}
@@ -302,7 +302,7 @@ func TestCleanupPageFailureIsAtomicAndReplayUsesCurrentSelection(t *testing.T) {
 	if _, err := jobs.Doc("b").Update(ctx, []firestore.Update{{Path: "Epoch", Value: 2}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Purge(ctx, summaryDomainEntitySummarization.Job{GroupID: "group", Epoch: 2}); err != nil {
+	if err := s.Purge(ctx, summaryentity.Job{GroupID: "group", Epoch: 2}); err != nil {
 		t.Fatal(err)
 	}
 	docs, err := jobs.Documents(ctx).GetAll()

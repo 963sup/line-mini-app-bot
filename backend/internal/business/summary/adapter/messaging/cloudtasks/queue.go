@@ -1,7 +1,7 @@
 package cloudtasks
 
 import (
-	summaryDomainEntitySummarization "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/summarization"
+	summaryentity "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/summarization"
 )
 
 import (
@@ -23,7 +23,7 @@ type Queue struct {
 	Name, URL, ServiceAccount string
 }
 
-func (q *Queue) Enqueue(ctx context.Context, j summaryDomainEntitySummarization.Job) error {
+func (q *Queue) Enqueue(ctx context.Context, j summaryentity.Job) error {
 	payload, _ := json.Marshal(generatedinternal.SummaryJob{Group: j.GroupID, Id: j.ID})
 	headers := map[string]string{"Content-Type": "application/json"}
 	propagation.TraceContext{}.Inject(ctx, propagation.MapCarrier(headers))

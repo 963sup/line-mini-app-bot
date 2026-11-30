@@ -1,7 +1,7 @@
 package line
 
 import (
-	summaryApplicationPort "github.com/963sup/line-mini-app-bot/internal/business/summary/application/port"
+	summaryport "github.com/963sup/line-mini-app-bot/internal/business/summary/application/port"
 )
 
 import (
@@ -31,7 +31,7 @@ func TestDeliveryRetainsRetryAndHidesSDKFailures(t *testing.T) {
 		}
 		err = (SummaryDelivery{Bot: bot}).Send(context.Background(), "group", "text", "stable-key")
 		if code == 500 {
-			if !errors.Is(err, summaryApplicationPort.ErrDeliveryUnavailable) || strings.Contains(err.Error(), "private") {
+			if !errors.Is(err, summaryport.ErrDeliveryUnavailable) || strings.Contains(err.Error(), "private") {
 				t.Fatal("SDK failure escaped output port", err)
 			}
 		} else if err != nil {

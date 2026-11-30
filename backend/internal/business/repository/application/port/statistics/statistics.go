@@ -4,7 +4,7 @@ import (
 	"context"
 
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
-	repositoryDomainEntityStatistics "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity/statistics"
+	statsentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity/statistics"
 )
 
 type Repositories interface {
@@ -12,5 +12,5 @@ type Repositories interface {
 }
 
 type Store interface {
-	Statistics(context.Context, repositoryentity.Repository) (repositoryDomainEntityStatistics.Statistics, error)
+	Statistics(context.Context, repositoryentity.Repository) (statsentity.Statistics, error)
 }

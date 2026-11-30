@@ -2,16 +2,16 @@
 package line
 
 import (
-	summaryApplicationPortMessagecollection "github.com/963sup/line-mini-app-bot/internal/business/summary/application/port/messagecollection"
-	summaryApplicationPortSummarization "github.com/963sup/line-mini-app-bot/internal/business/summary/application/port/summarization"
+	collectionport "github.com/963sup/line-mini-app-bot/internal/business/summary/application/port/messagecollection"
+	summarizationport "github.com/963sup/line-mini-app-bot/internal/business/summary/application/port/summarization"
 )
 
 type Store interface {
-	summaryApplicationPortMessagecollection.Store
-	summaryApplicationPortSummarization.CommandStore
+	collectionport.Store
+	summarizationport.CommandStore
 }
 
 type Summary struct {
 	Store Store
-	Queue summaryApplicationPortSummarization.Queue
+	Queue summarizationport.Queue
 }

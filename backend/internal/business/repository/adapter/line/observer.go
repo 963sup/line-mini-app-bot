@@ -20,7 +20,7 @@ func (o *Observer) Observe(ctx context.Context, _ webhook.EventInterface, group 
 	if o == nil || o.Bindings == nil || group == nil {
 		return nil
 	}
-	status := group.Kind.InteractionStatus()
+	status := group.Kind.ObservedAvailability()
 	if status == "" {
 		return nil
 	}

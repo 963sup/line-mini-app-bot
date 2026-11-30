@@ -1,7 +1,7 @@
 package cloudtasks
 
 import (
-	summaryDomainEntitySummarization "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/summarization"
+	summaryentity "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/summarization"
 )
 
 import (
@@ -44,7 +44,7 @@ func TestSummaryQueueUsesStableIDAndOIDC(t *testing.T) {
 		return &http.Response{StatusCode: 409, Body: io.NopCloser(strings.NewReader("already exists")), Header: make(http.Header)}, nil
 	})}
 	ctx := trace.ContextWithSpanContext(context.Background(), trace.NewSpanContext(trace.SpanContextConfig{TraceID: trace.TraceID{1}, SpanID: trace.SpanID{2}, TraceFlags: trace.FlagsSampled}))
-	if err := q.Enqueue(ctx, summaryDomainEntitySummarization.Job{ID: "job", GroupID: "g"}); err != nil {
+	if err := q.Enqueue(ctx, summaryentity.Job{ID: "job", GroupID: "g"}); err != nil {
 		t.Fatal("duplicate task must be accepted")
 	}
 }

@@ -39,7 +39,7 @@ func TestCrossRepositoryClassification(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	labels, goals, _ := contentStores(repos)
+	labels, goals, _ := newRepositoryContentStores(repos)
 	label, err := newLabels(catalog, labels).Create(ctx, actor, other, "create-label-0001", "urgent")
 	if err != nil {
 		t.Fatal(err)

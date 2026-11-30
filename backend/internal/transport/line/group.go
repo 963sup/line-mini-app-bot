@@ -36,8 +36,8 @@ func (g *GroupEvent) ResolveName(ctx context.Context, lookup func(context.Contex
 	return g.resolvedName
 }
 
-// InteractionStatus reports the observed availability of the LINE group.
-func (kind GroupEventKind) InteractionStatus() string {
+// ObservedAvailability reports the observed availability of the LINE group.
+func (kind GroupEventKind) ObservedAvailability() string {
 	switch kind {
 	case GroupBotLeft:
 		return "INACTIVE"

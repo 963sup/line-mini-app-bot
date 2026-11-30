@@ -1,7 +1,7 @@
 package spacehttp
 
 import (
-	repositoryApplicationSpace "github.com/963sup/line-mini-app-bot/internal/business/repository/application/space"
+	spaceapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application/space"
 	spaceentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity/space"
 )
 
@@ -25,13 +25,13 @@ type (
 		Authenticate(http.ResponseWriter, *http.Request) (string, string, bool)
 	}
 	spaceServer struct {
-		service *repositoryApplicationSpace.Service
+		service *spaceapp.Service
 	}
 )
 
 var _ httpapi.RepositorySpaceServer = (*spaceServer)(nil)
 
-func Register(mux *http.ServeMux, service *repositoryApplicationSpace.Service, auth Authenticator) {
+func Register(mux *http.ServeMux, service *spaceapp.Service, auth Authenticator) {
 	spec, err := httpapi.Spec()
 	if err != nil {
 		panic(err)

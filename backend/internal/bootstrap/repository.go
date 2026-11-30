@@ -30,7 +30,7 @@ import (
 	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
 	spacestore "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore/space"
 	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
-	repositoryApplicationSpace "github.com/963sup/line-mini-app-bot/internal/business/repository/application/space"
+	spaceapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application/space"
 	repostats "github.com/963sup/line-mini-app-bot/internal/business/repository/application/statistics"
 	wikiapp "github.com/963sup/line-mini-app-bot/internal/business/wiki/application"
 	"github.com/openai/openai-go/v3"
@@ -101,11 +101,11 @@ func newObjects(r *repoapp.Service, store *repodb.Store) *objectapp.Service {
 	return service
 }
 
-func newRepositorySpaces(r *repoapp.Service, store *repodb.Store) *repositoryApplicationSpace.Service {
+func newRepositorySpaces(r *repoapp.Service, store *repodb.Store) *spaceapp.Service {
 	if store == nil {
 		return nil
 	}
-	return &repositoryApplicationSpace.Service{Repositories: r, Store: &spacestore.Store{RepositoryWritable: store.CanContribute, Client: store.Client, ChannelID: store.ChannelID}}
+	return &spaceapp.Service{Repositories: r, Store: &spacestore.Store{RepositoryWritable: store.CanContribute, Client: store.Client, ChannelID: store.ChannelID}}
 }
 
 func newWiki(repositories *repoapp.Service, store *wikidb.Store) *wikiapp.Service {
@@ -115,7 +115,7 @@ func newWiki(repositories *repoapp.Service, store *wikidb.Store) *wikiapp.Servic
 	return &wikiapp.Service{Repositories: repositories, Store: store}
 }
 
-func contentStores(store *repodb.Store) (*labeldb.Store, *milestonedb.Store, *wikidb.Store) {
+func newRepositoryContentStores(store *repodb.Store) (*labeldb.Store, *milestonedb.Store, *wikidb.Store) {
 	if store == nil {
 		return nil, nil, nil
 	}

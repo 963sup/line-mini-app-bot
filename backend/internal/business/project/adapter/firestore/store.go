@@ -105,7 +105,7 @@ func (s *Store) checkProjectOwner(tx *firestore.Transaction, r projectApplicatio
 	scope := authorizationapp.OwnerScope{OwnerID: r.OwnerID}
 	denied := projectDomainEntity.ErrNotFound
 	switch {
-	case r.OwnerType == "user" && projectDomainEntity.ValidOwner(r.OwnerID):
+	case r.OwnerType == "user" && projectDomainEntity.ValidOwnerID(r.OwnerID):
 		scope.Type = authorizationapp.Personal
 		denied = projectDomainEntity.ErrForbidden
 	case r.OwnerType == "organization" && projectDomainEntity.IsOrganizationOwner(r.OwnerID):

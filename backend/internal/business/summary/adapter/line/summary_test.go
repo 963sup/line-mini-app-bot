@@ -1,10 +1,10 @@
 package line
 
 import (
-	summaryApplicationPortMessagecollection "github.com/963sup/line-mini-app-bot/internal/business/summary/application/port/messagecollection"
-	summaryApplicationPortSummarization "github.com/963sup/line-mini-app-bot/internal/business/summary/application/port/summarization"
+	collectionport "github.com/963sup/line-mini-app-bot/internal/business/summary/application/port/messagecollection"
+	summarizationport "github.com/963sup/line-mini-app-bot/internal/business/summary/application/port/summarization"
 	"github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/messagecollection"
-	summaryDomainEntitySummarization "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/summarization"
+	summaryentity "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/summarization"
 )
 
 import (
@@ -16,12 +16,12 @@ import (
 )
 
 type chatStub struct {
-	summaryApplicationPortMessagecollection.Store
-	summaryApplicationPortSummarization.CommandStore
+	collectionport.Store
+	summarizationport.CommandStore
 	collected           []messagecollection.Message
 	group               string
 	commands, withdrawn int
-	job                 summaryDomainEntitySummarization.Job
+	job                 summaryentity.Job
 }
 
 func (s *chatStub) Collect(_ context.Context, g string, m messagecollection.Message) error {
@@ -30,7 +30,7 @@ func (s *chatStub) Collect(_ context.Context, g string, m messagecollection.Mess
 	return nil
 }
 
-func (s *chatStub) Command(_ context.Context, g, _, _ string, _ int64) (summaryDomainEntitySummarization.Job, error) {
+func (s *chatStub) Command(_ context.Context, g, _, _ string, _ int64) (summaryentity.Job, error) {
 	s.group = g
 	s.commands++
 	return s.job, nil
@@ -39,7 +39,7 @@ func (s *chatStub) Unsend(context.Context, string, string) error { s.withdrawn++
 
 type queueStub struct{ calls int }
 
-func (q *queueStub) Enqueue(context.Context, summaryDomainEntitySummarization.Job) error {
+func (q *queueStub) Enqueue(context.Context, summaryentity.Job) error {
 	q.calls++
 	return nil
 }
@@ -63,7 +63,7 @@ func TestSummaryCollectsGroupTextSilentlyWithActor(t *testing.T) {
 }
 
 func TestSummaryEnqueuesWithoutCallingModel(t *testing.T) {
-	s := &chatStub{job: summaryDomainEntitySummarization.Job{Status: "pending"}}
+	s := &chatStub{job: summaryentity.Job{Status: "pending"}}
 	q := &queueStub{}
 	b := &Summary{Store: s, Queue: q}
 	e := webhook.MessageEvent{Mode: "active", Timestamp: time.Now().UnixMilli(), ReplyToken: "reply", WebhookEventId: "event", Source: webhook.GroupSource{GroupId: "g", UserId: "u"}, Message: webhook.TextMessageContent{Text: "摘要"}, DeliveryContext: &webhook.DeliveryContext{IsRedelivery: true}}

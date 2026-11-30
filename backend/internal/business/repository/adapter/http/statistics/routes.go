@@ -2,7 +2,7 @@ package statisticshttp
 
 import (
 	repostats "github.com/963sup/line-mini-app-bot/internal/business/repository/application/statistics"
-	repositoryDomainEntityStatistics "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity/statistics"
+	statsentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity/statistics"
 )
 
 import (
@@ -77,7 +77,7 @@ func (s *statisticsServer) GetRepositoryStatistics(w http.ResponseWriter, r *htt
 	u, _ := authentication.FromContext(r.Context())
 	v, e := s.service.Get(r.Context(), u.ID, repositoryId)
 	if e != nil {
-		if errors.Is(e, repositoryDomainEntityStatistics.ErrNotFound) {
+		if errors.Is(e, statsentity.ErrNotFound) {
 			httptransport.WriteAPIError(w, 404, "not_found", "找不到此空間。")
 		} else {
 			httptransport.WriteAPIError(w, 503, "unavailable", "統計讀取失敗，請重新載入。")

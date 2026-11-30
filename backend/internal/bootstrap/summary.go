@@ -23,7 +23,7 @@ import (
 	"golang.org/x/oauth2/google"
 )
 
-func registerSummary(ctx context.Context, mux *http.ServeMux, bot *lineplatform.Messaging, channel string, firestoreConfigured bool, getFirestore func() (*firestore.Client, error)) (*summaryline.Summary, func(context.Context) error, error) {
+func configureSummary(ctx context.Context, mux *http.ServeMux, bot *lineplatform.Messaging, channel string, firestoreConfigured bool, getFirestore func() (*firestore.Client, error)) (*summaryline.Summary, func(context.Context) error, error) {
 	provider := os.Getenv("SUMMARY_PROVIDER")
 	keyName := "GEMINI_API_KEY"
 	if provider == "openai" {

@@ -7,7 +7,7 @@ import (
 )
 
 // Both workers reuse their durable checkpoints after a revision restarts.
-func runDelivery(ctx context.Context, operation string, timeout time.Duration, drain func(context.Context) error) {
+func runDeliveryLoop(ctx context.Context, operation string, timeout time.Duration, drain func(context.Context) error) {
 	ticker := time.NewTicker(time.Minute)
 	defer ticker.Stop()
 	for {

@@ -2,7 +2,7 @@ package spacehttp
 
 import (
 	spacedto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto/space"
-	repositoryApplicationSpace "github.com/963sup/line-mini-app-bot/internal/business/repository/application/space"
+	spaceapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application/space"
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	spaceentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity/space"
 )
@@ -78,7 +78,7 @@ func TestHTTPAuthorityAndIDBoundary(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			st := &store{}
 			mux := http.NewServeMux()
-			Register(mux, &repositoryApplicationSpace.Service{Repositories: repos{c.denied}, Store: st}, auth{c.unauth})
+			Register(mux, &spaceapp.Service{Repositories: repos{c.denied}, Store: st}, auth{c.unauth})
 			r := httptest.NewRequest(c.method, c.path, strings.NewReader(c.body))
 			r.Header.Set("Content-Type", "application/json")
 			r.Header.Set("Idempotency-Key", "space-intent-123456")
@@ -106,7 +106,7 @@ func (r unavailableRepositories) Get(context.Context, string, string) (repositor
 func TestRepositoryFailureDetails(t *testing.T) {
 	failure := status.Error(codes.PermissionDenied, "repository read denied")
 	mux := http.NewServeMux()
-	Register(mux, &repositoryApplicationSpace.Service{Repositories: unavailableRepositories{failure}, Store: &store{}}, auth{})
+	Register(mux, &spaceapp.Service{Repositories: unavailableRepositories{failure}, Store: &store{}}, auth{})
 	path := "/api/v1/repositories/" + strings.Repeat("a", 32) + "/spaces"
 	for _, mode := range []string{"1", "0"} {
 		t.Setenv("DEV_ERROR_DETAILS", mode)

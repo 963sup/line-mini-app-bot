@@ -22,16 +22,16 @@ func TestRepositoryIdentityIsIndependentFromOwnerReference(t *testing.T) {
 	repositoryID := strings.Repeat("a", 32)
 	userOwner := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	organizationOwner := "11111111-1111-4111-8111-111111111111"
-	if !ValidID(repositoryID) || ValidOwner(repositoryID) {
+	if !ValidID(repositoryID) || ValidOwnerID(repositoryID) {
 		t.Fatal("repository identity must not be accepted as an owner reference")
 	}
 	for _, owner := range []string{userOwner, organizationOwner} {
-		if !ValidOwner(owner) || ValidID(owner) {
+		if !ValidOwnerID(owner) || ValidID(owner) {
 			t.Fatalf("owner reference and repository identity collapsed: %q", owner)
 		}
 	}
 	for _, invalid := range []string{"", "U" + strings.Repeat("B", 32), "R" + strings.Repeat("d", 32), "C" + strings.Repeat("e", 32)} {
-		if ValidOwner(invalid) {
+		if ValidOwnerID(invalid) {
 			t.Fatalf("invalid owner reference accepted: %q", invalid)
 		}
 	}

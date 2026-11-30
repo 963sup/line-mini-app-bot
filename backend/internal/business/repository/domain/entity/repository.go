@@ -48,8 +48,6 @@ func ValidOwnerID(id string) bool {
 	return ValidTypedOwner(OwnerUser, id) || ValidTypedOwner(OwnerOrganization, id)
 }
 
-func ValidOwner(id string) bool { return ValidOwnerID(id) }
-
 func ValidID(id string) bool { return idPattern.MatchString(id) }
 
 type Repository struct {

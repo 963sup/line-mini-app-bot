@@ -2,7 +2,7 @@ package firestore
 
 import (
 	"github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/messagecollection"
-	summaryDomainEntitySummarization "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/summarization"
+	summaryentity "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/summarization"
 )
 
 import (
@@ -38,11 +38,11 @@ type jobDocument struct {
 	SourceEdits []int64 // Positional versions of Sources; nil for legacy results.
 }
 
-func decodeJob(snap *firestore.DocumentSnapshot, target *summaryDomainEntitySummarization.Job) error {
+func decodeJob(snap *firestore.DocumentSnapshot, target *summaryentity.Job) error {
 	var value jobDocument
 	if err := snap.DataTo(&value); err != nil {
 		return err
 	}
-	*target = summaryDomainEntitySummarization.Job(value)
+	*target = summaryentity.Job(value)
 	return nil
 }

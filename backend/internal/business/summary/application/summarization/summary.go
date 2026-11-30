@@ -7,14 +7,14 @@ import (
 	"strings"
 	"time"
 
-	summaryApplicationPortSummarization "github.com/963sup/line-mini-app-bot/internal/business/summary/application/port/summarization"
+	summarizationport "github.com/963sup/line-mini-app-bot/internal/business/summary/application/port/summarization"
 	"github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/messagecollection"
 )
 
 type Service struct {
-	Store  summaryApplicationPortSummarization.Store
-	Model  summaryApplicationPortSummarization.Model
-	Sender summaryApplicationPortSummarization.Sender
+	Store  summarizationport.Store
+	Model  summarizationport.Model
+	Sender summarizationport.Sender
 }
 
 func (s *Service) Run(ctx context.Context, group, id string) error {

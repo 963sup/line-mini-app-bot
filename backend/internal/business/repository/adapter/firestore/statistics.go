@@ -3,7 +3,7 @@ package firestore
 import (
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 
-	repositoryDomainEntityStatistics "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity/statistics"
+	statsentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity/statistics"
 )
 
 import (
@@ -16,12 +16,12 @@ import (
 	"cloud.google.com/go/firestore"
 )
 
-func (s *Store) Statistics(ctx context.Context, r repositoryentity.Repository) (result repositoryDomainEntityStatistics.Statistics, err error) {
+func (s *Store) Statistics(ctx context.Context, r repositoryentity.Repository) (result statsentity.Statistics, err error) {
 	if !s.ready() || s.CountIssues == nil || s.CountDiscussions == nil || s.CountProjects == nil || s.CountMilestones == nil {
-		return result, repositoryDomainEntityStatistics.ErrUnavailable
+		return result, statsentity.ErrUnavailable
 	}
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		result = repositoryDomainEntityStatistics.Statistics{}
+		result = statsentity.Statistics{}
 		if e := s.checkActiveRepository(tx, r); e != nil {
 			return e
 		}
@@ -43,7 +43,7 @@ func (s *Store) Statistics(ctx context.Context, r repositoryentity.Repository) (
 		return err
 	}, firestore.ReadOnly)
 	if err != nil {
-		return repositoryDomainEntityStatistics.Statistics{}, err
+		return statsentity.Statistics{}, err
 	}
 	result.ObservedAt = time.Now().UTC()
 	return result, nil
@@ -52,7 +52,7 @@ func (s *Store) Statistics(ctx context.Context, r repositoryentity.Repository) (
 func (s *Store) checkActiveRepository(tx *firestore.Transaction, r repositoryentity.Repository) error {
 	snap, e := tx.Get(s.repositoryRef(r.ID))
 	if status.Code(e) == codes.NotFound {
-		return repositoryDomainEntityStatistics.ErrNotFound
+		return statsentity.ErrNotFound
 	}
 	if e != nil {
 		return e
@@ -66,7 +66,7 @@ func (s *Store) checkActiveRepository(tx *firestore.Transaction, r repositoryent
 		return e
 	}
 	if !r.MatchesActive(d.ID, d.OwnerID, d.Status) {
-		return repositoryDomainEntityStatistics.ErrNotFound
+		return statsentity.ErrNotFound
 	}
 	return nil
 }

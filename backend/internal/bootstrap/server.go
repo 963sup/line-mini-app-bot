@@ -45,7 +45,7 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/business/project/adapter/http"
 	projectapp "github.com/963sup/line-mini-app-bot/internal/business/project/application"
 	repohttp "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/http"
-	businessgrouphttp "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/http/space"
+	"github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/http/space"
 	statisticshttp "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/http/statistics"
 	repoline "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/line"
 	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
@@ -162,7 +162,7 @@ func Run() (resultErr error) {
 			return err
 		}
 	}
-	summaries, recoverSummaries, err := registerSummary(context.Background(), mux, messaging, lineConfig.channel, firestoreConfigured, getFirestore)
+	summaries, recoverSummaries, err := configureSummary(context.Background(), mux, messaging, lineConfig.channel, firestoreConfigured, getFirestore)
 	if err != nil {
 		return err
 	}
@@ -258,14 +258,14 @@ func Run() (resultErr error) {
 	httpapi.RegisterRoomApprovals(mux, authorizationhttp.Handler{Auth: auth, Approvals: approvals})
 	repohttp.Register(mux, repositories, auth)
 	explorehttp.Register(mux, searchquery.Service{Repositories: searchrepository.Source{Discovery: repoapp.Discovery{Store: repositoryStore}}}, auth)
-	labelStore, milestoneStore, wikiStore := contentStores(repositoryStore)
+	labelStore, milestoneStore, wikiStore := newRepositoryContentStores(repositoryStore)
 	wikihttp.Register(mux, newWiki(repositories, wikiStore), auth)
 	labelhttp.Register(mux, newLabels(repositories, labelStore), auth)
 	milestonehttp.Register(mux, newMilestones(repositories, milestoneStore), auth)
 	projecthttp.Register(mux, projects, auth)
 	statisticshttp.Register(mux, newStatistics(repositories, repositoryStore), auth)
 	issuehttp.Register(mux, newIssues(labelStore, milestoneStore, repositories, repositoryStore), auth)
-	businessgrouphttp.Register(mux, newRepositorySpaces(repositories, repositoryStore), auth)
+	spacehttp.Register(mux, newRepositorySpaces(repositories, repositoryStore), auth)
 	objecthttp.Register(mux, newObjects(repositories, repositoryStore), auth)
 	discussionhttp.Register(mux, newDiscussions(labelStore, repositories, repositoryStore), auth)
 	var repositoryObserver *repoline.Observer
@@ -286,7 +286,7 @@ func Run() (resultErr error) {
 	var workers sync.WaitGroup
 	defer func() { stop(); workers.Wait() }()
 	if recoverSummaries != nil {
-		workers.Go(func() { runDelivery(ctx, "summary", 90*time.Second, recoverSummaries) })
+		workers.Go(func() { runDeliveryLoop(ctx, "summary", 90*time.Second, recoverSummaries) })
 	}
 	if topic := os.Getenv("OBJECT_QUANTITY_PUBSUB_TOPIC"); topic != "" {
 		if repositoryStore == nil || !regexp.MustCompile(`^projects/[a-zA-Z0-9-]+/topics/[A-Za-z][A-Za-z0-9._~%+-]{2,254}$`).MatchString(topic) {
@@ -299,7 +299,7 @@ func Run() (resultErr error) {
 		publisher := objectmessages.Publisher{Client: client, Topic: topic}
 		store := objectdb.Store{Client: repositoryStore.Client, ChannelID: repositoryStore.ChannelID}
 		workers.Go(func() {
-			runDelivery(ctx, "object_quantity", 50*time.Second, func(batch context.Context) error {
+			runDeliveryLoop(ctx, "object_quantity", 50*time.Second, func(batch context.Context) error {
 				return objectcommand.DeliverQuantityEvents(batch, &store, publisher.Publish)
 			})
 		})
