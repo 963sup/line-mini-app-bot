@@ -55,6 +55,11 @@
     "after": "62e83f8b152e695fd45bbc7717fc1605c20b2abda6a26e5101cefa5981984528"
   },
   {
+    "operation": "PUT /api/v1/teams/{teamId}/management",
+    "before": "153ffce2ccf98a2339686b7e665035a7246f8c9a7ad437da864f4d3a3ad83192",
+    "after": "62e83f8b152e695fd45bbc7717fc1605c20b2abda6a26e5101cefa5981984528"
+  },
+  {
     "operation": "PUT /api/v1/organizations/{organizationId}/enterprise-teams/{teamId}",
     "before": "044cf1d80a47c8434e2afaa096f10d05f44d3be5a42e15ca8b1118fb85eabe3e",
     "after": "19cd029418cee958df9012f1a9d6a5e66574fecfbbd9381e2e8d0f9d05328403"
