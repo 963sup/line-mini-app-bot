@@ -15,3 +15,9 @@ Adapter 驗證 LINE token 或 webhook，提供可信的發行者、provider 範�
 ## 驗收
 
 同一已驗身分從 HTTP 與 LINE 得到相同 ID；兩個不同 provider 的相同 subject 保持區隔；搶綁同一外部身分只成功一次；停用者使用舊 Session 不能寫入。遷移前先對帳既有 channel/user、Creator 與 Owner 引用。[現行入口](../architecture/identity.md)
+
+## 實作進度與切換條件
+
+認證層已使用 Principal 表達驗證結果。Identity 的 Firestore adapter 可依 issuer、provider、subject 在同一交易建立平台 UUID 帳號與唯一外部綁定，或解析既有 active 帳號。此切片尚未接入線上入口。登入 channel audience 用於驗 token；LINE provider 是不同欄位，需由可信的部署配置對應。相同 provider 下的 Mini App 與 Messaging API 可解析同一人。[LINE user ID 語意](https://developers.line.biz/en/docs/messaging-api/getting-user-ids/)
+
+切換前保留公開 userId 及既有會員與歷史鍵。既有會員端點明訂 LINE 格式；需先在入口及持久化邊界解析 legacy ID 與內部帳號，並完成對帳。不可直接把新 UUID 傳給使用 LINE ID 的成員查詢或推播 API。回退時仍以原識別讀取，禁止從名稱猜測或自動合併帳號。

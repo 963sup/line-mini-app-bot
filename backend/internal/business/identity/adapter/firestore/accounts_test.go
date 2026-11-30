@@ -1,0 +1,53 @@
+package firestore
+
+import (
+	db "cloud.google.com/go/firestore"
+	"errors"
+	"github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
+	"github.com/google/uuid"
+	"os"
+	"testing"
+)
+
+func TestResolveOrCreate(t *testing.T) {
+	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
+		t.Skip("requires Firestore emulator")
+	}
+	ctx := t.Context()
+	client, err := db.NewClient(ctx, "identity-accounts-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := client.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	accounts := Accounts{client}
+	external := domain.ExternalIdentity{Issuer: "line", Provider: "one", Subject: uuid.NewString()}
+	type result struct {
+		id  domain.UserID
+		err error
+	}
+	results := make(chan result, 2)
+	for range 2 {
+		go func() { id, err := accounts.ResolveOrCreate(ctx, external); results <- result{id, err} }()
+	}
+	first, second := <-results, <-results
+	if first.err != nil || second.err != nil || first.id == "" || first.id != second.id || string(first.id) == external.Subject {
+		t.Fatalf("concurrent resolution: %+v %+v", first, second)
+	}
+	other := external
+	other.Provider = "two"
+	id, err := accounts.ResolveOrCreate(ctx, other)
+	if err != nil || id == first.id {
+		t.Fatalf("other scope: %s %v", id, err)
+	}
+	_, err = client.Collection("users").Doc(string(first.id)).Update(ctx, []db.Update{{Path: "state", Value: "disabled"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := accounts.ResolveOrCreate(ctx, external); !errors.Is(err, domain.ErrInactiveAccount) {
+		t.Fatalf("inactive account: %v", err)
+	}
+}
