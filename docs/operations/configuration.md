@@ -59,3 +59,15 @@ Token、channel secret 與 API key 只透過 Secret Manager 或受控本機環�
 - 每次分享查詢一次 API，3 秒逾時、4 MiB 回應上限，不自動跟隨重新導向。第一版沒有快取或背景工作。 重送位置事件不再次查詢；回覆失敗不保證送達，使用者可重新分享。
 
 [氣象署查詢](../../backend/internal/business/weather/adapter/cwa/forecast/cwa.go) · [LINE 接線](../../backend/internal/bootstrap/line.go)
+
+## 聊天室設定人
+
+營運人員先透過獨立管道核實實際群組與使用者，取得驗證工單。從 backend 使用受 Firestore IAM 控制的操作身分執行下列指令。查詢會顯示目前 revision，尚無指定時為 none。每次指派、更換或撤回都要使用查得的 revision、工單編號與新的 UUID；結果未知時以完全相同的參數重試。
+
+```bash
+../scripts/tooling/go.sh run ./tools/room-operator -project "$PROJECT" -channel "$CHANNEL" -group "$GROUP" -action inspect
+../scripts/tooling/go.sh run ./tools/room-operator -project "$PROJECT" -channel "$CHANNEL" -group "$GROUP" -action nominate -user "$USER_ID" -expected "$REVISION" -ticket "$TICKET" -request "$REQUEST_ID"
+../scripts/tooling/go.sh run ./tools/room-operator -project "$PROJECT" -channel "$CHANNEL" -group "$GROUP" -action revoke -expected "$REVISION" -ticket "$TICKET" -request "$REQUEST_ID"
+```
+
+撤回與更換影響尚未使用的指定。已完成的資源連結由資源管理者解除。稽核時以工單及請求編號關聯營運紀錄和 Firestore 稽核日誌。
