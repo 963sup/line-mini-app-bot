@@ -27,7 +27,7 @@ type Page struct {
 
 // RepositorySource returns one ID-ordered page of active, opted-in repositories.
 type RepositorySource interface {
-	ListVisible(context.Context, string, string) (Page, error)
+	ListDiscoverable(context.Context, string, string) (Page, error)
 }
 
 type Service struct{ Repositories RepositorySource }
@@ -51,7 +51,7 @@ func (s Service) Search(ctx context.Context, actor, kind, name, cursor string) (
 	if s.Repositories == nil {
 		return Page{}, ErrUnavailable
 	}
-	page, err := s.Repositories.ListVisible(ctx, actor, position)
+	page, err := s.Repositories.ListDiscoverable(ctx, actor, position)
 	if err != nil {
 		return Page{}, err
 	}

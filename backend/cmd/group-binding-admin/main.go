@@ -1,4 +1,5 @@
-// Command room-operator records independently verified room nominations using operator IAM.
+// Command group-binding-admin inspects and manages Authorization nominations
+// for LINE group resource binding using operator IAM.
 package main
 
 import (

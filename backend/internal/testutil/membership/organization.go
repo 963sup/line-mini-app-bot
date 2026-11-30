@@ -1,5 +1,5 @@
-// Package membershipfixture builds isolated Organization qualifications for integration tests.
-package membershipfixture
+// Package membership builds isolated Organization qualifications for integration tests.
+package membership
 
 import (
 	"context"

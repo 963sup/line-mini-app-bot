@@ -20,7 +20,7 @@ import (
 	wikihttp "github.com/963sup/line-mini-app-bot/internal/business/wiki/adapter/http"
 	wikiapp "github.com/963sup/line-mini-app-bot/internal/business/wiki/application"
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
-	"github.com/963sup/line-mini-app-bot/internal/testutil/membershipfixture"
+	"github.com/963sup/line-mini-app-bot/internal/testutil/membership"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 )
 
@@ -59,7 +59,7 @@ func TestWikiMembershipAndRevisions(t *testing.T) {
 		t.Fatal(err)
 	}
 	org := channel.Collection("organizations").Doc("11111111-1111-4111-8111-111111111111")
-	if _, err := membershipfixture.Organization(ctx, org, "beta", "alpha"); err != nil {
+	if _, err := membership.Organization(ctx, org, "beta", "alpha"); err != nil {
 		t.Fatal(err)
 	}
 	auth := &actorAuth{"alpha"}
@@ -184,7 +184,7 @@ func TestWikiMembershipAndRevisions(t *testing.T) {
 	call("POST", "", `{"title":"Pump SOP","body":"second repository"}`, "other-repository-key", 200)
 	call("GET", path, "", "", 404)
 	rid = original
-	if _, err := membershipfixture.SetActive(ctx, org, "alpha", false); err != nil {
+	if _, err := membership.SetActive(ctx, org, "alpha", false); err != nil {
 		t.Fatal(err)
 	}
 	call("GET", path, "", "", 404)

@@ -7,7 +7,7 @@ import (
 	account "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
 	"net/http"
 
-	orghttp "github.com/963sup/line-mini-app-bot/internal/business/internal/adapter/http"
+	"github.com/963sup/line-mini-app-bot/internal/business/internal/adapter/governancehttp"
 	"github.com/963sup/line-mini-app-bot/internal/business/membership/application"
 	"github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
 
@@ -91,7 +91,7 @@ func (h Handler) SetTeamMember(w http.ResponseWriter, r *http.Request, teamId st
 			ExpectedVersion *int64 `json:"expectedVersion"`
 			RequestID       string `json:"requestId"`
 		}
-		if err := orghttp.Decode(r, w, &input); err != nil || !account.ValidUserID(userId) || input.ExpectedVersion == nil {
+		if err := governancehttp.Decode(r, w, &input); err != nil || !account.ValidUserID(userId) || input.ExpectedVersion == nil {
 			return nil, domain.ErrInvalidQualification
 		}
 		id, err := uuid.Parse(input.RequestID)

@@ -31,7 +31,7 @@ import (
 	db "cloud.google.com/go/firestore"
 	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
-	"github.com/963sup/line-mini-app-bot/internal/testutil/membershipfixture"
+	"github.com/963sup/line-mini-app-bot/internal/testutil/membership"
 
 	discussiondb "github.com/963sup/line-mini-app-bot/internal/business/discussion/adapter/firestore"
 	issuedb "github.com/963sup/line-mini-app-bot/internal/business/issue/adapter/firestore"
@@ -101,7 +101,7 @@ func TestSourceHydrationFailurePreservesProjectMetadata(t *testing.T) {
 	channel := "hydration-test-" + strconv.FormatInt(time.Now().UnixNano(), 10)
 	root := client.Collection("channels").Doc(channel)
 	gid, rid, iid := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", strings.Repeat("b", 32), strings.Repeat("c", 32)
-	if _, err = membershipfixture.Organization(ctx, root.Collection("organizations").Doc(gid), "owner", "member"); err != nil {
+	if _, err = membership.Organization(ctx, root.Collection("organizations").Doc(gid), "owner", "member"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = root.Collection("repositories").Doc(rid).Set(ctx, map[string]any{"id": rid, "ownerType": "ORGANIZATION", "ownerId": gid, "status": "ACTIVE", "version": int64(1)}); err != nil {
@@ -183,7 +183,7 @@ func TestOrganizationProjectStorageAndAuthorization(t *testing.T) {
 	gid := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	rid := strings.Repeat("b", 32)
 	iid := strings.Repeat("c", 32)
-	if _, err = membershipfixture.Organization(ctx, root.Collection("organizations").Doc(gid), "owner", "member"); err != nil {
+	if _, err = membership.Organization(ctx, root.Collection("organizations").Doc(gid), "owner", "member"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = root.Collection("repositories").Doc(rid).Set(ctx, map[string]any{"id": rid, "ownerType": "ORGANIZATION", "ownerId": gid, "status": "ACTIVE", "version": int64(1)}); err != nil {
@@ -452,7 +452,7 @@ func TestPersonalRepositoryAndProject(t *testing.T) {
 		t.Fatal("foreign project read", err)
 	}
 	organization := "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
-	if _, err = membershipfixture.Organization(ctx, root.Collection("organizations").Doc(organization), owner); err != nil {
+	if _, err = membership.Organization(ctx, root.Collection("organizations").Doc(organization), owner); err != nil {
 		t.Fatal(err)
 	}
 	orgRepo := strings.Repeat("d", 32)

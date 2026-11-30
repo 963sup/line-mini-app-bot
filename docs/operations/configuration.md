@@ -62,12 +62,14 @@ Token、channel secret 與 API key 只透過 Secret Manager 或受控本機環�
 
 ## 聊天室設定人
 
+`group-binding-admin` 是 Authorization 的營運 CLI，負責查詢、指派與撤回 LINE 群組資源綁定資格。實際綁定由 Team 或 Repository 的用例執行。
+
 營運人員先透過獨立管道核實實際群組與使用者，取得驗證工單。USER_ID 使用 Identity 指派的平台 UUID。從 backend 使用受 Firestore IAM 控制的操作身分執行下列指令。查詢會顯示目前 revision，尚無指定時為 none。每次指派、更換或撤回都要使用查得的 revision、工單編號與新的 UUID；結果未知時以完全相同的參數重試。
 
 ```bash
-../scripts/tooling/go.sh run ./cmd/room-operator -project "$PROJECT" -channel "$CHANNEL" -group "$GROUP" -action inspect
-../scripts/tooling/go.sh run ./cmd/room-operator -project "$PROJECT" -channel "$CHANNEL" -group "$GROUP" -action nominate -user "$USER_ID" -expected "$REVISION" -ticket "$TICKET" -request "$REQUEST_ID"
-../scripts/tooling/go.sh run ./cmd/room-operator -project "$PROJECT" -channel "$CHANNEL" -group "$GROUP" -action revoke -expected "$REVISION" -ticket "$TICKET" -request "$REQUEST_ID"
+../scripts/tooling/go.sh run ./cmd/group-binding-admin -project "$PROJECT" -channel "$CHANNEL" -group "$GROUP" -action inspect
+../scripts/tooling/go.sh run ./cmd/group-binding-admin -project "$PROJECT" -channel "$CHANNEL" -group "$GROUP" -action nominate -user "$USER_ID" -expected "$REVISION" -ticket "$TICKET" -request "$REQUEST_ID"
+../scripts/tooling/go.sh run ./cmd/group-binding-admin -project "$PROJECT" -channel "$CHANNEL" -group "$GROUP" -action revoke -expected "$REVISION" -ticket "$TICKET" -request "$REQUEST_ID"
 ```
 
 撤回與更換影響尚未使用的指定。已完成的資源連結由資源管理者解除。稽核時以工單及請求編號關聯營運紀錄和 Firestore 稽核日誌。

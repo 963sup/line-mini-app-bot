@@ -1,4 +1,4 @@
-package operationshttp
+package document
 
 import (
 	"context"
@@ -8,14 +8,14 @@ import (
 	"strings"
 	"testing"
 
-	operations "github.com/963sup/line-mini-app-bot/internal/business/object/application/document"
+	documentapp "github.com/963sup/line-mini-app-bot/internal/business/object/application/document"
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 )
 
 type failedExtraction struct{ err error }
 
-func (f failedExtraction) ExtractText(context.Context, operations.Document) (string, error) {
+func (f failedExtraction) ExtractText(context.Context, documentapp.Document) (string, error) {
 	return "", f.err
 }
 
@@ -25,14 +25,14 @@ func TestExtractionErrorResponses(t *testing.T) {
 		status int
 		code   string
 	}{
-		{errors.Join(operations.ErrProvider, operations.ErrExtractorUnavailable), 503, "tool_unavailable"},
-		{errors.Join(operations.ErrInvalidDocument, operations.ErrTextLimit), 422, "output_limit"},
-		{errors.Join(operations.ErrInvalidDocument, operations.ErrDocumentPermission), 422, "pdf_permission"},
-		{errors.Join(operations.ErrProvider, operations.ErrTextOutput), 500, "output_failed"},
-		{errors.Join(operations.ErrProvider, operations.ErrTextEncoding), 500, "invalid_encoding"},
+		{errors.Join(documentapp.ErrProvider, documentapp.ErrExtractorUnavailable), 503, "tool_unavailable"},
+		{errors.Join(documentapp.ErrInvalidDocument, documentapp.ErrTextLimit), 422, "output_limit"},
+		{errors.Join(documentapp.ErrInvalidDocument, documentapp.ErrDocumentPermission), 422, "pdf_permission"},
+		{errors.Join(documentapp.ErrProvider, documentapp.ErrTextOutput), 500, "output_failed"},
+		{errors.Join(documentapp.ErrProvider, documentapp.ErrTextEncoding), 500, "invalid_encoding"},
 	} {
 		t.Run(tc.code, func(t *testing.T) {
-			h := Handler{Service: &operations.DocumentTextService{Extractor: failedExtraction{tc.err}}}
+			h := Handler{Service: &documentapp.DocumentTextService{Extractor: failedExtraction{tc.err}}}
 			req := httptest.NewRequest("POST", "/", strings.NewReader(`{"filename":"sample.pdf","data":"JVBERi0="}`))
 			req = req.WithContext(authentication.WithPrincipal(req.Context(), authentication.Principal{ID: "actor"}))
 			w := httptest.NewRecorder()

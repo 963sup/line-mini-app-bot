@@ -25,8 +25,8 @@ import (
 	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
 	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
 	repostats "github.com/963sup/line-mini-app-bot/internal/business/repository/application/statistics"
-	exploresource "github.com/963sup/line-mini-app-bot/internal/business/search/adapter/repository"
-	explore "github.com/963sup/line-mini-app-bot/internal/business/search/application/query"
+	searchrepository "github.com/963sup/line-mini-app-bot/internal/business/search/adapter/repository"
+	searchquery "github.com/963sup/line-mini-app-bot/internal/business/search/application/query"
 	summarydb "github.com/963sup/line-mini-app-bot/internal/business/summary/adapter/firestore"
 	summaryapp "github.com/963sup/line-mini-app-bot/internal/business/summary/application/summarization"
 	message "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/messagecollection"
@@ -128,7 +128,7 @@ func TestEmulatorPerformanceBaseline(t *testing.T) {
 			repositories := &repoapp.Service{Store: rs}
 			proj := &projectapp.Service{Store: ps, Sources: projectsource.Sources{Repositories: repositories}}
 			statistics := repostats.Service{Repositories: repositories, Store: rs}
-			search := explore.Service{Repositories: exploresource.Source{Discovery: repoapp.Discovery{Store: rs}}}
+			search := searchquery.Service{Repositories: searchrepository.Source{Discovery: repoapp.Discovery{Store: rs}}}
 			summaries := &summarydb.Summary{Client: client, ChannelID: channel}
 			now := time.Now().Add(-time.Minute).UTC()
 			batch := client.Batch()
@@ -154,7 +154,7 @@ func TestEmulatorPerformanceBaseline(t *testing.T) {
 				}
 			}
 			measurePath(t, trace, "Project", func(_ int) error {
-				p, err := proj.Get(ctx, actor, actor, pid)
+				p, err := proj.Get(ctx, actor, "user", actor, pid)
 				if err == nil && (p.IssueCount != int64(size) || p.CompletedIssueCount != int64(size)) {
 					return fmt.Errorf("wrong project counts: %+v", p)
 				}

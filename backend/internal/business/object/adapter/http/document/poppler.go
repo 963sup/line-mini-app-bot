@@ -1,4 +1,4 @@
-package operationshttp
+package document
 
 import (
 	"context"
@@ -6,7 +6,7 @@ import (
 	"mime"
 	"net/http"
 
-	operations "github.com/963sup/line-mini-app-bot/internal/business/object/application/document"
+	documentapp "github.com/963sup/line-mini-app-bot/internal/business/object/application/document"
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	transport "github.com/963sup/line-mini-app-bot/internal/transport/http"
 	httpapi "github.com/963sup/line-mini-app-bot/internal/transport/http/api"
@@ -18,11 +18,11 @@ type (
 		Authenticate(http.ResponseWriter, *http.Request) (string, string, bool)
 	}
 	Handler struct {
-		Service *operations.DocumentTextService
+		Service *documentapp.DocumentTextService
 	}
 )
 
-func Register(mux *http.ServeMux, service *operations.DocumentTextService, auth Authenticator) {
+func Register(mux *http.ServeMux, service *documentapp.DocumentTextService, auth Authenticator) {
 	httpapi.RegisterPoppler(mux, &Handler{Service: service}, func(next http.Handler) http.Handler {
 		return http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "no-store")
@@ -50,7 +50,7 @@ func (h *Handler) ExtractPopplerText(w http.ResponseWriter, r *http.Request, _ g
 		transport.WriteAPIError(w, 400, "invalid_document", "請選擇 8 MiB 以內的非空 PDF。")
 		return
 	}
-	text, err := h.Service.ExtractText(r.Context(), authentication.UserID(r.Context()), operations.Document{Filename: in.Filename, Data: in.Data})
+	text, err := h.Service.ExtractText(r.Context(), authentication.UserID(r.Context()), documentapp.Document{Filename: in.Filename, Data: in.Data})
 	if err == nil {
 		transport.WriteJSON(w, 200, generated.PopplerText{Text: text})
 		return
@@ -61,17 +61,17 @@ func (h *Handler) ExtractPopplerText(w http.ResponseWriter, r *http.Request, _ g
 		status, code, message = 504, "extraction_timeout", "PDF 轉換逾時，請縮小文件後再試。"
 	case errors.Is(err, context.Canceled):
 		return
-	case errors.Is(err, operations.ErrExtractorUnavailable):
+	case errors.Is(err, documentapp.ErrExtractorUnavailable):
 		status, code, message = 503, "tool_unavailable", "PDF 擷取工具尚未安裝。"
-	case errors.Is(err, operations.ErrTextLimit):
+	case errors.Is(err, documentapp.ErrTextLimit):
 		status, code, message = 422, "output_limit", "擷取文字超過 8 MiB 上限。"
-	case errors.Is(err, operations.ErrDocumentPermission):
+	case errors.Is(err, documentapp.ErrDocumentPermission):
 		status, code, message = 422, "pdf_permission", "PDF 權限不允許擷取文字。"
-	case errors.Is(err, operations.ErrInvalidDocument):
+	case errors.Is(err, documentapp.ErrInvalidDocument):
 		status, code, message = 400, "invalid_document", "PDF 無效、損壞或無法開啟。"
-	case errors.Is(err, operations.ErrTextOutput):
+	case errors.Is(err, documentapp.ErrTextOutput):
 		code, message = "output_failed", "無法讀取轉換輸出。"
-	case errors.Is(err, operations.ErrTextEncoding):
+	case errors.Is(err, documentapp.ErrTextEncoding):
 		code, message = "invalid_encoding", "轉換輸出不是有效 UTF-8。"
 	}
 	transport.WriteAPIError(w, status, code, message)

@@ -5,36 +5,36 @@ import (
 	"errors"
 	"testing"
 
-	operations "github.com/963sup/line-mini-app-bot/internal/business/object/application/document"
+	documentapp "github.com/963sup/line-mini-app-bot/internal/business/object/application/document"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
 	object "github.com/963sup/line-mini-app-bot/internal/business/object/application/port"
 )
 
-type extraction func(context.Context, operations.Document) (operations.Extraction, error)
+type extraction func(context.Context, documentapp.Document) (documentapp.Extraction, error)
 
-func (f extraction) ExtractCandidates(ctx context.Context, d operations.Document) (operations.Extraction, error) {
+func (f extraction) ExtractCandidates(ctx context.Context, d documentapp.Document) (documentapp.Extraction, error) {
 	return f(ctx, d)
 }
 
-type documentText func(context.Context, operations.Document) (string, error)
+type documentText func(context.Context, documentapp.Document) (string, error)
 
-func (f documentText) ExtractText(ctx context.Context, doc operations.Document) (string, error) {
+func (f documentText) ExtractText(ctx context.Context, doc documentapp.Document) (string, error) {
 	return f(ctx, doc)
 }
 
 func TestDocumentEntrypointsReturnOnlyUnambiguousSourceLocations(t *testing.T) {
 	provided := "原本位置"
 	textCalls := 0
-	bridge := &operations.Preparation{
-		Extract: extraction(func(context.Context, operations.Document) (operations.Extraction, error) {
-			return operations.Extraction{Candidates: []operations.Candidate{
+	bridge := &documentapp.Preparation{
+		Extract: extraction(func(context.Context, documentapp.Document) (documentapp.Extraction, error) {
+			return documentapp.Extraction{Candidates: []documentapp.Candidate{
 				{Name: "Pump", Quote: "Pump 12 units"},
 				{Name: "Ambiguous", Quote: "repeated"},
 				{Name: "Missing", Quote: "missing"},
 				{Name: "Existing", Quote: "Pump 12 units", Location: &provided},
 			}}, nil
 		}),
-		Text: documentText(func(_ context.Context, doc operations.Document) (string, error) {
+		Text: documentText(func(_ context.Context, doc documentapp.Document) (string, error) {
 			textCalls++
 			if string(doc.Data) != "%PDF-test" {
 				t.Fatal("evidence reader did not receive the submitted file")
@@ -64,12 +64,12 @@ func TestDocumentEntrypointsReturnOnlyUnambiguousSourceLocations(t *testing.T) {
 
 func TestObjectPreparationReturnsOnlyDeliveredCandidates(t *testing.T) {
 	var calls int
-	b := &operations.Preparation{Extract: extraction(func(_ context.Context, doc operations.Document) (operations.Extraction, error) {
+	b := &documentapp.Preparation{Extract: extraction(func(_ context.Context, doc documentapp.Document) (documentapp.Extraction, error) {
 		calls++
 		if doc.Filename != "estimate.pdf" || string(doc.Data) != "source" {
 			t.Fatalf("lost document: %+v", doc)
 		}
-		return operations.Extraction{Candidates: []operations.Candidate{{Name: "item", Quote: "item"}}, RawResponse: []byte("response")}, nil
+		return documentapp.Extraction{Candidates: []documentapp.Candidate{{Name: "item", Quote: "item"}}, RawResponse: []byte("response")}, nil
 	})}
 	doc := dto.Document{Filename: "estimate.pdf", Data: []byte("source")}
 	result, err := b.PrepareCandidates(t.Context(), "actor", "repository", doc)
@@ -92,8 +92,8 @@ func TestObjectPreparationReturnsOnlyDeliveredCandidates(t *testing.T) {
 }
 
 func TestObjectPreparationPreservesProviderFailureDetails(t *testing.T) {
-	b := &operations.Preparation{Extract: extraction(func(context.Context, operations.Document) (operations.Extraction, error) {
-		return operations.Extraction{RawResponse: []byte("incomplete")}, operations.ErrIncomplete
+	b := &documentapp.Preparation{Extract: extraction(func(context.Context, documentapp.Document) (documentapp.Extraction, error) {
+		return documentapp.Extraction{RawResponse: []byte("incomplete")}, documentapp.ErrIncomplete
 	})}
 	result, err := b.PrepareCandidates(t.Context(), "actor", "repository", dto.Document{Filename: "estimate.pdf"})
 	if !errors.Is(err, object.ErrPreparationIncomplete) || string(result.RawResponse) != "incomplete" {

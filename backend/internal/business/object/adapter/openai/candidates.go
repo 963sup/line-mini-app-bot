@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	operations "github.com/963sup/line-mini-app-bot/internal/business/object/application/document"
+	documentapp "github.com/963sup/line-mini-app-bot/internal/business/object/application/document"
 	sdk "github.com/openai/openai-go/v3"
 	"github.com/openai/openai-go/v3/responses"
 )
@@ -28,8 +28,8 @@ type candidatePayload struct {
 	Quote        string   `json:"quote"`
 }
 
-func (c candidatePayload) candidate() operations.Candidate {
-	return operations.Candidate(c)
+func (c candidatePayload) candidate() documentapp.Candidate {
+	return documentapp.Candidate(c)
 }
 
 func candidateFormat() responses.ResponseTextConfigParam {
@@ -49,9 +49,9 @@ func candidateFormat() responses.ResponseTextConfigParam {
 	return responses.ResponseTextConfigParam{Format: format}
 }
 
-func (e *Extractor) ExtractCandidates(ctx context.Context, doc operations.Document) (operations.Extraction, error) {
+func (e *Extractor) ExtractCandidates(ctx context.Context, doc documentapp.Document) (documentapp.Extraction, error) {
 	if len(doc.Data) == 0 || len(doc.Data) >= 50_000_000 {
-		return operations.Extraction{}, operations.ErrInvalidDocument
+		return documentapp.Extraction{}, documentapp.ErrInvalidDocument
 	}
 	// Format support belongs to Responses, not a local extension allowlist.
 	media := mime.TypeByExtension(strings.ToLower(filepath.Ext(doc.Filename)))
@@ -68,19 +68,19 @@ func (e *Extractor) ExtractCandidates(ctx context.Context, doc operations.Docume
 		Input:        responses.ResponseNewParamsInputUnion{OfInputItemList: responses.ResponseInputParam{message}}, Text: candidateFormat(),
 	})
 	if err != nil {
-		return operations.Extraction{}, operations.ErrProvider
+		return documentapp.Extraction{}, documentapp.ErrProvider
 	}
-	result := operations.Extraction{RawResponse: []byte(response.RawJSON())}
+	result := documentapp.Extraction{RawResponse: []byte(response.RawJSON())}
 	if response.Status == responses.ResponseStatusIncomplete {
-		return result, operations.ErrIncomplete
+		return result, documentapp.ErrIncomplete
 	}
 	if response.Status != responses.ResponseStatusCompleted {
-		return result, operations.ErrInvalidOutput
+		return result, documentapp.ErrInvalidOutput
 	}
 	for _, item := range response.Output {
 		for _, part := range item.Content {
 			if part.Type == "refusal" {
-				return result, operations.ErrRefused
+				return result, documentapp.ErrRefused
 			}
 		}
 	}
@@ -88,12 +88,12 @@ func (e *Extractor) ExtractCandidates(ctx context.Context, doc operations.Docume
 		Candidates []candidatePayload `json:"candidates"`
 	}
 	if json.Unmarshal([]byte(response.OutputText()), &output) != nil || output.Candidates == nil {
-		return result, operations.ErrInvalidOutput
+		return result, documentapp.ErrInvalidOutput
 	}
-	candidates := make([]operations.Candidate, 0, len(output.Candidates))
+	candidates := make([]documentapp.Candidate, 0, len(output.Candidates))
 	for _, c := range output.Candidates {
 		if strings.TrimSpace(c.Name) == "" || strings.TrimSpace(c.Quote) == "" {
-			return result, operations.ErrInvalidOutput
+			return result, documentapp.ErrInvalidOutput
 		}
 		candidates = append(candidates, c.candidate())
 	}

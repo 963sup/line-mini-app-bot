@@ -5,13 +5,13 @@ import (
 	"encoding/json"
 	"strings"
 
-	operations "github.com/963sup/line-mini-app-bot/internal/business/object/application/document"
+	documentapp "github.com/963sup/line-mini-app-bot/internal/business/object/application/document"
 	sdk "github.com/openai/openai-go/v3"
 	"github.com/openai/openai-go/v3/responses"
 )
 
 // SuggestProcedures generates proposals only; it has no tools or write capability.
-func (e *Extractor) SuggestProcedures(ctx context.Context, name, conditions string) ([]operations.Candidate, error) {
+func (e *Extractor) SuggestProcedures(ctx context.Context, name, conditions string) ([]documentapp.Candidate, error) {
 	input, _ := json.Marshal(map[string]string{"workItem": name, "conditions": conditions})
 	response, err := e.Responses.New(ctx, responses.ResponseNewParams{
 		Model: e.Model, Store: sdk.Bool(false), MaxOutputTokens: sdk.Int(12000),
@@ -19,15 +19,15 @@ func (e *Extractor) SuggestProcedures(ctx context.Context, name, conditions stri
 		Input:        responses.ResponseNewParamsInputUnion{OfString: sdk.String(string(input))}, Text: candidateFormat(),
 	})
 	if err != nil {
-		return nil, operations.ErrProvider
+		return nil, documentapp.ErrProvider
 	}
 	if response.Status == responses.ResponseStatusIncomplete {
-		return nil, operations.ErrIncomplete
+		return nil, documentapp.ErrIncomplete
 	}
 	for _, item := range response.Output {
 		for _, part := range item.Content {
 			if part.Type == "refusal" {
-				return nil, operations.ErrRefused
+				return nil, documentapp.ErrRefused
 			}
 		}
 	}
@@ -35,12 +35,12 @@ func (e *Extractor) SuggestProcedures(ctx context.Context, name, conditions stri
 		Candidates []candidatePayload `json:"candidates"`
 	}
 	if response.Status != responses.ResponseStatusCompleted || json.Unmarshal([]byte(response.OutputText()), &output) != nil || len(output.Candidates) == 0 || len(output.Candidates) > 40 {
-		return nil, operations.ErrInvalidOutput
+		return nil, documentapp.ErrInvalidOutput
 	}
-	candidates := make([]operations.Candidate, 0, len(output.Candidates))
+	candidates := make([]documentapp.Candidate, 0, len(output.Candidates))
 	for _, c := range output.Candidates {
 		if strings.TrimSpace(c.Name) == "" || strings.TrimSpace(c.Quote) == "" || len(c.CategoryPath) > 8 {
-			return nil, operations.ErrInvalidOutput
+			return nil, documentapp.ErrInvalidOutput
 		}
 		candidate := c.candidate()
 		candidate.Quantity, candidate.Unit, candidate.Location = nil, nil, nil

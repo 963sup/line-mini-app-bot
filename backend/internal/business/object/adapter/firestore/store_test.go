@@ -9,7 +9,7 @@ import (
 	spacestore "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore/space"
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
-	"github.com/963sup/line-mini-app-bot/internal/testutil/membershipfixture"
+	"github.com/963sup/line-mini-app-bot/internal/testutil/membership"
 )
 
 import (
@@ -63,7 +63,7 @@ func emulatorStore(t *testing.T) (context.Context, *Store, repositorydto.Content
 	store := &Store{Client: client, ChannelID: "isolated-object-tests"}
 	r := repositorydto.ContentScope{ID: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", OwnerID: "11111111-1111-4111-8111-111111111111"}
 	root := client.Collection("channels").Doc(store.ChannelID)
-	if _, err := membershipfixture.Organization(ctx, root.Collection("organizations").Doc(r.OwnerID), "actor-a", "actor-b", "actor", "alice", "bob"); err != nil {
+	if _, err := membership.Organization(ctx, root.Collection("organizations").Doc(r.OwnerID), "actor-a", "actor-b", "actor", "alice", "bob"); err != nil {
 		t.Fatal(err)
 	}
 	repositories := &repodb.Store{Client: client, ChannelID: store.ChannelID, OrganizationVisible: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).VisibleTo}

@@ -34,7 +34,7 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication/session"
 	sessionsdb "github.com/963sup/line-mini-app-bot/internal/platform/authentication/session/firestore"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
-	"github.com/963sup/line-mini-app-bot/internal/testutil/membershipfixture"
+	membershipfixtures "github.com/963sup/line-mini-app-bot/internal/testutil/membership"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 	transport "github.com/963sup/line-mini-app-bot/internal/transport/line"
@@ -273,7 +273,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	link := "organizations/" + id + "/enterprise-teams/" + teamID
 	foreignID := uuid.NewString()
 	foreign := root.Collection("organizations").Doc(foreignID)
-	if _, err := membershipfixture.Organization(ctx, foreign, string(owner)); err != nil {
+	if _, err := membershipfixtures.Organization(ctx, foreign, string(owner)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := foreign.Update(ctx, []firestore.Update{{Path: "enterpriseId", Value: uuid.NewString()}}); err != nil {

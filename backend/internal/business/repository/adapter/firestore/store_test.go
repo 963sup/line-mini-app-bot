@@ -20,7 +20,7 @@ import (
 	repositoryapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
 	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
-	"github.com/963sup/line-mini-app-bot/internal/testutil/membershipfixture"
+	"github.com/963sup/line-mini-app-bot/internal/testutil/membership"
 )
 
 func TestUpdateAddressPersistsOnceAndRejectsStaleVersion(t *testing.T) {
@@ -182,7 +182,7 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 	if _, err := repo.Set(ctx, document{ID: rid, OwnerID: org.ID, OwnerType: "ORGANIZATION", Version: 1, Status: "ACTIVE"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := membershipfixture.Organization(ctx, org, user); err != nil {
+	if _, err := membership.Organization(ctx, org, user); err != nil {
 		t.Fatal(err)
 	}
 	qual := root.Collection("memberships").Doc(firestorekey.Encode("organization", org.ID, user))
@@ -194,7 +194,7 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 		t.Fatal(err)
 	}
 	member := "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
-	if _, err := membershipfixture.SetActive(ctx, org, member, true); err != nil {
+	if _, err := membership.SetActive(ctx, org, member, true); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := service.Get(ctx, member, rid); err != nil {
@@ -204,7 +204,7 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 		t.Fatalf("ordinary member address write: %v", err)
 	}
 	other := "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
-	if _, err := membershipfixture.Organization(ctx, root.Collection("organizations").Doc("22222222-2222-4222-8222-222222222222"), other); err != nil {
+	if _, err := membership.Organization(ctx, root.Collection("organizations").Doc("22222222-2222-4222-8222-222222222222"), other); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := service.Get(ctx, other, rid); !errors.Is(err, repositoryDomainEntity.ErrNotFound) {

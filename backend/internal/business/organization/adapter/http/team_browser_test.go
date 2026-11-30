@@ -16,8 +16,8 @@ import (
 	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
 	repohttp "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/http"
 	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
-	explorerepository "github.com/963sup/line-mini-app-bot/internal/business/search/adapter/repository"
-	explorequery "github.com/963sup/line-mini-app-bot/internal/business/search/application/query"
+	searchrepository "github.com/963sup/line-mini-app-bot/internal/business/search/adapter/repository"
+	searchquery "github.com/963sup/line-mini-app-bot/internal/business/search/application/query"
 	teamdb "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/firestore"
 	groupevent "github.com/963sup/line-mini-app-bot/internal/business/team/domain/event"
 	browser "github.com/963sup/line-mini-app-bot/internal/transport/http/browser"
@@ -43,8 +43,8 @@ func runTeamBrowser(t *testing.T, out string, mux *http.ServeMux, teams teamdb.S
 		t.Fatal(err)
 	}
 	repohttp.Register(mux, &repoapp.Service{Store: repos, Governance: repos, VerifyGroupMember: chatMember(repoGroup).IsMember}, auth)
-	explorehttp.Register(mux, explorequery.Service{
-		Repositories: explorerepository.Source{Discovery: repoapp.Discovery{Store: repos}},
+	explorehttp.Register(mux, searchquery.Service{
+		Repositories: searchrepository.Source{Discovery: repoapp.Discovery{Store: repos}},
 	}, auth)
 	t.Setenv("FRONTEND_DIR", out)
 	if err := browser.Register(mux); err != nil {

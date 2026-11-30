@@ -14,7 +14,7 @@ func TestNominationReplayAndRevision(t *testing.T) {
 		t.Skip("requires emulator")
 	}
 	ctx := t.Context()
-	db, err := firestore.NewClient(ctx, "demo-room-operator")
+	db, err := firestore.NewClient(ctx, "demo-group-binding-admin")
 	if err != nil {
 		t.Fatal(err)
 	}

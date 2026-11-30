@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	operations "github.com/963sup/line-mini-app-bot/internal/business/object/application/document"
+	documentapp "github.com/963sup/line-mini-app-bot/internal/business/object/application/document"
 	sdk "github.com/openai/openai-go/v3"
 	"github.com/openai/openai-go/v3/option"
 )
@@ -18,9 +18,9 @@ func TestProcedureSuggestionsAreBoundedAndUntrusted(t *testing.T) {
 		want               error
 	}{
 		{"suggested", "completed", `{"candidates":[{"name":"基面處理","quote":"先確認基面","quantity":"99","unit":"SET","location":"invented"}]}`, nil},
-		{"empty", "completed", `{"candidates":[]}`, operations.ErrInvalidOutput},
-		{"invalid", "completed", `{"candidates":[{"name":"工序","quote":""}]}`, operations.ErrInvalidOutput},
-		{"incomplete", "incomplete", "{", operations.ErrIncomplete},
+		{"empty", "completed", `{"candidates":[]}`, documentapp.ErrInvalidOutput},
+		{"invalid", "completed", `{"candidates":[{"name":"工序","quote":""}]}`, documentapp.ErrInvalidOutput},
+		{"incomplete", "incomplete", "{", documentapp.ErrIncomplete},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -113,11 +113,11 @@ func TestDependencyBoundaries(t *testing.T) {
 			case "enterprises":
 				owner = "enterprise"
 			case "resourceMembershipStates":
-				if dir != "testutil/membershipfixture" {
+				if dir != "testutil/membership" {
 					owner = "organization"
 				}
 			case "memberships", "membershipInvitations", "membershipDepartures":
-				if dir != "testutil/membershipfixture" {
+				if dir != "testutil/membership" {
 					owner = "membership"
 				}
 			case "enterpriseTeams":

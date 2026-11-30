@@ -52,6 +52,8 @@ flowchart LR
 
 ## 聊天室連結授權
 
+營運 CLI `group-binding-admin` 是 Authorization 的操作入口。它以 `inspect`、`nominate`、`revoke` 管理 LINE 群組資源綁定資格，實際資源連結由 Team 或 Repository 用例提交。 [操作指令](../operations/configuration.md#聊天室設定人)
+
 Authorization 保存一次性提名、異動稽核及綁定申請。營運 CLI 以預期版本、工單及請求 ID 指派或撤回設定人。HTTP 用例先查當事人的 LINE 群員身分；這項外部查驗無法與 Firestore 同步提交。Team 及 Repository 透過 Bootstrap 注入的交易操作，在寫入時重查提名。委派只適用於同一目標、同一指定版本、未變更的資源及建立後 24 小時內的申請。連結與消耗指定原子提交。[授權用例](../../backend/internal/business/authorization/application/room.go) · [交易實作](../../backend/internal/business/authorization/adapter/firestore/approval.go)
 
 建立並連結 Team 時，交易核對父資源管理資格、一次性聊天室設定人指定、連線及占用狀態。連結既有 Team 或 Repository 時，資源管理者提交；聊天室側由指定設定人同意，提交前查驗設定人仍是群員。分人核准時，交易核對申請期限、指定版本、目標資源及最近更新時間，再提交連結、消耗指定並保存收據。現任資源管理者可在 Bot 離群後解除。[申請與收據](data_model.md) · [分人操作流程](line_interaction_model.md#分人核准與解除)

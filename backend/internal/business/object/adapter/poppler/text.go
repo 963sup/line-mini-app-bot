@@ -12,7 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	operations "github.com/963sup/line-mini-app-bot/internal/business/object/application/document"
+	documentapp "github.com/963sup/line-mini-app-bot/internal/business/object/application/document"
 )
 
 const maxTextBytes = 8 << 20
@@ -25,7 +25,7 @@ var (
 
 type Extractor struct{}
 
-var _ operations.DocumentTextExtractor = (*Extractor)(nil)
+var _ documentapp.DocumentTextExtractor = (*Extractor)(nil)
 
 // cappedOutput bounds memory even for PDFs whose text expands far beyond input.
 type cappedOutput struct {
@@ -41,9 +41,9 @@ func (w *cappedOutput) Write(p []byte) (int, error) {
 	return w.Buffer.Write(p)
 }
 
-func (*Extractor) ExtractText(ctx context.Context, doc operations.Document) (string, error) {
+func (*Extractor) ExtractText(ctx context.Context, doc documentapp.Document) (string, error) {
 	if len(doc.Data) == 0 || len(doc.Data) > 8<<20 || !bytes.HasPrefix(doc.Data, []byte("%PDF-")) {
-		return "", operations.ErrInvalidDocument
+		return "", documentapp.ErrInvalidDocument
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
@@ -54,31 +54,31 @@ func (*Extractor) ExtractText(ctx context.Context, doc operations.Document) (str
 	cmd.Stdout = &output
 	err := cmd.Run()
 	if ctx.Err() != nil {
-		return "", errors.Join(operations.ErrProvider, ctx.Err())
+		return "", errors.Join(documentapp.ErrProvider, ctx.Err())
 	}
 	// Check the writer separately: process exit errors may mask a copy failure.
 	if output.exceeded {
-		return "", errors.Join(operations.ErrInvalidDocument, operations.ErrTextLimit)
+		return "", errors.Join(documentapp.ErrInvalidDocument, documentapp.ErrTextLimit)
 	}
 	if err != nil {
 		if errors.Is(err, exec.ErrNotFound) {
-			return "", errors.Join(operations.ErrProvider, operations.ErrExtractorUnavailable)
+			return "", errors.Join(documentapp.ErrProvider, documentapp.ErrExtractorUnavailable)
 		}
 		var exit *exec.ExitError
 		if errors.As(err, &exit) {
 			switch exit.ExitCode() {
 			case 1:
-				return "", errors.Join(operations.ErrInvalidDocument, ErrOpenPDF)
+				return "", errors.Join(documentapp.ErrInvalidDocument, ErrOpenPDF)
 			case 2:
-				return "", errors.Join(operations.ErrProvider, operations.ErrTextOutput)
+				return "", errors.Join(documentapp.ErrProvider, documentapp.ErrTextOutput)
 			case 3:
-				return "", errors.Join(operations.ErrInvalidDocument, operations.ErrDocumentPermission)
+				return "", errors.Join(documentapp.ErrInvalidDocument, documentapp.ErrDocumentPermission)
 			}
 		}
-		return "", errors.Join(operations.ErrProvider, ErrConversion)
+		return "", errors.Join(documentapp.ErrProvider, ErrConversion)
 	}
 	if !utf8.Valid(output.Bytes()) {
-		return "", errors.Join(operations.ErrProvider, operations.ErrTextEncoding)
+		return "", errors.Join(documentapp.ErrProvider, documentapp.ErrTextEncoding)
 	}
 	return cleanText(output.String()), nil
 }

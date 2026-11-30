@@ -22,7 +22,9 @@ Bootstrap 組裝 SDK client、設定、Handler 與用例。Transport 擁有通�
 2. 其餘事件解析一次共用 GroupEvent。Team 與 Repository Observer 各自提交連線狀態與事件水位，Bot 離群保留業務資源及既有連結。Team Observer 也可同步已連結團隊的顯示名稱。
 3. 一般 Handler 依註冊順序匹配，將用例結果轉成回覆或導覽入口。
 
-收到 Join、一般訊息或重新加入，只提供平台觀測。Team 可獨立建立；Repository 建立指令明選 User 或 Organization Owner。連結走明確的資源操作，由後端驗證聊天室側證據及資源管理資格，再於交易中核對目前狀態。解除由現任資源管理者提出，Bot 離群後仍可執行。[群組事件](../../backend/internal/transport/line/group.go) · [資料模型](../design/data_model.md) · [設定人操作](../operations/configuration.md#聊天室設定人)
+收到 Join、一般訊息或重新加入，只提供平台觀測。Team 可獨立建立；Repository 建立指令明選 User 或 Organization Owner。連結走明確的資源操作，由後端驗證聊天室側證據及資源管理資格，再於交易中核對目前狀態。解除由現任資源管理者提出，Bot 離群後仍可執行。[群組事件](../../backend/internal/transport/line/group.go) · [資料模型](../design/data_model.md)
+
+`group-binding-admin` 屬於 Authorization 的營運入口，透過 Authorization 的 Firestore adapter 管理聊天室設定人資格及其稽核資料。 [CLI 入口](../../backend/cmd/group-binding-admin/main.go) · [設定人操作](../operations/configuration.md#聊天室設定人)
 
 ## 訊息交付與重送
 

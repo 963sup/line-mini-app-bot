@@ -76,7 +76,7 @@ func TestCollectionsHaveSingleOwners(t *testing.T) {
 	files := map[string]string{
 		"go.mod":                                "module fixture\n\ngo 1.27\n",
 		"tests/architecture/dependency_test.go": string(scanner),
-		"cmd/room-operator/main.go": `package main
+		"cmd/group-binding-admin/main.go": `package main
 func inspect(root client) { root.Collection("lineGroupSetupOperators") }
 `,
 		"internal/business/membership/adapter/firestore/probe.go": `package membershipdb
@@ -99,7 +99,7 @@ func inspect(root client) { root.Collection("memberships"); root.Collection("ent
 	cmd.Dir = filepath.Join(root, "tests", "architecture")
 	output, err := cmd.CombinedOutput()
 	for _, violation := range []string{
-		"cmd/room-operator/main.go accesses lineGroupSetupOperators directly",
+		"cmd/group-binding-admin/main.go accesses lineGroupSetupOperators directly",
 		"membership/adapter/firestore/probe.go accesses enterprises directly",
 		"membership/adapter/firestore/probe.go accesses resourceMembershipStates directly",
 		"organization/adapter/firestore/probe.go accesses memberships directly",

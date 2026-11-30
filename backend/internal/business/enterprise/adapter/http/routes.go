@@ -6,7 +6,7 @@ import (
 
 	"github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/command"
 	"github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/port"
-	"github.com/963sup/line-mini-app-bot/internal/business/internal/adapter/http"
+	"github.com/963sup/line-mini-app-bot/internal/business/internal/adapter/governancehttp"
 	organization "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 )
@@ -14,13 +14,13 @@ import (
 type Handler struct {
 	Governance command.MembershipStore
 	Store      port.Store
-	Auth       orghttp.Authenticator
+	Auth       governancehttp.Authenticator
 }
 
 func (h Handler) CreateEnterprise(w http.ResponseWriter, r *http.Request) {
-	orghttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
+	governancehttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
 		var input generated.CreateOrganizationRequest
-		if err := orghttp.Decode(r, w, &input); err != nil {
+		if err := governancehttp.Decode(r, w, &input); err != nil {
 			return nil, err
 		}
 		return enterpriseLinkResponse(h.Store.CreateEnterprise(ctx, user, input.Name))
@@ -28,15 +28,15 @@ func (h Handler) CreateEnterprise(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h Handler) GetEnterprise(w http.ResponseWriter, r *http.Request, enterpriseId string) {
-	orghttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
+	governancehttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
 		return enterpriseResponse(h.Store.Enterprise(ctx, user, enterpriseId))
 	})
 }
 
 func (h Handler) AttachEnterpriseOrganization(w http.ResponseWriter, r *http.Request, enterpriseId string) {
-	orghttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
+	governancehttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
 		var input generated.SelectOrganizationRequest
-		if err := orghttp.Decode(r, w, &input); err != nil {
+		if err := governancehttp.Decode(r, w, &input); err != nil {
 			return nil, err
 		}
 		return enterpriseLinkResponse(command.AttachOrganization(ctx, h.Store, user, enterpriseId, input.OrganizationId))
@@ -44,14 +44,14 @@ func (h Handler) AttachEnterpriseOrganization(w http.ResponseWriter, r *http.Req
 }
 
 func (h Handler) SetEnterpriseMemberRole(w http.ResponseWriter, r *http.Request, enterpriseId string) {
-	orghttp.Serve(w, r, h.Auth, h.Governance != nil, func(ctx context.Context, user string) (any, error) {
+	governancehttp.Serve(w, r, h.Auth, h.Governance != nil, func(ctx context.Context, user string) (any, error) {
 		var input struct {
 			UserId          string `json:"userId"`
 			Role            string `json:"role"`
 			RequestId       string `json:"requestId"`
 			ExpectedVersion *int64 `json:"expectedVersion"`
 		}
-		if err := orghttp.Decode(r, w, &input); err != nil {
+		if err := governancehttp.Decode(r, w, &input); err != nil {
 			return nil, err
 		}
 		if input.ExpectedVersion == nil {
@@ -66,7 +66,7 @@ func (h Handler) SetEnterpriseMemberRole(w http.ResponseWriter, r *http.Request,
 }
 
 func (h Handler) GetEnterpriseMembershipState(w http.ResponseWriter, r *http.Request, enterpriseId string) {
-	orghttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
+	governancehttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
 		detail, err := h.Store.Enterprise(ctx, user, enterpriseId)
 		if err != nil {
 			return nil, err

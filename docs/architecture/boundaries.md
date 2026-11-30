@@ -145,12 +145,12 @@ Bootstrap 注入上述讀取操作。呼叫端傳遞當次 Firestore 交易，�
 
 ### 查詢、整合與共用套件
 
-| 模組                             | 架構定位與資料責任                                                                                      |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Explore                          | 查詢用例，從 Repository 的可見清單讀取並過濾；可見性與分頁來源由 Repository 提供。                      |
-| Summary                          | 訊息收集、摘要和交付用例，擁有摘要訊息、工作與交付進度；LINE、Cloud Tasks 和模型服務透過 Adapter 接入。 |
-| Object                           | Repository 範圍內的業務資源，擁有物件、範本、歷史與建立收據。Project 透過交易讀取取得來源事實。         |
-| Journal                          | 獨立的日誌用例，擁有日誌項目和收據。透過查詢契約解析 Team、Repository 與 Project 參照。                 |
-| Weather                          | LINE 查詢整合，天氣資料由中央氣象署提供，Adapter 負責查詢與回應格式。                                   |
-| Attendance                       | 出勤與出勤人員資料的所有者。渠道內的出勤人員文件獨立於 Identity 的平台帳號集合。                        |
-| `business/internal/adapter/http` | 供治理 HTTP Handler 共用的解碼、驗證入口與錯誤回應。共用 Firestore 交易工具位於 Platform。              |
+| 模組                                       | 架構定位與資料責任                                                                                      |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| Explore                                    | 查詢用例，從 Repository 的可見清單讀取並過濾；可見性與分頁來源由 Repository 提供。                      |
+| Summary                                    | 訊息收集、摘要和交付用例，擁有摘要訊息、工作與交付進度；LINE、Cloud Tasks 和模型服務透過 Adapter 接入。 |
+| Object                                     | Repository 範圍內的業務資源，擁有物件、範本、歷史與建立收據。Project 透過交易讀取取得來源事實。         |
+| Journal                                    | 獨立的日誌用例，擁有日誌項目和收據。透過查詢契約解析 Team、Repository 與 Project 參照。                 |
+| Weather                                    | LINE 查詢整合，天氣資料由中央氣象署提供，Adapter 負責查詢與回應格式。                                   |
+| Attendance                                 | 出勤與出勤人員資料的所有者。渠道內的出勤人員文件獨立於 Identity 的平台帳號集合。                        |
+| `business/internal/adapter/governancehttp` | 供治理 HTTP Handler 共用的解碼、驗證入口與錯誤回應。共用 Firestore 交易工具位於 Platform。              |

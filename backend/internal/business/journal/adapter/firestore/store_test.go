@@ -10,7 +10,7 @@ import (
 	projectapp "github.com/963sup/line-mini-app-bot/internal/business/project/application"
 	spacestore "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore/space"
 	repositoryApplication "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
-	"github.com/963sup/line-mini-app-bot/internal/testutil/membershipfixture"
+	membershipfixtures "github.com/963sup/line-mini-app-bot/internal/testutil/membership"
 )
 
 import (
@@ -71,7 +71,7 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 		t.Fatal(e)
 	}
 	organizations := orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs, DB: client, Channel: channel}
-	if _, err := membershipfixture.Organization(ctx, client.Collection("channels").Doc(channel).Collection("organizations").Doc(owner), "writer"); err != nil {
+	if _, err := membershipfixtures.Organization(ctx, client.Collection("channels").Doc(channel).Collection("organizations").Doc(owner), "writer"); err != nil {
 		t.Fatal(err)
 	}
 	repoStore := &repodb.Store{Client: client, ChannelID: channel, OrganizationVisible: organizations.VisibleTo}

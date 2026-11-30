@@ -34,11 +34,11 @@ import (
 	milestonehttp "github.com/963sup/line-mini-app-bot/internal/business/milestone/adapter/http"
 	objectevents "github.com/963sup/line-mini-app-bot/internal/business/object/adapter/firestore"
 	objecthttp "github.com/963sup/line-mini-app-bot/internal/business/object/adapter/http"
-	operationshttp "github.com/963sup/line-mini-app-bot/internal/business/object/adapter/http/document"
+	"github.com/963sup/line-mini-app-bot/internal/business/object/adapter/http/document"
 	objectmessages "github.com/963sup/line-mini-app-bot/internal/business/object/adapter/messaging"
 	poppler "github.com/963sup/line-mini-app-bot/internal/business/object/adapter/poppler"
 	objectcommand "github.com/963sup/line-mini-app-bot/internal/business/object/application/command"
-	operations "github.com/963sup/line-mini-app-bot/internal/business/object/application/document"
+	documentapp "github.com/963sup/line-mini-app-bot/internal/business/object/application/document"
 	organizationdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 	organizationhttp "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/http"
 	organizationline "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/line"
@@ -49,8 +49,8 @@ import (
 	statisticshttp "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/http/statistics"
 	repositoryline "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/line"
 	repositoryApplication "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
-	explorerepository "github.com/963sup/line-mini-app-bot/internal/business/search/adapter/repository"
-	explorequery "github.com/963sup/line-mini-app-bot/internal/business/search/application/query"
+	searchrepository "github.com/963sup/line-mini-app-bot/internal/business/search/adapter/repository"
+	searchquery "github.com/963sup/line-mini-app-bot/internal/business/search/application/query"
 	teamdb "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/firestore"
 	teamhttp "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/http"
 	grouphttp "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/http/group"
@@ -154,7 +154,7 @@ func Run() (resultErr error) {
 	}
 
 	attendancehttp.RegisterAttendanceAPI(mux, browserAttendance, auth)
-	operationshttp.Register(mux, &operations.DocumentTextService{Extractor: &poppler.Extractor{}}, auth)
+	document.Register(mux, &documentapp.DocumentTextService{Extractor: &poppler.Extractor{}}, auth)
 	var messaging *lineplatform.Messaging
 	if token := lineConfig.token; token != "" {
 		messaging, err = lineplatform.NewMessaging(token, &http.Client{Transport: httptransport.TraceTransport{}, Timeout: 10 * time.Second})
@@ -257,7 +257,7 @@ func Run() (resultErr error) {
 	}
 	httpapi.RegisterRoomApprovals(mux, authorizationhttp.Handler{Auth: auth, Approvals: approvals})
 	repositoryhttp.Register(mux, repositories, auth)
-	explorehttp.Register(mux, explorequery.Service{Repositories: explorerepository.Source{Discovery: repositoryApplication.Discovery{Store: repositoryStore}}}, auth)
+	explorehttp.Register(mux, searchquery.Service{Repositories: searchrepository.Source{Discovery: repositoryApplication.Discovery{Store: repositoryStore}}}, auth)
 	labelStore, milestoneStore, wikiStore := contentStores(repositoryStore)
 	wikihttp.Register(mux, newWiki(repositories, wikiStore), auth)
 	labelhttp.Register(mux, newLabels(repositories, labelStore), auth)

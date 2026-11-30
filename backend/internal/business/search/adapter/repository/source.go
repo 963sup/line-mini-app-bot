@@ -11,7 +11,9 @@ import (
 
 type Source struct{ Discovery application.Discovery }
 
-func (s Source) ListVisible(ctx context.Context, actor, cursor string) (query.Page, error) {
+var _ query.RepositorySource = Source{}
+
+func (s Source) ListDiscoverable(ctx context.Context, actor, cursor string) (query.Page, error) {
 	page, err := s.Discovery.ListDiscoverable(ctx, actor, cursor)
 	if errors.Is(err, entity.ErrCursor) {
 		return query.Page{}, query.ErrInput
