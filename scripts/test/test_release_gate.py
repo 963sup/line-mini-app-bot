@@ -73,7 +73,7 @@ class ReleaseGate(unittest.TestCase):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 self.verify(**kwargs)
 
-    def test_promotion_failure_restores_traffic_and_navigation(self):
+    def test_promotion_failure_restores_traffic(self):
         from promote import publish
         events = []
 
@@ -83,20 +83,14 @@ class ReleaseGate(unittest.TestCase):
                 raise ValueError("new service unhealthy")
 
         with self.assertRaisesRegex(ValueError, "unhealthy"):
-            publish(lambda: events.append("update"), lambda: events.append("sync"),
-                    lambda forward: events.append(("traffic", forward)), verify,
-                    lambda: events.append("restore"), lambda: events.append("cleanup"))
-        self.assertEqual(events, ["update", "sync", ("traffic", True), ("verify", True),
-                                  ("traffic", False), ("verify", False), "restore", "sync"])
+            publish(lambda forward: events.append(("traffic", forward)), verify)
+        self.assertEqual(events, [("traffic", True), ("verify", True),
+                                  ("traffic", False), ("verify", False)])
 
-    def test_cleanup_failure_keeps_verified_release_live(self):
+    def test_successful_promotion_keeps_candidate_live(self):
         from promote import publish
         events = []
-        def cleanup():
-            raise ValueError("cleanup pending")
-        with self.assertRaisesRegex(ValueError, "cleanup pending"):
-            publish(lambda: None, lambda: None, events.append, events.append,
-                    lambda: self.fail("unexpected rollback"), cleanup)
+        publish(events.append, events.append)
         self.assertEqual(events, [True, True])
 
     def test_smoke_refuses_active_candidate(self):

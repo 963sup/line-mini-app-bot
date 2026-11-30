@@ -7,7 +7,6 @@ steps:
       - 'RELEASE_BUCKET=${_RELEASE_LOCK_BUCKET}'
       - 'LINE_MESSAGING_API_CHANNEL_ID=${_MESSAGING_API_CHANNEL_ID}'
       - 'LINE_MESSAGING_API_PROVIDER_ID=${_MESSAGING_API_PROVIDER_ID}'
-      - 'ALLOW_RICH_MENU_RESET=${_ALLOW_RICH_MENU_RESET}'
       - 'LINE_MINI_APP_ENV=${_MINI_APP_ENV}'
       - 'LINE_MINI_APP_DEVELOPING_CHANNEL_ID=${_MINI_APP_DEVELOPING_CHANNEL_ID}'
       - 'LINE_MINI_APP_DEVELOPING_PROVIDER_ID=${_MINI_APP_DEVELOPING_PROVIDER_ID}'
@@ -38,9 +37,6 @@ steps:
         [[ "$$RELEASE_BUCKET" =~ ^[a-z0-9][a-z0-9._-]+[a-z0-9]$ ]] || { echo "Configure release lock bucket"; exit 2; }
         [[ "$${LINE_MESSAGING_API_CHANNEL_ID}" =~ ^[0-9]+$ ]] || {
           echo 'Set _MESSAGING_API_CHANNEL_ID to the Messaging API Channel ID.' >&2; exit 2;
-        }
-        [[ "$$ALLOW_RICH_MENU_RESET" == true || "$$ALLOW_RICH_MENU_RESET" == false ]] || {
-          echo '_ALLOW_RICH_MENU_RESET must be true or false.' >&2; exit 2;
         }
         case "$${LINE_MINI_APP_ENV}" in
           developing|review|published) ;;
@@ -166,36 +162,10 @@ steps:
         actual=$$(gcloud run revisions describe "$$revision" --region="${_REGION}" --project="$PROJECT_ID" --format='value(status.imageDigest)')
         test "$$actual" = "$$(cat /workspace/release-image)"
         "$$(gcloud info --format='value(basic.python_location)')" scripts/release/check_release.py "$COMMIT_SHA" /workspace/release-build.json
-        touch /workspace/release-verified
-
-  - id: sync-line-navigation
-    allowFailure: true
-    name: gcr.io/google.com/cloudsdktool/google-cloud-cli:592.0.0-slim
-    entrypoint: bash
-    args:
-      - -ceu
-      - |
-        test -f /workspace/release-verified
-        if [[ "${_PROMOTE}" != true ]]; then touch /workspace/release-published; exit 0; fi
-        "$$(gcloud info --format='value(basic.python_location)')" scripts/release/promote.py "$PROJECT_ID" "${_REGION}" "${_SERVICE}" "${_ALLOW_RICH_MENU_RESET}" "${_MINI_APP_PUBLISHED_LIFF_ID}" "$$@"
+        if [[ "${_PROMOTE}" == true ]]; then
+          "$$(gcloud info --format='value(basic.python_location)')" scripts/release/promote.py "$PROJECT_ID" "${_REGION}" "${_SERVICE}" "$$expected_liff"
+        fi
         touch /workspace/release-published
-      - sync-navigation
-      - run
-      - jobs
-      - update
-      - line-navigation-publisher
-      - '--service-account=${_RUNTIME_SERVICE_ACCOUNT}@$PROJECT_ID.iam.gserviceaccount.com'
-      - --command=/server
-      - --args=sync-line-navigation
-      - --tasks=1
-      - --parallelism=1
-      - --max-retries=1
-      - --task-timeout=600s
-      - --cpu=1
-      - --memory=512Mi
-      - '--set-env-vars=^|^GOOGLE_CLOUD_PROJECT=$PROJECT_ID|LINE_MESSAGING_API_CHANNEL_ID=${_MESSAGING_API_CHANNEL_ID}|LINE_MESSAGING_API_PROVIDER_ID=${_MESSAGING_API_PROVIDER_ID}|LINE_MINI_APP_ENV=${_MINI_APP_ENV}|LINE_RICH_MENU_RESET_ALLOWED=false|LINE_MINI_APP_DEVELOPING_CHANNEL_ID=${_MINI_APP_DEVELOPING_CHANNEL_ID}|LINE_MINI_APP_DEVELOPING_PROVIDER_ID=${_MINI_APP_DEVELOPING_PROVIDER_ID}|LINE_MINI_APP_DEVELOPING_LIFF_ID=${_MINI_APP_DEVELOPING_LIFF_ID}|LINE_MINI_APP_DEVELOPING_ENDPOINT_URL=${_MINI_APP_DEVELOPING_ENDPOINT_URL}|LINE_MINI_APP_REVIEW_CHANNEL_ID=${_MINI_APP_REVIEW_CHANNEL_ID}|LINE_MINI_APP_REVIEW_PROVIDER_ID=${_MINI_APP_REVIEW_PROVIDER_ID}|LINE_MINI_APP_REVIEW_LIFF_ID=${_MINI_APP_REVIEW_LIFF_ID}|LINE_MINI_APP_REVIEW_ENDPOINT_URL=${_MINI_APP_REVIEW_ENDPOINT_URL}|LINE_MINI_APP_PUBLISHED_CHANNEL_ID=${_MINI_APP_PUBLISHED_CHANNEL_ID}|LINE_MINI_APP_PUBLISHED_PROVIDER_ID=${_MINI_APP_PUBLISHED_PROVIDER_ID}|LINE_MINI_APP_PUBLISHED_LIFF_ID=${_MINI_APP_PUBLISHED_LIFF_ID}|LINE_MINI_APP_PUBLISHED_ENDPOINT_URL=${_MINI_APP_PUBLISHED_ENDPOINT_URL}'
-      - '--set-secrets=LINE_MESSAGING_API_CHANNEL_ACCESS_TOKEN=${_CHANNEL_ACCESS_TOKEN_NAME}:${_CHANNEL_ACCESS_TOKEN_VERSION}'
-      - --quiet
 
   - id: confirm-and-unlock
     name: gcr.io/google.com/cloudsdktool/google-cloud-cli:592.0.0-slim
@@ -207,7 +177,7 @@ steps:
           if [[ -s /workspace/lock-generation && ! -e /workspace/rollback-incomplete ]]; then
             "$$(gcloud info --format='value(basic.python_location)')" scripts/release/release_lock.py release "${_RELEASE_LOCK_BUCKET}" "releases/$PROJECT_ID/${_REGION}/${_SERVICE}.lock"
           fi
-          echo 'Release incomplete. See candidate, navigation and rollback results above.' >&2
+          echo 'Release incomplete. See candidate, traffic and rollback results above.' >&2
           exit 1
         fi
         gcloud run services describe "${_SERVICE}" --region="${_REGION}" --project="$PROJECT_ID" --format=json > /workspace/service.json
@@ -224,7 +194,6 @@ serviceAccount: 'projects/$PROJECT_ID/serviceAccounts/${_BUILD_SERVICE_ACCOUNT}@
 
 substitutions:
   _PROMOTE: 'false'
-  _ALLOW_RICH_MENU_RESET: 'false'
   _RELEASE_LOCK_BUCKET: ''  # Required: approved bucket with conditional object writes.
   _SERVICE: line-mini-app-bot
   _MENU_STICKER_PACKAGE_ID: '14852806'

@@ -39,15 +39,21 @@ go -C backend run . check-firestore -document COLLECTION/DOCUMENT
 
 ## Rich Menu 發布與重試
 
-選單同步只由受控發布工作執行；Cloud Build 的發布鎖涵蓋 LINE Job，避免同一服務的並行發布。獨立執行 `sync-line-navigation` 前須確認沒有其他發布工作。Job 最多運行八分鐘，每次 LINE 請求另有二十秒上限。
+有 Rich Menu、Alias 或 LIFF 入口變更時，才執行 `line-navigation-publisher` Cloud Run Job。先確認沒有其他發布或選單寫入，核對目標 channel、Job 身分、環境值和 Secret 版本，將 Job 映像更新到已驗收的 Cloud Run digest，讀回後再執行。一般同步保持 `LINE_RICH_MENU_RESET_ALLOWED=false`。
 
-同步依選單定義與圖片的 SHA-256 判定是否需要寫入，並讀取遠端圖片、Alias 與預設選單以偵測外部變更。重複同步行為由[發布測試](../../backend/internal/platform/line/richmenu/publication_test.go)驗證。
+```bash
+scripts/tooling/gcloud.sh run jobs update line-navigation-publisher \
+  --project="$project" --region="$region" --image="$image_digest"
+scripts/tooling/gcloud.sh run jobs execute line-navigation-publisher \
+  --project="$project" --region="$region" --wait \
+  --update-env-vars=LINE_RICH_MENU_RESET_ALLOWED=false
+```
 
-單次工作最多重試一次，每次皆重新核對遠端內容。發布器先建立並核對選單定義與圖片，再更新 Alias 和預設頁。確認候選承載正式流量後，允許重置的發布會再執行一次同步，刪除過時 managed 選單並讀回清單。發生部分切換時須核對流量與 LINE 入口，再決定重跑或回退。不同 Build 仍可能先後發布不同版本，發布鎖只保證同時一個發布者，不保證提交順序。
+同步依選單定義與圖片的 SHA-256 判定是否需要寫入，並讀回圖片、Alias 與預設選單。重複同步由[發布測試](../../backend/internal/platform/line/richmenu/publication_test.go)驗證。部分失敗時先讀回 LINE 實際狀態，再判定要重跑或恢復前版選單。
 
 ## Rich Menu 舊選單清理
 
-`rich-menu-compact`、`rich-menu-clock-in`、`rich-menu-support` 與 `rich-menu-clock-out` 是現行出勤選單。同步器依目前定義辨識過時的 managed 選單與 Alias；無內容變更時不重建或上傳。需刪除時先確認目標 Messaging channel 與使用者綁定保留需求。只有獲准重置，才在 Cloud Build 手動觸發時設定 `_ALLOW_RICH_MENU_RESET=true`；預設值為 `false`，未授權的重置會在寫入前停止。重置不遷移個別使用者連結。
+`rich-menu-compact`、`rich-menu-clock-in`、`rich-menu-support` 與 `rich-menu-clock-out` 是現行出勤選單。同步器依目前定義辨識過時的 managed 選單與 Alias；無內容變更時不重建或上傳。需刪除時先確認目標 Messaging channel 與使用者綁定保留需求。只有獲准重置，才對該次 Job 執行設定 `LINE_RICH_MENU_RESET_ALLOWED=true`；預設值為 `false`，未授權的重置會在寫入前停止。重置不遷移個別使用者連結。
 
 回滾時以目標版本的選單定義重新發布，讀回預設選單與全部現行 alias；已清除的舊選單及其個別使用者連結不會復原。
 

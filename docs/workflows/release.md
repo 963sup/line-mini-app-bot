@@ -14,7 +14,7 @@
 4. 再核對遠端 `main`，確認推送及其自動觸發的操作均在授權內，再以一般快進推送。遠端已前進時，整合並重驗後再推。若 GitHub 拒絕直接推送，回報實際規則與錯誤，交由有權限者調整衝突的設定。
 5. 以 GitHub MCP 核對 `main` 的提交與內容，再依[驗證流程](verification.md#用-github-檢查-main-的-ci)追蹤該提交的 push CI。回報 SHA、CI 結果及連結。正式部署另依部署授權處理。
 
-正式環境首次切換 trigger 或設置導航 Job 時，依[正式 trigger 一次性切換](../operations/cloud_run.md#正式-trigger-一次性切換)完成前置作業，再執行當次候選部署。
+日常部署由符合檔案條件的 main 推送啟動。Cloud Build 等待同一 SHA 的 CI 成功後建置、部署並驗收。LINE 導航有變更時，另依[導航同步流程](../operations/troubleshooting.md#rich-menu-發布與重試)執行。
 
 ## 候選部署
 
@@ -30,7 +30,7 @@
 
 經發布授權後切換流量，觀察錯誤率、延遲、授權拒絕、工作佇列與 LINE 核心流程。達停止條件時立即回復既有流量配置。部署後才做的資料清理必須等回退窗口結束並另有授權。
 
-持鎖建置中斷時，依[發布鎖中斷恢復](../operations/cloud_run.md#發布鎖中斷恢復)核對 LINE、流量及鎖的實際狀態。
+持鎖建置中斷時，依[發布鎖中斷恢復](../operations/cloud_run.md#發布鎖中斷恢復)核對流量及鎖的實際狀態。
 
 ## 產品工作管理
 
@@ -52,4 +52,4 @@
 4. 獲發布授權後以 `git tag -a "$version" "$sha" -m "$version"` 建立 Tag，僅推送該 ref；查遠端 peeled SHA 等於候選 SHA。以 `gh release create "$version" --verify-tag --notes-file "$notes"` 引用既有 Tag。Release Notes 放入上述證據與 Milestone 連結。若建立 Release 失敗，重試前核對既有 Tag 與 Release，保留原 Tag。
 5. 讀回 Release、Tag 與部署資訊，關閉完成的 Milestone。回退依正式流量授權，記錄實際 revision、時間與復驗結果；需修改程式時發布新版本。
 
-發布前對照當期 Milestone、CHANGELOG 的當期使用者可見變更、Wiki 的實際入口與 Release Notes。歷史限制保留其時間背景；缺少的當期內容從已驗收 Issue 與提交補入。當期驗收、實際保護規則與部署 trigger 分別讀回。push 後啟動的 Repository checks 無法阻止已同時開始的自動部署；放行若依賴該檢查，須先取得同一候選的驗證證據或經核准調整部署門檻。
+發布前對照當期 Milestone、CHANGELOG 的當期使用者可見變更、Wiki 的實際入口與 Release Notes。歷史限制保留其時間背景；缺少的當期內容從已驗收 Issue 與提交補入。當期驗收、實際保護規則與部署 trigger 分別讀回。Cloud Build 可以與 Repository checks 同時啟動，但同一 SHA 的 push CI 成功後才會建置發布映像。
