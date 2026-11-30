@@ -3,7 +3,7 @@
   "capabilities": {
     "identity": {
       "contract": "identity/identity.yaml",
-      "adapter": "backend/internal/transport/http/identity/identity.go",
+      "adapter": "backend/internal/business/identity/adapter/http/identity.go",
       "core": "backend/internal/platform/authentication/session/session.go",
       "specification": "docs/design/authorization.md"
     },
@@ -247,7 +247,7 @@
       "method": "GET",
       "path": "/api/v1/miniapp/config",
       "owner": "identity",
-      "adapter": "backend/internal/transport/http/identity/identity.go",
+      "adapter": "backend/internal/business/identity/adapter/http/identity.go",
       "handler": "GetMiniAppConfig",
       "core": "backend/internal/platform/authentication/session/session.go",
       "specification": "docs/design/authorization.md",
@@ -262,7 +262,7 @@
       "method": "GET",
       "path": "/api/v1/me",
       "owner": "identity",
-      "adapter": "backend/internal/transport/http/identity/identity.go",
+      "adapter": "backend/internal/business/identity/adapter/http/identity.go",
       "handler": "GetCurrentUser",
       "core": "backend/internal/platform/authentication/session/session.go",
       "specification": "docs/design/authorization.md",
@@ -275,7 +275,7 @@
       "method": "POST",
       "path": "/api/v1/session",
       "owner": "identity",
-      "adapter": "backend/internal/transport/http/identity/identity.go",
+      "adapter": "backend/internal/business/identity/adapter/http/identity.go",
       "handler": "CreateSession",
       "core": "backend/internal/platform/authentication/session/session.go",
       "specification": "docs/design/authorization.md",
@@ -290,7 +290,7 @@
       "method": "DELETE",
       "path": "/api/v1/session",
       "owner": "identity",
-      "adapter": "backend/internal/transport/http/identity/identity.go",
+      "adapter": "backend/internal/business/identity/adapter/http/identity.go",
       "handler": "DeleteSession",
       "core": "backend/internal/platform/authentication/session/session.go",
       "specification": "docs/design/authorization.md",
@@ -305,7 +305,7 @@
       "method": "POST",
       "path": "/api/v1/session/refresh",
       "owner": "identity",
-      "adapter": "backend/internal/transport/http/identity/identity.go",
+      "adapter": "backend/internal/business/identity/adapter/http/identity.go",
       "handler": "RefreshSession",
       "core": "backend/internal/platform/authentication/session/session.go",
       "specification": "docs/design/authorization.md",
@@ -1847,10 +1847,10 @@
       "method": "PUT",
       "path": "/api/v1/groups/{id}/binding-requests/{requestId}",
       "owner": "group",
-      "adapter": "backend/internal/business/team/adapter/http/group/routes.go",
+      "adapter": "backend/internal/business/authorization/adapter/http/room.go",
       "handler": "SetGroupBindingRequest",
-      "core": "backend/internal/platform/line/groupapproval/approval.go",
-      "specification": "docs/design/domain_rules.md",
+      "core": "backend/internal/business/authorization/application/room.go",
+      "specification": "docs/design/authorization.md",
       "consumers": [
         "frontend/miniapp/src/navigation/home/GroupBindingRequest.tsx"
       ]

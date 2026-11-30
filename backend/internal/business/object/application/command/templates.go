@@ -9,6 +9,7 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/service"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/template"
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repository "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
@@ -21,7 +22,7 @@ func NormalizeTemplate(in dto.TemplateCreation) (dto.TemplateCreation, error) {
 	return in, nil
 }
 
-func CreateTemplate(ctx context.Context, store port.TemplateStore, r repository.Repository, actor string, key string, in dto.TemplateCreation) (dto.Template, error) {
+func CreateTemplate(ctx context.Context, store port.TemplateStore, r repositorydto.ContentScope, actor string, key string, in dto.TemplateCreation) (dto.Template, error) {
 	if store == nil {
 		return dto.Template{}, entity.ErrUnavailable
 	}
@@ -35,7 +36,7 @@ func CreateTemplate(ctx context.Context, store port.TemplateStore, r repository.
 	return store.CreateTemplate(ctx, r, actor, key, in)
 }
 
-func InstantiateTemplate(ctx context.Context, store port.TemplateStore, r repository.Repository, actor string, id string, key string, parentID string, edits ...[]template.Node) (dto.TemplateInstance, error) {
+func InstantiateTemplate(ctx context.Context, store port.TemplateStore, r repositorydto.ContentScope, actor string, id string, key string, parentID string, edits ...[]template.Node) (dto.TemplateInstance, error) {
 	if store == nil {
 		return dto.TemplateInstance{}, entity.ErrUnavailable
 	}
@@ -53,7 +54,7 @@ func InstantiateTemplate(ctx context.Context, store port.TemplateStore, r reposi
 	return store.InstantiateTemplate(ctx, r, actor, key, snapshot, parentID, plan)
 }
 
-func InstantiatePersonalTemplate(ctx context.Context, store port.PersonalTemplateStore, r repository.Repository, actor string, id string, key string, parentID string, edits []template.Node, versions ...int64) (dto.TemplateInstance, error) {
+func InstantiatePersonalTemplate(ctx context.Context, store port.PersonalTemplateStore, r repositorydto.ContentScope, actor string, id string, key string, parentID string, edits []template.Node, versions ...int64) (dto.TemplateInstance, error) {
 	if store == nil {
 		return dto.TemplateInstance{}, entity.ErrUnavailable
 	}

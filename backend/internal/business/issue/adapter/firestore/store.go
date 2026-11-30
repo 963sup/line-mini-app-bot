@@ -2,6 +2,7 @@ package firestore
 
 import (
 	labelmodel "github.com/963sup/line-mini-app-bot/internal/business/label/domain"
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
@@ -39,11 +40,11 @@ type Store struct {
 }
 
 type MilestoneValidator interface {
-	ValidateMilestoneID(context.Context, *db.Transaction, repositoryDomainEntity.Repository, string) error
+	MilestoneExists(*db.Transaction, string, string) (bool, error)
 }
 
 type LabelValidator interface {
-	ValidateLabelIDs(context.Context, *db.Transaction, repositoryDomainEntity.Repository, []string) error
+	LabelsExist(*db.Transaction, string, []string) (bool, error)
 }
 
 var _ issueport.Store = (*Store)(nil)
@@ -116,7 +117,7 @@ func translate(err error) error {
 	}
 }
 
-func (s *Store) Get(ctx context.Context, scope repositoryDomainEntity.Repository, id string) (result issueentity.Issue, err error) {
+func (s *Store) Get(ctx context.Context, scope repositorydto.ContentScope, id string) (result issueentity.Issue, err error) {
 	defer func() { err = translate(err) }()
 	if !s.ready() {
 		return result, issueport.ErrUnavailable
@@ -130,7 +131,7 @@ type cursor struct {
 	Number int64
 }
 
-func (s *Store) List(ctx context.Context, scope repositoryDomainEntity.Repository, actor string, f issuedto.Filter) (result issuedto.Page, err error) {
+func (s *Store) List(ctx context.Context, scope repositorydto.ContentScope, actor string, f issuedto.Filter) (result issuedto.Page, err error) {
 	defer func() { err = translate(err) }()
 	result.Items = []issueentity.Issue{}
 	if !s.ready() {
@@ -180,7 +181,7 @@ func (s *Store) List(ctx context.Context, scope repositoryDomainEntity.Repositor
 	return result, nil
 }
 
-func (s *Store) Create(ctx context.Context, repo repositoryDomainEntity.Repository, actorID, idempotencyKey string, c issueentity.Content) (result issueentity.Issue, err error) {
+func (s *Store) Create(ctx context.Context, repo repositorydto.ContentScope, actorID, idempotencyKey string, c issueentity.Content) (result issueentity.Issue, err error) {
 	defer func() { err = translate(err) }()
 	if !s.ready() || s.Numbers == nil {
 		return result, issueport.ErrUnavailable
@@ -213,7 +214,7 @@ type change struct {
 	At      time.Time `firestore:"at"`
 }
 
-func (s *Store) RunUpdate(ctx context.Context, scope repositoryDomainEntity.Repository, id string, update func(issueport.UpdateWork) (issueentity.Issue, error)) (result issueentity.Issue, err error) {
+func (s *Store) RunUpdate(ctx context.Context, scope repositorydto.ContentScope, id string, update func(issueport.UpdateWork) (issueentity.Issue, error)) (result issueentity.Issue, err error) {
 	defer func() { err = translate(err) }()
 	if !s.ready() {
 		return result, issueport.ErrUnavailable
@@ -222,7 +223,7 @@ func (s *Store) RunUpdate(ctx context.Context, scope repositoryDomainEntity.Repo
 	ref := parent.Collection("issues").Doc(id)
 	err = s.Client.RunTransaction(ctx, func(ctx context.Context, tx *db.Transaction) error {
 		var err error
-		result, err = update(updateWork{ctx: ctx, tx: tx, store: s, scope: scope, parent: parent, ref: ref})
+		result, err = update(updateWork{tx: tx, store: s, scope: scope, parent: parent, ref: ref})
 		return err
 	})
 	if err != nil {
@@ -232,10 +233,9 @@ func (s *Store) RunUpdate(ctx context.Context, scope repositoryDomainEntity.Repo
 }
 
 type updateWork struct {
-	ctx         context.Context
 	tx          *db.Transaction
 	store       *Store
-	scope       repositoryDomainEntity.Repository
+	scope       repositorydto.ContentScope
 	parent, ref *db.DocumentRef
 }
 
@@ -243,7 +243,7 @@ func (w updateWork) CheckRepository(actor string) error {
 	return w.store.checkWrite(w.tx, w.scope, actor)
 }
 
-func (s *Store) checkWrite(tx *db.Transaction, r repositoryDomainEntity.Repository, actor string) error {
+func (s *Store) checkWrite(tx *db.Transaction, r repositorydto.ContentScope, actor string) error {
 	if s.RepositoryWritable == nil {
 		return issueport.ErrUnavailable
 	}
@@ -266,14 +266,22 @@ func (w updateWork) ValidateLabels(ids []string) error {
 	if w.store.Labels == nil {
 		return issueport.ErrUnavailable
 	}
-	return w.store.Labels.ValidateLabelIDs(w.ctx, w.tx, w.scope, ids)
+	exists, err := w.store.Labels.LabelsExist(w.tx, w.scope.ID, ids)
+	if err == nil && !exists {
+		return issueentity.ErrInput
+	}
+	return err
 }
 
 func (w updateWork) ValidateMilestone(id string) error {
 	if w.store.Milestones == nil {
 		return issueport.ErrUnavailable
 	}
-	return w.store.Milestones.ValidateMilestoneID(w.ctx, w.tx, w.scope, id)
+	exists, err := w.store.Milestones.MilestoneExists(w.tx, w.scope.ID, id)
+	if err == nil && !exists {
+		return issueentity.ErrInput
+	}
+	return err
 }
 
 func (w updateWork) Save(actor string, previous, updated issueentity.Issue) error {

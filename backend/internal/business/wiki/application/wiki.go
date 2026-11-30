@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	wikiport "github.com/963sup/line-mini-app-bot/internal/business/wiki/application/port"
 	wikimodel "github.com/963sup/line-mini-app-bot/internal/business/wiki/domain"
@@ -15,13 +16,13 @@ type Service struct {
 	Store        wikiport.Store
 }
 
-func (s *Service) scope(ctx context.Context, actor, id string) (repositoryDomainEntity.Repository, error) {
+func (s *Service) scope(ctx context.Context, actor, id string) (repositorydto.ContentScope, error) {
 	if s == nil || s.Repositories == nil || s.Store == nil {
-		return repositoryDomainEntity.Repository{}, repositoryDomainEntity.ErrUnavailable
+		return repositorydto.ContentScope{}, wikimodel.ErrUnavailable
 	}
-	repo, err := s.Repositories.Get(ctx, actor, id)
+	repo, err := s.Repositories.ContentScope(ctx, actor, id)
 	if errors.Is(err, repositoryDomainEntity.ErrNotFound) {
-		return repositoryDomainEntity.Repository{}, repositoryDomainEntity.ErrNotFound
+		return repositorydto.ContentScope{}, wikimodel.ErrNotFound
 	}
 	return repo, err
 }
@@ -56,7 +57,7 @@ func (s *Service) Save(ctx context.Context, actor, repositoryID, id, key string,
 	return s.Store.WriteWiki(ctx, repo, target, func(state wikiport.WriteState) (wikimodel.Page, bool, error) {
 		if id != "" {
 			if state.Current == nil {
-				return wikimodel.Page{}, false, repositoryDomainEntity.ErrNotFound
+				return wikimodel.Page{}, false, wikimodel.ErrNotFound
 			}
 			return state.Current.Revise(expected, actor, title, body, now)
 		}

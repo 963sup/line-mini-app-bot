@@ -23,6 +23,8 @@ func TestUnregisteredBusinessContextBoundaries(t *testing.T) {
 		{"new domain cannot import another domain", "business/future/domain", "business/repository/domain/entity", true},
 		{"new application cannot import another use case", "business/future/application", "business/project/application", true},
 		{"existing unlisted domain cannot import another domain", "business/membership/domain", "business/organization/domain/entity", true},
+		{"wiki store port sees only repository content scope", "business/wiki/application/port", "business/repository/application/dto", false},
+		{"wiki store port cannot import the repository aggregate", "business/wiki/application/port", "business/repository/domain/entity", true},
 		{"approved issue label value", "business/issue/domain/entity", "business/label/domain", false},
 		{"known package cannot add another context", "business/issue/domain/entity", "business/organization/domain/entity", true},
 		{"new domain cannot import LINE identifiers", "business/future/domain", "platform/line/lineid", true},
@@ -62,5 +64,49 @@ func TestUnregisteredBusinessContextBoundaries(t *testing.T) {
 				t.Fatalf("valid boundary rejected: %v\n%s", err, output)
 			}
 		})
+	}
+}
+
+func TestCollectionsHaveSingleOwners(t *testing.T) {
+	root := t.TempDir()
+	scanner, err := os.ReadFile("dependency_test.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{
+		"go.mod":                                "module fixture\n\ngo 1.27\n",
+		"tests/architecture/dependency_test.go": string(scanner),
+		"cmd/room-operator/main.go": `package main
+func inspect(root client) { root.Collection("lineGroupSetupOperators") }
+`,
+		"internal/business/membership/adapter/firestore/probe.go": `package membershipdb
+func inspect(root client) { root.Collection("enterprises"); root.Collection("resourceMembershipStates") }
+`,
+		"internal/business/organization/adapter/firestore/probe.go": `package organizationdb
+func inspect(root client) { root.Collection("memberships"); root.Collection("enterpriseTeams") }
+`,
+	}
+	for name, data := range files {
+		path := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cmd := exec.CommandContext(t.Context(), "go", "test", "-run", "^TestDependencyBoundaries$", "-skip", "allowance_inventory", ".")
+	cmd.Dir = filepath.Join(root, "tests", "architecture")
+	output, err := cmd.CombinedOutput()
+	for _, violation := range []string{
+		"cmd/room-operator/main.go accesses lineGroupSetupOperators directly",
+		"membership/adapter/firestore/probe.go accesses enterprises directly",
+		"membership/adapter/firestore/probe.go accesses resourceMembershipStates directly",
+		"organization/adapter/firestore/probe.go accesses memberships directly",
+		"organization/adapter/firestore/probe.go accesses enterpriseTeams directly",
+	} {
+		if err == nil || !strings.Contains(string(output), violation) {
+			t.Errorf("expected %q, got %v: %s", violation, err, output)
+		}
 	}
 }

@@ -4,8 +4,8 @@ import (
 	"context"
 	"net/http"
 
+	identityhttp "github.com/963sup/line-mini-app-bot/internal/business/identity/adapter/http"
 	identityline "github.com/963sup/line-mini-app-bot/internal/platform/line"
-	identityhttp "github.com/963sup/line-mini-app-bot/internal/transport/http/identity"
 )
 
 func testAuthenticator(client *http.Client) *identityhttp.Authenticator {

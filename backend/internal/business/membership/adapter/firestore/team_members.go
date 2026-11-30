@@ -17,7 +17,7 @@ func (s Store) ChangeTeamMember(ctx context.Context, cmd application.TeamMemberC
 	}
 	root := s.DB.Collection("channels").Doc(s.Channel)
 	return s.DB.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		facts, err := teamMemberFacts(tx, root, cmd)
+		facts, err := s.teamMemberFacts(tx, root, cmd)
 		if err != nil {
 			return err
 		}
@@ -57,36 +57,27 @@ func (s Store) ChangeTeamMember(ctx context.Context, cmd application.TeamMemberC
 	})
 }
 
-func teamMemberFacts(tx *firestore.Transaction, root *firestore.DocumentRef, cmd application.TeamMemberChange) (application.TeamMemberFacts, error) {
+func (s Store) teamMemberFacts(tx *firestore.Transaction, root *firestore.DocumentRef, cmd application.TeamMemberChange) (application.TeamMemberFacts, error) {
 	var facts application.TeamMemberFacts
-	doc, err := tx.Get(root.Collection("teams").Doc(cmd.TeamID))
-	if status.Code(err) == codes.NotFound {
+	if s.TeamParent == nil {
+		return facts, errMissingReader
+	}
+	scope, parentID, active, err := s.TeamParent(tx, root, cmd.TeamID)
+	if status.Code(err) == codes.NotFound || err == nil && !active {
 		return facts, application.ErrForbidden
 	}
 	if err != nil {
 		return facts, err
 	}
-	var team struct {
-		Scope    string `firestore:"managementScope"`
-		Parent   string `firestore:"managementId"`
-		Status   string `firestore:"status"`
-		Disabled bool   `firestore:"disabled"`
-	}
-	if err := doc.DataTo(&team); err != nil {
-		return facts, err
-	}
-	if team.Status != "ACTIVE" || team.Disabled {
-		return facts, application.ErrForbidden
-	}
-	parent, err := parentQualification(tx, root, team.Scope, team.Parent, cmd.ActorID)
+	parent, err := s.parentQualification(tx, root, scope, parentID, cmd.ActorID)
 	if err != nil {
 		return facts, err
 	}
-	if !parent.ActiveFor(team.Scope) {
+	if !parent.ActiveFor(scope) {
 		return facts, application.ErrForbidden
 	}
-	facts.ParentKind, facts.ParentID = team.Scope, team.Parent
-	facts.ParentManager, err = managesParent(tx, root, team.Scope, team.Parent, cmd.ActorID, parent)
+	facts.ParentKind, facts.ParentID = scope, parentID
+	facts.ParentManager, err = s.managesParent(tx, root, scope, parentID, cmd.ActorID, parent)
 	if err != nil {
 		return facts, err
 	}
@@ -94,42 +85,42 @@ func teamMemberFacts(tx *firestore.Transaction, root *firestore.DocumentRef, cmd
 	if err != nil {
 		return facts, err
 	}
-	facts.TeamMember = actor.ActiveFor("team") && actor.MatchesParent(team.Scope, team.Parent, parent)
+	facts.TeamMember = actor.ActiveFor("team") && actor.MatchesParent(scope, parentID, parent)
 	facts.TeamMaintainer = actor.Role == "maintainer" && facts.TeamMember
 	facts.Target, err = readRelationship(tx, root, "team", cmd.TeamID, cmd.TargetID)
 	if err == nil && cmd.Role != "" {
-		facts.TargetParent, err = parentQualification(tx, root, team.Scope, team.Parent, cmd.TargetID)
+		facts.TargetParent, err = s.parentQualification(tx, root, scope, parentID, cmd.TargetID)
 	}
 	return facts, err
 }
 
 // qualifiedParentManager reads the effective parent qualification and its management authority.
-func qualifiedParentManager(tx *firestore.Transaction, root *firestore.DocumentRef, kind, parentID, actor string) (domain.Qualification, error) {
-	parent, err := parentQualification(tx, root, kind, parentID, actor)
+func (s Store) qualifiedParentManager(tx *firestore.Transaction, root *firestore.DocumentRef, kind, parentID, actor string) (domain.Qualification, error) {
+	parent, err := s.parentQualification(tx, root, kind, parentID, actor)
 	if err != nil {
 		return parent, err
 	}
-	allowed, err := managesParent(tx, root, kind, parentID, actor, parent)
+	allowed, err := s.managesParent(tx, root, kind, parentID, actor, parent)
 	if err == nil && !allowed {
 		err = application.ErrForbidden
 	}
 	return parent, err
 }
 
-func RequireTeamParentManager(tx *firestore.Transaction, root *firestore.DocumentRef, kind, parentID, actor string) error {
-	_, err := qualifiedParentManager(tx, root, kind, parentID, actor)
+func (s Store) RequireTeamParentManager(tx *firestore.Transaction, root *firestore.DocumentRef, kind, parentID, actor string) error {
+	_, err := s.qualifiedParentManager(tx, root, kind, parentID, actor)
 	return err
 }
 
 // OpenTeamMembership grants the initial maintainer in the Team creation transaction.
-func OpenTeamMembership(tx *firestore.Transaction, root *firestore.DocumentRef, teamID, kind, parentID, actor, maintainer string) error {
-	parent, err := qualifiedParentManager(tx, root, kind, parentID, actor)
+func (s Store) OpenTeamMembership(tx *firestore.Transaction, root *firestore.DocumentRef, teamID, kind, parentID, actor, maintainer string) error {
+	parent, err := s.qualifiedParentManager(tx, root, kind, parentID, actor)
 	if err != nil {
 		return err
 	}
 	target := parent
 	if maintainer != actor {
-		target, err = parentQualification(tx, root, kind, parentID, maintainer)
+		target, err = s.parentQualification(tx, root, kind, parentID, maintainer)
 		if err != nil {
 			return err
 		}
@@ -150,7 +141,7 @@ func OpenTeamMembership(tx *firestore.Transaction, root *firestore.DocumentRef, 
 	})
 }
 
-func managesParent(tx *firestore.Transaction, root *firestore.DocumentRef, kind, parentID, actor string, parent domain.Qualification) (bool, error) {
+func (s Store) managesParent(tx *firestore.Transaction, root *firestore.DocumentRef, kind, parentID, actor string, parent domain.Qualification) (bool, error) {
 	if !parent.ActiveFor(kind) {
 		return false, nil
 	}
@@ -160,20 +151,14 @@ func managesParent(tx *firestore.Transaction, root *firestore.DocumentRef, kind,
 	if kind != "organization" {
 		return false, nil
 	}
-	state, err := tx.Get(root.Collection("resourceMembershipStates").Doc(firestorekey.Encode(kind, parentID)))
+	if s.OwnerRevision == nil {
+		return false, errMissingReader
+	}
+	owner, _, err := s.OwnerRevision(tx, root, parentID)
 	if status.Code(err) == codes.NotFound {
 		return false, nil
 	}
-	if err != nil {
-		return false, err
-	}
-	var scope struct {
-		Owner string `firestore:"ownerUserId"`
-	}
-	if err := state.DataTo(&scope); err != nil {
-		return false, err
-	}
-	return scope.Owner == actor, nil
+	return owner == actor && err == nil, err
 }
 
 func teamMemberRecord(teamID, user string, next domain.TeamMembership) map[string]any {
@@ -192,7 +177,7 @@ func (s Store) TeamRoster(ctx context.Context, team, actor string) (application.
 	}
 	root := s.DB.Collection("channels").Doc(s.Channel)
 	err := s.DB.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		facts, err := teamMemberFacts(tx, root, application.TeamMemberChange{TeamID: team, ActorID: actor})
+		facts, err := s.teamMemberFacts(tx, root, application.TeamMemberChange{TeamID: team, ActorID: actor})
 		if err != nil {
 			return err
 		}
@@ -220,7 +205,7 @@ func (s Store) TeamRoster(ctx context.Context, team, actor string) (application.
 			relationship := record.membership()
 			active := false
 			if relationship.ActiveFor("team") {
-				parent, err := parentQualification(tx, root, facts.ParentKind, facts.ParentID, user)
+				parent, err := s.parentQualification(tx, root, facts.ParentKind, facts.ParentID, user)
 				if err != nil {
 					return err
 				}

@@ -9,10 +9,11 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/business/object/application/query"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/template"
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repository "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
-func (s *Service) templateTarget(ctx context.Context, actor, rid, id, key, parentID string) (repository.Repository, error) {
+func (s *Service) templateTarget(ctx context.Context, actor, rid, id, key, parentID string) (repositorydto.ContentScope, error) {
 	r, err := s.scope(ctx, actor, rid)
 	if err != nil {
 		return r, err

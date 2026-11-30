@@ -7,6 +7,7 @@ import (
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
 	spacestore "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore/space"
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/testutil/membershipfixture"
 )
@@ -34,7 +35,7 @@ import (
 
 // These tests require an explicitly selected loopback emulator, never ADC or a
 // production project. Each fixture owns a random project and an expiring context.
-func emulatorStore(t *testing.T) (context.Context, *Store, repositoryDomainEntity.Repository) {
+func emulatorStore(t *testing.T) (context.Context, *Store, repositorydto.ContentScope) {
 	t.Helper()
 	host := os.Getenv("FIRESTORE_EMULATOR_HOST")
 	if host == "" {
@@ -60,15 +61,15 @@ func emulatorStore(t *testing.T) (context.Context, *Store, repositoryDomainEntit
 		}
 	})
 	store := &Store{Client: client, ChannelID: "isolated-object-tests"}
-	r := repositoryDomainEntity.Repository{ID: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", OwnerType: repositoryDomainEntity.OwnerOrganization, OwnerID: "11111111-1111-4111-8111-111111111111", Status: "ACTIVE"}
+	r := repositorydto.ContentScope{ID: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", OwnerID: "11111111-1111-4111-8111-111111111111"}
 	root := client.Collection("channels").Doc(store.ChannelID)
 	if _, err := membershipfixture.Organization(ctx, root.Collection("organizations").Doc(r.OwnerID), "actor-a", "actor-b", "actor", "alice", "bob"); err != nil {
 		t.Fatal(err)
 	}
-	repositories := &repodb.Store{Client: client, ChannelID: store.ChannelID, OrganizationVisible: (orgdb.Store{OrganizationMember: membershipdb.OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).VisibleTo}
+	repositories := &repodb.Store{Client: client, ChannelID: store.ChannelID, OrganizationVisible: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).VisibleTo}
 	store.CheckSpaceAssignment = spacestore.CheckAssignment
 	store.RepositoryWritable = repositories.CanContribute
-	if _, err := store.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "ownerType": r.OwnerType, "ownerId": r.OwnerID, "version": 1, "status": r.Status}); err != nil {
+	if _, err := store.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "ownerType": repositoryDomainEntity.OwnerOrganization, "ownerId": r.OwnerID, "version": 1, "status": "ACTIVE"}); err != nil {
 		t.Fatal(err)
 	}
 	return ctx, store, r
@@ -136,7 +137,7 @@ func TestEmulatorConcurrentCreationAndReceiptReplay(t *testing.T) {
 	}
 	other := r
 	other.ID = "cccccccccccccccccccccccccccccccc"
-	if _, err := store.repositoryRef(other.ID).Set(ctx, map[string]any{"id": other.ID, "ownerType": other.OwnerType, "ownerId": other.OwnerID, "version": 1, "status": "ACTIVE"}); err != nil {
+	if _, err := store.repositoryRef(other.ID).Set(ctx, map[string]any{"id": other.ID, "ownerType": repositoryDomainEntity.OwnerOrganization, "ownerId": other.OwnerID, "version": 1, "status": "ACTIVE"}); err != nil {
 		t.Fatal(err)
 	}
 	independent, err := store.Create(ctx, other, "actor-a", "same-creation-key-0001", content)
@@ -149,7 +150,7 @@ func TestEmulatorContainerAndReceiptFailuresDoNotWrite(t *testing.T) {
 	ctx, store, r := emulatorStore(t)
 	parent := store.repositoryRef(r.ID)
 	for _, mutation := range []map[string]any{
-		{"id": r.ID, "ownerType": r.OwnerType, "ownerId": r.OwnerID, "version": 1, "status": "INACTIVE"},
+		{"id": r.ID, "ownerType": repositoryDomainEntity.OwnerOrganization, "ownerId": r.OwnerID, "version": 1, "status": "INACTIVE"},
 		{"id": r.ID, "ownerType": "USER", "ownerId": "dddddddd-dddd-4ddd-8ddd-dddddddddddd", "version": 1, "status": "ACTIVE"},
 	} {
 		if _, err := parent.Set(ctx, mutation); err != nil {
@@ -162,7 +163,7 @@ func TestEmulatorContainerAndReceiptFailuresDoNotWrite(t *testing.T) {
 			t.Fatal("rejected creation left resource or receipt")
 		}
 	}
-	if _, err := parent.Set(ctx, map[string]any{"id": r.ID, "ownerType": r.OwnerType, "ownerId": r.OwnerID, "version": 1, "status": "ACTIVE"}); err != nil {
+	if _, err := parent.Set(ctx, map[string]any{"id": r.ID, "ownerType": repositoryDomainEntity.OwnerOrganization, "ownerId": r.OwnerID, "version": 1, "status": "ACTIVE"}); err != nil {
 		t.Fatal(err)
 	}
 	rec := parent.Collection("objectCreationReceipts").Doc(firestorekey.JSONDigest([]string{"actor-a", "corrupt-receipt-key"}))

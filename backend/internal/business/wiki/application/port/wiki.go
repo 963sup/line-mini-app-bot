@@ -3,7 +3,7 @@ package port
 import (
 	"context"
 
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	wikimodel "github.com/963sup/line-mini-app-bot/internal/business/wiki/domain"
 )
 
@@ -19,13 +19,13 @@ type WriteState struct {
 type DecideWrite func(WriteState) (page wikimodel.Page, changed bool, err error)
 
 type Repositories interface {
-	Get(context.Context, string, string) (repositoryDomainEntity.Repository, error)
+	ContentScope(context.Context, string, string) (repositorydto.ContentScope, error)
 }
 
 type Store interface {
-	GetWiki(context.Context, repositoryDomainEntity.Repository, string) (wikimodel.Page, error)
-	ListWiki(context.Context, repositoryDomainEntity.Repository, string, string, string) ([]wikimodel.Page, string, error)
+	GetWiki(context.Context, repositorydto.ContentScope, string) (wikimodel.Page, error)
+	ListWiki(context.Context, repositorydto.ContentScope, string, string, string) ([]wikimodel.Page, string, error)
 	// WriteWiki decides against one transactional snapshot. It may retry the
 	// decision and must commit the page, title reservation, and revision together.
-	WriteWiki(context.Context, repositoryDomainEntity.Repository, WriteTarget, DecideWrite) (wikimodel.Page, error)
+	WriteWiki(context.Context, repositorydto.ContentScope, WriteTarget, DecideWrite) (wikimodel.Page, error)
 }

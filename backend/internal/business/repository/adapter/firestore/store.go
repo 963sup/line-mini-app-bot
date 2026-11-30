@@ -1,6 +1,7 @@
 package firestore
 
 import (
+	consent "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
 	account "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
 	issuedto "github.com/963sup/line-mini-app-bot/internal/business/issue/application/dto"
 	repositoryapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
@@ -26,6 +27,8 @@ import (
 )
 
 type Store struct {
+	ConsumeBinding func(*db.Transaction, *db.DocumentRef, consent.Binding, time.Time, string) error
+
 	FormalOwner         func(*db.Transaction, *db.DocumentRef, string) (string, error)
 	OrganizationVisible func(*db.Transaction, *db.DocumentRef, string, string) (bool, error)
 	CountIssues         func(func(db.Query) *db.DocumentIterator, *db.DocumentRef, string) (issuedto.StateCounts, error)
@@ -157,11 +160,6 @@ func (s *Store) GetByID(ctx context.Context, id string) (repositoryDomainEntity.
 // CanContribute reports whether the actor can still write to this owner in the transaction.
 func (s *Store) CanContribute(tx *db.Transaction, id, owner, actor string) (bool, error) {
 	return s.checkOwner(tx, id, "", owner, actor, repositoryapp.CanContribute)
-}
-
-// CanRead checks the repository and its owner in the caller’s transaction.
-func (s *Store) CanRead(tx *db.Transaction, id, owner, actor string) (bool, error) {
-	return s.checkOwner(tx, id, "", owner, actor, repositoryapp.CanRead)
 }
 
 func (s *Store) CanReadOwned(tx *db.Transaction, id, kind, owner, actor string) (bool, error) {

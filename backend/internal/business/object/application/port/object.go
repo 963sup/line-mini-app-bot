@@ -1,7 +1,7 @@
 package port
 
 import (
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 )
 
 import (
@@ -13,18 +13,18 @@ import (
 )
 
 type Repositories interface {
-	Get(context.Context, string, string) (repositoryDomainEntity.Repository, error)
+	ContentScope(context.Context, string, string) (repositorydto.ContentScope, error)
 }
 
 type Store interface {
-	List(context.Context, repositoryDomainEntity.Repository, string, string, ...string) (objectApplicationDto.Page, error)
-	Get(context.Context, repositoryDomainEntity.Repository, string) (objectDomainEntity.Object, error)
-	Create(context.Context, repositoryDomainEntity.Repository, string, string, objectDomainEntity.Content) (objectDomainEntity.Object, error)
-	Update(context.Context, repositoryDomainEntity.Repository, string, string, objectDomainEntity.Update) (objectDomainEntity.Object, error)
+	List(context.Context, repositorydto.ContentScope, string, string, ...string) (objectApplicationDto.Page, error)
+	Get(context.Context, repositorydto.ContentScope, string) (objectDomainEntity.Object, error)
+	Create(context.Context, repositorydto.ContentScope, string, string, objectDomainEntity.Content) (objectDomainEntity.Object, error)
+	Update(context.Context, repositorydto.ContentScope, string, string, objectDomainEntity.Update) (objectDomainEntity.Object, error)
 }
 
 type QuantityHistory interface {
-	ListQuantityChanges(context.Context, repositoryDomainEntity.Repository, string, string) (objectApplicationDto.QuantityChangePage, error)
+	ListQuantityChanges(context.Context, repositorydto.ContentScope, string, string) (objectApplicationDto.QuantityChangePage, error)
 }
 
 // QuantityEvents reads and acknowledges committed revisions in the configured channel.

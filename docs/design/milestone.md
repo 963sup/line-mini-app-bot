@@ -6,4 +6,4 @@ Repository 內的里程碑集合工作項目並呈現進度。Milestone 以渠�
 
 有效庫協作者可列舉、建立及引用；更新另限建立者。建立為 open，可完成或重開。到期與進度均不自動切換狀態。建立與變更歷史表達誰在何時提交有效版本，與收據同屬 Milestone。有效變更及歷史原子提交，無變化不增加版本。[欄位與重送規則](state_transition.md#里程碑更新與進度計算)
 
-Issue 分類命令在同一提交核對目標庫與里程碑；查詢端依 Issue 提供的同庫分組計數呈現 completed／全部，全部包含 open、in-progress、completed。零分母顯示尚無事項。進度不反寫里程碑。驗收包含移出事項後分母下降、跨庫指派零寫入、兩人同版更新至多一次成功，以及原建立者退出後不可藉建立歷史繼續編輯。[公開契約](../../api/contract/repository/milestones.yaml)
+Issue 分類命令在同一提交核對目標庫與里程碑；查詢端依 Issue 提供的同庫分組計數呈現 completed／全部，全部包含 open、in-progress、completed。零分母顯示尚無事項。Issue 提供各狀態計數，Milestone 的領域模型推導總數與完成數。進度不反寫里程碑。驗收包含移出事項後分母下降、跨庫指派零寫入、兩人同版更新至多一次成功，以及原建立者退出後不可藉建立歷史繼續編輯。[公開契約](../../api/contract/repository/milestones.yaml)

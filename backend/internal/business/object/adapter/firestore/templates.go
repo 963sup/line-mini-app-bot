@@ -14,6 +14,7 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/service"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/template"
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repository "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"google.golang.org/grpc/codes"
@@ -76,12 +77,12 @@ func templateDecode(snap *db.DocumentSnapshot, err error, rid string) (dto.Templ
 	return dto.Template{ID: d.ID, RepositoryID: rid, Name: d.Name, CreatorID: d.CreatorID, Version: d.Version, Nodes: nodes, CreatedAt: d.CreatedAt}, nil
 }
 
-func (s *Store) CreateTemplate(ctx context.Context, r repository.Repository, actor, key string, in dto.TemplateCreation) (result dto.Template, err error) {
+func (s *Store) CreateTemplate(ctx context.Context, r repositorydto.ContentScope, actor, key string, in dto.TemplateCreation) (result dto.Template, err error) {
 	return s.createTemplate(ctx, r, actor, key, in)
 }
 
 func (s *Store) CreatePersonalTemplate(ctx context.Context, actor, key string, in dto.TemplateCreation) (dto.Template, error) {
-	return s.createTemplate(ctx, repository.Repository{}, actor, key, in)
+	return s.createTemplate(ctx, repositorydto.ContentScope{}, actor, key, in)
 }
 
 func (s *Store) templateParent(rid, actor string) *db.DocumentRef {
@@ -96,7 +97,7 @@ func archivedTemplate(ref *db.DocumentRef, version int64) *db.DocumentRef {
 	return ref.Collection("versions").Doc(strconv.FormatInt(version, 10)).Collection("snapshots").Doc(ref.ID)
 }
 
-func (s *Store) createTemplate(ctx context.Context, r repository.Repository, actor, key string, in dto.TemplateCreation) (result dto.Template, err error) {
+func (s *Store) createTemplate(ctx context.Context, r repositorydto.ContentScope, actor, key string, in dto.TemplateCreation) (result dto.Template, err error) {
 	defer func() { err = translate(err) }()
 	if !s.ready() {
 		return result, entity.ErrUnavailable
@@ -187,7 +188,7 @@ func (s *Store) createTemplate(ctx context.Context, r repository.Repository, act
 	return result, nil
 }
 
-func (s *Store) GetTemplate(ctx context.Context, r repository.Repository, id string) (result dto.Template, err error) {
+func (s *Store) GetTemplate(ctx context.Context, r repositorydto.ContentScope, id string) (result dto.Template, err error) {
 	defer func() { err = translate(err) }()
 	if !s.ready() {
 		return result, entity.ErrUnavailable
@@ -196,7 +197,7 @@ func (s *Store) GetTemplate(ctx context.Context, r repository.Repository, id str
 	return templateDecode(snap, e, r.ID)
 }
 
-func (s *Store) ListTemplates(ctx context.Context, r repository.Repository, actor, token string) (result dto.TemplatePage, err error) {
+func (s *Store) ListTemplates(ctx context.Context, r repositorydto.ContentScope, actor, token string) (result dto.TemplatePage, err error) {
 	return s.listTemplates(ctx, r.ID, actor, token)
 }
 
@@ -277,7 +278,7 @@ type templateInstanceReceipt struct {
 	TemplateVersion int64                          `firestore:"templateVersion"`
 }
 
-func (s *Store) InstantiateTemplate(ctx context.Context, r repository.Repository, actor, key string, snapshot dto.Template, parentID string, plan []entity.Content, edits ...[]template.Node) (dto.TemplateInstance, error) {
+func (s *Store) InstantiateTemplate(ctx context.Context, r repositorydto.ContentScope, actor, key string, snapshot dto.Template, parentID string, plan []entity.Content, edits ...[]template.Node) (dto.TemplateInstance, error) {
 	nodes := snapshot.Nodes
 	if len(edits) != 0 {
 		nodes = edits[0]
@@ -288,12 +289,12 @@ func (s *Store) InstantiateTemplate(ctx context.Context, r repository.Repository
 	return s.instantiateTemplate(ctx, r, actor, key, snapshot, parentID, nodes, plan, len(edits) != 0, false)
 }
 
-func (s *Store) InstantiatePersonalTemplate(ctx context.Context, r repository.Repository, actor, id, key, parentID string, edits []template.Node, version int64) (dto.TemplateInstance, error) {
+func (s *Store) InstantiatePersonalTemplate(ctx context.Context, r repositorydto.ContentScope, actor, id, key, parentID string, edits []template.Node, version int64) (dto.TemplateInstance, error) {
 	source := dto.Template{ID: id, CreatorID: actor, Version: version}
 	return s.instantiateTemplate(ctx, r, actor, key, source, parentID, edits, nil, true, true)
 }
 
-func (s *Store) instantiateTemplate(ctx context.Context, r repository.Repository, actor, key string, snapshot dto.Template, parentID string, nodes []template.Node, plan []entity.Content, edited, personal bool) (result dto.TemplateInstance, err error) {
+func (s *Store) instantiateTemplate(ctx context.Context, r repositorydto.ContentScope, actor, key string, snapshot dto.Template, parentID string, nodes []template.Node, plan []entity.Content, edited, personal bool) (result dto.TemplateInstance, err error) {
 	defer func() { err = translate(err) }()
 	if !s.ready() {
 		return result, entity.ErrUnavailable

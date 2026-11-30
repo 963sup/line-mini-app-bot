@@ -1,6 +1,7 @@
 package firestore
 
 import (
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
@@ -19,12 +20,12 @@ import (
 )
 
 type progressRepos struct {
-	r repositoryDomainEntity.Repository
+	r repositorydto.ContentScope
 }
 
-func (p progressRepos) Get(_ context.Context, actor, rid string) (repositoryDomainEntity.Repository, error) {
+func (p progressRepos) ContentScope(_ context.Context, actor, rid string) (repositorydto.ContentScope, error) {
 	if actor != "actor-a" && actor != "actor-b" || rid != p.r.ID {
-		return repositoryDomainEntity.Repository{}, repositoryDomainEntity.ErrNotFound
+		return repositorydto.ContentScope{}, repositoryDomainEntity.ErrNotFound
 	}
 	return p.r, nil
 }

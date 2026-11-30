@@ -3,11 +3,6 @@ package wikihttp
 import (
 	"context"
 	"errors"
-	"mime"
-	"net/http"
-	"time"
-
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	wikiapp "github.com/963sup/line-mini-app-bot/internal/business/wiki/application"
 	wikimodel "github.com/963sup/line-mini-app-bot/internal/business/wiki/domain"
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
@@ -16,6 +11,9 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	middleware "github.com/oapi-codegen/nethttp-middleware"
+	"mime"
+	"net/http"
+	"time"
 )
 
 type (
@@ -89,7 +87,7 @@ func handleError(w http.ResponseWriter, e error) bool {
 		return false
 	}
 	switch {
-	case errors.Is(e, repositoryDomainEntity.ErrNotFound):
+	case errors.Is(e, wikimodel.ErrNotFound):
 		transport.WriteRequestError(w, 404, "not_found", "找不到知識庫或頁面。", false)
 	case errors.Is(e, wikimodel.ErrInput):
 		transport.WriteRequestError(w, 400, "invalid_input", "請確認標題、內容或分頁參數。", false)

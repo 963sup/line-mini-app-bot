@@ -29,7 +29,7 @@ type AddressWriter interface {
 }
 
 type OwnerAccess interface {
-	CanAccessOwner(context.Context, string, string, string) (bool, error)
+	CanAccessOrganization(context.Context, string, string) (bool, error)
 }
 
 type Governance interface {

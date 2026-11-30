@@ -10,15 +10,15 @@ import (
 )
 
 // OrganizationMember checks current membership and organization lifecycle in the caller's transaction.
-func OrganizationMember(tx *firestore.Transaction, root *firestore.DocumentRef, organizationID, actor string) (bool, error) {
-	q, err := parentQualification(tx, root, "organization", organizationID, actor)
+func (s Store) OrganizationMember(tx *firestore.Transaction, root *firestore.DocumentRef, organizationID, actor string) (bool, error) {
+	q, err := s.parentQualification(tx, root, "organization", organizationID, actor)
 	return q.ActiveFor("organization"), err
 }
 
 // TeamMember checks the team relationship and the exact generation of the
 // qualification from which it derives. Team supplies the management scope
 // from the same transaction.
-func TeamMember(tx *firestore.Transaction, root *firestore.DocumentRef, teamID, parentKind, parentID, actor string) (bool, error) {
+func (s Store) TeamMember(tx *firestore.Transaction, root *firestore.DocumentRef, teamID, parentKind, parentID, actor string) (bool, error) {
 	if !validTeamID(teamID) {
 		return false, nil
 	}
@@ -26,28 +26,36 @@ func TeamMember(tx *firestore.Transaction, root *firestore.DocumentRef, teamID, 
 	if err != nil || !q.ActiveFor("team") || q.ParentKind != parentKind || q.ParentID != parentID {
 		return false, err
 	}
-	p, err := parentQualification(tx, root, parentKind, parentID, actor)
+	p, err := s.parentQualification(tx, root, parentKind, parentID, actor)
 	return q.MatchesParent(parentKind, parentID, p), err
 }
 
-func parentQualification(tx *firestore.Transaction, root *firestore.DocumentRef, kind, id, actor string) (domain.Qualification, error) {
+func (s Store) parentQualification(tx *firestore.Transaction, root *firestore.DocumentRef, kind, id, actor string) (domain.Qualification, error) {
 	if (kind != "organization" && kind != "enterprise") || len(id) != 36 || uuid.Validate(id) != nil {
 		return domain.Qualification{}, nil
 	}
-	doc, err := tx.Get(root.Collection(kind + "s").Doc(id))
+	var disabled bool
+	var err error
+	if kind == "organization" {
+		if s.OrganizationScope == nil {
+			return domain.Qualification{}, errMissingReader
+		}
+		resource, e := s.OrganizationScope(tx, root, id)
+		disabled, err = resource.Disabled, e
+	} else {
+		if s.EnterpriseScope == nil {
+			return domain.Qualification{}, errMissingReader
+		}
+		resource, e := s.EnterpriseScope(tx, root, id)
+		disabled, err = resource.Disabled, e
+	}
 	if status.Code(err) == codes.NotFound {
 		return domain.Qualification{}, nil
 	}
 	if err != nil {
 		return domain.Qualification{}, err
 	}
-	var resource struct {
-		Disabled bool `firestore:"disabled"`
-	}
-	if err := doc.DataTo(&resource); err != nil {
-		return domain.Qualification{}, err
-	}
-	if resource.Disabled {
+	if disabled {
 		return domain.Qualification{}, nil
 	}
 	return readQualification(tx, root, kind, id, actor)
@@ -165,8 +173,8 @@ func ParentIDs(tx *firestore.Transaction, root *firestore.DocumentRef, kind, use
 	return ids, nil
 }
 
-func EnterpriseRole(tx *firestore.Transaction, root *firestore.DocumentRef, id, user string) (string, error) {
-	q, err := parentQualification(tx, root, "enterprise", id, user)
+func (s Store) EnterpriseRole(tx *firestore.Transaction, root *firestore.DocumentRef, id, user string) (string, error) {
+	q, err := s.parentQualification(tx, root, "enterprise", id, user)
 	if !q.ActiveFor("enterprise") {
 		return "", err
 	}
@@ -174,9 +182,6 @@ func EnterpriseRole(tx *firestore.Transaction, root *firestore.DocumentRef, id, 
 }
 
 func OpenOrganization(tx *firestore.Transaction, root *firestore.DocumentRef, id, owner string) error {
-	if err := tx.Create(root.Collection("resourceMembershipStates").Doc(firestorekey.Encode("organization", id)), map[string]any{"ownerUserId": owner, "membershipOwnerVersion": 1}); err != nil {
-		return err
-	}
 	return tx.Create(relationshipRef(root, "organization", id, owner), map[string]any{"resourceType": "organization", "resourceId": id, "userId": owner, "status": "active", "role": "member", "version": 1, "generation": 1})
 }
 

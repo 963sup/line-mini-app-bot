@@ -22,6 +22,7 @@ function GroupTeam({ group }: { group: string }) {
     managementId: string;
   } | null>(null);
   const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     void run(
@@ -37,8 +38,10 @@ function GroupTeam({ group }: { group: string }) {
       (value) => {
         setTeam(value);
         setMessage("");
+        setLoading(false);
       },
       (reason) => {
+        setLoading(false);
         setTeam(null);
         setMessage(
           (reason as { httpStatus?: number })?.httpStatus === 404 ? "" : errorMessage(reason),
@@ -47,6 +50,7 @@ function GroupTeam({ group }: { group: string }) {
     );
     return cancel;
   }, [request, group, run, cancel, attempt]);
+  if (loading) return <p role="status">正在查詢本群組團隊……</p>;
   return team ? (
     <Link
       href={{
@@ -58,15 +62,26 @@ function GroupTeam({ group }: { group: string }) {
     </Link>
   ) : message ? (
     <p role="status">
-      {message} <Button onClick={() => setAttempt((v) => v + 1)}>重試讀取團隊</Button>
+      {message}{" "}
+      <Button
+        onClick={() => {
+          setLoading(true);
+          setAttempt((v) => v + 1);
+        }}
+      >
+        重試讀取團隊
+      </Button>
     </p>
-  ) : null;
+  ) : (
+    <p role="status">目前沒有你可開啟的本群組團隊。</p>
+  );
 }
 function GroupRepository({ group }: { group: string }) {
   const { request } = useSession();
   const { run, cancel } = useLatestRequest();
   const [id, setId] = useState("");
   const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     void run(
@@ -82,8 +97,10 @@ function GroupRepository({ group }: { group: string }) {
       (value) => {
         setId(value.repositoryId);
         setMessage("");
+        setLoading(false);
       },
       (reason) => {
+        setLoading(false);
         setId("");
         setMessage(
           (reason as { httpStatus?: number })?.httpStatus === 404 ? "" : errorMessage(reason),
@@ -92,15 +109,26 @@ function GroupRepository({ group }: { group: string }) {
     );
     return cancel;
   }, [request, group, run, cancel, attempt]);
+  if (loading) return <p role="status">正在查詢本群組儲存庫……</p>;
   return id ? (
     <Link href={{ pathname: "/miniapp/repositories", query: { id, setupGroup: group } }}>
       開啟本群組儲存庫
     </Link>
   ) : message ? (
     <p role="status">
-      {message} <Button onClick={() => setAttempt((v) => v + 1)}>重試讀取儲存庫</Button>
+      {message}{" "}
+      <Button
+        onClick={() => {
+          setLoading(true);
+          setAttempt((v) => v + 1);
+        }}
+      >
+        重試讀取儲存庫
+      </Button>
     </p>
-  ) : null;
+  ) : (
+    <p role="status">目前沒有你可開啟的本群組儲存庫。</p>
+  );
 }
 
 export function ResourceSection({ section, group }: { section: string; group: string }) {

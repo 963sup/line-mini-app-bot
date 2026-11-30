@@ -8,6 +8,6 @@ Bootstrap 建立 Firestore client。各業務的出站 Adapter 實作讀寫 Port
 
 ## 讀取與保存期限
 
-列表以索引選候選、依穩定游標分頁，資格敏感結果再檢查權威資料。持久化投影須可回查原資源。TTL 延遲實體刪除，Session、邀請與申請由應用核對業務期限。Cloud Storage 保存檔案內容，Firestore 保存相關資源識別與 metadata，兩者沒有共同交易。[物件儲存](../../backend/internal/platform/objectstorage/) · [Schema、索引與唯一性](../design/data_model.md)
+列表以索引選候選、依穩定游標分頁，資格敏感結果再檢查權威資料。持久化投影須可回查原資源。TTL 延遲實體刪除，Session、邀請與申請由應用核對業務期限。[Schema、索引與唯一性](../design/data_model.md)
 
 唯一名稱等競爭條件由交易內的占用文件保護。Firestore 保留子集合直到個別刪除。[格式變更驗證](../workflows/verification.md#firestore-emulator-整合測試) · [復原演練](../operations/observability.md#正式環境證據與恢復)

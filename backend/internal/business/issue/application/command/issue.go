@@ -6,7 +6,6 @@ import (
 
 import (
 	"context"
-	"errors"
 	"regexp"
 	"time"
 
@@ -53,12 +52,12 @@ func (s *Operations) Update(ctx context.Context, actor, repositoryID, id string,
 		}
 		if len(updated.LabelIDs) > 0 {
 			if err := work.ValidateLabels(updated.LabelIDs); err != nil {
-				return entity.Issue{}, invalidReference(err)
+				return entity.Issue{}, err
 			}
 		}
 		if updated.MilestoneID != "" {
 			if err := work.ValidateMilestone(updated.MilestoneID); err != nil {
-				return entity.Issue{}, invalidReference(err)
+				return entity.Issue{}, err
 			}
 		}
 		updated.UpdatedAt = now
@@ -67,11 +66,4 @@ func (s *Operations) Update(ctx context.Context, actor, repositoryID, id string,
 		}
 		return updated, work.Save(actor, current, updated)
 	})
-}
-
-func invalidReference(err error) error {
-	if errors.Is(err, repositoryDomainEntity.ErrNotFound) {
-		return entity.ErrInput
-	}
-	return err
 }

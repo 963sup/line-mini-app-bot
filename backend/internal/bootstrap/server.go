@@ -3,6 +3,8 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	authorizationhttp "github.com/963sup/line-mini-app-bot/internal/business/authorization/adapter/http"
+	roomapp "github.com/963sup/line-mini-app-bot/internal/business/authorization/application"
 	"log/slog"
 	"net"
 	"net/http"
@@ -18,6 +20,7 @@ import (
 	attendancehttp "github.com/963sup/line-mini-app-bot/internal/business/attendance/adapter/http"
 	attendanceline "github.com/963sup/line-mini-app-bot/internal/business/attendance/adapter/line"
 	"github.com/963sup/line-mini-app-bot/internal/business/attendance/adapter/presentation"
+	authorizationdb "github.com/963sup/line-mini-app-bot/internal/business/authorization/adapter/firestore"
 	discussionhttp "github.com/963sup/line-mini-app-bot/internal/business/discussion/adapter/http"
 	enterprisedb "github.com/963sup/line-mini-app-bot/internal/business/enterprise/adapter/firestore"
 	enterprisehttp "github.com/963sup/line-mini-app-bot/internal/business/enterprise/adapter/http"
@@ -56,7 +59,6 @@ import (
 	wikihttp "github.com/963sup/line-mini-app-bot/internal/business/wiki/adapter/http"
 	firestoreplatform "github.com/963sup/line-mini-app-bot/internal/platform/firestore"
 	lineplatform "github.com/963sup/line-mini-app-bot/internal/platform/line"
-	"github.com/963sup/line-mini-app-bot/internal/platform/line/groupapproval"
 	httptransport "github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/browser"
@@ -121,7 +123,7 @@ func Run() (resultErr error) {
 	if err != nil {
 		return err
 	}
-	auth.ResolveAccount = accounts.resolve
+	auth.ResolveAccount = accounts.Resolve
 	auth.Sessions = sessions
 	auth.Register(mux)
 	appURL := lineplatform.MiniAppURL(auth.LIFFID)
@@ -165,9 +167,10 @@ func Run() (resultErr error) {
 		return err
 	}
 	membershipLookup := lineMembership(accounts, lineConfig.token, time.Second)
+	memberships := newMembershipStore(db, lineConfig.channel)
 	var repositoryOwners *organizationdb.Store
 	if sessions != nil && lineConfig.channel != "" {
-		ownerContext := &organizationdb.Store{DB: db, Channel: lineConfig.channel, OrganizationMember: membershipdb.OrganizationMember}
+		ownerContext := &organizationdb.Store{DB: db, Channel: lineConfig.channel, OrganizationMember: memberships.OrganizationMember}
 		repositoryOwners = ownerContext
 	}
 	repositories, repositoryStore, err := newRepositories(firestoreConfigured, getFirestore, lineConfig.channel, repositoryOwners)
@@ -196,25 +199,26 @@ func Run() (resultErr error) {
 		enterpriseStore := enterprisedb.Store{
 			WriteRole: membershipdb.WriteEnterpriseRole, OtherOwner: membershipdb.HasOtherEnterpriseOwner,
 			DB: db, Channel: channel,
-			Role: membershipdb.EnterpriseRole, OpenEnterprise: membershipdb.OpenEnterprise, ParentIDs: membershipdb.ParentIDs,
+			Role: memberships.EnterpriseRole, OpenEnterprise: membershipdb.OpenEnterprise, ParentIDs: membershipdb.ParentIDs,
 		}
 		organizationStore := organizationdb.Store{
 			DB: db, Channel: channel,
 			OpenOrganization: membershipdb.OpenOrganization, FormalRoster: membershipdb.OrganizationRoster, ParentIDs: membershipdb.ParentIDs,
-			EnterpriseNavigation: enterpriseStore.NavigationFacts,
-			OrganizationMember:   membershipdb.OrganizationMember,
-			CanCreateEnterprise:  enterprisedb.CanStartCreation,
-			CreateEnterprise:     enterpriseStore.CreateFromConversation,
+			EnterpriseNavigation: enterpriseStore.NavigationFacts, EnterpriseScope: enterprisedb.ResourceScope,
+			OrganizationMember:  memberships.OrganizationMember,
+			CanCreateEnterprise: enterprisedb.CanStartCreation,
+			CreateEnterprise:    enterpriseStore.CreateFromConversation,
 		}
 		organizationHandler.Store = organizationStore
 		enterpriseStore.AttachOrganization = organizationStore.AttachEnterprise
 		enterpriseStore.Organizations = organizationStore.EnterpriseOrganizations
 		teamStore := teamdb.Store{
-			EnterpriseRole: membershipdb.EnterpriseRole, OrganizationOwner: organizationStore.FormalOwner,
+			OrganizationScope: organizationdb.ResourceScope, EnterpriseScope: enterprisedb.ResourceScope, DirectNomination: authorizationdb.DirectNomination, ConsumeBinding: authorizationdb.ConsumeBinding,
+			EnterpriseRole: memberships.EnterpriseRole, OrganizationOwner: organizationStore.FormalOwner,
 			DB: db, Channel: channel,
-			OrganizationMember: membershipdb.OrganizationMember,
-			TeamMember:         membershipdb.TeamMember,
-			OpenMembership:     membershipdb.OpenTeamMembership, RequireParentManager: membershipdb.RequireTeamParentManager,
+			OrganizationMember: memberships.OrganizationMember,
+			TeamMember:         memberships.TeamMember,
+			OpenMembership:     memberships.OpenTeamMembership, RequireParentManager: memberships.RequireTeamParentManager,
 		}
 		if lineTeams != nil {
 			teamHandler.VerifyGroupMember = membershipLookup.IsMember
@@ -224,9 +228,9 @@ func Run() (resultErr error) {
 		enterpriseHandler.Governance = enterpriseStore
 		teamHandler.Store = teamStore
 		creation = organizationStore
-		membershipHandler.TeamRoster = membershipdb.Store{DB: db, Channel: channel}.TeamRoster
-		membershipHandler.TeamMembers = &membershipapp.TeamMembers{Store: membershipdb.Store{DB: db, Channel: channel}, CanManage: teamdomain.CanManageMember}
-		invitations = membershipInvitations(db, channel, lineConfig.secret)
+		membershipHandler.TeamRoster = memberships.TeamRoster
+		membershipHandler.TeamMembers = &membershipapp.TeamMembers{Store: memberships, CanManage: teamdomain.CanManageMember}
+		invitations = membershipInvitations(memberships, lineConfig.secret)
 	}
 	httpapi.RegisterOrganizations(mux, organizationHandler)
 	membershipHandler.Service = invitations
@@ -236,7 +240,7 @@ func Run() (resultErr error) {
 	var groupCatalog grouphttp.Catalog
 	if lineTeams != nil {
 		teamStore := teamdb.Store{
-			DB: lineTeams.DB, Channel: lineTeams.Channel, TeamMember: membershipdb.TeamMember,
+			DB: lineTeams.DB, Channel: lineTeams.Channel, TeamMember: memberships.TeamMember,
 		}
 		groupCatalog = teamdb.GroupCatalog{Candidates: membershipdb.TeamCandidates, Store: teamStore}
 	}
@@ -245,13 +249,13 @@ func Run() (resultErr error) {
 		projects = newProjects(db, lineConfig.channel, repositories, repositoryStore, repositoryOwners)
 	}
 	journalhttp.Register(mux, newJournals(groupCatalog, repositoryStore, repositories, projects), auth)
-	var approvals *groupapproval.Store
-	var verifyRoom func(context.Context, string, string) (bool, error)
+	grouphttp.Register(mux, groupCatalog, auth)
+	var approvals *roomapp.RoomApprovals
 	if lineTeams != nil {
-		approvals = &groupapproval.Store{DB: db, Channel: lineConfig.channel}
-		verifyRoom = membershipLookup.IsMember
+		store := authorizationdb.Store{DB: db, Channel: lineConfig.channel}
+		approvals = &roomapp.RoomApprovals{Record: store.Record, IsMember: membershipLookup.IsMember}
 	}
-	grouphttp.Register(mux, groupCatalog, auth, approvals, verifyRoom)
+	httpapi.RegisterRoomApprovals(mux, authorizationhttp.Handler{Auth: auth, Approvals: approvals})
 	repositoryhttp.Register(mux, repositories, auth)
 	explorehttp.Register(mux, explorequery.Service{Repositories: explorerepository.Source{Discovery: repositoryApplication.Discovery{Store: repositoryStore}}}, auth)
 	labelStore, milestoneStore, wikiStore := contentStores(repositoryStore)
@@ -272,7 +276,7 @@ func Run() (resultErr error) {
 	if lineTeams != nil {
 		groupObserver = &groupline.Observer{Store: lineTeams}
 	}
-	groupLookup = registerLINE(mux, lineConfig, messaging, appURL, endpointURL, punches, summaries, repositoryObserver, groupObserver, repositories, creation, invitations, accounts.resolve)
+	groupLookup = registerLINE(mux, lineConfig, messaging, appURL, endpointURL, punches, summaries, repositoryObserver, groupObserver, repositories, creation, invitations, accounts.Resolve)
 	server := &http.Server{
 		Addr: net.JoinHostPort("", port), Handler: httptransport.RequestDiagnostics(mux),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second,

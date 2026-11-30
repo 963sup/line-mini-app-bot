@@ -8,6 +8,7 @@ import (
 	milestonedto "github.com/963sup/line-mini-app-bot/internal/business/milestone/application/dto"
 	milestoneport "github.com/963sup/line-mini-app-bot/internal/business/milestone/application/port"
 	milestonemodel "github.com/963sup/line-mini-app-bot/internal/business/milestone/domain"
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
@@ -18,13 +19,13 @@ type Service struct {
 	Store        milestoneport.Store
 }
 
-func (s *Service) scope(ctx context.Context, actor, id string) (repositoryDomainEntity.Repository, error) {
+func (s *Service) scope(ctx context.Context, actor, id string) (repositorydto.ContentScope, error) {
 	if s == nil || s.Repositories == nil || s.Store == nil {
-		return repositoryDomainEntity.Repository{}, milestonemodel.ErrUnavailable
+		return repositorydto.ContentScope{}, milestonemodel.ErrUnavailable
 	}
-	r, e := s.Repositories.Get(ctx, actor, id)
+	r, e := s.Repositories.ContentScope(ctx, actor, id)
 	if errors.Is(e, repositoryDomainEntity.ErrNotFound) {
-		return repositoryDomainEntity.Repository{}, milestonemodel.ErrNotFound
+		return repositorydto.ContentScope{}, milestonemodel.ErrNotFound
 	}
 	return r, e
 }

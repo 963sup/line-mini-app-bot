@@ -8,3 +8,7 @@ type Page struct {
 	Items      []repositoryDomainEntity.Repository
 	NextCursor string
 }
+
+// ContentScope is the repository identity and owner observed by an authorized
+// reader. Content writes recheck the owner and actor in their own transaction.
+type ContentScope struct{ ID, OwnerID string }

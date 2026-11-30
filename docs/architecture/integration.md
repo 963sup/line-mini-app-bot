@@ -16,7 +16,6 @@
 - Cloud Build／Docker 建立映像並可部署 revision。
 - Cloud Tasks 以 OIDC 呼叫內部工作端點。
 - Secret Manager 以明確版本注入 runtime。
-- Cloud Storage 保存不適合放入 Firestore 的物件內容。
 - Logging、Monitoring 與 OpenTelemetry 提供可觀測性。
 
 ## AI 與外部資料

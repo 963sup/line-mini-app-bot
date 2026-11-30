@@ -9,10 +9,6 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/port"
 )
 
-func Create(ctx context.Context, store port.Store, actor, name string) (*dto.Link, error) {
-	return store.CreateEnterprise(ctx, actor, name)
-}
-
 func AttachOrganization(ctx context.Context, store port.Store, actor, id, organizationID string) (*dto.Link, error) {
 	return store.RunOrganizationLink(ctx, id, organizationID, func(work port.OrganizationLink) (*dto.Link, error) {
 		ent, err := work.Enterprise(actor)

@@ -15,3 +15,9 @@ type Detail struct {
 	AssignableOrganizations []Link
 	Teams                   []Link
 }
+
+// Scope supplies display and lifecycle facts without exposing the enterprise document.
+type Scope struct {
+	Name     string
+	Disabled bool
+}

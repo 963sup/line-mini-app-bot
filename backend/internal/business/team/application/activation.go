@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	authorization "github.com/963sup/line-mini-app-bot/internal/business/authorization/application"
 
 	"github.com/963sup/line-mini-app-bot/internal/business/team/domain"
 )
@@ -37,20 +38,7 @@ type BindingStore interface {
 }
 
 func ChangeLineBinding(ctx context.Context, store BindingStore, check MembershipCheck, cmd domain.LineBindingChange) error {
-	err := store.CommitLineBinding(ctx, cmd, "")
-	member, required := err.(interface{ GroupMemberID() string })
-	if !required {
-		return err
-	}
-	if check == nil {
-		return errors.New("group membership verification unavailable")
-	}
-	ok, err := check(ctx, cmd.GroupID, member.GroupMemberID())
-	if err != nil {
-		return err
-	}
-	if !ok {
-		return domain.ErrActivationDenied
-	}
-	return store.CommitLineBinding(ctx, cmd, member.GroupMemberID())
+	return authorization.CompleteBinding(ctx, cmd.GroupID, check, func(signer string) error {
+		return store.CommitLineBinding(ctx, cmd, signer)
+	}, domain.ErrActivationDenied, errors.New("group membership verification unavailable"))
 }

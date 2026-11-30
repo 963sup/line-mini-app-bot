@@ -80,7 +80,7 @@ func TestProvisioningReplayRevalidatesLifecycle(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			handler := enterprisehttp.Handler{Store: enterprisedb.Store{DB: db, Channel: root.ID, Role: membershipdb.EnterpriseRole}, Auth: provisioningAuth{actor}}
+			handler := enterprisehttp.Handler{Store: enterprisedb.Store{DB: db, Channel: root.ID, Role: (membershipdb.Store{EnterpriseScope: enterprisedb.ResourceScope}).EnterpriseRole}, Auth: provisioningAuth{actor}}
 			request := httptest.NewRequest(http.MethodPost, "/api/v1/enterprises", strings.NewReader(`{"name":"Retry name"}`))
 			request.Header.Set("Content-Type", "application/json")
 			response := httptest.NewRecorder()
@@ -143,7 +143,7 @@ func TestConcurrentOwnerDeparturesPreserveOneOwner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := enterprisedb.Store{DB: client, Channel: root.ID, Role: membershipdb.EnterpriseRole, WriteRole: membershipdb.WriteEnterpriseRole, OtherOwner: membershipdb.HasOtherEnterpriseOwner}
+	store := enterprisedb.Store{DB: client, Channel: root.ID, Role: (membershipdb.Store{EnterpriseScope: enterprisedb.ResourceScope}).EnterpriseRole, WriteRole: membershipdb.WriteEnterpriseRole, OtherOwner: membershipdb.HasOtherEnterpriseOwner}
 	type outcome struct {
 		actor string
 		err   error

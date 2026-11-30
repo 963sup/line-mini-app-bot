@@ -14,27 +14,30 @@ import (
 
 func TestDependencyBoundaries(t *testing.T) {
 	// Keep scan paths and allowlist keys relative to internal/.
-	root, err := filepath.Abs(filepath.Join("..", "..", "internal"))
+	root, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
 		t.Fatal(err)
 	}
 	core := map[string][]string{
+		"business/authorization/domain": {"business/identity/domain"},
 		// Issue uses Repository scope and Label classification values.
 		"business/issue/application/command": {"business/repository/domain/entity"},
-		"business/issue/application/port":    {"business/repository/domain/entity"},
+		"business/issue/application/port":    {"business/repository/domain/entity", "business/repository/application/dto"},
 		"business/issue/application/query":   {"business/repository/domain/entity"},
 		"business/issue/domain/entity":       {"business/repository/domain/entity", "business/label/domain"},
 
+		"business/team/application":           {"business/authorization/application"},
 		"business/repository/application":     {"business/authorization/application"},
-		"business/label/application":          {"business/repository/domain/entity"},
-		"business/label/application/port":     {"business/repository/domain/entity"},
+		"business/label/application":          {"business/repository/domain/entity", "business/repository/application/dto"},
+		"business/label/application/port":     {"business/repository/application/dto"},
 		"business/label/domain":               {"business/repository/domain/entity"},
-		"business/milestone/application":      {"business/repository/domain/entity"},
-		"business/milestone/application/port": {"business/repository/domain/entity"},
+		"business/milestone/application":      {"business/repository/domain/entity", "business/repository/application/dto"},
+		"business/milestone/application/port": {"business/repository/application/dto"},
 		"business/milestone/domain":           {"business/repository/domain/entity"},
-		"business/wiki/application":           {"business/repository/domain/entity"},
-		"business/wiki/application/port":      {"business/repository/domain/entity"},
+		"business/wiki/application":           {"business/repository/domain/entity", "business/repository/application/dto"},
+		"business/wiki/application/port":      {"business/repository/application/dto"},
 		"business/wiki/domain":                {"business/repository/domain/entity"},
+		"business/project/application":        {"business/authorization/application"},
 		// Organization owns transfers; Membership owns opaque member references.
 		"business/organization/application":       {"business/membership/domain", "business/identity/domain"},
 		"business/journal/application/query":      {"business/team/application/dto", "business/team/domain/entity"},
@@ -43,19 +46,18 @@ func TestDependencyBoundaries(t *testing.T) {
 		"business/project/domain/entity":          {"business/identity/domain"},
 		"business/repository/domain/entity":       {"business/identity/domain"},
 		"business/discussion/domain/entity":       {"business/repository/domain/entity", "business/label/domain"},
-		"business/discussion/application/port":    {"business/repository/domain/entity"},
+		"business/discussion/application/port":    {"business/repository/domain/entity", "business/repository/application/dto"},
 		"business/discussion/application/command": {"business/repository/domain/entity"},
 		"business/discussion/application/query":   {"business/repository/domain/entity"},
 		"business/issue":                          {},
-		"business/object/application":             {"business/repository/domain/entity"},
-		"business/object/application/command":     {"business/repository/domain/entity"},
-		"business/object/application/query":       {"business/repository/domain/entity"},
-		"business/object/application/port":        {"business/repository/domain/entity"},
+		"business/object/application":             {"business/repository/domain/entity", "business/repository/application/dto"},
+		"business/object/application/command":     {"business/repository/domain/entity", "business/repository/application/dto"},
+		"business/object/application/query":       {"business/repository/domain/entity", "business/repository/application/dto"},
+		"business/object/application/port":        {"business/repository/application/dto"},
 		"platform/authentication":                 {},
 	}
 	allowedTransport := map[string][]string{
 		"transport/line":             {"platform/authentication", "platform/line", "platform/line/lineid"},
-		"transport/http/identity":    {"platform/authentication", "platform/authentication/session", "transport/http", "transport/http/api", "transport/http/api/generated"},
 		"transport/http/api":         {"transport/http", "transport/http/api/generated"},
 		"transport/http/geolocation": {"transport/http/browser"},
 		"transport/line/navigation":  {"transport/line"},
@@ -67,11 +69,18 @@ func TestDependencyBoundaries(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+		if entry.IsDir() {
+			switch entry.Name() {
+			case "vendor", "node_modules", ".git", "bin":
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return nil
 		}
 		rel, _ := filepath.Rel(root, path)
-		dir := filepath.ToSlash(filepath.Dir(rel))
+		dir := strings.TrimPrefix(filepath.ToSlash(filepath.Dir(rel)), "internal/")
 		parts := strings.Split(dir, "/")
 		if parts[0] == "identity" {
 			t.Errorf("%s belongs in a platform, transport, bootstrap or business package", rel)
@@ -81,47 +90,89 @@ func TestDependencyBoundaries(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if len(parts) >= 4 && parts[0] == "business" && parts[2] == "adapter" && parts[3] == "firestore" {
-			ast.Inspect(file, func(node ast.Node) bool {
-				call, ok := node.(*ast.CallExpr)
-				if !ok || len(call.Args) != 1 {
-					return true
-				}
-				fn, ok := call.Fun.(*ast.SelectorExpr)
-				if !ok || fn.Sel.Name != "Collection" {
-					return true
-				}
-				name, ok := call.Args[0].(*ast.BasicLit)
-				if !ok || name.Kind != token.STRING {
-					return true
-				}
-				collection, _ := strconv.Unquote(name.Value)
-				var owner string
-				switch collection {
-				case "labels", "labelNames", "labelCreationReceipts":
-					owner = "label"
-				case "milestones", "milestonesCreationReceipts":
-					owner = "milestone"
-				case "wikiPages", "wikiTitles":
-					owner = "wiki"
-				}
-				if owner != "" && parts[1] != owner {
-					t.Errorf("%s accesses %s directly; use the %s module's transaction operation", rel, collection, owner)
-				}
-				if dir != "business/project/adapter/firestore" {
-					return true
-				}
-				switch collection {
-				case "repositories", "issues", "discussions", "objects":
-					t.Errorf("%s accesses %s directly; use the source owner's transaction reader", rel, collection)
-				}
+		ast.Inspect(file, func(node ast.Node) bool {
+			call, ok := node.(*ast.CallExpr)
+			if !ok || len(call.Args) != 1 {
 				return true
-			})
-		}
+			}
+			fn, ok := call.Fun.(*ast.SelectorExpr)
+			if !ok || fn.Sel.Name != "Collection" {
+				return true
+			}
+			name, ok := call.Args[0].(*ast.BasicLit)
+			if !ok || name.Kind != token.STRING {
+				return true
+			}
+			collection, _ := strconv.Unquote(name.Value)
+			var owner string
+			switch collection {
+			case "bindingRequests", "operatorChanges", "lineGroupSetupOperators":
+				owner = "authorization"
+			case "externalIdentities":
+				owner = "identity"
+			case "enterprises":
+				owner = "enterprise"
+			case "resourceMembershipStates":
+				if dir != "testutil/membershipfixture" {
+					owner = "organization"
+				}
+			case "memberships", "membershipInvitations", "membershipDepartures":
+				if dir != "testutil/membershipfixture" {
+					owner = "membership"
+				}
+			case "enterpriseTeams":
+				owner = "team"
+			case "users":
+				// channels/{channel}/users is a separate project/attendance namespace.
+				if recv, ok := fn.X.(*ast.SelectorExpr); ok && recv.Sel.Name == "Client" {
+					owner = "identity"
+				}
+			case "labels", "labelNames", "labelCreationReceipts":
+				owner = "label"
+			case "milestones", "milestonesCreationReceipts":
+				owner = "milestone"
+			case "wikiPages", "wikiTitles":
+				owner = "wiki"
+			}
+			if owner != "" && dir != "business/"+owner+"/adapter/firestore" {
+				t.Errorf("%s accesses %s directly; use the %s module's transaction operation", rel, collection, owner)
+			}
+			if dir != "business/project/adapter/firestore" {
+				return true
+			}
+			switch collection {
+			case "repositories", "issues", "discussions", "objects":
+				t.Errorf("%s accesses %s directly; use the source owner's transaction reader", rel, collection)
+			}
+			return true
+		})
 		for _, spec := range file.Imports {
 			dependency, err := strconv.Unquote(spec.Path.Value)
 			if err != nil {
 				return err
+			}
+			if dependency == module+"business/repository/domain/entity" && len(parts) >= 2 && parts[0] == "business" && slices.Contains([]string{"label", "milestone", "wiki", "issue", "discussion", "object"}, parts[1]) {
+				alias := "entity"
+				if spec.Name != nil {
+					alias = spec.Name.Name
+				}
+				if alias == "." {
+					t.Errorf("%s dot-imports repository internals", rel)
+				}
+				ast.Inspect(file, func(n ast.Node) bool {
+					sel, ok := n.(*ast.SelectorExpr)
+					if !ok || sel.Sel.Name != "Repository" {
+						return true
+					}
+					ident, ok := sel.X.(*ast.Ident)
+					if ok && ident.Name == alias {
+						t.Errorf("%s imports unapproved cross-domain dependency on the Repository aggregate; use ContentScope", rel)
+					}
+					return true
+				})
+			}
+			if strings.HasPrefix(dependency, module+"testutil/") && !strings.HasPrefix(dir, "testutil/") {
+				t.Errorf("%s imports test fixture %s", rel, dependency)
 			}
 			if target, ok := strings.CutPrefix(dependency, module); ok {
 				used[[2]string{dir, target}] = true
@@ -185,7 +236,7 @@ func TestDependencyBoundaries(t *testing.T) {
 			if strings.HasPrefix(dir, "platform/") && strings.HasPrefix(dependency, module) && !strings.HasPrefix(dependency, module+"platform/") {
 				t.Errorf("platform %s imports %s", rel, dependency)
 			}
-			if strings.HasPrefix(dependency, module+"bootstrap") {
+			if strings.HasPrefix(dependency, module+"bootstrap") && !(rel == "main.go" && file.Name.Name == "main") {
 				t.Errorf("%s imports composition root", rel)
 			}
 			allowed := allowedTransport[dir]

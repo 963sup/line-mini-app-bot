@@ -3,6 +3,9 @@ package teamdb
 import (
 	"context"
 	"errors"
+	authorizationdb "github.com/963sup/line-mini-app-bot/internal/business/authorization/adapter/firestore"
+	enterprisedb "github.com/963sup/line-mini-app-bot/internal/business/enterprise/adapter/firestore"
+	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"os"
@@ -36,8 +39,9 @@ func TestObservedTeamCanOpenWithLINEAndParentAuthority(t *testing.T) {
 	actor := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	parent := "a5b7ccea-49f7-4b64-b255-9a79ad22b81f"
 	lineMember := false
-	store := Store{
-		DB: db, Channel: root.ID, OpenMembership: membershipdb.OpenTeamMembership, RequireParentManager: membershipdb.RequireTeamParentManager, TeamMember: membershipdb.TeamMember,
+	memberships := membershipdb.Store{DB: db, Channel: root.ID, OrganizationScope: orgdb.ResourceScope, OwnerRevision: orgdb.OwnerRevision, EnterpriseScope: enterprisedb.ResourceScope, TeamParent: MembershipParent}
+	store := Store{OrganizationScope: orgdb.ResourceScope, EnterpriseScope: enterprisedb.ResourceScope, DirectNomination: authorizationdb.DirectNomination, ConsumeBinding: authorizationdb.ConsumeBinding,
+		DB: db, Channel: root.ID, OpenMembership: memberships.OpenTeamMembership, RequireParentManager: memberships.RequireTeamParentManager, TeamMember: memberships.TeamMember,
 	}
 	cmd := teamdomain.Activation{Actor: actor, TeamID: teamID, GroupID: groupID, Scope: "enterprise", ManagementID: parent, Maintainer: actor}
 	check := func(_ context.Context, group, user string) (bool, error) {
@@ -132,7 +136,7 @@ func TestObservedTeamCanOpenWithLINEAndParentAuthority(t *testing.T) {
 	if _, err := targetParent.Set(ctx, map[string]any{"role": "member", "status": "active", "version": 1, "generation": 1}); err != nil {
 		t.Fatal(err)
 	}
-	service := membershipapp.TeamMembers{Store: membershipdb.Store{DB: db, Channel: root.ID}, CanManage: teamdomain.CanManageMember}
+	service := membershipapp.TeamMembers{Store: memberships, CanManage: teamdomain.CanManageMember}
 	change := membershipapp.TeamMemberChange{ActorID: actor, TargetID: target, TeamID: teamID, Role: "member", RequestID: "grant"}
 	// Simultaneous delivery of the same command must produce one relationship version.
 	errs := make(chan error, 2)

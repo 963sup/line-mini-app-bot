@@ -34,6 +34,7 @@ func TestMiniAppAttendanceGetsDedicatedPage(t *testing.T) {
 	}{
 		{"/miniapp", false, `aria-label="首頁功能"`},
 		{"/miniapp/feed", false, `"page":"/miniapp/feed"`},
+		{"/miniapp/explore", false, `"page":"/miniapp/explore"`},
 		{"/miniapp?journal=1", false, `"page":"/miniapp/feed"`},
 		{"/miniapp?liff.state=%3Fjournal%3D1", false, `"page":"/miniapp/feed"`},
 		{"/miniapp?launch=token", true, "確認並完成打卡"},

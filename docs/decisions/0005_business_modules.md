@@ -15,4 +15,12 @@
 3. 分別抽出 Label、Milestone、Wiki 儲存與用例；先保持 URL、Firestore 路徑及回應。Issue／Discussion 改走分類驗證 Port。每次只切換一個寫入端，回退只切回原接線。新欄位與退役功能另行設計契約相容性。
 4. 核對能力清冊所有既有操作、執行架構與 Firestore emulator 併發測試。驗收為零新增跨域 adapter import、零遺留分類型別例外、既有 API 測試全過；出勤與其他既有功能保留。
 
+## 實作收斂
+
+三個庫內內容模組只消費已授權的庫範圍，分類驗證直接參與呼叫端交易。Repository 仍提供資源識別格式、可安全表示的數值上限與有效庫權；Identity 的 LINE adapter 負責 provider 綁定及拒絕語意。跨域測試留在組裝層，Wiki 修訂上限由 Domain 測試驗證。[依賴與資料所有權](../architecture/boundaries.md#業務套件的實際匯入) · [跨庫分類整合測試](../../backend/internal/bootstrap/classification_test.go)
+
 主要風險為錯綁帳號、權限擴張、分類競爭與版本歷史分叉。未決項目為建立者退出後的里程碑交接權責。完成決策前維持原資格限制。架構測試基準見 [依賴測試](../../backend/tests/architecture/dependency_test.go)，契約基準見 [能力清冊](../../api/contract/capabilities.json)。
+
+聊天室提名及委派同意授予一次連結資格，歸 Authorization 保存。Team 與 Repository 各自決定資源可否連結，並將現行交易傳給 Authorization 以核對及消耗提名。營運 CLI 與 HTTP 申請共用同一份提名資料，CLI 保留獨立的 IAM 信任邊界。這個拆分保留現有文件鍵、重送收據及撤權時點。[聊天室連結授權](../design/authorization.md#聊天室連結授權)
+
+成員資格查驗由 Membership 讀取關係和資格世代，資源生命週期由 Enterprise、Organization 或 Team 在呼叫端交易提供。Organization 擁有既有 Owner 狀態文件，邀請交易向它取得版本。這個安排保留原有撤權和邀請失效時點，也讓保存路徑只由資料所有者管理。[交易內的事實來源](../architecture/boundaries.md#交易內的事實來源)

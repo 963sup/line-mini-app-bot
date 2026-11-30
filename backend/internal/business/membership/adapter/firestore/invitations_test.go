@@ -1,7 +1,8 @@
 package membershipdb
 
 import (
-	"context"
+	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
+
 	"os"
 	"testing"
 
@@ -25,17 +26,14 @@ func TestAcceptRedeliveryPreservesMembershipAndAudit(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	store := Store{DB: db, Channel: uuid.NewString()}
+	store := Store{DB: db, Channel: uuid.NewString(), OrganizationScope: orgdb.ResourceScope, OwnerRevision: orgdb.OwnerRevision}
 	root := db.Collection("channels").Doc(store.Channel)
-	org := root.Collection("organizations").Doc(uuid.NewString())
-	if _, err := org.Create(ctx, map[string]any{"name": "Org"}); err != nil {
+	orgStore := orgdb.Store{DB: store.DB, Channel: store.Channel, OpenOrganization: OpenOrganization}
+	resource, err := orgStore.Create(ctx, "owner", "Org")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		return OpenOrganization(tx, root, org.ID, "owner")
-	}); err != nil {
-		t.Fatal(err)
-	}
+	org := root.Collection("organizations").Doc(resource.ID)
 	service := application.Service{Store: store, Code: func(_, event string) string { return event }}
 	code, err := service.Invite(ctx, "owner", "issue-event", org.ID)
 	if err != nil {
@@ -74,7 +72,7 @@ func TestFormalInvitationDepartureAndRejoin(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	store := Store{DB: db, Channel: uuid.NewString()}
+	store := Store{DB: db, Channel: uuid.NewString(), OrganizationScope: orgdb.ResourceScope, OwnerRevision: orgdb.OwnerRevision}
 	root := db.Collection("channels").Doc(store.Channel)
 	org := root.Collection("organizations").Doc(uuid.NewString())
 	if _, err := org.Create(ctx, map[string]any{"ownerUserId": "owner", "memberUserIds": []string{"stale"}}); err != nil {

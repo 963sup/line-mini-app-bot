@@ -12,17 +12,18 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/template"
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repository "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
 type templateRepositories struct {
-	r      repository.Repository
+	r      repositorydto.ContentScope
 	denied bool
 }
 
-func (p *templateRepositories) Get(context.Context, string, string) (repository.Repository, error) {
+func (p *templateRepositories) ContentScope(context.Context, string, string) (repositorydto.ContentScope, error) {
 	if p.denied {
-		return repository.Repository{}, repository.ErrNotFound
+		return repositorydto.ContentScope{}, repository.ErrNotFound
 	}
 	return p.r, nil
 }
@@ -225,7 +226,7 @@ func TestEmulatorPersonalTemplateAcrossRepositories(t *testing.T) {
 			t.Fatalf("list %s: %+v %v", actor, page, err)
 		}
 	}
-	apply := func(actor string, target repository.Repository, plan []template.Node) (dto.TemplateInstance, error) {
+	apply := func(actor string, target repositorydto.ContentScope, plan []template.Node) (dto.TemplateInstance, error) {
 		repos.r = target
 		return service.InstantiatePersonalTemplate(ctx, actor, target.ID, created.ID, "apply-personal-key", "", plan)
 	}
@@ -246,7 +247,7 @@ func TestEmulatorPersonalTemplateAcrossRepositories(t *testing.T) {
 	}
 	r2 := r
 	r2.ID = strings.Repeat("b", 32)
-	if _, err := store.repositoryRef(r2.ID).Set(ctx, map[string]any{"id": r2.ID, "ownerType": r2.OwnerType, "ownerId": r2.OwnerID, "version": 1, "status": r2.Status}); err != nil {
+	if _, err := store.repositoryRef(r2.ID).Set(ctx, map[string]any{"id": r2.ID, "ownerType": repository.OwnerOrganization, "ownerId": r2.OwnerID, "version": 1, "status": "ACTIVE"}); err != nil {
 		t.Fatal(err)
 	}
 	nodes[1].Quantity = "6400"

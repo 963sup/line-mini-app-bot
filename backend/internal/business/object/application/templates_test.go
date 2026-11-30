@@ -10,6 +10,7 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/template"
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repository "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
@@ -19,22 +20,22 @@ type templateStoreStub struct {
 	plan     []entity.Content
 }
 
-func (s *templateStoreStub) CreateTemplate(_ context.Context, _ repository.Repository, _, _ string, in dto.TemplateCreation) (dto.Template, error) {
+func (s *templateStoreStub) CreateTemplate(_ context.Context, _ repositorydto.ContentScope, _, _ string, in dto.TemplateCreation) (dto.Template, error) {
 	s.calls++
 	return dto.Template{Name: in.Name, Nodes: in.Nodes}, nil
 }
 
-func (s *templateStoreStub) ListTemplates(context.Context, repository.Repository, string, string) (dto.TemplatePage, error) {
+func (s *templateStoreStub) ListTemplates(context.Context, repositorydto.ContentScope, string, string) (dto.TemplatePage, error) {
 	s.calls++
 	return dto.TemplatePage{}, nil
 }
 
-func (s *templateStoreStub) GetTemplate(context.Context, repository.Repository, string) (dto.Template, error) {
+func (s *templateStoreStub) GetTemplate(context.Context, repositorydto.ContentScope, string) (dto.Template, error) {
 	s.calls++
 	return s.snapshot, nil
 }
 
-func (s *templateStoreStub) InstantiateTemplate(_ context.Context, _ repository.Repository, _, _ string, _ dto.Template, _ string, plan []entity.Content, _ ...[]template.Node) (dto.TemplateInstance, error) {
+func (s *templateStoreStub) InstantiateTemplate(_ context.Context, _ repositorydto.ContentScope, _, _ string, _ dto.Template, _ string, plan []entity.Content, _ ...[]template.Node) (dto.TemplateInstance, error) {
 	s.calls++
 	s.plan = plan
 	return dto.TemplateInstance{}, nil
@@ -72,7 +73,7 @@ func TestTemplateValidationAndAuthority(t *testing.T) {
 		t.Fatal(e)
 	}
 	store := &templateStoreStub{snapshot: dto.Template{ID: rid, RepositoryID: rid, Version: 1, Nodes: normalized.Nodes}}
-	repo := repository.Repository{ID: rid, OwnerType: repository.OwnerUser, OwnerID: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", Status: "ACTIVE"}
+	repo := repositorydto.ContentScope{ID: rid, OwnerID: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}
 	service := Service{Repositories: repositories{r: repo}, Store: &stubStore{}, Templates: store}
 	if _, e := service.InstantiateTemplate(t.Context(), "actor", rid, rid, strings.Repeat("k", 16), ""); e != nil {
 		t.Fatal(e)

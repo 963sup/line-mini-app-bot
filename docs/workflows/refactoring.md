@@ -89,4 +89,4 @@
 | Repository 的 milestones entity、application、Firestore、HTTP；Issue 引用           | Milestone 接管目標、期限及歷史，讀 Issue 統計                         | 原契約及文件鍵相容，空集合無百分比                                |
 | Repository 的 wiki entity、application、Firestore、HTTP                             | Wiki 接管頁面及修訂的原子提交                                         | 版本競爭、撤權後讀取及改名舊連結驗收                              |
 
-另案檢視 platform/line/groupapproval 的聊天室證明與業務同意規則；維持本次五個領域範圍。各階段通過原資格、重送、資料格式及依賴測試後，再切換下一個寫入端。
+聊天室同意的資料所有權及交易驗收見[聊天室連結授權](../design/authorization.md#聊天室連結授權)。各階段通過原資格、重送、資料格式及依賴測試後，再切換下一個寫入端。

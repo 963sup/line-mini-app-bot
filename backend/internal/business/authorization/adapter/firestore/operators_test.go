@@ -1,0 +1,43 @@
+package authorizationdb
+
+import (
+	"os"
+	"testing"
+
+	"cloud.google.com/go/firestore"
+	"github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
+	"github.com/google/uuid"
+)
+
+func TestNominationReplayAndRevision(t *testing.T) {
+	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
+		t.Skip("requires emulator")
+	}
+	ctx := t.Context()
+	db, err := firestore.NewClient(ctx, "demo-room-operator")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	store := Store{DB: db, Channel: uuid.NewString()}
+	group := "Caaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	c := domain.OperatorChange{Action: "nominate", User: uuid.NewString(), Expected: "none", Ticket: "ticket", Request: uuid.NewString()}
+	if err := store.ChangeOperator(ctx, group, c); err != nil {
+		t.Fatal(err)
+	}
+	revision, _, err := store.InspectOperator(ctx, group)
+	if err != nil {
+		t.Fatal(err)
+	}
+	revoke := domain.OperatorChange{Action: "revoke", Expected: revision, Ticket: "departure", Request: uuid.NewString()}
+	if err := store.ChangeOperator(ctx, group, revoke); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.ChangeOperator(ctx, group, c); err != nil {
+		t.Fatal(err)
+	}
+	revoke.Request = uuid.NewString()
+	if err := store.ChangeOperator(ctx, group, revoke); err == nil {
+		t.Fatal("stale revision accepted")
+	}
+}

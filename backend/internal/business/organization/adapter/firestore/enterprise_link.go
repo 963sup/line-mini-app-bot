@@ -3,14 +3,14 @@ package organizationdb
 import (
 	"cloud.google.com/go/firestore"
 	dto "github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/dto"
-	orgstore "github.com/963sup/line-mini-app-bot/internal/business/internal/adapter/firestore"
 	organization "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
+	firestoretx "github.com/963sup/line-mini-app-bot/internal/platform/firestore"
 )
 
 // AttachEnterprise joins the enterprise owner's transaction.
 func (s Store) AttachEnterprise(tx *firestore.Transaction, root *firestore.DocumentRef, actor, organizationID, enterpriseID string) error {
 	ref := root.Collection("organizations").Doc(organizationID)
-	doc, err := orgstore.Read[organizationDocument](tx, ref)
+	doc, err := firestoretx.Read[organizationDocument](tx, ref)
 	if err != nil {
 		return err
 	}

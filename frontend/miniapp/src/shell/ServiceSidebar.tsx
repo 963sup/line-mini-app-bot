@@ -17,6 +17,7 @@ import {
   Copy,
   X,
   SquarePen,
+  Search,
   ClipboardPenLine,
 } from "lucide-react";
 import { RepositoryProvider, useRepositories } from "../business/repository/RepositoryContext";
@@ -136,6 +137,12 @@ function NavigationSidebar({
         isActive: workflow === "repositories",
       }),
       icon: FolderOpen,
+    },
+    {
+      title: "探索儲存庫",
+      icon: Search,
+      url: "/miniapp/explore",
+      isActive: workflow === "explore",
     },
     {
       title: "出勤",

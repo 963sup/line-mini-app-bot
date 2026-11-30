@@ -10,6 +10,7 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/business/object/application/port"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/event"
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repository "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
@@ -17,7 +18,7 @@ var creationKey = regexp.MustCompile(`^[A-Za-z0-9_-]{16,128}$`)
 
 func ValidCreationKey(key string) bool { return creationKey.MatchString(key) }
 
-func Create(ctx context.Context, store port.Store, r repository.Repository, actor string, key string, c entity.Content) (entity.Object, error) {
+func Create(ctx context.Context, store port.Store, r repositorydto.ContentScope, actor string, key string, c entity.Content) (entity.Object, error) {
 	c, e := entity.NormalizeCreation(c)
 	if e != nil || !creationKey.MatchString(key) {
 		return entity.Object{}, entity.ErrInput
@@ -25,7 +26,7 @@ func Create(ctx context.Context, store port.Store, r repository.Repository, acto
 	return store.Create(ctx, r, actor, key, c)
 }
 
-func Update(ctx context.Context, store port.Store, r repository.Repository, actor string, id string, u entity.Update) (entity.Object, error) {
+func Update(ctx context.Context, store port.Store, r repositorydto.ContentScope, actor string, id string, u entity.Update) (entity.Object, error) {
 	if !repository.ValidID(id) {
 		return entity.Object{}, entity.ErrNotFound
 	}

@@ -1,6 +1,7 @@
 package firestore
 
 import (
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
@@ -107,7 +108,7 @@ func translate(e error) error {
 	return grpcstatus.NormalizeContextError(e)
 }
 
-func (s *Store) Get(ctx context.Context, r repositoryDomainEntity.Repository, id string) (result objectDomainEntity.Object, err error) {
+func (s *Store) Get(ctx context.Context, r repositorydto.ContentScope, id string) (result objectDomainEntity.Object, err error) {
 	defer func() { err = translate(err) }()
 	if !s.ready() {
 		return result, objectDomainEntity.ErrUnavailable
@@ -118,7 +119,7 @@ func (s *Store) Get(ctx context.Context, r repositoryDomainEntity.Repository, id
 
 type cursor struct{ Scope, ID string }
 
-func (s *Store) List(ctx context.Context, r repositoryDomainEntity.Repository, actor, token string, parent ...string) (result objectApplicationDto.Page, err error) {
+func (s *Store) List(ctx context.Context, r repositorydto.ContentScope, actor, token string, parent ...string) (result objectApplicationDto.Page, err error) {
 	defer func() { err = translate(err) }()
 	result.Items = []objectDomainEntity.Object{}
 	if !s.ready() {
@@ -166,7 +167,7 @@ func (s *Store) List(ctx context.Context, r repositoryDomainEntity.Repository, a
 	return result, nil
 }
 
-func (s *Store) checkWrite(tx *db.Transaction, r repositoryDomainEntity.Repository, actor string) error {
+func (s *Store) checkWrite(tx *db.Transaction, r repositorydto.ContentScope, actor string) error {
 	if s.RepositoryWritable == nil {
 		return objectDomainEntity.ErrUnavailable
 	}
@@ -186,7 +187,7 @@ type receipt struct {
 	PayloadHash   string `firestore:"payloadHash"`
 }
 
-func (s *Store) Create(ctx context.Context, r repositoryDomainEntity.Repository, actor, key string, c objectDomainEntity.Content) (result objectDomainEntity.Object, err error) {
+func (s *Store) Create(ctx context.Context, r repositorydto.ContentScope, actor, key string, c objectDomainEntity.Content) (result objectDomainEntity.Object, err error) {
 	defer func() { err = translate(err) }()
 	if !s.ready() {
 		return result, objectDomainEntity.ErrUnavailable
@@ -254,7 +255,7 @@ func (s *Store) Create(ctx context.Context, r repositoryDomainEntity.Repository,
 	return result, nil
 }
 
-func (s *Store) Update(ctx context.Context, r repositoryDomainEntity.Repository, actor, id string, u objectDomainEntity.Update) (result objectDomainEntity.Object, err error) {
+func (s *Store) Update(ctx context.Context, r repositorydto.ContentScope, actor, id string, u objectDomainEntity.Update) (result objectDomainEntity.Object, err error) {
 	defer func() { err = translate(err) }()
 	if !s.ready() {
 		return result, objectDomainEntity.ErrUnavailable

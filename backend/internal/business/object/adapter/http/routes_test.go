@@ -1,6 +1,7 @@
 package objecthttp
 
 import (
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
@@ -30,11 +31,11 @@ func (a auth) Authenticate(w http.ResponseWriter, _ *http.Request) (string, stri
 
 type repositories struct{ deny bool }
 
-func (r repositories) Get(_ context.Context, _, id string) (repositoryDomainEntity.Repository, error) {
+func (r repositories) ContentScope(_ context.Context, _, id string) (repositorydto.ContentScope, error) {
 	if r.deny {
-		return repositoryDomainEntity.Repository{}, repositoryDomainEntity.ErrNotFound
+		return repositorydto.ContentScope{}, repositoryDomainEntity.ErrNotFound
 	}
-	return repositoryDomainEntity.Repository{ID: id, OwnerType: repositoryDomainEntity.OwnerUser, OwnerID: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", Status: "ACTIVE"}, nil
+	return repositorydto.ContentScope{ID: id, OwnerID: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"}, nil
 }
 
 type store struct {
@@ -43,23 +44,23 @@ type store struct {
 	update objectDomainEntity.Update
 }
 
-func (s *store) List(context.Context, repositoryDomainEntity.Repository, string, string, ...string) (objectApplicationDto.Page, error) {
+func (s *store) List(context.Context, repositorydto.ContentScope, string, string, ...string) (objectApplicationDto.Page, error) {
 	s.calls++
 	return objectApplicationDto.Page{Items: []objectDomainEntity.Object{}}, nil
 }
 
-func (s *store) Get(context.Context, repositoryDomainEntity.Repository, string) (objectDomainEntity.Object, error) {
+func (s *store) Get(context.Context, repositorydto.ContentScope, string) (objectDomainEntity.Object, error) {
 	s.calls++
 	return objectDomainEntity.Object{}, objectDomainEntity.ErrNotFound
 }
 
-func (s *store) Create(_ context.Context, r repositoryDomainEntity.Repository, actor, _ string, c objectDomainEntity.Content) (objectDomainEntity.Object, error) {
+func (s *store) Create(_ context.Context, r repositorydto.ContentScope, actor, _ string, c objectDomainEntity.Content) (objectDomainEntity.Object, error) {
 	s.calls++
 	s.input = c
 	return objectDomainEntity.Object{Content: c, RepositoryID: r.ID, CreatorID: actor, Status: "not_started", Version: 1}, nil
 }
 
-func (s *store) Update(_ context.Context, _ repositoryDomainEntity.Repository, _, _ string, u objectDomainEntity.Update) (objectDomainEntity.Object, error) {
+func (s *store) Update(_ context.Context, _ repositorydto.ContentScope, _, _ string, u objectDomainEntity.Update) (objectDomainEntity.Object, error) {
 	s.calls++
 	s.update = u
 	return objectDomainEntity.Object{}, objectDomainEntity.ErrConflict

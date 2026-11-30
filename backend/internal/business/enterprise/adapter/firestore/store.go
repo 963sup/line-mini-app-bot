@@ -18,7 +18,7 @@ import (
 	"cloud.google.com/go/firestore"
 	"github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/dto"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/internal/adapter/firestore"
+	firestoretx "github.com/963sup/line-mini-app-bot/internal/platform/firestore"
 
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"github.com/google/uuid"
@@ -89,7 +89,7 @@ func (s Store) NavigationFacts(tx *firestore.Transaction, root *firestore.Docume
 			return nil, false, err
 		}
 		for _, id := range ids {
-			ent, err := orgstore.Read[enterpriseDocument](tx, root.Collection("enterprises").Doc(id))
+			ent, err := firestoretx.Read[enterpriseDocument](tx, root.Collection("enterprises").Doc(id))
 			if status.Code(err) == codes.NotFound {
 				continue
 			}
@@ -106,7 +106,7 @@ func (s Store) NavigationFacts(tx *firestore.Transaction, root *firestore.Docume
 
 func (s Store) CreateEnterprise(ctx context.Context, user, name string) (*dto.Link, error) {
 	id := uuid.NewString()
-	return orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*dto.Link, error) {
+	return firestoretx.RunChannel(ctx, s.DB, s.Channel, organizationDomainEntity.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*dto.Link, error) {
 		return s.CreateInTransaction(tx, root, user, id, strings.TrimSpace(name), true)
 	})
 }
@@ -123,7 +123,7 @@ func (s Store) CreateInTransaction(tx *firestore.Transaction, root *firestore.Do
 		return nil, organizationDomainEntity.ErrForbidden
 	}
 	if g.EnterpriseID != "" {
-		existing, e := orgstore.Read[enterpriseDocument](tx, root.Collection("enterprises").Doc(g.EnterpriseID))
+		existing, e := firestoretx.Read[enterpriseDocument](tx, root.Collection("enterprises").Doc(g.EnterpriseID))
 		if e != nil {
 			return nil, e
 		}
@@ -166,8 +166,8 @@ func (s Store) Enterprise(ctx context.Context, user, id string) (*dto.Detail, er
 	if s.Organizations == nil || s.Teams == nil {
 		return nil, errors.New("enterprise directory unavailable")
 	}
-	return orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*dto.Detail, error) {
-		ent, e := orgstore.Read[enterpriseDocument](tx, root.Collection("enterprises").Doc(id))
+	return firestoretx.RunChannel(ctx, s.DB, s.Channel, organizationDomainEntity.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*dto.Detail, error) {
+		ent, e := firestoretx.Read[enterpriseDocument](tx, root.Collection("enterprises").Doc(id))
 		if e != nil {
 			return nil, e
 		}
@@ -204,7 +204,7 @@ func (s Store) RunOrganizationLink(ctx context.Context, id, organization string,
 	if uuid.Validate(id) != nil || uuid.Validate(organization) != nil {
 		return nil, organizationDomainEntity.ErrInvalid
 	}
-	return orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*dto.Link, error) {
+	return firestoretx.RunChannel(ctx, s.DB, s.Channel, organizationDomainEntity.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*dto.Link, error) {
 		return apply(organizationLink{
 			enterpriseWork: enterpriseWork{store: s, tx: tx, ref: root.Collection("enterprises").Doc(id)},
 			attach: func(actor string) error {
@@ -224,7 +224,7 @@ type enterpriseWork struct {
 }
 
 func (w enterpriseWork) Enterprise(actor string) (port.EnterpriseFacts, error) {
-	ent, err := orgstore.Read[enterpriseDocument](w.tx, w.ref)
+	ent, err := firestoretx.Read[enterpriseDocument](w.tx, w.ref)
 	if err != nil {
 		return port.EnterpriseFacts{}, err
 	}
@@ -249,7 +249,7 @@ func (s Store) SetMemberRole(ctx context.Context, c command.MemberChange) error 
 	root := s.DB.Collection("channels").Doc(s.Channel)
 	ref := root.Collection("enterprises").Doc(c.EnterpriseID)
 	return s.DB.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		ent, err := orgstore.Read[enterpriseDocument](tx, ref)
+		ent, err := firestoretx.Read[enterpriseDocument](tx, ref)
 		if status.Code(err) == codes.NotFound {
 			return enterprise.ErrNotFound
 		}
@@ -302,4 +302,19 @@ func (s Store) SetMemberRole(ctx context.Context, c command.MemberChange) error 
 		}
 		return tx.Create(receipt, map[string]any{"resourceType": "enterprise", "resourceId": c.EnterpriseID, "actorUserId": c.Actor, "targetUserId": c.Target, "action": "set_enterprise_member_role", "role": c.Role, "fingerprint": fingerprint, "version": ent.MembershipVersion + 1, "at": firestore.ServerTimestamp})
 	})
+}
+
+func ResourceScope(tx *firestore.Transaction, root *firestore.DocumentRef, id string) (dto.Scope, error) {
+	var row struct {
+		Name     string `firestore:"name"`
+		Disabled bool   `firestore:"disabled"`
+	}
+	doc, err := tx.Get(root.Collection("enterprises").Doc(id))
+	if err != nil {
+		return dto.Scope{}, err
+	}
+	if err := doc.DataTo(&row); err != nil {
+		return dto.Scope{}, err
+	}
+	return dto.Scope{Name: row.Name, Disabled: row.Disabled}, nil
 }

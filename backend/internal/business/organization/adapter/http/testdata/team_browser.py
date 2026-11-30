@@ -16,6 +16,13 @@ with sync_playwright() as playwright:
     page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base + "/") else route.abort())
     page.goto(base + "/miniapp?menu=account")
     expect(page.get_by_role("heading",name="個人設定")).to_be_visible()
+    page.get_by_role("link", name="探索儲存庫", exact=True).click()
+    expect(page.get_by_role("search")).to_be_visible()
+    page.get_by_role("textbox", name="儲存庫名稱").fill("不存在的儲存庫")
+    with page.expect_response(lambda r: "/api/v1/explore?" in r.url) as search:
+        page.get_by_role("button", name="搜尋", exact=True).click()
+    assert search.value.status == 200, search.value.text()
+    expect(page.get_by_text("找不到結果。", exact=True)).to_be_visible()
     page.goto(base + "/miniapp?menu=teams")
     page.goto(base + "/miniapp?organization=" + org)
     page.get_by_role("tab", name="團隊", exact=True).click()
@@ -29,8 +36,8 @@ with sync_playwright() as playwright:
     expect(page.get_by_text("Browser room", exact=True)).to_be_visible()
     page.get_by_text("Browser room", exact=True).click()
     page.get_by_label("Browser room團隊功能").get_by_role("tab", name="成員", exact=True).click()
-    target = "U" + "b"*32
-    page.get_by_label("成員 LINE 使用者 ID").fill(target)
+    target = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    page.get_by_label("成員的平台使用者 ID").fill(target)
     def save_member():
         with page.expect_response(lambda r: r.request.method=="PUT" and r.url.endswith("/members/"+target)) as changed:
             page.get_by_role("button", name="儲存成員資格").click()
@@ -56,6 +63,7 @@ with sync_playwright() as playwright:
     assert correction.value.request.post_data_json["groupId"] == group
     assert correction.value.status == 202, correction.value.text()
     page.goto(base + "/miniapp?menu=group-setup&group=" + repo_group)
+    expect(page.get_by_text("目前沒有你可開啟的本群組儲存庫。", exact=True)).to_be_visible()
     page.get_by_text("建立新儲存庫", exact=True).click()
     page.get_by_label("儲存庫名稱").fill("Browser repository")
     with page.expect_response(lambda r: r.request.method == "PUT" and "/repositories/" in r.url) as created:

@@ -87,7 +87,7 @@ func (s *Service) allowed(ctx context.Context, user string, r repositoryDomainEn
 		if s.OwnerAccess == nil {
 			return false, repositoryDomainEntity.ErrUnavailable
 		}
-		return s.OwnerAccess.CanAccessOwner(ctx, string(repositoryDomainEntity.OwnerOrganization), id, actor)
+		return s.OwnerAccess.CanAccessOrganization(ctx, id, actor)
 	})
 }
 
@@ -115,6 +115,15 @@ func authorize(actor string, r repositoryDomainEntity.Repository, action authori
 	return allowed, err
 }
 
+// ContentScope returns only the facts needed by repository-scoped content.
+func (s *Service) ContentScope(ctx context.Context, actor, id string) (repositoryApplicationDto.ContentScope, error) {
+	r, err := s.Get(ctx, actor, id)
+	if err != nil {
+		return repositoryApplicationDto.ContentScope{}, err
+	}
+	return repositoryApplicationDto.ContentScope{ID: r.ID, OwnerID: r.OwnerID}, nil
+}
+
 // OwnerID returns the owner visible to the actor through the normal read path.
 func (s *Service) OwnerID(ctx context.Context, actor, id string) (string, string, error) {
 	item, err := s.Get(ctx, actor, id)
@@ -125,20 +134,7 @@ func (s *Service) OwnerID(ctx context.Context, actor, id string) (string, string
 }
 
 func (s *Service) ChangeLineBinding(ctx context.Context, actor, id, group, request string, linked bool) error {
-	err := s.Governance.ChangeLineBinding(ctx, actor, id, group, request, linked, "")
-	check, ok := err.(interface{ GroupMemberID() string })
-	if !ok {
-		return err
-	}
-	if s.VerifyGroupMember == nil {
-		return repositoryDomainEntity.ErrUnavailable
-	}
-	ok, err = s.VerifyGroupMember(ctx, group, check.GroupMemberID())
-	if err != nil {
-		return err
-	}
-	if !ok {
-		return repositoryDomainEntity.ErrNotFound
-	}
-	return s.Governance.ChangeLineBinding(ctx, actor, id, group, request, linked, check.GroupMemberID())
+	return authorization.CompleteBinding(ctx, group, s.VerifyGroupMember, func(signer string) error {
+		return s.Governance.ChangeLineBinding(ctx, actor, id, group, request, linked, signer)
+	}, repositoryDomainEntity.ErrNotFound, repositoryDomainEntity.ErrUnavailable)
 }

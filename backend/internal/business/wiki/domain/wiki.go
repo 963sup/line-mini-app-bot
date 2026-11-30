@@ -11,6 +11,9 @@ import (
 	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
+var ErrNotFound = errors.New("wiki page not found")
+var ErrUnavailable = errors.New("wiki unavailable")
+
 var ErrInput = errors.New("invalid wiki input")
 
 var ErrConflict = errors.New("wiki title, version or creation key conflicts")

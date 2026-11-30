@@ -3,20 +3,22 @@ package teamdb
 import (
 	"context"
 	"errors"
+	entdto "github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/dto"
 	account "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
+	orgdto "github.com/963sup/line-mini-app-bot/internal/business/organization/application/dto"
 	"slices"
 	"strings"
 	"time"
 
 	"cloud.google.com/go/firestore"
-	"github.com/963sup/line-mini-app-bot/internal/business/internal/adapter/firestore"
+	consent "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
 	membershipapp "github.com/963sup/line-mini-app-bot/internal/business/membership/application"
 	organizationDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
 	teamapp "github.com/963sup/line-mini-app-bot/internal/business/team/application"
 	teamApplicationDto "github.com/963sup/line-mini-app-bot/internal/business/team/application/dto"
 	groupport "github.com/963sup/line-mini-app-bot/internal/business/team/application/port"
 	teamdomain "github.com/963sup/line-mini-app-bot/internal/business/team/domain"
-	"github.com/963sup/line-mini-app-bot/internal/platform/line/groupapproval"
+	firestoretx "github.com/963sup/line-mini-app-bot/internal/platform/firestore"
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
 	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
@@ -43,12 +45,12 @@ type roomDocument struct {
 	LineEventID      string `firestore:"lineEventId"`
 	Name             string `firestore:"name"`
 }
-type parentDocument struct {
-	Disabled   bool   `firestore:"disabled"`
-	Enterprise string `firestore:"enterpriseId"`
-}
-
 type Store struct {
+	OrganizationScope func(*firestore.Transaction, *firestore.DocumentRef, string) (orgdto.Scope, error)
+	EnterpriseScope   func(*firestore.Transaction, *firestore.DocumentRef, string) (entdto.Scope, error)
+	ConsumeBinding    func(*firestore.Transaction, *firestore.DocumentRef, consent.Binding, time.Time, string) error
+	DirectNomination  func(*firestore.Transaction, *firestore.DocumentRef, string, string) (func() error, error)
+
 	EnterpriseRole       func(*firestore.Transaction, *firestore.DocumentRef, string, string) (string, error)
 	OrganizationOwner    func(*firestore.Transaction, *firestore.DocumentRef, string) (string, error)
 	DB                   *firestore.Client
@@ -67,8 +69,8 @@ func (s Store) IsTeamMember(ctx context.Context, teamID, actor string) (bool, er
 	if s.TeamMember == nil {
 		return false, groupport.ErrUnavailable
 	}
-	result, err := orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*bool, error) {
-		team, err := orgstore.Read[teamDocument](tx, root.Collection("teams").Doc(teamID))
+	result, err := firestoretx.RunChannel(ctx, s.DB, s.Channel, organizationDomainEntity.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*bool, error) {
+		team, err := firestoretx.Read[teamDocument](tx, root.Collection("teams").Doc(teamID))
 		if status.Code(err) == codes.NotFound {
 			return nil, nil
 		}
@@ -84,9 +86,9 @@ func (s Store) IsTeamMember(ctx context.Context, teamID, actor string) (bool, er
 	return err == nil && result != nil && *result, err
 }
 
-func (s Store) managementAuthority(tx *firestore.Transaction, root *firestore.DocumentRef, kind, id, user string, doc parentDocument) (teamdomain.AssignmentAuthority, error) {
-	a := teamdomain.AssignmentAuthority{Disabled: doc.Disabled}
-	if doc.Disabled {
+func (s Store) managementAuthority(tx *firestore.Transaction, root *firestore.DocumentRef, kind, id, user string, disabled bool) (teamdomain.AssignmentAuthority, error) {
+	a := teamdomain.AssignmentAuthority{Disabled: disabled}
+	if disabled {
 		return a, nil
 	}
 	if kind == "enterprise" && s.EnterpriseRole != nil {
@@ -112,9 +114,9 @@ func (s Store) CommitActivation(ctx context.Context, cmd teamdomain.Activation, 
 	if s.OpenMembership == nil || s.RequireParentManager == nil {
 		return groupport.ErrUnavailable
 	}
-	_, err := orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*struct{}, error) {
+	_, err := firestoretx.RunChannel(ctx, s.DB, s.Channel, organizationDomainEntity.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*struct{}, error) {
 		ref := root.Collection("teams").Doc(cmd.TeamID)
-		team, err := orgstore.Read[teamDocument](tx, ref)
+		team, err := firestoretx.Read[teamDocument](tx, ref)
 		unopened := status.Code(err) == codes.NotFound
 		if !unopened && err != nil {
 			return nil, err
@@ -123,26 +125,25 @@ func (s Store) CommitActivation(ctx context.Context, cmd teamdomain.Activation, 
 		var roomRef *firestore.DocumentRef
 		var room roomDocument
 		state.Active = state.Active || unopened
-		var nomination *firestore.DocumentRef
+		var consumeNomination func() error
 		if unopened && cmd.GroupID != "" {
 			roomRef = root.Collection("teamLineGroups").Doc(cmd.GroupID)
-			room, err = orgstore.Read[roomDocument](tx, roomRef)
+			room, err = firestoretx.Read[roomDocument](tx, roomRef)
 			if err != nil {
 				return nil, err
 			}
 			if room.TeamID != "" {
 				return nil, teamdomain.ErrActivationConflict
 			}
-			nomination = root.Collection("lineGroupSetupOperators").Doc(cmd.GroupID)
-			grant, err := tx.Get(nomination)
-			if status.Code(err) == codes.NotFound {
+			if s.DirectNomination == nil {
+				return nil, groupport.ErrUnavailable
+			}
+			consumeNomination, err = s.DirectNomination(tx, root, cmd.GroupID, cmd.Actor)
+			if errors.Is(err, consent.ErrDenied) {
 				return nil, teamdomain.ErrActivationDenied
 			}
 			if err != nil {
 				return nil, err
-			}
-			if grant.Data()["userId"] != cmd.Actor {
-				return nil, teamdomain.ErrActivationDenied
 			}
 			state.Disconnected = room.LineDisconnected || room.LineEventID == ""
 		} else if !unopened && (team.Scope == "" || cmd.GroupID != "" && team.GroupID != cmd.GroupID) {
@@ -170,7 +171,7 @@ func (s Store) CommitActivation(ctx context.Context, cmd teamdomain.Activation, 
 			if err := tx.Create(ref.Collection("lineBindingChanges").Doc("activation"), map[string]any{"actorUserId": cmd.Actor, "groupId": cmd.GroupID, "linked": true, "at": firestore.ServerTimestamp}); err != nil {
 				return nil, err
 			}
-			if err := tx.Delete(nomination); err != nil {
+			if err := consumeNomination(); err != nil {
 				return nil, err
 			}
 			if err := tx.Update(roomRef, []firestore.Update{{Path: "teamId", Value: cmd.TeamID}}); err != nil {
@@ -186,7 +187,7 @@ func (s Store) CommitActivation(ctx context.Context, cmd teamdomain.Activation, 
 }
 
 func (s Store) RunAssignment(ctx context.Context, organizationID, teamID string, apply func(teamapp.AssignmentWork) error) error {
-	_, err := orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*struct{}, error) {
+	_, err := firestoretx.RunChannel(ctx, s.DB, s.Channel, organizationDomainEntity.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*struct{}, error) {
 		if uuid.Validate(organizationID) != nil || !validTeamID(teamID) {
 			return nil, organizationDomainEntity.ErrInvalid
 		}
@@ -203,23 +204,29 @@ type assignmentWork struct {
 }
 
 func (w assignmentWork) Scope() (teamdomain.AssignmentScope, error) {
-	org, err := orgstore.Read[parentDocument](w.tx, w.organization)
+	if w.store.OrganizationScope == nil {
+		return teamdomain.AssignmentScope{}, groupport.ErrUnavailable
+	}
+	org, err := w.store.OrganizationScope(w.tx, w.root, w.organization.ID)
 	if err != nil {
 		return teamdomain.AssignmentScope{}, err
 	}
-	team, err := orgstore.Read[teamDocument](w.tx, w.root.Collection("teams").Doc(w.teamID))
+	team, err := firestoretx.Read[teamDocument](w.tx, w.root.Collection("teams").Doc(w.teamID))
 	if err != nil {
 		return teamdomain.AssignmentScope{}, err
 	}
-	return teamdomain.AssignmentScope{OrganizationActive: !org.Disabled, TeamActive: team.Status == "ACTIVE", TeamDisabled: team.Disabled, EnterpriseID: org.Enterprise, TeamScope: team.Scope, TeamManagerID: team.Manager}, nil
+	return teamdomain.AssignmentScope{OrganizationActive: !org.Disabled, TeamActive: team.Status == "ACTIVE", TeamDisabled: team.Disabled, EnterpriseID: org.EnterpriseID, TeamScope: team.Scope, TeamManagerID: team.Manager}, nil
 }
 
 func (w assignmentWork) Authority(enterpriseID, actor string) (teamdomain.AssignmentAuthority, error) {
-	ent, err := orgstore.Read[parentDocument](w.tx, w.root.Collection("enterprises").Doc(enterpriseID))
+	if w.store.EnterpriseScope == nil {
+		return teamdomain.AssignmentAuthority{}, groupport.ErrUnavailable
+	}
+	ent, err := w.store.EnterpriseScope(w.tx, w.root, enterpriseID)
 	if err != nil {
 		return teamdomain.AssignmentAuthority{}, err
 	}
-	return w.store.managementAuthority(w.tx, w.root, "enterprise", enterpriseID, actor, ent)
+	return w.store.managementAuthority(w.tx, w.root, "enterprise", enterpriseID, actor, ent.Disabled)
 }
 
 func (w assignmentWork) Save(assigned bool) error {
@@ -231,12 +238,15 @@ func (w assignmentWork) Save(assigned bool) error {
 }
 
 func (s Store) List(ctx context.Context, user string, organizationId string) (*teamApplicationDto.Listing, error) {
-	snapshot, err := orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*teamApplicationDto.Listing, error) {
+	snapshot, err := firestoretx.RunChannel(ctx, s.DB, s.Channel, organizationDomainEntity.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*teamApplicationDto.Listing, error) {
 		if uuid.Validate(organizationId) != nil {
 			return nil, organizationDomainEntity.ErrInvalid
 		}
 		ref := root.Collection("organizations").Doc(organizationId)
-		org, e := orgstore.Read[parentDocument](tx, ref)
+		if s.OrganizationScope == nil {
+			return nil, groupport.ErrUnavailable
+		}
+		org, e := s.OrganizationScope(tx, root, organizationId)
 		if e != nil {
 			return nil, e
 		}
@@ -270,19 +280,19 @@ func (s Store) List(ctx context.Context, user string, organizationId string) (*t
 			return nil, e
 		}
 		for _, doc := range links {
-			team, e := orgstore.Read[teamDocument](tx, teams.Doc(doc.Ref.ID))
+			team, e := firestoretx.Read[teamDocument](tx, teams.Doc(doc.Ref.ID))
 			if status.Code(e) == codes.NotFound {
 				continue
 			}
 			if e != nil {
 				return nil, e
 			}
-			scope := teamdomain.AssignmentScope{EnterpriseID: org.Enterprise, TeamScope: team.Scope, TeamManagerID: team.Manager}
+			scope := teamdomain.AssignmentScope{EnterpriseID: org.EnterpriseID, TeamScope: team.Scope, TeamManagerID: team.Manager}
 			if scope.TeamManagedByEnterprise() {
 				candidates[doc.Ref.ID] = team
 			}
 		}
-		authority, e := s.managementAuthority(tx, root, "organization", organizationId, user, org)
+		authority, e := s.managementAuthority(tx, root, "organization", organizationId, user, org.Disabled)
 		if e != nil {
 			return nil, e
 		}
@@ -313,7 +323,7 @@ func (s Store) CommitLineBinding(ctx context.Context, cmd teamdomain.LineBinding
 	if !validTeamID(cmd.TeamID) || !validTeamID(cmd.RequestID) || !lineid.ValidGroup(cmd.GroupID) || !account.ValidUserID(cmd.Actor) {
 		return organizationDomainEntity.ErrInvalid
 	}
-	_, err := orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*struct{}, error) {
+	_, err := firestoretx.RunChannel(ctx, s.DB, s.Channel, organizationDomainEntity.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*struct{}, error) {
 		ref := root.Collection("teams").Doc(cmd.TeamID)
 		team, updated, err := s.managedTeam(tx, root, ref, cmd.Actor)
 		if err != nil {
@@ -332,7 +342,7 @@ func (s Store) CommitLineBinding(ctx context.Context, cmd teamdomain.LineBinding
 			return nil, err
 		}
 		roomRef := root.Collection("teamLineGroups").Doc(cmd.GroupID)
-		room, err := orgstore.Read[roomDocument](tx, roomRef)
+		room, err := firestoretx.Read[roomDocument](tx, roomRef)
 		if err != nil {
 			return nil, err
 		}
@@ -344,21 +354,17 @@ func (s Store) CommitLineBinding(ctx context.Context, cmd teamdomain.LineBinding
 			if room.LineDisconnected || room.LineEventID == "" {
 				return nil, teamdomain.ErrActivationDenied
 			}
-			grant := root.Collection("lineGroupSetupOperators").Doc(cmd.GroupID)
-			signer, err := groupapproval.Signer(tx, root, cmd.GroupID, cmd.RequestID, cmd.Actor, "team", cmd.TeamID, updated)
-			if errors.Is(err, groupapproval.ErrDenied) {
+			if s.ConsumeBinding == nil {
+				return nil, groupport.ErrUnavailable
+			}
+			err := s.ConsumeBinding(tx, root, consent.Binding{Group: cmd.GroupID, Request: cmd.RequestID, Actor: cmd.Actor, Kind: "team", Target: cmd.TeamID}, updated, verifiedUser)
+			if errors.Is(err, consent.ErrDenied) {
 				return nil, teamdomain.ErrActivationDenied
 			}
-			if errors.Is(err, groupapproval.ErrConflict) {
+			if errors.Is(err, consent.ErrConflict) {
 				return nil, teamdomain.ErrActivationConflict
 			}
 			if err != nil {
-				return nil, err
-			}
-			if signer != verifiedUser {
-				return nil, groupapproval.CheckMember(signer)
-			}
-			if err := tx.Delete(grant); err != nil {
 				return nil, err
 			}
 			groupID, teamID = cmd.GroupID, cmd.TeamID
@@ -405,7 +411,7 @@ func (s Store) GetLineBinding(ctx context.Context, actor, id string) (*string, e
 	if !validTeamID(id) {
 		return nil, organizationDomainEntity.ErrInvalid
 	}
-	return orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*string, error) {
+	return firestoretx.RunChannel(ctx, s.DB, s.Channel, organizationDomainEntity.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*string, error) {
 		team, _, err := s.managedTeam(tx, root, root.Collection("teams").Doc(id), actor)
 		if err != nil || team.GroupID == "" {
 			return nil, err
@@ -421,15 +427,15 @@ func (s Store) GroupTeam(ctx context.Context, actor, group string) (*teamApplica
 	if s.TeamMember == nil {
 		return nil, groupport.ErrUnavailable
 	}
-	return orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*teamApplicationDto.LinkedTeam, error) {
-		room, err := orgstore.Read[roomDocument](tx, root.Collection("teamLineGroups").Doc(group))
+	return firestoretx.RunChannel(ctx, s.DB, s.Channel, organizationDomainEntity.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*teamApplicationDto.LinkedTeam, error) {
+		room, err := firestoretx.Read[roomDocument](tx, root.Collection("teamLineGroups").Doc(group))
 		if err != nil {
 			return nil, err
 		}
 		if !validTeamID(room.TeamID) || room.LineDisconnected || room.LineEventID == "" {
 			return nil, organizationDomainEntity.ErrNotFound
 		}
-		team, err := orgstore.Read[teamDocument](tx, root.Collection("teams").Doc(room.TeamID))
+		team, err := firestoretx.Read[teamDocument](tx, root.Collection("teams").Doc(room.TeamID))
 		if err != nil {
 			return nil, err
 		}
@@ -445,4 +451,10 @@ func (s Store) GroupTeam(ctx context.Context, actor, group string) (*teamApplica
 		}
 		return &teamApplicationDto.LinkedTeam{TeamID: room.TeamID, Name: team.Name, ManagementScope: team.Scope, ManagementID: team.Manager}, nil
 	})
+}
+
+// MembershipParent supplies the current management scope in Membership's transaction.
+func MembershipParent(tx *firestore.Transaction, root *firestore.DocumentRef, id string) (scope, parent string, active bool, err error) {
+	team, err := firestoretx.Read[teamDocument](tx, root.Collection("teams").Doc(id))
+	return team.Scope, team.Manager, team.Status == "ACTIVE" && !team.Disabled, err
 }

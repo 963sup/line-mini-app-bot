@@ -12,7 +12,6 @@ flowchart LR
   Web --> App
   Tasks["Cloud Tasks / jobs"] --> App
   App --> Firestore
-  App --> Storage["Cloud Storage"]
   App --> AI["OpenAI / Gemini"]
   App --> Weather["CWA"]
 ```
@@ -25,7 +24,6 @@ flowchart LR
   Go -->|提供頁面及資產| Browser
   Bot["LINE Platform"] -->|簽章 Webhook| Go
   Go -->|讀寫／交易| DB[(Firestore)]
-  Go -->|檔案內容| GCS[(Cloud Storage)]
   Go -->|排程工作| Queue[Cloud Tasks]
   Queue -->|OIDC 工作請求| Go
   Go -->|發布已提交的數量異動| Topic[Pub/Sub]

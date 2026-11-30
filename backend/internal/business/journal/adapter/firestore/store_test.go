@@ -70,7 +70,7 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	organizations := orgdb.Store{OrganizationMember: membershipdb.OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs, DB: client, Channel: channel}
+	organizations := orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs, DB: client, Channel: channel}
 	if _, err := membershipfixture.Organization(ctx, client.Collection("channels").Doc(channel).Collection("organizations").Doc(owner), "writer"); err != nil {
 		t.Fatal(err)
 	}

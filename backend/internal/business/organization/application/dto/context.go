@@ -36,3 +36,9 @@ type Context struct {
 	Selected            *Selected
 	CanSwitch           bool
 }
+
+// Scope is the organization projection needed for parent qualification and team assignment.
+type Scope struct {
+	Name, EnterpriseID string
+	Disabled           bool
+}

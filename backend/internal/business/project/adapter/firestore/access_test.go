@@ -45,12 +45,6 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-type membership struct{}
-
-func (membership) IsMember(_ context.Context, _, actor string) (bool, error) {
-	return actor != "outsider", nil
-}
-
 type sourceAccess struct {
 	root               *db.DocumentRef
 	denied             bool
@@ -118,7 +112,7 @@ func TestSourceHydrationFailurePreservesProjectMetadata(t *testing.T) {
 	if _, err = issue.Set(ctx, issueData); err != nil {
 		t.Fatal(err)
 	}
-	store := &projectDB.Store{OrganizationVisible: (orgdb.Store{OrganizationMember: membershipdb.OrganizationMember}).VisibleTo, Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}
+	store := &projectDB.Store{OrganizationVisible: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember}).VisibleTo, Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}
 	svc := &projectApplication.Service{AuthorizeOrganization: store.AuthorizeOrganization, Sources: &sourceAccess{root: root}, Store: store}
 	created, err := svc.Create(ctx, "owner", "organization", gid, "source-failure-key-001", projectDomainEntity.Content{Title: "owned metadata", SourceRepositoryID: rid})
 	if err != nil {
@@ -201,7 +195,7 @@ func TestOrganizationProjectStorageAndAuthorization(t *testing.T) {
 		t.Fatal(err)
 	}
 	source := &sourceAccess{root: root}
-	store := &projectDB.Store{OrganizationVisible: (orgdb.Store{OrganizationMember: membershipdb.OrganizationMember}).VisibleTo, Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}
+	store := &projectDB.Store{OrganizationVisible: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember}).VisibleTo, Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}
 	svc := &projectApplication.Service{AuthorizeOrganization: store.AuthorizeOrganization, Sources: source, Store: store}
 	content := projectDomainEntity.Content{Title: "Organization project", SourceRepositoryID: rid}
 	key := "stable-create-key-0001"
@@ -512,7 +506,7 @@ func TestCopyPersonalProjectToOrganization(t *testing.T) {
 		}
 	})
 	channel := "copy-" + strconv.FormatInt(time.Now().UnixNano(), 10)
-	store := &projectDB.Store{Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel, OrganizationVisible: (orgdb.Store{OrganizationMember: membershipdb.OrganizationMember}).VisibleTo}
+	store := &projectDB.Store{Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel, OrganizationVisible: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember}).VisibleTo}
 	root := client.Collection("channels").Doc(store.ChannelID)
 	// A user and an organization may have identical IDs in separate owner namespaces.
 	actor := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
@@ -625,6 +619,6 @@ func TestCopyPersonalProjectToOrganization(t *testing.T) {
 
 func projectSourceReaders(client *db.Client, channel string) projectDB.SourceReaders {
 	root := client.Collection("channels").Doc(channel)
-	repos := &repoDB.Store{Client: client, ChannelID: root.ID, OrganizationVisible: (orgdb.Store{OrganizationMember: membershipdb.OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).VisibleTo}
+	repos := &repoDB.Store{Client: client, ChannelID: root.ID, OrganizationVisible: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).VisibleTo}
 	return projectDB.SourceReaders{RepositoryAccess: repos.CanReadOwned, Issue: issuedb.ProjectReference, Discussion: discussiondb.ProjectReference, Object: objectdb.ProjectReference}
 }

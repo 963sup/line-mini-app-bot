@@ -74,7 +74,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 		}
 	}
 	access := &sourceAccess{root: root}
-	store := &projectDB.Store{Sources: projectSourceReaders(client, root.ID), Client: client, ChannelID: root.ID, OrganizationVisible: (orgdb.Store{OrganizationMember: membershipdb.OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).VisibleTo}
+	store := &projectDB.Store{Sources: projectSourceReaders(client, root.ID), Client: client, ChannelID: root.ID, OrganizationVisible: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).VisibleTo}
 	svc := &projectApplication.Service{AuthorizeOrganization: store.AuthorizeOrganization, Sources: access, Store: store}
 	project, e := svc.Create(ctx, "owner", "organization", gid, "typed-reference-project", projectDomainEntity.Content{Title: "Existing project", SourceRepositoryID: rid})
 	if e != nil {

@@ -12,6 +12,9 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 )
 
+// Issuer identifies verified LINE Login subjects in provider-scoped bindings.
+const Issuer = "https://access.line.me"
+
 type Verifier struct {
 	ChannelID string
 	Client    *http.Client
@@ -53,7 +56,7 @@ func (v *Verifier) Verify(ctx context.Context, token string) (authentication.Pri
 	if err := json.NewDecoder(io.LimitReader(response.Body, 16<<10)).Decode(&claims); err != nil {
 		return authentication.Principal{}, authentication.ErrInvalidResponse
 	}
-	validChannel := claims.Issuer == "https://access.line.me" && claims.Audience == v.ChannelID
+	validChannel := claims.Issuer == Issuer && claims.Audience == v.ChannelID
 	validUser := claims.Subject != "" && claims.Expires > time.Now().Unix()
 	if !validChannel || !validUser {
 		return authentication.Principal{}, authentication.ErrInvalidClaims

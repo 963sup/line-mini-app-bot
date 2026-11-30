@@ -43,9 +43,12 @@ func NormalizeName(name string) (string, error) {
 
 func NameKey(name string) string { return strings.ToLower(name) }
 
+// MaxAssignments bounds the labels on one classified resource.
+const MaxAssignments = 10
+
 // NormalizeIDs treats references as a bounded set and returns an independent slice.
 func NormalizeIDs(ids []string) ([]string, error) {
-	if len(ids) > 10 {
+	if len(ids) > MaxAssignments {
 		return nil, ErrInput
 	}
 	result := append([]string{}, ids...)

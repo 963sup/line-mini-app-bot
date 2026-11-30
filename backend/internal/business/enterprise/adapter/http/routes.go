@@ -2,13 +2,12 @@ package enterprisehttp
 
 import (
 	"context"
-	organization "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
 	"net/http"
 
 	"github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/command"
 	"github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/port"
-	"github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/query"
 	"github.com/963sup/line-mini-app-bot/internal/business/internal/adapter/http"
+	organization "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 )
 
@@ -24,13 +23,13 @@ func (h Handler) CreateEnterprise(w http.ResponseWriter, r *http.Request) {
 		if err := orghttp.Decode(r, w, &input); err != nil {
 			return nil, err
 		}
-		return enterpriseLinkResponse(command.Create(ctx, h.Store, user, input.Name))
+		return enterpriseLinkResponse(h.Store.CreateEnterprise(ctx, user, input.Name))
 	})
 }
 
 func (h Handler) GetEnterprise(w http.ResponseWriter, r *http.Request, enterpriseId string) {
 	orghttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
-		return enterpriseResponse(query.Detail(ctx, h.Store, user, enterpriseId))
+		return enterpriseResponse(h.Store.Enterprise(ctx, user, enterpriseId))
 	})
 }
 
@@ -68,7 +67,7 @@ func (h Handler) SetEnterpriseMemberRole(w http.ResponseWriter, r *http.Request,
 
 func (h Handler) GetEnterpriseMembershipState(w http.ResponseWriter, r *http.Request, enterpriseId string) {
 	orghttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
-		detail, err := query.Detail(ctx, h.Store, user, enterpriseId)
+		detail, err := h.Store.Enterprise(ctx, user, enterpriseId)
 		if err != nil {
 			return nil, err
 		}

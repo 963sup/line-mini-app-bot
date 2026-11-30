@@ -10,12 +10,13 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/event"
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repository "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	key "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"google.golang.org/api/iterator"
 )
 
-func (s *Store) ListQuantityChanges(ctx context.Context, r repository.Repository, actor, token string) (page dto.QuantityChangePage, err error) {
+func (s *Store) ListQuantityChanges(ctx context.Context, r repositorydto.ContentScope, actor, token string) (page dto.QuantityChangePage, err error) {
 	defer func() { err = translate(err) }()
 	if !s.ready() {
 		return page, entity.ErrUnavailable

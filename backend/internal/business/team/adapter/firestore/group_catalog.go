@@ -3,13 +3,14 @@ package teamdb
 import (
 	"context"
 	"encoding/base64"
+	organizationDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
 	"strings"
 
 	"cloud.google.com/go/firestore"
-	"github.com/963sup/line-mini-app-bot/internal/business/internal/adapter/firestore"
 	groupdto "github.com/963sup/line-mini-app-bot/internal/business/team/application/dto"
 	groupport "github.com/963sup/line-mini-app-bot/internal/business/team/application/port"
 	groupentity "github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
+	firestoretx "github.com/963sup/line-mini-app-bot/internal/platform/firestore"
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
 	"google.golang.org/grpc/codes"
@@ -26,8 +27,8 @@ func (s GroupCatalog) Get(ctx context.Context, actor, id string) (groupentity.Gr
 	if actor == "" || !lineid.ValidGroup(id) {
 		return groupentity.Group{}, groupentity.ErrNotFound
 	}
-	result, err := orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*groupentity.Group, error) {
-		room, err := orgstore.Read[roomDocument](tx, root.Collection("teamLineGroups").Doc(id))
+	result, err := firestoretx.RunChannel(ctx, s.DB, s.Channel, organizationDomainEntity.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*groupentity.Group, error) {
+		room, err := firestoretx.Read[roomDocument](tx, root.Collection("teamLineGroups").Doc(id))
 		if status.Code(err) == codes.NotFound {
 			return nil, nil
 		}
@@ -67,7 +68,7 @@ func (s GroupCatalog) readGroup(tx *firestore.Transaction, root *firestore.Docum
 		return nil, nil
 	}
 	if groupID == "" {
-		room, err := orgstore.Read[roomDocument](tx, root.Collection("teamLineGroups").Doc(team.GroupID))
+		room, err := firestoretx.Read[roomDocument](tx, root.Collection("teamLineGroups").Doc(team.GroupID))
 		if status.Code(err) == codes.NotFound {
 			return nil, nil
 		}
@@ -105,7 +106,7 @@ func (s GroupCatalog) List(ctx context.Context, actor, cursor string) (groupdto.
 		}
 		after = id
 	}
-	result, err := orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*groupdto.Page, error) {
+	result, err := firestoretx.RunChannel(ctx, s.DB, s.Channel, organizationDomainEntity.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*groupdto.Page, error) {
 		page := &groupdto.Page{Items: []groupentity.Group{}}
 		if s.Candidates == nil {
 			return nil, groupport.ErrUnavailable

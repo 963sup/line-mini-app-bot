@@ -1,6 +1,7 @@
 package application
 
 import (
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
@@ -86,11 +87,11 @@ func TestUpdateAuthorityVersionAndProvenance(t *testing.T) {
 }
 
 type repositories struct {
-	r repositoryDomainEntity.Repository
+	r repositorydto.ContentScope
 	e error
 }
 
-func (r repositories) Get(context.Context, string, string) (repositoryDomainEntity.Repository, error) {
+func (r repositories) ContentScope(context.Context, string, string) (repositorydto.ContentScope, error) {
 	return r.r, r.e
 }
 
@@ -99,25 +100,25 @@ type stubStore struct {
 	scope string
 }
 
-func (s *stubStore) List(_ context.Context, r repositoryDomainEntity.Repository, _, _ string, _ ...string) (objectApplicationDto.Page, error) {
+func (s *stubStore) List(_ context.Context, r repositorydto.ContentScope, _, _ string, _ ...string) (objectApplicationDto.Page, error) {
 	s.calls++
 	s.scope = r.ID
 	return objectApplicationDto.Page{}, nil
 }
 
-func (s *stubStore) Get(_ context.Context, r repositoryDomainEntity.Repository, _ string) (objectDomainEntity.Object, error) {
+func (s *stubStore) Get(_ context.Context, r repositorydto.ContentScope, _ string) (objectDomainEntity.Object, error) {
 	s.calls++
 	s.scope = r.ID
 	return objectDomainEntity.Object{}, nil
 }
 
-func (s *stubStore) Create(_ context.Context, r repositoryDomainEntity.Repository, _, _ string, _ objectDomainEntity.Content) (objectDomainEntity.Object, error) {
+func (s *stubStore) Create(_ context.Context, r repositorydto.ContentScope, _, _ string, _ objectDomainEntity.Content) (objectDomainEntity.Object, error) {
 	s.calls++
 	s.scope = r.ID
 	return objectDomainEntity.Object{}, nil
 }
 
-func (s *stubStore) Update(_ context.Context, r repositoryDomainEntity.Repository, _, _ string, _ objectDomainEntity.Update) (objectDomainEntity.Object, error) {
+func (s *stubStore) Update(_ context.Context, r repositorydto.ContentScope, _, _ string, _ objectDomainEntity.Update) (objectDomainEntity.Object, error) {
 	s.calls++
 	s.scope = r.ID
 	return objectDomainEntity.Object{}, nil
@@ -125,7 +126,7 @@ func (s *stubStore) Update(_ context.Context, r repositoryDomainEntity.Repositor
 
 func TestServiceScopesEveryOperation(t *testing.T) {
 	id := strings.Repeat("a", 32)
-	r := repositoryDomainEntity.Repository{ID: id, OwnerType: repositoryDomainEntity.OwnerUser, OwnerID: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", Status: "ACTIVE"}
+	r := repositorydto.ContentScope{ID: id, OwnerID: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"}
 	store := &stubStore{}
 	s := Service{Repositories: repositories{r: r}, Store: store}
 	ctx := context.Background()
@@ -135,7 +136,7 @@ func TestServiceScopesEveryOperation(t *testing.T) {
 	if store.scope != id || store.calls != 1 {
 		t.Fatal(store)
 	}
-	for _, rr := range []repositories{{r: r, e: repositoryDomainEntity.ErrNotFound}, {r: repositoryDomainEntity.Repository{ID: id, Status: "INACTIVE"}}, {r: repositoryDomainEntity.Repository{ID: strings.Repeat("b", 32), OwnerType: r.OwnerType, OwnerID: r.OwnerID, Status: "ACTIVE"}}} {
+	for _, rr := range []repositories{{r: r, e: repositoryDomainEntity.ErrNotFound}, {r: repositorydto.ContentScope{ID: id, OwnerID: ""}}, {r: repositorydto.ContentScope{ID: strings.Repeat("b", 32), OwnerID: r.OwnerID}}} {
 		s.Repositories = rr
 		preparer := &captureDocument{}
 		s.CandidatePreparer = preparer
@@ -172,7 +173,7 @@ func (c *captureDocument) PrepareCandidates(_ context.Context, actor, repository
 func TestExtractCandidatesDelegatesWithoutWriting(t *testing.T) {
 	id := strings.Repeat("a", 32)
 	store := &stubStore{}
-	s := Service{Repositories: repositories{r: repositoryDomainEntity.Repository{ID: id, OwnerType: repositoryDomainEntity.OwnerUser, OwnerID: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", Status: "ACTIVE"}}, Store: store}
+	s := Service{Repositories: repositories{r: repositorydto.ContentScope{ID: id, OwnerID: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"}}, Store: store}
 	doc := objectApplicationDto.Document{Filename: "清單.pdf", Data: []byte("document")}
 	if _, err := s.ExtractCandidates(t.Context(), "A", id, doc); !errors.Is(err, objectDomainEntity.ErrUnavailable) {
 		t.Fatal(err)

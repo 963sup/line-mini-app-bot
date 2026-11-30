@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	"testing"
 
 	"github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
@@ -18,20 +19,20 @@ type writeStore struct {
 
 type repositoriesStub struct{ err error }
 
-func (s repositoriesStub) Get(context.Context, string, string) (entity.Repository, error) {
-	return entity.Repository{ID: "repository", Status: "ACTIVE"}, s.err
+func (s repositoriesStub) ContentScope(context.Context, string, string) (repositorydto.ContentScope, error) {
+	return repositorydto.ContentScope{ID: "repository"}, s.err
 }
 
 func TestUseCasesAuthorizeBeforeAccessingWikiStore(t *testing.T) {
 	store := &writeStore{}
 	service := Service{Repositories: repositoriesStub{err: entity.ErrNotFound}, Store: store}
-	if _, err := service.Get(context.Background(), "actor", "repository", "page"); !errors.Is(err, entity.ErrNotFound) {
+	if _, err := service.Get(context.Background(), "actor", "repository", "page"); !errors.Is(err, wikimodel.ErrNotFound) {
 		t.Fatalf("get authorization error = %v", err)
 	}
-	if _, _, err := service.List(context.Background(), "actor", "repository", "", ""); !errors.Is(err, entity.ErrNotFound) {
+	if _, _, err := service.List(context.Background(), "actor", "repository", "", ""); !errors.Is(err, wikimodel.ErrNotFound) {
 		t.Fatalf("list authorization error = %v", err)
 	}
-	if _, err := service.Save(context.Background(), "actor", "repository", "", "key", 0, "title", "body"); !errors.Is(err, entity.ErrNotFound) {
+	if _, err := service.Save(context.Background(), "actor", "repository", "", "key", 0, "title", "body"); !errors.Is(err, wikimodel.ErrNotFound) {
 		t.Fatalf("save authorization error = %v", err)
 	}
 	if store.writes != 0 {
@@ -39,7 +40,7 @@ func TestUseCasesAuthorizeBeforeAccessingWikiStore(t *testing.T) {
 	}
 }
 
-func (s *writeStore) WriteWiki(_ context.Context, _ entity.Repository, _ wikiport.WriteTarget, decide wikiport.DecideWrite) (wikimodel.Page, error) {
+func (s *writeStore) WriteWiki(_ context.Context, _ repositorydto.ContentScope, _ wikiport.WriteTarget, decide wikiport.DecideWrite) (wikimodel.Page, error) {
 	next, changed, err := decide(s.state)
 	if err != nil {
 		return wikimodel.Page{}, err

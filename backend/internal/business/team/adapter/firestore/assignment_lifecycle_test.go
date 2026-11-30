@@ -3,6 +3,8 @@ package teamdb
 import (
 	"context"
 	"errors"
+	enterprisedb "github.com/963sup/line-mini-app-bot/internal/business/enterprise/adapter/firestore"
+	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 	"os"
 	"testing"
 	"time"
@@ -36,7 +38,8 @@ func TestTeamWritesRequireActiveLifecycle(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	store := Store{DB: db, Channel: root.ID, EnterpriseRole: membershipdb.EnterpriseRole}
+	memberships := membershipdb.Store{DB: db, Channel: root.ID, OrganizationScope: orgdb.ResourceScope, OwnerRevision: orgdb.OwnerRevision, EnterpriseScope: enterprisedb.ResourceScope, TeamParent: MembershipParent}
+	store := Store{OrganizationScope: orgdb.ResourceScope, EnterpriseScope: enterprisedb.ResourceScope, DB: db, Channel: root.ID, EnterpriseRole: memberships.EnterpriseRole}
 	ref := root.Collection("teams").Doc(teamID)
 	link := root.Collection("organizations").Doc(orgID).Collection("enterpriseTeams").Doc(teamID)
 	for _, tc := range []struct {

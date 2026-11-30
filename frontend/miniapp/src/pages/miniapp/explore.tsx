@@ -3,7 +3,7 @@ import { Shell } from "@/shell/Shell";
 
 export default function Page() {
   return (
-    <Shell title="Explore" workflow="explore">
+    <Shell title="探索儲存庫" workflow="explore">
       <View />
     </Shell>
   );

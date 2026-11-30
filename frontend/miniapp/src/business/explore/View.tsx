@@ -79,7 +79,7 @@ export function View() {
     >
       <div>
         <h1 id="explore-title" className="text-2xl font-semibold">
-          Explore
+          探索儲存庫
         </h1>
         <p className="text-muted-foreground">搜尋擁有者允許被發現的儲存庫。</p>
       </div>

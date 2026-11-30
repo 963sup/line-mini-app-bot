@@ -8,10 +8,10 @@ import (
 	"unicode/utf8"
 
 	db "cloud.google.com/go/firestore"
+	consent "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
 	repositoryapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
 	entity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
-	"github.com/963sup/line-mini-app-bot/internal/platform/line/groupapproval"
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
 	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
@@ -124,21 +124,17 @@ func (s *Store) ChangeLineBinding(ctx context.Context, actor, id, group, request
 			if len(others) > 0 {
 				return entity.ErrConflict
 			}
-			nomination := s.channel().Collection("lineGroupSetupOperators").Doc(group)
-			signer, err := groupapproval.Signer(tx, s.channel(), group, request, actor, "repository", id, resource.UpdateTime)
-			if errors.Is(err, groupapproval.ErrDenied) {
+			if s.ConsumeBinding == nil {
+				return entity.ErrUnavailable
+			}
+			err = s.ConsumeBinding(tx, s.channel(), consent.Binding{Group: group, Request: request, Actor: actor, Kind: "repository", Target: id}, resource.UpdateTime, verifiedUser)
+			if errors.Is(err, consent.ErrDenied) {
 				return entity.ErrNotFound
 			}
-			if errors.Is(err, groupapproval.ErrConflict) {
+			if errors.Is(err, consent.ErrConflict) {
 				return entity.ErrConflict
 			}
 			if err != nil {
-				return err
-			}
-			if signer != verifiedUser {
-				return groupapproval.CheckMember(signer)
-			}
-			if err := tx.Delete(nomination); err != nil {
 				return err
 			}
 			target = id

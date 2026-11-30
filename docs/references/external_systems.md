@@ -18,6 +18,8 @@
 
 ## 其他官方入口
 
+- LINE 身分與入口：[LIFF 身分資料與後端驗證](https://developers.line.biz/en/docs/liff/using-user-profile/)、[provider 對使用者 ID 的影響](https://developers.line.biz/en/docs/messaging-api/getting-user-ids/)及[開啟 LIFF 與 liff.state](https://developers.line.biz/en/docs/liff/opening-liff-app/)。
+- LINE 聊天互動：[Rich Menu](https://developers.line.biz/en/docs/messaging-api/using-rich-menus/)、[群組對話與 Bot 設定](https://developers.line.biz/en/docs/messaging-api/group-chats/)及[Webhook 簽章驗證](https://developers.line.biz/en/docs/messaging-api/verify-webhook-signature/)。
 - 建置與映像：[Cloud Build](https://cloud.google.com/build/docs)及[Artifact Registry](https://cloud.google.com/artifact-registry/docs)。
 - 模型介面：[OpenAI API](https://platform.openai.com/docs/)及[Gemini API](https://ai.google.dev/gemini-api/docs)。
 - 天氣資料：[中央氣象署開放資料平台](https://opendata.cwa.gov.tw/)。

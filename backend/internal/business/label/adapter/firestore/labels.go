@@ -13,6 +13,7 @@ import (
 	labeldto "github.com/963sup/line-mini-app-bot/internal/business/label/application/dto"
 	labelport "github.com/963sup/line-mini-app-bot/internal/business/label/application/port"
 	labelmodel "github.com/963sup/line-mini-app-bot/internal/business/label/domain"
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"github.com/963sup/line-mini-app-bot/internal/platform/grpcstatus"
@@ -35,30 +36,30 @@ func (s *Store) ready() bool {
 	return s != nil && s.Client != nil && s.ChannelID != "" && s.CanContribute != nil
 }
 
-// ValidateLabelIDs only reads within the caller's transaction, before its writes.
-func (s *Store) ValidateLabelIDs(_ context.Context, tx *db.Transaction, scope repositoryDomainEntity.Repository, ids []string) error {
+// LabelsExist only reads within the caller's transaction, before its writes.
+func (s *Store) LabelsExist(tx *db.Transaction, repositoryID string, ids []string) (bool, error) {
 	if !s.ready() {
-		return labelmodel.ErrUnavailable
+		return false, labelmodel.ErrUnavailable
 	}
-	if len(ids) > 10 {
-		return repositoryDomainEntity.ErrNotFound
+	if len(ids) > labelmodel.MaxAssignments {
+		return false, nil
 	}
 	for _, id := range ids {
 		if !repositoryDomainEntity.ValidID(id) {
-			return repositoryDomainEntity.ErrNotFound
+			return false, nil
 		}
-		snap, err := tx.Get(s.repositoryRef(scope.ID).Collection("labels").Doc(id))
+		snap, err := tx.Get(s.repositoryRef(repositoryID).Collection("labels").Doc(id))
 		if status.Code(err) == codes.NotFound {
-			return repositoryDomainEntity.ErrNotFound
+			return false, nil
 		}
 		if err != nil {
-			return err
+			return false, err
 		}
-		if _, err := decodeLabel(snap, nil, scope.ID); err != nil {
-			return err
+		if _, err := decodeLabel(snap, nil, repositoryID); err != nil {
+			return false, err
 		}
 	}
-	return nil
+	return true, nil
 }
 
 type cursor struct{ Scope, ID string }
@@ -117,7 +118,7 @@ func decodeLabel(snap *db.DocumentSnapshot, err error, scope string) (labelmodel
 	return labelmodel.Label{ID: d.ID, RepositoryID: d.RepositoryID, Name: d.Name, CreatedAt: d.CreatedAt}, nil
 }
 
-func (s *Store) ListLabels(ctx context.Context, scope repositoryDomainEntity.Repository, actor, value string) (result labeldto.Page, err error) {
+func (s *Store) ListLabels(ctx context.Context, scope repositorydto.ContentScope, actor, value string) (result labeldto.Page, err error) {
 	defer func() { err = labelError(err) }()
 	result.Items = []labelmodel.Label{}
 	if !s.ready() {
@@ -165,7 +166,7 @@ func (s *Store) ListLabels(ctx context.Context, scope repositoryDomainEntity.Rep
 	return result, nil
 }
 
-func (s *Store) CreateLabel(ctx context.Context, scope repositoryDomainEntity.Repository, actor, creationKey, name string) (result labelmodel.Label, err error) {
+func (s *Store) CreateLabel(ctx context.Context, scope repositorydto.ContentScope, actor, creationKey, name string) (result labelmodel.Label, err error) {
 	defer func() { err = labelError(err) }()
 	if !s.ready() {
 		return result, labelmodel.ErrUnavailable
@@ -278,7 +279,7 @@ func (s *Store) CreateLabel(ctx context.Context, scope repositoryDomainEntity.Re
 	return result, nil
 }
 
-func (s *Store) RenameLabel(ctx context.Context, scope repositoryDomainEntity.Repository, actor, id, expected, name string) (result labelmodel.Label, err error) {
+func (s *Store) RenameLabel(ctx context.Context, scope repositorydto.ContentScope, actor, id, expected, name string) (result labelmodel.Label, err error) {
 	defer func() { err = labelError(err) }()
 	if !s.ready() {
 		return result, labelmodel.ErrUnavailable

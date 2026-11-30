@@ -8,6 +8,7 @@ import (
 	"time"
 
 	db "cloud.google.com/go/firestore"
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	wikiport "github.com/963sup/line-mini-app-bot/internal/business/wiki/application/port"
 	wikimodel "github.com/963sup/line-mini-app-bot/internal/business/wiki/domain"
@@ -38,7 +39,7 @@ type wikiDocument struct {
 
 func readWiki(snap *db.DocumentSnapshot, err error) (p wikimodel.Page, e error) {
 	if status.Code(err) == codes.NotFound {
-		return p, repositoryDomainEntity.ErrNotFound
+		return p, wikimodel.ErrNotFound
 	}
 	if err != nil {
 		return p, err
@@ -50,11 +51,11 @@ func readWiki(snap *db.DocumentSnapshot, err error) (p wikimodel.Page, e error) 
 	return wikimodel.Page(stored), nil
 }
 
-func (s *Store) GetWiki(ctx context.Context, r repositoryDomainEntity.Repository, id string) (wikimodel.Page, error) {
+func (s *Store) GetWiki(ctx context.Context, r repositorydto.ContentScope, id string) (wikimodel.Page, error) {
 	return readWiki(s.repositoryRef(r.ID).Collection("wikiPages").Doc(id).Get(ctx))
 }
 
-func (s *Store) ListWiki(ctx context.Context, r repositoryDomainEntity.Repository, actor, id, cursor string) ([]wikimodel.Page, string, error) {
+func (s *Store) ListWiki(ctx context.Context, r repositorydto.ContentScope, actor, id, cursor string) ([]wikimodel.Page, string, error) {
 	pages := s.repositoryRef(r.ID).Collection("wikiPages")
 	q := pages.OrderBy(db.DocumentID, db.Asc).Select("id", "title", "authorId", "version", "updatedAt")
 	if id != "" {
@@ -101,9 +102,9 @@ func (s *Store) ListWiki(ctx context.Context, r repositoryDomainEntity.Repositor
 	return items, next, nil
 }
 
-func (s *Store) WriteWiki(ctx context.Context, r repositoryDomainEntity.Repository, target wikiport.WriteTarget, decide wikiport.DecideWrite) (wikimodel.Page, error) {
+func (s *Store) WriteWiki(ctx context.Context, r repositorydto.ContentScope, target wikiport.WriteTarget, decide wikiport.DecideWrite) (wikimodel.Page, error) {
 	if s == nil || s.CanContribute == nil {
-		return wikimodel.Page{}, repositoryDomainEntity.ErrUnavailable
+		return wikimodel.Page{}, wikimodel.ErrUnavailable
 	}
 	id := target.ID
 	create := id == ""
@@ -120,7 +121,7 @@ func (s *Store) WriteWiki(ctx context.Context, r repositoryDomainEntity.Reposito
 			return err
 		}
 		if !allowed {
-			return repositoryDomainEntity.ErrNotFound
+			return wikimodel.ErrNotFound
 		}
 		snap, e := tx.Get(doc)
 		exists := e == nil

@@ -35,28 +35,42 @@ var ErrFactsUnavailable = errors.New("authorization facts unavailable")
 // Allows decides access to an active repository from its typed ownership and
 // the qualification required by the action.
 func (scope OwnerScope) Allows(actor string, action RepositoryAction, facts OrganizationFacts) (bool, error) {
-	if actor == "" || scope.OwnerID == "" {
-		return false, nil
-	}
-	if action != Read && action != Contribute && action != Manage {
-		return false, nil
-	}
-	switch scope.Type {
-	case Personal:
-		return scope.OwnerID == actor, nil
-	case Organization:
-		if action == Manage {
+	switch action {
+	case Read, Contribute:
+		return scope.Participates(actor, facts.Member)
+	case Manage:
+		if actor == "" || scope.OwnerID == "" {
+			return false, nil
+		}
+		switch scope.Type {
+		case Personal:
+			return scope.Participates(actor, nil)
+		case Organization:
 			if facts.Owner == nil {
 				return false, ErrFactsUnavailable
 			}
 			owner, err := facts.Owner(scope.OwnerID)
 			return err == nil && owner == actor, err
 		}
-		if facts.Member == nil {
+	}
+	return false, nil
+}
+
+// Participates resolves a personal owner or a current organization member.
+// The caller supplies the lookup from the same snapshot as the operation.
+func (scope OwnerScope) Participates(actor string, member func(organizationID, actor string) (bool, error)) (bool, error) {
+	if actor == "" || scope.OwnerID == "" {
+		return false, nil
+	}
+	switch scope.Type {
+	case Personal:
+		return scope.OwnerID == actor, nil
+	case Organization:
+		if member == nil {
 			return false, ErrFactsUnavailable
 		}
-		member, err := facts.Member(scope.OwnerID, actor)
-		return member && err == nil, err
+		allowed, err := member(scope.OwnerID, actor)
+		return allowed && err == nil, err
 	default:
 		return false, nil
 	}

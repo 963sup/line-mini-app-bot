@@ -1,6 +1,7 @@
 package port
 
 import (
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
@@ -16,13 +17,13 @@ var ErrUnavailable = errors.New("issue storage unavailable")
 
 type (
 	Repositories interface {
-		Get(context.Context, string, string) (repositoryDomainEntity.Repository, error)
+		ContentScope(context.Context, string, string) (repositorydto.ContentScope, error)
 	}
 	Store interface {
-		List(context.Context, repositoryDomainEntity.Repository, string, dto.Filter) (dto.Page, error)
-		Get(context.Context, repositoryDomainEntity.Repository, string) (entity.Issue, error)
-		Create(context.Context, repositoryDomainEntity.Repository, string, string, entity.Content) (entity.Issue, error)
-		RunUpdate(ctx context.Context, scope repositoryDomainEntity.Repository, id string, update func(UpdateWork) (entity.Issue, error)) (entity.Issue, error)
+		List(context.Context, repositorydto.ContentScope, string, dto.Filter) (dto.Page, error)
+		Get(context.Context, repositorydto.ContentScope, string) (entity.Issue, error)
+		Create(context.Context, repositorydto.ContentScope, string, string, entity.Content) (entity.Issue, error)
+		RunUpdate(ctx context.Context, scope repositorydto.ContentScope, id string, update func(UpdateWork) (entity.Issue, error)) (entity.Issue, error)
 	}
 )
 
@@ -31,13 +32,13 @@ type Access struct {
 	Store        Store
 }
 
-func (s *Access) Scope(ctx context.Context, actor, repositoryID string) (repositoryDomainEntity.Repository, error) {
+func (s *Access) Scope(ctx context.Context, actor, repositoryID string) (repositorydto.ContentScope, error) {
 	if s == nil || s.Store == nil || s.Repositories == nil {
-		return repositoryDomainEntity.Repository{}, ErrUnavailable
+		return repositorydto.ContentScope{}, ErrUnavailable
 	}
-	r, err := s.Repositories.Get(ctx, actor, repositoryID)
+	r, err := s.Repositories.ContentScope(ctx, actor, repositoryID)
 	if errors.Is(err, repositoryDomainEntity.ErrNotFound) {
-		return repositoryDomainEntity.Repository{}, entity.ErrNotFound
+		return repositorydto.ContentScope{}, entity.ErrNotFound
 	}
 	return r, err
 }

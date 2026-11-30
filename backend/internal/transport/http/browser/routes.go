@@ -88,7 +88,7 @@ func serveMiniApp(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		page = "miniapp/attendance.html"
-	case "/miniapp/leave", "/miniapp/missing-punch", "/miniapp/correction", "/miniapp/review", "/miniapp/object-recognition", "/miniapp/object-templates", "/miniapp/poppler", "/miniapp/punch", "/miniapp/repositories", "/miniapp/projects", "/miniapp/dashboard", "/miniapp/feed":
+	case "/miniapp/leave", "/miniapp/missing-punch", "/miniapp/correction", "/miniapp/review", "/miniapp/object-recognition", "/miniapp/object-templates", "/miniapp/poppler", "/miniapp/punch", "/miniapp/repositories", "/miniapp/projects", "/miniapp/explore", "/miniapp/dashboard", "/miniapp/feed":
 		page = strings.TrimPrefix(r.URL.Path, "/") + ".html"
 	default:
 		http.NotFound(w, r)
@@ -112,7 +112,7 @@ func Register(mux *http.ServeMux) error {
 	if err := Validate(); err != nil {
 		return err
 	}
-	for _, route := range []string{"/miniapp/object-recognition", "/miniapp/object-templates", "/miniapp/poppler", "/miniapp", "/miniapp/attendance", "/miniapp/history", "/miniapp/missing-punch", "/miniapp/correction", "/miniapp/review", "/miniapp/punch", "/miniapp/leave", "/miniapp/repositories", "/miniapp/projects", "/miniapp/dashboard", "/miniapp/feed"} {
+	for _, route := range []string{"/miniapp/object-recognition", "/miniapp/object-templates", "/miniapp/poppler", "/miniapp", "/miniapp/attendance", "/miniapp/history", "/miniapp/missing-punch", "/miniapp/correction", "/miniapp/review", "/miniapp/punch", "/miniapp/leave", "/miniapp/repositories", "/miniapp/projects", "/miniapp/explore", "/miniapp/dashboard", "/miniapp/feed"} {
 		mux.HandleFunc("GET "+route, serveMiniApp)
 	}
 	mux.Handle("GET /assets/", Assets())

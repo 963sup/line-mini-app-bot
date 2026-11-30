@@ -31,6 +31,8 @@ pnpm --filter @repo/miniapp test
 
 路由、靜態輸出或映像變更另執行對應 build。契約變更需驗證 OpenAPI、產生碼與兩端消費者。實際可執行入口以目前 `package.json`、Go module 與 CI workflow 為準。
 
+`pnpm api:check` 執行契約檢查器的單元測試。CI 隨後以 `pnpm api:compat --audience <public|worker> --base <SHA>` 逐一比對支援基準；每次比對只執行該組契約檢查。
+
 ## 後端架構測試
 
 `go -C backend test ./...` 包含 `backend/tests/architecture` 套件的依賴邊界、回歸與 LINE 互動檢查。這個套件可獨立編譯，從儲存庫根目錄執行：

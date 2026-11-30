@@ -15,6 +15,8 @@
 
 Repository 先驗證庫啟用狀態及 typed owner。Authorization 的 `OwnerScope.Allows` 判斷個人所有權，或查驗本次操作需要的組織資格。讀取及協作使用有效會員事實，管理操作使用現任 Owner 事實。Firestore 寫入沿用提交交易提供的資格查詢。其他領域仍保有各自的操作資格與狀態規則。[共用決策](../../backend/internal/business/authorization/application/repository.go) · [Repository 接線](../../backend/internal/business/repository/application/repository.go)
 
+Project 與 Repository 共用 `OwnerScope.Participates` 判斷個人所有者與有效組織成員。Project 保留其 Owner ID 契約、建立者編輯規則及資源遮蔽錯誤。寫入時由 Store 以本次 Firestore 交易提供組織資格。[共用資格決策](../../backend/internal/business/authorization/application/repository.go) · [Project 交易](../../backend/internal/business/project/adapter/firestore/store.go)
+
 ## 決策流程
 
 ```mermaid
@@ -36,6 +38,8 @@ flowchart LR
 出勤等明確依 LINE 群組資格授權的操作使用本次請求取得的 LINE 成員查詢結果，查詢失敗時拒絕操作。成功查詢至 Firestore 提交之間可能發生撤權，包含交易重試所花的時間；LINE 查詢的 timeout 只限制查詢時間。產品若要求撤權與寫入具備相同提交順序，資格須由能參與該交易的權威來源提供。
 
 ## 聊天室連結授權
+
+Authorization 保存一次性提名、異動稽核及綁定申請。營運 CLI 以預期版本、工單及請求 ID 指派或撤回設定人。HTTP 用例先查當事人的 LINE 群員身分；這項外部查驗無法與 Firestore 同步提交。Team 及 Repository 透過 Bootstrap 注入的交易操作，在寫入時重查提名。委派只適用於同一目標、同一指定版本、未變更的資源及建立後 24 小時內的申請。連結與消耗指定原子提交。[授權用例](../../backend/internal/business/authorization/application/room.go) · [交易實作](../../backend/internal/business/authorization/adapter/firestore/approval.go)
 
 建立並連結 Team 時，交易核對父資源管理資格、一次性聊天室設定人指定、連線及占用狀態。連結既有 Team 或 Repository 時，資源管理者提交；聊天室側由指定設定人同意，提交前查驗設定人仍是群員。分人核准時，交易核對申請期限、指定版本、目標資源及最近更新時間，再提交連結、消耗指定並保存收據。現任資源管理者可在 Bot 離群後解除。[申請與收據](data_model.md) · [分人操作流程](line_interaction_model.md#分人核准與解除)
 

@@ -1,6 +1,7 @@
 package firestore
 
 import (
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
@@ -58,12 +59,12 @@ func decodeComment(snap *db.DocumentSnapshot, err error, repositoryID, discussio
 	return discussionentity.Comment{ID: d.ID, RepositoryID: d.RepositoryID, DiscussionID: d.DiscussionID, Body: d.Body, AuthorID: d.AuthorID, Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt}, nil
 }
 
-func (s *Store) topic(scope repositoryDomainEntity.Repository, id string) *db.DocumentRef {
+func (s *Store) topic(scope repositorydto.ContentScope, id string) *db.DocumentRef {
 	return s.repositoryRef(scope.ID).Collection("discussions").Doc(id)
 }
 
 // Every comment write rechecks the container and topic within the same transaction.
-func (s *Store) checkThread(tx *db.Transaction, scope repositoryDomainEntity.Repository, actor, id string) error {
+func (s *Store) checkThread(tx *db.Transaction, scope repositorydto.ContentScope, actor, id string) error {
 	if err := s.checkWrite(tx, scope, actor); err != nil {
 		return err
 	}
@@ -77,7 +78,7 @@ type commentCursor struct {
 	At        time.Time
 }
 
-func (s *Store) ListComments(ctx context.Context, scope repositoryDomainEntity.Repository, actor, id, value string) (result discussiondto.CommentPage, err error) {
+func (s *Store) ListComments(ctx context.Context, scope repositorydto.ContentScope, actor, id, value string) (result discussiondto.CommentPage, err error) {
 	defer func() { err = translate(err) }()
 	result.Items = []discussionentity.Comment{}
 	if !s.ready() {
@@ -134,7 +135,7 @@ type commentReceipt struct {
 	CommentID     string `firestore:"commentId"`
 }
 
-func (s *Store) CreateComment(ctx context.Context, scope repositoryDomainEntity.Repository, actor, id, key, body string) (result discussionentity.Comment, err error) {
+func (s *Store) CreateComment(ctx context.Context, scope repositorydto.ContentScope, actor, id, key, body string) (result discussionentity.Comment, err error) {
 	defer func() { err = translate(err) }()
 	if !s.ready() {
 		return result, discussionport.ErrUnavailable
@@ -203,7 +204,7 @@ func (s *Store) CreateComment(ctx context.Context, scope repositoryDomainEntity.
 	return result, nil
 }
 
-func (s *Store) UpdateComment(ctx context.Context, scope repositoryDomainEntity.Repository, actor, id, commentID, body string, version int64) (result discussionentity.Comment, err error) {
+func (s *Store) UpdateComment(ctx context.Context, scope repositorydto.ContentScope, actor, id, commentID, body string, version int64) (result discussionentity.Comment, err error) {
 	defer func() { err = translate(err) }()
 	if !s.ready() {
 		return result, discussionport.ErrUnavailable

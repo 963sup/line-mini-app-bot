@@ -1,9 +1,9 @@
 package bootstrap
 
 import (
-	"context"
 	"errors"
 	"fmt"
+	identityline "github.com/963sup/line-mini-app-bot/internal/business/identity/adapter/line"
 	"net/http"
 	"os"
 	"strings"
@@ -46,27 +46,11 @@ func validChannelID(id string) bool {
 	return id != "" && strings.Trim(id, "0123456789") == ""
 }
 
-type accountMembership struct {
-	remote   *lineplatform.Membership
-	accounts *lineAccounts
-}
-
-func (m *accountMembership) IsMember(ctx context.Context, group, actor string) (bool, error) {
-	if m == nil || m.accounts == nil || m.remote == nil {
-		return false, lineplatform.ErrMembershipUnavailable
-	}
-	subject, err := m.accounts.subject(ctx, actor)
-	if err != nil {
-		return false, err
-	}
-	return m.remote.IsMember(ctx, group, subject)
-}
-
-func lineMembership(accounts *lineAccounts, token string, timeout time.Duration) *accountMembership {
+func lineMembership(accounts *identityline.Accounts, token string, timeout time.Duration) *identityline.GroupMembership {
 	if token == "" {
 		return nil
 	}
-	return &accountMembership{accounts: accounts, remote: &lineplatform.Membership{
+	return &identityline.GroupMembership{Accounts: accounts, Remote: &lineplatform.Membership{
 		Token: token, Timeout: timeout,
 		Client: &http.Client{Transport: httptransport.TraceTransport{}, Timeout: timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}}

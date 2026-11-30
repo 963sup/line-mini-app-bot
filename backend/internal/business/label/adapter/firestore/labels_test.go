@@ -11,7 +11,7 @@ import (
 	db "cloud.google.com/go/firestore"
 	labelmodel "github.com/963sup/line-mini-app-bot/internal/business/label/domain"
 	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
-	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 )
 
 func TestRenameLabelPreservesIdentityAndCreationReplay(t *testing.T) {
@@ -36,8 +36,8 @@ func TestRenameLabelPreservesIdentityAndCreationReplay(t *testing.T) {
 	s := Store{Client: c, ChannelID: c.Collection("channels").NewDoc().ID}
 	repos := repodb.Store{Client: c, ChannelID: s.ChannelID}
 	s.CanContribute = repos.CanContribute
-	r := repositoryDomainEntity.Repository{ID: strings.Repeat("1", 32), OwnerType: repositoryDomainEntity.OwnerUser, OwnerID: "22222222-2222-4222-8222-222222222222", Status: "ACTIVE", Version: 1}
-	if _, err = s.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "ownerType": string(r.OwnerType), "ownerId": r.OwnerID, "status": r.Status, "version": int64(1)}); err != nil {
+	r := repositorydto.ContentScope{ID: strings.Repeat("1", 32), OwnerID: "22222222-2222-4222-8222-222222222222"}
+	if _, err = s.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "ownerType": "USER", "ownerId": r.OwnerID, "status": "ACTIVE", "version": int64(1)}); err != nil {
 		t.Fatal(err)
 	}
 	create := func(key, name string) labelmodel.Label {

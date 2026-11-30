@@ -6,7 +6,6 @@ import (
 
 import (
 	"context"
-	"errors"
 	"regexp"
 	"time"
 
@@ -53,7 +52,7 @@ func (s *Service) Update(ctx context.Context, actor, repositoryID, id string, in
 		}
 		if len(updated.LabelIDs) > 0 {
 			if err := work.ValidateLabels(updated.LabelIDs); err != nil {
-				return entity.Discussion{}, invalidReference(err)
+				return entity.Discussion{}, err
 			}
 		}
 		updated.UpdatedAt = now
@@ -88,11 +87,4 @@ func (s *Service) UpdateComment(ctx context.Context, actor, repositoryID, id, co
 		return entity.Comment{}, entity.ErrNotFound
 	}
 	return s.Store.UpdateComment(ctx, r, actor, id, commentID, body, version)
-}
-
-func invalidReference(err error) error {
-	if errors.Is(err, repositoryDomainEntity.ErrNotFound) {
-		return entity.ErrInput
-	}
-	return err
 }

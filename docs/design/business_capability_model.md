@@ -15,22 +15,29 @@ owner: 各業務領域維護者
 
 每列以業務結果識別能力。契約鍵用於查閱[能力登錄檔](../../api/contract/capabilities.json)。
 
-| 業務領域     | 業務能力                           | 代表契約鍵                                                                                                                |
-| ------------ | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Enterprise   | 企業管理                           | enterprise                                                                                                                |
-| Organization | 組織管理                           | organization                                                                                                              |
-| Team         | 團隊與群組管理                     | team                                                                                                                      |
-| Membership   | 成員資格管理                       | membership                                                                                                                |
-| Repository   | 工作空間、標籤、里程碑、Wiki       | repository.spaces、repository.labels、repository.milestones、repository.wiki                                              |
-| Project      | 專案、項目、欄位、檢視、驗收       | project、project.items、project.fields、project.views、project.inspections                                                |
-| Issue        | 問題管理                           | issue                                                                                                                     |
-| Discussion   | 討論與留言                         | discussion、discussion.comments                                                                                           |
-| Journal      | 日誌管理                           | journal                                                                                                                   |
-| Attendance   | 打卡、出勤、工時、請假、補正、審核 | attendance.punch、attendance.records、attendance.worktime、attendance.leave、attendance.corrections、attendance.approvals |
-| Object       | 物件、範本、文件擷取               | object、object.poppler                                                                                                    |
-| Explore      | 跨領域資源搜尋                     | explore                                                                                                                   |
-| Summary      | 訊息收集與摘要                     | summary.messagecollection、summary.summarization                                                                          |
-| Weather      | 天氣資訊                           | weather.forecast                                                                                                          |
+| 業務領域      | 業務能力                           | 代表契約鍵                                                                                                                |
+| ------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Identity      | 平台帳號解析與 Mini App 進入       | identity                                                                                                                  |
+| Authorization | 資源操作資格、聊天室連結同意       | team、repository                                                                                                          |
+| Enterprise    | 企業管理                           | enterprise                                                                                                                |
+| Organization  | 組織管理                           | organization                                                                                                              |
+| Team          | 團隊與群組管理                     | team                                                                                                                      |
+| Membership    | 成員資格管理                       | membership                                                                                                                |
+| Repository    | 庫歸屬、工作空間、聊天室連結       | repository、repository.spaces                                                                                             |
+| Label         | 庫內標籤定義                       | repository.labels                                                                                                         |
+| Milestone     | 庫內里程碑及 Issue 進度            | repository.milestones                                                                                                     |
+| Wiki          | 庫內頁面與修訂                     | repository.wiki                                                                                                           |
+| Project       | 專案、項目、欄位、檢視、驗收       | project、project.items、project.fields、project.views、project.inspections                                                |
+| Issue         | 問題管理                           | issue                                                                                                                     |
+| Discussion    | 討論與留言                         | discussion、discussion.comments                                                                                           |
+| Journal       | 日誌管理                           | journal                                                                                                                   |
+| Attendance    | 打卡、出勤、工時、請假、補正、審核 | attendance.punch、attendance.records、attendance.worktime、attendance.leave、attendance.corrections、attendance.approvals |
+| Object        | 物件、範本、文件擷取               | object、object.poppler                                                                                                    |
+| Explore       | 跨領域資源搜尋                     | explore                                                                                                                   |
+| Summary       | 訊息收集與摘要                     | summary.messagecollection、summary.summarization                                                                          |
+| Weather       | 天氣資訊                           | weather.forecast                                                                                                          |
+
+HTTP 與 LINE 共用轉譯支援身分驗證、資源治理與操作結果。技術責任、查詢整合及資料所有權見[架構邊界](../architecture/boundaries.md)，LINE 入口及恢復流程見[LINE 使用者旅程](line_interaction_model.md)。
 
 ## 3. 業務能力（Business Capability）
 
@@ -94,6 +101,7 @@ Clock In 表示上班打卡，Create、Read、Update 分別表示建立、讀取
 | 成員／Owner             | 組織名單與成員關係            | listOrganizationMembers、leaveOrganization、removeOrganizationMember                                                                               | 成員可讀與自退；Owner 可移除他人                       | Owner 須先交接；依資源模式                       | 異動、退出時間、收據與稽核同交易                              | 稽核                                       |
 | 開通者／企業讀者／Owner | Enterprise                    | createEnterprise、getEnterprise、getEnterpriseMembershipState、setEnterpriseMemberRole、attachEnterpriseOrganization                               | 開通資格／依可見範圍讀／Owner 管理；連結另核組織 Owner | 開通資格一次、不可跨既有歸屬                     | 建立與兌現同交易；連結由組織保存                              | 無                                         |
 | 管理者／初始維護者      | Team 管理歸屬                 | setTeamManagement                                                                                                                                  | 依 legacy 管理者或啟用流程核對上層資格；需要時查 LINE  | 已啟用須匹配原歸屬與初始維護者                   | Team 與初始資格同交易；外部查驗在前                           | 無                                         |
+| 團隊成員管理者          | Team 成員資格                 | listTeamMembers、setTeamMember（團隊管理區）                                                                                                       | Team 管理權、目標角色與上層資格                        | 核對角色、世代、預期版本及原請求                 | 交易內讀取或更新資格及收據                                    | 顯示名單、已儲存或版本衝突                 |
 | 組織讀者／有指派權者    | Team 指派                     | listOrganizationTeams、assignEnterpriseTeam、removeEnterpriseTeam                                                                                  | 讀組織或核企業管理權                                   | Team 與組織須同企業                              | 建立／移除組織與 Team 組合關係                                | 無                                         |
 | 正式 Team 成員          | Group 目錄                    | listGroups、getGroup                                                                                                                               | membership 模式，含上層資格世代                        | 限 ACTIVE Team；候選須逐筆核驗                   | Team 與資格同交易                                             | 唯讀投影                                   |
 | 庫使用者                | Repository／地址              | listRepositories、getRepository、updateRepositoryAddress                                                                                           | 讀取查庫權；地址限個人或組織 Owner                     | 地址格式與預期版本                               | 修改時同交易重查資格、Owner、版本                             | 無                                         |
@@ -132,7 +140,7 @@ Clock In 表示上班打卡，Create、Read、Update 分別表示建立、讀取
 | 群聊使用者              | Weather                       | LINE 分享位置查預報                                                                                                                                | 已驗簽群組位置事件                                     | 取有效時段與可接受距離                           | 外部預報查詢，不保存位置                                      | 回覆預報                                   |
 | 瀏覽器訪客              | 定位樣本                      | validateLocation                                                                                                                                   | 公開診斷                                               | 格式、來源防護、大小限制                         | 單次驗證，不保存                                              | 無                                         |
 
-Team 成員管理者透過 listTeamMembers 讀取正式資格與版本，setTeamMember 依 Team 管理權、目標角色及上層世代授予或撤銷資格。交易寫入關係與請求收據，拒絕過時版本。[成員異動](../../backend/internal/business/membership/application/team_members.go)
+Team 成員異動的用例及交易工作介面可從實作追蹤。[成員異動](../../backend/internal/business/membership/application/team_members.go)
 
 同一意圖可由不同介面觸發。私聊建立企業／組織沿開通流程；「物件範本」及「我的工程」提供導覽。按鈕出現不代表伺服器已授權。登錄檔中的 issue.comments、issue.types、discussion.categories 等鍵須回查根契約才可認定有獨立操作。
 

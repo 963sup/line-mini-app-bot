@@ -8,6 +8,7 @@ import (
 	labeldto "github.com/963sup/line-mini-app-bot/internal/business/label/application/dto"
 	labelport "github.com/963sup/line-mini-app-bot/internal/business/label/application/port"
 	labelmodel "github.com/963sup/line-mini-app-bot/internal/business/label/domain"
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
@@ -18,13 +19,13 @@ type Service struct {
 	Store        labelport.Store
 }
 
-func (s *Service) scope(ctx context.Context, actor, id string) (repositoryDomainEntity.Repository, error) {
+func (s *Service) scope(ctx context.Context, actor, id string) (repositorydto.ContentScope, error) {
 	if s == nil || s.Repositories == nil || s.Store == nil {
-		return repositoryDomainEntity.Repository{}, labelmodel.ErrUnavailable
+		return repositorydto.ContentScope{}, labelmodel.ErrUnavailable
 	}
-	r, err := s.Repositories.Get(ctx, actor, id)
+	r, err := s.Repositories.ContentScope(ctx, actor, id)
 	if errors.Is(err, repositoryDomainEntity.ErrNotFound) {
-		return repositoryDomainEntity.Repository{}, labelmodel.ErrNotFound
+		return repositorydto.ContentScope{}, labelmodel.ErrNotFound
 	}
 	return r, err
 }

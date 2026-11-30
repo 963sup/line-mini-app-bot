@@ -12,6 +12,7 @@ import (
 	issuedto "github.com/963sup/line-mini-app-bot/internal/business/issue/application/dto"
 	milestonedto "github.com/963sup/line-mini-app-bot/internal/business/milestone/application/dto"
 	milestonemodel "github.com/963sup/line-mini-app-bot/internal/business/milestone/domain"
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"github.com/963sup/line-mini-app-bot/internal/platform/grpcstatus"
@@ -63,7 +64,7 @@ func decodeMilestone(snap *db.DocumentSnapshot, err error, rid string) (mileston
 		return milestonemodel.Milestone{}, e
 	}
 	c, e := milestonemodel.Normalize(milestonemodel.Content{Title: d.Title, Body: d.Body, DueDate: d.DueDate})
-	if e != nil || d.SchemaVersion != 1 || d.ID != snap.Ref.ID || !repositoryDomainEntity.ValidID(d.ID) || d.RepositoryID != rid || c.Title != d.Title || c.Body != d.Body || d.CreatorID == "" || d.Version < 1 || d.Version > repositoryDomainEntity.MaxResourceNumber || d.CreatedAt.IsZero() || d.UpdatedAt.Before(d.CreatedAt) || (d.State != "open" && d.State != "completed") {
+	if e != nil || d.SchemaVersion != 1 || d.ID != snap.Ref.ID || !repositoryDomainEntity.ValidID(d.ID) || d.RepositoryID != rid || c.Title != d.Title || c.Body != d.Body || d.CreatorID == "" || d.Version < 1 || d.Version > repositoryDomainEntity.MaxResourceNumber || d.CreatedAt.IsZero() || d.UpdatedAt.Before(d.CreatedAt) || !milestonemodel.ValidState(d.State) {
 		return milestonemodel.Milestone{}, milestonemodel.ErrUnavailable
 	}
 	return milestonemodel.Milestone{ID: d.ID, RepositoryID: d.RepositoryID, Title: d.Title, Body: d.Body, CreatorID: d.CreatorID, Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, State: d.State, DueDate: d.DueDate}, nil
@@ -80,7 +81,7 @@ func applyMilestoneCursor(q db.Query, token string, scope any) (db.Query, error)
 	return q.Limit(21), nil
 }
 
-func (s *Store) GetMilestone(ctx context.Context, r repositoryDomainEntity.Repository, id string) (result milestonemodel.Milestone, err error) {
+func (s *Store) GetMilestone(ctx context.Context, r repositorydto.ContentScope, id string) (result milestonemodel.Milestone, err error) {
 	defer func() { err = grpcstatus.NormalizeContextError(err) }()
 	if !s.ready() {
 		return result, milestonemodel.ErrUnavailable
@@ -93,7 +94,7 @@ func (s *Store) GetMilestone(ctx context.Context, r repositoryDomainEntity.Repos
 	return
 }
 
-func (s *Store) ListMilestones(ctx context.Context, r repositoryDomainEntity.Repository, actor, token string) (result milestonedto.Page, err error) {
+func (s *Store) ListMilestones(ctx context.Context, r repositorydto.ContentScope, actor, token string) (result milestonedto.Page, err error) {
 	defer func() { err = grpcstatus.NormalizeContextError(err) }()
 	result.Items = []milestonemodel.Milestone{}
 	if !s.ready() {
@@ -134,7 +135,7 @@ type milestoneReceipt struct {
 	SchemaVersion int64  `firestore:"schemaVersion"`
 }
 
-func (s *Store) CreateMilestone(ctx context.Context, r repositoryDomainEntity.Repository, actor, key string, c milestonemodel.Content) (result milestonemodel.Milestone, err error) {
+func (s *Store) CreateMilestone(ctx context.Context, r repositorydto.ContentScope, actor, key string, c milestonemodel.Content) (result milestonemodel.Milestone, err error) {
 	defer func() { err = grpcstatus.NormalizeContextError(err) }()
 	if !s.ready() {
 		return result, milestonemodel.ErrUnavailable
@@ -212,7 +213,7 @@ func writeMilestoneChange(tx *db.Transaction, ref *db.DocumentRef, current, resu
 	return tx.Create(ref.Collection("changes").Doc(strconv.FormatInt(result.Version, 10)), milestoneChange{actor, result.Version, result.UpdatedAt, action})
 }
 
-func (s *Store) UpdateMilestone(ctx context.Context, r repositoryDomainEntity.Repository, actor, id string, input milestonemodel.Update) (result milestonemodel.Milestone, err error) {
+func (s *Store) UpdateMilestone(ctx context.Context, r repositorydto.ContentScope, actor, id string, input milestonemodel.Update) (result milestonemodel.Milestone, err error) {
 	defer func() { err = grpcstatus.NormalizeContextError(err) }()
 	if !s.ready() {
 		return result, milestonemodel.ErrUnavailable
@@ -243,7 +244,7 @@ func (s *Store) UpdateMilestone(ctx context.Context, r repositoryDomainEntity.Re
 	return s.GetMilestone(ctx, r, id)
 }
 
-func (s *Store) loadMilestoneIssueCounts(ctx context.Context, r repositoryDomainEntity.Repository, result *milestonemodel.Milestone) error {
+func (s *Store) loadMilestoneIssueCounts(ctx context.Context, r repositorydto.ContentScope, result *milestonemodel.Milestone) error {
 	if s.CountIssues == nil {
 		return milestonemodel.ErrUnavailable
 	}
@@ -251,22 +252,21 @@ func (s *Store) loadMilestoneIssueCounts(ctx context.Context, r repositoryDomain
 	if err != nil {
 		return err
 	}
-	result.IssueCount = counts.Open + counts.InProgress + counts.Completed
-	result.CompletedIssueCount = counts.Completed
+	result.SetIssueCounts(counts.Open, counts.InProgress, counts.Completed)
 	return nil
 }
 
-// ValidateMilestoneID reads within the caller's update transaction.
-func (s *Store) ValidateMilestoneID(_ context.Context, tx *db.Transaction, r repositoryDomainEntity.Repository, id string) error {
+// MilestoneExists reads within the caller's update transaction.
+func (s *Store) MilestoneExists(tx *db.Transaction, repositoryID, id string) (bool, error) {
 	if !s.ready() {
-		return repositoryDomainEntity.ErrNotFound
+		return false, nil
 	}
-	snap, e := tx.Get(s.repositoryRef(r.ID).Collection("milestones").Doc(id))
-	_, e = decodeMilestone(snap, e, r.ID)
+	snap, e := tx.Get(s.repositoryRef(repositoryID).Collection("milestones").Doc(id))
+	_, e = decodeMilestone(snap, e, repositoryID)
 	if errors.Is(e, milestonemodel.ErrNotFound) {
-		return repositoryDomainEntity.ErrNotFound
+		return false, nil
 	}
-	return e
+	return e == nil, e
 }
 
 func CountRepositoryMilestones(tx *db.Transaction, parent *db.DocumentRef) (int64, error) {

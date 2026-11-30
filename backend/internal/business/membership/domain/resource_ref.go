@@ -23,9 +23,7 @@ func NewResourceRef(channelID, kind, id string) (ResourceRef, error) {
 	return ResourceRef{channelID: channelID, kind: kind, id: id}, nil
 }
 
-func (r ResourceRef) ChannelID() string { return r.channelID }
-func (r ResourceRef) Kind() string      { return r.kind }
-func (r ResourceRef) ID() string        { return r.id }
+func (r ResourceRef) ID() string { return r.id }
 
 func validID(value string) bool {
 	return value != "" && strings.TrimSpace(value) == value

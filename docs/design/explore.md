@@ -1,6 +1,6 @@
 # Explore 資源探索
 
-已登入者可在 MINI App 的 Explore 輸入名稱，搜尋啟用且開放探索的 Repository 摘要。服務只接受 repository 類型，正規化關鍵字後在每頁候選中比對名稱，回傳 ID 與顯示名稱。進入資源詳情另行驗權。[公開查詢契約](../../api/contract/explore/draft.yaml) · [用例與測試](../../backend/internal/business/explore/application/query/)
+已登入者可從 MINI App 側欄的「探索儲存庫」進入搜尋，按名稱查詢啟用且開放探索的 Repository 摘要。服務只接受 repository 類型，正規化關鍵字後在每頁候選中比對名稱，回傳 ID 與顯示名稱。進入資源詳情另行驗權。[公開查詢契約](../../api/contract/explore/draft.yaml) · [用例與測試](../../backend/internal/business/explore/application/query/)
 
 ## 來源與續頁
 

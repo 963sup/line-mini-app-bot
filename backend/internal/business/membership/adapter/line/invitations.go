@@ -3,15 +3,25 @@ package membershipline
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"encoding/base64"
 	"errors"
 	"strings"
 
 	"github.com/963sup/line-mini-app-bot/internal/business/membership/application"
+	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	transport "github.com/963sup/line-mini-app-bot/internal/transport/line"
 	"github.com/line/line-bot-sdk-go/v8/linebot/messaging_api"
 	"github.com/line/line-bot-sdk-go/v8/linebot/webhook"
 )
+
+// InvitationCode binds a retry to the same channel, actor, and verified event.
+func InvitationCode(channel, secret, actor, event string) string {
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(firestorekey.Encode("membership-invitation-v1", channel, actor, event)))
+	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+}
 
 func Handler(service *application.Service) transport.Handler {
 	return transport.Handler{

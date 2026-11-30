@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	authorization "github.com/963sup/line-mini-app-bot/internal/business/authorization/application"
 	"regexp"
 
 	projectApplicationDto "github.com/963sup/line-mini-app-bot/internal/business/project/application/dto"
@@ -31,7 +32,9 @@ func (s *Service) resolveProjectScope(ctx context.Context, actor, ownerType, id 
 		return scope, s.AuthorizeOrganization(ctx, actor, scope.OwnerID)
 	}
 	if projectDomainEntity.ValidTypedOwner(ownerType, scope.OwnerID) && ownerType == "user" {
-		if actor != scope.OwnerID {
+		owner := authorization.OwnerScope{Type: authorization.Personal, OwnerID: scope.OwnerID}
+		allowed, _ := owner.Participates(actor, nil)
+		if !allowed {
 			return projectApplicationPort.Scope{}, projectDomainEntity.ErrNotFound
 		}
 		return scope, nil

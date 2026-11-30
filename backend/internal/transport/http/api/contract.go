@@ -63,6 +63,7 @@ type contractServer struct {
 	MilestoneServer
 	StatisticsServer
 	GroupServer
+	RoomApprovalServer
 	OwnerProjectServer
 }
 
@@ -150,8 +151,11 @@ type StatisticsServer interface {
 	GetRepositoryStatistics(w http.ResponseWriter, r *http.Request, repositoryId string)
 }
 
-type GroupServer interface {
+type RoomApprovalServer interface {
 	SetGroupBindingRequest(w http.ResponseWriter, r *http.Request, id string, requestId string)
+}
+
+type GroupServer interface {
 	ListGroups(w http.ResponseWriter, r *http.Request, params generated.ListGroupsParams)
 	GetGroup(w http.ResponseWriter, r *http.Request, id string)
 }

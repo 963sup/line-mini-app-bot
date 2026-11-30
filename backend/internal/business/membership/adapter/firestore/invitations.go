@@ -3,32 +3,42 @@ package membershipdb
 
 import (
 	"context"
+	"errors"
+	entdto "github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/dto"
+	orgdto "github.com/963sup/line-mini-app-bot/internal/business/organization/application/dto"
 	"time"
 
 	"cloud.google.com/go/firestore"
 	"github.com/963sup/line-mini-app-bot/internal/business/membership/application"
 	"github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
-	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
+
 	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
 
+var errMissingReader = errors.New("membership resource reader unavailable")
+
 type Store struct {
-	DB      *firestore.Client
-	Channel string
+	OrganizationScope func(*firestore.Transaction, *firestore.DocumentRef, string) (orgdto.Scope, error)
+	EnterpriseScope   func(*firestore.Transaction, *firestore.DocumentRef, string) (entdto.Scope, error)
+	TeamParent        func(*firestore.Transaction, *firestore.DocumentRef, string) (string, string, bool, error)
+	OwnerRevision     func(*firestore.Transaction, *firestore.DocumentRef, string) (string, int64, error)
+	DB                *firestore.Client
+	Channel           string
 }
 
 func (s Store) Run(ctx context.Context, fn func(application.Work) error) error {
 	root := s.DB.Collection("channels").Doc(s.Channel)
 	return s.DB.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		return fn(work{tx, root})
+		return fn(work{store: s, tx: tx, root: root})
 	})
 }
 
 type work struct {
-	tx   *firestore.Transaction
-	root *firestore.DocumentRef
+	store Store
+	tx    *firestore.Transaction
+	root  *firestore.DocumentRef
 }
 
 func (w work) organization(id string) *firestore.DocumentRef {
@@ -36,58 +46,39 @@ func (w work) organization(id string) *firestore.DocumentRef {
 }
 
 type organizationRecord struct {
-	Name         string `firestore:"name"`
-	Owner        string `firestore:"ownerUserId"`
-	OwnerVersion int64  `firestore:"membershipOwnerVersion"`
-	Disabled     bool   `firestore:"disabled"`
+	Name, Owner  string
+	OwnerVersion int64
 }
 
 func (w work) readOrganization(id string) (organizationRecord, error) {
-	var record organizationRecord
 	if uuid.Validate(id) != nil || len(id) != 36 {
-		return record, application.ErrForbidden
+		return organizationRecord{}, application.ErrForbidden
 	}
-	d, err := w.tx.Get(w.organization(id))
-	if status.Code(err) == codes.NotFound {
-		return record, application.ErrForbidden
+	if w.store.OrganizationScope == nil || w.store.OwnerRevision == nil {
+		return organizationRecord{}, errMissingReader
+	}
+	org, err := w.store.OrganizationScope(w.tx, w.root, id)
+	if status.Code(err) == codes.NotFound || err == nil && org.Disabled {
+		return organizationRecord{}, application.ErrForbidden
 	}
 	if err != nil {
-		return record, err
-	}
-	if err := d.DataTo(&record); err != nil {
 		return organizationRecord{}, err
 	}
-	if record.Disabled {
+	owner, version, err := w.store.OwnerRevision(w.tx, w.root, id)
+	if status.Code(err) == codes.NotFound || err == nil && owner == "" {
 		return organizationRecord{}, application.ErrForbidden
 	}
-	{
-		state, err := w.tx.Get(w.root.Collection("resourceMembershipStates").Doc(firestorekey.Encode("organization", id)))
-		if status.Code(err) == codes.NotFound {
-			return organizationRecord{}, application.ErrForbidden
-		}
-		if err != nil {
-			return organizationRecord{}, err
-		}
-		var authority struct {
-			Owner   string `firestore:"ownerUserId"`
-			Version int64  `firestore:"membershipOwnerVersion"`
-		}
-		if err := state.DataTo(&authority); err != nil {
-			return organizationRecord{}, err
-		}
-		record.Owner, record.OwnerVersion = authority.Owner, authority.Version
-		owner, err := readQualification(w.tx, w.root, "organization", id, record.Owner)
-		if err != nil {
-			return organizationRecord{}, err
-		}
-		if !owner.ActiveFor("organization") {
-			return organizationRecord{}, application.ErrForbidden
-		}
+	if err != nil {
+		return organizationRecord{}, err
 	}
-	if record.Owner == "" {
+	q, err := readQualification(w.tx, w.root, "organization", id, owner)
+	if err != nil {
+		return organizationRecord{}, err
+	}
+	if !q.ActiveFor("organization") {
 		return organizationRecord{}, application.ErrForbidden
 	}
-	return record, nil
+	return organizationRecord{Name: org.Name, Owner: owner, OwnerVersion: version}, nil
 }
 
 func (w work) Organization(id, user string) (string, int64, bool, error) {

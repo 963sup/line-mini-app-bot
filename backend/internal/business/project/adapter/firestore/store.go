@@ -1,6 +1,7 @@
 package firestore
 
 import (
+	authorization "github.com/963sup/line-mini-app-bot/internal/business/authorization/application"
 	projectApplicationDto "github.com/963sup/line-mini-app-bot/internal/business/project/application/dto"
 	projectApplicationPort "github.com/963sup/line-mini-app-bot/internal/business/project/application/port"
 	projectDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/project/domain/entity"
@@ -101,23 +102,27 @@ func (s *Store) AuthorizeOrganization(ctx context.Context, actor, owner string) 
 }
 
 func (s *Store) checkProjectOwner(tx *db.Transaction, r projectApplicationPort.Scope, parent *db.DocumentRef) error {
-	if r.OwnerType == "user" && projectDomainEntity.ValidOwner(r.OwnerID) {
-		if r.OwnerID != r.Actor {
-			return projectDomainEntity.ErrForbidden
-		}
-		return nil
+	scope := authorization.OwnerScope{OwnerID: r.OwnerID}
+	denied := projectDomainEntity.ErrNotFound
+	switch {
+	case r.OwnerType == "user" && projectDomainEntity.ValidOwner(r.OwnerID):
+		scope.Type = authorization.Personal
+		denied = projectDomainEntity.ErrForbidden
+	case r.OwnerType == "organization" && projectDomainEntity.IsOrganizationOwner(r.OwnerID):
+		scope.Type = authorization.Organization
+	default:
+		return denied
 	}
-	if r.OwnerType == "organization" && projectDomainEntity.IsOrganizationOwner(r.OwnerID) {
+	allowed, err := scope.Participates(r.Actor, func(id, actor string) (bool, error) {
 		if s.OrganizationVisible == nil {
-			return projectDomainEntity.ErrUnavailable
+			return false, projectDomainEntity.ErrUnavailable
 		}
-		visible, err := s.OrganizationVisible(tx, parent.Parent.Parent, r.OwnerID, r.Actor)
-		if status.Code(err) == codes.NotFound || err == nil && !visible {
-			return projectDomainEntity.ErrNotFound
-		}
-		return err
+		return s.OrganizationVisible(tx, parent.Parent.Parent, id, actor)
+	})
+	if status.Code(err) == codes.NotFound || err == nil && !allowed {
+		return denied
 	}
-	return projectDomainEntity.ErrNotFound
+	return err
 }
 
 func applyListCursor(q db.Query, token string, scope any) (db.Query, error) {

@@ -1,4 +1,4 @@
-// Isolated controls for Session lifecycle tests; production uses sidebar_07 NavUser.
+// Isolated controls for Session lifecycle tests; production uses ServiceSidebar and its account menu.
 import { Card } from "@/shared/ui/card";
 import { Status } from "@/shared/Status";
 import React from "react";

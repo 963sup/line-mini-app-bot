@@ -3,6 +3,8 @@ package organizationhttp
 import (
 	"context"
 	"encoding/json"
+	authorizationhttp "github.com/963sup/line-mini-app-bot/internal/business/authorization/adapter/http"
+	roomapp "github.com/963sup/line-mini-app-bot/internal/business/authorization/application"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -11,8 +13,10 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore"
+	authorizationdb "github.com/963sup/line-mini-app-bot/internal/business/authorization/adapter/firestore"
 	enterprisedb "github.com/963sup/line-mini-app-bot/internal/business/enterprise/adapter/firestore"
 	enterprisehttp "github.com/963sup/line-mini-app-bot/internal/business/enterprise/adapter/http"
+	identityhttp "github.com/963sup/line-mini-app-bot/internal/business/identity/adapter/http"
 	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
 	membershiphttp "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/http"
 	membershipapp "github.com/963sup/line-mini-app-bot/internal/business/membership/application"
@@ -30,11 +34,9 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication/session"
 	sessionsdb "github.com/963sup/line-mini-app-bot/internal/platform/authentication/session/firestore"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
-	"github.com/963sup/line-mini-app-bot/internal/platform/line/groupapproval"
 	"github.com/963sup/line-mini-app-bot/internal/testutil/membershipfixture"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
-	identityhttp "github.com/963sup/line-mini-app-bot/internal/transport/http/identity"
 	transport "github.com/963sup/line-mini-app-bot/internal/transport/line"
 	"github.com/google/uuid"
 	"github.com/line/line-bot-sdk-go/v8/linebot/webhook"
@@ -49,9 +51,6 @@ func (a *actor) Verify(_ context.Context, token string) (authentication.Principa
 	return authentication.Principal{ID: string(*a), Name: "Tester", ExpiresAt: time.Now().Add(time.Hour)}, nil
 }
 
-type member bool
-
-func (m member) IsMember(context.Context, string, string) (bool, error) { return bool(m), nil }
 func TestWorkspaceLifecycle(t *testing.T) {
 	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
 		t.Skip("requires local Firestore emulator")
@@ -73,29 +72,32 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	mux := http.NewServeMux()
 	auth := &identityhttp.Authenticator{ResolveAccount: func(_ context.Context, verified string) (string, error) { return verified, nil }, Verifier: &owner, ChannelID: channel, LIFFID: "fixture", Sessions: session.New(&sessionsdb.Store{Client: db}, channel)}
 	auth.Register(mux)
+	memberships := membershipdb.Store{DB: db, Channel: channel, OrganizationScope: orgdb.ResourceScope, OwnerRevision: orgdb.OwnerRevision, EnterpriseScope: enterprisedb.ResourceScope, TeamParent: teamdb.MembershipParent}
 	invitations := &membershipapp.Service{
-		Store: membershipdb.Store{DB: db, Channel: channel},
+		Store: memberships,
 		Code:  func(_, eventID string) string { return eventID },
 	}
-	httpapi.RegisterMembership(mux, membershiphttp.Handler{TeamRoster: membershipdb.Store{DB: db, Channel: channel}.TeamRoster, TeamMembers: &membershipapp.TeamMembers{Store: membershipdb.Store{DB: db, Channel: channel}, CanManage: teamdomain.CanManageMember}, Auth: auth, Service: invitations})
+	httpapi.RegisterMembership(mux, membershiphttp.Handler{TeamRoster: memberships.TeamRoster, TeamMembers: &membershipapp.TeamMembers{Store: memberships, CanManage: teamdomain.CanManageMember}, Auth: auth, Service: invitations})
 	ent := enterprisedb.Store{DB: db, Channel: channel}
-	orgs := orgdb.Store{OrganizationMember: membershipdb.OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs, DB: db, Channel: channel}
-	teams := teamdb.Store{DB: db, Channel: channel}
+	orgs := orgdb.Store{EnterpriseScope: enterprisedb.ResourceScope, OrganizationMember: memberships.OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs, DB: db, Channel: channel}
+	teams := teamdb.Store{OrganizationScope: orgdb.ResourceScope, EnterpriseScope: enterprisedb.ResourceScope, DirectNomination: authorizationdb.DirectNomination, ConsumeBinding: authorizationdb.ConsumeBinding, DB: db, Channel: channel}
 	{
 		ent.WriteRole, ent.OtherOwner = membershipdb.WriteEnterpriseRole, membershipdb.HasOtherEnterpriseOwner
-		ent.Role, ent.ParentIDs, ent.OpenEnterprise = membershipdb.EnterpriseRole, membershipdb.ParentIDs, membershipdb.OpenEnterprise
-		orgs.OrganizationMember, orgs.OpenOrganization, orgs.ParentIDs, orgs.FormalRoster = membershipdb.OrganizationMember, membershipdb.OpenOrganization, membershipdb.ParentIDs, membershipdb.OrganizationRoster
-		teams.OrganizationMember, teams.OrganizationOwner, teams.EnterpriseRole = membershipdb.OrganizationMember, orgs.FormalOwner, membershipdb.EnterpriseRole
+		ent.Role, ent.ParentIDs, ent.OpenEnterprise = memberships.EnterpriseRole, membershipdb.ParentIDs, membershipdb.OpenEnterprise
+		orgs.OrganizationMember, orgs.OpenOrganization, orgs.ParentIDs, orgs.FormalRoster = memberships.OrganizationMember, membershipdb.OpenOrganization, membershipdb.ParentIDs, membershipdb.OrganizationRoster
+		teams.OrganizationMember, teams.OrganizationOwner, teams.EnterpriseRole = memberships.OrganizationMember, orgs.FormalOwner, memberships.EnterpriseRole
 	}
 	orgs.EnterpriseNavigation = ent.NavigationFacts
 	ent.Organizations, ent.Teams, ent.AttachOrganization = orgs.EnterpriseOrganizations, teams.EnterpriseTeams, orgs.AttachEnterprise
 	httpapi.RegisterOrganizations(mux, Handler{Auth: auth, Store: orgs})
 	httpapi.RegisterEnterprises(mux, enterprisehttp.Handler{Auth: auth, Store: ent, Governance: ent})
-	teams.RequireParentManager = membershipdb.RequireTeamParentManager
-	teams.TeamMember, teams.OpenMembership = membershipdb.TeamMember, membershipdb.OpenTeamMembership
+	teams.RequireParentManager = memberships.RequireTeamParentManager
+	teams.TeamMember, teams.OpenMembership = memberships.TeamMember, memberships.OpenTeamMembership
 	verified := false
 	httpapi.RegisterTeams(mux, teamhttp.Handler{Auth: auth, Store: teams, VerifyGroupMember: func(context.Context, string, string) (bool, error) { return verified, nil }})
-	grouphttp.Register(mux, teamdb.GroupCatalog{Store: teams, Candidates: membershipdb.TeamCandidates}, auth, &groupapproval.Store{DB: db, Channel: channel}, func(context.Context, string, string) (bool, error) { return verified, nil })
+	grouphttp.Register(mux, teamdb.GroupCatalog{Store: teams, Candidates: membershipdb.TeamCandidates}, auth)
+	roomStore := authorizationdb.Store{DB: db, Channel: channel}
+	httpapi.RegisterRoomApprovals(mux, authorizationhttp.Handler{Auth: auth, Approvals: &roomapp.RoomApprovals{Record: roomStore.Record, IsMember: func(context.Context, string, string) (bool, error) { return verified, nil }}})
 	call := func(method, path, body string, code int) []byte {
 		t.Helper()
 		w := httptest.NewRecorder()
@@ -241,7 +243,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 		t.Fatal("group join was discarded")
 	}
 	teamObserver := teamline.Observer{Store: store, GroupName: func(context.Context, string) string { return "Team" }}
-	repos := &repodb.Store{Client: db, ChannelID: channel}
+	repos := &repodb.Store{ConsumeBinding: authorizationdb.ConsumeBinding, Client: db, ChannelID: channel}
 	repoObserver := repoline.Observer{Bindings: &repoapp.Bindings{Store: repos}}
 	if err := repoObserver.Observe(ctx, event, &group); err != nil {
 		t.Fatal(err)

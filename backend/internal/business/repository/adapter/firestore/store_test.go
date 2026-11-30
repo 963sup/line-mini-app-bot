@@ -3,7 +3,9 @@ package firestore
 import (
 	"context"
 	"errors"
+	consent "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
 	labeldb "github.com/963sup/line-mini-app-bot/internal/business/label/adapter/firestore"
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	"net"
 	"os"
 	"strings"
@@ -11,13 +13,13 @@ import (
 	"time"
 
 	db "cloud.google.com/go/firestore"
+	authorizationdb "github.com/963sup/line-mini-app-bot/internal/business/authorization/adapter/firestore"
 	labels "github.com/963sup/line-mini-app-bot/internal/business/label/domain"
 	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 	repositoryapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
 	repositoryDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
-	"github.com/963sup/line-mini-app-bot/internal/platform/line/groupapproval"
 	"github.com/963sup/line-mini-app-bot/internal/testutil/membershipfixture"
 )
 
@@ -171,7 +173,7 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 	org := root.Collection("organizations").Doc("11111111-1111-4111-8111-111111111111")
 	user := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	store := &Store{Client: client, ChannelID: root.ID}
-	organizations := orgdb.Store{DB: client, Channel: root.ID, OrganizationMember: membershipdb.OrganizationMember}
+	organizations := orgdb.Store{DB: client, Channel: root.ID, OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember}
 	store.FormalOwner = organizations.FormalOwner
 	store.OrganizationVisible = organizations.VisibleTo
 	service := repositoryapp.Service{Store: store, AddressWriter: store, OwnerAccess: organizations}
@@ -219,11 +221,12 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 		t.Fatal(err)
 	}
 	labelStore := labeldb.Store{Client: client, ChannelID: root.ID, CanContribute: store.CanContribute}
-	label, err := labelStore.CreateLabel(ctx, current, user, "create-label-receipt", "工程")
+	scope := repositorydto.ContentScope{ID: current.ID, OwnerID: current.OwnerID}
+	label, err := labelStore.CreateLabel(ctx, scope, user, "create-label-receipt", "工程")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := labelStore.RenameLabel(ctx, current, member, label.ID, "工程", "協作"); err != nil {
+	if _, err := labelStore.RenameLabel(ctx, scope, member, label.ID, "工程", "協作"); err != nil {
 		t.Fatal(err)
 	}
 	// The revoking transaction observes the repository version at its serialization point.
@@ -259,10 +262,10 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 	if _, err := service.UpdateAddress(ctx, user, rid, current.Version, address, time.Now()); !errors.Is(err, repositoryDomainEntity.ErrNotFound) {
 		t.Fatalf("revoked member: %v", err)
 	}
-	if _, err := labelStore.CreateLabel(ctx, current, user, "create-label-receipt", "工程"); !errors.Is(err, labels.ErrNotFound) {
+	if _, err := labelStore.CreateLabel(ctx, scope, user, "create-label-receipt", "工程"); !errors.Is(err, labels.ErrNotFound) {
 		t.Fatalf("revoked replay: %v", err)
 	}
-	if _, err := labelStore.RenameLabel(ctx, current, user, label.ID, "協作", "已改"); !errors.Is(err, labels.ErrNotFound) {
+	if _, err := labelStore.RenameLabel(ctx, scope, user, label.ID, "協作", "已改"); !errors.Is(err, labels.ErrNotFound) {
 		t.Fatalf("revoked rename: %v", err)
 	}
 	snap, err := repo.Collection("labels").Doc(label.ID).Get(ctx)
@@ -290,6 +293,7 @@ func TestRepositorySetupWithoutTeam(t *testing.T) {
 	}
 	defer client.Close()
 	store := &Store{Client: client, ChannelID: client.Collection("channels").NewDoc().ID}
+	store.ConsumeBinding = authorizationdb.ConsumeBinding
 	actor := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	id := strings.Repeat("c", 32)
 	group := "C" + strings.Repeat("d", 32)
@@ -367,11 +371,11 @@ func TestRepositorySetupWithoutTeam(t *testing.T) {
 		}
 	}
 	nominate(operator)
-	approvals := groupapproval.Store{DB: store.Client, Channel: store.ChannelID}
+	approvals := authorizationdb.Store{DB: store.Client, Channel: store.ChannelID}
 	consent := func(key string) {
 		t.Helper()
 		for _, step := range []struct{ actor, action string }{{stranger, "request"}, {operator, "approve"}} {
-			if err := approvals.Record(ctx, group, key, step.actor, "repository", id, step.action); err != nil {
+			if err := approvals.Record(ctx, consent.Binding{Group: group, Request: key, Actor: step.actor, Kind: "repository", Target: id}, step.action); err != nil {
 				t.Fatal(err)
 			}
 		}

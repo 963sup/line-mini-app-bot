@@ -13,7 +13,8 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/template"
-	repository "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
 )
 
@@ -22,23 +23,23 @@ type templateStore struct {
 	calls    int
 }
 
-func (s *templateStore) CreateTemplate(_ context.Context, r repository.Repository, actor, _ string, in dto.TemplateCreation) (dto.Template, error) {
+func (s *templateStore) CreateTemplate(_ context.Context, r repositorydto.ContentScope, actor, _ string, in dto.TemplateCreation) (dto.Template, error) {
 	s.calls++
 	s.snapshot = dto.Template{ID: strings.Repeat("b", 32), RepositoryID: r.ID, Name: in.Name, CreatorID: actor, Version: 1, Nodes: in.Nodes, CreatedAt: time.Now().UTC()}
 	return s.snapshot, nil
 }
 
-func (s *templateStore) ListTemplates(context.Context, repository.Repository, string, string) (dto.TemplatePage, error) {
+func (s *templateStore) ListTemplates(context.Context, repositorydto.ContentScope, string, string) (dto.TemplatePage, error) {
 	s.calls++
 	return dto.TemplatePage{Items: []dto.Template{s.snapshot}}, nil
 }
 
-func (s *templateStore) GetTemplate(context.Context, repository.Repository, string) (dto.Template, error) {
+func (s *templateStore) GetTemplate(context.Context, repositorydto.ContentScope, string) (dto.Template, error) {
 	s.calls++
 	return s.snapshot, nil
 }
 
-func (s *templateStore) InstantiateTemplate(_ context.Context, _ repository.Repository, _, _ string, snapshot dto.Template, _ string, _ []entity.Content, _ ...[]template.Node) (dto.TemplateInstance, error) {
+func (s *templateStore) InstantiateTemplate(_ context.Context, _ repositorydto.ContentScope, _, _ string, snapshot dto.Template, _ string, _ []entity.Content, _ ...[]template.Node) (dto.TemplateInstance, error) {
 	s.calls++
 	id := strings.Repeat("c", 32)
 	return dto.TemplateInstance{RootObjectID: id, ObjectIDs: []string{id}, TemplateID: snapshot.ID, TemplateVersion: 1, Nodes: []dto.TemplateInstanceNode{{ObjectID: id, Name: snapshot.Nodes[0].Name}}}, nil
@@ -101,14 +102,14 @@ func TestTemplateHTTPContractAndAuthorization(t *testing.T) {
 type personalTemplateStore struct{ templateStore }
 
 func (s *personalTemplateStore) CreatePersonalTemplate(ctx context.Context, actor, key string, in dto.TemplateCreation) (dto.Template, error) {
-	return s.CreateTemplate(ctx, repository.Repository{}, actor, key, in)
+	return s.CreateTemplate(ctx, repositorydto.ContentScope{}, actor, key, in)
 }
 
 func (s *personalTemplateStore) ListPersonalTemplates(ctx context.Context, actor, cursor string) (dto.TemplatePage, error) {
-	return s.ListTemplates(ctx, repository.Repository{}, actor, cursor)
+	return s.ListTemplates(ctx, repositorydto.ContentScope{}, actor, cursor)
 }
 
-func (s *personalTemplateStore) InstantiatePersonalTemplate(context.Context, repository.Repository, string, string, string, string, []template.Node, int64) (dto.TemplateInstance, error) {
+func (s *personalTemplateStore) InstantiatePersonalTemplate(context.Context, repositorydto.ContentScope, string, string, string, string, []template.Node, int64) (dto.TemplateInstance, error) {
 	panic("not used by library operations")
 }
 

@@ -11,13 +11,16 @@ import (
 
 	attendancedb "github.com/963sup/line-mini-app-bot/internal/business/attendance/adapter/firestore"
 	attendancehttp "github.com/963sup/line-mini-app-bot/internal/business/attendance/adapter/http"
+	explorehttp "github.com/963sup/line-mini-app-bot/internal/business/explore/adapter/http"
+	explorerepository "github.com/963sup/line-mini-app-bot/internal/business/explore/adapter/repository"
+	explorequery "github.com/963sup/line-mini-app-bot/internal/business/explore/application/query"
+	identityhttp "github.com/963sup/line-mini-app-bot/internal/business/identity/adapter/http"
 	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
 	repohttp "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/http"
 	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
 	teamdb "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/firestore"
 	groupevent "github.com/963sup/line-mini-app-bot/internal/business/team/domain/event"
 	browser "github.com/963sup/line-mini-app-bot/internal/transport/http/browser"
-	identityhttp "github.com/963sup/line-mini-app-bot/internal/transport/http/identity"
 )
 
 type chatMember string
@@ -40,6 +43,9 @@ func runTeamBrowser(t *testing.T, out string, mux *http.ServeMux, teams teamdb.S
 		t.Fatal(err)
 	}
 	repohttp.Register(mux, &repoapp.Service{Store: repos, Governance: repos, VerifyGroupMember: chatMember(repoGroup).IsMember}, auth)
+	explorehttp.Register(mux, explorequery.Service{
+		Repositories: explorerepository.Source{Discovery: repoapp.Discovery{Store: repos}},
+	}, auth)
 	t.Setenv("FRONTEND_DIR", out)
 	if err := browser.Register(mux); err != nil {
 		t.Fatal(err)

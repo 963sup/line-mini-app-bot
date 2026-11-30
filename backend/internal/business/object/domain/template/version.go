@@ -74,7 +74,4 @@ func Publish(repositoryID, templateID string, number int64, draft []Node) (Versi
 	return Version{repositoryID: repositoryID, templateID: templateID, number: number, nodes: append([]Node(nil), draft...)}, nil
 }
 
-func (v Version) RepositoryID() string { return v.repositoryID }
-func (v Version) TemplateID() string   { return v.templateID }
-func (v Version) Number() int64        { return v.number }
-func (v Version) Nodes() []Node        { return append([]Node(nil), v.nodes...) }
+func (v Version) Nodes() []Node { return append([]Node(nil), v.nodes...) }

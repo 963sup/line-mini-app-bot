@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore"
-	"github.com/963sup/line-mini-app-bot/internal/business/internal/adapter/firestore"
 	dto "github.com/963sup/line-mini-app-bot/internal/business/organization/application/dto"
 	organizationDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
+	firestoretx "github.com/963sup/line-mini-app-bot/internal/platform/firestore"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
@@ -29,7 +29,7 @@ func (s Store) Conversation(ctx context.Context, user, eventID, text string, at 
 	text = strings.TrimSpace(text)
 	now := time.Now()
 	id := uuid.NewString()
-	return orgstore.Run(ctx, s.DB, s.Channel, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*dto.CreationReply, error) {
+	return firestoretx.RunChannel(ctx, s.DB, s.Channel, organizationDomainEntity.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*dto.CreationReply, error) {
 		state := root.Collection("Conversations").Doc(firestorekey.Digest([]byte(user)))
 		receipt := state.Collection("events").Doc(firestorekey.Digest([]byte(eventID)))
 		var pending pendingCreation

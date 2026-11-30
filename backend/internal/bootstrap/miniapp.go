@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
+	identityhttp "github.com/963sup/line-mini-app-bot/internal/business/identity/adapter/http"
 	identityline "github.com/963sup/line-mini-app-bot/internal/platform/line"
-	identityhttp "github.com/963sup/line-mini-app-bot/internal/transport/http/identity"
 )
 
 // Only the selected environment supplies the public configuration and audience.
