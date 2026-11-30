@@ -1,11 +1,29 @@
 ---
 name: docs-governance
-description: Audit, write, or consolidate line-mini-app-bot documentation. Use for documentation drift, architecture and design reviews, ownership of duplicated guidance, broken reader journeys, or synchronizing docs with a code or contract change.
+description: Audit, write, or consolidate line-mini-app-bot documentation. Use for documentation drift, architecture and design reviews, ownership of duplicated guidance, broken reader journeys, synchronizing docs with code, Diátaxis authoring, STE lint and rewriting, architecture templates, large sharded audits, and documentation drift scans.
 ---
 
 # 專案文件治理
 
 從讀者要完成的事情開始。輸入可以是一個問題、一段操作說明、一組頁面或 Git 差異。輸出依任務而定：審查交付附證據的發現；更新交付權威頁面的最小修改及驗證結果。
+
+## 完整功能入口
+
+依任務讀取下列完整指南，再依指南選用同目錄的 references、agents、assets 或 scripts。原指南中的相對路徑從該指南所在目錄解析。跨檔證據仍交由 repomix-explorer；工作流與多代理模式依執行環境能力及任務授權啟用。
+
+| 任務 | 完整流程與固定來源 |
+| --- | --- |
+| 編寫、審查、STE lint／改寫、治理指引、大型分片稽核、代理分工與修復規劃 | [技術文件工具箱](upstream/technical-documentation/guide.md) · [上游版本](https://github.com/vincentkoc/dotskills/tree/32d5dd47ad097b852be369fddff6749b7db6c07a/skills/technical-documentation) |
+| 架構盤點、概念模型、失敗模式、ADR 與文件模板 | [架構文件指南](upstream/document-architecture/guide.md) · [上游版本](https://github.com/soderlind/skills/tree/ba09e3b76bfd779c218e07365ceff318b5bf6743/skills/document-architecture) |
+| Diátaxis 四類文件、需求釐清、提綱核准與撰寫 | [文件撰寫指南](upstream/documentation-writer/guide.md) · [上游版本](https://github.com/github/awesome-copilot/tree/2824beb742e016ff49afa323849982ffadecbf67/skills/documentation-writer) |
+| 唯讀漂移掃描、嚴重度、反證、覆蓋缺口與修正交接 | [同步稽核指南](upstream/docs-sync-audit/guide.md) · [上游版本](https://github.com/github/awesome-copilot/tree/2824beb742e016ff49afa323849982ffadecbf67/skills/docs-sync-audit) |
+
+從儲存庫根目錄執行工具：
+
+```bash
+python3 .agents/skills/docs-governance/upstream/technical-documentation/scripts/ste-lint.py README.md
+python3 .agents/skills/docs-governance/upstream/docs-sync-audit/scripts/docs_drift.py --top 30
+```
 
 ## 從問題到證據
 
