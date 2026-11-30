@@ -11,6 +11,8 @@ owner: 各業務領域維護者
 
 介面入口與分人操作見[LINE 使用者旅程](line_interaction_model.md)，聊天文字見[指令參考](line_commands.md)。
 
+探索相關的後續能力見 [Explore](explore.md)、[Search](search.md) 與 [Topic](topic.md)。下方能力矩陣記錄已實作範圍。
+
 ## 2. 業務領域（Business Domain）
 
 每列以業務結果識別能力。契約鍵用於查閱[能力登錄檔](../../api/contract/capabilities.json)。
