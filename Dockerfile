@@ -25,10 +25,6 @@ FROM golang:1.27.4-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e13857
 WORKDIR /src/backend
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOFLAGS=-mod=readonly
 COPY backend/go.mod backend/go.sum ./
-RUN --mount=type=cache,id=backend-modules,target=/go/pkg/mod \
-    --mount=type=secret,id=build-ca \
-    if [ -f /run/secrets/build-ca ]; then export SSL_CERT_FILE=/run/secrets/build-ca; fi; \
-    go mod download
 COPY backend/main.go ./main.go
 COPY backend/internal/ ./internal/
 RUN --mount=type=cache,id=backend-modules,target=/go/pkg/mod \

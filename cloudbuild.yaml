@@ -73,56 +73,74 @@ steps:
         gcloud builds describe "$BUILD_ID" --project="$PROJECT_ID" --region="$LOCATION" --format=json > /workspace/release-build.json
         "$$(gcloud info --format='value(basic.python_location)')" scripts/release/check_release.py "$COMMIT_SHA" /workspace/release-build.json --wait
 
-  - id: build
+  - id: build-and-push
     name: gcr.io/cloud-builders/docker
+    entrypoint: bash
     env:
       - 'DOCKER_BUILDKIT=1'
     args:
-      - build
-      - --build-arg
-      - VCS_REF=$COMMIT_SHA
-      - --tag
-      - '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPOSITORY}/${_SERVICE}:$BUILD_ID'
-      - .
+      - -ceu
+      - |
+        image='${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPOSITORY}/${_SERVICE}:$BUILD_ID'
+        docker build --build-arg VCS_REF="$COMMIT_SHA" --tag "$$image" .
+        docker push "$$image"
 
-  - id: push
-    name: gcr.io/cloud-builders/docker
-    args:
-      - push
-      - '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPOSITORY}/${_SERVICE}:$BUILD_ID'
-
-  - id: lock-release
-    allowFailure: true
+  - id: release
     name: gcr.io/google.com/cloudsdktool/google-cloud-cli:592.0.0-slim
     entrypoint: bash
     args:
       - -ceu
       - |
+        python=$$(gcloud info --format='value(basic.python_location)')
+        lock_key="releases/$PROJECT_ID/${_REGION}/${_SERVICE}.lock"
+        retain_lock=false
+        cleanup() {
+          result=$$?
+          if [[ -s /workspace/lock-generation && ! -e /workspace/rollback-incomplete && "$$retain_lock" == false ]]; then
+            "$$python" scripts/release/release_lock.py release "${_RELEASE_LOCK_BUCKET}" "$$lock_key" || result=1
+          fi
+          exit "$$result"
+        }
+        trap cleanup EXIT
+
         image='${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPOSITORY}/${_SERVICE}'
         digest=$$(gcloud artifacts docker images describe "$$image:$BUILD_ID" --format='value(image_summary.digest)')
         [[ "$$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
         printf '%s@%s' "$$image" "$$digest" > /workspace/release-image
         printf '%s %s' "$BUILD_ID" "$COMMIT_SHA" > /workspace/release-owner
-        "$$(gcloud info --format='value(basic.python_location)')" scripts/release/release_lock.py acquire "${_RELEASE_LOCK_BUCKET}" "releases/$PROJECT_ID/${_REGION}/${_SERVICE}.lock"
+        "$$python" scripts/release/release_lock.py acquire "${_RELEASE_LOCK_BUCKET}" "$$lock_key"
         gcloud run services describe "${_SERVICE}" --project="$PROJECT_ID" --region="${_REGION}" --format=json > /workspace/prior-service.json
-        "$$(gcloud info --format='value(basic.python_location)')" -c 'import json; traffic=json.load(open("/workspace/prior-service.json"))["status"]["traffic"]; revisions=[t["revisionName"] for t in traffic if t.get("percent")==100]; assert len(revisions)==1, "Expected one rollback revision"; print("Rollback revision:",revisions[0])'
-        "$$(gcloud info --format='value(basic.python_location)')" scripts/release/check_release.py "$COMMIT_SHA" /workspace/release-build.json
-        touch /workspace/release-locked
+        "$$python" -c 'import json; traffic=json.load(open("/workspace/prior-service.json"))["status"]["traffic"]; revisions=[t["revisionName"] for t in traffic if t.get("percent")==100]; assert len(revisions)==1, "Expected one rollback revision"; print("Rollback revision:",revisions[0])'
+        "$$python" scripts/release/check_release.py "$COMMIT_SHA" /workspace/release-build.json
 
-  - id: deploy
-    allowFailure: true
-    name: gcr.io/google.com/cloudsdktool/google-cloud-cli:592.0.0-slim
-    entrypoint: bash
-    args:
-      - -ceu
-      - |
-        test -f /workspace/release-locked
         secrets='LINE_MINI_APP_CHANNEL_SECRET=line_mini_app_channel_secret:${_MINI_APP_CHANNEL_SECRET_VERSION},LINE_MESSAGING_API_CHANNEL_SECRET=${_CHANNEL_SECRET_NAME}:${_CHANNEL_SECRET_VERSION},LINE_MESSAGING_API_CHANNEL_ACCESS_TOKEN=${_CHANNEL_ACCESS_TOKEN_NAME}:${_CHANNEL_ACCESS_TOKEN_VERSION},OPENAI_API_KEY=openai-api-key:${_OPENAI_API_KEY_VERSION},CWA_API_KEY=cwa-api-key:${_CWA_API_KEY_VERSION}'
         if [[ -n '${_GEMINI_API_KEY_VERSION}' ]]; then secrets="$$secrets,GEMINI_API_KEY=gemini-api-key:${_GEMINI_API_KEY_VERSION}"; fi
         # Encode all UUID bits in a DNS-safe tag (27 characters including the prefix).
-        "$$(gcloud info --format='value(basic.python_location)')" -c 'import base64,sys,uuid; print("c"+base64.b32encode(uuid.UUID(sys.argv[1]).bytes).decode().rstrip("=").lower())' "$BUILD_ID" > /workspace/candidate-tag
+        "$$python" -c 'import base64,sys,uuid; print("c"+base64.b32encode(uuid.UUID(sys.argv[1]).bytes).decode().rstrip("=").lower())' "$BUILD_ID" > /workspace/candidate-tag
         gcloud "$$@" "--image=$$(cat /workspace/release-image)" "--update-secrets=$$secrets" "--tag=$$(cat /workspace/candidate-tag)"
-        touch /workspace/release-deployed
+
+        gcloud run services describe "${_SERVICE}" --region="${_REGION}" --project="$PROJECT_ID" --format=json > /workspace/service.json
+        case "${_MINI_APP_ENV}" in
+          developing) expected_liff="${_MINI_APP_DEVELOPING_LIFF_ID}" ;;
+          review) expected_liff="${_MINI_APP_REVIEW_LIFF_ID}" ;;
+          published) expected_liff="${_MINI_APP_PUBLISHED_LIFF_ID}" ;;
+        esac
+        "$$python" scripts/release/verify_candidate.py /workspace/service.json "$$(cat /workspace/candidate-tag)" /workspace/candidate-revision "$$expected_liff"
+        revision=$$(cat /workspace/candidate-revision)
+        actual=$$(gcloud run revisions describe "$$revision" --region="${_REGION}" --project="$PROJECT_ID" --format='value(status.imageDigest)')
+        test "$$actual" = "$$(cat /workspace/release-image)"
+        "$$python" scripts/release/check_release.py "$COMMIT_SHA" /workspace/release-build.json
+        if [[ "${_PROMOTE}" == true ]]; then
+          "$$python" scripts/release/promote.py "$PROJECT_ID" "${_REGION}" "${_SERVICE}" "$$expected_liff"
+        fi
+        # Retain the lock if final readback cannot establish the traffic state.
+        retain_lock=true
+        gcloud run services describe "${_SERVICE}" --region="${_REGION}" --project="$PROJECT_ID" --format=json > /workspace/service.json
+        expected=0
+        if [[ "${_PROMOTE}" == true ]]; then expected=100; fi
+        "$$python" -c 'import json,pathlib,sys; revision=pathlib.Path("/workspace/candidate-revision").read_text(); traffic=json.load(open("/workspace/service.json"))["status"]["traffic"]; assert sum(t.get("percent",0) for t in traffic if t.get("revisionName")==revision)==int(sys.argv[1])' "$$expected"
+        printf 'Build and SHA: %s; image: %s; revision: %s\n' "$$(cat /workspace/release-owner)" "$$(cat /workspace/release-image)" "$$(cat /workspace/candidate-revision)"
+        retain_lock=false
       - deploy-candidate
       - run
       - deploy
@@ -142,50 +160,6 @@ steps:
       - --deploy-health-check
       - '--update-env-vars=^|^GOOGLE_CLOUD_PROJECT=$PROJECT_ID|LINE_MESSAGING_API_CHANNEL_ID=${_MESSAGING_API_CHANNEL_ID}|LINE_MESSAGING_API_PROVIDER_ID=${_MESSAGING_API_PROVIDER_ID}|LINE_MINI_APP_ENV=${_MINI_APP_ENV}|LINE_MINI_APP_DEVELOPING_CHANNEL_ID=${_MINI_APP_DEVELOPING_CHANNEL_ID}|LINE_MINI_APP_DEVELOPING_PROVIDER_ID=${_MINI_APP_DEVELOPING_PROVIDER_ID}|LINE_MINI_APP_DEVELOPING_LIFF_ID=${_MINI_APP_DEVELOPING_LIFF_ID}|LINE_MINI_APP_DEVELOPING_ENDPOINT_URL=${_MINI_APP_DEVELOPING_ENDPOINT_URL}|LINE_MINI_APP_REVIEW_CHANNEL_ID=${_MINI_APP_REVIEW_CHANNEL_ID}|LINE_MINI_APP_REVIEW_PROVIDER_ID=${_MINI_APP_REVIEW_PROVIDER_ID}|LINE_MINI_APP_REVIEW_LIFF_ID=${_MINI_APP_REVIEW_LIFF_ID}|LINE_MINI_APP_REVIEW_ENDPOINT_URL=${_MINI_APP_REVIEW_ENDPOINT_URL}|LINE_MINI_APP_PUBLISHED_CHANNEL_ID=${_MINI_APP_PUBLISHED_CHANNEL_ID}|LINE_MINI_APP_PUBLISHED_PROVIDER_ID=${_MINI_APP_PUBLISHED_PROVIDER_ID}|LINE_MINI_APP_PUBLISHED_LIFF_ID=${_MINI_APP_PUBLISHED_LIFF_ID}|LINE_MINI_APP_PUBLISHED_ENDPOINT_URL=${_MINI_APP_PUBLISHED_ENDPOINT_URL}|OBJECT_QUANTITY_PUBSUB_TOPIC=${_OBJECT_QUANTITY_PUBSUB_TOPIC}|AI_DOCUMENT_MODEL=gpt-4.1-mini|SUMMARY_PROVIDER=${_SUMMARY_PROVIDER}|SUMMARY_MODEL=${_SUMMARY_MODEL}|SUMMARY_TASK_QUEUE=${_SUMMARY_TASK_QUEUE}|SUMMARY_TASK_URL=${_SUMMARY_TASK_URL}|SUMMARY_TASK_SERVICE_ACCOUNT=${_SUMMARY_TASK_SERVICE_ACCOUNT}|LINE_MENU_STICKER_PACKAGE_ID=${_MENU_STICKER_PACKAGE_ID}|LINE_MENU_STICKER_ID=${_MENU_STICKER_ID}'
       - --quiet
-
-  - id: verify-candidate
-    allowFailure: true
-    name: gcr.io/google.com/cloudsdktool/google-cloud-cli:592.0.0-slim
-    entrypoint: bash
-    args:
-      - -ceu
-      - |
-        test -f /workspace/release-deployed
-        gcloud run services describe "${_SERVICE}" --region="${_REGION}" --project="$PROJECT_ID" --format=json > /workspace/service.json
-        case "${_MINI_APP_ENV}" in
-          developing) expected_liff="${_MINI_APP_DEVELOPING_LIFF_ID}" ;;
-          review) expected_liff="${_MINI_APP_REVIEW_LIFF_ID}" ;;
-          published) expected_liff="${_MINI_APP_PUBLISHED_LIFF_ID}" ;;
-        esac
-        "$$(gcloud info --format='value(basic.python_location)')" scripts/release/verify_candidate.py /workspace/service.json "$$(cat /workspace/candidate-tag)" /workspace/candidate-revision "$$expected_liff"
-        revision=$$(cat /workspace/candidate-revision)
-        actual=$$(gcloud run revisions describe "$$revision" --region="${_REGION}" --project="$PROJECT_ID" --format='value(status.imageDigest)')
-        test "$$actual" = "$$(cat /workspace/release-image)"
-        "$$(gcloud info --format='value(basic.python_location)')" scripts/release/check_release.py "$COMMIT_SHA" /workspace/release-build.json
-        if [[ "${_PROMOTE}" == true ]]; then
-          "$$(gcloud info --format='value(basic.python_location)')" scripts/release/promote.py "$PROJECT_ID" "${_REGION}" "${_SERVICE}" "$$expected_liff"
-        fi
-        touch /workspace/release-published
-
-  - id: confirm-and-unlock
-    name: gcr.io/google.com/cloudsdktool/google-cloud-cli:592.0.0-slim
-    entrypoint: bash
-    args:
-      - -ceu
-      - |
-        if [[ ! -f /workspace/release-published ]]; then
-          if [[ -s /workspace/lock-generation && ! -e /workspace/rollback-incomplete ]]; then
-            "$$(gcloud info --format='value(basic.python_location)')" scripts/release/release_lock.py release "${_RELEASE_LOCK_BUCKET}" "releases/$PROJECT_ID/${_REGION}/${_SERVICE}.lock"
-          fi
-          echo 'Release incomplete. See candidate, traffic and rollback results above.' >&2
-          exit 1
-        fi
-        gcloud run services describe "${_SERVICE}" --region="${_REGION}" --project="$PROJECT_ID" --format=json > /workspace/service.json
-        expected=0
-        if [[ "${_PROMOTE}" == true ]]; then expected=100; fi
-        "$$(gcloud info --format='value(basic.python_location)')" -c 'import json,pathlib,sys; revision=pathlib.Path("/workspace/candidate-revision").read_text(); traffic=json.load(open("/workspace/service.json"))["status"]["traffic"]; assert sum(t.get("percent",0) for t in traffic if t.get("revisionName")==revision)==int(sys.argv[1])' "$$expected"
-        printf 'Build and SHA: %s; image: %s; revision: %s\n' "$$(cat /workspace/release-owner)" "$$(cat /workspace/release-image)" "$$(cat /workspace/candidate-revision)"
-        "$$(gcloud info --format='value(basic.python_location)')" scripts/release/release_lock.py release "${_RELEASE_LOCK_BUCKET}" "releases/$PROJECT_ID/${_REGION}/${_SERVICE}.lock"
 
 images:
   - '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_ARTIFACT_REPOSITORY}/${_SERVICE}:$BUILD_ID'
