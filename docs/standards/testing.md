@@ -60,3 +60,7 @@ Firestore emulator 不證明正式 IAM、索引、TTL 或負載；本機 HTTP sm
 - SHOULD NOT optimize without a measurable baseline and acceptance target.
 - SHOULD NOT retain an optimization whose complexity exceeds its demonstrated value.
 - MUST derive regression assertions from the governing business rules and contracts. When an existing expectation encodes a confirmed defect, correct it and retain coverage for the intended behavior.
+
+## 狀態轉換案例
+
+每個狀態模型至少驗證允許轉換、禁止轉換、重複命令、舊版本、交易失敗及副作用失敗。測試同時確認拒絕後沒有部分寫入或錯誤狀態。

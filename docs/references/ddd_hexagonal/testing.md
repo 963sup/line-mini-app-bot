@@ -2,8 +2,6 @@
 
 依風險選擇領域、用例、契約、儲存整合及架構測試。專案執行方式見[測試規範](../../standards/testing.md)與[驗證流程](../../workflows/verification.md)。
 
-<a id="domain-testing"></a>
-
 ## 領域測試（Domain Testing）
 
 用業務例子檢驗模型規則及狀態轉換。
@@ -11,8 +9,6 @@
 以可控制的時間與領域事實測邊界，覆蓋合法、拒絕與拒絕後狀態保留。
 
 同時測到期前、到期當下與已撤銷的情況；交易並行另用真實儲存整合驗證。
-
-<a id="architecture-testing"></a>
 
 ## 架構測試（Architecture Testing）
 

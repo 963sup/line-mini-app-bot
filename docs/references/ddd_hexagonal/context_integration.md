@@ -2,8 +2,6 @@
 
 從一次跨界操作追溯事實與契約擁有者，再選協作方式。以下圖例僅供設計推導。
 
-<a id="context-mapping"></a>
-
 ## 上下文映射（Context Mapping）
 
 調查上下文如何依賴彼此，並協商整合方式。
@@ -11,8 +9,6 @@
 從一個會跨界的操作出發。發布日誌時，先追查誰擁有被引用的資源、誰決定使用者能否讀取，再釐清來源失去可見性之後，日誌應如何顯示。
 
 **設計產出**　為每條關係記錄雙方、交換的事實、影響方向、契約變更方式，以及來源不可用時的行為。
-
-<a id="context-map"></a>
 
 ## 上下文映射圖（Context Map）
 
@@ -30,8 +26,6 @@ flowchart LR
 
 **設計產出**　圖旁附上關係的依據、圖例及範圍。現況與目標若不同，分圖說明。
 
-<a id="upstream-downstream"></a>
-
 ## 上游／下游（Upstream / Downstream）
 
 描述某項模型或契約的變更會影響哪一方。
@@ -39,8 +33,6 @@ flowchart LR
 在日誌引用專案的關係中，專案識別與可見性的改變會影響日誌如何呈現引用。對這項契約而言，專案是上游、日誌是下游；即使查詢是由日誌發出，影響方向仍相同。
 
 **設計產出**　逐項標出誰定義契約、誰必須相容，以及上游變更時如何通知下游。
-
-<a id="context-mapping-patterns"></a>
 
 ## 上下文整合模式（Context Mapping Patterns）
 
@@ -62,21 +54,17 @@ flowchart LR
 
 最後一項描述關係方向；僅知道誰是上游，仍不足以判定雙方採用客戶／供應商或順從者模式。
 
-整合模式不是 import 清單或網路協定。同程序的函數呼叫也需要契約；是否採防腐層取決於模型轉譯責任，不能只因多一層 wrapper 就如此命名。Port／Adapter 與依賴方向見[六邊形架構](hexagonal_architecture.md#hexagonal-architecture)。
+整合模式不是 import 清單或網路協定。同程序的函數呼叫也需要契約；是否採防腐層取決於模型轉譯責任，不能只因多一層 wrapper 就如此命名。Port／Adapter 與依賴方向見[六邊形架構](hexagonal_architecture.md#六邊形架構hexagonal-architecture)。
 
 **設計產出**　記錄選擇理由、雙方責任與驗證方式。宣稱共享核心時，應能指出共同維護哪一小塊模型。
-
-<a id="bounded-context-integration"></a>
 
 ## 限界上下文整合（Bounded Context Integration）
 
 透過公開能力交換事實或請求行為。
 
-以[上下文公開契約](context_integration.md#domain-contract)記錄語意、錯誤、版本與相容組合。先定契約擁有者、時效與失敗語意；同步查詢適合當下需要回答，非同步適合容許延遲的傳播。
+以[上下文公開契約](context_integration.md#上下文公開契約)記錄語意、錯誤、版本與相容組合。先定契約擁有者、時效與失敗語意；同步查詢適合當下需要回答，非同步適合容許延遲的傳播。
 
 Team 查 Organization 資格時把不可用、查無資格與結果過期分開。
-
-<a id="anti-corruption-layer"></a>
 
 ## 防腐層（Anti Corruption Layer）
 
@@ -98,8 +86,6 @@ flowchart LR
   F --> P["下游政策判斷"]
 ```
 
-<a id="domain-contract"></a>
-
 ## 上下文公開契約
 
 公開契約是上下文對其他消費者承諾的業務語意，包括操作、事實、錯誤及演進方式。它可以是程序內 Port、HTTP API 或整合事件；資料庫文件與內部 Entity 不會因可被讀取就自動成為公開契約。本頁是設計指引。
@@ -116,28 +102,26 @@ flowchart LR
 | 錯誤           | 不合法、無權、查無、衝突、不可用、結果未知的可辨識方式 |
 | 重送與版本     | 冪等範圍、預期版本、過期資料與重複投遞的結果           |
 
-定義「accepted」是否僅接受處理，不能讓消費者自行推定已生效或已通知。相同狀態名稱在不同上下文可能有不同語意，轉譯責任見[防腐層](context_integration.md#anti-corruption-layer)。
+定義「accepted」是否僅接受處理，不能讓消費者自行推定已生效或已通知。相同狀態名稱在不同上下文可能有不同語意，轉譯責任見[防腐層](context_integration.md#防腐層anti-corruption-layer)。
 
 ### 公開與內部模型分離
 
-用例協調公開能力，Domain 決定自身規則，Adapter 映射 DTO 與傳輸錯誤。跨上下文引用使用對方公開識別與契約，不能直接修改其保存文件或共享可變 Entity。同步／非同步的選擇依[上下文整合](context_integration.md#bounded-context-integration)及[整合模式](context_integration.md#context-mapping-patterns)決定，不由目錄名稱推定。
+用例協調公開能力，Domain 決定自身規則，Adapter 映射 DTO 與傳輸錯誤。跨上下文引用使用對方公開識別與契約，不能直接修改其保存文件或共享可變 Entity。同步／非同步的選擇依[上下文整合](context_integration.md#限界上下文整合bounded-context-integration)及[整合模式](context_integration.md#上下文整合模式context-mapping-patterns)決定，不由目錄名稱推定。
 
 ### 版本與相容性
 
 1. 列出可能共存的提供方、消費方、儲存格式及事件版本，版本號不能代替語意說明。
 2. 對照新舊組合的輸入、輸出與錯誤；新增枚舉、把缺值改成零值、改變排序或縮小可見範圍，都可能破壞既有假設。
-3. 依[模型演進](context_integration.md#model-evolution)安排擴充、遷移、切換與收縮；定義雙方可支援的期限與無法退回的資料界線。
+3. 依[模型演進](context_integration.md#契約與模型演進)安排擴充、遷移、切換與收縮；定義雙方可支援的期限與無法退回的資料界線。
 4. 事件須另外處理已排隊的舊訊息、重複與亂序；不能要求所有消費者同時升級。
 
 ### 契約驗證
 
 驗收至少包含提供方與消費方對同一例子的理解、錯誤映射、舊版相容組合、權限失效、重送與結果未知。型別或產生碼一致不能證明業務語意相容；交付時列出未驗證的消費端。
 
-<a id="model-evolution"></a>
-
 ## 契約與模型演進
 
-既有 HTTP 消費端、儲存文件或待處理事件可能跨越兩次部署。模型改名、欄位拆分或調整語意前，先列出哪些版本仍會同時讀寫，以及誰有權解釋舊值。公開 DTO、持久化格式與領域物件各自有演進時程。[防腐層](context_integration.md#anti-corruption-layer) · [整合事件](domain_event.md#integration-event)
+既有 HTTP 消費端、儲存文件或待處理事件可能跨越兩次部署。模型改名、欄位拆分或調整語意前，先列出哪些版本仍會同時讀寫，以及誰有權解釋舊值。公開 DTO、持久化格式與領域物件各自有演進時程。[防腐層](context_integration.md#防腐層anti-corruption-layer) · [整合事件](domain_event.md#整合事件integration-event)
 
 ### 示例：將單一狀態拆成兩個事實
 
@@ -149,7 +133,7 @@ flowchart LR
 
 ### 契約責任
 
-公開語意、錯誤與版本承諾先依[上下文公開契約](context_integration.md#domain-contract)記錄。不同版本的格式可讀，不代表語意仍相容。
+公開語意、錯誤與版本承諾先依[上下文公開契約](context_integration.md#上下文公開契約)記錄。不同版本的格式可讀，不代表語意仍相容。
 
 ### 驗收
 

@@ -99,4 +99,4 @@ sequenceDiagram
 | 交接、退出與撤權 | 組織 People 或團隊管理頁選對象；Owner 退出前須完成交接 | 依新資格重新讀取清單；原導覽連結亦須重新驗權 |
 | 更換聊天室       | 現任資源管理者解除連結，再為目標群組取得指定與同意     | 原資源及業務紀錄保留；解除成功後可連結新群   |
 
-聊天可用指令及 Flex 使用條件分別見[指令參考](../references/line_commands.md)與[互動標準](../standards/line_interactions.md)。LIFF 登入、裝置上的 Rich Menu／Flex 開啟與真實訊息交付須另以測試帳號驗收。
+聊天可用指令及 Flex 使用條件分別見[指令參考](line_commands.md)與[互動標準](../standards/line_interactions.md)。LIFF 登入、裝置上的 Rich Menu／Flex 開啟與真實訊息交付須另以測試帳號驗收。

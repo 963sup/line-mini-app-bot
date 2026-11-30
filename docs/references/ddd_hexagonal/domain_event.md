@@ -2,8 +2,6 @@
 
 事件的業務語意、公開契約和發布可靠性各有獨立責任。下列流程為假設性設計。
 
-<a id="domain-event"></a>
-
 ## 領域事件（Domain Event）
 
 Domain Event 表示領域中已發生且值得讓其他行為知道的事實，以過去式業務語意命名。它不是要求某件事發生的命令，也不因出現 event 型別就保證可靠發送。
@@ -34,13 +32,9 @@ Domain Event 表示領域中已發生且值得讓其他行為知道的事實，�
 
 概念參考：[Microsoft Learn：領域事件](https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/domain-events-design-implementation)。不直接採用其 .NET mediator 或微服務前提。
 
-<a id="domain-event-handler"></a>
-
 ## 領域事件處理器（Domain Event Handler）
 
 處理器回應已發生的模型事實。例如接受邀請後產生發布意圖。需要與原變更一起成功的處理須參與同一提交；提交後處理須定義失敗、順序及重複。可重跑的交易 callback 不應直接發送通知。
-
-<a id="integration-event"></a>
 
 ## 整合事件（Integration Event）
 
@@ -49,8 +43,6 @@ Domain Event 表示領域中已發生且值得讓其他行為知道的事實，�
 為事件 ID、版本、最小資料和去重訂約；從已提交狀態產生並容許重送。
 
 InvitationAccepted 可對外提供處理必要的識別，內部拒絕原因無須成為公開 schema。
-
-<a id="outbox-pattern"></a>
 
 ## 交易式待送紀錄（Transactional Outbox）
 

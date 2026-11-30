@@ -2,8 +2,6 @@
 
 先找需要立即保護的不變條件，再選最小 Aggregate。資料庫交易依操作的原子性需求與儲存能力設計。以下案例用於設計推導。
 
-<a id="aggregate"></a>
-
 ## 聚合與聚合根（Aggregate / Aggregate Root）
 
 Aggregate 是需要一起保護不變條件的模型邊界，由一個 Aggregate Root 作為對外異動入口。它可以只有一個 Entity，也可以包含必要的內部 Entity 與 Value Object。
@@ -52,7 +50,7 @@ Aggregate 不等於一份資料庫文件，但若拆成多份文件，仍須說�
 | 外部引用     | 哪個上下文擁有來源，如何核對存在、權限與時效？ |
 | 替代方案     | 較小聚合、局部交易或延遲協調會失去哪些保證？   |
 
-先寫需要保護的[不變條件](aggregate.md#invariant)，再選邊界。記錄取捨與反例，而非只畫一個包含所有相關資料的框。
+先寫需要保護的[不變條件](aggregate.md#不變條件invariant)，再選邊界。記錄取捨與反例，而非只畫一個包含所有相關資料的框。
 
 ### 競爭寫入與熱點
 
@@ -70,15 +68,13 @@ Aggregate 不等於一份資料庫文件，但若拆成多份文件，仍須說�
 
 ### 邊界驗收
 
-選兩個同時操作根或不同成員的案例，寫出允許的提交結果；再檢查部分載入、部分保存、失效引用及拒絕後狀態。模型測試驗證決策，儲存整合驗證原子性與版本衝突。演進邊界前依[模型演進](context_integration.md#model-evolution)檢查舊格式與混合版本。
+選兩個同時操作根或不同成員的案例，寫出允許的提交結果；再檢查部分載入、部分保存、失效引用及拒絕後狀態。模型測試驗證決策，儲存整合驗證原子性與版本衝突。演進邊界前依[模型演進](context_integration.md#契約與模型演進)檢查舊格式與混合版本。
 
 ### 設計產出與核對
 
 列出 Root、內部物件、外部身分引用、不變條件、最大規模、載入／保存單位與衝突策略。兩個 Aggregate 共用一次本機交易是須說明的取捨，不能因此把兩者稱為同一 Aggregate。
 
 概念參考：[Microsoft Learn：戰術 DDD](https://learn.microsoft.com/en-us/azure/architecture/microservices/model/tactical-domain-driven-design)。僅採概念，不採其微服務部署前提。
-
-<a id="invariant"></a>
 
 ## 不變條件（Invariant）
 
@@ -108,7 +104,7 @@ Invariant 是模型在約定的一致性邊界內、每次成功操作後都必�
 2. 定義適用範圍與成立時點：建立、每次異動後、提交時，或允許延遲的流程終點。
 3. 列出判定所需事實、可信來源、版本與時間，指出由哪個模型或政策擁有此規則。
 4. 寫成可判定條件，再列成功、邊界與拒絕例子。缺值與零值、未知與失效不可混用。
-5. 找出兩個各自合法卻合併違規的操作，據此決定[聚合](aggregate.md#aggregate)及[儲存交易](consistency.md#transaction)的保護範圍。
+5. 找出兩個各自合法卻合併違規的操作，據此決定[聚合](aggregate.md#聚合與聚合根aggregate--aggregate-root)及[儲存交易](consistency.md#交易transaction)的保護範圍。
 
 ### 規則紀錄範本
 
@@ -139,8 +135,6 @@ Invariant 是模型在約定的一致性邊界內、每次成功操作後都必�
 ### invariant：設計產出與核對
 
 每條規則列出適用時間點、擁有者、所需事實、拒絕結果與一致性方式。用成功、非法轉換及併發反例檢查規則，實際驗收依既有階段政策。
-
-<a id="aggregate-root"></a>
 
 ## 聚合根（Aggregate Root）
 

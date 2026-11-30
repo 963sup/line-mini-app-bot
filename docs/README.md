@@ -40,6 +40,7 @@
 - [業務能力、Actor 與七要素用例索引](design/business_capability_model.md)
 - [業務領域規則](design/domain_rules.md)
 - [LINE 使用者旅程](design/line_interaction_model.md)
+- [LINE Bot 聊天指令](design/line_commands.md)
 - [Explore 資源探索與提案範圍](design/explore.md)
 - [打卡預檢、出勤月報與補正](design/attendance_punches.md)
 - [物件範本版本與套用](design/object_templates.md)
@@ -51,15 +52,13 @@
 
 ## 架構決策
 
-- [決策索引](decisions/README.md)
-- [0001：決策範例](decisions/0001_example.md)
+- [已採用的架構決策與新增決策範本](decisions/README.md)
 
 ## 工作流程
 
 - [開發流程](workflows/development.md)
 - [gcloud CLI 共通流程](workflows/gcloud.md)
 - [Cloud Build 操作流程](workflows/cloud_build.md)
-- [Cloud Run 執行環境流程](workflows/cloud_run.md)
 - [Google Skills 按需安裝](workflows/google_skills.md)
 - [重構流程](workflows/refactoring.md)
 - [shadcn MCP 元件實作](workflows/shadcn_mcp.md)
@@ -70,17 +69,13 @@
 ## 維運
 
 - [設定管理](operations/configuration.md)
+- [Cloud Run 執行環境流程](operations/cloud_run.md)
 - [可觀測性](operations/observability.md)
 - [疑難排解](operations/troubleshooting.md)
 
 ## 參考資料
 
 - [DDD 與 Hexagonal Architecture](references/ddd_hexagonal/README.md)
-- [LINE Bot 聊天指令](references/line_commands.md)
 - [外部系統](references/external_systems.md)
-- [參考文件遷移對照](references/migration.md)
 
-## 文件狀態
-
-- `docs/`：目前有效、應持續維護的文件
-- 原始碼與設定：實際行為的最終依據；文件與實作不一致時應同步修正文件
+分類與權威來源見[文件規範](standards/documentation.md#權威來源)。

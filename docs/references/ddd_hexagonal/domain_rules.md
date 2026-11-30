@@ -2,8 +2,6 @@
 
 分開誰有權、狀態允許什麼、何時必須維持規則，以及拒絕如何呈現。以下為假設性示例。
 
-<a id="domain-authorization"></a>
-
 ## 領域授權與業務規則
 
 本頁是設計指引。授權回答「誰可以對這個資源執行此操作」，領域規則回答「目前狀態允許產生什麼結果」。兩者都必須成立。
@@ -36,8 +34,6 @@ Authority 表示權限來源與有效範圍；Policy 可描述授權條件或業
 
 每個 Action 交付允許／拒絕矩陣、事實提供方、資料新鮮度、交易重查點與錯誤映射。至少涵蓋本人／他人、同庫／跨庫、停用資源、資格服務不可用、過期版本及檢查後資格改變。拒絕後不得留下部分業務寫入；交易競爭須以儲存整合測試驗證。
 
-<a id="domain-policy"></a>
-
 ## 領域政策（Domain Policy）
 
 以領域語言表達會依事實改變的業務決策。
@@ -45,8 +41,6 @@ Authority 表示權限來源與有效範圍；Policy 可描述授權條件或業
 讓政策明確接收所需事實和時間，回傳判定及原因；事實取得交給用例。
 
 接受資格政策同時評估邀請有效期及當下成員狀態，讓拒絕原因可測。
-
-<a id="domain-service"></a>
 
 ## 領域服務（Domain Service）
 
@@ -68,8 +62,6 @@ Entity 擁有自身合法轉換；Factory 負責建立；Application 協調讀�
 
 概念參考：[Microsoft Learn：戰術 DDD](https://learn.microsoft.com/en-us/azure/architecture/microservices/model/tactical-domain-driven-design)。僅採概念，不採其微服務部署前提。
 
-<a id="domain-error"></a>
-
 ## 領域錯誤（Domain Error）
 
 表示模型拒絕某個業務操作的穩定原因。
@@ -78,8 +70,6 @@ Entity 擁有自身合法轉換；Factory 負責建立；Application 協調讀�
 
 邀請已撤銷可由 UI 顯示替代操作，儲存逾時則交由用例處理結果未知。
 
-<a id="specification"></a>
-
 ## 規格物件（Specification）
 
 將符合條件的判斷具名封裝，必要時可組合。
@@ -87,8 +77,6 @@ Entity 擁有自身合法轉換；Factory 負責建立；Application 協調讀�
 在多處共享同一判斷時抽取；資料庫篩選與記憶體判斷須有一致契約。
 
 可接受規格以未撤銷及未到期組合，測試恰好到期時是否符合。
-
-<a id="state-machine"></a>
 
 ## 領域狀態機
 
@@ -129,4 +117,4 @@ accepted 與 revoked 在此示例為終態；若需求允許恢復，應另定�
 
 列出狀態集合及轉換表，為未列出的操作定義拒絕。驗證每條合法轉換、非法來源、Guard 的邊界時間、終態、同狀態重送、拒絕後資料保留，以及「先接受後撤銷」和相反順序的結果。併發測試須證明兩個競爭請求不能提交互斥結果；單元測試只證明模型判定。
 
-產出須包含規則擁有者、轉換表、Guard 所需事實與交易邊界、可辨識錯誤及驗收案例。狀態值新增時，依[契約演進](context_integration.md#model-evolution)核對舊讀端行為。
+產出須包含規則擁有者、轉換表、Guard 所需事實與交易邊界、可辨識錯誤及驗收案例。狀態值新增時，依[契約演進](context_integration.md#契約與模型演進)核對舊讀端行為。

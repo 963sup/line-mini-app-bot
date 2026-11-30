@@ -24,13 +24,15 @@
 
 正式環境使用 Google Cloud project `bubbly-area-513305-s0`。Firestore 使用該專案的 `(default)` database；部署與維運指令仍須明確指定 project ID，避免依賴本機 `gcloud` 預設值。
 
+[Firestore 索引與欄位政策工具](../../scripts/db/ensure_firestore.py)優先使用環境變數 `GOOGLE_OAUTH_ACCESS_TOKEN`；未提供時向 Google Cloud metadata server 取得執行身分的 token。在無 metadata server 的本機執行時，須提供有效的短期 token；操作身分仍須具有目標資料庫對應的索引或欄位設定權限。
+
 ## 秘密
 
 Token、channel secret 與 API key 只透過 Secret Manager 或受控本機環境注入。部署使用明確數字版本，不使用不受控的 `latest`。輪替流程先新增版本、建立 Ready revision、驗證後切流量，再依回退窗口停用舊版本。
 
 ## 驗證與優先序
 
-設定在 bootstrap 邊界解析；缺少成組值、型別錯誤或不支援的 environment 必須啟動失敗並指出設定名稱。映像內預設只可用於非機密且安全的值。Cloud Run service configuration 可能與儲存庫部署檔不同，正式操作前依 [Cloud Run 流程](../workflows/cloud_run.md)讀取目標 revision 的實際 metadata。
+設定在 bootstrap 邊界解析；缺少成組值、型別錯誤或不支援的 environment 必須啟動失敗並指出設定名稱。映像內預設只可用於非機密且安全的值。Cloud Run service configuration 可能與儲存庫部署檔不同，正式操作前依 [Cloud Run 流程](cloud_run.md)讀取目標 revision 的實際 metadata。
 
 ## 安全
 
@@ -56,9 +58,7 @@ Token、channel secret 與 API key 只透過 Secret Manager 或受控本機環�
 
 - 部署環境注入 CWA_API_KEY（氣象資料開放平臺會員授權碼）；未設定時回覆尚未設定。 API Key 不放進前端或日誌。此功能不需要 Firestore，不影響出勤的設定。
 
-- 每次分享查詢一次 API，3 秒逾時、4 MiB 回應上限，不自動跟隨重新導向。第一版沒有快取或背景工作。 重送位置事件不再次查詢；回覆失敗不保證送達，使用者可重新分享。
-
-[氣象署查詢](../../backend/internal/business/weather/adapter/cwa/forecast/cwa.go) · [LINE 接線](../../backend/internal/bootstrap/line.go)
+[使用者分享位置的結果](../design/domain_rules.md#weather) · [天氣供應端整合](../architecture/integration.md#ai-與外部資料)
 
 ## 聊天室設定人
 
@@ -71,3 +71,7 @@ Token、channel secret 與 API key 只透過 Secret Manager 或受控本機環�
 ```
 
 撤回與更換影響尚未使用的指定。已完成的資源連結由資源管理者解除。稽核時以工單及請求編號關聯營運紀錄和 Firestore 稽核日誌。
+
+## 物件數量事件
+
+設定 `OBJECT_QUANTITY_PUBSUB_TOPIC=projects/<project>/topics/<topic>` 可啟用數量異動投遞。主題須已建立，執行身分須有發布權限。未設定時仍保存數量稽核。[事件設計](../design/event_model.md)

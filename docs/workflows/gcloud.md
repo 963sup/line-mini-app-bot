@@ -1,6 +1,6 @@
 # gcloud CLI 共通流程
 
-本頁是專案內所有 `gcloud` 操作的共通入口。Cloud Build 使用[建置流程](cloud_build.md)，Cloud Run 使用[執行環境流程](cloud_run.md)；產品文件只保留領域與驗收語意，不重複 CLI 規則。
+本頁是專案內所有 `gcloud` 操作的共通入口。Cloud Build 使用[建置流程](cloud_build.md)，Cloud Run 使用[執行環境流程](../operations/cloud_run.md)；產品文件只保留領域與驗收語意，不重複 CLI 規則。
 
 ## 安裝
 

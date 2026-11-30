@@ -2,16 +2,11 @@
 
 下文描述通用 Ports and Adapters 及假設性 Go 實作。專案的實際依賴見[架構邊界](../../architecture/boundaries.md)。
 
-<a id="hexagonal-architecture"></a>
-
 ## 六邊形架構（Hexagonal Architecture）
 
 六邊形架構也稱 Ports and Adapters：以應用程式的能力為邊界，讓業務不依賴特定輸入介面、資料庫或遠端服務。重點是內部與外部的分離；六個邊只是畫法，不代表六層、六個 Port 或六個目錄。
 
-DDD 用限界上下文界定模型與業務規則的歸屬。六邊形架構用 Port 與 Adapter 保護這些模型及規則，讓 HTTP、Webhook 或資料庫的細節留在核心之外。[DDD 設計索引](README.md#design-guide)
-
-<a id="port"></a>
-<a id="adapter"></a>
+DDD 用限界上下文界定模型與業務規則的歸屬。六邊形架構用 Port 與 Adapter 保護這些模型及規則，讓 HTTP、Webhook 或資料庫的細節留在核心之外。[DDD 設計索引](README.md#按問題查閱)
 
 ### 核心、Port、Adapter 與組裝
 
@@ -26,15 +21,9 @@ Port 是契約，不等於網路連接埠或 Go interface 關鍵字。公開用�
 
 ### 入站與出站依誰驅動判斷
 
-<a id="driving-port"></a>
-<a id="driving-adapter"></a>
-
 #### 入站 Port 與 Adapter
 
 入站 Port 表達外部可驅動的應用能力。例如 `AcceptInvitation` 回傳已提交結果或具名拒絕。HTTP、Webhook、CLI 或測試可呼叫同一契約。入站 Adapter 解析輸入、驗證身分並映射回應，業務資格由用例與模型判定。
-
-<a id="driven-port"></a>
-<a id="driven-adapter"></a>
 
 #### 出站 Port 與 Adapter
 
@@ -43,8 +32,6 @@ Port 是契約，不等於網路連接埠或 Go interface 關鍵字。公開用�
 依「互動用途」分類，不依網路封包方向：HTTP response 不是出站 Port；HTTP client 查外部資格才是出站互動。訊息送入與訊息送出可以是兩個不同角色的 Adapter。
 
 Webhook 發送者和瀏覽器登入者的身分有不同來源，各自由入站邊界驗證，再轉成用例要求的可信 Actor。共用用例不代表免除各入口的驗簽、同源或輸入限制。
-
-<a id="執行與程式碼依賴"></a>
 
 ### 執行流程與程式依賴
 
@@ -64,9 +51,6 @@ flowchart LR
 
 用例可多次讀取事實與呼叫模型；圖不表示每次操作都必須用到所有節點。純運算可能不需要出站 Port。
 
-<a id="dependency-rule"></a>
-<a id="dependency-inversion"></a>
-
 #### 程式碼依賴
 
 開發與維運指引；箭頭表示原始碼 import／型別依賴，Port 節點代表獨立契約套件。
@@ -85,11 +69,9 @@ flowchart TB
 
 執行時用例呼叫注入的出站實作，但 Application 不 import 該實作。這是依賴反轉；不是要求所有箭頭在執行時也向內。Adapter 可以依賴內層型別，內層不能為了呼叫 Adapter 而反向 import SDK。
 
-DDD 的上下文映射箭頭則表示事實與契約的影響方向，與上面兩種圖不同，見[Context Map](context_integration.md#context-map)。畫圖時必須註明箭頭語意。
+DDD 的上下文映射箭頭則表示事實與契約的影響方向，與上面兩種圖不同，見[Context Map](context_integration.md#上下文映射圖context-map)。畫圖時必須註明箭頭語意。
 
-[應用服務](application_service.md#application-service)協調用例，[領域規則](domain_rules.md#domain-authorization)說明可信身分、資格與當前狀態的責任。
-
-<a id="composition-root"></a>
+[應用服務](application_service.md#應用服務application-service)協調用例，[領域規則](domain_rules.md#領域授權與業務規則)說明可信身分、資格與當前狀態的責任。
 
 ### 組裝根（Composition Root）
 
@@ -149,7 +131,7 @@ AcceptInvitation(actor, command):
 
 `work` 暴露的是用例能力，SDK transaction 僅在 Adapter 內。不同 reader 若未綁定同一交易，將它們放進一個結構也不會產生原子性。外部服務查詢無法加入本機資料庫交易，須另行定義證據有效時間與失敗策略，不可宣稱一併原子提交。
 
-冪等回放的回傳可見性、request 指紋與目前身分仍須按操作契約定義。交易重跑不得發通知或洩漏失敗嘗試的結果；提交後通知失敗也不能重新建立資格。跨 Aggregate、本機交易、重送及結果未知的細節見[一致性](consistency.md#consistency)。
+冪等回放的回傳可見性、request 指紋與目前身分仍須按操作契約定義。交易重跑不得發通知或洩漏失敗嘗試的結果；提交後通知失敗也不能重新建立資格。跨 Aggregate、本機交易、重送及結果未知的細節見[一致性](consistency.md#一致性與交易consistency)。
 
 ### 跨限界上下文接線
 

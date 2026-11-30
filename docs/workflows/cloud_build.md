@@ -20,7 +20,7 @@ gcloud builds triggers run "$trigger" \
   --quiet
 ```
 
-只有 trigger 已定義的 substitution 可在執行時覆寫。LINE 選單重置另依[發布流程](release.md#正式-trigger-一次性切換)取得授權後，才加入 `_ALLOW_RICH_MENU_RESET=true`。
+只有 trigger 已定義的 substitution 可在執行時覆寫。LINE 選單重置另依[正式 trigger 操作](../operations/cloud_run.md#正式-trigger-一次性切換)取得授權後，才加入 `_ALLOW_RICH_MENU_RESET=true`。
 
 ## 驗收證據
 

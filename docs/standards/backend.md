@@ -7,9 +7,6 @@
 - `internal/business/<context>/domain`：實體、值、政策與純規則。
 - `internal/business/<context>/application`：用例協調與使用端 port。
 - `internal/business/<context>/adapter`：HTTP、LINE、Firestore 或其他技術轉譯。
-- `internal/platform/identity` 提供可信使用者與驗證錯誤；其 `session` 套件管理建立、輪替、到期、續期與撤銷。Firestore 轉接器在交易內核對通道與 CSRF 後撤銷 Session。
-- `internal/platform/line` 驗證 LINE token，`lineid` 統一群組及使用者 ID 格式。`internal/platform/google` 驗證服務呼叫的 Google token。資源所有權與授權由業務領域判定。
-- `internal/transport/http/identity` 處理 Bearer、Cookie、Origin、CSRF 標頭與 HTTP 回應。`internal/bootstrap` 驗證部署設定並組裝驗證器與 Session 服務。
 - `internal/platform`：不擁有業務語意的共用技術能力。
 - `internal/transport`：共用傳輸入口。
 - `internal/bootstrap`：依賴組裝與程序生命週期。
@@ -97,3 +94,37 @@
 - MAY use Cloud Tasks, Pub/Sub, or Cloud Scheduler according to the operation's execution semantics.
 - MAY introduce outbox or inbox patterns when reliable event delivery requires them.
 - MAY use batch processing where it preserves required consistency and recovery behavior.
+
+## 整合契約
+
+每個整合必須定義：
+
+- 身分與授權來源；
+- 請求期限、取消與重試；
+- idempotency／deduplication 範圍；
+- 錯誤分類及降級；
+- 敏感資料與 log 邊界；
+- 本機、測試環境與正式環境各自需要的證據。
+
+## Firestore 文件設計
+
+- 文件必須有明確 owner、作用域、ID、建立／更新時間與必要版本條件。
+- 時間保存為 UTC timestamp；業務日期另保存其語意與時區。
+- optional 欄位一致使用省略、`null` 或明確零值，不混用。
+- ID 必須驗證，禁止 slash 與路徑控制字元進入動態 document path。
+- 大型內容、檔案與不可查詢 binary 優先放 Cloud Storage，Firestore 保存 reference 與 metadata。
+
+## 事件契約
+
+跨模組或跨程序事件需定義：
+
+- event name、owner 與版本；
+- event ID、occurred time、actor／resource reference；
+- 最小必要 payload 與敏感資料限制；
+- producer 的提交點；
+- consumer 的去重、順序、重試與停止條件；
+- schema 相容期與未知版本處理。
+
+Cloud Tasks、Jobs、Pub/Sub 或 Workflows 依工作特性選擇。每個工作需要 operation ID、attempt、deadline、租約或去重策略，以及永久失敗的可觀察終態。重試不得更換業務操作識別碼。
+
+要求提交後最終發布時，須持久化工作意圖或待送事件。

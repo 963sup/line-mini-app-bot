@@ -2,8 +2,6 @@
 
 從身分延續、值的等價性與建立時規則推導模型。以下均為假設性示例。
 
-<a id="domain-model"></a>
-
 ## 領域模型（Domain Model）
 
 用業務語言表達狀態、行為與規則的模型。
@@ -11,8 +9,6 @@
 從操作與反例找出規則擁有者，讓模型方法保護狀態；DTO 與資料表各自演進。
 
 邀請模型以期限、接受者和狀態決定是否可接受，API 欄位只負責傳輸。
-
-<a id="domain-modeling"></a>
 
 ## 領域建模（Domain Modeling）
 
@@ -24,15 +20,13 @@
 
 ### 從訪談得到可被推翻的規則
 
-請提出需求的人與實際操作的人各講一件已發生的案例，依時間排出「誰提出意圖、依哪個事實判斷、結果由誰承認」。可用 [EventStorming](strategic_design.md#eventstorming) 將命令、已發生的業務事件與爭議詞貼在同一時間線上。圖上的事件先當作探索用語，待交付需求確立後才決定是否持久化或發布。
+請提出需求的人與實際操作的人各講一件已發生的案例，依時間排出「誰提出意圖、依哪個事實判斷、結果由誰承認」。可用 [EventStorming](strategic_design.md#eventstorming-領域探索) 將命令、已發生的業務事件與爭議詞貼在同一時間線上。圖上的事件先當作探索用語，待交付需求確立後才決定是否持久化或發布。
 
-例如同一句「已核准」，審核人可能指決定已記錄，員工可能指新班次已可查。請雙方回答「記錄成功但查詢仍顯示舊值，算不算完成？」記下規則擁有者、可接受延遲與反例。若答案衝突，先標記待決策，再回到[上下文映射](context_integration.md#context-mapping)釐清詞義；不能由程式設計者替業務決定。
+例如同一句「已核准」，審核人可能指決定已記錄，員工可能指新班次已可查。請雙方回答「記錄成功但查詢仍顯示舊值，算不算完成？」記下規則擁有者、可接受延遲與反例。若答案衝突，先標記待決策，再回到[上下文映射](context_integration.md#上下文映射context-mapping)釐清詞義；不能由程式設計者替業務決定。
 
 ### 探索完成後
 
-把已確認規則轉成[不變條件](aggregate.md#invariant)，用[狀態機](domain_rules.md#state-machine)列出合法與拒絕轉換，以[聚合](aggregate.md#aggregate)界定提交範圍，再依[模型審查](README.md#domain-model-review)核對反例、規則擁有者與驗收證據。尚未解決的熱點保留負責人及待決問題。
-
-<a id="entity"></a>
+把已確認規則轉成[不變條件](aggregate.md#不變條件invariant)，用[狀態機](domain_rules.md#領域狀態機)列出合法與拒絕轉換，以[聚合](aggregate.md#聚合與聚合根aggregate--aggregate-root)界定提交範圍，再依[模型審查](../../workflows/refactoring.md#領域模型審查)核對反例、規則擁有者與驗收證據。尚未解決的熱點保留負責人及待決問題。
 
 ## 實體（Entity）
 
@@ -54,8 +48,6 @@ Entity 應透過具名業務行為改變狀態，維持自己負責的規則。�
 
 概念參考：[Microsoft Learn：戰術 DDD](https://learn.microsoft.com/en-us/azure/architecture/microservices/model/tactical-domain-driven-design)。僅採概念，不採其微服務部署前提。
 
-<a id="identity"></a>
-
 ## 識別（Identity）
 
 讓實體跨狀態變化仍可被辨認的識別。
@@ -63,8 +55,6 @@ Entity 應透過具名業務行為改變狀態，維持自己負責的規則。�
 選擇唯一性範圍與生命週期；跨上下文識別必須有映射，租戶範圍依契約核對。
 
 邀請接受前後沿用 InvitationID，使用者的顯示名稱或 Email 可改變。
-
-<a id="value-object"></a>
 
 ## 值物件（Value Object）
 
@@ -90,8 +80,6 @@ ResourceRef 可識別外部資源，但自身沒有需追蹤的生命週期，�
 
 概念參考：[Microsoft Learn：戰術 DDD](https://learn.microsoft.com/en-us/azure/architecture/microservices/model/tactical-domain-driven-design)。僅採概念，不採其微服務部署前提。
 
-<a id="domain-primitive"></a>
-
 ## 領域基本型別（Domain Primitive）
 
 封裝單一領域概念與有效值的小型型別，常以值物件實作。
@@ -99,8 +87,6 @@ ResourceRef 可識別外部資源，但自身沒有需追蹤的生命週期，�
 在建構時檢查格式與範圍，明定零值、單位和相等性；需外部狀態的資格檢查另行處理。
 
 有效的 InvitationID 是一個識別值，其格式與作用域可在建立時驗證。被識別的 Invitation 是有生命週期的實體。該邀請是否存在由用例經儲存庫查詢；查得到也仍須檢查是否可以執行當前操作。
-
-<a id="factory"></a>
 
 ## 工廠（Factory）
 

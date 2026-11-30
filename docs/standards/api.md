@@ -2,7 +2,7 @@
 
 ## 契約與產物
 
-- MUST 以 `api/contract/` 的 OpenAPI 作為 HTTP 契約的唯一權威來源。
+- MUST 依介面查閱唯一的 OpenAPI 契約：[公開業務 API](../../api/contract/openapi.yaml)、[內部工作端點](../../api/contract/internal_openapi.yaml)、[公開定位診斷](../../api/diagnostics/openapi.yaml)。
 - MUST 依序修改契約、重新產生並驗證受影響的產物、更新後端 adapter，再更新前端消費端。契約、產生碼、adapter、前端與測試須在同一變更同步。
 - MUST NOT 在 OpenAPI 之外建立平行的公開 HTTP 契約，或新增未登錄的公開操作。
 - MUST 在 HTTP adapter 轉譯傳輸 DTO。MUST NOT 手動修改契約產物，或將 DTO 作為領域實體或持久化模型。

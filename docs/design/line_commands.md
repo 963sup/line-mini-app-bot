@@ -4,11 +4,11 @@
 
 ## 私聊與群組
 
-| 指令                    | 用途                                                               |
-| ----------------------- | ------------------------------------------------------------------ |
-| `選單`、`功能`、`/menu` | 私聊提示使用 Rich Menu。群組顯示本群組出勤及已綁定的儲存庫。       |
-| `/help`                 | 依聊天來源提供與「功能」相同的說明或入口。                         |
-| `/miniapp`              | 取得 MINI App Buttons Template。已設定網頁入口時支援桌面替代連結。 |
+| 指令                    | 用途                                                                           |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| `選單`、`功能`、`/menu` | 私聊回覆個人功能的 Quick Reply；群組提供出勤與協作入口，尚未連結時可進入設定。 |
+| `/help`                 | 依聊天來源提供與「功能」相同的說明或入口。                                     |
+| `/miniapp`              | 取得 MINI App Buttons Template。已設定網頁入口時支援桌面替代連結。             |
 
 [導航指令實作](../../backend/internal/transport/line/navigation/events.go) · [訊息與快捷選單實作](../../backend/internal/transport/line/navigation/menu.go)
 
@@ -21,12 +21,12 @@
 | `漏下班`、`下班提醒` | 查詢發話者在本群是否有未結束班次。                                                   |
 | `補卡`               | Quick Reply 顯示「補卡」；申請遺漏的上班、下班或整班紀錄。核准前有效紀錄不變。       |
 | `更正`               | Quick Reply 顯示「更正」；先選擇既有出勤紀錄，再申請修改錯誤時間。                   |
-| `請假`               | Quick Reply 顯示「請假」；取得本群請假表。送出後仍須依流程確認。                     |
+| `請假`               | Quick Reply 顯示「請假」；取得本群請假表。送出後可查本人登記，主管確認另行辦理。     |
 | `摘要`               | Quick Reply 顯示「摘要」；摘要最近 24 小時的群聊，最多 100 則。                      |
 
 直接輸入 `上班`、`下班`、`休息開始`、`休息結束` 或 `確認休息` 會收到操作引導。出勤只在完成 `打卡` 選單中的驗證流程後寫入。群組也可分享位置查天氣，這是位置訊息操作。
 
-[出勤指令實作](../../backend/internal/business/attendance/adapter/line/attendance.go) · [摘要指令實作](../../backend/internal/business/summary/adapter/line/commands.go) · [出勤規格](../design/domain_rules.md#attendance)
+[出勤指令實作](../../backend/internal/business/attendance/adapter/line/attendance.go) · [摘要指令實作](../../backend/internal/business/summary/adapter/line/commands.go) · [出勤規格](domain_rules.md#attendance)
 
 ## 私聊
 
@@ -41,10 +41,35 @@
 
 [工程入口實作](../../backend/internal/business/repository/adapter/line/my_engineering.go) · [建立流程實作](../../backend/internal/business/organization/adapter/line/creation_line.go) · [邀請指令實作](../../backend/internal/business/membership/adapter/line/invitations.go)
 
-「物件範本」回覆個人範本庫的 Mini App 連結。開啟後沿用登入流程，套用時核對目標儲存庫權限。[物件範本規格](../design/domain_rules.md#object)
+「物件範本」回覆個人範本庫的 Mini App 連結。開啟後沿用登入流程，套用時核對目標儲存庫權限。[物件範本規格](domain_rules.md#object)
 
 ## 聊天室選單
 
-私聊可透過 Rich Menu 開啟「上班、支援、下班」情境入口及 MINI App。提出請假申請時使用群組的「請假」指令。群組可用「功能」或已設定的選單貼圖開啟本群入口，首次可回覆的 Bot 入群事件另顯示協作卡。
+私聊可透過 Rich Menu 開啟「上班、支援、下班」情境入口及 MINI App。群組的「請假」指令可開啟本群請假表。群組可用「功能」或已設定的選單貼圖開啟本群入口，首次可回覆的 Bot 入群事件另顯示協作卡。
 
 [選單發布架構](../architecture/line.md#rich-menu-發布) · [選單定義](../../backend/internal/transport/line/navigation/rich_menu.go)
+
+Compact 選單尺寸為 2500 × 250，左側展開上班頁，右側開啟 MINI App。展開後上方切換上班、支援與下班情境，中間執行該情境的主要操作。點目前分頁會顯示個人功能 Quick Reply，底部可收合或開啟首頁。[選單定義](../../backend/internal/transport/line/navigation/rich_menu.json)
+
+## 操作名稱與 action
+
+下表列出各入口的核准顯示名稱。
+
+| 功能             | 顯示名稱 | 命令或 action                    |
+| ---------------- | -------- | -------------------------------- |
+| 個人出勤歷史     | 我的出勤 | `出勤紀錄`／`attendance-history` |
+| 群組出勤統計     | 出勤     | `出勤`                           |
+| 打卡操作選擇     | 打卡     | `打卡`                           |
+| 開始上班         | 上班     | `clock-in`                       |
+| 結束下班         | 下班     | `clock-out`                      |
+| 開始休息         | 休息開始 | `break-start`                    |
+| 結束休息         | 休息結束 | `break-end`                      |
+| 確認本班休息紀錄 | 確認休息 | `confirm-rest`                   |
+| 支援作業指引     | 支援     | `support`                        |
+| 請假表單         | 請假     | `請假`                           |
+| 補卡表單         | 補卡     | `補卡`                           |
+| 既有班次更正     | 更正     | `更正`                           |
+| 群聊摘要         | 摘要     | `摘要`                           |
+| 組織建立         | 建立組織 | `建立組織`                       |
+| 企業建立         | 建立企業 | `建立企業`                       |
+| MINI App         | MINI App | `miniapp`                        |

@@ -1,6 +1,6 @@
 # LINE 技術整合架構
 
-Messaging API 將聊天室事件送入後端，也接受回覆與推送。LINE MINI App 是另一個輸入端：使用者從私聊 Rich Menu 或群組訊息的深層連結開啟頁面，透過同一套公開 HTTP API 操作資源。兩個入口各自驗證輸入，再由負責該能力的業務用例決定結果。[使用者旅程](../design/line_interaction_model.md) · [互動規範](../standards/line_interactions.md) · [使用者指令](../references/line_commands.md)
+Messaging API 將聊天室事件送入後端，也接受回覆與推送。LINE MINI App 是另一個輸入端：使用者從私聊 Rich Menu 或群組訊息的深層連結開啟頁面，透過同一套公開 HTTP API 操作資源。兩個入口各自驗證輸入，再由負責該能力的業務用例決定結果。[使用者旅程](../design/line_interaction_model.md) · [互動規範](../standards/line_interactions.md) · [使用者指令](../design/line_commands.md)
 
 ## 入口與信任邊界
 
@@ -26,7 +26,7 @@ Bootstrap 組裝 SDK client、設定、Handler 與用例。Transport 擁有通�
 
 ## 訊息交付與重送
 
-Webhook Handler 或 Observer 失敗可回傳 503，先前已處理的事件也可能隨整批重送。寫入用例須使用自己的交易、事件水位或收據辨識重放。業務提交與 LINE 回覆是兩個不同結果；回覆失敗是否要求重送取決於 Handler 的 `RetryOnSendFailure`，重送時已失效的 reply token 無法再完成回覆。[Webhook](../../backend/internal/transport/line/webhook.go)
+HTTP 200 表示本批接收流程完成，使用者是否收到或已讀須另有交付證據。Webhook Handler 或 Observer 失敗可回傳 503，先前已處理的事件也可能隨整批重送。寫入用例須使用自己的交易、事件水位或收據辨識重放。業務提交與 LINE 回覆是兩個不同結果；回覆失敗是否要求重送取決於 Handler 的 `RetryOnSendFailure`，重送時已失效的 reply token 無法再完成回覆。[Webhook](../../backend/internal/transport/line/webhook.go)
 
 平台封裝 SDK 的 Reply 與 Push，傳遞呼叫端 context。背景摘要交付沿用同一操作的 retry key，LINE 回傳重複接受的 409 時視為已接受；此結果只描述供應端接受請求。[Messaging](../../backend/internal/platform/line/messaging.go) · [摘要交付](../../backend/internal/business/summary/adapter/line/summary_delivery.go)
 
@@ -34,8 +34,4 @@ Webhook Handler 或 Observer 失敗可回傳 503，先前已處理的事件也�
 
 Navigation 定義選單及 alias 動作。獨立發布工作比對遠端定義與圖片、上傳並切換 alias 或預設選單；重置限於受管理的選單。發布使用自己的憑證設定與期限，與常駐 Webhook 的事件處理分開。點選 URI 開啟 MINI App；切頁 postback 只帶導覽狀態。[選單定義](../../backend/internal/transport/line/navigation/rich_menu.go) · [發布實作](../../backend/internal/platform/line/richmenu/)
 
-## 擴充與持續驗收
-
-新增業務指令時，在領域 Adapter 轉譯輸入並呼叫用例，由 Bootstrap 注入依賴並註冊 Handler。宣告 Owner、固定指令、別名與 postback action 供啟動時檢查衝突；帶參數的實際匹配仍由 Handler 負責。以簽章請求驗證路由、回覆與未知輸入。[擴充測試](../../backend/internal/bootstrap/line_extension_test.go)
-
-架構測試約束 SDK、訊息發送與 postback 解析的位置，並檢查 Platform、Transport 和跨領域 Adapter 的 import 方向。交易、瀏覽器與真實渠道分層驗收，實機確認 LIFF 登入、Rich Menu 與訊息交付。[架構測試](../../backend/line_interaction_architecture_test.go) · [驗證流程](../workflows/verification.md)
+新增入口與測試見[擴充 LINE 指令](../workflows/development.md#擴充-line-指令)。

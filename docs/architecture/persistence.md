@@ -10,8 +10,4 @@ Bootstrap 建立 Firestore client。各業務的出站 Adapter 實作讀寫 Port
 
 列表以索引選候選、依穩定游標分頁，資格敏感結果再檢查權威資料。持久化投影須可回查原資源。TTL 延遲實體刪除，Session、邀請與申請由應用核對業務期限。Cloud Storage 保存檔案內容，Firestore 保存相關資源識別與 metadata，兩者沒有共同交易。[物件儲存](../../backend/internal/platform/objectstorage/) · [Schema、索引與唯一性](../design/data_model.md)
 
-## 格式演進與驗收
-
-修改保存格式時先核對仍可能讀寫的 revision、佇列與回退版本。用隔離 Firestore Emulator 驗證競爭寫入、撤權、相同請求重放及失敗零部分提交；正式索引、TTL 與 IAM 另依部署環境確認。[驗證流程](../workflows/verification.md) · [部署架構](deployment.md)
-
-唯一名稱等競爭條件以交易內占用文件保護。刪除父文件不會清除子集合；恢復資料前須核對引用、唯一占用、資格與已處理收據。
+唯一名稱等競爭條件由交易內的占用文件保護。Firestore 保留子集合直到個別刪除。[格式變更驗證](../workflows/verification.md#firestore-emulator-整合測試) · [復原演練](../operations/observability.md#正式環境證據與恢復)

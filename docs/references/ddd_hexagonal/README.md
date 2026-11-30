@@ -2,9 +2,6 @@
 
 本目錄提供通用設計方法。案例與圖表為假設性示例，專案現況請查[設計文件](../../design/)與[架構邊界](../../architecture/boundaries.md)。[工程規範](../../standards/engineering.md)說明本庫工程約束。
 
-<a id="readme"></a>
-<a id="design-guide"></a>
-
 ## 按問題查閱
 
 | 要回答的問題                           | 入口                                     |
@@ -21,66 +18,22 @@
 | 簡單方案無法滿足哪些已證實的需求？     | [進階模式](advanced_patterns.md)         |
 | 如何證明規則、交易與邊界成立？         | [測試](testing.md)                       |
 
-<a id="design-process"></a>
-
 ## 從領域探索到六邊形架構
 
 以「員工補正一筆班次」為例，前五步釐清問題、語言與合作邊界，後兩步把業務決策落到程式。測試或業務訪談若揭露不同語意，可以回頭修正前面的判斷。
 
-| 階段                                        | 在補正案例要回答的問題                                                                 | 可核對的產出                                                                                                                                                                                                                                                                                                                                                            |
-| ------------------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Domain Discovery（領域探索）             | 誰提出補正？何時生效？                                                                 | 以 [EventStorming](strategic_design.md#eventstorming) 探索申請、取消、審核與結果，核對成功與拒絕案例。                                                                                                                                                                                                                                                                  |
-| 2. Subdomain Classification（子域分類）     | 哪些能力構成產品優勢？哪些是支援或可採購的能力？                                       | 列出分類理由及尚待產品驗證的假設。                                                                                                                                                                                                                                                                                                                                      |
-| 3. Bounded Context Design（限界上下文設計） | 誰提供可信身分？誰決定此人能否核准這筆班次？                                           | 畫出身分與出勤的責任邊界，列明各自擁有的規則。                                                                                                                                                                                                                                                                                                                          |
-| 4. Ubiquitous Language（通用語言）          | 「補正申請」「審核決定」「生效紀錄」分別指什麼？                                       | 用相同詞彙描述介面、領域行為與驗收案例。                                                                                                                                                                                                                                                                                                                                |
-| 5. Context Mapping（上下文映射）            | 出勤接收哪些身分事實？變更會影響哪一方？                                               | 畫出有方向及契約標籤的 Context Map，記錄整合方式。                                                                                                                                                                                                                                                                                                                      |
-| 6. Tactical Design（戰術設計）              | 哪個 Entity 有穩定身分？哪些值按內容相等？哪些規則需要同時成立？複雜物件如何完整建立？ | 區分 [Entity](domain_model.md#entity) 與 [Value Object](domain_model.md#value-object)，依 [Invariant](aggregate.md#invariant) 評估 [Aggregate](aggregate.md#aggregate) 邊界；選擇 [Factory](domain_model.md#factory)、[Repository](consistency.md#repository)、[Domain Service](domain_rules.md#domain-service) 與必要的 [Domain Event](domain_event.md#domain-event)。 |
-| 7. Hexagonal Architecture（六邊形架構）     | 哪一層執行用例？如何在最新資料上做決策並原子寫回？                                     | 以 [Application Service](application_service.md#application-service) 協調用例，依[六邊形架構](hexagonal_architecture.md#hexagonal-architecture)定義 Port／Adapter 與依賴方向，並明列[一致性](consistency.md#consistency)、併發及重送的驗收需求。                                                                                                                        |
+| 階段                                        | 在補正案例要回答的問題                                                                 | 可核對的產出                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Domain Discovery（領域探索）             | 誰提出補正？何時生效？                                                                 | 以 [EventStorming](strategic_design.md#eventstorming-領域探索) 探索申請、取消、審核與結果，核對成功與拒絕案例。                                                                                                                                                                                                                                                                                                                                     |
+| 2. Subdomain Classification（子域分類）     | 哪些能力構成產品優勢？哪些是支援或可採購的能力？                                       | 列出分類理由及尚待產品驗證的假設。                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| 3. Bounded Context Design（限界上下文設計） | 誰提供可信身分？誰決定此人能否核准這筆班次？                                           | 畫出身分與出勤的責任邊界，列明各自擁有的規則。                                                                                                                                                                                                                                                                                                                                                                                                      |
+| 4. Ubiquitous Language（通用語言）          | 「補正申請」「審核決定」「生效紀錄」分別指什麼？                                       | 用相同詞彙描述介面、領域行為與驗收案例。                                                                                                                                                                                                                                                                                                                                                                                                            |
+| 5. Context Mapping（上下文映射）            | 出勤接收哪些身分事實？變更會影響哪一方？                                               | 畫出有方向及契約標籤的 Context Map，記錄整合方式。                                                                                                                                                                                                                                                                                                                                                                                                  |
+| 6. Tactical Design（戰術設計）              | 哪個 Entity 有穩定身分？哪些值按內容相等？哪些規則需要同時成立？複雜物件如何完整建立？ | 區分 [Entity](domain_model.md#實體entity) 與 [Value Object](domain_model.md#值物件value-object)，依 [Invariant](aggregate.md#不變條件invariant) 評估 [Aggregate](aggregate.md#聚合與聚合根aggregate--aggregate-root) 邊界；選擇 [Factory](domain_model.md#工廠factory)、[Repository](consistency.md#儲存庫模式repository)、[Domain Service](domain_rules.md#領域服務domain-service) 與必要的 [Domain Event](domain_event.md#領域事件domain-event)。 |
+| 7. Hexagonal Architecture（六邊形架構）     | 哪一層執行用例？如何在最新資料上做決策並原子寫回？                                     | 以 [Application Service](application_service.md#應用服務application-service) 協調用例，依[六邊形架構](hexagonal_architecture.md#六邊形架構hexagonal-architecture)定義 Port／Adapter 與依賴方向，並明列[一致性](consistency.md#一致性與交易consistency)、併發及重送的驗收需求。                                                                                                                                                                      |
 
-完成各階段後依[模型審查](README.md#domain-model-review)核對規則擁有者、反例、公開契約與設計驗收證據。
-
-<a id="design-diagrams"></a>
+完成各階段後依[模型審查](../../workflows/refactoring.md#領域模型審查)核對規則擁有者、反例、公開契約與設計驗收證據。
 
 ## 設計圖解
 
-[上下文圖](context_integration.md#context-map)標明契約影響方向，[聚合圖](aggregate.md#aggregate)標明異動入口及身分引用，[六邊形架構圖](hexagonal_architecture.md#執行與程式碼依賴)分開描述執行與程式碼依賴。用圖回答具體問題，先標註範圍、箭頭語意及現況或示例。
-
-<a id="domain-model-review"></a>
-
-## 領域模型審查
-
-以可推翻模型的案例檢查設計品質，適用於新能力、規則變更、聚合拆分及契約演進。局部修正只審受影響項目；本頁是設計驗收方法，不代替功能規格或實際測試。
-
-### 檢核清單
-
-| 面向       | 審查問題                                     | 必須出示的證據                                                             |
-| ---------- | -------------------------------------------- | -------------------------------------------------------------------------- |
-| 語言       | 同一名詞是否有不同詞義？誰有權解釋？         | 成功／拒絕例句、詞彙與上下文擁有者                                         |
-| 規則       | 每條規則由誰維護、何時成立？                 | [不變條件](aggregate.md#invariant)與規則到判定位置的對照                   |
-| 身分與值   | Entity、Value Object 的選擇能否說明？        | 身分延續、相等與非法值案例                                                 |
-| 聚合       | 邊界是否來自一致性需求，而非畫面或父子關係？ | [聚合設計](aggregate.md#aggregate)、最大規模與競爭寫入結果                 |
-| 授權       | Actor 的身分及資源歸屬是否可信？             | [授權矩陣](domain_rules.md#domain-authorization)、外部事實時效與交易重查點 |
-| 生命週期   | 非法轉換、終態及重送如何處理？               | [轉換表](domain_rules.md#state-machine)、拒絕後原狀態                      |
-| 公開契約   | 消費者能否區分拒絕、衝突與不可用？           | [契約](context_integration.md#domain-contract)、錯誤映射與版本相容組合     |
-| 保存與恢復 | 部分失敗會否留下不一致？                     | 讀寫集合、提交點、重試與修復責任                                           |
-| 可驗證性   | 測試能否辨識錯誤模型？                       | 具體反例、測試位置、實際結果與限制                                         |
-
-### 必須嘗試的反例
-
-- 兩個請求都讀到相同版本，各自合法但合併後違規。
-- 檢查資格後資源停用或歸屬改變；外部資格查詢失敗。
-- 寫入已提交但回應遺失，同一操作重送或換內容重送。
-- 舊客戶端遇到新增狀態、缺欄位資料或已失效的跨庫引用。
-- 拒絕時發現部分寫入、先發通知後提交失敗，或模型偷偷依賴資料庫／HTTP。
-
-每個反例寫出「初始事實 → 操作／交錯順序 → 允許結果 → 禁止結果」。只寫「需支援併發」不能作為驗收標準。
-
-### 規則擁有者與結論
-
-業務規則由所屬領域的決策者確認；用例負責協調，Adapter 與交易實作負責保存保證。跨上下文爭議記錄提供方、消費方與決策責任，不由共用套件自行決定。
-
-審查結論逐項標記「有證據通過」「需修正」「待決策」或「不適用及理由」。交付規則／用例／契約／程式／測試對照、未解問題、決策者與驗收方式。有關正確性的未決事項不得被總體通過掩蓋；測試尚未執行就保留未驗證狀態。
-
-### 實際驗收
-
-模型單元測試驗證判定；儲存整合測試驗證交易與競爭；契約測試驗證對外語意；架構檢查驗證依賴方向。單次成功、圖譜或打包內容無法替代上述行為證據。
+[上下文圖](context_integration.md#上下文映射圖context-map)標明契約影響方向，[聚合圖](aggregate.md#聚合與聚合根aggregate--aggregate-root)標明異動入口及身分引用，[六邊形架構圖](hexagonal_architecture.md#執行流程與程式依賴)分開描述執行與程式碼依賴。用圖回答具體問題，先標註範圍、箭頭語意及現況或示例。

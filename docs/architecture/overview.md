@@ -40,11 +40,11 @@ OpenAPI 定義跨程序契約；前端與後端各自使用生成型別。Busine
 - `backend/internal/transport/http/` 提供 HTTP、瀏覽器靜態檔與診斷入口。
 - `backend/internal/transport/line/` 接收已驗簽 LINE 事件。
 - `frontend/miniapp/` 是 Pages Router 靜態 MINI App。
-- `api/contract/` 是公開、內部與診斷 API 契約來源。
+- 各 HTTP 入口的[契約位置](../standards/api.md#契約與產物)按業務、內部工作與公開診斷區分。
 
 ## 主要能力
 
-後端按 attendance、discussion、enterprise、issue、journal、membership、object、organization、project、repository、summary、team 與 weather 等 bounded context 組織。Identity、LINE group、Firestore key、object storage 與 text generation 提供跨功能但有清楚邊界的能力。
+業務模組依[能力與契約索引](../design/business_capability_model.md)分工。Identity、LINE group、Firestore key、object storage 與 text generation 提供跨功能但有清楚邊界的能力。
 
 ## 權威文件
 
@@ -56,4 +56,4 @@ OpenAPI 定義跨程序契約；前端與後端各自使用生成型別。Busine
 - [整合架構](integration.md)
 - [LINE 整合](line.md)
 - [部署架構](deployment.md)
-- [OpenAPI 契約](../../api/contract/)
+- [HTTP 契約入口](../standards/api.md#契約與產物)

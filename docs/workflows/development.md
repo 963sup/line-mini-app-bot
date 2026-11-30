@@ -63,7 +63,7 @@ Open issues｜阻礙、待決事項、下一個動作
 | OpenAI API、SDK 或官方文件                                                      | OpenAI Docs MCP                                        |
 | Google Cloud CLI 安裝、登入與共通操作                                           | [gcloud CLI](gcloud.md)                                |
 | Cloud Build trigger、build、來源 SHA 與映像證據                                 | [Cloud Build](cloud_build.md)                          |
-| Cloud Run revision、設定、流量與回退                                            | [Cloud Run](cloud_run.md)                              |
+| Cloud Run revision、設定、流量與回退                                            | [Cloud Run](../operations/cloud_run.md)                |
 
 符合 MCP 條件時優先調用本工作階段提供的原生工具。原生操作缺失或失效時，可用同一授權下能提供等效證據的 CLI 或直接查閱來源。只有缺失能力影響驗收時才排查設定或恢復工具；記錄尚未驗證的部分。遇到權限拒絕須遵循原限制。在原 Issue 一次記錄受阻操作、所需最小能力、可用的官方替代入口與恢復條件；重用仍有效的結果。憑證與私人帳號資訊留在受控環境。
 
@@ -95,3 +95,13 @@ bash scripts/setup/register_mcp.sh
 GitHub 需要環境中已有 `GITHUB_MCP_TOKEN`。註冊腳本只記錄變數名稱。更新註冊後，重新開啟 Codex 工作階段以載入 MCP 工具。
 
 `codex mcp add` 會更新使用者層的 `$HOME/.codex/config.toml`。在 Codex Cloud 的預設 workspace sandbox 中，執行 `register_mcp.sh` 時須只核准該設定目錄的寫入權；工具本體、npm／uv／Go 快取及產物仍只寫入儲存庫的 `.cache` 或其他已忽略目錄，不應提升整個工作階段的權限。
+
+## 擴充 LINE 指令
+
+新增業務指令時，在領域 Adapter 轉譯輸入並呼叫用例，由 Bootstrap 注入依賴並註冊 Handler。宣告 Owner、固定指令、別名與 postback action 供啟動時檢查衝突；帶參數的實際匹配仍由 Handler 負責。以簽章請求驗證路由、回覆與未知輸入。[擴充測試](../../backend/internal/bootstrap/line_extension_test.go)
+
+架構測試約束 SDK、訊息發送與 postback 解析的位置，並檢查 Platform、Transport 和跨領域 Adapter 的 import 方向。交易、瀏覽器與真實渠道分層驗收，實機確認 LIFF 登入、Rich Menu 與訊息交付。[架構測試](../../backend/line_interaction_architecture_test.go) · [驗證流程](verification.md)
+
+### 更新 Rich Menu 圖片
+
+從根目錄執行 `scripts/tooling/node.sh pnpm rich-menu:generate /path/to/font.otf`，傳入實際繁中字型的 OTF 或 TTF 路徑。產圖腳本使用選單定義與 MINI App 主題 token，覆寫 `assets/line/richmenu/` 的四張 PNG。Go 讀取同一份 JSON 組裝點擊區域。核對[操作與點擊位置](../design/line_commands.md#聊天室選單)及[素材驗收條件](../standards/line_interactions.md#選單素材)。

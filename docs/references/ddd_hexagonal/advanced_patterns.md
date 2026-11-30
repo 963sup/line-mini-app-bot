@@ -2,8 +2,6 @@
 
 逐案比較採用成本。只有直接用例、單次交易、現有儲存查詢或稽核資料無法滿足已確認的要求時，才評估對應模式。
 
-<a id="cqrs"></a>
-
 ## 讀寫職責分離（CQRS）
 
 CQRS 將更新狀態與讀取資料的責任分開，允許各自使用符合目的的模型。它可以共用資料庫，也不要求事件匯流排、非同步或 Event Sourcing。
@@ -43,8 +41,6 @@ flowchart LR
 
 來源：[Microsoft Learn：CQRS](https://learn.microsoft.com/en-us/azure/architecture/patterns/cqrs)，2026-11-21 查閱。
 
-<a id="event-sourcing"></a>
-
 ## 事件溯源（Event Sourcing）
 
 Event Sourcing 使用持久事件序列作為狀態權威來源，透過依序套用事件重建模型。目前狀態表、Audit 或已發送的 Domain Event，不能單憑存在就稱為 Event Sourcing。
@@ -76,8 +72,6 @@ Event Sourcing 不要求微服務或 CQRS；CQRS 也不要求 Event Sourcing。�
 列出 stream 身分、順序、併發控制、契約演進、快照、投影、重建耗時、資料生命週期與遷入／遷出方案。驗證重播不會產生外部副作用。
 
 來源：[Microsoft Learn：Event Sourcing](https://learn.microsoft.com/en-us/azure/architecture/patterns/event-sourcing)，2026-11-21 查閱。
-
-<a id="saga"></a>
 
 ## Saga：跨交易流程與補償
 
@@ -119,8 +113,6 @@ flowchart TD
 列出每步交易、成功條件、補償／向前恢復、不可逆步驟、並行操作、結果未知及最終處置。故障恢復須涵蓋「遠端已成功但回覆遺失」，避免直接補償或重複執行。
 
 來源：[Microsoft Learn：Saga](https://learn.microsoft.com/en-us/azure/architecture/patterns/saga)，2026-11-21 查閱。
-
-<a id="process-manager"></a>
 
 ## 流程管理器（Process Manager）
 

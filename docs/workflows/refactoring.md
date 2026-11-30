@@ -21,41 +21,57 @@
 
 依[驗證流程](verification.md)重跑原始失敗情境及仍有效的基線。若測試把已證實的缺陷鎖成預期，依權威契約修正測試並保留回歸證據。檢查公開契約、序列化、資料相容、授權及效能。跨目錄搬移需驗證來源已清空、目的地完整、所有引用更新。若需要兼容層，明定移除條件。
 
-依[任務工具](development.md#任務工具)主動調用適用工具並查驗證據。
+## 跨領域寫入的回歸驗收
 
-## b224924a 審查與分階段重構提案
+1. 從[七要素用例矩陣](../design/business_capability_model.md#七要素用例矩陣)選取受影響操作，指出哪個領域擁有資料、哪個入口傳入 Actor，以及哪些資格須在提交時仍成立。
+2. 若操作引用其他領域的資料，追到交易內實際呼叫的 Port 與 Bootstrap 接線。例如 Project 新增引用時以同一 Actor 重查來源庫，Journal 發表時透過注入的函式取得名稱快照。[來源資格](../../backend/internal/business/project/adapter/firestore/references.go) · [Journal 接線](../../backend/internal/bootstrap/journal.go)
+3. 以同一組資料比較正常提交、提交前撤權及相同請求重送。核對資源、版本、收據及副作用；若操作依賴外部平台，將本地提交與外部交付分開驗證。[交易邊界](../architecture/persistence.md) · [執行與交付](../architecture/execution.md)
 
-依[用例基準](../design/business_capability_model.md#七要素用例矩陣)、[權威關係](../design/resource_model.md#資源關係圖)與[套件匯入](../architecture/boundaries.md#業務套件的實際匯入)排序。以下是程式路徑的靜態證據；正式資料中兩種 membership 模式的數量、併發發生率與延遲未量測。P0 表示優先封住資格與提交的缺口，不代表已觀察到正式事故。
+## 架構邊界審查
 
-| 階段與根因                       | 影響、效益與建議修正範圍                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | 可量測驗收與成本                                                                                                                                                                                                                              |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P0 跨 Owner 來源授權在交易前完成 | AddReference 在 Sources.Authorize 取得 ID、Owner；ChangeReference 在交易內查專案資格、連結與來源，但 ActiveOwner 只接收來源 ID 與 Owner。另一組織撤銷 actor 資格而來源 Owner 不變時，兩次判定可能不同。Inspections 也有相同提交邊界。將 actor 傳入來源庫的交易內資格判定，優先覆蓋新增引用與送驗。[用例](../../backend/internal/business/project/application/references.go) · [引用交易](../../backend/internal/business/project/adapter/firestore/references.go) · [送驗](../../backend/internal/business/project/adapter/firestore/inspections.go) | 現況兩種寫入皆未將來源 actor 傳給 ActiveOwner；目標兩種均重查。在 emulator 控制撤權時點，核對引用、Project 版本、送驗及最新指標均零部分寫入；同 Owner、仍有資格及結果未知重送維持既有行為。成本為跨組織交易多讀資格文件，記錄前後讀數與延遲。 |
-| P1 Journal 快照依賴具體 adapter  | snapshotWork 對 Object 與 Space 的 ReferenceName 有兩個直接 adapter 匯入。由 bootstrap 注入既有兩個讀取函式，沿用呼叫端交易；保留快照與原始引用兩者。[快照與建立收據](../../backend/internal/business/journal/adapter/firestore/store.go) · [既有接線](../../backend/internal/bootstrap/journal.go)                                                                                                                                                                                                                                                  | 兩個具體匯入降到零；名稱快照、來源消失、失敗無收據、同鍵重送均回歸，交易數與文件讀數不增加。成本限於建構與測試接線。                                                                                                                          |
-| P2 過細套件與契約命名            | Issue Service 嵌入 command/query，兩者共享 Access；能力鍵 project.group 指到 Owner 路由。先辨識真正的呼叫者與獨立規則；待需改動同一用例時才試合併。能力索引可先加 canonical／相容說明。[Issue 組裝](../../backend/internal/business/issue/application/service.go) · [能力索引](../../api/contract/capabilities.json)                                                                                                                                                                                                                                 | 每次限定一個能力，比較一次同型變更涉及的套件數、跨域匯入、建置及測試時間；沒有減少維護成本即維持原結構。保留所有 operationId、行為與資料路徑，公開破壞性差異為零。                                                                            |
+審查影響架構邊界的變更時，以下問題可用來定位風險：
 
-每個切片先用同一份 fixture、工具版本與執行環境留原結果，依已驗證的失敗機制完成必要修正，以相同情境驗證；若分階段交付，標明尚未成立的不變條件及下一階段的驗收點。依序驗收 P0 的交易語意、P1 的關係與依賴、最後才決定 P2 是否值得執行。未啟用 emulator 的跳過案例不計為行為通過；部署、資料回填及移除相容入口各需另案決定。現有入口測試包括[來源拒絕](../../backend/internal/business/project/application/access_test.go)、[來源／撤權整合案例](../../backend/internal/business/project/adapter/firestore/references_test.go)、[群組資格與事件排序](../../backend/internal/business/team/adapter/firestore/group_catalog_test.go)與[日誌查詢範圍](../../frontend/miniapp/tests/journal_read_scope.test.tsx)。
+1. 規則由哪個 bounded context 擁有？
+2. 消費端真正需要的最小能力是什麼？
+3. 失敗、期限與一致性由哪一層處理？
+4. 是否繞過了授權、版本或交易檢查？
 
-### 基準驗證紀錄
+升級外部依賴時，依 [Go 模組](../../backend/go.mod)、各 Node 套件的 manifest 與 [pnpm 鎖檔](../../pnpm-lock.yaml) 核對版本，並驗證 changelog、執行環境、契約相容性與生成碼差異。
 
-在 b224924a 的後端快照執行 TestDependencyBoundaries、TestUnregisteredBusinessContextBoundaries、Project 與 Repository application 測試及 Attendance 審核 policy 測試，均通過。在 Firestore emulator 執行 Team 正式資格與舊事件排序、Membership 接受邀請重送、Project 來源與撤權案例，另驗證 Project 歸屬不隨選取的庫改變，五例均通過。前端 projects.test.tsx 與 journal_read_scope.test.tsx 合計 35 例通過、零跳過。逐一展開根契約的 operationId，在用例矩陣各出現一次。這些案例涵蓋既有行為；P0 欄所列兩個交易交錯情境仍待專項驗證。
+## 領域模型審查
 
-### 寫入路徑核對與後續驗收
+以可推翻模型的案例檢查設計品質，適用於新能力、規則變更、聚合拆分及契約演進。局部修正只審受影響項目；本頁是設計驗收方法，不代替功能規格或實際測試。
 
-以下沿[七要素用例矩陣](../design/business_capability_model.md#七要素用例矩陣)追到寫入點。同一交易內的資料由同一個 Firestore transaction 讀取。表中列的是程式與測試所能驗證的邊界，並未量測正式流量或外部服務的最大延遲。
+### 檢核清單
 
-| 寫入範圍                                                                       | 判定與結果的提交點                                                                                                                                                                                                                          | 可核對的行為與限制                                                                                                                                                                                                                                                                                               |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Identity 建立、續期、登出                                                      | Session Replace／Renew／Revoke 處理舊憑證、頻道、效期及 CSRF。業務入口取得本次請求的 actor，資源權限由各寫入交易判定。                                                                                                                      | 已開始的請求與其後登出沒有全域提交順序。[Session store](../../backend/internal/platform/identity/session/firestore/store.go)                                                                                                                                                                                     |
-| Enterprise 開通、加 Owner、連結；Organization 建立、轉移、選取                 | 開通交易一起讀資格及既有企業；連結同時判定雙方 Owner；轉移更新 Owner 與版本。選取只寫個人偏好。LINE 建立對話另有有效期和事件去重。                                                                                                          | 以既有或停用資源重送應重查生命週期；建立中的對話成功與實際回覆分開。[開通案例](../../backend/internal/business/enterprise/adapter/firestore/provisioning_test.go) · [建立對話](../../backend/internal/business/organization/adapter/firestore/conversation.go)                                                   |
-| Membership 邀請、接受、撤銷、退出、移除；Team 歸屬、指派、初始維護者與成員異動 | 交易讀 Owner／模式、對應關係、上層世代與版本，保存關係、收據或稽核。邀請效期使用服務收到接受請求的時間；每次交易嘗試仍須讀當前關係。                                                                                                        | Team 啟用若需 LINE 資格，應用層查驗後再次提交，失敗不啟用。GroupCatalog 查詢由 Membership 讀候選，Team 在同一快照核實，保留十筆候選的續頁邊界。[啟用](../../backend/internal/business/team/application/activation.go) · [成員交易](../../backend/internal/business/membership/adapter/firestore/team_members.go) |
-| Repository 觀察、建庫、綁定與內容寫入                                          | 觀察、建庫與綁定各自提交；現行責任見[Repository 規則](../design/domain_rules.md#repository)。地址由 CanManage 驗權，內容協作由 CanContribute 驗權。                                                                                         | 驗證事件重送、離群、撤權與競爭綁定。[交易測試](../../backend/internal/business/repository/adapter/firestore/store_test.go)                                                                                                                                                                                       |
-| Issue、Discussion、留言與分類                                                  | 建立經庫的編號與收據交易；改正文、分類或留言各讀資源與當前庫資格，重查建立者或分類資格及版本。                                                                                                                                              | 同庫引用由擁有者檢查；同一更新含越權欄位時應整筆拒絕。[編號交易](../../backend/internal/business/repository/adapter/firestore/numbering.go) · [討論留言](../../backend/internal/business/discussion/adapter/firestore/comments.go)                                                                               |
-| Project 建立、複製、設定、進度、庫連結、引用與送驗                             | 目標 Owner、建立者或讀者、版本依動作判定。凡操作須來源庫資格，將 actor 傳給庫的交易內判斷。新增引用、送驗、建立初始來源及新增連結使用同一資格語意。移除引用依專案權限與送驗歷史。                                                           | emulator 以另一個組織的庫核對撤權；拒絕後版本、送驗及最新指標均不變。來源讀權與專案基本資料仍可分別失效。[引用及驗收案例](../../backend/internal/business/project/adapter/firestore/references_test.go)                                                                                                          |
-| Object 建立、修訂、範本、套用、數量發布                                        | 當前庫權、父節點、Space、物件或範本版本在交易讀取；節點與收據一起建立。數量異動啟用投遞時併寫 outbox。PDF 擷取與候選準備不直接提交物件。                                                                                                    | Pub/Sub 在提交後投遞；確認遺失可重送，以下游 eventId 去重。[範本交易](../../backend/internal/business/object/adapter/firestore/templates.go) · [事件模型](../design/event_model.md)                                                                                                                              |
-| Journal 發表                                                                   | 主庫權、Object 與 Space 名稱快照、日誌、收據在同交易內。Project 引用預查目標 Owner，現行建立僅允許主庫同 Owner；專案無刪除或移轉寫入入口。                                                                                                  | 來源不存在時整筆失敗。同鍵重送取原快照。若新增專案刪除或移轉，必須重審引用存在性與 Owner 的觀察時點。[日誌案例](../../backend/internal/business/journal/adapter/firestore/store_test.go)                                                                                                                         |
-| Attendance 核發連結、打卡、預檢、請假、更正及決定                              | LINE 成員於請求中向 LINE 驗證，錯誤拒絕。交易內按本人、連結、收據與班次判定；審核另讀 reviewer 設定、既有決定、班次版本或重疊區間，一起寫狀態與稽核。                                                                                       | LINE 撤權可能發生於查驗後。檢查同一份收據、舊班次與重複核准，不重複產生有效班次。[出勤整合案例](../../backend/internal/business/attendance/adapter/firestore/attendance_integration_test.go)                                                                                                                     |
-| Summary 收集、編輯、收回、排程、Claim、完成與回收                              | 已簽章訊息與命令分別以 message ID、event ID 識別。收回留下 tombstone；清除快取與舊世代時，每頁在同一交易查詢及修改；取得工作租約時每次交易嘗試重讀時間。保存結果與發布前檢查工作、來源版本與租約。Cloud Tasks 與 LINE Push 各在交易外執行。 | worker 重送時沿用既有工作與推送鍵；已送出或已交付模型的內容無法撤回，程序中斷可能多次呼叫模型。[工作重送及租約案例](../../backend/internal/business/summary/adapter/firestore/documents_test.go)                                                                                                                 |
+| 面向       | 審查問題                                     | 必須出示的證據                                                                                                     |
+| ---------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| 語言       | 同一名詞是否有不同詞義？誰有權解釋？         | 成功／拒絕例句、詞彙與上下文擁有者                                                                                 |
+| 規則       | 每條規則由誰維護、何時成立？                 | [不變條件](../references/ddd_hexagonal/aggregate.md#不變條件invariant)與規則到判定位置的對照                       |
+| 身分與值   | Entity、Value Object 的選擇能否說明？        | 身分延續、相等與非法值案例                                                                                         |
+| 聚合       | 邊界是否來自一致性需求，而非畫面或父子關係？ | [聚合設計](../references/ddd_hexagonal/aggregate.md#聚合與聚合根aggregate--aggregate-root)、最大規模與競爭寫入結果 |
+| 授權       | Actor 的身分及資源歸屬是否可信？             | [授權矩陣](../references/ddd_hexagonal/domain_rules.md#領域授權與業務規則)、外部事實時效與交易重查點               |
+| 生命週期   | 非法轉換、終態及重送如何處理？               | [轉換表](../references/ddd_hexagonal/domain_rules.md#領域狀態機)、拒絕後原狀態                                     |
+| 公開契約   | 消費者能否區分拒絕、衝突與不可用？           | [契約](../references/ddd_hexagonal/context_integration.md#上下文公開契約)、錯誤映射與版本相容組合                  |
+| 保存與恢復 | 部分失敗會否留下不一致？                     | 讀寫集合、提交點、重試與修復責任                                                                                   |
+| 可驗證性   | 測試能否辨識錯誤模型？                       | 具體反例、測試位置、實際結果與限制                                                                                 |
 
-Explore、Weather、定位診斷、純統計及文件候選回應沒有對應的業務寫入。本次產品決定維持現行組織切換器選項；獨立資格仍依既有直接存取路徑判定。P2 維持現行 Issue 的 command／query 分工；尚無量測顯示搬移能降低維護成本。能力登錄的 `project.group` 指向 Owner 契約，判定 Project 所有權時以 User／Organization 的 Owner 路徑為準。
+### 必須嘗試的反例
 
-驗收時以相同資料與事件順序比較。離群後收到較早活動，聊天室保持離線；較新重入只更新觀察。未建庫的群組在整段事件重送後仍應有零個 Repository。跨域 Firestore adapter 匯入由三個降至零（Journal 兩個、Object 一個），由 TestDependencyBoundaries 與合成案例防止回歸。Summary 的兩條清理路徑原先都在交易外查詢候選，現與該頁寫入共用交易。中止第二筆操作時三筆資料均保留；重送後只有已進入新世代的一筆保留。完整 Go 測試沿既有 CI emulator 步驟執行。
+- 兩個請求都讀到相同版本，各自合法但合併後違規。
+- 檢查資格後資源停用或歸屬改變；外部資格查詢失敗。
+- 寫入已提交但回應遺失，同一操作重送或換內容重送。
+- 舊客戶端遇到新增狀態、缺欄位資料或已失效的跨庫引用。
+- 拒絕時發現部分寫入、先發通知後提交失敗，或模型偷偷依賴資料庫／HTTP。
+
+每個反例寫出「初始事實 → 操作／交錯順序 → 允許結果 → 禁止結果」。只寫「需支援併發」不能作為驗收標準。
+
+### 規則擁有者與結論
+
+業務規則由所屬領域的決策者確認；用例負責協調，Adapter 與交易實作負責保存保證。跨上下文爭議記錄提供方、消費方與決策責任，不由共用套件自行決定。
+
+審查結論逐項標記「有證據通過」「需修正」「待決策」或「不適用及理由」。交付規則／用例／契約／程式／測試對照、未解問題、決策者與驗收方式。有關正確性的未決事項不得被總體通過掩蓋；測試尚未執行就保留未驗證狀態。
+
+### 實際驗收
+
+模型單元測試驗證判定；儲存整合測試驗證交易與競爭；契約測試驗證對外語意；架構檢查驗證依賴方向。單次成功、圖譜或打包內容無法替代上述行為證據。

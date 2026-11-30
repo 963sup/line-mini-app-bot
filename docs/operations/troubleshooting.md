@@ -49,6 +49,8 @@ go -C backend run . check-firestore -document COLLECTION/DOCUMENT
 
 `rich-menu-compact`、`rich-menu-clock-in`、`rich-menu-support` 與 `rich-menu-clock-out` 是現行出勤選單。同步器依目前定義辨識過時的 managed 選單與 Alias；無內容變更時不重建或上傳。需刪除時先確認目標 Messaging channel 與使用者綁定保留需求。只有獲准重置，才在 Cloud Build 手動觸發時設定 `_ALLOW_RICH_MENU_RESET=true`；預設值為 `false`，未授權的重置會在寫入前停止。重置不遷移個別使用者連結。
 
-圖片由根目錄執行 `pnpm rich-menu:generate TC_FONT_OTF_OR_TTF` 重新產生。腳本以 `rich_menu.json`、MINI App 共用主題 Token 與指定繁中字型為輸入，直接覆寫 `assets/line/richmenu/` 的四張 PNG；Go 使用同一份 JSON 組裝 LINE SDK 點擊區域。預設為 2500 × 250 Compact，左側展開上班頁，右側開啟 MINI App；上方在上班、支援、下班情境間切換，中間執行當前情境的唯一主要操作；點當前分頁回覆個人功能 Quick Reply，底部左側收合，右側開啟 MINI App 首頁。當前情境不建立無效的自我切換區域。
-
 回滾時以目標版本的選單定義重新發布，讀回預設選單與全部現行 alias；已清除的舊選單及其個別使用者連結不會復原。
+
+## 數量事件積壓
+
+可依「quantity event pending」的事件識別碼定位積壓，修復資料或 IAM 後觀察該筆成功移除。[投遞與重試](../architecture/execution.md#數量事件投遞)

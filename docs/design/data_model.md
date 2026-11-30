@@ -2,15 +2,7 @@
 
 資料模型由各 bounded context 的業務語意驅動；Firestore adapter 擁有保存格式與相容轉譯。公開 API、Domain model 與 document schema 不必一一相同。
 
-## 文件設計
-
-- 文件必須有明確 owner、作用域、ID、建立／更新時間與必要版本條件。
-- 時間保存為 UTC timestamp；業務日期另保存其語意與時區。
-- optional 欄位一致使用省略、`null` 或明確零值，不混用。
-- ID 必須驗證，禁止 slash 與路徑控制字元進入動態 document path。
-- 大型內容、檔案與不可查詢 binary 優先放 Cloud Storage，Firestore 保存 reference 與 metadata。
-
-交易、索引、TTL 與格式演進見[持久化架構](../architecture/persistence.md)。
+設計新文件時依[Firestore 文件規範](../standards/backend.md#firestore-文件設計)；交易、索引與 TTL 見[持久化架構](../architecture/persistence.md)。
 
 ## 儲存庫共用資源編號
 

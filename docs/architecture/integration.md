@@ -23,18 +23,9 @@
 
 OpenAI、Gemini、CWA 及文件處理能力由 adapter 封裝。輸入需最小化、設定 timeout，並將供應端錯誤轉成可判斷的暫時性或永久性結果。模型輸出是不可信候選，必須經 schema、來源與業務規則驗證後才能寫入。
 
-## 整合契約
+天氣 Adapter 每次分享查詢一次 CWA，期限 3 秒、回應上限 4 MiB，停用重新導向。重送的位置事件略過查詢；回覆失敗可由使用者重新分享。此路徑沒有快取或背景工作。[氣象署查詢](../../backend/internal/business/weather/adapter/cwa/forecast/cwa.go) · [LINE 接線](../../backend/internal/bootstrap/line.go)
 
-每個整合必須定義：
-
-- 身分與授權來源；
-- 請求期限、取消與重試；
-- idempotency／deduplication 範圍；
-- 錯誤分類及降級；
-- 敏感資料與 log 邊界；
-- 本機、測試環境與正式環境各自需要的證據。
-
-外部系統清單與權威來源見[參考資料](../references/external_systems.md)。
+整合設計依[後端整合契約](../standards/backend.md#整合契約)。各平台的能力與限制見[官方來源](../references/external_systems.md)。
 
 ## 瀏覽器定位
 
@@ -56,6 +47,6 @@ Object 的文件辨識與範本草稿共用[文件準備用例](../../backend/in
 
 - 此公開端點只檢查資料，不讀寫資料庫、不關聯使用者、不賦予出勤或資源權限。 不將座標寫入一般應用日誌，回應只包含 valid 與伺服器 receivedAt；設定 no-store。 若日後加入業務操作，必須另接可信身分、CSRF 與資源授權。
 
-POST /api/location/validate，Content-Type 為 application/json，body 上限 2 KiB。 不啟用跨來源 CORS，使用 Go CrossOriginProtection 拒絕瀏覽器跨來源寫入請求。
+Handler 將請求限制為 2 KiB，以 Go CrossOriginProtection 阻擋瀏覽器跨來源寫入。
 
-[定位端點](../../backend/internal/transport/http/geolocation/geolocation.go)
+[診斷契約](../../api/diagnostics/openapi.yaml) · [定位端點](../../backend/internal/transport/http/geolocation/geolocation.go)
