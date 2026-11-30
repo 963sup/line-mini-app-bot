@@ -4,7 +4,7 @@
 
 ## LINE
 
-修改 LINE API、Webhook、導覽或業務指令前，可從[後端責任與驗收](line.md)查到對應套件、相容性條件與測試。
+修改 LINE API、Webhook、導覽或業務指令前，可從[LINE 技術整合架構](line.md)查到對應套件、相容性條件與測試。
 
 LINE Webhook 先以 channel secret 驗證原始 body，再把事件轉成用例輸入。Reply token 只適用單次回覆，不可持久化為一般認證。MINI App 登入由後端驗證 LINE token，後續瀏覽器操作使用應用 Session；LINE 身分不自動等於群組或資源權限。
 

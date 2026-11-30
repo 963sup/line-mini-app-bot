@@ -5,7 +5,7 @@ owner: LINE integration
 
 # LINE 互動介面盤點
 
-本文件保存盤點、遷移矩陣與驗證證據。互動分配、詞彙、Action、私聊／群組規則與禁止事項只以 [LINE 互動標準](../standards/line_interactions.md) 為權威；業務分析使用[用例設計概念](domain_rules.md#用例設計概念)，後端所有權見 [LINE 後端責任與驗收](../architecture/line.md)。
+本文件說明使用者如何從私聊或群組進入 MINI App、完成業務操作並確認結果。呈現規則見[互動標準](../standards/line_interactions.md)，渠道驗證與用例接線見[LINE 技術整合架構](../architecture/line.md)。
 
 ## 盤點範圍
 
@@ -71,17 +71,53 @@ flowchart LR
 
 每個聊天室最多連結一個 Team 和一個 Repository，每個資源同時最多連結一個聊天室。兩種用途各自獨立。聊天室離線後保留連結及業務資料；換群先解除再重新指定。建立 Repository 時必須明選 User 或 Organization，使用獨立資源 ID 重送。
 
-| Actor 與情境                 | 資源及操作              | 交易內資格與規則                                               | 狀態、紀錄與結果                                             |
-| ---------------------------- | ----------------------- | -------------------------------------------------------------- | ------------------------------------------------------------ |
-| 個人或組織 Owner，MINI App   | 建立 Repository         | 重新核對指定 Owner 的管理資格及同 ID 的內容                    | 建立資源、建立紀錄與列表索引；重送取得原結果                 |
-| 上層管理者，MINI App         | 建立 Team               | P0 上層資格與初始維護者資格                                    | 建立 Team、Membership 與開通稽核                             |
-| 資源管理者與聊天室指定設定人 | 連結 Team 或 Repository | 資源管理者提交；指定設定人須仍在群內。分人時以申請編號核對同意 | 消耗一次指定並原子更新連結；既有資源變更寫入請求收據         |
-| 當前資源管理者，MINI App     | 查詢或解除連結          | 重新核對資源方資格；解除時比對兩端                             | 離群後仍可查詢及解除；解除保留業務資料及正式 Membership      |
-| LINE Webhook，群組           | 觀察加入、離群及重入    | 驗簽並比較領域自己的事件水位                                   | 更新連線狀態；加入時提供通用入口，結果及私有內容於登入後顯示 |
-
-`PUT /api/v1/repositories/{id}` 建立 Repository。`GET`、`PUT /api/v1/repositories/{id}/line-binding` 及 `GET`、`PUT /api/v1/teams/{teamId}/line-binding` 查詢及變更聊天室連結。群組入口以 `GET /api/v1/groups/{groupId}/team` 解析團隊，同時檢查當前 LINE 成員與正式 Team 資格。對應的 `GET /api/v1/groups/{groupId}/repository` 在交易內重查有效連結與 Repository 讀取資格。群組共用連結只攜帶外部聊天室識別。請求收據位於各資源的 `lineBindingChanges/{requestId}`，保存操作者、聊天室、連結方向及伺服器時間。指定程序見 [LINE 後端責任](../architecture/line.md)。
+群組入口先解析本人可見的連結，再開啟對應資源；尚未連結時可進入設定頁。[連結授權](authorization.md#聊天室連結授權) · [聊天室設定人](../operations/configuration.md#聊天室設定人)
 
 從群組建立 Repository 採兩個可分別確認的步驟。成功建立後開啟已有永久 ID 的資源，再確認群組連結；第二步失敗時，已建立的資源可再次開啟。群組名稱、前端傳入的 ID 與使用者的導覽偏好均不授予資格。
+
+### 分人核准與解除
+
+已有 Team 或 Repository 時，以下是三位使用者分別操作 MINI App 的流程。每人以自己的 LINE 身分建立或恢復 Session；瀏覽器寫入使用 Session Cookie 與 CSRF token。兩側資格屬於同一人時，可直接從資源管理表單提交。
+
+```mermaid
+sequenceDiagram
+    actor U as 群員
+    actor O as 指定聊天室設定人
+    actor M as 資源管理者
+    participant A as MINI App（各自的 Session）
+    participant B as 後端 API
+    participant L as LINE 群組資格查詢
+    participant F as Firestore
+
+    U->>A: 群組設定頁 → 提出連結申請，填資源種類與 ID
+    A->>B: setGroupBindingRequest（request）
+    B->>L: 查驗申請人目前在群內
+    B->>F: 保存申請與目標
+    B-->>A: 204，申請已記錄
+    A-->>U: 顯示申請編號及交接提示
+    U-->>O: 私下交付編號、資源種類與 ID
+    O->>A: 同一群組設定頁 → 以聊天室設定人核准
+    A->>B: setGroupBindingRequest（approve）
+    B->>L: 查驗設定人目前在群內
+    B->>F: 核對指定與目標，記錄同意及指定版本
+    B-->>A: 204，聊天室側已同意
+    A-->>O: 顯示交給資源管理者的編號
+    O-->>M: 私下交付已核准的編號
+    M->>A: 團隊管理區或儲存庫詳情 → 填申請編號與群組 ID，提交連結
+    A->>B: setTeamLineBinding 或 setRepositoryLineBinding
+    B->>F: 核對管理權、目前綁定及申請，辨識須驗證的設定人
+    B->>L: 重新查驗該設定人的群組資格
+    alt 資格有效且交易重查通過
+        B->>F: 原子更新連結、消耗指定並保存收據
+        B-->>A: 204，連結完成
+        A-->>M: 顯示已完成，可查詢目前連結
+    else 資格不符或狀態衝突
+        B-->>A: 拒絕或衝突
+        A-->>M: 顯示拒絕或衝突的原因
+    end
+```
+
+若提交後網路中斷，重試原操作以核對收據。申請有效 24 小時；目標或設定人異動時重新申請。管理者可在 Bot 離群後解除。
 
 ## 十種介面現況
 

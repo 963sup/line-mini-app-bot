@@ -30,7 +30,7 @@
 - [架構邊界](architecture/boundaries.md)
 - [相依關係](architecture/dependencies.md)
 - [整合架構](architecture/integration.md)
-- [LINE 後端責任與驗收](architecture/line.md)
+- [LINE 技術整合架構](architecture/line.md)
 - [部署架構](architecture/deployment.md)
 
 ## 設計

@@ -22,7 +22,7 @@ LINE MINI App Bot 是 Go 與 Next.js monorepo，整合 LINE Messaging API、MINI
 - [架構邊界](docs/architecture/boundaries.md)
 - [依賴方向](docs/architecture/dependencies.md)
 - [整合架構](docs/architecture/integration.md)
-- [LINE 後端責任、修改入口與驗收](docs/architecture/line.md)
+- [LINE 技術整合架構](docs/architecture/line.md)
 - [部署架構](docs/architecture/deployment.md)
 - [架構決策](docs/decisions/README.md)
 

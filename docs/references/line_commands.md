@@ -47,4 +47,4 @@
 
 私聊可透過 Rich Menu 開啟「上班、支援、下班」情境入口及 MINI App。提出請假申請時使用群組的「請假」指令。群組可用「功能」或已設定的選單貼圖開啟本群入口，首次可回覆的 Bot 入群事件另顯示協作卡。
 
-[聊天室底部選單](../architecture/line.md#聊天室底部選單) · [Rich Menu 交付與發布](../design/line_interaction_model.md#rich-menu-交付與發布) · [選單定義](../../backend/internal/transport/line/navigation/rich_menu.go)
+[選單發布架構](../architecture/line.md#rich-menu-發布) · [Rich Menu 交付與發布](../design/line_interaction_model.md#rich-menu-交付與發布) · [選單定義](../../backend/internal/transport/line/navigation/rich_menu.go)
