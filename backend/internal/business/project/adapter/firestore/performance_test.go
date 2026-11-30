@@ -188,7 +188,7 @@ func TestEmulatorPerformanceBaseline(t *testing.T) {
 			external := &profileExternal{}
 			worker := summaryapp.Service{Store: summaries, Model: external, Sender: external}
 			measurePath(t, trace, "Summary", func(i int) error {
-				j, err := summaries.Command(ctx, "group", fmt.Sprint(i), "摘要", time.Now().UnixMilli())
+				j, err := summaries.CreateOrGetJob(ctx, "group", fmt.Sprint(i), "摘要", time.Now().UnixMilli())
 				if err != nil {
 					return err
 				}

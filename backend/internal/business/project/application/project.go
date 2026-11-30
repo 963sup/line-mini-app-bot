@@ -265,8 +265,8 @@ func (s *Service) ChangeItem(ctx context.Context, actor, ownerType, ownerID, id,
 	return s.committed(ctx, r, result, e)
 }
 
-// OwnerID returns the owner visible to the actor through the normal read path.
-func (s *Service) OwnerID(ctx context.Context, actor, ownerType, ownerID, id string) (string, error) {
+// LookupVisibleOwnerID returns the owner ID through the actor-scoped read path.
+func (s *Service) LookupVisibleOwnerID(ctx context.Context, actor, ownerType, ownerID, id string) (string, error) {
 	item, err := s.Get(ctx, actor, ownerType, ownerID, id)
 	if err != nil {
 		return "", err

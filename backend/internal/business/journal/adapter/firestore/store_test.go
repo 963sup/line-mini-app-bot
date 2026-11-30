@@ -77,7 +77,7 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 	repoStore := &repodb.Store{Client: client, ChannelID: channel, OrganizationVisible: organizations.VisibleTo}
 	repositories := &repoapp.Service{Store: repoStore, OwnerAccess: organizations}
 	store.RepositoryWritable = repoStore.CanContribute
-	store.RepositoryOwner = repositories.OwnerID
+	store.LookupVisibleRepositoryOwner = repositories.LookupVisibleOwner
 	draft := journalentity.Draft{RepositoryID: rid, WorkDate: time.Date(2026, 11, 18, 0, 0, 0, 0, time.UTC), Today: []journalentity.Work{{Name: "鋪設", Percent: 40}}}
 	entry, e := store.Create(ctx, "writer", "key", draft)
 	if e != nil {
@@ -119,7 +119,7 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 
 	// A linked repository can become unavailable while the publishing group remains readable.
 	projects := &projectapp.Service{Store: &projectdb.Store{Client: client, ChannelID: channel}, Sources: projectsource.Sources{Repositories: repositories}}
-	store.ProjectOwner = projects.OwnerID
+	store.LookupVisibleProjectOwnerID = projects.LookupVisibleOwnerID
 	draft.Today[0].Reference = &journalentity.Reference{Kind: "repository", ID: rid}
 	objectID, childID, spaceID := strings.Repeat("c", 32), strings.Repeat("d", 32), strings.Repeat("e", 32)
 	object := repo.Collection("objects").Doc(objectID)

@@ -124,8 +124,8 @@ func (s *Service) ContentScope(ctx context.Context, actor, id string) (repositor
 	return repositorydto.ContentScope{ID: r.ID, OwnerID: r.OwnerID}, nil
 }
 
-// OwnerID returns the owner visible to the actor through the normal read path.
-func (s *Service) OwnerID(ctx context.Context, actor, id string) (string, string, error) {
+// LookupVisibleOwner returns the owner type and ID through the actor-scoped read path.
+func (s *Service) LookupVisibleOwner(ctx context.Context, actor, id string) (string, string, error) {
 	item, err := s.Get(ctx, actor, id)
 	if err != nil {
 		return "", "", err

@@ -71,7 +71,7 @@ func (s *Store) group(ctx context.Context, actor, group string) error {
 func (s *Store) reference(ctx context.Context, actor, ownerType, group string, r journalentity.Reference) error {
 	switch r.Kind {
 	case "repository":
-		kind, owner, e := s.RepositoryOwner(ctx, actor, r.ID)
+		kind, owner, e := s.LookupVisibleRepositoryOwner(ctx, actor, r.ID)
 		if e != nil {
 			return missing(e)
 		}
@@ -79,7 +79,7 @@ func (s *Store) reference(ctx context.Context, actor, ownerType, group string, r
 			return nil
 		}
 	case "project":
-		owner, e := s.ProjectOwner(ctx, actor, ownerType, group, r.ID)
+		owner, e := s.LookupVisibleProjectOwnerID(ctx, actor, ownerType, group, r.ID)
 		if e != nil {
 			return missing(e)
 		}
@@ -163,7 +163,7 @@ func (s *Store) Create(ctx context.Context, actorID, idempotencyKey string, d jo
 	if s.RepositoryWritable == nil {
 		return journalentity.Entry{}, repositoryentity.ErrUnavailable
 	}
-	kind, owner, e := s.RepositoryOwner(ctx, actorID, d.RepositoryID)
+	kind, owner, e := s.LookupVisibleRepositoryOwner(ctx, actorID, d.RepositoryID)
 	if e != nil {
 		return journalentity.Entry{}, missing(e)
 	}
@@ -255,7 +255,7 @@ func (s *Store) Get(ctx context.Context, actor, id string) (journalentity.Entry,
 	var entries *firestore.CollectionRef
 	ownerType, owner := "", r.Group
 	if r.Repository != "" {
-		kind, repositoryOwner, err := s.RepositoryOwner(ctx, actor, r.Repository)
+		kind, repositoryOwner, err := s.LookupVisibleRepositoryOwner(ctx, actor, r.Repository)
 		if err != nil {
 			return journalentity.Entry{}, missing(err)
 		}
@@ -286,7 +286,7 @@ func (s *Store) List(ctx context.Context, actor string, f journaldto.Filter) (jo
 		if f.GroupID != "" || !repositoryentity.ValidID(f.RepositoryID) {
 			return journaldto.Page{}, journalentity.ErrInput
 		}
-		kind, repositoryOwner, err := s.RepositoryOwner(ctx, actor, f.RepositoryID)
+		kind, repositoryOwner, err := s.LookupVisibleRepositoryOwner(ctx, actor, f.RepositoryID)
 		if err != nil {
 			return journaldto.Page{}, missing(err)
 		}
