@@ -25,7 +25,7 @@ import (
 	navigation "github.com/963sup/line-mini-app-bot/internal/transport/line/navigation"
 )
 
-func registerLINE(mux *http.ServeMux, config messagingConfig, bot *lineplatform.Messaging, appURL, endpointURL string, punches *attendance.Attendance, summaries *summary.Summary, repositories *repositoryline.Observer, groups *groupline.Observer, catalog *repositoryApplication.Service, creation organizationline.Conversation, invitations *membershipapp.Service) func(context.Context, string) string {
+func registerLINE(mux *http.ServeMux, config messagingConfig, bot *lineplatform.Messaging, appURL, endpointURL string, punches *attendance.Attendance, summaries *summary.Summary, repositories *repositoryline.Observer, groups *groupline.Observer, catalog *repositoryApplication.Service, creation organizationline.Conversation, invitations *membershipapp.Service, checkAccount func(context.Context, string) (bool, error)) func(context.Context, string) string {
 	if bot == nil {
 		slog.Info("LINE webhook disabled: Messaging API configuration is absent")
 		return nil
@@ -47,7 +47,7 @@ func registerLINE(mux *http.ServeMux, config messagingConfig, bot *lineplatform.
 	}
 	dispatch := transport.Dispatch{
 		EarlyCommands: []transport.Handler{
-			membershipline.Handler(invitations),
+			membershipline.Handler(invitations, checkAccount),
 			organizationline.CreationHandler(creation, appURL),
 			repositoryline.EngineeringHandler(appURL, catalog),
 		},

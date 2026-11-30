@@ -75,3 +75,9 @@ Token、channel secret 與 API key 只透過 Secret Manager 或受控本機環�
 ## 物件數量事件
 
 設定 `OBJECT_QUANTITY_PUBSUB_TOPIC=projects/<project>/topics/<topic>` 可啟用數量異動投遞。主題須已建立，執行身分須有發布權限。未設定時仍保存數量稽核。[事件設計](../design/event_model.md)
+
+## Identity 雙入口驗證
+
+在 LINE Developers Console 核對所選 Mini App channel 與 Messaging API channel 的 provider ID。僅在兩者確實同屬一個 provider 時，設定所選環境的 `LINE_MINI_APP_DEVELOPING_PROVIDER_ID`、`LINE_MINI_APP_REVIEW_PROVIDER_ID` 或 `LINE_MINI_APP_PUBLISHED_PROVIDER_ID`，以及 `LINE_MESSAGING_API_PROVIDER_ID`。兩個值須為相同的數字識別，並須配置 Firestore。啟動時若只有其中一項或兩項不符，服務回報配置錯誤。
+
+兩項皆空時沿用原入口。啟用後，讀取目前使用者及 Bot 私聊邀請命令會建立或查驗平台帳號；既有公開 ID 與會員文件鍵維持原格式。這項設定只涵蓋上述操作，全站停權另待其餘入口接入。[實作與切換條件](../design/identity.md#實作進度與切換條件)

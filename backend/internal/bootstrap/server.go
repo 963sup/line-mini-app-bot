@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"regexp"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -111,6 +112,16 @@ func Run() (resultErr error) {
 	if err != nil {
 		return err
 	}
+	profile := os.Getenv("LINE_MINI_APP_ENV")
+	if profile == "" {
+		profile = "developing"
+	}
+	miniProvider := os.Getenv("LINE_MINI_APP_" + strings.ToUpper(profile) + "_PROVIDER_ID")
+	checkAccount, err := accountCheck(miniProvider, os.Getenv("LINE_MESSAGING_API_PROVIDER_ID"), firestoreConfigured, getFirestore)
+	if err != nil {
+		return err
+	}
+	auth.CheckAccount = checkAccount
 	auth.Sessions = sessions
 	auth.Register(mux)
 	appURL := lineplatform.MiniAppURL(auth.LIFFID)
@@ -260,7 +271,7 @@ func Run() (resultErr error) {
 	if lineTeams != nil {
 		groupObserver = &groupline.Observer{Store: lineTeams}
 	}
-	groupLookup = registerLINE(mux, lineConfig, messaging, appURL, endpointURL, punches, summaries, repositoryObserver, groupObserver, repositories, creation, invitations)
+	groupLookup = registerLINE(mux, lineConfig, messaging, appURL, endpointURL, punches, summaries, repositoryObserver, groupObserver, repositories, creation, invitations, checkAccount)
 	server := &http.Server{
 		Addr: net.JoinHostPort("", port), Handler: httptransport.RequestDiagnostics(mux),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second,

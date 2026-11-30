@@ -1,6 +1,7 @@
 package identityhttp
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -18,6 +19,7 @@ type Authenticator struct {
 	ChannelID, LIFFID string
 	Verifier          authentication.Verifier
 	Sessions          *session.Service
+	CheckAccount      func(context.Context, string) (bool, error)
 }
 
 func (a *Authenticator) Authenticate(w http.ResponseWriter, r *http.Request) (string, string, bool) {
@@ -83,6 +85,17 @@ func (a *Authenticator) GetMiniAppConfig(w http.ResponseWriter, r *http.Request)
 func (a *Authenticator) GetCurrentUser(w http.ResponseWriter, r *http.Request) {
 	user, name, ok := a.Authenticate(w, r)
 	if ok {
+		if a.CheckAccount != nil {
+			active, err := a.CheckAccount(r.Context(), user)
+			if err != nil {
+				transport.WriteAPIError(w, 503, "unavailable", "暫時無法讀取帳號。")
+				return
+			}
+			if !active {
+				transport.WriteAPIError(w, 403, "forbidden", "帳號無法使用。")
+				return
+			}
+		}
 		transport.WriteJSON(w, 200, generated.CurrentUser{UserId: user, DisplayName: name})
 	}
 }
