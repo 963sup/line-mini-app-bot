@@ -29,6 +29,12 @@ type organizationDocument struct {
 	Enterprise string `firestore:"enterpriseId"`
 }
 
+// MembershipScope reads the resource facts used for qualification in the caller's transaction.
+func MembershipScope(tx *firestore.Transaction, root *firestore.DocumentRef, id string) (name string, disabled bool, err error) {
+	scope, err := ResourceScope(tx, root, id)
+	return scope.Name, scope.Disabled, err
+}
+
 func ResourceScope(tx *firestore.Transaction, root *firestore.DocumentRef, id string) (organizationdto.Scope, error) {
 	doc, err := firestoretx.Read[organizationDocument](tx, root.Collection("organizations").Doc(id))
 	return organizationdto.Scope{Name: doc.Name, EnterpriseID: doc.Enterprise, Disabled: doc.Disabled}, err

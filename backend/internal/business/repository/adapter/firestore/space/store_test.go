@@ -3,7 +3,7 @@ package firestore
 import (
 	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
-	repositoryDomainEntitySpace "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity/space"
+	spaceentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity/space"
 )
 
 import (
@@ -52,7 +52,7 @@ func TestEmulatorSpaceReceiptsScopeAndPagination(t *testing.T) {
 		t.Fatal(e)
 	}
 	var wg sync.WaitGroup
-	results := make([]repositoryDomainEntitySpace.Space, 3)
+	results := make([]spaceentity.Space, 3)
 	errs := make([]error, 3)
 	for i := range 3 {
 		wg.Go(func() { results[i], errs[i] = s.Create(ctx, r, r.OwnerID, "same-space-key-12345", "一樓") })
@@ -66,7 +66,7 @@ func TestEmulatorSpaceReceiptsScopeAndPagination(t *testing.T) {
 			t.Fatal("duplicate spaces")
 		}
 	}
-	if _, e = s.Create(ctx, r, r.OwnerID, "same-space-key-12345", "different"); !errors.Is(e, repositoryDomainEntitySpace.ErrCreationConflict) {
+	if _, e = s.Create(ctx, r, r.OwnerID, "same-space-key-12345", "different"); !errors.Is(e, spaceentity.ErrCreationConflict) {
 		t.Fatalf("conflict=%v", e)
 	}
 	if _, e = s.Get(ctx, r, results[0].ID); e != nil {
@@ -74,10 +74,10 @@ func TestEmulatorSpaceReceiptsScopeAndPagination(t *testing.T) {
 	}
 	other := r
 	other.ID = strings.Repeat("c", 32)
-	if _, e = s.Get(ctx, other, results[0].ID); !errors.Is(e, repositoryDomainEntitySpace.ErrNotFound) {
+	if _, e = s.Get(ctx, other, results[0].ID); !errors.Is(e, spaceentity.ErrNotFound) {
 		t.Fatalf("cross-repo=%v", e)
 	}
-	fixtures := make([]repositoryDomainEntitySpace.Space, 0, 20)
+	fixtures := make([]spaceentity.Space, 0, 20)
 	for i := 0; i < 20; i++ {
 		var id [16]byte
 		if _, e := rand.Read(id[:]); e != nil {
@@ -112,16 +112,16 @@ func TestEmulatorSpaceReceiptsScopeAndPagination(t *testing.T) {
 		}
 		seen[v.ID] = true
 	}
-	if _, e = s.List(ctx, r, "other", p.NextCursor); !errors.Is(e, repositoryDomainEntitySpace.ErrInput) {
+	if _, e = s.List(ctx, r, "other", p.NextCursor); !errors.Is(e, spaceentity.ErrInput) {
 		t.Fatalf("actor cursor=%v", e)
 	}
-	if _, e = s.List(ctx, other, "actor", p.NextCursor); !errors.Is(e, repositoryDomainEntitySpace.ErrInput) {
+	if _, e = s.List(ctx, other, "actor", p.NextCursor); !errors.Is(e, spaceentity.ErrInput) {
 		t.Fatalf("repo cursor=%v", e)
 	}
 	if _, e = s.repositoryRef(r.ID).Update(ctx, []firestore.Update{{Path: "status", Value: "INACTIVE"}}); e != nil {
 		t.Fatal(e)
 	}
-	if _, e = s.Create(ctx, r, r.OwnerID, "same-space-key-12345", "一樓"); !errors.Is(e, repositoryDomainEntitySpace.ErrNotFound) {
+	if _, e = s.Create(ctx, r, r.OwnerID, "same-space-key-12345", "一樓"); !errors.Is(e, spaceentity.ErrNotFound) {
 		t.Fatalf("inactive replay=%v", e)
 	}
 }

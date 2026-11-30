@@ -12,6 +12,7 @@ import (
 	attendanceport "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/port"
 	attendancequery "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/query"
 	attendanceentity "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/entity"
+	attendancepolicy "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/policy"
 	linetransport "github.com/963sup/line-mini-app-bot/internal/transport/line"
 	"github.com/line/line-bot-sdk-go/v8/linebot/messaging_api"
 	"github.com/line/line-bot-sdk-go/v8/linebot/webhook"
@@ -157,7 +158,7 @@ func (b *Attendance) Reply(ctx context.Context, event webhook.EventInterface) (l
 			}
 			zone := b.Zone
 			if zone == nil {
-				zone = time.FixedZone("Asia/Taipei", 8*60*60)
+				zone = attendancepolicy.FixedBusinessLocation()
 			}
 			now := time.Now().In(zone)
 			start := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, zone)

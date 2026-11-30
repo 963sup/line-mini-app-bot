@@ -66,7 +66,7 @@ func emulatorStore(t *testing.T) (context.Context, *Store, repositorydto.Content
 	if _, err := membershiptest.Organization(ctx, root.Collection("organizations").Doc(r.OwnerID), "actor-a", "actor-b", "actor", "alice", "bob"); err != nil {
 		t.Fatal(err)
 	}
-	repositories := &repodb.Store{Client: client, ChannelID: store.ChannelID, OrganizationVisible: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).VisibleTo}
+	repositories := &repodb.Store{Client: client, ChannelID: store.ChannelID, OrganizationVisible: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.MembershipScope}).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).VisibleTo}
 	store.CheckSpaceAssignment = spacestore.CheckAssignment
 	store.RepositoryWritable = repositories.CanContribute
 	if _, err := store.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "ownerType": repositoryentity.OwnerOrganization, "ownerId": r.OwnerID, "version": 1, "status": "ACTIVE"}); err != nil {

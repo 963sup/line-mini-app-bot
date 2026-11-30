@@ -304,6 +304,12 @@ func (s Store) SetMemberRole(ctx context.Context, c command.MemberChange) error 
 	})
 }
 
+// MembershipScope reads the resource facts used for qualification in the caller's transaction.
+func MembershipScope(tx *firestore.Transaction, root *firestore.DocumentRef, id string) (disabled bool, err error) {
+	scope, err := ResourceScope(tx, root, id)
+	return scope.Disabled, err
+}
+
 func ResourceScope(tx *firestore.Transaction, root *firestore.DocumentRef, id string) (enterprisedto.Scope, error) {
 	var row struct {
 		Name     string `firestore:"name"`

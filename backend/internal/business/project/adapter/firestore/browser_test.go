@@ -14,7 +14,7 @@ import (
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 	orghttp "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/http"
 	projectdb "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/firestore"
-	projectHTTP "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/http"
+	"github.com/963sup/line-mini-app-bot/internal/business/project/adapter/http"
 	projectsource "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/repository"
 	projectapp "github.com/963sup/line-mini-app-bot/internal/business/project/application"
 	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
@@ -47,7 +47,7 @@ func TestProjectSettingsBrowserRoundTrip(t *testing.T) {
 	})
 	channel := uuid.NewString()
 	actor := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
-	orgs := orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs, DB: client, Channel: channel}
+	orgs := orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.MembershipScope}).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs, DB: client, Channel: channel}
 	org, err := orgs.Create(ctx, actor, "Audit team")
 	if err != nil {
 		t.Fatal(err)
@@ -55,7 +55,7 @@ func TestProjectSettingsBrowserRoundTrip(t *testing.T) {
 	store := &projectdb.Store{Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel, OrganizationVisible: orgs.VisibleTo}
 	repos := &repoapp.Service{Store: &repodb.Store{Client: client, ChannelID: channel}}
 	mux := http.NewServeMux()
-	projectHTTP.Register(mux, &projectapp.Service{AuthorizeOrganization: store.AuthorizeOrganization, Store: store, Sources: projectsource.Sources{Repositories: repos}}, auth{})
+	projecthttp.Register(mux, &projectapp.Service{AuthorizeOrganization: store.AuthorizeOrganization, Store: store, Sources: projectsource.Sources{Repositories: repos}}, auth{})
 	repohttp.Register(mux, repos, auth{})
 	organizations := orghttp.Handler{Store: orgs, Auth: auth{}}
 	mux.HandleFunc("GET /api/v1/me/organization-context", organizations.GetOrganizationContext)

@@ -34,6 +34,6 @@ HTTP 200 表示本批接收流程完成，使用者是否收到或已讀須另�
 
 ## Rich Menu 發布
 
-Navigation 定義選單及 alias 動作。獨立發布工作比對遠端定義與圖片、上傳並切換 alias 或預設選單；重置限於受管理的選單。發布使用自己的憑證設定與期限，與常駐 Webhook 的事件處理分開。點選 URI 開啟 MINI App；切頁 postback 只帶導覽狀態。[選單定義](../../backend/internal/transport/line/navigation/rich_menu.go) · [發布實作](../../backend/internal/platform/line/richmenu/)
+Navigation 定義選單及 alias 動作。獨立發布工作比對遠端定義與圖片、上傳並切換 alias 或預設選單；重置限於受管理的選單。發布使用自己的憑證設定與期限，與常駐 Webhook 的事件處理分開。點選 URI 開啟 MINI App；切頁 postback 只帶導覽狀態。群組的工程入口由 [Repository Bindings](../../backend/internal/business/repository/application/bindings.go) 提供已連結的庫 ID，無綁定時使用設定入口。[選單定義](../../backend/internal/transport/line/navigation/rich_menu.go) · [發布實作](../../backend/internal/platform/line/richmenu/)
 
 新增入口與測試見[擴充 LINE 指令](../workflows/development.md#擴充-line-指令)。

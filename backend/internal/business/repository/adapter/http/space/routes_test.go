@@ -1,10 +1,10 @@
 package spacehttp
 
 import (
-	repositoryApplicationDtoSpace "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto/space"
+	spacedto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto/space"
 	repositoryApplicationSpace "github.com/963sup/line-mini-app-bot/internal/business/repository/application/space"
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
-	repositoryDomainEntitySpace "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity/space"
+	spaceentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity/space"
 )
 
 import (
@@ -43,20 +43,20 @@ type store struct {
 	actor, key, name string
 }
 
-func (s *store) List(context.Context, repositoryentity.Repository, string, string) (repositoryApplicationDtoSpace.Page, error) {
+func (s *store) List(context.Context, repositoryentity.Repository, string, string) (spacedto.Page, error) {
 	s.calls++
-	return repositoryApplicationDtoSpace.Page{Items: []repositoryDomainEntitySpace.Space{}}, nil
+	return spacedto.Page{Items: []spaceentity.Space{}}, nil
 }
 
-func (s *store) Get(context.Context, repositoryentity.Repository, string) (repositoryDomainEntitySpace.Space, error) {
+func (s *store) Get(context.Context, repositoryentity.Repository, string) (spaceentity.Space, error) {
 	s.calls++
-	return repositoryDomainEntitySpace.Space{}, repositoryDomainEntitySpace.ErrNotFound
+	return spaceentity.Space{}, spaceentity.ErrNotFound
 }
 
-func (s *store) Create(ctx context.Context, r repositoryentity.Repository, actor, key, name string) (repositoryDomainEntitySpace.Space, error) {
+func (s *store) Create(ctx context.Context, r repositoryentity.Repository, actor, key, name string) (spaceentity.Space, error) {
 	s.calls++
 	s.actor, s.key, s.name = actor, key, name
-	return repositoryDomainEntitySpace.Space{ID: strings.Repeat("c", 32), RepositoryID: r.ID, Name: name, CreatorID: actor, Version: 1}, nil
+	return spaceentity.Space{ID: strings.Repeat("c", 32), RepositoryID: r.ID, Name: name, CreatorID: actor, Version: 1}, nil
 }
 
 func TestHTTPAuthorityAndIDBoundary(t *testing.T) {

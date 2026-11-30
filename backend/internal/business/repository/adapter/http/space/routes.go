@@ -2,7 +2,7 @@ package spacehttp
 
 import (
 	repositoryApplicationSpace "github.com/963sup/line-mini-app-bot/internal/business/repository/application/space"
-	repositoryDomainEntitySpace "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity/space"
+	spaceentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity/space"
 )
 
 import (
@@ -86,7 +86,7 @@ func Register(mux *http.ServeMux, service *repositoryApplicationSpace.Service, a
 	})
 }
 
-func view(i repositoryDomainEntitySpace.Space) generated.RepositorySpace {
+func view(i spaceentity.Space) generated.RepositorySpace {
 	return generated.RepositorySpace{Id: i.ID, RepositoryId: i.RepositoryID, Name: i.Name, CreatorId: i.CreatorID, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt}
 }
 
@@ -96,11 +96,11 @@ func writeError(w http.ResponseWriter, e error) bool {
 	}
 	code, httpStatus, message := "unavailable", 503, "空間結果尚未確認，請重新讀取；建立重試請沿用原識別碼。"
 	switch {
-	case errors.Is(e, repositoryDomainEntitySpace.ErrNotFound):
+	case errors.Is(e, spaceentity.ErrNotFound):
 		code, httpStatus, message = "not_found", 404, "找不到此儲存庫或空間。"
-	case errors.Is(e, repositoryDomainEntitySpace.ErrInput):
+	case errors.Is(e, spaceentity.ErrInput):
 		code, httpStatus, message = "invalid_input", 400, "請確認空間名稱。"
-	case errors.Is(e, repositoryDomainEntitySpace.ErrCreationConflict):
+	case errors.Is(e, spaceentity.ErrCreationConflict):
 		code, httpStatus, message = "idempotency_conflict", 409, "重試識別碼已用於不同內容，請先確認原空間。"
 	}
 	httptransport.WriteResourceError(w, httpStatus, code, message, e, code == "unavailable")

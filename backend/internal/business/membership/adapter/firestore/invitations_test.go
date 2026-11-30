@@ -26,7 +26,7 @@ func TestAcceptRedeliveryPreservesMembershipAndAudit(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	store := Store{DB: db, Channel: uuid.NewString(), OrganizationScope: orgdb.ResourceScope, OwnerRevision: orgdb.OwnerRevision}
+	store := Store{DB: db, Channel: uuid.NewString(), OrganizationScope: orgdb.MembershipScope, OwnerRevision: orgdb.OwnerRevision}
 	root := db.Collection("channels").Doc(store.Channel)
 	orgStore := orgdb.Store{DB: store.DB, Channel: store.Channel, OpenOrganization: OpenOrganization}
 	resource, err := orgStore.Create(ctx, "owner", "Org")
@@ -72,7 +72,7 @@ func TestFormalInvitationDepartureAndRejoin(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	store := Store{DB: db, Channel: uuid.NewString(), OrganizationScope: orgdb.ResourceScope, OwnerRevision: orgdb.OwnerRevision}
+	store := Store{DB: db, Channel: uuid.NewString(), OrganizationScope: orgdb.MembershipScope, OwnerRevision: orgdb.OwnerRevision}
 	root := db.Collection("channels").Doc(store.Channel)
 	org := root.Collection("organizations").Doc(uuid.NewString())
 	if _, err := org.Create(ctx, map[string]any{"ownerUserId": "owner", "memberUserIds": []string{"stale"}}); err != nil {

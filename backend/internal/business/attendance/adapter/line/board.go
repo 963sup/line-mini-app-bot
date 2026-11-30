@@ -8,6 +8,7 @@ import (
 	"time"
 
 	attendancedto "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/dto"
+	attendancepolicy "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/policy"
 	linetransport "github.com/963sup/line-mini-app-bot/internal/transport/line"
 	"github.com/line/line-bot-sdk-go/v8/linebot/messaging_api"
 )
@@ -23,7 +24,7 @@ func (b *Attendance) groupStatus(ctx context.Context, group, user, command strin
 		now := time.Now().UTC()
 		zone := b.Zone
 		if zone == nil {
-			zone = time.FixedZone("Asia/Taipei", 8*60*60)
+			zone = attendancepolicy.FixedBusinessLocation()
 		}
 		day := now.In(zone)
 		start := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, zone)

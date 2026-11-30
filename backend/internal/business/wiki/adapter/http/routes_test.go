@@ -50,7 +50,7 @@ func TestWikiMembershipAndRevisions(t *testing.T) {
 		}
 	})
 	channel := client.Collection("channels").NewDoc()
-	organizations := orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs, DB: client, Channel: channel.ID}
+	organizations := orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.MembershipScope}).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs, DB: client, Channel: channel.ID}
 	store := &repodb.Store{Client: client, ChannelID: channel.ID, OrganizationVisible: organizations.VisibleTo}
 	rid := strings.Repeat("a", 32)
 	scope := channel.Collection("repositories").Doc(rid)

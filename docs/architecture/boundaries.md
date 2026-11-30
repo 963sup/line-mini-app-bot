@@ -93,7 +93,7 @@ flowchart LR
   wiki --> repository
   repository --> issue & authorization & identity
   authorization --> identity
-  membership --> enterprise & organization & sharedHTTP & identity
+  membership --> sharedHTTP & identity
   enterprise --> organization & sharedHTTP & identity
   organization --> membership & enterprise & sharedHTTP & identity
   team --> authorization & membership & enterprise & organization & sharedHTTP & identity
@@ -101,7 +101,9 @@ flowchart LR
   journal --> repository & project & team
   object --> repository
   project --> repository & object & identity & authorization
-  explore --> repository
+  explore --> search
+  search --> repository
+  topic
   attendance
   identity
   summary

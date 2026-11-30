@@ -14,6 +14,7 @@ import (
 	attendancedto "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/dto"
 	attendancequery "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/query"
 	attendanceentity "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/entity"
+	attendancepolicy "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/policy"
 	attendancevalueobject "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/valueobject"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
@@ -113,7 +114,7 @@ func (s *attendanceServer) GetAttendanceMonthlyReport(w http.ResponseWriter, r *
 	store := bot.store
 	zone := bot.zone
 	if zone == nil {
-		zone = time.FixedZone("Asia/Taipei", 28800)
+		zone = attendancepolicy.FixedBusinessLocation()
 	}
 	month, err := time.ParseInLocation("2006-01", params.Month, zone)
 	group := params.Group

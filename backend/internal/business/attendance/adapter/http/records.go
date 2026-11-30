@@ -10,6 +10,7 @@ import (
 	attendanceport "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/port"
 	attendancequery "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/query"
 	attendanceentity "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/entity"
+	attendancepolicy "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/policy"
 	attendanceservice "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/service"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
@@ -141,7 +142,7 @@ func validAttendanceGroup(group string) bool { return group != "" && len(group) 
 func attendanceMonthInput(w http.ResponseWriter, group, value string, bot *Attendance, allowAllGroups bool) (string, time.Time, bool) {
 	zone := bot.zone
 	if zone == nil {
-		zone = time.FixedZone("Asia/Taipei", 28800)
+		zone = attendancepolicy.FixedBusinessLocation()
 	}
 	month, err := time.ParseInLocation("2006-01", value, zone)
 	if err != nil || (!validAttendanceGroup(group) && (!allowAllGroups || group != "")) {
@@ -190,7 +191,7 @@ func (s *attendanceServer) GetAttendanceDailyHeadcount(w http.ResponseWriter, r 
 		return
 	}
 	reader := s.bot.store
-	zone := time.FixedZone("Asia/Taipei", 8*60*60)
+	zone := attendancepolicy.FixedBusinessLocation()
 	year, month, day := params.Date.Date()
 	start := time.Date(year, month, day, 0, 0, 0, 0, zone)
 	count, err := reader.DailyHeadcount(ctx, params.Group, start, start.AddDate(0, 0, 1))

@@ -173,7 +173,7 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 	org := root.Collection("organizations").Doc("11111111-1111-4111-8111-111111111111")
 	user := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	store := &Store{Client: client, ChannelID: root.ID}
-	organizations := orgdb.Store{DB: client, Channel: root.ID, OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember}
+	organizations := orgdb.Store{DB: client, Channel: root.ID, OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.MembershipScope}).OrganizationMember}
 	store.FormalOwner = organizations.FormalOwner
 	store.OrganizationVisible = organizations.VisibleTo
 	service := repoapp.Service{Store: store, AddressWriter: store, OwnerAccess: organizations}

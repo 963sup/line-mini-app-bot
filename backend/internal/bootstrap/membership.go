@@ -13,9 +13,9 @@ import (
 func newMembershipStore(db *firestore.Client, channel string) membershipdb.Store {
 	return membershipdb.Store{
 		DB: db, Channel: channel,
-		OrganizationScope: orgdb.ResourceScope,
+		OrganizationScope: orgdb.MembershipScope,
 		OwnerRevision:     orgdb.OwnerRevision,
-		EnterpriseScope:   enterprisedb.ResourceScope,
+		EnterpriseScope:   enterprisedb.MembershipScope,
 		TeamParent:        teamdb.MembershipParent,
 	}
 }

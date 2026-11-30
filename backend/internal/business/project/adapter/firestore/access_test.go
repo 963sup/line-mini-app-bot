@@ -38,7 +38,7 @@ import (
 
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 	projectdb "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/firestore"
-	projectHTTP "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/http"
+	"github.com/963sup/line-mini-app-bot/internal/business/project/adapter/http"
 
 	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
 	"google.golang.org/grpc/codes"
@@ -112,7 +112,7 @@ func TestSourceHydrationFailurePreservesProjectMetadata(t *testing.T) {
 	if _, err = issue.Set(ctx, issueData); err != nil {
 		t.Fatal(err)
 	}
-	store := &projectdb.Store{OrganizationVisible: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember}).VisibleTo, Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}
+	store := &projectdb.Store{OrganizationVisible: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.MembershipScope}).OrganizationMember}).VisibleTo, Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}
 	svc := &projectapp.Service{AuthorizeOrganization: store.AuthorizeOrganization, Sources: &sourceAccess{root: root}, Store: store}
 	created, err := svc.Create(ctx, "owner", "organization", gid, "source-failure-key-001", projectDomainEntity.Content{Title: "owned metadata", SourceRepositoryID: rid})
 	if err != nil {
@@ -195,7 +195,7 @@ func TestOrganizationProjectStorageAndAuthorization(t *testing.T) {
 		t.Fatal(err)
 	}
 	source := &sourceAccess{root: root}
-	store := &projectdb.Store{OrganizationVisible: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember}).VisibleTo, Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}
+	store := &projectdb.Store{OrganizationVisible: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.MembershipScope}).OrganizationMember}).VisibleTo, Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}
 	svc := &projectapp.Service{AuthorizeOrganization: store.AuthorizeOrganization, Sources: source, Store: store}
 	content := projectDomainEntity.Content{Title: "Organization project", SourceRepositoryID: rid}
 	key := "stable-create-key-0001"
@@ -276,7 +276,7 @@ func TestOrganizationProjectStorageAndAuthorization(t *testing.T) {
 		t.Fatalf("owner read: %+v %v", current, err)
 	}
 	mux := http.NewServeMux()
-	projectHTTP.Register(mux, svc, auth{})
+	projecthttp.Register(mux, svc, auth{})
 	call := func(method, path, actor, payload string) (int, map[string]any) {
 		req := httptest.NewRequest(method, path, strings.NewReader(payload))
 		if actor != "" {
@@ -385,7 +385,7 @@ func TestPersonalRepositoryAndProject(t *testing.T) {
 	// selects a separate receipt even when the actor, owner and key are unchanged.
 	t.Run("creation key scope on owner route", func(t *testing.T) {
 		mux := http.NewServeMux()
-		projectHTTP.Register(mux, &svc, auth{})
+		projecthttp.Register(mux, &svc, auth{})
 		ownerPath := "/api/v1/owners/user/" + owner + "/projects"
 		for _, tc := range []struct {
 			path, payload string
@@ -506,7 +506,7 @@ func TestCopyPersonalProjectToOrganization(t *testing.T) {
 		}
 	})
 	channel := "copy-" + strconv.FormatInt(time.Now().UnixNano(), 10)
-	store := &projectdb.Store{Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel, OrganizationVisible: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember}).VisibleTo}
+	store := &projectdb.Store{Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel, OrganizationVisible: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.MembershipScope}).OrganizationMember}).VisibleTo}
 	root := client.Collection("channels").Doc(store.ChannelID)
 	// A user and an organization may have identical IDs in separate owner namespaces.
 	actor := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
@@ -619,6 +619,6 @@ func TestCopyPersonalProjectToOrganization(t *testing.T) {
 
 func projectSourceReaders(client *firestore.Client, channel string) projectdb.SourceReaders {
 	root := client.Collection("channels").Doc(channel)
-	repos := &repodb.Store{Client: client, ChannelID: root.ID, OrganizationVisible: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).VisibleTo}
+	repos := &repodb.Store{Client: client, ChannelID: root.ID, OrganizationVisible: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.MembershipScope}).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).VisibleTo}
 	return projectdb.SourceReaders{RepositoryAccess: repos.CanReadOwned, Issue: issuedb.ProjectReference, Discussion: discussiondb.ProjectReference, Object: objectdb.ProjectReference}
 }

@@ -4,8 +4,6 @@ package membershipdb
 import (
 	"context"
 	"errors"
-	enterprisedto "github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/dto"
-	organizationdto "github.com/963sup/line-mini-app-bot/internal/business/organization/application/dto"
 	"time"
 
 	"cloud.google.com/go/firestore"
@@ -20,8 +18,8 @@ import (
 var errMissingReader = errors.New("membership resource reader unavailable")
 
 type Store struct {
-	OrganizationScope func(*firestore.Transaction, *firestore.DocumentRef, string) (organizationdto.Scope, error)
-	EnterpriseScope   func(*firestore.Transaction, *firestore.DocumentRef, string) (enterprisedto.Scope, error)
+	OrganizationScope func(*firestore.Transaction, *firestore.DocumentRef, string) (name string, disabled bool, err error)
+	EnterpriseScope   func(*firestore.Transaction, *firestore.DocumentRef, string) (disabled bool, err error)
 	TeamParent        func(*firestore.Transaction, *firestore.DocumentRef, string) (string, string, bool, error)
 	OwnerRevision     func(*firestore.Transaction, *firestore.DocumentRef, string) (string, int64, error)
 	DB                *firestore.Client
@@ -57,8 +55,8 @@ func (w work) readOrganization(id string) (organizationRecord, error) {
 	if w.store.OrganizationScope == nil || w.store.OwnerRevision == nil {
 		return organizationRecord{}, errMissingReader
 	}
-	org, err := w.store.OrganizationScope(w.tx, w.root, id)
-	if status.Code(err) == codes.NotFound || err == nil && org.Disabled {
+	name, disabled, err := w.store.OrganizationScope(w.tx, w.root, id)
+	if status.Code(err) == codes.NotFound || err == nil && disabled {
 		return organizationRecord{}, membershipapp.ErrForbidden
 	}
 	if err != nil {
@@ -78,7 +76,7 @@ func (w work) readOrganization(id string) (organizationRecord, error) {
 	if !q.ActiveFor("organization") {
 		return organizationRecord{}, membershipapp.ErrForbidden
 	}
-	return organizationRecord{Name: org.Name, Owner: owner, OwnerVersion: version}, nil
+	return organizationRecord{Name: name, Owner: owner, OwnerVersion: version}, nil
 }
 
 func (w work) Organization(id, user string) (string, int64, bool, error) {

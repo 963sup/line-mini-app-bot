@@ -27,7 +27,7 @@ import (
 
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 	projectdb "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/firestore"
-	projectHTTP "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/http"
+	"github.com/963sup/line-mini-app-bot/internal/business/project/adapter/http"
 )
 
 func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
@@ -74,7 +74,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 		}
 	}
 	access := &sourceAccess{root: root}
-	store := &projectdb.Store{Sources: projectSourceReaders(client, root.ID), Client: client, ChannelID: root.ID, OrganizationVisible: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.ResourceScope}).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).VisibleTo}
+	store := &projectdb.Store{Sources: projectSourceReaders(client, root.ID), Client: client, ChannelID: root.ID, OrganizationVisible: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.MembershipScope}).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).VisibleTo}
 	svc := &projectapp.Service{AuthorizeOrganization: store.AuthorizeOrganization, Sources: access, Store: store}
 	project, e := svc.Create(ctx, "owner", "organization", gid, "typed-reference-project", projectDomainEntity.Content{Title: "Existing project", SourceRepositoryID: rid})
 	if e != nil {
@@ -479,7 +479,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	}
 	// HTTP read returns sealed unavailable rows and accepts no added snapshot/authority fields.
 	mux := http.NewServeMux()
-	projectHTTP.Register(mux, svc, auth{})
+	projecthttp.Register(mux, svc, auth{})
 	path := fmt.Sprintf("/api/v1/owners/organization/%s/projects/%s/references", gid, project.ID)
 	req := httptest.NewRequest("GET", path, nil)
 	req.Header.Set("X-Test-Actor", "owner")

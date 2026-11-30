@@ -8,6 +8,7 @@ import (
 	"time"
 
 	attendancedto "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/dto"
+	attendancepolicy "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/policy"
 
 	"github.com/963sup/line-mini-app-bot/internal/business/attendance/adapter/presentation"
 	attendanceservice "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/service"
@@ -119,7 +120,7 @@ func (b *Attendance) historyMonths(ctx context.Context, group string, page int) 
 	}
 	zone := b.Zone
 	if zone == nil {
-		zone = time.FixedZone("Asia/Taipei", 8*60*60)
+		zone = attendancepolicy.FixedBusinessLocation()
 	}
 	now := time.Now().In(zone)
 	current := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, zone)

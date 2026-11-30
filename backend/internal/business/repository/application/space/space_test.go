@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	repositoryApplicationDtoSpace "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto/space"
+	spacedto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto/space"
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
-	repositoryDomainEntitySpace "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity/space"
+	spaceentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity/space"
 )
 
 type repoFake struct {
@@ -25,20 +25,20 @@ type storeFake struct {
 	name  string
 }
 
-func (f *storeFake) List(context.Context, repositoryentity.Repository, string, string) (repositoryApplicationDtoSpace.Page, error) {
+func (f *storeFake) List(context.Context, repositoryentity.Repository, string, string) (spacedto.Page, error) {
 	f.calls++
-	return repositoryApplicationDtoSpace.Page{}, nil
+	return spacedto.Page{}, nil
 }
 
-func (f *storeFake) Get(context.Context, repositoryentity.Repository, string) (repositoryDomainEntitySpace.Space, error) {
+func (f *storeFake) Get(context.Context, repositoryentity.Repository, string) (spaceentity.Space, error) {
 	f.calls++
-	return repositoryDomainEntitySpace.Space{}, nil
+	return spaceentity.Space{}, nil
 }
 
-func (f *storeFake) Create(_ context.Context, _ repositoryentity.Repository, _, _, n string) (repositoryDomainEntitySpace.Space, error) {
+func (f *storeFake) Create(_ context.Context, _ repositoryentity.Repository, _, _, n string) (spaceentity.Space, error) {
 	f.calls++
 	f.name = n
-	return repositoryDomainEntitySpace.Space{Name: n}, nil
+	return spaceentity.Space{Name: n}, nil
 }
 
 func TestServiceAuthorityAndInput(t *testing.T) {
@@ -49,12 +49,12 @@ func TestServiceAuthorityAndInput(t *testing.T) {
 		repoErr, errorWant      error
 	}{
 		{"valid", "actor", "creation-key-12345", "  一樓  ", r, nil, nil},
-		{"missing actor", "", "creation-key-12345", "name", r, nil, repositoryDomainEntitySpace.ErrNotFound},
-		{"not member", "actor", "creation-key-12345", "name", r, repositoryentity.ErrNotFound, repositoryDomainEntitySpace.ErrNotFound},
-		{"inactive", "actor", "creation-key-12345", "name", repositoryentity.Repository{ID: r.ID, OwnerType: r.OwnerType, OwnerID: r.OwnerID, Status: "INACTIVE"}, nil, repositoryDomainEntitySpace.ErrNotFound},
-		{"blank", "actor", "creation-key-12345", " ", r, nil, repositoryDomainEntitySpace.ErrInput},
-		{"long", "actor", "creation-key-12345", strings.Repeat("字", 121), r, nil, repositoryDomainEntitySpace.ErrInput},
-		{"key", "actor", "short", "name", r, nil, repositoryDomainEntitySpace.ErrInput},
+		{"missing actor", "", "creation-key-12345", "name", r, nil, spaceentity.ErrNotFound},
+		{"not member", "actor", "creation-key-12345", "name", r, repositoryentity.ErrNotFound, spaceentity.ErrNotFound},
+		{"inactive", "actor", "creation-key-12345", "name", repositoryentity.Repository{ID: r.ID, OwnerType: r.OwnerType, OwnerID: r.OwnerID, Status: "INACTIVE"}, nil, spaceentity.ErrNotFound},
+		{"blank", "actor", "creation-key-12345", " ", r, nil, spaceentity.ErrInput},
+		{"long", "actor", "creation-key-12345", strings.Repeat("字", 121), r, nil, spaceentity.ErrInput},
+		{"key", "actor", "short", "name", r, nil, spaceentity.ErrInput},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := &storeFake{}

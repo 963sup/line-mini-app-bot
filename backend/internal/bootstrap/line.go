@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"net/http"
 	"os"
@@ -15,7 +14,6 @@ import (
 	organizationline "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/line"
 	repoline "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/line"
 	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
-	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	summaryline "github.com/963sup/line-mini-app-bot/internal/business/summary/adapter/line"
 	teamline "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/line"
 	"github.com/963sup/line-mini-app-bot/internal/business/weather/adapter/cwa/forecast"
@@ -37,13 +35,7 @@ func registerLINE(mux *http.ServeMux, config messagingConfig, bot *lineplatform.
 	}
 	var repositoryID func(context.Context, string) (string, error)
 	if repositories != nil {
-		repositoryID = func(ctx context.Context, group string) (string, error) {
-			repo, err := repositories.Bindings.Repository(ctx, group)
-			if errors.Is(err, repositoryentity.ErrNotFound) {
-				return "", nil
-			}
-			return repo.ID, err
-		}
+		repositoryID = repositories.Bindings.LinkedRepositoryID
 	}
 	dispatch := linetransport.Dispatch{ResolveAccount: resolveAccount,
 		EarlyCommands: []linetransport.Handler{

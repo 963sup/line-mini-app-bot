@@ -42,7 +42,7 @@ import (
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 	orghttp "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/http"
 	organizationline "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/line"
-	projectHTTP "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/http"
+	"github.com/963sup/line-mini-app-bot/internal/business/project/adapter/http"
 	projectapp "github.com/963sup/line-mini-app-bot/internal/business/project/application"
 	repohttp "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/http"
 	businessgrouphttp "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/http/space"
@@ -262,7 +262,7 @@ func Run() (resultErr error) {
 	wikihttp.Register(mux, newWiki(repositories, wikiStore), auth)
 	labelhttp.Register(mux, newLabels(repositories, labelStore), auth)
 	milestonehttp.Register(mux, newMilestones(repositories, milestoneStore), auth)
-	projectHTTP.Register(mux, projects, auth)
+	projecthttp.Register(mux, projects, auth)
 	statisticshttp.Register(mux, newStatistics(repositories, repositoryStore), auth)
 	issuehttp.Register(mux, newIssues(labelStore, milestoneStore, repositories, repositoryStore), auth)
 	businessgrouphttp.Register(mux, newRepositorySpaces(repositories, repositoryStore), auth)

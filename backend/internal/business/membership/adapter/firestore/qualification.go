@@ -40,14 +40,12 @@ func (s Store) parentQualification(tx *firestore.Transaction, root *firestore.Do
 		if s.OrganizationScope == nil {
 			return membershipdomain.Qualification{}, errMissingReader
 		}
-		resource, e := s.OrganizationScope(tx, root, id)
-		disabled, err = resource.Disabled, e
+		_, disabled, err = s.OrganizationScope(tx, root, id)
 	} else {
 		if s.EnterpriseScope == nil {
 			return membershipdomain.Qualification{}, errMissingReader
 		}
-		resource, e := s.EnterpriseScope(tx, root, id)
-		disabled, err = resource.Disabled, e
+		disabled, err = s.EnterpriseScope(tx, root, id)
 	}
 	if status.Code(err) == codes.NotFound {
 		return membershipdomain.Qualification{}, nil

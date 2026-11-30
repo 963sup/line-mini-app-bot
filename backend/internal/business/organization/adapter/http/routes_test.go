@@ -72,7 +72,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	mux := http.NewServeMux()
 	auth := &identityhttp.Authenticator{ResolveAccount: func(_ context.Context, verified string) (string, error) { return verified, nil }, Verifier: &owner, ChannelID: channel, LIFFID: "fixture", Sessions: session.New(&sessiondb.Store{Client: db}, channel)}
 	auth.Register(mux)
-	memberships := membershipdb.Store{DB: db, Channel: channel, OrganizationScope: orgdb.ResourceScope, OwnerRevision: orgdb.OwnerRevision, EnterpriseScope: enterprisedb.ResourceScope, TeamParent: teamdb.MembershipParent}
+	memberships := membershipdb.Store{DB: db, Channel: channel, OrganizationScope: orgdb.MembershipScope, OwnerRevision: orgdb.OwnerRevision, EnterpriseScope: enterprisedb.MembershipScope, TeamParent: teamdb.MembershipParent}
 	invitations := &membershipapp.Service{
 		Store: memberships,
 		Code:  func(_, eventID string) string { return eventID },

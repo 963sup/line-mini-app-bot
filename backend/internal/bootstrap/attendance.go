@@ -8,6 +8,7 @@ import (
 	"cloud.google.com/go/firestore"
 	attendancedb "github.com/963sup/line-mini-app-bot/internal/business/attendance/adapter/firestore"
 	attendanceport "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/port"
+	attendancepolicy "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/policy"
 )
 
 type attendanceDependencies struct {
@@ -48,7 +49,7 @@ func newAttendance(firestoreConfigured bool, getFirestore func() (*firestore.Cli
 	if err != nil {
 		return nil, fmt.Errorf("cannot initialize attendance database")
 	}
-	zone, err := time.LoadLocation("Asia/Taipei")
+	zone, err := time.LoadLocation(attendancepolicy.BusinessTimeZone)
 	if err != nil {
 		return nil, err
 	}

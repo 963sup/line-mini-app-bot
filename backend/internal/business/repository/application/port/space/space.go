@@ -3,9 +3,9 @@ package space
 import (
 	"context"
 
-	repositoryApplicationDtoSpace "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto/space"
+	spacedto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto/space"
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
-	repositoryDomainEntitySpace "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity/space"
+	spaceentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity/space"
 )
 
 type Repositories interface {
@@ -13,7 +13,7 @@ type Repositories interface {
 }
 
 type Store interface {
-	List(context.Context, repositoryentity.Repository, string, string) (repositoryApplicationDtoSpace.Page, error)
-	Get(context.Context, repositoryentity.Repository, string) (repositoryDomainEntitySpace.Space, error)
-	Create(context.Context, repositoryentity.Repository, string, string, string) (repositoryDomainEntitySpace.Space, error)
+	List(context.Context, repositoryentity.Repository, string, string) (spacedto.Page, error)
+	Get(context.Context, repositoryentity.Repository, string) (spaceentity.Space, error)
+	Create(context.Context, repositoryentity.Repository, string, string, string) (spaceentity.Space, error)
 }
