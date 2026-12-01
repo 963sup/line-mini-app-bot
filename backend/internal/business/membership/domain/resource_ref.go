@@ -17,7 +17,7 @@ type ResourceRef struct {
 }
 
 func NewResourceRef(channelID, kind, id string) (ResourceRef, error) {
-	if !validID(channelID) || !validID(kind) || !validID(id) {
+	if !validIdentityPart(channelID) || !validIdentityPart(kind) || !validIdentityPart(id) {
 		return ResourceRef{}, ErrInvalidIdentity
 	}
 	return ResourceRef{channelID: channelID, kind: kind, id: id}, nil
@@ -25,6 +25,6 @@ func NewResourceRef(channelID, kind, id string) (ResourceRef, error) {
 
 func (r ResourceRef) ID() string { return r.id }
 
-func validID(value string) bool {
+func validIdentityPart(value string) bool {
 	return value != "" && strings.TrimSpace(value) == value
 }

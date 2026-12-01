@@ -27,32 +27,32 @@ func NewMessaging(token string, httpClient *http.Client) (*Messaging, error) {
 	return &Messaging{api: api}, nil
 }
 
-func (m *Messaging) request(ctx context.Context) *messaging_api.MessagingApiAPI {
+func (m *Messaging) clientWithContext(ctx context.Context) *messaging_api.MessagingApiAPI {
 	// WithContext mutates its receiver.
 	client := *m.api
 	return client.WithContext(ctx)
 }
 
 func (m *Messaging) Reply(ctx context.Context, token string, message messaging_api.MessageInterface) error {
-	response, _, err := m.request(ctx).ReplyMessageWithHttpInfo(&messaging_api.ReplyMessageRequest{ReplyToken: token, Messages: []messaging_api.MessageInterface{message}})
+	response, _, err := m.clientWithContext(ctx).ReplyMessageWithHttpInfo(&messaging_api.ReplyMessageRequest{ReplyToken: token, Messages: []messaging_api.MessageInterface{message}})
 	if err != nil && response != nil && response.StatusCode == http.StatusBadRequest && response.Body != nil {
 		var rejection struct{ Message string }
 		if json.NewDecoder(response.Body).Decode(&rejection) == nil && rejection.Message == "Invalid reply token" {
 			return ErrInvalidReplyToken
 		}
 	}
-	return sendError(err)
+	return normalizeDeliveryError(err)
 }
 
 func (m *Messaging) PushText(ctx context.Context, group, text, retryKey string) error {
-	response, _, err := m.request(ctx).PushMessageWithHttpInfo(&messaging_api.PushMessageRequest{To: group, Messages: []messaging_api.MessageInterface{&messaging_api.TextMessage{Text: text}}}, retryKey)
+	response, _, err := m.clientWithContext(ctx).PushMessageWithHttpInfo(&messaging_api.PushMessageRequest{To: group, Messages: []messaging_api.MessageInterface{&messaging_api.TextMessage{Text: text}}}, retryKey)
 	if response != nil && response.StatusCode == http.StatusConflict {
 		return nil
 	}
-	return sendError(err)
+	return normalizeDeliveryError(err)
 }
 
-func sendError(err error) error {
+func normalizeDeliveryError(err error) error {
 	switch {
 	case err == nil:
 		return nil

@@ -8,7 +8,7 @@ type Opening struct {
 }
 
 func OpenScope(resource ResourceRef, actorID string) (Opening, error) {
-	if resource == (ResourceRef{}) || !validID(actorID) {
+	if resource == (ResourceRef{}) || !validIdentityPart(actorID) {
 		return Opening{}, ErrInvalidIdentity
 	}
 	return Opening{resource: resource, ownerID: actorID}, nil
