@@ -1,32 +1,52 @@
 # 儲存庫
 
+## 目標、需求與範圍
+
+- **Objective**。提供業務資料的工作庫範圍、Owner 與聊天室連結。
+- **Requirements**。支援管理、讀取、地址、空間、統計及庫權供應。
+- **Boundary**。Repository 管理工作庫範圍，Issue、Discussion、Object、Project 等保有各自資源。
+
 Repository 擁有工作庫身分、Owner、啟用狀態、聊天室綁定及庫內空間。Issue、Discussion 等領域在庫的範圍內管理各自資源。
 
-## 操作與責任邊界
+## 主體、資源與所有權
+
+- **Actor**。站內本人、組織成員、具治理資格的管理者及 LINE 觀察者。
+- **Resource**。RepositoryID、Owner、地址、狀態、空間與外部群組綁定。
+
+## 操作、流程與授權
+
+- **Behavior**。明確建庫、綁定、查閱、修改地址及讀取統計。
+- **Workflow**。按 Owner 建庫後，視用途建立聊天室綁定。讀取與編輯皆依當前庫狀態。
+- **Authorization**。探索、詳情、內容寫入和管理分別判定，綁定另核對聊天室核准。
+
+### 操作與責任邊界
 
 建立工作庫須執行明確的建立操作並核對管理資格。群組事件保存聊天室觀察，連結由獨立操作提交。探索摘要、讀取詳情及內容寫入各有資格判定。
 
 [領域規則](#領域規則) · [聊天室連結授權](authorization.md#聊天室連結授權) · [探索摘要](explore.md)
 
-## 契約與驗證入口
+## 業務規則、狀態與例外
 
-[HTTP 契約](../../api/contract/repository/repositories.yaml) · [實作與測試](../../backend/internal/business/repository/adapter/firestore/)
+- **Business Rules**。群組觀察不建立工作庫，洞察只計入以該庫為初始來源的專案。
+- **State**。庫啟用狀態與群組觀察、綁定狀態各自保存。
+- **Lifecycle**。工作庫依明確操作建立，後續可變更地址、庫內空間和聊天室關係。
+- **Exception**。非啟用、不符資格及過期版本依契約處理，統計查詢錯誤獨立呈現。
 
-## 領域規則
+### 領域規則
 
 成員可讀取所屬儲存庫的事項狀態、討論、里程碑與相容專案數。此數量只計入以該庫為初始來源（`defaultRepositoryId`）的專案；後來才連結此庫的跨庫專案不計入。Project 由個人或組織擁有，這項統計不表示 Repository 擁有 Project。
 
 只有明確的建庫指令會建立 Repository，並依已驗證的管理資格設定指定的 User 或 Organization 為 Owner。LINE 群組事件只提供聊天室觀察；資源與聊天室的連結由獨立的綁定操作提交。[資源關係](resource_model.md#資源關係圖) · [建庫與綁定交易](../../backend/internal/business/repository/adapter/firestore/governance.go)
 
-### 地址
+#### 地址
 
 地址是 Repository 擁有的可選 Value Object，由 ISO 兩碼國家代碼、郵遞區號及地址行組成。成員僅能修改當下有權存取且仍啟用的儲存庫；寫入須帶目前版本，Firestore 交易再次核對儲存庫身分、擁有者、狀態與版本，過期寫入回 409 且不改變資料。OpenAPI 是傳輸契約，Go 是驗證與狀態轉移的權威，前端只使用產生的 API client 編輯及呈現。
 
-### Wiki 頁面與修訂
+#### Wiki 頁面與修訂
 
 頁面、修訂及併發規則見 [Wiki 設計](wiki.md)。
 
-### 洞察統計的讀取範圍
+#### 洞察統計的讀取範圍
 
 | 項目                    | 規則                                                                |
 | ----------------------- | ------------------------------------------------------------------- |
@@ -42,3 +62,29 @@ Repository 擁有工作庫身分、Owner、啟用狀態、聊天室綁定及庫�
 [Repository 實作](../../backend/internal/business/repository/)
 
 探索相關的狀態轉換與事件見 [Explore 可見性提案](explore.md#探索可見性提案)及[主題與可見性異動提案](explore.md#探索可見性與主題異動提案)。
+
+## 資料、事件與一致性
+
+- **Data**。Repository 文件與群組綁定分開，各域資源依庫識別保有自己的資料。
+- **Event**。群組事件是外部觀察，綁定與變更經明確操作產生結果。
+- **Consistency**。交易重查庫身分、Owner、狀態與版本，統計沒有跨請求快照保證。
+
+## 介面、依賴與時序
+
+- **Interface**。庫、空間、統計與 LINE 群組和工程入口見清冊。
+- **Dependency**。Identity、Organization、Membership 與 Authorization 提供相關資格。
+- **Sequence**。先解析 Owner 或群組 → 核對當前庫權 → 讀取或交易提交 → 回傳結果。
+
+### 契約與驗證入口
+
+[HTTP 契約](../../api/contract/repository/repositories.yaml) · [實作與測試](../../backend/internal/business/repository/adapter/firestore/)
+
+### 操作與呼叫端清冊
+
+這些能力鍵對應儲存庫、庫內空間與統計。Journal 與 Project 的來源選擇也呼叫儲存庫的清單或詳情。標籤、里程碑與 Wiki 的操作由對應領域文件索引。群組觀察及「我的工程」見 `lineDispatch` 的 `repository`。
+
+能力鍵為 `repository`、`repository.spaces`、`repository.statistics`。[契約清冊](../../api/contract/capabilities.json)
+
+## 驗收案例與待決事項
+
+核對未啟用拒絕、授權範圍分頁、地址版本及綁定資格。[Repository 用例測試](../../backend/internal/business/repository/application/repository_test.go)

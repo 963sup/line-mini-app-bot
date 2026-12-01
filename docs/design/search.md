@@ -1,13 +1,19 @@
 # Search 跨領域搜尋
 
+## 目標、需求與範圍
+
+- **Objective**。提供可跨來源擴充的可見資源查詢。
+- **Requirements**。現行只查 Repository 名稱，使用者與跨資源內容搜尋仍是提案。
+- **Boundary**。Search 負責正規化、比對與游標，來源決定可見性與可公開欄位，Explore 提供 HTTP 入口。
+
 現行 Search 查詢用例透過 [Explore](explore.md) 的 HTTP 入口提供，僅支援 Repository。Search 負責關鍵字比對與游標，Repository 決定候選可見性。以下擴充範圍為提案，各來源領域仍負責決定資源是否可讀和哪些欄位能回傳。
 
-## 搜尋範圍
+### 搜尋範圍
 
 - 首版支援儲存庫與使用者。儲存庫按名稱或擁有者與名稱組合搜尋，使用者按站內帳號名稱或顯示名稱搜尋。
 - [Topic](topic.md) 上線後加上主題名稱、slug 與儲存庫的 `topic:` 篩選。Issues、Discussions、Wiki 待各來源確認可搜尋欄位與授權後再接入。
 
-## 儲存庫內容搜尋（後續提案）
+### 儲存庫內容搜尋（後續提案）
 
 參考 GitHub 的 `repo:` 範圍查詢，先在單一儲存庫內提供以下分類，再評估跨庫搜尋。首版 Explore 的儲存庫和使用者搜尋維持原定範圍。
 
@@ -19,7 +25,47 @@
 
 接線由 Search 驗證查詢範圍，再呼叫各來源的分頁查詢，最後由目的頁重新驗權。來源同時檢查父庫與內容的讀權。無權查看的內容不進入摘要、命中數或聯想。驗收涵蓋私有父庫、直接網址、舊游標、刪除與撤權。封存和已關閉資源能否搜尋由各來源狀態規則決定。
 
-## 契約與驗收
+## 主體、資源與所有權
+
+- **Actor**。已登入且由 Explore 傳入的查詢者。
+- **Resource**。查詢詞、資源類型、候選摘要以及範圍綁定游標。
+
+## 操作、流程與授權
+
+- **Behavior**。正規化關鍵字後比對一頁候選，回傳符合摘要與續頁位置。
+- **Workflow**。Explore 驗證請求後委派查詢，前端有游標時可以繼續載入。
+- **Authorization**。查詢要求有效操作者，來源套用當前可見性，詳情另行驗權。
+
+## 業務規則、狀態與例外
+
+- **Business Rules**。現行只接受 repository，以名稱做不區分大小寫的比對。
+- **State**。服務沒有保存查詢狀態，游標承載下一次查詢的相容範圍。
+- **Lifecycle**。首次查詢產生可選游標，同查詢續頁，用不同條件開始新查詢。
+- **Exception**。拒絕空白查詢、無效類型及不符範圍的游標，來源錯誤回傳不可用。
+
+## 資料、事件與一致性
+
+- **Data**。回傳精簡摘要及游標，資料仍由來源領域保存。
+- **Event**。現行查詢為唯讀。非同步索引的事件一致性屬提案。
+- **Consistency**。游標綁定查詢者、種類與正規化文字，各頁依當前來源讀取。
+
+## 介面、依賴與時序
+
+- **Interface**。搜尋由 explore 的 searchExplore 操作對外提供。
+- **Dependency**。Explore 依賴 Search，Search 透過 Repository 來源介面取得候選。
+- **Sequence**。Explore 傳入查詢 → 驗證條件及游標 → 讀候選 → 正規化比對 → 回傳頁面。
+
+### 操作與呼叫端清冊
+
+現行 `searchExplore` 登錄在 `explore` 名下，Search 是受委派的查詢用例。全庫清冊可從此操作追到 HTTP adapter、查詢核心及前端呼叫端。其他查詢來源仍依本頁的提案追蹤。
+
+相關能力鍵為 `explore`。[契約清冊](../../api/contract/capabilities.json)
+
+## 驗收案例與待決事項
+
+核對名稱比對、游標範圍、無效輸入及來源不可用。[Search 用例測試](../../backend/internal/business/search/application/query/search_test.go)
+
+### 契約與驗收
 
 現行服務接收登入者、類型、名稱與游標，由 bootstrap 注入 Repository discovery 來源。後續新增帳號來源時，沿用既有 Explore handler 作為相容入口。每新增一類結果，同步更新契約、前端消費端與路由測試。
 

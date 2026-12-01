@@ -1,17 +1,63 @@
 # Topic 主題
 
+## 目標、需求與範圍
+
+- **Objective**。以標準主題分類跨庫資源，供可見儲存庫瀏覽。
+- **Requirements**。目前有 slug 驗證及查詢介面，主題設定與頁面屬提案。
+- **Boundary**。Topic 擁有主題語彙，Repository 擁有庫與主題關聯，Label 持續負責庫內分類。
+
 本文為實作提案。Topic 提供跨儲存庫的主題分類與瀏覽，例如 `firestore`。[Label](label.md) 負責儲存庫內的工作分類。
 
 目前已有 slug 值物件及依讀者查詢的應用介面，尚未接上資料儲存、API 或頁面。骨架使用小寫英數及單一連字號分段，長度上限 50。 [Topic 讀取用例](../../backend/internal/business/topic/application/query/topic.go)
 
-## 責任與授權
+## 主體、資源與所有權
+
+- **Actor**。提案中的主題讀者及有 Repository 管理資格的操作者。
+- **Resource**。主題名稱、slug、主題頁及庫與主題的關聯。
+
+## 操作、流程與授權
+
+- **Behavior**。現有骨架依 slug 查詢。增加或移除關聯及主題瀏覽為提案。
+- **Workflow**。提案流程先驗權設定主題，再經 Topic 頁讀取可見儲存庫。
+- **Authorization**。提案中連結寫入須有對應庫管理權，讀取套用各庫可見性。
+
+### 責任與授權
 
 - Topic 管理標準名稱、唯一 slug 和主題頁。Repository 管理自己與 Topic 的關聯，沿用 Repository 管理權限。
 - 重複加入同一主題應得到相同結果。移除關聯只影響該儲存庫。slug 的命名、更名和合併規則待確認。
 - 主題頁透過 Repository 可見性政策取得清單。私人或停用的儲存庫不得出現在主題清單，清單如顯示數量也採相同範圍。
 - Repository 記錄主題關聯異動，包含行為人、儲存庫、主題、動作與時間。
 
-## 交付與驗收
+## 業務規則、狀態與例外
+
+- **Business Rules**。slug 僅允許小寫英數及單一連字號分段，長度上限 50。
+- **State**。主題與關聯的正式儲存狀態仍待實作。
+- **Lifecycle**。主題可被加入或移除的行為見提案。slug 更名與合併待決策。
+- **Exception**。無效 slug 由現有用例拒絕。重名、撤權、私人化應納入整合驗收。
+
+## 資料、事件與一致性
+
+- **Data**。尚無資料儲存接線。提案中主題及關聯由各權威來源分別保存。
+- **Event**。Repository 主題關聯異動與稽核屬提案。
+- **Consistency**。提案要求重複加入結果一致，清單、數量及續頁使用相同可見範圍。
+
+## 介面、依賴與時序
+
+- **Interface**。現有應用查詢介面尚未對外掛載，清冊無獨立 Topic 操作。
+- **Dependency**。未來接入 Repository 可見性來源與 Explore、Search 瀏覽入口。
+- **Sequence**。目前驗證 slug → 呼叫來源查詢。提案才增加管理寫入與 HTTP 到頁面的流程。
+
+### 操作與呼叫端清冊
+
+Topic 目前是提案，清冊沒有獨立的 Topic 操作。`explore` 登錄的是現行儲存庫搜尋。主題綁定與依 slug 瀏覽依本頁的交付計畫追蹤。
+
+相關能力鍵為 `explore`。[契約清冊](../../api/contract/capabilities.json)
+
+## 驗收案例與待決事項
+
+現有測試核對 slug 與讀者範圍。關聯、移除及轉私人後的清單需待接線驗收。[Topic 查詢測試](../../backend/internal/business/topic/application/query/topic_test.go)
+
+### 交付與驗收
 
 最小讀取用例由 Topic 依 slug 取得主題並列出可見儲存庫。最小寫入用例由 Repository 驗權後新增或移除主題關聯。先定義主題資料來源與關聯儲存介面，再由 bootstrap 接上 adapter、HTTP 路由與 MINI App 頁面。測試須從正常入口走到真實儲存讀寫。
 

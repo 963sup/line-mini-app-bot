@@ -1,22 +1,62 @@
 # 平台帳號與外部身分
 
-## 目的、主體與資源
+## 目標、需求與範圍
+
+- **Objective**。讓同一人的可信外部身分解析為穩定的站內帳號。
+- **Requirements**。跨 MINI App、HTTP 及 LINE 維持站內 ID，並維護瀏覽器 Session。
+- **Boundary**。Identity 擁有帳號、外部綁定和 Session。Membership 管理參與資格。
+
+### 可探索個人檔案（提案）
+
+參考 GitHub 的帳號名稱與個人檔案，已登入者可用唯一的站內 `@handle` 或顯示名稱找到使用者。平台 UserID 維持身分與關聯的穩定鍵，handle 用於辨認與導覽。handle 更名、舊連結和保留字規則待定。LINE 識別與電子郵件不納入公開檔案。
+
+本人從個人設定開放或撤回檔案。Identity 保存可見性、版本與變更紀錄，並分別提供給 Search 的摘要和個人檔案頁的唯讀查詢。首版預設私人，開放範圍為已登入者。個人檔案若列出擁有的儲存庫，每一筆仍依 Repository 可見性判定。驗收涵蓋同名、handle 衝突、非本人寫入遭拒及撤回後舊結果與舊連結重新驗權。 [Search](search.md)
+
+探索相關的狀態轉換與事件見 [Explore 可見性提案](explore.md#探索可見性提案)及[主題與可見性異動提案](explore.md#探索可見性與主題異動提案)。
+
+## 主體、資源與所有權
+
+- **Actor**。已驗證的 LINE 使用者、瀏覽器使用者及具名服務主體。
+- **Resource**。站內 UserID、外部 issuer/provider/subject 綁定與 Session。
+
+### 目的、主體與資源
 
 Identity 讓同一使用者跨入口取得穩定的內部 UserID。UserID 由平台配置且不可重用。Actor 為已解析的使用者或具名服務主體，服務帳戶不自動建立 User。使用者擁有其帳號，Identity 是帳號與 ExternalIdentity 綁定的唯一寫入者。Membership 另管參與關係。
 
-## 操作、授權與狀態
+## 操作、流程與授權
 
-Adapter 驗證 LINE token 或 webhook，提供可信的發行者、provider 範圍與 subject；Identity 以該組合解析 UserID。LINE user ID 僅為外部 subject。首次登入可建立 active 帳號；綁定新身分須同時證明目前帳號及新身分控制權。禁止以名稱、電子郵件或相同字串跨 provider 自動合併。解除最後一個可登入身分須拒絕。停用後即使 Session 尚有效亦拒絕業務操作。平台負責 Session、驗簽及 CSRF。
+- **Behavior**。解析或建立帳號，提供本人資料，建立、續期或撤銷 Session。
+- **Workflow**。入口驗證外部憑證並解析站內帳號，取得 Session 後再次核對帳號狀態。
+- **Authorization**。外部聲明須由可信入口證實。Cookie 寫入依 CSRF 規則驗證。
 
-## 契約、事件與一致性
+### 操作、授權與狀態
 
-入口以 ResolveActor 取得內部主體；只暴露 ID、類別及有效狀態。帳號建立與首次唯一綁定同交易，競爭建立只產生一個帳號。綁定、解除與停用提交後留下具時間及操作者的紀錄，不含 token。Identity 不寫會員、角色或 Session。
+Adapter 驗證 LINE token 或 webhook，提供可信的發行者、provider 範圍與 subject；Identity 以該組合解析 UserID。LINE user ID 僅為外部 subject。首次登入可建立 active 帳號；綁定新身分須同時證明目前帳號及新身分控制權。禁止以名稱、電子郵件或相同字串跨 provider 自動合併。解除最後一個可登入身分須拒絕。停用後即使 Session 尚有效亦拒絕業務操作。Identity 管理瀏覽器 Session 的生命週期，並在 HTTP 入口核對 CSRF。LINE Webhook 由傳輸層驗簽。
 
-## 驗收
+## 業務規則、狀態與例外
 
-同一已驗身分從 HTTP 與 LINE 得到相同 ID；兩個不同 provider 的相同 subject 保持區隔；搶綁同一外部身分只成功一次；停用者使用舊 Session 不能寫入。以新建帳號、會員與資源驗證 Actor、Creator 與 Owner 的識別一致。[現行入口](../architecture/identity.md)
+- **Business Rules**。不同 provider 的外部身分隔離，站內 ID 保持穩定。
+- **State**。有效、停用帳號與有效、過期、撤銷 Session 各自判定。
+- **Lifecycle**。帳號首次解析可建立。瀏覽器 Session 從發行、續期到過期或撤銷。
+- **Exception**。失效憑證、停用帳號或失效 Session 都不能取得有效業務身分。
 
-## 實作進度與切換條件
+## 資料、事件與一致性
+
+- **Data**。身分綁定及 Session 各自保存，站內 ID 供其他領域參考。
+- **Event**。稽核用途與欄位限制見身分契約，憑證不放入稽核。
+- **Consistency**。首次建立和外部綁定同交易。每次用 Cookie 時重查有效帳號。
+
+### 契約、事件與一致性
+
+入口以 ResolveActor 取得內部主體；只暴露 ID、類別及有效狀態。帳號建立與首次唯一綁定同交易，競爭建立只產生一個帳號。綁定、解除與停用提交後留下具時間及操作者的紀錄，不含 token。Membership 管理成員資格及角色。Identity 的 Session 服務透過自身的持久化介面建立、續期及撤銷瀏覽器 Session。[Session 實作](../../backend/internal/business/identity/application/session/session.go)
+
+## 介面、依賴與時序
+
+- **Interface**。本人、設定及 Session HTTP 操作和 LINE 身分接線見清冊與架構。
+- **Dependency**。LINE 驗證器與可信 provider 設定提供外部事實，Firestore 保存帳號與 Session。
+- **Sequence**。驗證外部憑證 → 解析站內帳號 → 發行 Session 或轉交已解析主體。
+
+### 實作進度與切換條件
 
 認證層已使用 Principal 表達驗證結果。Identity 的 Firestore adapter 可依 issuer、provider、subject 在同一交易建立平台 UUID 帳號與唯一外部綁定，或解析既有 active 帳號。Mini App、瀏覽器 Session 與已驗簽的 LINE 事件使用同一解析器。建立與續期 Session 回傳平台 UUID，每次以 Cookie 存取時重查 active 帳號。[設定範圍](../operations/configuration.md#identity-雙入口驗證)
 
@@ -26,10 +66,16 @@ Emulator 案例已涵蓋同一外部身分並行首次登入、同 subject 不�
 
 開發期以新建資料驗收平台 UserID。業務端以平台 UUID 識別本人、會員、Owner 與 Creator；LINE 群員查詢與推播使用對應 provider 的 LINE user ID。舊開發資料的搬遷、回填及還原均不在交付範圍。
 
-## 可探索個人檔案（提案）
+### 操作與呼叫端清冊
 
-參考 GitHub 的帳號名稱與個人檔案，已登入者可用唯一的站內 `@handle` 或顯示名稱找到使用者。平台 UserID 維持身分與關聯的穩定鍵，handle 用於辨認與導覽。handle 更名、舊連結和保留字規則待定。LINE 識別與電子郵件不納入公開檔案。
+`identity` 對應 MINI App 設定、本人資料、Session 建立、續期與撤銷。呼叫端見 `operations[].consumers`。LINE Webhook 的帳號轉譯在業務分派之前執行。
 
-本人從個人設定開放或撤回檔案。Identity 保存可見性、版本與變更紀錄，並分別提供給 Search 的摘要和個人檔案頁的唯讀查詢。首版預設私人，開放範圍為已登入者。個人檔案若列出擁有的儲存庫，每一筆仍依 Repository 可見性判定。驗收涵蓋同名、handle 衝突、非本人寫入遭拒及撤回後舊結果與舊連結重新驗權。 [Search](search.md)
+能力鍵為 `identity`。[契約清冊](../../api/contract/capabilities.json)
 
-探索相關的狀態轉換與事件見 [Explore 可見性提案](explore.md#探索可見性提案)及[主題與可見性異動提案](explore.md#探索可見性與主題異動提案)。
+## 驗收案例與待決事項
+
+核對同一外部身分跨入口一致、停用後拒絕及 Session 到期和撤銷。[Session 測試](../../backend/internal/business/identity/adapter/firestore/session_store_test.go)
+
+### 驗收
+
+同一已驗身分從 HTTP 與 LINE 得到相同 ID；兩個不同 provider 的相同 subject 保持區隔；搶綁同一外部身分只成功一次；停用者使用舊 Session 不能寫入。以新建帳號、會員與資源驗證 Actor、Creator 與 Owner 的識別一致。[現行入口](../architecture/identity.md)

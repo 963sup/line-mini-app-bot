@@ -1,24 +1,54 @@
 # 專案
 
+## 目標、需求與範圍
+
+- **Objective**。組織跨資源工作的進度、視圖及驗收。
+- **Requirements**。支援按 Owner 建立、查閱、編輯、複製、引用及驗收。
+- **Boundary**。Project 擁有自身進度與引用，來源領域仍擁有來源內容和讀權。
+
 Project 擁有個人或組織範圍內的專案、欄位、檢視與項目進度。初始來源工作庫與單筆引用的實際來源各自保存。
 
-## 操作與責任邊界
+## 主體、資源與所有權
+
+- **Actor**。個人或組織範圍內的建立者、具有讀權的成員及驗收操作者。
+- **Resource**。Project、欄位、視圖、工作項目、連結工作庫和驗收提交。
+
+## 操作、流程與授權
+
+- **Behavior**。維護專案與引用、調整進度、查驗引用現狀及保存送件。
+- **Workflow**。選 Owner 建立專案，選初始來源或之後連結其他庫，再加入引用、更新進度及選擇性送件。
+- **Authorization**。核對專案讀寫資格及來源庫讀權。複製須同時核對來源與目的地。
+
+### 操作與責任邊界
 
 編輯專案須核對專案權限與版本，讀取引用則核對來源庫的存取權。跨 Owner 複製建立獨立專案，沿用規格所列的欄位與檢視。驗收送件保存在引用下。
 
 [領域規則](#領域規則) · [專案資料模型](data_model.md#專案歸屬與引用位置) · [引用結果核對](#專案引用結果核對)
 
-## 契約與驗證入口
+### 專案引用結果核對
 
-[HTTP 契約](../../api/contract/project/owner_projects.yaml) · [實作與測試](../../backend/internal/business/project/adapter/firestore/)
+`GET /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/reference-state` 供已登入的專案建立者核對目前引用狀態。後端核驗 Project owner 範圍與建立者，再於交易內重查 owner、Project 及目標引用，不讀取來源內容，因此來源權限失效時仍可核對。
 
-## 領域規則
+輸入為 `desiredPresent` 與互斥的兩種識別：`itemId`，或完整來源組合 `sourceRepositoryId`、`sourceType`、`sourceId`（子物件另帶 `parentObjectId`）。混用、缺漏或格式無效回傳 `invalid_input`；非建立者拒絕存取。回傳 `present` 與 `matches`，只代表讀取當下狀態，不是原寫入的成功收據，也不保證後續未被其他操作改變。
+
+這是唯讀操作，不新增業務事件、不寫入資料；回應禁止快取。前端在符合預期後解除待確認狀態並重新讀取專案，不再逐頁掃描引用推斷原操作結果。未符合或查詢失敗時保留原請求供重試。
+
+契約見 [references.yaml](../../api/contract/project/references.yaml)，核心見 [references.go](../../backend/internal/business/project/domain/entity/references.go)。既有引用授權、HTTP 與前端流程檢查涵蓋此路徑；真實 Firestore 交易與 LINE 裝置驗收仍需另行執行。
+
+## 業務規則、狀態與例外
+
+- **Business Rules**。初始庫、逐筆來源與項目進度各自區分，來源權限不隨專案轉移。
+- **State**。項目有待辦、進行中與完成。引用存在狀態可獨立核對。
+- **Lifecycle**。建立後可編輯、複製並增減引用。引用若已有送件紀錄則不可移除。
+- **Exception**。衝突須重查版本，結果未知可查當下引用狀態。來源不可見時限制來源資料。
+
+### 領域規則
 
 每個專案恰有一個 Owner，類型只能是使用者或組織。LINE 群組可提供入口，但群組身分本身不具備專案所有權。一個專案可追蹤零至多個儲存庫的工作。建立時可以先建空白專案；若從儲存庫進入，可預選有權使用且屬於同一擁有者的初始來源。之後可加入其他有權讀取的來源。各項引用沿用來源庫的讀取權限。
 
 每個 Project item 各自保存待辦、進行中或完成。缺少欄位的既有項目讀為待辦。來源狀態依[問題生命週期](issue.md#領域規則)、工程物件或巡檢規則讀取。畫面分別標示「本專案進度」與「來源狀態」。更新進度沿用 Project 編輯權、版本檢查與交易；來源讀權仍由來源庫核驗。 Repository、Issue、Discussion 與 Object 提供交易內的來源讀取能力，由各自的擁有者解析持久化資料，Project 只組合引用結果。
 
-### 專案檢視與跨 Owner 複製
+#### 專案檢視與跨 Owner 複製
 
 專案建立者可在詳情頁編輯自訂欄位、選項及檢視，與專案內容一併儲存。每個檢視依專案內的穩定欄位 ID 建立關聯，重新命名欄位後仍指向同一欄位。移除欄位前須先改選或移除引用它的檢視。後端在同一筆專案版本更新中驗證設定；版本衝突時須重新讀取。一般讀者可以查看設定。
 
@@ -26,13 +56,13 @@ Project 擁有個人或組織範圍內的專案、欄位、檢視與項目進度
 
 複製以來源專案作為設定範本。使用者選擇自己的帳戶或有建立權的組織，並指定新專案名稱。副本保留檢視、自訂欄位與選項；檢視參照的欄位須對應到副本自己的欄位。原有工作項目、外部引用、巡檢紀錄、協作者、團隊與儲存庫連結均不複製，副本的初始來源為空。
 
-### Project 契約切換
+#### Project 契約切換
 
 下一個次版本同步切換 Mini App 與 Go API。已發布基準 `8b77f529` 的 13 個 Project 操作移至 `/api/v1/owners/{ownerType}/{ownerId}/projects`，保留原操作識別字及業務能力。個人操作使用登入帳戶的平台 UserID，組織操作使用組織 UUID。複製專案時，`copyFrom` 同時提供來源的 `ownerType`、`ownerId` 與 `projectId`。[契約轉換清冊](../../api/contract/approved-public-changes.json)
 
 切換前以同一候選 revision 驗證前端及 API 的個人與組織流程，並在發布說明告知使用者切換後重新開啟 Mini App。回退時將流量指回前後端配對的舊 revision，依[發布流程](../workflows/release.md)驗證。Firestore 已清空，本次切換無舊專案資料需要遷移。
 
-### 工程驗收送件
+#### 工程驗收送件
 
 GET／POST /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId}/inspection-submissions 分別讀歷史與提交。資料保存在引用下的 inspectionSubmissions。施工進度維持原值，有送件紀錄的引用不可移除。
 
@@ -42,12 +72,30 @@ GET／POST /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId
 
 [Project 實作](../../backend/internal/business/project/)
 
-## 專案引用結果核對
+## 資料、事件與一致性
 
-`GET /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/reference-state` 供已登入的專案建立者核對目前引用狀態。後端核驗 Project owner 範圍與建立者，再於交易內重查 owner、Project 及目標引用，不讀取來源內容，因此來源權限失效時仍可核對。
+- **Data**。Owner、初始來源、來源庫連結、引用及送件各依資料模型定位。
+- **Event**。引用結果核對為唯讀。送件與版本更新按各操作保存記錄。
+- **Consistency**。交易核對 Owner、版本與來源條件。複製使用新 ID 且維護副本內部引用。
 
-輸入為 `desiredPresent` 與互斥的兩種識別：`itemId`，或完整來源組合 `sourceRepositoryId`、`sourceType`、`sourceId`（子物件另帶 `parentObjectId`）。混用、缺漏或格式無效回傳 `invalid_input`；非建立者拒絕存取。回傳 `present` 與 `matches`，只代表讀取當下狀態，不是原寫入的成功收據，也不保證後續未被其他操作改變。
+## 介面、依賴與時序
 
-這是唯讀操作，不新增業務事件、不寫入資料；回應禁止快取。前端在符合預期後解除待確認狀態並重新讀取專案，不再逐頁掃描引用推斷原操作結果。未符合或查詢失敗時保留原請求供重試。
+- **Interface**。公開分組使用 project.group、project.references、project.inspections，其他 schema 能力見清冊。
+- **Dependency**。Identity 與 Organization 提供 Owner 事實，Repository 及來源領域提供引用讀取。
+- **Sequence**。解析 Owner → 檢查專案與來源資格 → 在交易中核對版本與引用 → 回傳專案或引用結果。
 
-契約見 [references.yaml](../../api/contract/project/references.yaml)，核心見 [references.go](../../backend/internal/business/project/domain/entity/references.go)。既有引用授權、HTTP 與前端流程檢查涵蓋此路徑；真實 Firestore 交易與 LINE 裝置驗收仍需另行執行。
+### 契約與驗證入口
+
+[HTTP 契約](../../api/contract/project/owner_projects.yaml) · [實作與測試](../../backend/internal/business/project/adapter/firestore/)
+
+### 操作與呼叫端清冊
+
+現行專案操作由 `project.group` 登錄，公開路徑以個人或組織 Owner 為範圍。引用及驗收分別查 `project.references` 與 `project.inspections`。欄位、視圖與工作項目契約來源見其他 Project 能力鍵。從專案畫面呼叫的儲存庫、討論及物件 API 仍列在各自操作的 `consumers`。
+
+能力鍵為 `project`、`project.fields`、`project.group`、`project.inspections`、`project.items`、`project.references`、`project.views`。[契約清冊](../../api/contract/capabilities.json)
+
+## 驗收案例與待決事項
+
+核對跨庫同名識別、來源撤權、複製與送件，區分快照和現在狀態。[引用與獨立授權測試](../../backend/internal/business/project/application/references_test.go)
+
+待決事項包括將 Go 內部的初始來源 scope 欄位命名對齊 `defaultRepositoryId`，並保留單筆引用的 `sourceRepositoryId` 語意。[初始來源賦值](../../backend/internal/business/project/application/references.go) · [Project 資料模型](data_model.md#專案歸屬與引用位置)

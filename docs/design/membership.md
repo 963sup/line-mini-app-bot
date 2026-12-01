@@ -1,21 +1,67 @@
 # 成員資格
 
+## 目標、需求與範圍
+
+- **Objective**。為各資源提供現行成員資格及邀請管理。
+- **Requirements**。支援名單、退出、移除、團隊成員設定與組織邀請。
+- **Boundary**。資源領域擁有資源政策，Identity 提供可信站內 ID。
+
 Membership 保存資源範圍內的成員資格與邀請。各領域依當前資格執行自己的授權政策。
 
-## 操作與責任邊界
+## 主體、資源與所有權
+
+- **Actor**。有效成員、Owner、具管理資格者與邀請受領人。
+- **Resource**。具型別資源範圍內的關係、角色、邀請和變更收據。
+
+## 操作、流程與授權
+
+- **Behavior**。查詢、異動成員資格，按規則建立或接受邀請。
+- **Workflow**。從組織或團隊入口管理名單。邀請從 LINE 入口進入。
+- **Authorization**。名單與資格異動依資源權限，現任組織 Owner 須先移轉才能退出。
+
+### 操作與責任邊界
 
 組織成員可以退出，Owner 可依治理規則移除他人。現任 Owner 須先移轉所有權。資格異動與邀請重送依治理規則核對有效資格及版本。
 
 [領域規則](#領域規則) · [邀請與重送](authorization.md#組織邀請的接受與重送) · [資格文件](data_model.md#資格與聊天室文件)
 
-## 契約與驗證入口
+## 業務規則、狀態與例外
 
-[HTTP 契約](../../api/contract/organization/membership.yaml) · [實作與測試](../../backend/internal/business/membership/adapter/firestore/)
+- **Business Rules**。較早簽發且尚未兌換的邀請不能繞過較新的退出。
+- **State**。成員可有效或已撤除，資格版本及世代反映變更。
+- **Lifecycle**。邀請經建立後可依規則接受或撤銷，成員關係可加入、退出或移除。
+- **Exception**。欠缺資格、已失效的邀請及內容不符的重送依契約處理。
 
-## 領域規則
+### 領域規則
 
 組織頁預設開啟成員分頁，另有團隊與管理分頁。首版成員名單只對當前成員開放，使用組織範圍內的成員代碼供辨識。使用者可分享自己的代碼供 Owner 核對；原始 LINE 使用者 ID 不回傳。一般成員可退出，Owner 可移除他人，現任 Owner 必須先移轉才能退出。
 
 現行 HTTP 契約為 `GET /api/v1/organizations/{organizationId}/members`、`DELETE /api/v1/organizations/{organizationId}/membership`（本人退出）及 `DELETE /api/v1/organizations/{organizationId}/members/{memberId}`（Owner 移除）。兩個異動都要求 `Idempotency-Key`。交易中重新讀取組織、Owner 狀態與成員資格，原子更新 `memberships` 中的關係、記錄最近退出時間並保存稽核與重送收據。最近退出時間阻擋之前簽發、尚未兌換的邀請重新開權。退出後重載組織選單，移除後重載名單。
 
 [Membership 實作](../../backend/internal/business/membership/)
+
+## 資料、事件與一致性
+
+- **Data**。成員關係、退出時間、邀請、稽核與收據依業務鍵保存。
+- **Event**。退出和移除保存稽核與重送收據，公開結果依操作契約回傳。
+- **Consistency**。交易重查資源、Owner 與資格並原子保存成員變更。
+
+## 介面、依賴與時序
+
+- **Interface**。HTTP 成員操作及 LINE 邀請見清冊。
+- **Dependency**。Identity、Organization、Team 與資源治理介面提供必要事實。
+- **Sequence**。解析操作者和資源 → 核對資格、邀請或重送鍵 → 提交 → 重載對應清單。
+
+### 契約與驗證入口
+
+[HTTP 契約](../../api/contract/organization/membership.yaml) · [實作與測試](../../backend/internal/business/membership/adapter/firestore/)
+
+### 操作與呼叫端清冊
+
+`membership` 的公開操作涵蓋組織成員名單、退出、移除，以及團隊成員查閱與設定。組織邀請另由 `lineDispatch` 的早期指令進入。
+
+能力鍵為 `membership`。[契約清冊](../../api/contract/capabilities.json)
+
+## 驗收案例與待決事項
+
+核對接受、重送及撤銷，再查退出及移除前後的資格。[邀請交易測試](../../backend/internal/business/membership/adapter/firestore/invitations_test.go)

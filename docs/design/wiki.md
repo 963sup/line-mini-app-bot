@@ -1,6 +1,30 @@
 # 儲存庫 Wiki
 
+## 目標、需求與範圍
+
+- **Objective**。在同庫維護具穩定連結及可追溯修訂的知識頁。
+- **Requirements**。提供目錄、頁面建立、閱讀、修改及版本歷史。
+- **Boundary**。Wiki 擁有 Page 與 Revision，Repository 提供庫範圍。Wiki 搜尋屬後續提案。
+
 庫內 Wiki 搜尋是後續提案。先按當前頁面標題搜尋，以固定 PageID 開啟結果。若新增 slug，須先定義更名與舊連結的行為。搜尋及開啟結果時都重新核對目前庫讀權。搜尋摘要限當前頁面，歷史與正文沿用既有讀取流程。 [Search](search.md)
+
+## 主體、資源與所有權
+
+- **Actor**。有效庫讀者、協作者及修訂作者。
+- **Resource**。庫內 PageID、標題、Markdown 內容與以版本識別的 Revision。
+
+## 操作、流程與授權
+
+- **Behavior**。列出與讀取頁面、提交內容修訂及查閱歷史。
+- **Workflow**。從庫目錄開啟頁面，協作者修改後依當前版本提交。
+- **Authorization**。讀取頁面與歷史皆查當前庫讀權，具協作資格者可建立及編輯。
+
+## 業務規則、狀態與例外
+
+- **Business Rules**。庫內標題唯一，改名保持 PageID，歷史版本不可改寫。
+- **State**。頁面維護目前版本，Revision 依版本保存歷史。
+- **Lifecycle**。頁面建立後可更名及修訂，舊 ID 繼續指向該頁且歷史仍可讀。
+- **Exception**。版本衝突回 409，前端保留草稿以比對。撤權後不能讀舊修訂。
 
 Wiki 模組的用例在同一交易保存頁面與修訂，Repository 提供庫存取資格。頁面沿用 PageID、修訂版本及已保存的作者識別。讀取舊修訂仍須核對讀者當下的庫權。[現行 Wiki 交易](../../backend/internal/business/wiki/adapter/firestore/wiki.go)
 
@@ -11,3 +35,25 @@ Wiki 以渠道與 RepositoryID 定位，是庫內共同維護的知識頁集合�
 成員甲建立 SOP，成員乙修改標題與步驟後，原連結可開啟新版，歷史仍可查看舊版及修訂作者。兩人從同版提交，僅第一筆成功。失去庫權者持有舊連結也無法取得正文或歷史；相同標題可分別存在不同 Repository。由 OpenAPI 定義正式操作與資料格式，Go 負責存取與版本規則，React 負責閱讀及編輯。
 
 目錄與歷史每頁最多 20 筆，歷史依版本由新到舊。目錄只傳標題與修訂資訊，開啟頁面才取得正文。首版標記支援標題、段落與 HTTP(S) 連結。操作格式見 [Wiki OpenAPI](../../api/contract/repository/wiki.yaml)。
+
+## 資料、事件與一致性
+
+- **Data**。頁面與修訂同庫保存，歷史保留作者、時間及內容。
+- **Event**。頁面建立與修訂提交由歷史追溯，無獨立外部投遞要求。
+- **Consistency**。交易核對版本並原子寫入頁面及修訂，建立同鍵重送沿用原結果。
+
+## 介面、依賴與時序
+
+- **Interface**。repository.wiki 供目錄、頁面及歷史操作，前端呼叫端見清冊。
+- **Dependency**。Repository 提供庫資格，Go 核對狀態與版本，前端呈現及編輯。
+- **Sequence**。驗證庫權 → 讀取或交易核對版本 → 保存頁面及修訂 → 回傳結果。
+
+### 操作與呼叫端清冊
+
+`repository.wiki` 記錄 Wiki 頁面及修訂的 HTTP 操作與呼叫端。頁面與修訂的授權及版本規則以本頁為準。
+
+能力鍵為 `repository.wiki`。[契約清冊](../../api/contract/capabilities.json)
+
+## 驗收案例與待決事項
+
+核對存取順序，以及建立請求在頁面改版後重送時不新增修訂。[Wiki 用例測試](../../backend/internal/business/wiki/application/wiki_test.go)

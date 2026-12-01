@@ -1,6 +1,30 @@
 # 里程碑
 
+## 目標、需求與範圍
+
+- **Objective**。聚合同庫工作項目並呈現里程碑進度。
+- **Requirements**。支援列出、建立、詳情、更新及由 Issue 引用。
+- **Boundary**。Milestone 擁有自身狀態，Issue 持有分類參照與進度來源。
+
 Milestone 模組透過 Repository 的讀取契約取得庫範圍，寫入時在同一交易重查協作資格。以同庫 MilestoneID 定位資源，新建里程碑以平台 UserID 記錄 CreatorID。驗收涵蓋建立者仍有庫權時可修改、撤權後遭拒。[現行里程碑交易](../../backend/internal/business/milestone/adapter/firestore/milestones.go)
+
+## 主體、資源與所有權
+
+- **Actor**。有效庫協作者及有更新資格的建立者。
+- **Resource**。同庫 MilestoneID、版本、狀態與選用的曆日期限。
+
+## 操作、流程與授權
+
+- **Behavior**。建立、完成、重開、更新及讀取當前進度。
+- **Workflow**。先選庫再管理里程碑，Issue 的分類用例可加入或移出引用。
+- **Authorization**。列出及建立需庫權，更新另須為仍有庫權的建立者。
+
+## 業務規則、狀態與例外
+
+- **Business Rules**。進度由來源計數計算。到期與進度不自動改變里程碑狀態。
+- **State**。建立為 open，可完成或重開。
+- **Lifecycle**。建立後可反覆更新或切換狀態，變更歷史保留有效版本。
+- **Exception**。更新版本過期，或以同一建立鍵提交不同內容時回 409。零分母顯示「尚無事項」。
 
 Repository 內的里程碑集合工作項目並呈現進度。Milestone 以渠道、RepositoryID、MilestoneID 定位，獨立保存標題、說明、可選曆日期限、建立者與版本。Project 組織跨資源工作；Issue 擁有自己的單一可選 milestone 引用。
 
@@ -8,7 +32,7 @@ Repository 內的里程碑集合工作項目並呈現進度。Milestone 以渠�
 
 Issue 分類命令在同一提交核對目標庫與里程碑；查詢端依 Issue 提供的同庫分組計數呈現 completed／全部，全部包含 open、in-progress、completed。零分母顯示尚無事項。Issue 提供各狀態計數，Milestone 的領域模型推導總數與完成數。進度不反寫里程碑。驗收包含移出事項後分母下降、跨庫指派零寫入、兩人同版更新至多一次成功，以及原建立者退出後不可藉建立歷史繼續編輯。[公開契約](../../api/contract/repository/milestones.yaml)
 
-## 里程碑更新與進度計算
+### 里程碑更新與進度計算
 
 | 項目                    | 規則                                                                                        |
 | ----------------------- | ------------------------------------------------------------------------------------------- |
@@ -22,3 +46,25 @@ Issue 分類命令在同一提交核對目標庫與里程碑；查詢端依 Issu
 - 進度由當前來源事項計算，不複製事項狀態；查詢成本隨資料量增長，不自行加入計數器或排程。
 
 [里程碑契約](../../api/contract/repository/milestones.yaml)
+
+## 資料、事件與一致性
+
+- **Data**。保存定義、狀態、版本、歷史與收據，來源事項狀態由 Issue 持有。
+- **Event**。有效版本可由歷史追溯，沒有額外的外部通知。
+- **Consistency**。交易重查資格及版本，無變化不增加版本，建立重送回同一 ID。
+
+## 介面、依賴與時序
+
+- **Interface**。HTTP 操作見 repository.milestones，分類入口由 Issue 契約提供。
+- **Dependency**。Repository 提供庫權，Issue 提供分類與狀態計數。
+- **Sequence**。驗權 → 交易核對版本並寫入有效變更 → 讀取時按當前事項計算進度。
+
+### 操作與呼叫端清冊
+
+`repository.milestones` 記錄里程碑的列出、建立、詳情與更新。進度語意及交易規則以本頁為準。
+
+能力鍵為 `repository.milestones`。[契約清冊](../../api/contract/capabilities.json)
+
+## 驗收案例與待決事項
+
+驗收涵蓋建立至完成和重開、版本競爭與撤權。[里程碑生命週期測試](../../backend/internal/business/milestone/adapter/firestore/milestones_test.go)

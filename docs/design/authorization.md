@@ -1,8 +1,42 @@
 # 授權設計
 
+## 目標、需求與範圍
+
+- **Objective**。以可信事實判定操作者能否執行指定操作。
+- **Requirements**。跨 HTTP、LINE 與資源用例一致表達授權、拒絕及撤權。
+- **Boundary**。Identity 解析身分，Membership 提供資格，各資源保有自己的業務政策。
+
 授權回答「哪個可信 actor 可以對哪個 resource 執行哪個 action」。身分驗證只建立 actor，不代表擁有資源權限。
 
-## 決策輸入
+### 搜尋與總覽授權（提案）
+
+參考 GitHub 依資源可見性檢查搜尋與讀取的方式。MINI App 首版要求登入，並把開放範圍限於摘要與唯讀總覽。
+
+| 動作               | 授權依據                                                                        |
+| ------------------ | ------------------------------------------------------------------------------- |
+| 出現在搜尋或主題頁 | 來源領域逐筆確認資源啟用、對目前讀者開放，以及摘要欄位可揭露。                  |
+| 開啟總覽或個人檔案 | 目的路由用當下的資料重新判定讀權，涵蓋直接輸入網址及舊連結。                    |
+| 讀取受限資源       | 依各資源原有讀權及所屬 Repository 政策判定。                                    |
+| 變更可見性         | 個人檔案限本人。Repository 限擁有者或明確獲委派的管理者；寫入時重查資格及版本。 |
+
+Search 游標及索引只供定位查詢。撤回後，驗收須同時查新搜尋、舊游標續頁、主題清單和舊詳情連結。拒絕回應避免揭露私人資源是否存在。後續若納入 Issue、Discussion、Wiki，搜尋摘要和詳情都依父庫與資源自身的讀權。Organization、Enterprise、Team 需先訂出自身的可見性及代表權。
+
+### 目標模組契約
+
+目前庫權與成員資格由既有用例及 Firestore 交易核對。下列 Decide 是抽取目標。接入平台 UserID 時，以平台 UserID 建立與查驗 Membership 的權威關係；撤權後持有效 Session 的使用者也應被拒絕。[資格讀取](../../backend/internal/business/membership/adapter/firestore/qualification.go) · [身分切換條件](identity.md#實作進度與切換條件)
+
+Subject 是 Identity 解析的 Actor。Resource 由權威模組提供 ID、種類及真實歸屬；Scope 由渠道、資源類型及 ID 限定。Permission 是特定資源上的具名 Action，Role 是該 Scope 的 Permission 集合。Grant 表達 Subject 在 Scope 透過有效角色或明示委派取得權限。由 Membership 派生的 Grant 隨其關係讀取，不複製角色表。Ownership 由資源提供，建立者與擁有者各有獨立語意。
+
+Authorization 對外提供 Decide(subject, resource, action)，回傳 allow 或 deny 及內部原因。缺資料、未知 action、撤銷及越界一律拒絕。只依上列矩陣的明示邊繼承；Organization 角色不自動擴及企業，Project 可見性不授權來源內容。多條有效路徑分別求值，撤銷只使該路徑失效。資格有效到撤銷的狀態及事件由原權威保存；決策為唯讀，拒絕稽核不構成 Grant。業務模組在 allow 後檢查自己的狀態與版本。交易重試須重算資格。
+
+驗收以相同 Subject 對兩個 Scope、角色降級、移除後重加、Creator 退出及並行撤權覆蓋 API 和 LINE 入口。相同輸入及權威快照應得到一致決策。
+
+## 主體、資源與所有權
+
+- **Actor**。已驗證使用者、受指定的聊天室設定人及各資源現行管理者。
+- **Resource**。具型別資源、Owner 範圍、成員資格、聊天室指定與連結申請。
+
+### 決策輸入
 
 | 輸入      | 說明                                                      |
 | --------- | --------------------------------------------------------- |
@@ -17,20 +51,13 @@ Repository 先驗證庫啟用狀態及 typed owner。Authorization 的 `OwnerSco
 
 Project 與 Repository 共用 `OwnerScope.Participates` 判斷個人所有者與有效組織成員。Project 保留其 Owner ID 契約、建立者編輯規則及資源遮蔽錯誤。寫入時由 Store 以本次 Firestore 交易提供組織資格。[共用資格決策](../../backend/internal/business/authorization/application/repository.go) · [Project 交易](../../backend/internal/business/project/adapter/firestore/store.go)
 
-## 搜尋與總覽授權（提案）
+## 操作、流程與授權
 
-參考 GitHub 依資源可見性檢查搜尋與讀取的方式。MINI App 首版要求登入，並把開放範圍限於摘要與唯讀總覽。
+- **Behavior**。依操作及當前事實作決策，聊天室申請須在核准範圍內使用。
+- **Workflow**。解析主體、載入資源與關係、判定操作資格，再交由用例執行。
+- **Authorization**。角色或外部群組 ID 只能作為查證線索，許可須由伺服器計算。
 
-| 動作               | 授權依據                                                                        |
-| ------------------ | ------------------------------------------------------------------------------- |
-| 出現在搜尋或主題頁 | 來源領域逐筆確認資源啟用、對目前讀者開放，以及摘要欄位可揭露。                  |
-| 開啟總覽或個人檔案 | 目的路由用當下的資料重新判定讀權，涵蓋直接輸入網址及舊連結。                    |
-| 讀取受限資源       | 依各資源原有讀權及所屬 Repository 政策判定。                                    |
-| 變更可見性         | 個人檔案限本人。Repository 限擁有者或明確獲委派的管理者；寫入時重查資格及版本。 |
-
-Search 游標及索引只供定位查詢。撤回後，驗收須同時查新搜尋、舊游標續頁、主題清單和舊詳情連結。拒絕回應避免揭露私人資源是否存在。後續若納入 Issue、Discussion、Wiki，搜尋摘要和詳情都依父庫與資源自身的讀權。Organization、Enterprise、Team 需先訂出自身的可見性及代表權。
-
-## 決策流程
+### 決策流程
 
 ```mermaid
 flowchart LR
@@ -44,13 +71,7 @@ flowchart LR
 
 後端是決策點。前端可依已知能力改善 UI，但不得以隱藏按鈕、route guard、LINE profile 或客戶端角色作為安全控制。
 
-## 一致性
-
-提交時點與外部事實的驗證要求依[寫入決定與提交](../standards/architecture.md#寫入決定與提交)。
-
-出勤等明確依 LINE 群組資格授權的操作使用本次請求取得的 LINE 成員查詢結果，查詢失敗時拒絕操作。成功查詢至 Firestore 提交之間可能發生撤權，包含交易重試所花的時間；LINE 查詢的 timeout 只限制查詢時間。產品若要求撤權與寫入具備相同提交順序，資格須由能參與該交易的權威來源提供。
-
-## 聊天室連結授權
+### 聊天室連結授權
 
 營運 CLI `group-binding-admin` 是 Authorization 的操作入口。它以 `inspect`、`nominate`、`revoke` 管理 LINE 群組資源綁定資格，實際資源連結由 Team 或 Repository 用例提交。 [操作指令](../operations/configuration.md#聊天室設定人)
 
@@ -58,49 +79,9 @@ Authorization 保存一次性提名、異動稽核及綁定申請。營運 CLI �
 
 建立並連結 Team 時，交易核對父資源管理資格、一次性聊天室設定人指定、連線及占用狀態。連結既有 Team 或 Repository 時，資源管理者提交；聊天室側由指定設定人同意，提交前查驗設定人仍是群員。分人核准時，交易核對申請期限、指定版本、目標資源及最近更新時間，再提交連結、消耗指定並保存收據。現任資源管理者可在 Bot 離群後解除。[申請與收據](data_model.md) · [分人操作流程](line_interaction_model.md#分人核准與解除)
 
-## 拒絕與記錄
+### 資源治理
 
-未登入、無權限、狀態不允許與版本衝突是不同結果，應映射為穩定錯誤 code。稽核依風險記錄 actor reference、resource、action、時間與結果，不記錄 token 或完整敏感 payload。
-
-## 團隊資格世代
-
-- 須有有效的 Team `member` 或 `maintainer` 關係。成員關係記錄的上層類型、資源 ID 與世代須符合管理歸屬指定的有效 Organization 或 Enterprise 資格。查詢沿用呼叫端的 Firestore 交易。上層撤權使衍生 Team 資格失效，重新加入後也須重新授予。[資格讀取實作](../../backend/internal/business/membership/adapter/firestore/qualification.go) · [世代判定](../../backend/internal/business/membership/domain/qualification.go)
-
-## 組織邀請的接受與重送
-
-1. A 建立組織後，向官方帳號傳送 `邀請加入 <組織 ID>`。Bot 建立邀請後回傳可直接轉傳的指令。
-2. A 私下把 `接受邀請 <邀請碼>` 傳給 B。B 開啟自己的官方帳號私聊，送出該指令即可加入。有效期為 24 小時。A 也可傳送 `撤銷邀請 <邀請碼>`。
-3. LINE Adapter 使用已驗簽私聊事件的 Actor 與事件 ID。Membership Application 核對目前 Owner、效期和接受資格。Firestore Adapter 在同一交易消耗邀請、寫入稽核並更新成員資格。Organization Owner 移轉在原交易中遞增 Owner 版本。
-
-邀請碼依渠道、Actor 與事件 ID 經服務端密鑰產生；同一發邀事件可重建同一邀請碼，儲存只保留摘要。接受結果以同一已驗簽事件重送為準。Bot 在交易提交後才回覆。接受流程更新同渠道的 `memberships` 文件。Organization Owner 從 `resourceMembershipStates` 讀取，並須持有有效的組織資格。
-
-[邀請處理](../../backend/internal/business/membership/adapter/line/invitations.go)
-
-## 標籤分類與改名
-
-分類操作只更新同庫的標籤引用，以及 Issue 可選的里程碑。Go 重新核驗操作者資格、資源歸屬與版本。只有分類權的操作者若同時修改正文或問題狀態，整筆拒絕。Discussion 沿用同一套標籤規則。
-
-授權改名時保留 Label ID；新名稱仍需在同庫唯一，名稱綁定與標籤在同一交易更新。以原建立鍵重送原請求，應取回同一 ID 與目前名稱。改名不需要逐筆更新 Issue 或 Discussion。Organization-owned Repository 在寫入交易以 CanContribute 核對組織協作資格，再依內容領域核對分類或改名條件；個人 Repository 僅限本人。改名須提交讀到的原名稱，名稱過期回 409。
-
-[標籤契約](../../api/contract/repository/labels.yaml) · [改名及重送案例](../../backend/internal/business/label/adapter/firestore/labels_test.go)
-
-## 企業自助開通資格
-
-開通資格由服務端配置於同一渠道下的 `enterpriseEntitlements/{SHA-256(userId)}`（文件鍵使用專案 firestorekey.Digest）。設定 `enabled: true` 提供一次企業開通資格。建立成功後由後端保存 enterpriseId；缺少資格時直接呼叫建立 API 也回 403。頁面使用 OpenAPI 生成的型別，顯示後端回傳的清單與管理操作。
-
-[企業開通交易](../../backend/internal/business/enterprise/adapter/firestore/store.go)
-
-## 組織偏好與 Owner 移轉
-
-後端用例負責清單、排序、預設值、授權與偏好保存；HTTP adapter 轉成生成的 DTO。後續組織資源請求須明確帶目標 organizationId，後端逐次核對資源歸屬與操作權限。切換選單只更新個人偏好。
-
-組織頁的「設定」提供 Owner 移轉。畫面從 People 名單選擇接任者，確認後以 `memberId` 呼叫 `PUT /api/v1/organizations/{organizationId}/owner`，成功回 204 並重讀名單與側欄。後端在指定組織的交易內解析成員代碼。請求以組織範圍內的成員代碼指定接任者。
-
-[組織契約](../../api/contract/organization/context.yaml)
-
-## 資源治理
-
-### 關係與決策邊界
+#### 關係與決策邊界
 
 | 關係        | 資料與操作語意                                                                                                                                    |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -114,7 +95,7 @@ Authorization 保存一次性提名、異動稽核及綁定申請。營運 CLI �
 | Containment | Repository 收納 Object、Issue、Discussion；Project 收納 Item；新 Journal 由主庫約束發表。子資源仍有各自的修改政策。                               |
 | Reference   | Project Item 引用來源、Journal 保存當下名稱、Issue／Discussion 引用分類。只有來源授權允許時才顯示受限資料。                                       |
 
-### 現行操作授權
+#### 現行操作授權
 
 - **Repository。** 個人庫本人與有效組織成員可讀取、協作。標籤新增、套用與改名，以及里程碑建立與引用，均屬協作；正文與里程碑編輯另受各領域規則限制。地址管理限個人庫本人或現任組織 Owner，交易內重查資格與預期版本。[讀寫用例](../../backend/internal/business/repository/application/repository.go) · [交易測試](../../backend/internal/business/repository/adapter/firestore/store_test.go)
 - **聊天室綁定。** 依[聊天室連結授權](#聊天室連結授權)辦理。
@@ -122,17 +103,7 @@ Authorization 保存一次性提名、異動稽核及綁定申請。營運 CLI �
 
 **未決政策：建立者退出後的維護權。** 是否允許現任組織 Owner 接手 Project、Object 或 Milestone 的編輯，仍待決定。若採用交接，應保留 CreatorID，並驗證接手者與原建立者各自的操作結果。
 
-## 權威與狀態
-
-| 資源         | 資格與角色權威                                                                                          | 管理狀態                                                                   |
-| ------------ | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| Organization | 現任 Owner 以同頻道的所有權狀態為準，本人亦須有有效成員資格。[權威欄位](data_model.md#資格與聊天室文件) | 移轉只改 Owner 及 Owner 版本；成員退出保留 removed、版本與最近退出時間     |
-| Enterprise   | 啟用資源與有效 owner、manager 或 member 關係；Owner 管理成員、Manager 管理 Team                         | removed、disabled 均阻止該路徑。另有獨立組織資格時，只取得該組織的可見投影 |
-| Team         | 自身有效關係與目前上層的類型、ID、Generation 全部相符                                                   | Team 需為 ACTIVE 且啟用；重新授予才會更新 ParentGeneration                 |
-
-成員關係使用 channel 下的 memberships 集合，文件鍵為既有的 firestorekey.Encode(kind, id, user)。列舉用的 resourceType、resourceId、userId 應與文件鍵一致。角色改變保留連續成員的 Generation，移除後重新加入增加 Generation。缺少有效關係時不授權。
-
-## 操作矩陣
+### 操作矩陣
 
 下表的「無事件」指沒有對外發布的業務事件。收據、稽核與 HTTP 或 LINE 結果分列。讀取入口不改寫業務狀態。
 
@@ -162,17 +133,92 @@ Authorization 保存一次性提名、異動稽核及綁定申請。營運 CLI �
 
 成員名單可從團隊頁開啟；上層管理者也可在管理區輸入團隊 ID。
 
-## 實作與驗證入口
+## 業務規則、狀態與例外
+
+- **Business Rules**。資源、人員及聊天室核准範圍必須相符。
+- **State**。資格、指定與核准各有狀態及可用條件。
+- **Lifecycle**。核准從申請、確認、使用到失效分別處理，撤權依現有版本與世代生效。
+- **Exception**。缺乏可信事實時拒絕或回應不可用，依介面契約呈現。
+
+### 拒絕與記錄
+
+未登入、無權限、狀態不允許與版本衝突是不同結果，應映射為穩定錯誤 code。稽核依風險記錄 actor reference、resource、action、時間與結果，不記錄 token 或完整敏感 payload。
+
+### 團隊資格世代
+
+- 須有有效的 Team `member` 或 `maintainer` 關係。成員關係記錄的上層類型、資源 ID 與世代須符合管理歸屬指定的有效 Organization 或 Enterprise 資格。查詢沿用呼叫端的 Firestore 交易。上層撤權使衍生 Team 資格失效，重新加入後也須重新授予。[資格讀取實作](../../backend/internal/business/membership/adapter/firestore/qualification.go) · [世代判定](../../backend/internal/business/membership/domain/qualification.go)
+
+### 組織邀請的接受與重送
+
+1. A 建立組織後，向官方帳號傳送 `邀請加入 <組織 ID>`。Bot 建立邀請後回傳可直接轉傳的指令。
+2. A 私下把 `接受邀請 <邀請碼>` 傳給 B。B 開啟自己的官方帳號私聊，送出該指令即可加入。有效期為 24 小時。A 也可傳送 `撤銷邀請 <邀請碼>`。
+3. LINE Adapter 使用已驗簽私聊事件的 Actor 與事件 ID。Membership Application 核對目前 Owner、效期和接受資格。Firestore Adapter 在同一交易消耗邀請、寫入稽核並更新成員資格。Organization Owner 移轉在原交易中遞增 Owner 版本。
+
+邀請碼依渠道、Actor 與事件 ID 經服務端密鑰產生；同一發邀事件可重建同一邀請碼，儲存只保留摘要。接受結果以同一已驗簽事件重送為準。Bot 在交易提交後才回覆。接受流程更新同渠道的 `memberships` 文件。Organization Owner 從 `resourceMembershipStates` 讀取，並須持有有效的組織資格。
+
+[邀請處理](../../backend/internal/business/membership/adapter/line/invitations.go)
+
+### 標籤分類與改名
+
+分類操作只更新同庫的標籤引用，以及 Issue 可選的里程碑。Go 重新核驗操作者資格、資源歸屬與版本。只有分類權的操作者若同時修改正文或問題狀態，整筆拒絕。Discussion 沿用同一套標籤規則。
+
+授權改名時保留 Label ID；新名稱仍需在同庫唯一，名稱綁定與標籤在同一交易更新。以原建立鍵重送原請求，應取回同一 ID 與目前名稱。改名不需要逐筆更新 Issue 或 Discussion。Organization-owned Repository 在寫入交易以 CanContribute 核對組織協作資格，再依內容領域核對分類或改名條件；個人 Repository 僅限本人。改名須提交讀到的原名稱，名稱過期回 409。
+
+[標籤契約](../../api/contract/repository/labels.yaml) · [改名及重送案例](../../backend/internal/business/label/adapter/firestore/labels_test.go)
+
+### 企業自助開通資格
+
+開通資格由服務端配置於同一渠道下的 `enterpriseEntitlements/{SHA-256(userId)}`（文件鍵使用專案 firestorekey.Digest）。設定 `enabled: true` 提供一次企業開通資格。建立成功後由後端保存 enterpriseId；缺少資格時直接呼叫建立 API 也回 403。頁面使用 OpenAPI 生成的型別，顯示後端回傳的清單與管理操作。
+
+[企業開通交易](../../backend/internal/business/enterprise/adapter/firestore/store.go)
+
+### 組織偏好與 Owner 移轉
+
+後端用例負責清單、排序、預設值、授權與偏好保存；HTTP adapter 轉成生成的 DTO。後續組織資源請求須明確帶目標 organizationId，後端逐次核對資源歸屬與操作權限。切換選單只更新個人偏好。
+
+組織頁的「設定」提供 Owner 移轉。畫面從 People 名單選擇接任者，確認後以 `memberId` 呼叫 `PUT /api/v1/organizations/{organizationId}/owner`，成功回 204 並重讀名單與側欄。後端在指定組織的交易內解析成員代碼。請求以組織範圍內的成員代碼指定接任者。
+
+[組織契約](../../api/contract/organization/context.yaml)
+
+### 權威與狀態
+
+| 資源         | 資格與角色權威                                                                                          | 管理狀態                                                                   |
+| ------------ | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Organization | 現任 Owner 以同頻道的所有權狀態為準，本人亦須有有效成員資格。[權威欄位](data_model.md#資格與聊天室文件) | 移轉只改 Owner 及 Owner 版本；成員退出保留 removed、版本與最近退出時間     |
+| Enterprise   | 啟用資源與有效 owner、manager 或 member 關係；Owner 管理成員、Manager 管理 Team                         | removed、disabled 均阻止該路徑。另有獨立組織資格時，只取得該組織的可見投影 |
+| Team         | 自身有效關係與目前上層的類型、ID、Generation 全部相符                                                   | Team 需為 ACTIVE 且啟用；重新授予才會更新 ParentGeneration                 |
+
+成員關係使用 channel 下的 memberships 集合，文件鍵為既有的 firestorekey.Encode(kind, id, user)。列舉用的 resourceType、resourceId、userId 應與文件鍵一致。角色改變保留連續成員的 Generation，移除後重新加入增加 Generation。缺少有效關係時不授權。
+
+## 資料、事件與一致性
+
+- **Data**。各領域持有資格、所有權及資源資料。授權模組持有聊天室指定與綁定核准。
+- **Event**。核准、消耗與異動的稽核和重送收據依操作矩陣保存。
+- **Consistency**。寫入於提交交易內重查相關資格及版本。
+
+### 一致性
+
+提交時點與外部事實的驗證要求依[寫入決定與提交](../standards/architecture.md#寫入決定與提交)。
+
+出勤等明確依 LINE 群組資格授權的操作使用本次請求取得的 LINE 成員查詢結果，查詢失敗時拒絕操作。成功查詢至 Firestore 提交之間可能發生撤權，包含交易重試所花的時間；LINE 查詢的 timeout 只限制查詢時間。產品若要求撤權與寫入具備相同提交順序，資格須由能參與該交易的權威來源提供。
+
+## 介面、依賴與時序
+
+- **Interface**。群組綁定核准、身分與資格介面見清冊。操作矩陣列出結果。
+- **Dependency**。依賴各權威來源的資源、資格與可信身分事實。
+- **Sequence**。解析主體 → 讀取權威事實 → 判定 → 寫入交易重查 → 回傳結果。
+
+### 操作與呼叫端清冊
+
+`group` 的 `setGroupBindingRequest` 連到本文件的聊天室連結授權。`identity` 提供可信操作者，`membership` 提供成員資格；各自的操作、契約與呼叫端見[身分設計](identity.md)及[成員資格設計](membership.md)。
+
+相關能力鍵為 `group`、`identity`、`membership`。[契約清冊](../../api/contract/capabilities.json)
+
+## 驗收案例與待決事項
+
+用同一申請核對範圍、到期及資源異動後的拒絕結果。[核准交易測試](../../backend/internal/business/authorization/adapter/firestore/approval_test.go)
+
+### 實作與驗證入口
 
 - OpenAPI operationId、公開方法、Go handler、業務實作及前端消費端的逐筆對照保存在[操作清冊](../../api/contract/capabilities.json)。[企業契約](../../api/contract/enterprise/enterprises.yaml) · [組織名單契約](../../api/contract/organization/membership.yaml)
 - 資格的交易判斷、父世代和候選索引見[資格讀取](../../backend/internal/business/membership/adapter/firestore/qualification.go)。授權回歸覆蓋 [HTTP 操作鏈](../../backend/internal/business/organization/adapter/http/routes_test.go)、[邀請與退出](../../backend/internal/business/membership/adapter/firestore/invitations_test.go)與 [Team 交易與重送](../../backend/internal/business/team/adapter/firestore/activation_test.go)。
-
-## 目標模組契約
-
-目前庫權與成員資格由既有用例及 Firestore 交易核對。下列 Decide 是抽取目標。接入平台 UserID 時，以平台 UserID 建立與查驗 Membership 的權威關係；撤權後持有效 Session 的使用者也應被拒絕。[資格讀取](../../backend/internal/business/membership/adapter/firestore/qualification.go) · [身分切換條件](identity.md#實作進度與切換條件)
-
-Subject 是 Identity 解析的 Actor。Resource 由權威模組提供 ID、種類及真實歸屬；Scope 由渠道、資源類型及 ID 限定。Permission 是特定資源上的具名 Action，Role 是該 Scope 的 Permission 集合。Grant 表達 Subject 在 Scope 透過有效角色或明示委派取得權限。由 Membership 派生的 Grant 隨其關係讀取，不複製角色表。Ownership 由資源提供，建立者與擁有者各有獨立語意。
-
-Authorization 對外提供 Decide(subject, resource, action)，回傳 allow 或 deny 及內部原因。缺資料、未知 action、撤銷及越界一律拒絕。只依上列矩陣的明示邊繼承；Organization 角色不自動擴及企業，Project 可見性不授權來源內容。多條有效路徑分別求值，撤銷只使該路徑失效。資格有效到撤銷的狀態及事件由原權威保存；決策為唯讀，拒絕稽核不構成 Grant。業務模組在 allow 後檢查自己的狀態與版本。交易重試須重算資格。
-
-驗收以相同 Subject 對兩個 Scope、角色降級、移除後重加、Creator 退出及並行撤權覆蓋 API 和 LINE 入口。相同輸入及權威快照應得到一致決策。

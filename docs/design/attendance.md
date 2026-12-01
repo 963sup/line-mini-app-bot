@@ -1,73 +1,33 @@
 # 出勤
 
+## 目標、需求與範圍
+
+- **Objective**。提供可追溯的出勤、工時與個人查詢。
+- **Requirements**。支援打卡、補正、請假登記及月報。
+- **Boundary**。群組提供操作情境，請假登記的主管確認在線下處理。
+
 Attendance 管理打卡嘗試、出勤紀錄、補正與請假登記。群組提供操作情境，工時由個人的有效出勤紀錄計算。
 
-## 操作與責任邊界
+## 主體、資源與所有權
+
+- **Actor**。本人、具資格的補正審核者及群組查詢者。
+- **Resource**。打卡嘗試、出勤紀錄、補正及請假登記。
+
+## 操作、流程與授權
+
+- **Behavior**。打卡產生可核對的結果，核准補正才更動有效紀錄。
+- **Workflow**。群組入口引導本人取得定位並提交，資料也可在本人月報查閱。
+- **Authorization**。寫入核對本人與群組資格，補正審核再核對審核資格。
+
+### 操作與責任邊界
 
 打卡須核對本人、群組資格與定位。補正申請、審核及有效紀錄各有生命週期。請假登記交由主管另行確認。
 
 [領域規則](#領域規則) · [打卡預檢、月報與補正](#打卡預檢出勤月報與補正) · [補正審核](#出勤補正審核)
 
-## 契約與驗證入口
+### 打卡預檢、出勤月報與補正
 
-[HTTP 契約](../../api/contract/attendance/punch.yaml) · [實作與測試](../../backend/internal/business/attendance/adapter/http/)
-
-## 領域規則
-
-| Term                            | Meaning here                                                                                                           |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Punch Event                     | Identified attempt with action, time/result. Rejected attempts also have results; only accepted actions change shifts. |
-| Shift (worktime.Session)        | One person's clock-in/out within one group. Open shifts lack end times; this Session differs from login sessions.      |
-| Interval                        | Start/end values for clipping reports, merging overlaps and calculating breaks; value-comparable without identity.     |
-| Attendance Record               | Identifiable shift with times, event sequence and correction version; target of corrections.                           |
-| Break confirmation              | Personal confirmation that breaks are complete. Empty lists distinguish confirmed no-break from unconfirmed.           |
-| Confirmed net / Estimated total | Confirmed time requires complete verifiable evidence. Estimated total already includes confirmed time; never add them. |
-| Correction                      | Reasoned changes to a specified record. Request, review decision and effective record are distinct.                    |
-| Leave registration              | Personal group leave type, period/reason. Registration neither approves leave nor changes attendance.                  |
-
-`GET /api/v1/attendance/daily-headcount` 以群組及 Asia/Taipei 工作日期查詢。後端核驗當下群組成員資格，只回傳人數與查詢時間。每位有一筆當天開始的班次的人計一次；跨夜班計在上班日。在規模上限或查詢失敗時回傳不可用，日誌顯示暫無資料。此人數與實際施工名單分開，查詢不寫入出勤或日誌。
-
-### 工時試算與休息確認
-
-- 09:00～18:00 的出勤為 540 分鐘。休息待確認時暫估 540 分鐘，即使已有休息區間也先保留整段。確認休息 60 分鐘後，已確認工時與暫估合計均為 480 分鐘，出勤仍為 540 分鐘。暫估僅供顯示，不得作為薪資結算依據。
-
-- Go 核心以 ConfirmedNetMinutes 表達已確認淨工時，以 EstimatedTotalMinutes 表達含已確認部分的暫估總計；兩者不可相加。HTTP adapter 明確映射到既有 Minutes／EstimatedMinutes，不改 API 欄位、Firestore 文件或工時計算規則。
-
-### 群組出勤統計與漏下班查詢
-
-- 這是按指令查詢的最小版本，沒有背景排程、固定時間推播或全群催打卡。群內訊息對所有成員可見，因此看板不顯示姓名、座標或個別明細；本人檢查只回覆本次查詢者是否有未結束班次，不公開上班時間。
-
-- 「現在下班」沿用原有短效連結、LINE本人／群組成員驗證、定位與交易寫入；開啟按鈕本身不會直接下班。記錄的是後端目前時間，不是推測的昨日下班時間。若是過去漏打，應從「補卡」入口或私訊「出勤紀錄」選擇原班次提出申請，不用現在下班來冒充過去時間。
-
-- 連結與既有打卡卡片同樣允許原群組成員使用，但每人只能操作自己的班次；轉傳不會取得查詢者的班次操作權限。不是固定指向某一名員工的補登連結。
-
-- 同日下班多次仍只計一人。下班後再次上班時，以目前活動班次判定上班中或休息中。
-
-- 統計來自打卡紀錄，不是LINE即時成員名冊、排班、實際在場人數或缺勤統計。已離群者若仍有未結束班次，也可能出現在紀錄統計中；請先處理該班次。沒有打卡不能推論缺勤。「未結束」不自動等於確定漏打，第一版沒有班表或逾時判定。
-
-### 請假與重送
-
-- 請假可直接送出，無須取得定位。
-
-- 假別為事假、病假、特休、其他。理由必填，最多500字；結束須晚於開始，單筆期間最多366天，開始年份限制2000至2100。允許登記過去時段，不計算應到日或可用假額。
-
-- 第一版僅登記，不代表核准。 沒有審核、扣假、撤回、通知或自動發布群組結果；請另行聯絡主管確認。請假不改寫打卡、工時或更正資料，不以假單推定出勤。理由及假別不回傳群聊。
-
-- GET /api/v1/attendance/leaves：登入本人最近20筆登記，按建立時間遞減，不代表完整歷史列表。
-
-- 沿用既有 Cookie Session／Bearer 認證、CSRF 與 OpenAPI 請求驗證。後端以 LINE API 確認原群組成員，只有200才允許送出；非成員拒絕，API故障不寫入。
-
-- 同一本人的 requestKey 在相同內容重試時回原登記；不同內容回409。前端在結果未知時鎖住草稿並重試原內容；成功後才可明確建立另一筆。
-
-- 一般側欄入口供查閱本人紀錄；持群組連結才顯示登記表單。伺服器判定連結過期或失去成員資格後停止送件。回應逾時不代表失敗，先重新載入本人紀錄。頁面重開、連結過期後，應先確認最近紀錄再重新填寫；第一版不保存跨頁草稿，也不提供語意重複／時段重疊的自動拒絕。
-
-[請假契約](../../api/contract/attendance/leave.yaml)
-
-[打卡預檢、出勤月報與補正](#打卡預檢出勤月報與補正) · [Attendance 實作](../../backend/internal/business/attendance/)
-
-## 打卡預檢、出勤月報與補正
-
-### 打卡預檢結果
+#### 打卡預檢結果
 
 - Existing receipt; any action: replay original result despite changed state; no location.
 
@@ -95,7 +55,7 @@ Attendance 管理打卡嘗試、出勤紀錄、補正與請假登記。群組提
 
 [預檢入口](../../backend/internal/business/attendance/adapter/http/attendance_preflight.go) · [判定與收據](../../backend/internal/business/attendance/adapter/firestore/attendance.go)
 
-### 定位失敗與送出後重試
+#### 定位失敗與送出後重試
 
 - Location failure: no submit; retry same requestId through preflight first.
 
@@ -107,7 +67,7 @@ Attendance 管理打卡嘗試、出勤紀錄、補正與請假登記。群組提
 
 - After expiry, owners may replay existing receipts but unfinished requests cannot write.Location acquisition never extends deadlines.
 
-### 本人查詢與月報範圍
+#### 本人查詢與月報範圍
 
 打卡日期、查詢區間與月報使用出勤領域的臺北時區（`Asia/Taipei`）。[出勤時區定義](../../backend/internal/business/attendance/domain/policy/calendar.go)
 
@@ -128,7 +88,7 @@ Attendance 管理打卡嘗試、出勤紀錄、補正與請假登記。群組提
 
 - 月查詢包含與月份重疊的班次，計算時裁切為臺灣時間月初至下月初， 不把跨月整班時間全部算到上班月份。相同工作區間只累計一次並回報重疊異常。 月卡與 Web 顯示暫估合計（包含已確認工時）、出勤時數、休息待確認與無法計算筆數，正常工時／加班待認定。
 
-### 補正請求與相容行為
+#### 補正請求與相容行為
 
 - 新版Web在 POST /api/v1/attendance/corrections 帶一個 Idempotency-Key UUID。一次已確認的payload與key在結果未知時保持不變，重試不能產生新key；更改表單才建立新的提交。key不含使用者或敏感資料。
 
@@ -142,7 +102,7 @@ Attendance 管理打卡嘗試、出勤紀錄、補正與請假登記。群組提
 
 [補正 HTTP 處理](../../backend/internal/business/attendance/adapter/http/attendance_correction.go)
 
-### 補卡核准與班次重疊
+#### 補卡核准與班次重疊
 
 - 「補卡」處理漏上班、漏下班或整班皆漏；已有資料但時間不正確則使用「更正」。兩者是不同使用者功能與入口，但共用同一申請與審核核心。漏下班通常已有上班紀錄，仍屬補卡，不以「有沒有整筆紀錄」分類。沒有打卡資料不能自動認定缺勤或實際出勤。
 
@@ -162,8 +122,96 @@ Attendance 管理打卡嘗試、出勤紀錄、補正與請假登記。群組提
 
 [核准交易](../../backend/internal/business/attendance/adapter/firestore/attendance_correction.go)
 
-## 出勤補正審核
+## 業務規則、狀態與例外
+
+- **Business Rules**。工時按有效班次與休息規則計算。
+- **State**。補正申請狀態與有效出勤狀態各自判定。
+- **Lifecycle**。班次由打卡開始，隨休息或下班改變。補正由申請走向審核、駁回或撤回。
+- **Exception**。定位失敗不提交，送出後中斷先核對結果。
+
+### 領域規則
+
+| Term                            | Meaning here                                                                                                           |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Punch Event                     | Identified attempt with action, time/result. Rejected attempts also have results; only accepted actions change shifts. |
+| Shift (worktime.Session)        | One person's clock-in/out within one group. Open shifts lack end times; this Session differs from login sessions.      |
+| Interval                        | Start/end values for clipping reports, merging overlaps and calculating breaks; value-comparable without identity.     |
+| Attendance Record               | Identifiable shift with times, event sequence and correction version; target of corrections.                           |
+| Break confirmation              | Personal confirmation that breaks are complete. Empty lists distinguish confirmed no-break from unconfirmed.           |
+| Confirmed net / Estimated total | Confirmed time requires complete verifiable evidence. Estimated total already includes confirmed time; never add them. |
+| Correction                      | Reasoned changes to a specified record. Request, review decision and effective record are distinct.                    |
+| Leave registration              | Personal group leave type, period/reason. Registration neither approves leave nor changes attendance.                  |
+
+`GET /api/v1/attendance/daily-headcount` 以群組及 Asia/Taipei 工作日期查詢。後端核驗當下群組成員資格，只回傳人數與查詢時間。每位有一筆當天開始的班次的人計一次；跨夜班計在上班日。在規模上限或查詢失敗時回傳不可用，日誌顯示暫無資料。此人數與實際施工名單分開，查詢不寫入出勤或日誌。
+
+#### 工時試算與休息確認
+
+- 09:00～18:00 的出勤為 540 分鐘。休息待確認時暫估 540 分鐘，即使已有休息區間也先保留整段。確認休息 60 分鐘後，已確認工時與暫估合計均為 480 分鐘，出勤仍為 540 分鐘。暫估僅供顯示，不得作為薪資結算依據。
+
+- Go 核心以 ConfirmedNetMinutes 表達已確認淨工時，以 EstimatedTotalMinutes 表達含已確認部分的暫估總計；兩者不可相加。HTTP adapter 明確映射到既有 Minutes／EstimatedMinutes，不改 API 欄位、Firestore 文件或工時計算規則。
+
+#### 群組出勤統計與漏下班查詢
+
+- 這是按指令查詢的最小版本，沒有背景排程、固定時間推播或全群催打卡。群內訊息對所有成員可見，因此看板不顯示姓名、座標或個別明細；本人檢查只回覆本次查詢者是否有未結束班次，不公開上班時間。
+
+- 「現在下班」沿用原有短效連結、LINE本人／群組成員驗證、定位與交易寫入；開啟按鈕本身不會直接下班。記錄的是後端目前時間，不是推測的昨日下班時間。若是過去漏打，應從「補卡」入口或私訊「出勤紀錄」選擇原班次提出申請，不用現在下班來冒充過去時間。
+
+- 連結與既有打卡卡片同樣允許原群組成員使用，但每人只能操作自己的班次；轉傳不會取得查詢者的班次操作權限。不是固定指向某一名員工的補登連結。
+
+- 同日下班多次仍只計一人。下班後再次上班時，以目前活動班次判定上班中或休息中。
+
+- 統計來自打卡紀錄，不是LINE即時成員名冊、排班、實際在場人數或缺勤統計。已離群者若仍有未結束班次，也可能出現在紀錄統計中；請先處理該班次。沒有打卡不能推論缺勤。「未結束」不自動等於確定漏打，第一版沒有班表或逾時判定。
+
+#### 請假與重送
+
+- 請假可直接送出，無須取得定位。
+
+- 假別為事假、病假、特休、其他。理由必填，最多500字；結束須晚於開始，單筆期間最多366天，開始年份限制2000至2100。允許登記過去時段，不計算應到日或可用假額。
+
+- 第一版僅登記，不代表核准。 沒有審核、扣假、撤回、通知或自動發布群組結果；請另行聯絡主管確認。請假不改寫打卡、工時或更正資料，不以假單推定出勤。理由及假別不回傳群聊。
+
+- GET /api/v1/attendance/leaves：登入本人最近20筆登記，按建立時間遞減，不代表完整歷史列表。
+
+- 沿用既有 Cookie Session／Bearer 認證、CSRF 與 OpenAPI 請求驗證。後端以 LINE API 確認原群組成員，只有200才允許送出；非成員拒絕，API故障不寫入。
+
+- 同一本人的 requestKey 在相同內容重試時回原登記；不同內容回409。前端在結果未知時鎖住草稿並重試原內容；成功後才可明確建立另一筆。
+
+- 一般側欄入口供查閱本人紀錄；持群組連結才顯示登記表單。伺服器判定連結過期或失去成員資格後停止送件。回應逾時不代表失敗，先重新載入本人紀錄。頁面重開、連結過期後，應先確認最近紀錄再重新填寫；第一版不保存跨頁草稿，也不提供語意重複／時段重疊的自動拒絕。
+
+[請假契約](../../api/contract/attendance/leave.yaml)
+
+[打卡預檢、出勤月報與補正](#打卡預檢出勤月報與補正) · [Attendance 實作](../../backend/internal/business/attendance/)
+
+### 出勤補正審核
 
 補正清單及審核詳情回傳目前查詢身分可執行的操作。本人清單的待審與過期申請可撤回。審核者可核准待審申請，也可駁回待審或過期申請。畫面依 `canApprove`、`canReject`、`canCancel` 顯示操作；送出後仍在交易內核對資格與最新資料。
 
 [補正契約](../../api/contract/attendance/corrections.yaml) · [審核契約](../../api/contract/attendance/approvals.yaml)
+
+## 資料、事件與一致性
+
+- **Data**。出勤、嘗試及收據的用途見預檢與重試規則。
+- **Event**。打卡及補正以領域紀錄供查詢與稽核。本頁未定義獨立對外事件。
+- **Consistency**。交易內核對資格、狀態與重送鍵，避免重複記錄。
+
+## 介面、依賴與時序
+
+- **Interface**。HTTP、LINE 與公開定位診斷的入口分別見清冊。
+- **Dependency**。Identity 提供本人資訊，LINE 提供群組情境，Firestore 保存交易資料。
+- **Sequence**。驗證入口與本人資格 → 檢查定位及打卡內容 → 提交或核對既有結果。
+
+### 契約與驗證入口
+
+[HTTP 契約](../../api/contract/attendance/punch.yaml) · [實作與測試](../../backend/internal/business/attendance/adapter/http/)
+
+### 操作與呼叫端清冊
+
+打卡、本人紀錄、補正、審核及請假的 HTTP 呼叫端列在 `operations[].consumers`。`attendance.worktime` 提供紀錄契約共用的工時型別。群組指令與看板見 `lineDispatch` 的 `attendance.punch` 及 `events` 的 `attendance.board`。
+
+公開定位診斷單獨列在 `diagnostics`。診斷回應只確認定位樣本的格式與時間，不授予打卡資格。[公開定位診斷](../architecture/integration.md#公開定位診斷端點)
+
+能力鍵為 `attendance.punch`、`attendance.records`、`attendance.corrections`、`attendance.approvals`、`attendance.leave`、`attendance.worktime`、`attendance.board`。[契約清冊](../../api/contract/capabilities.json)
+
+## 驗收案例與待決事項
+
+以工時計算測試核對跨午夜班次與休息規則，再依本頁的預檢及補正規則檢查 HTTP 結果。[工時計算測試](../../backend/internal/business/attendance/domain/service/worktime_test.go)
