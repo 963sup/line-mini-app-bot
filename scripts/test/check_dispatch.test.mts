@@ -7,7 +7,7 @@ import { checkDispatch, type DispatchOperation } from "../contract/check_dispatc
 const root = resolve(import.meta.dirname, "../..");
 const contract = "backend/internal/transport/http/api/contract.go";
 const routes = "backend/internal/transport/http/api/routes.go";
-const generated = "backend/internal/transport/http/api/generated/api.gen.go";
+const generated = "backend/internal/transport/http/api/generated/public/api.gen.go";
 const operations: DispatchOperation[] = JSON.parse(
   readFileSync(resolve(root, "api/contract/capabilities.json"), "utf8"),
 ).operations;
@@ -124,7 +124,7 @@ scenario(
 scenario(
   "missing generated handler",
   (change) => {
-    change(routes, "return generated.HandlerWithOptions(server,", "return anotherHandler(server,");
+    change(routes, "return publicapi.HandlerWithOptions(server,", "return anotherHandler(server,");
   },
   /generated handler composition/,
 );

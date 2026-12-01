@@ -17,7 +17,7 @@ import (
 
 	objectentity "github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
 
-	"github.com/963sup/line-mini-app-bot/internal/platform/grpcstatus"
+	firestoreutil "github.com/963sup/line-mini-app-bot/internal/platform/firestore"
 
 	"cloud.google.com/go/firestore"
 
@@ -137,7 +137,7 @@ func applyListCursor(q firestore.Query, token string, scope any) (firestore.Quer
 }
 
 func (s *Store) Get(ctx context.Context, r projectApplicationPort.Scope, id string) (result projectDomainEntity.Project, err error) {
-	defer func() { err = grpcstatus.NormalizeContextError(err) }()
+	defer func() { err = firestoreutil.NormalizeContextError(err) }()
 	if !s.ready() {
 		return result, projectDomainEntity.ErrUnavailable
 	}
@@ -159,7 +159,7 @@ func (s *Store) Get(ctx context.Context, r projectApplicationPort.Scope, id stri
 }
 
 func (s *Store) List(ctx context.Context, r projectApplicationPort.Scope, actor, token string) (result projectApplicationDto.Page, err error) {
-	defer func() { err = grpcstatus.NormalizeContextError(err) }()
+	defer func() { err = firestoreutil.NormalizeContextError(err) }()
 	result.Items = []projectDomainEntity.Project{}
 	if !s.ready() {
 		return result, projectDomainEntity.ErrUnavailable
@@ -198,7 +198,7 @@ type projectReceipt struct {
 }
 
 func (s *Store) Create(ctx context.Context, r projectApplicationPort.Scope, actor, key string, c projectDomainEntity.Content) (result projectDomainEntity.Project, err error) {
-	defer func() { err = grpcstatus.NormalizeContextError(err) }()
+	defer func() { err = firestoreutil.NormalizeContextError(err) }()
 	if !s.ready() {
 		return result, projectDomainEntity.ErrUnavailable
 	}
@@ -307,7 +307,7 @@ func writeProjectChange(tx *firestore.Transaction, ref *firestore.DocumentRef, c
 }
 
 func (s *Store) RunUpdate(ctx context.Context, r projectApplicationPort.Scope, id string, update func(projectApplicationPort.UpdateWork) error) (result projectDomainEntity.Project, err error) {
-	defer func() { err = grpcstatus.NormalizeContextError(err) }()
+	defer func() { err = firestoreutil.NormalizeContextError(err) }()
 	if !s.ready() {
 		return result, projectDomainEntity.ErrUnavailable
 	}

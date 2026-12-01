@@ -3,7 +3,7 @@ package httpapi
 import (
 	"net/http"
 
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 )
 
 type EnterpriseServer interface {
@@ -35,12 +35,12 @@ type MembershipServer interface {
 	ListTeamMembers(w http.ResponseWriter, r *http.Request, teamId string)
 	SetTeamMember(w http.ResponseWriter, r *http.Request, teamId string, userId string)
 	ListOrganizationMembers(w http.ResponseWriter, r *http.Request, organizationId string)
-	LeaveOrganization(w http.ResponseWriter, r *http.Request, organizationId string, params generated.LeaveOrganizationParams)
-	RemoveOrganizationMember(w http.ResponseWriter, r *http.Request, organizationId string, memberId string, params generated.RemoveOrganizationMemberParams)
+	LeaveOrganization(w http.ResponseWriter, r *http.Request, organizationId string, params publicapi.LeaveOrganizationParams)
+	RemoveOrganizationMember(w http.ResponseWriter, r *http.Request, organizationId string, memberId string, params publicapi.RemoveOrganizationMemberParams)
 }
 
 type PDFTextExtractionServer interface {
-	ExtractPopplerText(w http.ResponseWriter, r *http.Request, params generated.ExtractPopplerTextParams)
+	ExtractPopplerText(w http.ResponseWriter, r *http.Request, params publicapi.ExtractPopplerTextParams)
 }
 
 type contractServer struct {
@@ -67,15 +67,15 @@ type contractServer struct {
 	OwnerProjectServer
 }
 
-var _ generated.ServerInterface = contractServer{}
+var _ publicapi.ServerInterface = contractServer{}
 
 // IdentityServer is the generated operation subset owned by this capability.
 type IdentityServer interface {
 	GetMiniAppConfig(w http.ResponseWriter, r *http.Request)
 	GetCurrentUser(w http.ResponseWriter, r *http.Request)
-	CreateSession(w http.ResponseWriter, r *http.Request, params generated.CreateSessionParams)
-	DeleteSession(w http.ResponseWriter, r *http.Request, params generated.DeleteSessionParams)
-	RefreshSession(w http.ResponseWriter, r *http.Request, params generated.RefreshSessionParams)
+	CreateSession(w http.ResponseWriter, r *http.Request, params publicapi.CreateSessionParams)
+	DeleteSession(w http.ResponseWriter, r *http.Request, params publicapi.DeleteSessionParams)
+	RefreshSession(w http.ResponseWriter, r *http.Request, params publicapi.RefreshSessionParams)
 }
 
 // RepositoryServer is the generated operation subset owned by this capability.
@@ -84,68 +84,68 @@ type RepositoryServer interface {
 	CreateRepository(w http.ResponseWriter, r *http.Request, id string)
 	SetRepositoryLineBinding(w http.ResponseWriter, r *http.Request, id string)
 	GetRepositoryLineBinding(w http.ResponseWriter, r *http.Request, id string)
-	ListRepositories(w http.ResponseWriter, r *http.Request, params generated.ListRepositoriesParams)
+	ListRepositories(w http.ResponseWriter, r *http.Request, params publicapi.ListRepositoriesParams)
 	GetRepository(w http.ResponseWriter, r *http.Request, id string)
 	UpdateRepositoryAddress(w http.ResponseWriter, r *http.Request, id string)
 }
 
 // ExploreServer owns the cross-context, read-only discovery query.
 type ExploreServer interface {
-	SearchExplore(w http.ResponseWriter, r *http.Request, params generated.SearchExploreParams)
+	SearchExplore(w http.ResponseWriter, r *http.Request, params publicapi.SearchExploreParams)
 }
 
 type LabelServer interface {
-	ListLabels(w http.ResponseWriter, r *http.Request, repositoryId string, params generated.ListLabelsParams)
+	ListLabels(w http.ResponseWriter, r *http.Request, repositoryId string, params publicapi.ListLabelsParams)
 	RenameLabel(w http.ResponseWriter, r *http.Request, repositoryId string, id string)
-	CreateLabel(w http.ResponseWriter, r *http.Request, repositoryId string, params generated.CreateLabelParams)
+	CreateLabel(w http.ResponseWriter, r *http.Request, repositoryId string, params publicapi.CreateLabelParams)
 }
 
 type IssueServer interface {
-	ListIssues(w http.ResponseWriter, r *http.Request, repositoryId string, params generated.ListIssuesParams)
-	CreateIssue(w http.ResponseWriter, r *http.Request, repositoryId string, params generated.CreateIssueParams)
+	ListIssues(w http.ResponseWriter, r *http.Request, repositoryId string, params publicapi.ListIssuesParams)
+	CreateIssue(w http.ResponseWriter, r *http.Request, repositoryId string, params publicapi.CreateIssueParams)
 	GetIssue(w http.ResponseWriter, r *http.Request, repositoryId string, id string)
-	UpdateIssue(w http.ResponseWriter, r *http.Request, repositoryId string, id string, params generated.UpdateIssueParams)
+	UpdateIssue(w http.ResponseWriter, r *http.Request, repositoryId string, id string, params publicapi.UpdateIssueParams)
 }
 
 type DiscussionServer interface {
-	ListDiscussions(w http.ResponseWriter, r *http.Request, repositoryId string, params generated.ListDiscussionsParams)
-	CreateDiscussion(w http.ResponseWriter, r *http.Request, repositoryId string, params generated.CreateDiscussionParams)
+	ListDiscussions(w http.ResponseWriter, r *http.Request, repositoryId string, params publicapi.ListDiscussionsParams)
+	CreateDiscussion(w http.ResponseWriter, r *http.Request, repositoryId string, params publicapi.CreateDiscussionParams)
 	GetDiscussion(w http.ResponseWriter, r *http.Request, repositoryId string, id string)
-	UpdateDiscussion(w http.ResponseWriter, r *http.Request, repositoryId string, id string, params generated.UpdateDiscussionParams)
-	ListDiscussionComments(w http.ResponseWriter, r *http.Request, repositoryId string, id string, params generated.ListDiscussionCommentsParams)
-	CreateDiscussionComment(w http.ResponseWriter, r *http.Request, repositoryId string, id string, params generated.CreateDiscussionCommentParams)
-	UpdateDiscussionComment(w http.ResponseWriter, r *http.Request, repositoryId string, id string, commentId string, params generated.UpdateDiscussionCommentParams)
+	UpdateDiscussion(w http.ResponseWriter, r *http.Request, repositoryId string, id string, params publicapi.UpdateDiscussionParams)
+	ListDiscussionComments(w http.ResponseWriter, r *http.Request, repositoryId string, id string, params publicapi.ListDiscussionCommentsParams)
+	CreateDiscussionComment(w http.ResponseWriter, r *http.Request, repositoryId string, id string, params publicapi.CreateDiscussionCommentParams)
+	UpdateDiscussionComment(w http.ResponseWriter, r *http.Request, repositoryId string, id string, commentId string, params publicapi.UpdateDiscussionCommentParams)
 }
 
 // AttendanceServer is the generated operation subset owned by this capability.
 type AttendanceServer interface {
-	ProposeAttendanceCorrection(w http.ResponseWriter, r *http.Request, params generated.ProposeAttendanceCorrectionParams)
+	ProposeAttendanceCorrection(w http.ResponseWriter, r *http.Request, params publicapi.ProposeAttendanceCorrectionParams)
 	GetAttendanceCorrectionStatus(w http.ResponseWriter, r *http.Request, id string)
-	ApproveAttendanceCorrection(w http.ResponseWriter, r *http.Request, id string, params generated.ApproveAttendanceCorrectionParams)
+	ApproveAttendanceCorrection(w http.ResponseWriter, r *http.Request, id string, params publicapi.ApproveAttendanceCorrectionParams)
 	GetAttendanceCorrectionReview(w http.ResponseWriter, r *http.Request, id string)
 	ListAttendanceGroups(w http.ResponseWriter, r *http.Request)
-	ListAttendanceGroupPage(w http.ResponseWriter, r *http.Request, params generated.ListAttendanceGroupPageParams)
-	ExchangeAttendanceLaunch(w http.ResponseWriter, r *http.Request, params generated.ExchangeAttendanceLaunchParams)
-	GetAttendanceMonthlyReport(w http.ResponseWriter, r *http.Request, params generated.GetAttendanceMonthlyReportParams)
-	GetAttendanceMonthlySummary(w http.ResponseWriter, r *http.Request, params generated.GetAttendanceMonthlySummaryParams)
-	SubmitAttendancePunch(w http.ResponseWriter, r *http.Request, params generated.SubmitAttendancePunchParams)
-	GetAttendanceDailyHeadcount(w http.ResponseWriter, r *http.Request, params generated.GetAttendanceDailyHeadcountParams)
-	ListAttendanceRecords(w http.ResponseWriter, r *http.Request, params generated.ListAttendanceRecordsParams)
-	GetAttendanceRecord(w http.ResponseWriter, r *http.Request, id string, params generated.GetAttendanceRecordParams)
+	ListAttendanceGroupPage(w http.ResponseWriter, r *http.Request, params publicapi.ListAttendanceGroupPageParams)
+	ExchangeAttendanceLaunch(w http.ResponseWriter, r *http.Request, params publicapi.ExchangeAttendanceLaunchParams)
+	GetAttendanceMonthlyReport(w http.ResponseWriter, r *http.Request, params publicapi.GetAttendanceMonthlyReportParams)
+	GetAttendanceMonthlySummary(w http.ResponseWriter, r *http.Request, params publicapi.GetAttendanceMonthlySummaryParams)
+	SubmitAttendancePunch(w http.ResponseWriter, r *http.Request, params publicapi.SubmitAttendancePunchParams)
+	GetAttendanceDailyHeadcount(w http.ResponseWriter, r *http.Request, params publicapi.GetAttendanceDailyHeadcountParams)
+	ListAttendanceRecords(w http.ResponseWriter, r *http.Request, params publicapi.ListAttendanceRecordsParams)
+	GetAttendanceRecord(w http.ResponseWriter, r *http.Request, id string, params publicapi.GetAttendanceRecordParams)
 	ListOwnLeaveRequests(w http.ResponseWriter, r *http.Request)
-	SubmitLeaveRequest(w http.ResponseWriter, r *http.Request, params generated.SubmitLeaveRequestParams)
-	PreflightAttendancePunch(w http.ResponseWriter, r *http.Request, params generated.PreflightAttendancePunchParams)
-	RejectAttendanceCorrection(w http.ResponseWriter, r *http.Request, id string, params generated.RejectAttendanceCorrectionParams)
-	CancelAttendanceCorrection(w http.ResponseWriter, r *http.Request, id string, params generated.CancelAttendanceCorrectionParams)
-	ListAttendanceCorrections(w http.ResponseWriter, r *http.Request, params generated.ListAttendanceCorrectionsParams)
+	SubmitLeaveRequest(w http.ResponseWriter, r *http.Request, params publicapi.SubmitLeaveRequestParams)
+	PreflightAttendancePunch(w http.ResponseWriter, r *http.Request, params publicapi.PreflightAttendancePunchParams)
+	RejectAttendanceCorrection(w http.ResponseWriter, r *http.Request, id string, params publicapi.RejectAttendanceCorrectionParams)
+	CancelAttendanceCorrection(w http.ResponseWriter, r *http.Request, id string, params publicapi.CancelAttendanceCorrectionParams)
+	ListAttendanceCorrections(w http.ResponseWriter, r *http.Request, params publicapi.ListAttendanceCorrectionsParams)
 	ListAttendanceReviewerGroups(w http.ResponseWriter, r *http.Request)
 }
 
 type MilestoneServer interface {
-	ListMilestones(w http.ResponseWriter, r *http.Request, repositoryId string, params generated.ListMilestonesParams)
-	CreateMilestone(w http.ResponseWriter, r *http.Request, repositoryId string, params generated.CreateMilestoneParams)
+	ListMilestones(w http.ResponseWriter, r *http.Request, repositoryId string, params publicapi.ListMilestonesParams)
+	CreateMilestone(w http.ResponseWriter, r *http.Request, repositoryId string, params publicapi.CreateMilestoneParams)
 	GetMilestone(w http.ResponseWriter, r *http.Request, repositoryId string, id string)
-	UpdateMilestone(w http.ResponseWriter, r *http.Request, repositoryId string, id string, params generated.UpdateMilestoneParams)
+	UpdateMilestone(w http.ResponseWriter, r *http.Request, repositoryId string, id string, params publicapi.UpdateMilestoneParams)
 }
 type StatisticsServer interface {
 	GetRepositoryStatistics(w http.ResponseWriter, r *http.Request, repositoryId string)
@@ -156,58 +156,58 @@ type RoomApprovalServer interface {
 }
 
 type GroupServer interface {
-	ListGroups(w http.ResponseWriter, r *http.Request, params generated.ListGroupsParams)
+	ListGroups(w http.ResponseWriter, r *http.Request, params publicapi.ListGroupsParams)
 	GetGroup(w http.ResponseWriter, r *http.Request, id string)
 }
 type OwnerProjectServer interface {
-	GetProjectReferenceState(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, params generated.GetProjectReferenceStateParams)
+	GetProjectReferenceState(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, params publicapi.GetProjectReferenceStateParams)
 	ListInspectionSubmissions(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, itemId string)
-	SubmitInspection(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, itemId string, params generated.SubmitInspectionParams)
-	ListProjectReferences(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, params generated.ListProjectReferencesParams)
-	AddProjectReference(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, params generated.AddProjectReferenceParams)
-	RemoveProjectReference(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, itemId string, params generated.RemoveProjectReferenceParams)
-	ListOwnerProjects(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, params generated.ListOwnerProjectsParams)
-	CreateOwnerProject(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, params generated.CreateOwnerProjectParams)
+	SubmitInspection(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, itemId string, params publicapi.SubmitInspectionParams)
+	ListProjectReferences(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, params publicapi.ListProjectReferencesParams)
+	AddProjectReference(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, params publicapi.AddProjectReferenceParams)
+	RemoveProjectReference(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, itemId string, params publicapi.RemoveProjectReferenceParams)
+	ListOwnerProjects(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, params publicapi.ListOwnerProjectsParams)
+	CreateOwnerProject(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, params publicapi.CreateOwnerProjectParams)
 	GetOwnerProject(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string)
-	UpdateOwnerProject(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, params generated.UpdateOwnerProjectParams)
-	ListOwnerProjectItems(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, params generated.ListOwnerProjectItemsParams)
-	AddOwnerProjectItem(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, params generated.AddOwnerProjectItemParams)
-	RemoveOwnerProjectItem(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, itemId string, params generated.RemoveOwnerProjectItemParams)
+	UpdateOwnerProject(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, params publicapi.UpdateOwnerProjectParams)
+	ListOwnerProjectItems(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, params publicapi.ListOwnerProjectItemsParams)
+	AddOwnerProjectItem(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, params publicapi.AddOwnerProjectItemParams)
+	RemoveOwnerProjectItem(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, itemId string, params publicapi.RemoveOwnerProjectItemParams)
 }
 
 type ObjectServer interface {
-	PrepareObjectTemplateDraft(w http.ResponseWriter, r *http.Request, params generated.PrepareObjectTemplateDraftParams)
-	ListPersonalObjectTemplates(w http.ResponseWriter, r *http.Request, params generated.ListPersonalObjectTemplatesParams)
-	CreatePersonalObjectTemplate(w http.ResponseWriter, r *http.Request, params generated.CreatePersonalObjectTemplateParams)
-	CreateObjectTemplate(w http.ResponseWriter, r *http.Request, repositoryId string, params generated.CreateObjectTemplateParams)
-	ListObjectTemplates(w http.ResponseWriter, r *http.Request, repositoryId string, params generated.ListObjectTemplatesParams)
+	PrepareObjectTemplateDraft(w http.ResponseWriter, r *http.Request, params publicapi.PrepareObjectTemplateDraftParams)
+	ListPersonalObjectTemplates(w http.ResponseWriter, r *http.Request, params publicapi.ListPersonalObjectTemplatesParams)
+	CreatePersonalObjectTemplate(w http.ResponseWriter, r *http.Request, params publicapi.CreatePersonalObjectTemplateParams)
+	CreateObjectTemplate(w http.ResponseWriter, r *http.Request, repositoryId string, params publicapi.CreateObjectTemplateParams)
+	ListObjectTemplates(w http.ResponseWriter, r *http.Request, repositoryId string, params publicapi.ListObjectTemplatesParams)
 	GetObjectTemplate(w http.ResponseWriter, r *http.Request, repositoryId string, id string)
-	InstantiateObjectTemplate(w http.ResponseWriter, r *http.Request, repositoryId string, id string, params generated.InstantiateObjectTemplateParams)
-	ExtractObjectCandidates(w http.ResponseWriter, r *http.Request, repositoryId string, params generated.ExtractObjectCandidatesParams)
-	ListObjectQuantityChanges(w http.ResponseWriter, r *http.Request, repositoryId string, params generated.ListObjectQuantityChangesParams)
-	ListObjects(w http.ResponseWriter, r *http.Request, repositoryId string, params generated.ListObjectsParams)
-	CreateObject(w http.ResponseWriter, r *http.Request, repositoryId string, params generated.CreateObjectParams)
+	InstantiateObjectTemplate(w http.ResponseWriter, r *http.Request, repositoryId string, id string, params publicapi.InstantiateObjectTemplateParams)
+	ExtractObjectCandidates(w http.ResponseWriter, r *http.Request, repositoryId string, params publicapi.ExtractObjectCandidatesParams)
+	ListObjectQuantityChanges(w http.ResponseWriter, r *http.Request, repositoryId string, params publicapi.ListObjectQuantityChangesParams)
+	ListObjects(w http.ResponseWriter, r *http.Request, repositoryId string, params publicapi.ListObjectsParams)
+	CreateObject(w http.ResponseWriter, r *http.Request, repositoryId string, params publicapi.CreateObjectParams)
 	GetObject(w http.ResponseWriter, r *http.Request, repositoryId string, id string)
-	UpdateObject(w http.ResponseWriter, r *http.Request, repositoryId string, id string, params generated.UpdateObjectParams)
+	UpdateObject(w http.ResponseWriter, r *http.Request, repositoryId string, id string, params publicapi.UpdateObjectParams)
 }
 
 // RepositorySpaceServer owns real business spaces; GroupServer handles Project-owning LINE groups.
 type RepositorySpaceServer interface {
-	ListRepositorySpaces(w http.ResponseWriter, r *http.Request, repositoryId string, params generated.ListRepositorySpacesParams)
-	CreateRepositorySpace(w http.ResponseWriter, r *http.Request, repositoryId string, params generated.CreateRepositorySpaceParams)
+	ListRepositorySpaces(w http.ResponseWriter, r *http.Request, repositoryId string, params publicapi.ListRepositorySpacesParams)
+	CreateRepositorySpace(w http.ResponseWriter, r *http.Request, repositoryId string, params publicapi.CreateRepositorySpaceParams)
 	GetRepositorySpace(w http.ResponseWriter, r *http.Request, repositoryId string, id string)
 }
 
 type JournalServer interface {
-	ListJournals(w http.ResponseWriter, r *http.Request, params generated.ListJournalsParams)
+	ListJournals(w http.ResponseWriter, r *http.Request, params publicapi.ListJournalsParams)
 	GetJournal(w http.ResponseWriter, r *http.Request, journalId string)
-	CreateJournal(w http.ResponseWriter, r *http.Request, params generated.CreateJournalParams)
+	CreateJournal(w http.ResponseWriter, r *http.Request, params publicapi.CreateJournalParams)
 }
 
 type WikiServer interface {
-	ListWikiPages(w http.ResponseWriter, r *http.Request, repositoryId string, params generated.ListWikiPagesParams)
-	CreateWikiPage(w http.ResponseWriter, r *http.Request, repositoryId string, params generated.CreateWikiPageParams)
+	ListWikiPages(w http.ResponseWriter, r *http.Request, repositoryId string, params publicapi.ListWikiPagesParams)
+	CreateWikiPage(w http.ResponseWriter, r *http.Request, repositoryId string, params publicapi.CreateWikiPageParams)
 	GetWikiPage(w http.ResponseWriter, r *http.Request, repositoryId string, id string)
 	UpdateWikiPage(w http.ResponseWriter, r *http.Request, repositoryId string, id string)
-	ListWikiRevisions(w http.ResponseWriter, r *http.Request, repositoryId string, id string, params generated.ListWikiRevisionsParams)
+	ListWikiRevisions(w http.ResponseWriter, r *http.Request, repositoryId string, id string, params publicapi.ListWikiRevisionsParams)
 }

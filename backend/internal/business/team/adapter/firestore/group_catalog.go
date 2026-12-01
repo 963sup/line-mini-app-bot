@@ -3,8 +3,9 @@ package teamdb
 import (
 	"context"
 	"encoding/base64"
-	organizationentity "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
 	"strings"
+
+	organizationentity "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
 
 	"cloud.google.com/go/firestore"
 	teamdto "github.com/963sup/line-mini-app-bot/internal/business/team/application/dto"

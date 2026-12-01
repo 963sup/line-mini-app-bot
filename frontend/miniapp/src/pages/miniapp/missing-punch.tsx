@@ -1,4 +1,4 @@
-import { View as MissingPunch } from "@/business/attendance/corrections/View";
+import { AttendanceCorrectionsView as MissingPunch } from "@/business/attendance/corrections/AttendanceCorrectionsView";
 import { RouteContent } from "@/shell/RouteContent";
 import { Shell } from "@/shell/Shell";
 

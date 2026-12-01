@@ -140,8 +140,10 @@ func (s *Summary) unsendOperation(ctx context.Context, g, id string) error {
 	query := root.Collection("summaryJobs").Where("Sources", "array-contains", id).Limit(100)
 	return s.cleanPages(ctx, query, func(tx *firestore.Transaction, ref *firestore.DocumentRef) error {
 		return tx.Update(ref, []firestore.Update{
-			{Path: "Result", Value: ""}, {Path: "Sources", Value: []string{}},
-			{Path: "SourceEdits", Value: []int64{}}, {Path: "Status", Value: "done"},
+			{Path: "Result", Value: ""},
+			{Path: "Sources", Value: []string{}},
+			{Path: "SourceEdits", Value: []int64{}},
+			{Path: "Status", Value: "done"},
 		})
 	})
 }

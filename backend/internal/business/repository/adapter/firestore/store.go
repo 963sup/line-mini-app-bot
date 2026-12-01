@@ -3,11 +3,11 @@ package firestore
 import (
 	authorizationdomain "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
 	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
-	issuedto "github.com/963sup/line-mini-app-bot/internal/business/issue/application/dto"
 	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repositoryport "github.com/963sup/line-mini-app-bot/internal/business/repository/application/port"
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repostats "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity/statistics"
 )
 
 import (
@@ -31,7 +31,7 @@ type Store struct {
 
 	FormalOwner         func(*firestore.Transaction, *firestore.DocumentRef, string) (string, error)
 	OrganizationVisible func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
-	CountIssues         func(func(firestore.Query) *firestore.DocumentIterator, *firestore.DocumentRef, string) (issuedto.StateCounts, error)
+	CountIssues         func(*firestore.Transaction, *firestore.DocumentRef) (repostats.IssueCounts, error)
 	CountDiscussions    func(*firestore.Transaction, *firestore.DocumentRef) (int64, error)
 	CountMilestones     func(*firestore.Transaction, *firestore.DocumentRef) (int64, error)
 	CountProjects       func(*firestore.Transaction, string, string, string) (int64, error)

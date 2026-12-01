@@ -21,8 +21,8 @@ import (
 
 	"cloud.google.com/go/firestore"
 
+	firestoreutil "github.com/963sup/line-mini-app-bot/internal/platform/firestore"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
-	"github.com/963sup/line-mini-app-bot/internal/platform/grpcstatus"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -106,7 +106,7 @@ func translate(err error) error {
 	case errors.Is(err, repositoryentity.ErrCreationConflict):
 		return discussionentity.ErrCreationConflict
 	default:
-		return grpcstatus.NormalizeContextError(err)
+		return firestoreutil.NormalizeContextError(err)
 	}
 }
 

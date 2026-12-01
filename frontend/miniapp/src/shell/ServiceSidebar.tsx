@@ -178,9 +178,9 @@ function NavigationSidebar({
   const tools = [
     {
       name: "文件辨識",
-      url: "/miniapp/object-recognition",
+      url: "/miniapp/document-recognition",
       icon: FileText,
-      isActive: workflow === "object-recognition",
+      isActive: workflow === "document-recognition",
     },
     {
       name: "物件範本",
@@ -190,15 +190,15 @@ function NavigationSidebar({
     },
     {
       name: "PDF 擷取",
-      url: "/miniapp/poppler",
+      url: "/miniapp/pdf-text-extraction",
       icon: FileText,
-      isActive: workflow === "poppler",
+      isActive: workflow === "pdf-text-extraction",
     },
     {
       name: "定位測試",
-      url: "/location",
+      url: "/geolocation-test",
       icon: MapPin,
-      isActive: workflow === "location",
+      isActive: workflow === "geolocation-test",
     },
   ];
   return (

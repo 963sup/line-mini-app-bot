@@ -1,10 +1,10 @@
 package firestore_test
 
 import (
+	membershiptest "github.com/963sup/line-mini-app-bot/internal/business/internal/testfixture"
 	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
 	projectapp "github.com/963sup/line-mini-app-bot/internal/business/project/application"
 	projectDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/project/domain/entity"
-	membershiptest "github.com/963sup/line-mini-app-bot/internal/testutil/membership"
 )
 
 import (

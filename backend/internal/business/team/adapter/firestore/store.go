@@ -3,12 +3,13 @@ package teamdb
 import (
 	"context"
 	"errors"
-	enterprisedto "github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/dto"
-	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
-	organizationdto "github.com/963sup/line-mini-app-bot/internal/business/organization/application/dto"
 	"slices"
 	"strings"
 	"time"
+
+	enterprisedto "github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/dto"
+	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
+	organizationdto "github.com/963sup/line-mini-app-bot/internal/business/organization/application/dto"
 
 	"cloud.google.com/go/firestore"
 	authorizationdomain "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
@@ -407,6 +408,7 @@ func (s Store) managedTeam(tx *firestore.Transaction, root, ref *firestore.Docum
 
 	return team, snap.UpdateTime, nil
 }
+
 func (s Store) GetLineBinding(ctx context.Context, actor, id string) (*string, error) {
 	if !validTeamID(id) {
 		return nil, organizationentity.ErrInvalid

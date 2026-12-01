@@ -1,9 +1,9 @@
 import { Shell } from "../../shell/Shell";
-import { View } from "../../business/attendance/punch/View";
+import { AttendancePunchView } from "../../business/attendance/punch/AttendancePunchView";
 export default function Page() {
   return (
     <Shell title="打卡" workflow="punch">
-      <View />
+      <AttendancePunchView />
     </Shell>
   );
 }

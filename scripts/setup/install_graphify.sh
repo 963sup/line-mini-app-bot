@@ -11,6 +11,7 @@ fi
 package=$(<"$root/scripts/tooling/graphify-package.txt")
 readonly mcp_package='mcp==1.25.0'
 readonly anyio_package='anyio==4.14.2'
+readonly boto3_package='boto3==1.44.16'
 export UV_CACHE_DIR="$root/.cache/uv"
 export UV_PYTHON_INSTALL_DIR="$root/.cache/codex-mcp/python"
 export UV_PYTHON_PREFERENCE=only-managed
@@ -38,11 +39,11 @@ assert Path(sys.base_prefix).resolve().is_relative_to(Path(sys.argv[2]).resolve(
 for requirement in sys.argv[3:]:
     name, version = requirement.split("==", 1)
     assert metadata.version(name.split("[", 1)[0]) == version
-' "$graphify_python_version" "$UV_PYTHON_INSTALL_DIR" "$package" "$anyio_package" "$mcp_package"
+' "$graphify_python_version" "$UV_PYTHON_INSTALL_DIR" "$package" "$anyio_package" "$mcp_package" "$boto3_package"
 }
 if [[ ${1:-} == --update ]] || ! verify_environment >/dev/null 2>&1; then
   "$uv" tool install --python "$graphify_python_version" --force --link-mode=copy \
-    --with "$anyio_package" --with "$mcp_package" "$package"
+    --with "$anyio_package" --with "$mcp_package" --with "$boto3_package" "$package"
   graphify_python=$(sed -n '1s/^#!//p' "$UV_TOOL_BIN_DIR/graphify-mcp")
 fi
 

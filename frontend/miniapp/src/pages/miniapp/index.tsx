@@ -1,6 +1,6 @@
 import { ResourceSection } from "@/navigation/home/ResourceSection";
 import { Shell } from "../../shell/Shell";
-import { View } from "../../navigation/home/View";
+import { HomeView } from "../../navigation/home/HomeView";
 import { useRouter } from "next/router";
 import { OrganizationPage } from "@/business/organization/OrganizationPage";
 import { useOrganizationSelection } from "@/business/organization/OrganizationSelection";
@@ -41,7 +41,7 @@ export default function Page() {
         ) ? (
         <ResourceSection section={query.section} group={String(query.setupGroup || "")} />
       ) : (
-        <View />
+        <HomeView />
       )}
     </Shell>
   );

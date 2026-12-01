@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generatedinternal"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/worker"
 )
 
 var requestIDPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
@@ -36,7 +36,7 @@ func SummaryWorker(service *summaryapp.Service, verifier WorkerVerifier) http.Ha
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
-		var input generatedinternal.SummaryJob
+		var input workerapi.SummaryJob
 		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048))
 		decoder.DisallowUnknownFields()
 		if e := decoder.Decode(&input); e != nil || !lineid.ValidGroup(input.Group) || !requestIDPattern.MatchString(input.Id) {

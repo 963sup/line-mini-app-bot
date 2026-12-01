@@ -6,7 +6,7 @@ import { pressButton } from "./sidebar_dom";
 import { Shell } from "./shell_fixture";
 import TemplatePage from "../src/pages/miniapp/object-templates";
 import { MiniAppProviders } from "../src/shell/MiniAppProviders";
-import { View } from "../src/business/object/View";
+import { ObjectView } from "../src/business/object/ObjectView";
 
 const rid = "a".repeat(32),
   tid = "b".repeat(32),
@@ -94,7 +94,7 @@ async function fixture(handle: (r: Request) => Promise<Response>, standalone = f
         </MiniAppProviders>
       ) : (
         <Shell title="測試" workflow="projects">
-          <View repositoryId={rid} />
+          <ObjectView repositoryId={rid} />
         </Shell>
       ),
     );

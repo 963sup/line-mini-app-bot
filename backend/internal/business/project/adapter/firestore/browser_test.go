@@ -1,7 +1,6 @@
 package firestore_test
 
 import (
-	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +8,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+
+	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
 
 	"cloud.google.com/go/firestore"
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"

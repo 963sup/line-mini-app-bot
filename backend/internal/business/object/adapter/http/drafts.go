@@ -10,11 +10,11 @@ import (
 	objectport "github.com/963sup/line-mini-app-bot/internal/business/object/application/port"
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 )
 
-func (s *objectServer) PrepareObjectTemplateDraft(w http.ResponseWriter, r *http.Request, _ generated.PrepareObjectTemplateDraftParams) {
-	var in generated.ObjectTemplateDraftRequest
+func (s *objectServer) PrepareObjectTemplateDraft(w http.ResponseWriter, r *http.Request, _ publicapi.PrepareObjectTemplateDraftParams) {
+	var in publicapi.ObjectTemplateDraftRequest
 	if !httptransport.ReadJSON(w, r, &in, "草稿請求無效。") {
 		return
 	}
@@ -42,16 +42,16 @@ func (s *objectServer) PrepareObjectTemplateDraft(w http.ResponseWriter, r *http
 		}
 		return
 	}
-	nodes := make([]generated.ObjectTemplateDraftNode, len(result.Draft.Nodes))
+	nodes := make([]publicapi.ObjectTemplateDraftNode, len(result.Draft.Nodes))
 	for i, n := range result.Draft.Nodes {
-		nodes[i] = generated.ObjectTemplateDraftNode{Id: n.ID, Name: n.Name, ParentId: optional(n.ParentID), Unit: optional(n.Unit)}
+		nodes[i] = publicapi.ObjectTemplateDraftNode{Id: n.ID, Name: n.Name, ParentId: optional(n.ParentID), Unit: optional(n.Unit)}
 	}
-	candidates := make([]generated.ObjectCandidate, len(result.Candidates))
+	candidates := make([]publicapi.ObjectCandidate, len(result.Candidates))
 	for i, c := range result.Candidates {
-		candidates[i] = generated.ObjectCandidate{Name: c.Name, Quote: c.Quote, Quantity: c.Quantity, Unit: c.Unit, Location: c.Location}
+		candidates[i] = publicapi.ObjectCandidate{Name: c.Name, Quote: c.Quote, Quantity: c.Quantity, Unit: c.Unit, Location: c.Location}
 		if len(c.CategoryPath) > 0 {
 			candidates[i].CategoryPath = &c.CategoryPath
 		}
 	}
-	httptransport.WriteJSON(w, 200, generated.ObjectTemplateDraftResult{CandidateIndexByNode: &result.CandidateIndexByNode, Draft: generated.ObjectTemplateDraft{Name: result.Draft.Name, Nodes: nodes}, Warnings: result.Warnings, Candidates: candidates})
+	httptransport.WriteJSON(w, 200, publicapi.ObjectTemplateDraftResult{CandidateIndexByNode: &result.CandidateIndexByNode, Draft: publicapi.ObjectTemplateDraft{Name: result.Draft.Name, Nodes: nodes}, Warnings: result.Warnings, Candidates: candidates})
 }

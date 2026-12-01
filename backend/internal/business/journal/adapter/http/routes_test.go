@@ -11,7 +11,7 @@ import (
 	journaldto "github.com/963sup/line-mini-app-bot/internal/business/journal/application/dto"
 	journalentity "github.com/963sup/line-mini-app-bot/internal/business/journal/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 )
 
 type testAuth struct{}
@@ -110,7 +110,7 @@ func TestJournalRoutes(t *testing.T) {
 			t.Fatal("ordinary feed must omit progress")
 		}
 		chart := call("GET", base+"?repositoryId="+repo+"&includeProgress=true", "", true, 200)
-		var dashboard generated.JournalPage
+		var dashboard publicapi.JournalPage
 		if err := json.Unmarshal([]byte(chart), &dashboard); err != nil || len(dashboard.Items) != 1 || dashboard.Items[0].Progress == nil {
 			t.Fatalf("missing dashboard progress: %s", chart)
 		}
@@ -118,14 +118,14 @@ func TestJournalRoutes(t *testing.T) {
 		if len(rows) != 3 || rows[0].Name != "鋪設" || rows[0].Today == nil || *rows[0].Today != 40 || rows[0].Tomorrow != nil || rows[2].Tomorrow == nil || *rows[2].Tomorrow != 50 || rows[2].Today != nil {
 			t.Fatalf("incorrect progress: %s", chart)
 		}
-		var created generated.Journal
+		var created publicapi.Journal
 		if err := json.Unmarshal([]byte(response), &created); err != nil || len(created.TodayItems) != 2 || len(created.TomorrowItems) != 1 || created.TodayItems[0].ObjectId != objectID || len(created.TodayItems[0].SpaceIds) != 1 || created.TomorrowItems[0].ObjectId != objectID {
 			t.Fatalf("selection lost in response: %s (%v)", response, err)
 		}
 		f.saved.Today[0].ObjectName, f.saved.Today[0].SpaceNames = "父 › 子", []string{"作業區"}
 		f.saved.Tomorrow[0].ObjectName, f.saved.Tomorrow[0].SpaceNames = "父", []string{"作業區"}
 		response = call("GET", base+"/"+f.saved.ID, "", true, 200)
-		var returned generated.Journal
+		var returned publicapi.Journal
 		if err := json.Unmarshal([]byte(response), &returned); err != nil || len(returned.TodayItems) != 2 || len(returned.TomorrowItems) != 1 || returned.TodayItems[0].ObjectName != "父 › 子" || len(returned.TodayItems[0].SpaceNames) != 1 || returned.TodayItems[0].SpaceNames[0] != "作業區" || returned.TomorrowItems[0].ObjectName != "父" {
 			t.Fatalf("server snapshots lost in response: %s (%v)", response, err)
 		}
@@ -136,7 +136,7 @@ func TestJournalRoutes(t *testing.T) {
 		r := httptest.NewRequest("POST", base, strings.NewReader(spoofed))
 		r = r.WithContext(authentication.WithPrincipal(r.Context(), authentication.Principal{ID: "actor"}))
 		w := httptest.NewRecorder()
-		(&journalServer{f}).CreateJournal(w, r, generated.CreateJournalParams{IdempotencyKey: key})
+		(&journalServer{f}).CreateJournal(w, r, publicapi.CreateJournalParams{IdempotencyKey: key})
 		if w.Code != 201 || f.saved.Today[0].ObjectName != "" || len(f.saved.Today[0].SpaceNames) != 0 {
 			t.Fatalf("adapter accepted client snapshots: %d %+v", w.Code, f.saved.Today[0])
 		}

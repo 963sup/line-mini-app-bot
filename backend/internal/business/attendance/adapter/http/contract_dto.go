@@ -5,30 +5,30 @@ import (
 	attendanceentity "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/entity"
 	attendanceservice "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/service"
 	attendancevalueobject "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/valueobject"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 )
 
-func intervalViews(source []attendancevalueobject.Interval) []generated.Interval {
+func intervalViews(source []attendancevalueobject.Interval) []publicapi.Interval {
 	if source == nil {
 		return nil
 	}
-	result := make([]generated.Interval, len(source))
+	result := make([]publicapi.Interval, len(source))
 	for i, v := range source {
-		result[i] = generated.Interval{Start: v.Start, End: v.End}
+		result[i] = publicapi.Interval{Start: v.Start, End: v.End}
 	}
 	return result
 }
 
-func calculationView(source attendanceservice.Result) generated.Calculation {
+func calculationView(source attendanceservice.Result) publicapi.Calculation {
 	intervals := intervalViews(source.Intervals)
-	var issues []generated.CalculationIssue
+	var issues []publicapi.CalculationIssue
 	if source.Issues != nil {
-		issues = make([]generated.CalculationIssue, len(source.Issues))
+		issues = make([]publicapi.CalculationIssue, len(source.Issues))
 		for i, v := range source.Issues {
-			issues[i] = generated.CalculationIssue{SessionID: v.SessionID, Code: v.Code}
+			issues[i] = publicapi.CalculationIssue{SessionID: v.SessionID, Code: v.Code}
 		}
 	}
-	return generated.Calculation{AttendanceMinutes: &source.AttendanceMinutes, EstimatedMinutes: &source.EstimatedTotalMinutes, Unconfirmed: pointerInt64(source.Unconfirmed), Uncalculable: pointerInt64(source.Uncalculable), Duration: int64(source.Duration), EventIDs: &source.EventIDs, Intervals: &intervals, Issues: &issues, Minutes: source.ConfirmedNetMinutes, Pending: int64(source.Pending), Version: source.Version}
+	return publicapi.Calculation{AttendanceMinutes: &source.AttendanceMinutes, EstimatedMinutes: &source.EstimatedTotalMinutes, Unconfirmed: pointerInt64(source.Unconfirmed), Uncalculable: pointerInt64(source.Uncalculable), Duration: int64(source.Duration), EventIDs: &source.EventIDs, Intervals: &intervals, Issues: &issues, Minutes: source.ConfirmedNetMinutes, Pending: int64(source.Pending), Version: source.Version}
 }
 
 func optionalValue[T any](p *T) T {
@@ -39,7 +39,7 @@ func optionalValue[T any](p *T) T {
 	return zero
 }
 
-func correctionInput(source generated.CorrectionSubmission) attendanceentity.Correction {
+func correctionInput(source publicapi.CorrectionSubmission) attendanceentity.Correction {
 	var breaks []attendancevalueobject.Interval
 	if source.Breaks != nil && *source.Breaks != nil {
 		breaks = make([]attendancevalueobject.Interval, len(*source.Breaks))
@@ -50,37 +50,37 @@ func correctionInput(source generated.CorrectionSubmission) attendanceentity.Cor
 	return attendanceentity.Correction{ID: optionalValue(source.Id), GroupID: source.GroupId, RecordID: optionalValue(source.RecordId), ExpectedEventSequence: optionalValue(source.ExpectedEventSequence), ExpectedRevision: optionalValue(source.ExpectedRevision), Reason: optionalValue(source.Reason), Start: optionalValue(source.Start), End: optionalValue(source.End), Breaks: breaks, RestConfirmed: optionalValue(source.RestConfirmed)}
 }
 
-func correctionView(source attendanceentity.Correction) generated.CorrectionReview {
+func correctionView(source attendanceentity.Correction) publicapi.CorrectionReview {
 	breaks := intervalViews(source.Breaks)
-	return generated.CorrectionReview{Id: source.ID, GroupId: source.GroupID, RecordId: source.RecordID, ExpectedEventSequence: source.ExpectedEventSequence, ExpectedRevision: source.ExpectedRevision, Reason: source.Reason, Start: source.Start, End: source.End, Breaks: &breaks, RestConfirmed: source.RestConfirmed}
+	return publicapi.CorrectionReview{Id: source.ID, GroupId: source.GroupID, RecordId: source.RecordID, ExpectedEventSequence: source.ExpectedEventSequence, ExpectedRevision: source.ExpectedRevision, Reason: source.Reason, Start: source.Start, End: source.End, Breaks: &breaks, RestConfirmed: source.RestConfirmed}
 }
 
-func positionView(source *attendancevalueobject.Position) *generated.NullablePosition {
+func positionView(source *attendancevalueobject.Position) *publicapi.NullablePosition {
 	if source == nil {
 		return nil
 	}
-	return &generated.NullablePosition{Latitude: source.Latitude, Longitude: source.Longitude, AccuracyMeters: source.AccuracyMeters, CapturedAt: source.CapturedAt}
+	return &publicapi.NullablePosition{Latitude: source.Latitude, Longitude: source.Longitude, AccuracyMeters: source.AccuracyMeters, CapturedAt: source.CapturedAt}
 }
 
-func legacyRecordView(source attendanceentity.Record) generated.StoredRecord {
+func legacyRecordView(source attendanceentity.Record) publicapi.StoredRecord {
 	view := recordView(source)
-	return generated.StoredRecord{BreakStartedAt: view.BreakStartedAt, Breaks: view.Breaks, ClockInAt: view.ClockInAt, ClockOutAt: view.ClockOutAt, EventSequence: view.EventSequence, GroupID: view.GroupID, RebuildIssues: view.RebuildIssues, RecordID: view.RecordID, RestConfirmed: view.RestConfirmed, Revision: view.Revision, CorrectionID: source.CorrectionID, LastAppliedAt: source.LastAppliedAt, SourceEventIDs: &source.SourceEventIDs, SchemaVersion: int64(source.SchemaVersion), ClockInPosition: positionView(source.ClockInPosition), ClockOutPosition: positionView(source.ClockOutPosition)}
+	return publicapi.StoredRecord{BreakStartedAt: view.BreakStartedAt, Breaks: view.Breaks, ClockInAt: view.ClockInAt, ClockOutAt: view.ClockOutAt, EventSequence: view.EventSequence, GroupID: view.GroupID, RebuildIssues: view.RebuildIssues, RecordID: view.RecordID, RestConfirmed: view.RestConfirmed, Revision: view.Revision, CorrectionID: source.CorrectionID, LastAppliedAt: source.LastAppliedAt, SourceEventIDs: &source.SourceEventIDs, SchemaVersion: int64(source.SchemaVersion), ClockInPosition: positionView(source.ClockInPosition), ClockOutPosition: positionView(source.ClockOutPosition)}
 }
 
-func monthlyView(source attendancedto.MonthlyReport) generated.MonthlyReport {
-	var records []generated.StoredRecord
+func monthlyView(source attendancedto.MonthlyReport) publicapi.MonthlyReport {
+	var records []publicapi.StoredRecord
 	if source.Records != nil {
-		records = make([]generated.StoredRecord, len(source.Records))
+		records = make([]publicapi.StoredRecord, len(source.Records))
 		for i, v := range source.Records {
 			records[i] = legacyRecordView(v)
 		}
 	}
-	return generated.MonthlyReport{Start: source.Start, Records: &records, Calculation: calculationView(source.Calculation), CorrectionIDs: &source.CorrectionIDs}
+	return publicapi.MonthlyReport{Start: source.Start, Records: &records, Calculation: calculationView(source.Calculation), CorrectionIDs: &source.CorrectionIDs}
 }
 
 func pointerInt64(value int) *int64 { converted := int64(value); return &converted }
 
-func correctionDetailsView(source attendancedto.CorrectionDetails, review bool) generated.CorrectionReview {
+func correctionDetailsView(source attendancedto.CorrectionDetails, review bool) publicapi.CorrectionReview {
 	view := correctionView(source.Correction)
 	pending := source.Status == "pending"
 	undecided := pending || source.Status == "stale"
@@ -88,7 +88,7 @@ func correctionDetailsView(source attendancedto.CorrectionDetails, review bool) 
 	view.CanReject = review && undecided
 	view.CanCancel = !review && undecided
 	view.ApplicantName = &source.ApplicantName
-	state := generated.CorrectionLifecycleState(source.Status)
+	state := publicapi.CorrectionLifecycleState(source.Status)
 	view.Status, view.DecisionReason, view.NewRecord = &state, &source.DecisionReason, &source.NewRecord
 	if !source.CreatedAt.IsZero() {
 		view.CreatedAt = &source.CreatedAt

@@ -8,9 +8,11 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/963sup/line-mini-app-bot/internal/platform/authentication/session"
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
+
+	"github.com/963sup/line-mini-app-bot/internal/business/identity/application/session"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 )
 
 const sessionCookie = "__Host-session"
@@ -103,7 +105,7 @@ func (a *Authenticator) createSession(w http.ResponseWriter, r *http.Request) {
 	if len(cookies) == 1 {
 		previous = cookies[0].Value
 	}
-	value, token, csrf, err := a.Sessions.Create(r.Context(), user, previous)
+	value, token, csrf, err := a.Sessions.Create(r.Context(), session.User(user), previous)
 	if err != nil {
 		a.sessionError(w, err)
 		return
@@ -112,8 +114,8 @@ func (a *Authenticator) createSession(w http.ResponseWriter, r *http.Request) {
 		Name: sessionCookie, Value: token, Path: "/", Secure: true, HttpOnly: true,
 		SameSite: http.SameSiteLaxMode, Expires: value.ExpiresAt, MaxAge: max(1, int(time.Until(value.ExpiresAt).Seconds())),
 	})
-	httptransport.WriteJSON(w, 200, generated.SessionResponse{
-		User:      generated.CurrentUser{UserId: accountID, DisplayName: user.Name},
+	httptransport.WriteJSON(w, 200, publicapi.SessionResponse{
+		User:      publicapi.CurrentUser{UserId: accountID, DisplayName: user.Name},
 		CsrfToken: csrf, ExpiresAt: value.ExpiresAt,
 	})
 }
@@ -190,7 +192,7 @@ func (a *Authenticator) refreshSession(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	accountID, _, ok := a.actor(w, r, current.User, true)
+	accountID, _, ok := a.actor(w, r, authentication.Principal(current.User), true)
 	if !ok {
 		return
 	}
@@ -204,8 +206,8 @@ func (a *Authenticator) refreshSession(w http.ResponseWriter, r *http.Request) {
 		Name: sessionCookie, Value: cookies[0].Value, Path: "/", Secure: true, HttpOnly: true,
 		SameSite: http.SameSiteLaxMode, Expires: value.ExpiresAt, MaxAge: max(1, int(time.Until(value.ExpiresAt).Seconds())),
 	})
-	httptransport.WriteJSON(w, 200, generated.SessionResponse{
-		User:      generated.CurrentUser{UserId: accountID, DisplayName: value.User.Name},
+	httptransport.WriteJSON(w, 200, publicapi.SessionResponse{
+		User:      publicapi.CurrentUser{UserId: accountID, DisplayName: value.User.Name},
 		CsrfToken: tokens[0], ExpiresAt: value.ExpiresAt,
 	})
 }

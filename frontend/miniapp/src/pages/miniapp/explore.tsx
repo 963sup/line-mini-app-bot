@@ -1,10 +1,10 @@
-import { View } from "@/business/explore/View";
+import { ExploreView } from "@/business/explore/ExploreView";
 import { Shell } from "@/shell/Shell";
 
 export default function Page() {
   return (
     <Shell title="探索儲存庫" workflow="explore">
-      <View />
+      <ExploreView />
     </Shell>
   );
 }

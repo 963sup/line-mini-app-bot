@@ -15,7 +15,7 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	middleware "github.com/oapi-codegen/nethttp-middleware"
 )
@@ -86,8 +86,8 @@ func Register(mux *http.ServeMux, service *spaceapp.Service, auth Authenticator)
 	})
 }
 
-func view(i spaceentity.Space) generated.RepositorySpace {
-	return generated.RepositorySpace{Id: i.ID, RepositoryId: i.RepositoryID, Name: i.Name, CreatorId: i.CreatorID, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt}
+func view(i spaceentity.Space) publicapi.RepositorySpace {
+	return publicapi.RepositorySpace{Id: i.ID, RepositoryId: i.RepositoryID, Name: i.Name, CreatorId: i.CreatorID, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt}
 }
 
 func writeError(w http.ResponseWriter, e error) bool {
@@ -107,7 +107,7 @@ func writeError(w http.ResponseWriter, e error) bool {
 	return true
 }
 
-func (s *spaceServer) ListRepositorySpaces(w http.ResponseWriter, r *http.Request, rid string, p generated.ListRepositorySpacesParams) {
+func (s *spaceServer) ListRepositorySpaces(w http.ResponseWriter, r *http.Request, rid string, p publicapi.ListRepositorySpacesParams) {
 	cursor := ""
 	if p.Cursor != nil {
 		cursor = *p.Cursor
@@ -116,11 +116,11 @@ func (s *spaceServer) ListRepositorySpaces(w http.ResponseWriter, r *http.Reques
 	if writeError(w, e) {
 		return
 	}
-	items := make([]generated.RepositorySpace, 0, len(page.Items))
+	items := make([]publicapi.RepositorySpace, 0, len(page.Items))
 	for _, i := range page.Items {
 		items = append(items, view(i))
 	}
-	httptransport.WriteJSON(w, 200, generated.RepositorySpacePage{Items: items, NextCursor: page.NextCursor})
+	httptransport.WriteJSON(w, 200, publicapi.RepositorySpacePage{Items: items, NextCursor: page.NextCursor})
 }
 
 func (s *spaceServer) GetRepositorySpace(w http.ResponseWriter, r *http.Request, rid, id string) {
@@ -130,8 +130,8 @@ func (s *spaceServer) GetRepositorySpace(w http.ResponseWriter, r *http.Request,
 	}
 }
 
-func (s *spaceServer) CreateRepositorySpace(w http.ResponseWriter, r *http.Request, rid string, p generated.CreateRepositorySpaceParams) {
-	var in generated.RepositorySpaceCreation
+func (s *spaceServer) CreateRepositorySpace(w http.ResponseWriter, r *http.Request, rid string, p publicapi.CreateRepositorySpaceParams) {
+	var in publicapi.RepositorySpaceCreation
 	if !httptransport.ReadJSON(w, r, &in, "空間資料無效。") {
 		return
 	}

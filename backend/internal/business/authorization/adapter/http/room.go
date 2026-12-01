@@ -10,7 +10,7 @@ import (
 	authorizationdomain "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 )
 
 type Handler struct {
@@ -29,7 +29,7 @@ func (s Handler) SetGroupBindingRequest(w http.ResponseWriter, r *http.Request, 
 		httptransport.WriteAPIError(w, 503, "not_configured", "聊天室驗證尚未設定。")
 		return
 	}
-	var input generated.SetGroupBindingRequestJSONBody
+	var input publicapi.SetGroupBindingRequestJSONBody
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
 	if !httptransport.ReadJSON(w, r, &input, "申請內容無效。") {
 		return

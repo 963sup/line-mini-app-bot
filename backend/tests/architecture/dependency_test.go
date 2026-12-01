@@ -57,10 +57,9 @@ func TestDependencyBoundaries(t *testing.T) {
 		"platform/authentication":                 {},
 	}
 	allowedTransport := map[string][]string{
-		"transport/line":             {"platform/authentication", "platform/line", "platform/line/lineid"},
-		"transport/http/api":         {"transport/http", "transport/http/api/generated"},
-		"transport/http/geolocation": {"transport/http/browser"},
-		"transport/line/navigation":  {"transport/line"},
+		"transport/line":            {"platform/authentication", "platform/line", "platform/line/lineid"},
+		"transport/http/api":        {"transport/http", "transport/http/api/generated/public"},
+		"transport/line/navigation": {"transport/line"},
 	}
 
 	used := map[[2]string]bool{}
@@ -106,21 +105,39 @@ func TestDependencyBoundaries(t *testing.T) {
 			collection, _ := strconv.Unquote(name.Value)
 			var owner string
 			switch collection {
+			case "attendanceEvents", "attendanceLaunches", "attendanceCorrections":
+				owner = "attendance"
+			case "issues":
+				owner = "issue"
+			case "discussions":
+				owner = "discussion"
+			case "objects", "objectTemplates", "objectQuantityOutbox":
+				owner = "object"
+			case "projects", "projectCreationScopes":
+				owner = "project"
+			case "journalReceipts", "journalGroups", "journalRepositories":
+				owner = "journal"
+			case "summaryJobs", "summaryMessages":
+				owner = "summary"
+			case "repositoryLineBindings", "repositoryUsers":
+				owner = "repository"
+			case "organizationPreferences":
+				owner = "organization"
 			case "bindingRequests", "operatorChanges", "lineGroupSetupOperators":
 				owner = "authorization"
-			case "externalIdentities":
+			case "externalIdentities", "sessions":
 				owner = "identity"
-			case "enterprises":
+			case "enterprises", "enterpriseEntitlements":
 				owner = "enterprise"
 			case "resourceMembershipStates":
-				if dir != "testutil/membership" {
+				if dir != "business/internal/testfixture" {
 					owner = "organization"
 				}
 			case "memberships", "membershipInvitations", "membershipDepartures":
-				if dir != "testutil/membership" {
+				if dir != "business/internal/testfixture" {
 					owner = "membership"
 				}
-			case "enterpriseTeams":
+			case "enterpriseTeams", "teamLineGroups":
 				owner = "team"
 			case "users":
 				// channels/{channel}/users is a separate project/attendance namespace.
@@ -141,7 +158,7 @@ func TestDependencyBoundaries(t *testing.T) {
 				return true
 			}
 			switch collection {
-			case "repositories", "issues", "discussions", "objects":
+			case "repositories":
 				t.Errorf("%s accesses %s directly; use the source owner's transaction reader", rel, collection)
 			}
 			return true
@@ -171,17 +188,17 @@ func TestDependencyBoundaries(t *testing.T) {
 					return true
 				})
 			}
-			if strings.HasPrefix(dependency, module+"testutil/") && !strings.HasPrefix(dir, "testutil/") {
+			if dependency == module+"business/internal/testfixture" || strings.HasPrefix(dependency, module+"business/internal/testfixture/") {
 				t.Errorf("%s imports test fixture %s", rel, dependency)
 			}
 			if target, ok := strings.CutPrefix(dependency, module); ok {
 				used[[2]string{dir, target}] = true
 			}
 			targetParts := strings.Split(strings.TrimPrefix(dependency, module), "/")
-			if len(parts) >= 4 && parts[0] == "business" && parts[2] == "adapter" && parts[3] == "firestore" &&
+			if len(parts) >= 2 && parts[0] == "business" &&
 				strings.HasPrefix(dependency, module) && len(targetParts) >= 4 && targetParts[0] == "business" &&
-				targetParts[1] != "internal" && targetParts[1] != parts[1] && targetParts[2] == "adapter" && targetParts[3] == "firestore" {
-				t.Errorf("%s imports unapproved cross-domain dependency %s; inject the owner's transaction operation", rel, dependency)
+				targetParts[1] != "internal" && targetParts[1] != parts[1] && targetParts[2] == "adapter" {
+				t.Errorf("%s imports unapproved cross-domain dependency %s; inject the owner's capability through bootstrap", rel, dependency)
 			}
 			lineFeatureAdapter := len(parts) >= 4 && parts[0] == "business" && parts[2] == "adapter" && parts[3] == "line"
 			if strings.HasPrefix(dependency, "github.com/line/line-bot-sdk-go/") && parts[0] != "bootstrap" && !strings.HasPrefix(dir+"/", "platform/line/") && !strings.HasPrefix(dir+"/", "transport/line/") && !lineFeatureAdapter {
@@ -211,7 +228,8 @@ func TestDependencyBoundaries(t *testing.T) {
 					sameCore = strings.HasPrefix(target+"/", context+"domain/") ||
 						parts[2] == "application" && strings.HasPrefix(target+"/", context+"application/")
 				}
-				if strings.Contains(strings.Split(dependency, "/")[0], ".") && !(strings.HasPrefix(dependency, module) && (sameCore || slices.Contains(allowed, target))) {
+				permitted := strings.HasPrefix(dependency, module) && (sameCore || slices.Contains(allowed, target))
+				if strings.Contains(strings.Split(dependency, "/")[0], ".") && !permitted {
 					t.Errorf("core %s imports non-core implementation %s", rel, dependency)
 				}
 			}
@@ -222,7 +240,7 @@ func TestDependencyBoundaries(t *testing.T) {
 				if dependency == module+"platform/line" {
 					t.Errorf("HTTP adapter %s imports the LINE provider client", rel)
 				}
-				for _, outgoing := range []string{"/firestore", "/cloudtasks", "/summarizer", "/cwa", "/poppler", "/openai", "/platform/google"} {
+				for _, outgoing := range []string{"/firestore", "/cloudtasks", "/summarizer", "/cwa", "/poppler", "/openai"} {
 					if strings.HasPrefix(dependency, module) && strings.Contains(dependency, outgoing) {
 						t.Errorf("HTTP adapter %s constructs outgoing adapter %s", rel, dependency)
 					}
@@ -236,7 +254,7 @@ func TestDependencyBoundaries(t *testing.T) {
 			if strings.HasPrefix(dir, "platform/") && strings.HasPrefix(dependency, module) && !strings.HasPrefix(dependency, module+"platform/") {
 				t.Errorf("platform %s imports %s", rel, dependency)
 			}
-			if strings.HasPrefix(dependency, module+"bootstrap") && !(rel == "main.go" && file.Name.Name == "main") {
+			if strings.HasPrefix(dependency, module+"bootstrap") && (rel != "main.go" || file.Name.Name != "main") {
 				t.Errorf("%s imports composition root", rel)
 			}
 			allowed := allowedTransport[dir]
@@ -272,6 +290,5 @@ func TestDependencyBoundaries(t *testing.T) {
 				}
 			}
 		}
-
 	})
 }

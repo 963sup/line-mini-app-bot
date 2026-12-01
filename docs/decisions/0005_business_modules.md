@@ -17,7 +17,7 @@
 
 ## 實作收斂
 
-三個庫內內容模組只消費已授權的庫範圍，分類驗證直接參與呼叫端交易。Repository 仍提供資源識別格式、可安全表示的數值上限與有效庫權；Identity 的 LINE adapter 負責 provider 綁定及拒絕語意。跨域測試留在組裝層，Wiki 修訂上限由 Domain 測試驗證。[依賴與資料所有權](../architecture/boundaries.md#業務套件的實際匯入) · [跨庫分類整合測試](../../backend/internal/bootstrap/classification_test.go)
+三個庫內內容模組只消費已授權的庫範圍，分類驗證直接參與呼叫端交易。Repository 仍提供資源識別格式、可安全表示的數值上限與有效庫權；Identity 的 LINE adapter 負責 provider 綁定及拒絕語意。跨域測試留在組裝層，Wiki 修訂上限由 Domain 測試驗證。[依賴與資料所有權](../architecture/boundaries.md#業務套件的實際匯入) · [跨庫分類整合測試](../../backend/internal/bootstrap/repository_test.go)
 
 主要風險為錯綁帳號、權限擴張、分類競爭與版本歷史分叉。未決項目為建立者退出後的里程碑交接權責。完成決策前維持原資格限制。架構測試基準見 [依賴測試](../../backend/tests/architecture/dependency_test.go)，契約基準見 [能力清冊](../../api/contract/capabilities.json)。
 

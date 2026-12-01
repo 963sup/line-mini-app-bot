@@ -12,7 +12,7 @@ import (
 
 	"github.com/963sup/line-mini-app-bot/internal/business/internal/adapter/governancehttp"
 
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 )
 
 type Store interface {
@@ -34,7 +34,7 @@ func (h Handler) GetOrganizationContext(w http.ResponseWriter, r *http.Request) 
 
 func (h Handler) SelectOrganization(w http.ResponseWriter, r *http.Request) {
 	governancehttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
-		var input generated.SelectOrganizationRequest
+		var input publicapi.SelectOrganizationRequest
 		if err := governancehttp.Decode(r, w, &input); err != nil {
 			return nil, err
 		}
@@ -44,7 +44,7 @@ func (h Handler) SelectOrganization(w http.ResponseWriter, r *http.Request) {
 
 func (h Handler) CreateOrganization(w http.ResponseWriter, r *http.Request) {
 	governancehttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
-		var input generated.CreateOrganizationRequest
+		var input publicapi.CreateOrganizationRequest
 		if err := governancehttp.Decode(r, w, &input); err != nil {
 			return nil, err
 		}
@@ -54,7 +54,7 @@ func (h Handler) CreateOrganization(w http.ResponseWriter, r *http.Request) {
 
 func (h Handler) TransferOrganization(w http.ResponseWriter, r *http.Request, organizationID string) {
 	governancehttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
-		var input generated.TransferOrganizationRequest
+		var input publicapi.TransferOrganizationRequest
 		if err := governancehttp.Decode(r, w, &input); err != nil {
 			return nil, err
 		}

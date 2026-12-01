@@ -22,7 +22,7 @@ func VerifyChannelAccessToken(ctx context.Context, client *http.Client, token, c
 	if err != nil {
 		return err
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {
 		return errors.New("LINE Messaging API token verification failed")
 	}

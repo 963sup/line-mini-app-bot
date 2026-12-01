@@ -4,6 +4,7 @@ import (
 	labeldomain "github.com/963sup/line-mini-app-bot/internal/business/label/domain"
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	repostats "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity/statistics"
 )
 
 import (
@@ -21,8 +22,8 @@ import (
 	issueentity "github.com/963sup/line-mini-app-bot/internal/business/issue/domain/entity"
 	issuepolicy "github.com/963sup/line-mini-app-bot/internal/business/issue/domain/policy"
 
+	firestoreutil "github.com/963sup/line-mini-app-bot/internal/platform/firestore"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
-	"github.com/963sup/line-mini-app-bot/internal/platform/grpcstatus"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -113,7 +114,7 @@ func translate(err error) error {
 	case errors.Is(err, repositoryentity.ErrCreationConflict):
 		return issueentity.ErrCreationConflict
 	default:
-		return grpcstatus.NormalizeContextError(err)
+		return firestoreutil.NormalizeContextError(err)
 	}
 }
 
@@ -341,4 +342,10 @@ func ProjectReference(tx *firestore.Transaction, channel *firestore.DocumentRef,
 		return "", "", issueport.ErrUnavailable
 	}
 	return d.Title, d.State, nil
+}
+
+// RepositoryIssueCounts supplies the repository statistics projection within its read transaction.
+func RepositoryIssueCounts(tx *firestore.Transaction, repository *firestore.DocumentRef) (repostats.IssueCounts, error) {
+	counts, err := CountRepositoryIssues(func(q firestore.Query) *firestore.DocumentIterator { return tx.Documents(q) }, repository, "")
+	return repostats.IssueCounts{Open: counts.Open, InProgress: counts.InProgress, Completed: counts.Completed}, err
 }

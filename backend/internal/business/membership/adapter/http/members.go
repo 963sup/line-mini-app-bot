@@ -4,15 +4,16 @@ package membershiphttp
 import (
 	"context"
 	"errors"
-	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
 	"net/http"
+
+	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
 
 	"github.com/963sup/line-mini-app-bot/internal/business/internal/adapter/governancehttp"
 	membershipapp "github.com/963sup/line-mini-app-bot/internal/business/membership/application"
 	membershipdomain "github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
 
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 	"github.com/google/uuid"
 )
 
@@ -59,25 +60,25 @@ func (h Handler) ListOrganizationMembers(w http.ResponseWriter, r *http.Request,
 		if err != nil {
 			return nil, err
 		}
-		result := generated.OrganizationMembers{
-			AuditHistoryStatus: generated.AuditHistoryStatusUnavailable,
+		result := publicapi.OrganizationMembers{
+			AuditHistoryStatus: publicapi.AuditHistoryStatusUnavailable,
 			OrganizationName:   roster.Name, CanLeave: roster.CanLeave, CanRemove: roster.CanRemove, IsOwner: roster.IsOwner, CanTransferOwnership: roster.CanTransferOwnership,
-			Members: make([]generated.OrganizationMember, 0, len(roster.People)),
+			Members: make([]publicapi.OrganizationMember, 0, len(roster.People)),
 		}
 		for _, person := range roster.People {
-			result.Members = append(result.Members, generated.OrganizationMember{MemberId: person.ID, Owner: person.Owner, Self: person.Self, CanRemove: person.CanRemove, CanReceiveOwnership: person.CanReceiveOwnership})
+			result.Members = append(result.Members, publicapi.OrganizationMember{MemberId: person.ID, Owner: person.Owner, Self: person.Self, CanRemove: person.CanRemove, CanReceiveOwnership: person.CanReceiveOwnership})
 		}
 		return result, nil
 	})
 }
 
-func (h Handler) LeaveOrganization(w http.ResponseWriter, r *http.Request, organizationID string, params generated.LeaveOrganizationParams) {
+func (h Handler) LeaveOrganization(w http.ResponseWriter, r *http.Request, organizationID string, params publicapi.LeaveOrganizationParams) {
 	h.serve(w, r, h.Service != nil, func(ctx context.Context, actor string) (any, error) {
 		return nil, h.Service.EndMembership(ctx, actor, organizationID, "", params.IdempotencyKey)
 	})
 }
 
-func (h Handler) RemoveOrganizationMember(w http.ResponseWriter, r *http.Request, organizationID, memberID string, params generated.RemoveOrganizationMemberParams) {
+func (h Handler) RemoveOrganizationMember(w http.ResponseWriter, r *http.Request, organizationID, memberID string, params publicapi.RemoveOrganizationMemberParams) {
 	h.serve(w, r, h.Service != nil, func(ctx context.Context, actor string) (any, error) {
 		return nil, h.Service.EndMembership(ctx, actor, organizationID, memberID, params.IdempotencyKey)
 	})
@@ -85,7 +86,6 @@ func (h Handler) RemoveOrganizationMember(w http.ResponseWriter, r *http.Request
 
 func (h Handler) SetTeamMember(w http.ResponseWriter, r *http.Request, teamID string, userID string) {
 	h.serve(w, r, h.TeamMembers != nil, func(ctx context.Context, actor string) (any, error) {
-
 		var input struct {
 			Role            string `json:"role"`
 			ExpectedVersion *int64 `json:"expectedVersion"`
@@ -115,14 +115,14 @@ func (h Handler) ListTeamMembers(w http.ResponseWriter, r *http.Request, teamID 
 		if err != nil {
 			return nil, err
 		}
-		members := make([]generated.TeamMember, 0, len(roster.Members))
+		members := make([]publicapi.TeamMember, 0, len(roster.Members))
 		for _, m := range roster.Members {
 			var userID *string
 			if m.UserID != "" {
 				userID = &m.UserID
 			}
-			members = append(members, generated.TeamMember{MemberId: m.MemberID, UserId: userID, Role: m.Role, Active: m.Active, Version: m.Version})
+			members = append(members, publicapi.TeamMember{MemberId: m.MemberID, UserId: userID, Role: m.Role, Active: m.Active, Version: m.Version})
 		}
-		return generated.TeamRoster{CanManageMembers: roster.CanManageMembers, Members: members, CanManageMaintainers: roster.CanManageMaintainers}, nil
+		return publicapi.TeamRoster{CanManageMembers: roster.CanManageMembers, Members: members, CanManageMaintainers: roster.CanManageMaintainers}, nil
 	})
 }

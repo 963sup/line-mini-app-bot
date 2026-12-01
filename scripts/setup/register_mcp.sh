@@ -9,14 +9,22 @@ register() {
   fi
 }
 
-register register_github.sh
+register_remote() {
+  local name=$1
+  shift
+  if ! codex mcp add "$name" "$@"; then
+    failed+=("$name")
+  fi
+}
+
+register_remote github --url https://api.githubcopilot.com/mcp/ --bearer-token-env-var GITHUB_MCP_TOKEN
 register register_gopls.sh
 register register_graphify.sh
 register register_repomix.sh
 register install_shadcn.sh --register-only
 register install_next_devtools.sh --register-only
-register register_openai_developer_docs.sh
-register register_context7.sh
+register_remote openaiDeveloperDocs --url https://developers.openai.com/mcp
+register_remote context7 --url https://mcp.context7.com/mcp
 
 codex mcp list
 if (( ${#failed[@]} )); then

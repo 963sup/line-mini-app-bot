@@ -29,9 +29,9 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore"
+	membershiptest "github.com/963sup/line-mini-app-bot/internal/business/internal/testfixture"
 	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
-	membershiptest "github.com/963sup/line-mini-app-bot/internal/testutil/membership"
 
 	discussiondb "github.com/963sup/line-mini-app-bot/internal/business/discussion/adapter/firestore"
 	issuedb "github.com/963sup/line-mini-app-bot/internal/business/issue/adapter/firestore"
@@ -215,7 +215,7 @@ func TestOrganizationProjectStorageAndAuthorization(t *testing.T) {
 	if _, err = root.Collection("organizations").Doc(gid).Collection("projects").Doc(created.ID).Get(ctx); err != nil {
 		t.Fatal(err)
 	}
-	repoStore := &repodb.Store{Client: client, ChannelID: channel, CountIssues: issuedb.CountRepositoryIssues, CountDiscussions: discussiondb.CountRepositoryDiscussions, CountMilestones: milestonedb.CountRepositoryMilestones, CountProjects: store.CountRepositoryProjects}
+	repoStore := &repodb.Store{Client: client, ChannelID: channel, CountIssues: issuedb.RepositoryIssueCounts, CountDiscussions: discussiondb.CountRepositoryDiscussions, CountMilestones: milestonedb.CountRepositoryMilestones, CountProjects: store.CountRepositoryProjects}
 	counts, err := repoStore.Statistics(ctx, repositoryentity.Repository{ID: rid, OwnerType: repositoryentity.OwnerOrganization, OwnerID: gid, Status: "ACTIVE"})
 	if err != nil || counts.Projects != 1 {
 		t.Fatalf("statistics must count new canonical project without legacy copy: %+v %v", counts, err)
@@ -515,7 +515,6 @@ func TestCopyPersonalProjectToOrganization(t *testing.T) {
 	fields := map[string]any{"name": "Organization"}
 	qual := root.Collection("memberships").Doc(firestorekey.Encode("organization", org, actor))
 	{
-
 		if _, err := qual.Set(ctx, map[string]any{"status": "active", "role": "member", "generation": 1, "version": 1}); err != nil {
 			t.Fatal(err)
 		}
@@ -602,7 +601,6 @@ func TestCopyPersonalProjectToOrganization(t *testing.T) {
 	}
 	{
 		_, err = qual.Update(ctx, []firestore.Update{{Path: "status", Value: "removed"}, {Path: "version", Value: 2}})
-
 	}
 	if err != nil {
 		t.Fatal(err)
@@ -614,7 +612,6 @@ func TestCopyPersonalProjectToOrganization(t *testing.T) {
 	if _, err = svc.Create(ctx, actor, "user", actor, "project-copy-org-0002", orgSource); !errors.Is(err, projectDomainEntity.ErrNotFound) {
 		t.Fatal("new copy must still authorize the source", err)
 	}
-
 }
 
 func projectSourceReaders(client *firestore.Client, channel string) projectdb.SourceReaders {

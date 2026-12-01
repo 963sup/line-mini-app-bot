@@ -9,3 +9,9 @@ MiniAppLayout 為首頁與 MINI App 路徑掛載 SessionProvider，再掛載 Org
 ## 身分、查詢與寫入
 
 Session 元件集中處理 LIFF、憑證與型別化 API client；業務模組透過 Session 發出請求。元件保存表單及本次查詢狀態，shared 提供通用 UI、取消及錯誤處理。以 Explore 為例，最新請求才能更新列表，空頁有游標時可續查，失敗顯示錯誤。本人變更或重新登入後須依新身分取得資源；撤權後以前一次顯示的操作提交，仍由後端拒絕。TeamActions 在寫入結果未知時保存原操作供重試。[Session](../../frontend/miniapp/src/identity/Session.tsx) · [請求生命週期](../../frontend/miniapp/src/shared/http/lifecycle.ts) · [團隊操作](../../frontend/miniapp/src/business/team/TeamActions.tsx)
+
+## 工具頁面與交易測試
+
+側欄的文件辨識從 [DocumentRecognition](../../frontend/miniapp/src/business/document-recognition/DocumentRecognition.tsx) 進入。候選辨識與批次重試由該功能管理，單筆儲存使用[物件編輯器](../../frontend/miniapp/src/business/object/useObjectEditor.tsx)。儲存庫物件列表自行載入清單；切換使用者或儲存庫會重建編輯狀態。[文件辨識測試](../../frontend/miniapp/tests/document_recognition.test.tsx)涵蓋候選覆核、重試與還原。
+
+物件範本與 PDF 文字擷取分別位於 [object-templates](../../frontend/miniapp/src/business/object-templates/) 和 [pdf-text-extraction](../../frontend/miniapp/src/business/pdf-text-extraction/)。定位測試位於 [diagnostics/geolocation-test](../../frontend/miniapp/src/diagnostics/geolocation-test/)。專案引用行為查[來源與參照案例](../../frontend/miniapp/tests/project_references.test.tsx)，跨身分、治理、出勤的流程測試依功能放在 [Mini App 測試目錄](../../frontend/miniapp/tests/)。

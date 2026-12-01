@@ -9,7 +9,7 @@ import (
 	searchquery "github.com/963sup/line-mini-app-bot/internal/business/search/application/query"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	httpapi "github.com/963sup/line-mini-app-bot/internal/transport/http/api"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 )
 
 type Authenticator interface {
@@ -31,7 +31,7 @@ func Register(mux *http.ServeMux, service Searcher, auth Authenticator) {
 	httpapi.RegisterExplore(mux, &server{service: service, auth: auth})
 }
 
-func (s *server) SearchExplore(w http.ResponseWriter, r *http.Request, params generated.SearchExploreParams) {
+func (s *server) SearchExplore(w http.ResponseWriter, r *http.Request, params publicapi.SearchExploreParams) {
 	w.Header().Set("Cache-Control", "no-store")
 	actor, _, ok := s.auth.Authenticate(w, r)
 	if !ok {
@@ -52,11 +52,11 @@ func (s *server) SearchExplore(w http.ResponseWriter, r *http.Request, params ge
 		httptransport.WriteServiceError(w, http.StatusServiceUnavailable, "unavailable", "暫時無法搜尋，請重試。", err)
 		return
 	}
-	items := make([]generated.ExploreItem, 0, len(page.Items))
+	items := make([]publicapi.ExploreItem, 0, len(page.Items))
 	for _, item := range page.Items {
-		items = append(items, generated.ExploreItem{
-			Type: generated.ExploreItemTypeRepository, Id: item.ID, DisplayName: item.DisplayName,
+		items = append(items, publicapi.ExploreItem{
+			Type: publicapi.ExploreItemTypeRepository, Id: item.ID, DisplayName: item.DisplayName,
 		})
 	}
-	httptransport.WriteJSON(w, http.StatusOK, generated.ExplorePage{Items: items, NextCursor: page.NextCursor})
+	httptransport.WriteJSON(w, http.StatusOK, publicapi.ExplorePage{Items: items, NextCursor: page.NextCursor})
 }

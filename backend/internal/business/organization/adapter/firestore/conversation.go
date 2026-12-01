@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore"
+	enterprise "github.com/963sup/line-mini-app-bot/internal/business/enterprise/domain"
 	organizationdto "github.com/963sup/line-mini-app-bot/internal/business/organization/application/dto"
 	organizationentity "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
 	firestoretx "github.com/963sup/line-mini-app-bot/internal/platform/firestore"
@@ -107,7 +108,7 @@ func (s Store) Conversation(ctx context.Context, user, eventID, text string, at 
 					break
 				}
 				err := s.CreateEnterprise(tx, root, user, id, text)
-				if errors.Is(err, organizationentity.ErrForbidden) {
+				if errors.Is(err, enterprise.ErrProvisioningForbidden) {
 					reply = organizationdto.CreationReply{Text: "帳號目前沒有可用的企業開通資格。"}
 					pending.Kind = ""
 					break

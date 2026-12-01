@@ -22,7 +22,11 @@ func TestDelegatedConsentScopeExpiryAndResourceChanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	t.Cleanup(func() {
+		if closeErr := db.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
 	s := Store{DB: db, Channel: uuid.NewString()}
 	root := db.Collection("channels").Doc(s.Channel)
 	group := "C" + strings.Repeat("a", 32)

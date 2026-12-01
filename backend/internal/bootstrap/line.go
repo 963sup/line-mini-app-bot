@@ -2,9 +2,12 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	attendanceline "github.com/963sup/line-mini-app-bot/internal/business/attendance/adapter/line"
@@ -37,7 +40,8 @@ func registerLINE(mux *http.ServeMux, config messagingConfig, bot *lineplatform.
 	if repositories != nil {
 		repositoryID = repositories.Bindings.LinkedRepositoryID
 	}
-	dispatch := linetransport.Dispatch{ResolveAccount: resolveAccount,
+	dispatch := linetransport.Dispatch{
+		ResolveAccount: resolveAccount,
 		EarlyCommands: []linetransport.Handler{
 			membershipline.Handler(invitations),
 			organizationline.CreationHandler(creation, appURL),
@@ -61,4 +65,37 @@ func registerLINE(mux *http.ServeMux, config messagingConfig, bot *lineplatform.
 	}
 	linetransport.RegisterWebhook(mux, config.channel, config.secret, bot.Reply, dispatch)
 	return lookup
+}
+
+type messagingConfig struct{ channel, secret, token string }
+
+func messagingEnvironment() messagingConfig {
+	return messagingConfig{
+		channel: os.Getenv("LINE_MESSAGING_API_CHANNEL_ID"),
+		secret:  os.Getenv("LINE_MESSAGING_API_CHANNEL_SECRET"),
+		token:   os.Getenv("LINE_MESSAGING_API_CHANNEL_ACCESS_TOKEN"),
+	}
+}
+
+func (c messagingConfig) validate() error {
+	if c == (messagingConfig{}) {
+		return nil
+	}
+	for _, item := range []struct{ name, value string }{
+		{"LINE_MESSAGING_API_CHANNEL_ID", c.channel},
+		{"LINE_MESSAGING_API_CHANNEL_SECRET", c.secret},
+		{"LINE_MESSAGING_API_CHANNEL_ACCESS_TOKEN", c.token},
+	} {
+		if strings.TrimSpace(item.value) == "" {
+			return fmt.Errorf("missing configuration: %s", item.name)
+		}
+	}
+	if !validChannelID(c.channel) {
+		return errors.New("LINE_MESSAGING_API_CHANNEL_ID must contain only digits")
+	}
+	return nil
+}
+
+func validChannelID(id string) bool {
+	return id != "" && strings.Trim(id, "0123456789") == ""
 }

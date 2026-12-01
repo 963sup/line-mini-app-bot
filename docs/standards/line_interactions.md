@@ -55,7 +55,7 @@ LINE Adapter 必須將互動情境轉譯成既有業務用例；用例的 Actor�
 
 ## 初始開發階段的 Rich Menu 資源管理
 
-- 現行[選單定義](../../backend/internal/transport/line/navigation/rich_menu.json)與[圖片](../../assets/line/richmenu/)是內容的唯一權威來源。內容與遠端圖片一致時重用既有選單，不重建或重傳。
+- 現行[選單定義](../../backend/internal/business/attendance/adapter/line/rich_menu.json)與[圖片](../../assets/line/richmenu/)是內容的唯一權威來源。內容與遠端圖片一致時重用既有選單，不重建或重傳。
 - 僅刪除 `managed-rich-menu-*` 命名空間內的過時選單，以及指向本系統選單但已不在現行定義中的 Alias。現行 Alias 若指向非本系統選單，必須停止，不得接管。
 - 重置不保留舊選單的個別使用者連結。開發或測試 Messaging channel 可在確認無保留需求後重置；`LINE_MINI_APP_ENV` 僅選擇 MINI App 設定，不代表 Messaging channel 的環境。
 - 同步前以 LINE 官方 token 驗證端點核對 access token 所屬 channel ID 與 `LINE_MESSAGING_API_CHANNEL_ID` 一致；不一致時不得寫入。現行使用的長效 token 支援此核對，變更 token 類型前須重驗官方端點。

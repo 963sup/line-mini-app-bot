@@ -6,9 +6,9 @@ import (
 
 	"github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/command"
 	"github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/port"
+	enterprise "github.com/963sup/line-mini-app-bot/internal/business/enterprise/domain"
 	"github.com/963sup/line-mini-app-bot/internal/business/internal/adapter/governancehttp"
-	organizationentity "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 )
 
 type Handler struct {
@@ -19,7 +19,7 @@ type Handler struct {
 
 func (h Handler) CreateEnterprise(w http.ResponseWriter, r *http.Request) {
 	governancehttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
-		var input generated.CreateOrganizationRequest
+		var input publicapi.CreateOrganizationRequest
 		if err := governancehttp.Decode(r, w, &input); err != nil {
 			return nil, err
 		}
@@ -35,7 +35,7 @@ func (h Handler) GetEnterprise(w http.ResponseWriter, r *http.Request, enterpris
 
 func (h Handler) AttachEnterpriseOrganization(w http.ResponseWriter, r *http.Request, enterpriseID string) {
 	governancehttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
-		var input generated.SelectOrganizationRequest
+		var input publicapi.SelectOrganizationRequest
 		if err := governancehttp.Decode(r, w, &input); err != nil {
 			return nil, err
 		}
@@ -55,7 +55,7 @@ func (h Handler) SetEnterpriseMemberRole(w http.ResponseWriter, r *http.Request,
 			return nil, err
 		}
 		if input.ExpectedVersion == nil {
-			return nil, organizationentity.ErrInvalid
+			return nil, enterprise.ErrInvalid
 		}
 		change := command.MemberChange{EnterpriseID: enterpriseID, Actor: user, Target: input.UserId, Role: string(input.Role), ExpectedVersion: *input.ExpectedVersion, RequestID: input.RequestId}
 		if err := h.Governance.SetMemberRole(ctx, change); err != nil {
@@ -72,8 +72,8 @@ func (h Handler) GetEnterpriseMembershipState(w http.ResponseWriter, r *http.Req
 			return nil, err
 		}
 		if detail == nil || detail.MembershipVersion == nil {
-			return nil, organizationentity.ErrNotFound
+			return nil, enterprise.ErrNotFound
 		}
-		return generated.EnterpriseMembershipState{Version: *detail.MembershipVersion}, nil
+		return publicapi.EnterpriseMembershipState{Version: *detail.MembershipVersion}, nil
 	})
 }

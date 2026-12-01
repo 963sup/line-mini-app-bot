@@ -23,8 +23,8 @@ import (
 
 	"cloud.google.com/go/firestore"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/event"
+	firestoreutil "github.com/963sup/line-mini-app-bot/internal/platform/firestore"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
-	"github.com/963sup/line-mini-app-bot/internal/platform/grpcstatus"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -105,7 +105,7 @@ func translate(e error) error {
 			return e
 		}
 	}
-	return grpcstatus.NormalizeContextError(e)
+	return firestoreutil.NormalizeContextError(e)
 }
 
 func (s *Store) Get(ctx context.Context, r repositorydto.ContentScope, id string) (result objectentity.Object, err error) {

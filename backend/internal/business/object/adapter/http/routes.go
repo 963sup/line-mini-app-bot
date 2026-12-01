@@ -18,7 +18,7 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	middleware "github.com/oapi-codegen/nethttp-middleware"
 )
@@ -96,7 +96,7 @@ func Register(mux *http.ServeMux, service *objectapp.Service, auth Authenticator
 	})
 }
 
-func view(i objectentity.Object, actor string) generated.Object {
+func view(i objectentity.Object, actor string) publicapi.Object {
 	var completed, spaceID *string
 	if i.SpaceID != "" {
 		spaceID = &i.SpaceID
@@ -108,12 +108,12 @@ func view(i objectentity.Object, actor string) generated.Object {
 	if i.ParentID != "" {
 		parentID = &i.ParentID
 	}
-	var preset *generated.ObjectWorkConversionDefault
+	var preset *publicapi.ObjectWorkConversionDefault
 	if value := i.WorkConversionDefault(); value != "" {
-		mode := generated.ObjectWorkConversionDefault(value)
+		mode := publicapi.ObjectWorkConversionDefault(value)
 		preset = &mode
 	}
-	return generated.Object{WorkConversionDefault: preset, TemplateId: optional(i.TemplateID), TemplateVersion: templateVersion(i.TemplateVersion), TemplateNodeId: optional(i.TemplateNodeID), ParentId: parentID, RequiresProgressReset: i.RequiresProgressReset(), CanEdit: i.CanEdit(actor), SpaceId: spaceID, CompletedQuantity: completed, Id: i.ID, RepositoryId: i.RepositoryID, Name: i.Name, Description: i.Description, Type: i.Type, Quantity: i.Quantity, Unit: i.Unit, Status: generated.ObjectStatus(i.Status), SourceDocument: i.SourceDocument, SourceRevision: i.SourceRevision, SourceItemNo: i.SourceItemNo, SourcePages: i.SourcePages, MaterialCode: i.MaterialCode, CreatorId: i.CreatorID, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt}
+	return publicapi.Object{WorkConversionDefault: preset, TemplateId: optional(i.TemplateID), TemplateVersion: templateVersion(i.TemplateVersion), TemplateNodeId: optional(i.TemplateNodeID), ParentId: parentID, RequiresProgressReset: i.RequiresProgressReset(), CanEdit: i.CanEdit(actor), SpaceId: spaceID, CompletedQuantity: completed, Id: i.ID, RepositoryId: i.RepositoryID, Name: i.Name, Description: i.Description, Type: i.Type, Quantity: i.Quantity, Unit: i.Unit, Status: publicapi.ObjectStatus(i.Status), SourceDocument: i.SourceDocument, SourceRevision: i.SourceRevision, SourceItemNo: i.SourceItemNo, SourcePages: i.SourcePages, MaterialCode: i.MaterialCode, CreatorId: i.CreatorID, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt}
 }
 
 func writeError(w http.ResponseWriter, e error) bool {
@@ -139,7 +139,7 @@ func writeError(w http.ResponseWriter, e error) bool {
 	return true
 }
 
-func (s *objectServer) ListObjects(w http.ResponseWriter, r *http.Request, rid string, p generated.ListObjectsParams) {
+func (s *objectServer) ListObjects(w http.ResponseWriter, r *http.Request, rid string, p publicapi.ListObjectsParams) {
 	cursor := ""
 	if p.Cursor != nil {
 		cursor = *p.Cursor
@@ -148,11 +148,11 @@ func (s *objectServer) ListObjects(w http.ResponseWriter, r *http.Request, rid s
 	if writeError(w, e) {
 		return
 	}
-	items := make([]generated.Object, 0, len(page.Items))
+	items := make([]publicapi.Object, 0, len(page.Items))
 	for _, i := range page.Items {
 		items = append(items, view(i, authentication.UserID(r.Context())))
 	}
-	httptransport.WriteJSON(w, 200, generated.ObjectPage{Items: items, NextCursor: page.NextCursor})
+	httptransport.WriteJSON(w, 200, publicapi.ObjectPage{Items: items, NextCursor: page.NextCursor})
 }
 
 func (s *objectServer) GetObject(w http.ResponseWriter, r *http.Request, rid, id string) {
@@ -169,8 +169,8 @@ func value(v *string) string {
 	return *v
 }
 
-func (s *objectServer) CreateObject(w http.ResponseWriter, r *http.Request, rid string, p generated.CreateObjectParams) {
-	var in generated.ObjectCreation
+func (s *objectServer) CreateObject(w http.ResponseWriter, r *http.Request, rid string, p publicapi.CreateObjectParams) {
+	var in publicapi.ObjectCreation
 	if !httptransport.ReadJSON(w, r, &in, "物件資料無效。") {
 		return
 	}
@@ -181,8 +181,8 @@ func (s *objectServer) CreateObject(w http.ResponseWriter, r *http.Request, rid 
 	}
 }
 
-func (s *objectServer) UpdateObject(w http.ResponseWriter, r *http.Request, rid, id string, _ generated.UpdateObjectParams) {
-	var in generated.ObjectUpdate
+func (s *objectServer) UpdateObject(w http.ResponseWriter, r *http.Request, rid, id string, _ publicapi.UpdateObjectParams) {
+	var in publicapi.ObjectUpdate
 	if !httptransport.ReadJSON(w, r, &in, "物件資料無效。") {
 		return
 	}
@@ -195,15 +195,15 @@ func (s *objectServer) UpdateObject(w http.ResponseWriter, r *http.Request, rid,
 	}
 }
 
-func statusValue(status *generated.ObjectUpdateStatus) string {
+func statusValue(status *publicapi.ObjectUpdateStatus) string {
 	if status == nil {
 		return ""
 	}
 	return string(*status)
 }
 
-func (s *objectServer) ExtractObjectCandidates(w http.ResponseWriter, r *http.Request, rid string, _ generated.ExtractObjectCandidatesParams) {
-	var in generated.ObjectCandidateDocument
+func (s *objectServer) ExtractObjectCandidates(w http.ResponseWriter, r *http.Request, rid string, _ publicapi.ExtractObjectCandidatesParams) {
+	var in publicapi.ObjectCandidateDocument
 	if !httptransport.ReadJSON(w, r, &in, "文件資料無效。") {
 		return
 	}
@@ -212,11 +212,11 @@ func (s *objectServer) ExtractObjectCandidates(w http.ResponseWriter, r *http.Re
 		return
 	}
 	result, err := s.service.ExtractCandidates(r.Context(), authentication.UserID(r.Context()), rid, objectdto.Document{Filename: in.Filename, Data: in.Data})
-	out := generated.ObjectCandidateResult{Status: "completed", Candidates: []generated.ObjectCandidate{}, RawResponse: string(result.RawResponse)}
+	out := publicapi.ObjectCandidateResult{Status: "completed", Candidates: []publicapi.ObjectCandidate{}, RawResponse: string(result.RawResponse)}
 	switch {
 	case err == nil:
 		for _, c := range result.Candidates {
-			candidate := generated.ObjectCandidate{Name: c.Name, Quantity: c.Quantity, Unit: c.Unit, Quote: c.Quote, Location: c.Location}
+			candidate := publicapi.ObjectCandidate{Name: c.Name, Quantity: c.Quantity, Unit: c.Unit, Quote: c.Quote, Location: c.Location}
 			if len(c.CategoryPath) > 0 {
 				candidate.CategoryPath = &c.CategoryPath
 			}
@@ -250,14 +250,14 @@ func templateVersion(n int64) *int64 {
 	return &n
 }
 
-func (s *objectServer) ListObjectQuantityChanges(w http.ResponseWriter, r *http.Request, rid string, p generated.ListObjectQuantityChangesParams) {
+func (s *objectServer) ListObjectQuantityChanges(w http.ResponseWriter, r *http.Request, rid string, p publicapi.ListObjectQuantityChangesParams) {
 	page, err := s.service.ListQuantityChanges(r.Context(), authentication.UserID(r.Context()), rid, value(p.Cursor))
 	if writeError(w, err) {
 		return
 	}
-	items := make([]generated.ObjectQuantityChange, 0, len(page.Items))
+	items := make([]publicapi.ObjectQuantityChange, 0, len(page.Items))
 	for _, c := range page.Items {
-		items = append(items, generated.ObjectQuantityChange{ObjectId: c.ObjectID, Name: c.Name, Version: c.Version, Actor: c.Actor, At: c.At, BeforeQuantity: c.BeforeQuantity, BeforeUnit: c.BeforeUnit, AfterQuantity: c.AfterQuantity, AfterUnit: c.AfterUnit})
+		items = append(items, publicapi.ObjectQuantityChange{ObjectId: c.ObjectID, Name: c.Name, Version: c.Version, Actor: c.Actor, At: c.At, BeforeQuantity: c.BeforeQuantity, BeforeUnit: c.BeforeUnit, AfterQuantity: c.AfterQuantity, AfterUnit: c.AfterUnit})
 	}
-	httptransport.WriteJSON(w, 200, generated.ObjectQuantityChangePage{Items: items, NextCursor: page.NextCursor})
+	httptransport.WriteJSON(w, 200, publicapi.ObjectQuantityChangePage{Items: items, NextCursor: page.NextCursor})
 }

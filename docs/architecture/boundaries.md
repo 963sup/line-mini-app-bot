@@ -24,7 +24,7 @@ Repository、Organization、Team、Enterprise 與 Membership 透過具名查詢�
 
 儲存庫內容寫入與重送會在同一筆交易讀取目前的 Repository、擁有者及組織成員資格，再執行業務操作。Team 啟用如需向 LINE 查驗群組資格，由應用層在交易外查驗，提交時重新確認團隊狀態、管理者及上層組織資格。
 
-Repository 統計在同一份交易快照中向 Issue、Discussion 及 Project 取得各自的計數；Project 負責選擇擁有者的儲存路徑。
+Repository 統計在同一份交易快照中向 Issue、Discussion、Milestone 及 Project 取得各自的計數；Project 負責選擇擁有者的儲存路徑。
 
 ## 前端邊界
 
@@ -65,9 +65,10 @@ flowchart LR
   Issue -->|同交易查驗里程碑| Milestone
   Milestone -->|依工作狀態計數| Issue
   Repository -->|組織可見性| Organization
-  Explore -->|可曝光摘要| Repository
+  Explore -->|探索 HTTP 查詢| Search
+  Search -->|可曝光摘要| Repository
   Collaboration["Issue / Discussion / Object"] -->|庫權與範圍| Repository
-  Repository -->|統計| Counts["Issue / Discussion / Project"]
+  Repository -->|統計| Counts["Issue / Discussion / Milestone / Project"]
   Project -->|Owner 資格| Organization
   Project -->|來源庫與來源事實| Sources["Repository / Issue / Discussion / Object"]
   Journal -->|作用域及引用| Catalog["Repository / Team / Project / Object"]
@@ -80,6 +81,35 @@ HTTP 與 LINE 入口在啟動時接線。Group HTTP 與 Journal 的群組目錄�
 
 前端的身分與資源範圍切換見[MINI App 前端架構](frontend.md)。
 
+## 業務目錄索引
+
+從需求對應到負責決策的目錄，再沿交易契約追到資料擁有者。下表連至實作入口。
+
+| 目錄與入口                                                                   | 先在這裡查                                 | 跨域分工                                                                                |
+| ---------------------------------------------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------- |
+| [attendance](../../backend/internal/business/attendance/application/)        | 打卡、請假、更正、出勤審核                 | 渠道內出勤紀錄與審核狀態；出勤 Rich Menu 定義與選單測試在 adapter/line。                |
+| [authorization](../../backend/internal/business/authorization/domain/)       | 操作者權限、綁定同意、資源操作決策         | 使用 Identity 身分事實；設定人 CLI 在 adapter/cli，Repository 與 Team 消費決策。        |
+| [discussion](../../backend/internal/business/discussion/application/)        | 討論串、留言與分類指派                     | Repository 提供存取範圍，Label 提供分類定義；留言由 Discussion 寫入。                   |
+| [enterprise](../../backend/internal/business/enterprise/domain/)             | 企業開通、企業角色與企業治理               | Organization 在同一交易保存組織歸屬，Membership 管理資格；開通拒絕由 Enterprise 定義。  |
+| [explore](../../backend/internal/business/explore/adapter/http/)             | 探索 HTTP 入口、身分驗證與回應轉譯         | 把查詢交給 Search。                                                                     |
+| [identity](../../backend/internal/business/identity/application/)            | 外部身分綁定、平台帳號解析與瀏覽器 Session | 其他領域使用解析後的 UserID。                                                           |
+| [internal](../../backend/internal/business/internal/adapter/governancehttp/) | 治理 HTTP 共用解碼與錯誤回應               | 業務決策與錯誤定義由實際領域擁有；此目錄供 business 內部共用。                          |
+| [issue](../../backend/internal/business/issue/application/)                  | 議題狀態、分類及里程碑引用                 | Repository 提供存取範圍；Issue 提供交易內狀態計數。                                     |
+| [journal](../../backend/internal/business/journal/application/)              | 日誌項目、建立收據及參照驗證               | 透過來源領域提供的查詢核對參照，再依日誌規則寫入。                                      |
+| [label](../../backend/internal/business/label/domain/)                       | 分類定義與名稱唯一性                       | Issue、Discussion 各自保存指派結果。                                                    |
+| [membership](../../backend/internal/business/membership/application/)        | 成員資格、世代、邀請及退出                 | 交易內取得 Organization、Enterprise、Team 的資源狀態，再更新資格。                      |
+| [milestone](../../backend/internal/business/milestone/application/)          | 里程碑、版本與變更歷史                     | Issue 保存議題歸屬，提供里程碑進度所需計數。                                            |
+| [object](../../backend/internal/business/object/application/)                | 物件、範本、數量與歷史                     | 文件辨識入口在 application/document；Repository 提供範圍，Project 讀取物件參照。        |
+| [organization](../../backend/internal/business/organization/domain/entity/)  | 組織、擁有權移轉與企業歸屬                 | Enterprise 負責開通；Organization 保存組織連結，並提供 Owner 與版本。                   |
+| [project](../../backend/internal/business/project/application/)              | 專案、項目及跨資源引用                     | 讀取來源的交易操作由 bootstrap 注入；Project 保存專案項目和引用。                       |
+| [repository](../../backend/internal/business/repository/application/)        | 儲存庫歸屬、存取範圍、空間及統計           | Authorization 提供決策；各來源在同一交易提供自己的計數。                                |
+| [search](../../backend/internal/business/search/application/query/)          | 搜尋條件、名稱比對與查詢游標               | 從 Repository 讀取可曝光候選，向 Explore 回傳結果。                                     |
+| [summary](../../backend/internal/business/summary/application/)              | 訊息收集、摘要工作與交付進度               | LINE、工作佇列與模型透過各自 adapter 接入；Gemini 與 OpenAI 摘要在 adapter/summarizer。 |
+| [team](../../backend/internal/business/team/application/)                    | 團隊啟用、管理範圍、群組連結與指派         | Membership 管資格；交易中核對上層 Organization 或 Enterprise 狀態。                     |
+| [topic](../../backend/internal/business/topic/application/query/)            | 主題 slug 與可見主題查詢                   | 透過 Source.FindVisible 依操作者讀取；目前無本地 Firestore adapter。                    |
+| [weather](../../backend/internal/business/weather/domain/entity/forecast/)   | 天氣預報資料與呈現                         | CWA adapter 取得預報，LINE adapter 產生回應。                                           |
+| [wiki](../../backend/internal/business/wiki/application/)                    | 知識庫頁面、標題、修訂與歷史               | Repository 提供存取範圍；Wiki 保存頁面與修訂。                                          |
+
 ## 業務套件的實際匯入
 
 在 backend 以 Go list 的 ImportPath 與 Imports 核對正式套件，依 internal/business 下首層目錄彙總直接匯入。一條邊代表至少一個來源套件匯入目標業務目錄中的套件。執行期透過 bootstrap 注入的協作另見 [Context Map](#context-map)。
@@ -91,10 +121,10 @@ flowchart LR
   label --> repository
   milestone --> repository & issue
   wiki --> repository
-  repository --> issue & authorization & identity
+  repository --> authorization & identity
   authorization --> identity
   membership --> sharedHTTP & identity
-  enterprise --> organization & sharedHTTP & identity
+  enterprise --> sharedHTTP & identity
   organization --> membership & enterprise & sharedHTTP & identity
   team --> authorization & membership & enterprise & organization & sharedHTTP & identity
   sharedHTTP["business/internal HTTP 回應"] --> enterprise & organization
@@ -110,7 +140,7 @@ flowchart LR
   weather
 ```
 
-雙向箭頭可以來自不同套件，例如 Issue 使用庫範圍與 Label 分類值，Repository 統計使用 Issue 的計數結果。套件層的編譯依賴仍須無環。
+Repository 定義統計所需的 IssueCounts。Issue 在呼叫端的交易內讀取議題，將狀態計數轉成這份投影；bootstrap 將讀取函式注入 Repository。企業開通遭拒由 Enterprise 定義，Organization 的建立對話依此決定回覆，共用 HTTP 轉譯器負責映射為 403。
 
 庫內 Label、Milestone 與 Wiki 的讀取 Port 取得 `ContentScope{ID, OwnerID}`。Repository 在目前讀者的正常存取路徑建立這份投影。內容寫入會在自己的交易重新讀取庫與會員資格。Issue、Discussion 驗證分類時只交出同一筆交易、Repository ID 及引用 ID；各自保存工作項目或討論的關聯。[Repository 查詢](../../backend/internal/business/repository/application/repository.go) · [組裝與交易讀者](../../backend/internal/bootstrap/repository.go)
 
@@ -149,7 +179,8 @@ Bootstrap 注入上述讀取操作。呼叫端傳遞當次 Firestore 交易，�
 
 | 模組                                       | 架構定位與資料責任                                                                                      |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| Explore                                    | 查詢用例，從 Repository 的可見清單讀取並過濾；可見性與分頁來源由 Repository 提供。                      |
+| Explore                                    | 探索 HTTP 入口，驗證請求後呼叫 Search。                                                                 |
+| Search                                     | 查詢用例，從 Repository 取得可曝光的候選，按名稱過濾並將游標綁定至使用者與查詢。                        |
 | Summary                                    | 訊息收集、摘要和交付用例，擁有摘要訊息、工作與交付進度；LINE、Cloud Tasks 和模型服務透過 Adapter 接入。 |
 | Object                                     | Repository 範圍內的業務資源，擁有物件、範本、歷史與建立收據。Project 透過交易讀取取得來源事實。         |
 | Journal                                    | 獨立的日誌用例，擁有日誌項目和收據。透過查詢契約解析 Team、Repository 與 Project 參照。                 |

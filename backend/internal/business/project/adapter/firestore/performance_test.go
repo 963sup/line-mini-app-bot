@@ -5,7 +5,6 @@ package firestore_test
 import (
 	"context"
 	"fmt"
-	milestonedb "github.com/963sup/line-mini-app-bot/internal/business/milestone/adapter/firestore"
 	"net"
 	"os"
 	"runtime"
@@ -14,6 +13,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	milestonedb "github.com/963sup/line-mini-app-bot/internal/business/milestone/adapter/firestore"
 
 	"cloud.google.com/go/firestore"
 	pb "cloud.google.com/go/firestore/apiv1/firestorepb"
@@ -124,7 +125,7 @@ func TestEmulatorPerformanceBaseline(t *testing.T) {
 			parent := root.Collection("repositories").Doc(rid)
 			project := root.Collection("users").Doc(actor).Collection("projects").Doc(pid)
 			ps := &projectdb.Store{Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}
-			rs := &repodb.Store{Client: client, ChannelID: channel, CountIssues: issuedb.CountRepositoryIssues, CountDiscussions: discussiondb.CountRepositoryDiscussions, CountMilestones: milestonedb.CountRepositoryMilestones, CountProjects: ps.CountRepositoryProjects}
+			rs := &repodb.Store{Client: client, ChannelID: channel, CountIssues: issuedb.RepositoryIssueCounts, CountDiscussions: discussiondb.CountRepositoryDiscussions, CountMilestones: milestonedb.CountRepositoryMilestones, CountProjects: ps.CountRepositoryProjects}
 			repositories := &repoapp.Service{Store: rs}
 			proj := &projectapp.Service{Store: ps, Sources: projectsource.Sources{Repositories: repositories}}
 			statistics := repostats.Service{Repositories: repositories, Store: rs}

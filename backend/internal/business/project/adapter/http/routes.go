@@ -16,7 +16,7 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	middleware "github.com/oapi-codegen/nethttp-middleware"
 )
@@ -86,7 +86,7 @@ func Register(mux *http.ServeMux, service *projectapp.Service, auth Authenticato
 	httpapi.RegisterOwnerProjects(mux, &projectServer{service}, wrap)
 }
 
-func view(i projectDomainEntity.Project, actor string) generated.Project {
+func view(i projectDomainEntity.Project, actor string) publicapi.Project {
 	if i.LinkedRepositoryIDs == nil {
 		i.LinkedRepositoryIDs = []string{}
 	}
@@ -94,14 +94,14 @@ func view(i projectDomainEntity.Project, actor string) generated.Project {
 	if i.DefaultRepositoryID != "" {
 		source = &i.DefaultRepositoryID
 	}
-	settings := generated.ProjectSettings{Fields: []generated.ProjectField{}, Views: []generated.ProjectView{}}
+	settings := publicapi.ProjectSettings{Fields: []publicapi.ProjectField{}, Views: []publicapi.ProjectView{}}
 	for _, f := range i.Settings.Fields {
-		settings.Fields = append(settings.Fields, generated.ProjectField{Id: f.ID, Name: f.Name, Options: append([]string{}, f.Options...)})
+		settings.Fields = append(settings.Fields, publicapi.ProjectField{Id: f.ID, Name: f.Name, Options: append([]string{}, f.Options...)})
 	}
 	for _, v := range i.Settings.Views {
-		settings.Views = append(settings.Views, generated.ProjectView{Id: v.ID, Name: v.Name, FieldId: v.FieldID})
+		settings.Views = append(settings.Views, publicapi.ProjectView{Id: v.ID, Name: v.Name, FieldId: v.FieldID})
 	}
-	return generated.Project{Settings: &settings, CanEdit: i.CanEdit(actor), Id: i.ID, Title: i.Title, Body: i.Body, CreatorId: i.CreatorID, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt, IssueCount: i.IssueCount, CompletedIssueCount: i.CompletedIssueCount, OwnerId: i.OwnerID, DefaultRepositoryId: source, LinkedRepositoryIds: &i.LinkedRepositoryIDs, SourceAvailable: &i.SourceAvailable}
+	return publicapi.Project{Settings: &settings, CanEdit: i.CanEdit(actor), Id: i.ID, Title: i.Title, Body: i.Body, CreatorId: i.CreatorID, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt, IssueCount: i.IssueCount, CompletedIssueCount: i.CompletedIssueCount, OwnerId: i.OwnerID, DefaultRepositoryId: source, LinkedRepositoryIds: &i.LinkedRepositoryIDs, SourceAvailable: &i.SourceAvailable}
 }
 
 func writeError(w http.ResponseWriter, e error) bool {
@@ -129,7 +129,7 @@ func writeError(w http.ResponseWriter, e error) bool {
 	return true
 }
 
-func (s *projectServer) ListOwnerProjects(w http.ResponseWriter, r *http.Request, ownerType, ownerID string, p generated.ListOwnerProjectsParams) {
+func (s *projectServer) ListOwnerProjects(w http.ResponseWriter, r *http.Request, ownerType, ownerID string, p publicapi.ListOwnerProjectsParams) {
 	cursor := ""
 	if p.Cursor != nil {
 		cursor = *p.Cursor
@@ -138,11 +138,11 @@ func (s *projectServer) ListOwnerProjects(w http.ResponseWriter, r *http.Request
 	if writeError(w, e) {
 		return
 	}
-	items := make([]generated.Project, 0, len(page.Items))
+	items := make([]publicapi.Project, 0, len(page.Items))
 	for _, i := range page.Items {
 		items = append(items, view(i, authentication.UserID(r.Context())))
 	}
-	httptransport.WriteJSON(w, 200, generated.ProjectPage{Items: items, NextCursor: page.NextCursor})
+	httptransport.WriteJSON(w, 200, publicapi.ProjectPage{Items: items, NextCursor: page.NextCursor})
 }
 
 func (s *projectServer) GetOwnerProject(w http.ResponseWriter, r *http.Request, ownerType, ownerID, id string) {
@@ -152,8 +152,8 @@ func (s *projectServer) GetOwnerProject(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
-func (s *projectServer) UpdateOwnerProject(w http.ResponseWriter, r *http.Request, ownerType, ownerID, id string, _ generated.UpdateOwnerProjectParams) {
-	var input generated.ProjectUpdate
+func (s *projectServer) UpdateOwnerProject(w http.ResponseWriter, r *http.Request, ownerType, ownerID, id string, _ publicapi.UpdateOwnerProjectParams) {
+	var input publicapi.ProjectUpdate
 	if !httptransport.ReadJSON(w, r, &input, "資料無效。") {
 		return
 	}
@@ -183,7 +183,7 @@ func (s *projectServer) UpdateOwnerProject(w http.ResponseWriter, r *http.Reques
 	}
 }
 
-func (s *projectServer) ListOwnerProjectItems(w http.ResponseWriter, r *http.Request, ownerType, ownerID, id string, p generated.ListOwnerProjectItemsParams) {
+func (s *projectServer) ListOwnerProjectItems(w http.ResponseWriter, r *http.Request, ownerType, ownerID, id string, p publicapi.ListOwnerProjectItemsParams) {
 	cursor := ""
 	if p.Cursor != nil {
 		cursor = *p.Cursor
@@ -192,15 +192,15 @@ func (s *projectServer) ListOwnerProjectItems(w http.ResponseWriter, r *http.Req
 	if writeError(w, e) {
 		return
 	}
-	items := make([]generated.ProjectItem, 0, len(page.Items))
+	items := make([]publicapi.ProjectItem, 0, len(page.Items))
 	for _, i := range page.Items {
-		items = append(items, generated.ProjectItem{Id: i.ID, IssueId: i.IssueID, Title: i.Title, State: generated.ProjectItemState(i.State)})
+		items = append(items, publicapi.ProjectItem{Id: i.ID, IssueId: i.IssueID, Title: i.Title, State: publicapi.ProjectItemState(i.State)})
 	}
-	httptransport.WriteJSON(w, 200, generated.ProjectItemPage{Items: items, NextCursor: page.NextCursor})
+	httptransport.WriteJSON(w, 200, publicapi.ProjectItemPage{Items: items, NextCursor: page.NextCursor})
 }
 
-func (s *projectServer) AddOwnerProjectItem(w http.ResponseWriter, r *http.Request, ownerType, ownerID, id string, _ generated.AddOwnerProjectItemParams) {
-	var input generated.ProjectItemAddition
+func (s *projectServer) AddOwnerProjectItem(w http.ResponseWriter, r *http.Request, ownerType, ownerID, id string, _ publicapi.AddOwnerProjectItemParams) {
+	var input publicapi.ProjectItemAddition
 	if !httptransport.ReadJSON(w, r, &input, "資料無效。") {
 		return
 	}
@@ -210,15 +210,15 @@ func (s *projectServer) AddOwnerProjectItem(w http.ResponseWriter, r *http.Reque
 	}
 }
 
-func (s *projectServer) RemoveOwnerProjectItem(w http.ResponseWriter, r *http.Request, ownerType, ownerID, id, itemID string, p generated.RemoveOwnerProjectItemParams) {
+func (s *projectServer) RemoveOwnerProjectItem(w http.ResponseWriter, r *http.Request, ownerType, ownerID, id, itemID string, p publicapi.RemoveOwnerProjectItemParams) {
 	i, e := s.service.ChangeItem(r.Context(), authentication.UserID(r.Context()), ownerType, ownerID, id, itemID, false, p.ExpectedVersion)
 	if !writeError(w, e) {
 		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
-func (s *projectServer) CreateOwnerProject(w http.ResponseWriter, r *http.Request, ownerType, ownerID string, p generated.CreateOwnerProjectParams) {
-	var input generated.OwnerProjectCreation
+func (s *projectServer) CreateOwnerProject(w http.ResponseWriter, r *http.Request, ownerType, ownerID string, p publicapi.CreateOwnerProjectParams) {
+	var input publicapi.OwnerProjectCreation
 	if !httptransport.ReadJSON(w, r, &input, "資料無效。") {
 		return
 	}

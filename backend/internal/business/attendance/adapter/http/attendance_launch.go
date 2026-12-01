@@ -12,12 +12,12 @@ import (
 
 	attendanceport "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/port"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 )
 
 var launchTokenPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
-func (s *attendanceServer) ExchangeAttendanceLaunch(w http.ResponseWriter, r *http.Request, _ generated.ExchangeAttendanceLaunchParams) {
+func (s *attendanceServer) ExchangeAttendanceLaunch(w http.ResponseWriter, r *http.Request, _ publicapi.ExchangeAttendanceLaunchParams) {
 	bot, app := s.bot, s.app
 
 	if bot == nil {
@@ -35,7 +35,7 @@ func (s *attendanceServer) ExchangeAttendanceLaunch(w http.ResponseWriter, r *ht
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 512)
-	var input generated.LaunchRequest
+	var input publicapi.LaunchRequest
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if dec.Decode(&input) != nil || dec.Decode(new(any)) != io.EOF || !launchTokenPattern.MatchString(input.Launch) {
@@ -65,7 +65,7 @@ func (s *attendanceServer) ExchangeAttendanceLaunch(w http.ResponseWriter, r *ht
 		httptransport.WriteAPIError(w, 503, "unavailable", "暫時無法建立打卡操作。")
 		return
 	}
-	httptransport.WriteJSON(w, 200, generated.LaunchResponse{RequestId: id})
+	httptransport.WriteJSON(w, 200, publicapi.LaunchResponse{RequestId: id})
 }
 
 // Membership proof is shared by launch, leave and missing-shift submissions.

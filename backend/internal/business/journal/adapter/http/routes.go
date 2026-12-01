@@ -17,7 +17,7 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	middleware "github.com/oapi-codegen/nethttp-middleware"
 )
@@ -110,33 +110,33 @@ func (s *journalServer) enabled(w http.ResponseWriter) bool {
 	return false
 }
 
-func source(r *generated.JournalReference) *journalentity.Reference {
+func source(r *publicapi.JournalReference) *journalentity.Reference {
 	if r == nil {
 		return nil
 	}
 	return &journalentity.Reference{Kind: string(r.Type), ID: r.Id}
 }
 
-func refView(r *journalentity.Reference) *generated.JournalReference {
+func refView(r *journalentity.Reference) *publicapi.JournalReference {
 	if r == nil {
 		return nil
 	}
-	return &generated.JournalReference{Type: generated.JournalReferenceType(r.Kind), Id: r.ID}
+	return &publicapi.JournalReference{Type: publicapi.JournalReferenceType(r.Kind), Id: r.ID}
 }
 func names(values []string) []string { return append([]string{}, values...) }
-func view(e journalentity.Entry) generated.Journal {
-	j := generated.Journal{Id: e.ID, CreatorId: e.CreatorID, CreatedAt: e.CreatedAt, GroupId: e.GroupID, RepositoryId: e.RepositoryID, WorkDate: types.Date{Time: e.WorkDate}, Personnel: generated.JournalPersonnel{Management: names(e.Personnel.Management), Control: names(e.Personnel.Control), Workers: names(e.Personnel.Workers)}, TodayItems: []generated.JournalTodayItem{}, TomorrowItems: []generated.JournalTomorrowItem{}}
+func view(e journalentity.Entry) publicapi.Journal {
+	j := publicapi.Journal{Id: e.ID, CreatorId: e.CreatorID, CreatedAt: e.CreatedAt, GroupId: e.GroupID, RepositoryId: e.RepositoryID, WorkDate: types.Date{Time: e.WorkDate}, Personnel: publicapi.JournalPersonnel{Management: names(e.Personnel.Management), Control: names(e.Personnel.Control), Workers: names(e.Personnel.Workers)}, TodayItems: []publicapi.JournalTodayItem{}, TomorrowItems: []publicapi.JournalTomorrowItem{}}
 	for _, i := range e.Today {
-		j.TodayItems = append(j.TodayItems, generated.JournalTodayItem{Name: i.Name, CompletionPercent: i.Percent, Reference: refView(i.Reference), ObjectId: i.ObjectID, SpaceIds: i.SpaceIDs, ObjectName: i.ObjectName, SpaceNames: i.SpaceNames})
+		j.TodayItems = append(j.TodayItems, publicapi.JournalTodayItem{Name: i.Name, CompletionPercent: i.Percent, Reference: refView(i.Reference), ObjectId: i.ObjectID, SpaceIds: i.SpaceIDs, ObjectName: i.ObjectName, SpaceNames: i.SpaceNames})
 	}
 	for _, i := range e.Tomorrow {
-		j.TomorrowItems = append(j.TomorrowItems, generated.JournalTomorrowItem{Name: i.Name, ExpectedCompletionPercent: i.Percent, Reference: refView(i.Reference), ObjectId: i.ObjectID, SpaceIds: i.SpaceIDs, ObjectName: i.ObjectName, SpaceNames: i.SpaceNames})
+		j.TomorrowItems = append(j.TomorrowItems, publicapi.JournalTomorrowItem{Name: i.Name, ExpectedCompletionPercent: i.Percent, Reference: refView(i.Reference), ObjectId: i.ObjectID, SpaceIds: i.SpaceIDs, ObjectName: i.ObjectName, SpaceNames: i.SpaceNames})
 	}
 	return j
 }
 
-func (s *journalServer) CreateJournal(w http.ResponseWriter, r *http.Request, p generated.CreateJournalParams) {
-	var b generated.JournalCreation
+func (s *journalServer) CreateJournal(w http.ResponseWriter, r *http.Request, p publicapi.CreateJournalParams) {
+	var b publicapi.JournalCreation
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
 	if decoder.Decode(&b) != nil || decoder.Decode(new(any)) != io.EOF || b.RepositoryId == "" || len(b.TodayItems)+len(b.TomorrowItems) == 0 {
@@ -169,7 +169,7 @@ func (s *journalServer) GetJournal(w http.ResponseWriter, r *http.Request, id st
 	}
 }
 
-func (s *journalServer) ListJournals(w http.ResponseWriter, r *http.Request, p generated.ListJournalsParams) {
+func (s *journalServer) ListJournals(w http.ResponseWriter, r *http.Request, p publicapi.ListJournalsParams) {
 	if !s.enabled(w) {
 		return
 	}
@@ -190,20 +190,20 @@ func (s *journalServer) ListJournals(w http.ResponseWriter, r *http.Request, p g
 	if writeError(w, err) {
 		return
 	}
-	items := make([]generated.Journal, 0, len(page.Items))
+	items := make([]publicapi.Journal, 0, len(page.Items))
 	for _, e := range page.Items {
 		journal := view(e)
 		if p.IncludeProgress != nil && *p.IncludeProgress {
-			rows := make([]generated.JournalProgress, 0, len(e.Today)+len(e.Tomorrow))
+			rows := make([]publicapi.JournalProgress, 0, len(e.Today)+len(e.Tomorrow))
 			for _, item := range e.Today {
-				rows = append(rows, generated.JournalProgress{Name: item.Name, Today: &item.Percent})
+				rows = append(rows, publicapi.JournalProgress{Name: item.Name, Today: &item.Percent})
 			}
 			for _, item := range e.Tomorrow {
-				rows = append(rows, generated.JournalProgress{Name: item.Name, Tomorrow: &item.Percent})
+				rows = append(rows, publicapi.JournalProgress{Name: item.Name, Tomorrow: &item.Percent})
 			}
 			journal.Progress = &rows
 		}
 		items = append(items, journal)
 	}
-	httptransport.WriteJSON(w, 200, generated.JournalPage{Items: items, NextCursor: page.NextCursor})
+	httptransport.WriteJSON(w, 200, publicapi.JournalPage{Items: items, NextCursor: page.NextCursor})
 }

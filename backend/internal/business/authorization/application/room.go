@@ -26,14 +26,14 @@ func (a RoomApprovals) Submit(ctx context.Context, b authorizationdomain.Binding
 // for the signer selected by the first attempt. The retry rechecks the grant.
 func CompleteBinding(ctx context.Context, group string, verify func(context.Context, string, string) (bool, error), commit func(string) error, denied, unavailable error) error {
 	err := commit("")
-	signer, required := err.(interface{ GroupMemberID() string })
+	signer, required := err.(*authorizationdomain.GroupMembershipCheckRequired)
 	if !required {
 		return err
 	}
 	if verify == nil {
 		return unavailable
 	}
-	user := signer.GroupMemberID()
+	user := signer.SignerID
 	member, err := verify(ctx, group, user)
 	if err != nil {
 		return err

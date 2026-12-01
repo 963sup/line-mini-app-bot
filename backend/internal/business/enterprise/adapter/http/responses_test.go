@@ -29,7 +29,8 @@ func TestEnterpriseErrorsPreservePublicHTTPContract(t *testing.T) {
 		{"enterprise missing", enterprise.ErrNotFound, 404, "not_found"},
 		{"enterprise conflict", enterprise.ErrConflict, 409, "conflict"},
 		{"legacy storage missing", organizationentity.ErrNotFound, 404, "not_found"},
-		{"legacy provisioning denial", organizationentity.ErrForbidden, 403, "forbidden"},
+		{"enterprise invalid", enterprise.ErrInvalid, 400, "invalid_input"},
+		{"enterprise provisioning denial", enterprise.ErrProvisioningForbidden, 403, "forbidden"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			response := httptest.NewRecorder()

@@ -14,10 +14,10 @@ import (
 	attendanceservice "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/service"
 	attendancevalueobject "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/valueobject"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 )
 
-func (s *attendanceServer) SubmitAttendancePunch(w http.ResponseWriter, r *http.Request, _ generated.SubmitAttendancePunchParams) {
+func (s *attendanceServer) SubmitAttendancePunch(w http.ResponseWriter, r *http.Request, _ publicapi.SubmitAttendancePunchParams) {
 	bot, app := s.bot, s.app
 
 	if bot == nil {
@@ -37,7 +37,7 @@ func (s *attendanceServer) SubmitAttendancePunch(w http.ResponseWriter, r *http.
 	r.Body = http.MaxBytesReader(w, r.Body, 2048)
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
-	var input generated.PunchRequest
+	var input publicapi.PunchRequest
 	if err := decoder.Decode(&input); err != nil {
 		httptransport.WriteAPIError(w, 400, "invalid_input", "打卡資料無效。")
 		return
@@ -74,7 +74,7 @@ func validAttendanceLocation(input locationInput, now time.Time) bool {
 	return (attendancevalueobject.Position{Latitude: *input.Latitude, Longitude: *input.Longitude, AccuracyMeters: *input.AccuracyMeters, CapturedAt: *input.CapturedAt}).ValidAt(now)
 }
 
-func (bot *Attendance) punchResponse(result attendancedto.PunchResult) generated.PunchResponse {
+func (bot *Attendance) punchResponse(result attendancedto.PunchResult) publicapi.PunchResponse {
 	message := "尚無未完成的上班紀錄，未新增打卡。"
 	switch result.Code {
 	case "needs_position":
@@ -100,5 +100,5 @@ func (bot *Attendance) punchResponse(result attendancedto.PunchResult) generated
 	case "stale_event":
 		message = "較早的打卡請求未變更出勤，請回群組重新操作。"
 	}
-	return generated.PunchResponse{Code: result.Code, Message: message, Accepted: attendanceservice.AcceptedCode(result.Code)}
+	return publicapi.PunchResponse{Code: result.Code, Message: message, Accepted: attendanceservice.AcceptedCode(result.Code)}
 }

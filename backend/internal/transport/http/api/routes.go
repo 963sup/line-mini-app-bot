@@ -7,12 +7,12 @@ import (
 	"sync"
 
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 	"github.com/getkin/kin-openapi/openapi3"
 )
 
 var Spec = sync.OnceValues(func() (*openapi3.T, error) {
-	spec, err := generated.GetSpec()
+	spec, err := publicapi.GetSpec()
 	if err != nil {
 		return nil, err
 	}
@@ -23,7 +23,7 @@ var Spec = sync.OnceValues(func() (*openapi3.T, error) {
 })
 
 func routeHandler(server contractServer) http.Handler {
-	return generated.HandlerWithOptions(server, generated.StdHTTPServerOptions{ErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, _ error) {
+	return publicapi.HandlerWithOptions(server, publicapi.StdHTTPServerOptions{ErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, _ error) {
 		httptransport.WriteAPIError(w, 400, "invalid_input", "請求參數無效。")
 	}})
 }

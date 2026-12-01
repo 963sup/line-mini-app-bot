@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import "./sidebar_dom";
 import { Shell } from "./shell_fixture";
 import { Spaces } from "../src/business/repository/Spaces";
-import { View } from "../src/business/object/View";
+import { ObjectView } from "../src/business/object/ObjectView";
 
 const rid = "a".repeat(32),
   sid = "b".repeat(32),
@@ -44,7 +44,7 @@ const space = {
 const flush = async () => {
   for (let i = 0; i < 10; i++) await new Promise<void>((resolve) => setImmediate(resolve));
 };
-async function fixture(handle: (request: Request) => Promise<Response>, Panel = View) {
+async function fixture(handle: (request: Request) => Promise<Response>, Panel = ObjectView) {
   document.body.innerHTML = '<div id="root"></div>';
   window.history.replaceState(null, "", "/miniapp/projects");
   const oldFetch = globalThis.fetch,

@@ -1,4 +1,4 @@
-import { View as Review } from "@/business/attendance/approvals/View";
+import { AttendanceApprovalsView as Review } from "@/business/attendance/approvals/AttendanceApprovalsView";
 import { RouteContent } from "@/shell/RouteContent";
 import { Shell } from "@/shell/Shell";
 

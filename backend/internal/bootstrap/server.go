@@ -3,8 +3,6 @@ package bootstrap
 import (
 	"context"
 	"errors"
-	authorizationhttp "github.com/963sup/line-mini-app-bot/internal/business/authorization/adapter/http"
-	authorizationapp "github.com/963sup/line-mini-app-bot/internal/business/authorization/application"
 	"log/slog"
 	"net"
 	"net/http"
@@ -15,6 +13,9 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	authorizationhttp "github.com/963sup/line-mini-app-bot/internal/business/authorization/adapter/http"
+	authorizationapp "github.com/963sup/line-mini-app-bot/internal/business/authorization/application"
 
 	"cloud.google.com/go/firestore"
 	attendancehttp "github.com/963sup/line-mini-app-bot/internal/business/attendance/adapter/http"
@@ -62,7 +63,6 @@ import (
 	httptransport "github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/browser"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/geolocation"
 	"google.golang.org/api/pubsub/v1"
 )
 
@@ -79,7 +79,7 @@ func Run() (resultErr error) {
 		port = "8080"
 	}
 	mux := http.NewServeMux()
-	geolocation.RegisterGeolocation(mux)
+	httptransport.RegisterGeolocationValidation(mux)
 	if err := browser.Register(mux); err != nil {
 		return err
 	}
@@ -126,7 +126,7 @@ func Run() (resultErr error) {
 	auth.ResolveAccount = accounts.Resolve
 	auth.Sessions = sessions
 	auth.Register(mux)
-	appURL := lineplatform.MiniAppURL(auth.LIFFID)
+	appURL := miniAppURL(auth.LIFFID)
 	lineConfig := messagingEnvironment()
 	if err := lineConfig.validate(); err != nil {
 		return err

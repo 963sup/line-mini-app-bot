@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
+	attendanceline "github.com/963sup/line-mini-app-bot/internal/business/attendance/adapter/line"
 	lineplatform "github.com/963sup/line-mini-app-bot/internal/platform/line"
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/richmenu"
-	"github.com/963sup/line-mini-app-bot/internal/transport/line/navigation"
 	"github.com/line/line-bot-sdk-go/v8/linebot/messaging_api"
 )
 
@@ -33,12 +33,12 @@ func SyncLINENavigation(parent context.Context) error {
 	if dir == "" {
 		dir = "/assets/line/richmenu"
 	}
-	attendance := navigation.AttendanceRichMenus(lineplatform.MiniAppURL(auth.LIFFID))
+	attendance := attendanceline.AttendanceRichMenus(miniAppURL(auth.LIFFID))
 	if attendance == nil {
 		return errors.New("LINE navigation job requires a valid MINI App URL")
 	}
 	var menus []richmenu.Menu
-	for _, attendanceAlias := range navigation.AttendanceRichMenuAliases() {
+	for _, attendanceAlias := range attendanceline.AttendanceRichMenuAliases() {
 		suffix, ok := strings.CutPrefix(attendanceAlias, "rich-menu-")
 		if !ok {
 			return fmt.Errorf("invalid attendance rich menu alias %q", attendanceAlias)

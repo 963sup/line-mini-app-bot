@@ -14,7 +14,7 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	middleware "github.com/oapi-codegen/nethttp-middleware"
 )
@@ -83,9 +83,9 @@ func Register(mux *http.ServeMux, service *discussionapp.Service, auth Authentic
 	})
 }
 
-func view(i discussionentity.Discussion, actor string) generated.Discussion {
+func view(i discussionentity.Discussion, actor string) publicapi.Discussion {
 	ids := append([]string{}, i.LabelIDs...)
-	return generated.Discussion{CanEdit: i.CanEdit(actor), Id: i.ID, RepositoryId: i.RepositoryID, Number: i.Number, Title: i.Title, Body: i.Body, AuthorId: i.AuthorID, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt, LabelIds: &ids}
+	return publicapi.Discussion{CanEdit: i.CanEdit(actor), Id: i.ID, RepositoryId: i.RepositoryID, Number: i.Number, Title: i.Title, Body: i.Body, AuthorId: i.AuthorID, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt, LabelIds: &ids}
 }
 
 func writeError(w http.ResponseWriter, err error) bool {
@@ -109,7 +109,7 @@ func writeError(w http.ResponseWriter, err error) bool {
 	return true
 }
 
-func (s *discussionServer) ListDiscussions(w http.ResponseWriter, r *http.Request, repositoryID string, params generated.ListDiscussionsParams) {
+func (s *discussionServer) ListDiscussions(w http.ResponseWriter, r *http.Request, repositoryID string, params publicapi.ListDiscussionsParams) {
 	f := discussiondto.Filter{}
 	if params.Cursor != nil {
 		f.Cursor = *params.Cursor
@@ -121,11 +121,11 @@ func (s *discussionServer) ListDiscussions(w http.ResponseWriter, r *http.Reques
 	if writeError(w, err) {
 		return
 	}
-	items := make([]generated.Discussion, 0, len(page.Items))
+	items := make([]publicapi.Discussion, 0, len(page.Items))
 	for _, i := range page.Items {
 		items = append(items, view(i, authentication.UserID(r.Context())))
 	}
-	httptransport.WriteJSON(w, 200, generated.DiscussionPage{Items: items, NextCursor: page.NextCursor})
+	httptransport.WriteJSON(w, 200, publicapi.DiscussionPage{Items: items, NextCursor: page.NextCursor})
 }
 
 func (s *discussionServer) GetDiscussion(w http.ResponseWriter, r *http.Request, repositoryID string, id string) {
@@ -135,8 +135,8 @@ func (s *discussionServer) GetDiscussion(w http.ResponseWriter, r *http.Request,
 	}
 }
 
-func (s *discussionServer) CreateDiscussion(w http.ResponseWriter, r *http.Request, repositoryID string, params generated.CreateDiscussionParams) {
-	var input generated.DiscussionCreation
+func (s *discussionServer) CreateDiscussion(w http.ResponseWriter, r *http.Request, repositoryID string, params publicapi.CreateDiscussionParams) {
+	var input publicapi.DiscussionCreation
 	if !httptransport.ReadJSON(w, r, &input, "討論資料無效。") {
 		return
 	}
@@ -146,8 +146,8 @@ func (s *discussionServer) CreateDiscussion(w http.ResponseWriter, r *http.Reque
 	}
 }
 
-func (s *discussionServer) UpdateDiscussion(w http.ResponseWriter, r *http.Request, repositoryID string, id string, _ generated.UpdateDiscussionParams) {
-	var input generated.DiscussionUpdate
+func (s *discussionServer) UpdateDiscussion(w http.ResponseWriter, r *http.Request, repositoryID string, id string, _ publicapi.UpdateDiscussionParams) {
+	var input publicapi.DiscussionUpdate
 	if !httptransport.ReadJSON(w, r, &input, "討論資料無效。") {
 		return
 	}
@@ -157,11 +157,11 @@ func (s *discussionServer) UpdateDiscussion(w http.ResponseWriter, r *http.Reque
 	}
 }
 
-func commentView(c discussionentity.Comment, actor string) generated.DiscussionComment {
-	return generated.DiscussionComment{CanEdit: c.CanEdit(actor), Id: c.ID, RepositoryId: c.RepositoryID, DiscussionId: c.DiscussionID, Body: c.Body, AuthorId: c.AuthorID, Version: c.Version, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt}
+func commentView(c discussionentity.Comment, actor string) publicapi.DiscussionComment {
+	return publicapi.DiscussionComment{CanEdit: c.CanEdit(actor), Id: c.ID, RepositoryId: c.RepositoryID, DiscussionId: c.DiscussionID, Body: c.Body, AuthorId: c.AuthorID, Version: c.Version, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt}
 }
 
-func (s *discussionServer) ListDiscussionComments(w http.ResponseWriter, r *http.Request, repositoryID string, id string, params generated.ListDiscussionCommentsParams) {
+func (s *discussionServer) ListDiscussionComments(w http.ResponseWriter, r *http.Request, repositoryID string, id string, params publicapi.ListDiscussionCommentsParams) {
 	cursor := ""
 	if params.Cursor != nil {
 		cursor = *params.Cursor
@@ -170,15 +170,15 @@ func (s *discussionServer) ListDiscussionComments(w http.ResponseWriter, r *http
 	if writeError(w, err) {
 		return
 	}
-	items := make([]generated.DiscussionComment, 0, len(page.Items))
+	items := make([]publicapi.DiscussionComment, 0, len(page.Items))
 	for _, item := range page.Items {
 		items = append(items, commentView(item, authentication.UserID(r.Context())))
 	}
-	httptransport.WriteJSON(w, 200, generated.DiscussionCommentPage{Items: items, NextCursor: page.NextCursor})
+	httptransport.WriteJSON(w, 200, publicapi.DiscussionCommentPage{Items: items, NextCursor: page.NextCursor})
 }
 
-func (s *discussionServer) CreateDiscussionComment(w http.ResponseWriter, r *http.Request, repositoryID string, id string, params generated.CreateDiscussionCommentParams) {
-	var input generated.DiscussionCommentCreation
+func (s *discussionServer) CreateDiscussionComment(w http.ResponseWriter, r *http.Request, repositoryID string, id string, params publicapi.CreateDiscussionCommentParams) {
+	var input publicapi.DiscussionCommentCreation
 	if !httptransport.ReadJSON(w, r, &input, "討論資料無效。") {
 		return
 	}
@@ -188,8 +188,8 @@ func (s *discussionServer) CreateDiscussionComment(w http.ResponseWriter, r *htt
 	}
 }
 
-func (s *discussionServer) UpdateDiscussionComment(w http.ResponseWriter, r *http.Request, repositoryID string, id string, commentID string, _ generated.UpdateDiscussionCommentParams) {
-	var input generated.DiscussionCommentUpdate
+func (s *discussionServer) UpdateDiscussionComment(w http.ResponseWriter, r *http.Request, repositoryID string, id string, commentID string, _ publicapi.UpdateDiscussionCommentParams) {
+	var input publicapi.DiscussionCommentUpdate
 	if !httptransport.ReadJSON(w, r, &input, "討論資料無效。") {
 		return
 	}

@@ -67,7 +67,7 @@ function methods(body: string[]): Map<string, string[]> {
       .map((field) => {
         const parts = field.split(/\s+/);
         assert(parts.length >= 2, `Unsupported parameter in ${name}`);
-        return parts.slice(1).join(" ").replaceAll("generated . ", "");
+        return parts.slice(1).join(" ").replaceAll("publicapi . ", "");
       });
     assert(!result.has(name), `Duplicate interface method: ${name}`);
     result.set(name, signature);
@@ -95,7 +95,7 @@ export function checkDispatch(source: Source, operations: DispatchOperation[]) {
   const routes = functions(tokens(source("backend/internal/transport/http/api/routes.go")));
   const generated = methods(
     declaration(
-      tokens(source("backend/internal/transport/http/api/generated/api.gen.go")),
+      tokens(source("backend/internal/transport/http/api/generated/public/api.gen.go")),
       "ServerInterface",
       "interface",
     ),
@@ -166,11 +166,11 @@ export function checkDispatch(source: Source, operations: DispatchOperation[]) {
   const handler = routes.get("routeHandler");
   assert(
     handler?.params === "server contractServer" &&
-      handler.body.includes("return generated . HandlerWithOptions ( server ,"),
+      handler.body.includes("return publicapi . HandlerWithOptions ( server ,"),
     "Missing generated handler composition",
   );
   assert(
-    contract.join(" ").includes("var _ generated . ServerInterface = contractServer { }"),
+    contract.join(" ").includes("var _ publicapi . ServerInterface = contractServer { }"),
     "Missing generated interface compile-time assertion",
   );
 }

@@ -1,8 +1,9 @@
 package membershipdb
 
 import (
-	membershipdomain "github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
 	"time"
+
+	membershipdomain "github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
 
 	"cloud.google.com/go/firestore"
 	membershipapp "github.com/963sup/line-mini-app-bot/internal/business/membership/application"

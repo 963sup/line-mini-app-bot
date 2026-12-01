@@ -11,10 +11,10 @@ import (
 
 	attendanceport "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/port"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 )
 
-func (s *attendanceServer) PreflightAttendancePunch(w http.ResponseWriter, r *http.Request, _ generated.PreflightAttendancePunchParams) {
+func (s *attendanceServer) PreflightAttendancePunch(w http.ResponseWriter, r *http.Request, _ publicapi.PreflightAttendancePunchParams) {
 	bot, app := s.bot, s.app
 
 	if bot == nil {
@@ -34,7 +34,7 @@ func (s *attendanceServer) PreflightAttendancePunch(w http.ResponseWriter, r *ht
 	r.Body = http.MaxBytesReader(w, r.Body, 512)
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
-	var input generated.PunchPreflightRequest
+	var input publicapi.PunchPreflightRequest
 	if decoder.Decode(&input) != nil || decoder.Decode(new(any)) != io.EOF || !requestIDPattern.MatchString(input.RequestId) {
 		httptransport.WriteAPIError(w, 400, "invalid_input", "打卡資料無效。")
 		return

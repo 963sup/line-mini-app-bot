@@ -27,6 +27,7 @@ type proposal struct {
 func grantRef(root *firestore.DocumentRef, group string) *firestore.DocumentRef {
 	return root.Collection("lineGroupSetupOperators").Doc(group)
 }
+
 func (s Store) Record(ctx context.Context, b authorizationdomain.Binding, action string) error {
 	if !lineid.ValidGroup(b.Group) || !b.Valid(action) {
 		return authorizationdomain.ErrInvalid
@@ -112,7 +113,7 @@ func ConsumeBinding(tx *firestore.Transaction, root *firestore.DocumentRef, b au
 		return err
 	}
 	if signer != verified {
-		return authorizationdomain.CheckMember(signer)
+		return &authorizationdomain.GroupMembershipCheckRequired{SignerID: signer}
 	}
 	return tx.Delete(grantRef(root, b.Group))
 }

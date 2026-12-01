@@ -2,21 +2,21 @@ import { useState } from "react";
 import { Button } from "@/shared/ui/button";
 import { PagePanel } from "@/shared/PagePanel";
 import { Shell } from "@/shell/Shell";
-import { Templates } from "@/business/object/Templates";
+import { ObjectTemplates } from "@/business/object-templates/ObjectTemplates";
 import { useSession } from "@/identity/Session";
 import {
   RepositoryNavigationContext,
   useRepositoryNavigation,
 } from "@/business/repository/NavigationGuard";
-function Library() {
+function ObjectTemplateLibrary() {
   const { user, epoch } = useSession();
   return user ? (
-    <LibraryContent key={`${user.userId}:${epoch}`} />
+    <ObjectTemplateLibraryContent key={`${user.userId}:${epoch}`} />
   ) : (
     <p>請先登入以使用物件範本。</p>
   );
 }
-function LibraryContent() {
+function ObjectTemplateLibraryContent() {
   const [created, setCreated] = useState<{ repositoryId: string; root: string; count: number }>();
   const guard = useRepositoryNavigation();
   return (
@@ -40,7 +40,7 @@ function LibraryContent() {
           </div>
         </PagePanel>
       ) : (
-        <Templates
+        <ObjectTemplates
           onApplied={(result, repositoryId) =>
             setCreated({ repositoryId, root: result.rootObjectId, count: result.objectIds.length })
           }
@@ -50,10 +50,10 @@ function LibraryContent() {
     </RepositoryNavigationContext.Provider>
   );
 }
-export default function Page() {
+export default function ObjectTemplatesPage() {
   return (
     <Shell title="物件範本" workflow="object-templates">
-      <Library />
+      <ObjectTemplateLibrary />
     </Shell>
   );
 }

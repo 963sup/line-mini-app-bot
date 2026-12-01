@@ -4,8 +4,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { pressButton } from "./sidebar_dom";
 import { Shell } from "./shell_fixture";
-import { View as Objects } from "../src/business/object/View";
-import { View as RepositoryView } from "../src/business/repository/View";
+import { ObjectView as Objects } from "../src/business/object/ObjectView";
+import { RepositoryView } from "../src/business/repository/RepositoryView";
 
 const rid = "a".repeat(32),
   other = "b".repeat(32),

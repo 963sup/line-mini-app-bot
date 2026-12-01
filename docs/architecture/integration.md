@@ -48,4 +48,4 @@ Object 的文件辨識與範本草稿共用[文件準備用例](../../backend/in
 
 Handler 將請求限制為 2 KiB，以 Go CrossOriginProtection 阻擋瀏覽器跨來源寫入。
 
-[診斷契約](../../api/diagnostics/openapi.yaml) · [定位端點](../../backend/internal/transport/http/geolocation/geolocation.go)
+[診斷契約](../../api/diagnostics/openapi.yaml) · [定位端點](../../backend/internal/transport/http/geolocation.go)

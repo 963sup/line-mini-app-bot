@@ -12,7 +12,7 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	middleware "github.com/oapi-codegen/nethttp-middleware"
 )
@@ -83,8 +83,8 @@ func Register(mux *http.ServeMux, service *labelapp.Service, auth Authenticator)
 	})
 }
 
-func view(item labeldomain.Label) generated.Label {
-	return generated.Label{Id: item.ID, RepositoryId: item.RepositoryID, Name: item.Name, CreatedAt: item.CreatedAt}
+func view(item labeldomain.Label) publicapi.Label {
+	return publicapi.Label{Id: item.ID, RepositoryId: item.RepositoryID, Name: item.Name, CreatedAt: item.CreatedAt}
 }
 
 func writeError(w http.ResponseWriter, err error) bool {
@@ -108,7 +108,7 @@ func writeError(w http.ResponseWriter, err error) bool {
 	return true
 }
 
-func (s *labelServer) ListLabels(w http.ResponseWriter, r *http.Request, repositoryID string, params generated.ListLabelsParams) {
+func (s *labelServer) ListLabels(w http.ResponseWriter, r *http.Request, repositoryID string, params publicapi.ListLabelsParams) {
 	cursor := ""
 	if params.Cursor != nil {
 		cursor = *params.Cursor
@@ -117,15 +117,15 @@ func (s *labelServer) ListLabels(w http.ResponseWriter, r *http.Request, reposit
 	if writeError(w, err) {
 		return
 	}
-	items := make([]generated.Label, 0, len(page.Items))
+	items := make([]publicapi.Label, 0, len(page.Items))
 	for _, item := range page.Items {
 		items = append(items, view(item))
 	}
-	httptransport.WriteJSON(w, 200, generated.LabelPage{Items: items, NextCursor: page.NextCursor})
+	httptransport.WriteJSON(w, 200, publicapi.LabelPage{Items: items, NextCursor: page.NextCursor})
 }
 
-func (s *labelServer) CreateLabel(w http.ResponseWriter, r *http.Request, repositoryID string, params generated.CreateLabelParams) {
-	var input generated.LabelCreation
+func (s *labelServer) CreateLabel(w http.ResponseWriter, r *http.Request, repositoryID string, params publicapi.CreateLabelParams) {
+	var input publicapi.LabelCreation
 	if !httptransport.ReadJSON(w, r, &input, "標籤資料無效。") {
 		return
 	}
@@ -136,7 +136,7 @@ func (s *labelServer) CreateLabel(w http.ResponseWriter, r *http.Request, reposi
 }
 
 func (s *labelServer) RenameLabel(w http.ResponseWriter, r *http.Request, repositoryID, id string) {
-	var input generated.LabelRename
+	var input publicapi.LabelRename
 	if !httptransport.ReadJSON(w, r, &input, "標籤資料無效。") {
 		return
 	}

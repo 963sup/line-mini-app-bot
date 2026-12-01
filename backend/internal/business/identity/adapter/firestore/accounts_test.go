@@ -1,12 +1,13 @@
 package firestore
 
 import (
-	"cloud.google.com/go/firestore"
 	"errors"
-	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
-	"github.com/google/uuid"
 	"os"
 	"testing"
+
+	"cloud.google.com/go/firestore"
+	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
+	"github.com/google/uuid"
 )
 
 func TestResolveOrCreate(t *testing.T) {

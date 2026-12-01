@@ -8,10 +8,11 @@ import (
 
 import (
 	"context"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 	"strings"
 	"time"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"cloud.google.com/go/firestore"
 )
@@ -26,7 +27,7 @@ func (s *Store) Statistics(ctx context.Context, r repositoryentity.Repository) (
 			return e
 		}
 		parent := s.repositoryRef(r.ID)
-		issues, err := s.CountIssues(func(q firestore.Query) *firestore.DocumentIterator { return tx.Documents(q) }, parent, "")
+		issues, err := s.CountIssues(tx, parent)
 		if err != nil {
 			return err
 		}

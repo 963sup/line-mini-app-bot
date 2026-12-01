@@ -2,8 +2,9 @@ package application
 
 import (
 	"context"
-	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
 	"slices"
+
+	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
 
 	membershipdomain "github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
 	organizationentity "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"

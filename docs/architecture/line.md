@@ -24,7 +24,7 @@ Bootstrap 組裝 SDK client、設定、Handler 與用例。Transport 擁有通�
 
 收到 Join、一般訊息或重新加入，只提供平台觀測。Team 可獨立建立；Repository 建立指令明選 User 或 Organization Owner。連結走明確的資源操作，由後端驗證聊天室側證據及資源管理資格，再於交易中核對目前狀態。解除由現任資源管理者提出，Bot 離群後仍可執行。[群組事件](../../backend/internal/transport/line/group.go) · [資料模型](../design/data_model.md)
 
-`group-binding-admin` 屬於 Authorization 的營運入口，透過 Authorization 的 Firestore adapter 管理聊天室設定人資格及其稽核資料。 [CLI 入口](../../backend/cmd/group-binding-admin/main.go) · [設定人操作](../operations/configuration.md#聊天室設定人)
+`group-binding-admin` 屬於 Authorization 的營運入口，透過 Authorization 的 Firestore adapter 管理聊天室設定人資格及其稽核資料。 [CLI 操作](../../backend/internal/business/authorization/adapter/cli/operators.go) · [設定人操作](../operations/configuration.md#聊天室設定人)
 
 ## 訊息交付與重送
 
@@ -34,6 +34,6 @@ HTTP 200 表示本批接收流程完成，使用者是否收到或已讀須另�
 
 ## Rich Menu 發布
 
-Navigation 定義選單及 alias 動作。獨立發布工作比對遠端定義與圖片、上傳並切換 alias 或預設選單；重置限於受管理的選單。發布使用自己的憑證設定與期限，與常駐 Webhook 的事件處理分開。點選 URI 開啟 MINI App；切頁 postback 只帶導覽狀態。群組的工程入口由 [Repository Bindings](../../backend/internal/business/repository/application/bindings.go) 提供已連結的庫 ID，無綁定時使用設定入口。[選單定義](../../backend/internal/transport/line/navigation/rich_menu.go) · [發布實作](../../backend/internal/platform/line/richmenu/)
+Attendance 的 LINE adapter 定義出勤選單及 alias 動作。獨立發布工作比對遠端定義與圖片、上傳並切換 alias 或預設選單；重置限於受管理的選單。發布使用自己的憑證設定與期限，與常駐 Webhook 的事件處理分開。點選 URI 開啟 MINI App；切頁 postback 只帶導覽狀態。群組的工程入口由 [Repository Bindings](../../backend/internal/business/repository/application/bindings.go) 提供已連結的庫 ID，無綁定時使用設定入口。[選單定義](../../backend/internal/business/attendance/adapter/line/rich_menu.go) · [發布實作](../../backend/internal/platform/line/richmenu/)
 
 新增入口與測試見[擴充 LINE 指令](../workflows/development.md#擴充-line-指令)。

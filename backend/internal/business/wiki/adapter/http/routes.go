@@ -3,17 +3,18 @@ package wikihttp
 import (
 	"context"
 	"errors"
+	"mime"
+	"net/http"
+	"time"
+
 	wikiapp "github.com/963sup/line-mini-app-bot/internal/business/wiki/application"
 	wikimodel "github.com/963sup/line-mini-app-bot/internal/business/wiki/domain"
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	middleware "github.com/oapi-codegen/nethttp-middleware"
-	"mime"
-	"net/http"
-	"time"
 )
 
 type (
@@ -92,21 +93,21 @@ func writeError(w http.ResponseWriter, e error) bool {
 	case errors.Is(e, wikimodel.ErrInput):
 		httptransport.WriteRequestError(w, 400, "invalid_input", "請確認標題、內容或分頁參數。", false)
 	case errors.Is(e, wikimodel.ErrConflict):
-		var result generated.APIError
-		var reason generated.APIErrorErrorConflictReason
+		var result publicapi.APIError
+		var reason publicapi.APIErrorErrorConflictReason
 		result.Error.Code = "conflict"
 		retrySameRequest := false
 		result.Error.RetrySameRequest = &retrySameRequest
 		result.Error.Message = "請核對後再儲存。"
 		switch {
 		case errors.Is(e, wikimodel.ErrVersion):
-			reason, result.Error.Message = generated.StaleVersion, "頁面已有新版本，請比對後再儲存。"
+			reason, result.Error.Message = publicapi.StaleVersion, "頁面已有新版本，請比對後再儲存。"
 		case errors.Is(e, wikimodel.ErrTitle):
-			reason, result.Error.Message = generated.DuplicateTitle, "標題已被使用，請修改標題。"
+			reason, result.Error.Message = publicapi.DuplicateTitle, "標題已被使用，請修改標題。"
 		case errors.Is(e, wikimodel.ErrReplay):
-			reason, result.Error.Message = generated.CreationKey, "建立識別碼已使用，請核對原建立請求。"
+			reason, result.Error.Message = publicapi.CreationKey, "建立識別碼已使用，請核對原建立請求。"
 		case errors.Is(e, wikimodel.ErrLimit):
-			reason, result.Error.Message = generated.VersionLimit, "頁面版本已達上限。"
+			reason, result.Error.Message = publicapi.VersionLimit, "頁面版本已達上限。"
 		}
 		if reason != "" {
 			result.Error.ConflictReason = &reason
@@ -118,8 +119,8 @@ func writeError(w http.ResponseWriter, e error) bool {
 	return true
 }
 
-func page(p wikimodel.Page) generated.WikiPage {
-	return generated.WikiPage{Id: p.ID, Title: p.Title, Body: p.Body, Version: p.Version, AuthorId: p.AuthorID, UpdatedAt: p.UpdatedAt}
+func page(p wikimodel.Page) publicapi.WikiPage {
+	return publicapi.WikiPage{Id: p.ID, Title: p.Title, Body: p.Body, Version: p.Version, AuthorId: p.AuthorID, UpdatedAt: p.UpdatedAt}
 }
 
 func (s *wikiServer) GetWikiPage(w http.ResponseWriter, r *http.Request, rid, id string) {
@@ -129,11 +130,11 @@ func (s *wikiServer) GetWikiPage(w http.ResponseWriter, r *http.Request, rid, id
 	}
 }
 
-func (s *wikiServer) ListWikiPages(w http.ResponseWriter, r *http.Request, rid string, params generated.ListWikiPagesParams) {
+func (s *wikiServer) ListWikiPages(w http.ResponseWriter, r *http.Request, rid string, params publicapi.ListWikiPagesParams) {
 	s.list(w, r, rid, "", params.Cursor)
 }
 
-func (s *wikiServer) ListWikiRevisions(w http.ResponseWriter, r *http.Request, rid, id string, params generated.ListWikiRevisionsParams) {
+func (s *wikiServer) ListWikiRevisions(w http.ResponseWriter, r *http.Request, rid, id string, params publicapi.ListWikiRevisionsParams) {
 	s.list(w, r, rid, id, params.Cursor)
 }
 
@@ -147,22 +148,22 @@ func (s *wikiServer) list(w http.ResponseWriter, r *http.Request, rid, id string
 		return
 	}
 	if id == "" {
-		out := generated.WikiDirectory{Items: []generated.WikiSummary{}, NextCursor: next}
+		out := publicapi.WikiDirectory{Items: []publicapi.WikiSummary{}, NextCursor: next}
 		for _, p := range items {
-			out.Items = append(out.Items, generated.WikiSummary{Id: p.ID, Title: p.Title, Version: p.Version, UpdatedAt: p.UpdatedAt, AuthorId: p.AuthorID})
+			out.Items = append(out.Items, publicapi.WikiSummary{Id: p.ID, Title: p.Title, Version: p.Version, UpdatedAt: p.UpdatedAt, AuthorId: p.AuthorID})
 		}
 		httptransport.WriteJSON(w, 200, out)
 		return
 	}
-	out := generated.WikiHistory{Items: []generated.WikiPage{}, NextCursor: next}
+	out := publicapi.WikiHistory{Items: []publicapi.WikiPage{}, NextCursor: next}
 	for _, p := range items {
 		out.Items = append(out.Items, page(p))
 	}
 	httptransport.WriteJSON(w, 200, out)
 }
 
-func (s *wikiServer) CreateWikiPage(w http.ResponseWriter, r *http.Request, rid string, params generated.CreateWikiPageParams) {
-	var in generated.WikiCreation
+func (s *wikiServer) CreateWikiPage(w http.ResponseWriter, r *http.Request, rid string, params publicapi.CreateWikiPageParams) {
+	var in publicapi.WikiCreation
 	if !httptransport.ReadJSON(w, r, &in, "頁面資料無效。") {
 		return
 	}
@@ -170,7 +171,7 @@ func (s *wikiServer) CreateWikiPage(w http.ResponseWriter, r *http.Request, rid 
 }
 
 func (s *wikiServer) UpdateWikiPage(w http.ResponseWriter, r *http.Request, rid, id string) {
-	var in generated.WikiUpdate
+	var in publicapi.WikiUpdate
 	if !httptransport.ReadJSON(w, r, &in, "頁面資料無效。") {
 		return
 	}

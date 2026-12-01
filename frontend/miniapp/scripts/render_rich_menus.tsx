@@ -6,7 +6,7 @@ import { ImageResponse } from "next/og";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import layout from "../../../backend/internal/transport/line/navigation/rich_menu.json";
+import layout from "../../../backend/internal/business/attendance/adapter/line/rich_menu.json";
 
 const icons = {
   "rich-menu-clock-in": LogIn,

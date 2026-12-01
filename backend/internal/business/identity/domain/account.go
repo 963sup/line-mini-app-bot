@@ -8,8 +8,10 @@ import (
 	"unicode/utf8"
 )
 
-var ErrInvalidIdentity = errors.New("invalid external identity")
-var ErrInactiveAccount = errors.New("account inactive")
+var (
+	ErrInvalidIdentity = errors.New("invalid external identity")
+	ErrInactiveAccount = errors.New("account inactive")
+)
 
 // ExternalIdentity is constructed from verified credentials and trusted provider configuration.
 type ExternalIdentity struct{ Issuer, Provider, Subject string }

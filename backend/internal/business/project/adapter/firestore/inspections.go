@@ -10,7 +10,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/963sup/line-mini-app-bot/internal/platform/grpcstatus"
+	firestoreutil "github.com/963sup/line-mini-app-bot/internal/platform/firestore"
 
 	"cloud.google.com/go/firestore"
 
@@ -33,7 +33,7 @@ type inspectionDocument struct {
 const submissions = "inspectionSubmissions"
 
 func (s *Store) Inspections(ctx context.Context, r projectApplicationPort.Scope, pid, itemID, note string) (result []projectDomainEntity.InspectionSubmission, err error) {
-	defer func() { err = grpcstatus.NormalizeContextError(err) }()
+	defer func() { err = firestoreutil.NormalizeContextError(err) }()
 	root := s.ownerDoc(r.OwnerType, r.OwnerID)
 	project := root.Collection("projects").Doc(pid)
 	item := project.Collection("items").Doc(itemID)

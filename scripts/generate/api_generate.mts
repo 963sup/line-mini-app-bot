@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, copyFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, copyFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const temporary = mkdtempSync(join(tmpdir(), "line-api-generate-"));
@@ -91,13 +91,16 @@ try {
   for (const [file, target] of [
     ["geolocation.ts", "api/client/src/generated/geolocation.ts"],
     ["schema.ts", "api/client/src/generated/schema.ts"],
-    ["api.gen.go", "backend/internal/transport/http/api/generated/api.gen.go"],
-    ["internal.gen.go", "backend/internal/transport/http/api/generatedinternal/api.gen.go"],
+    ["api.gen.go", "backend/internal/transport/http/api/generated/public/api.gen.go"],
+    ["internal.gen.go", "backend/internal/transport/http/api/generated/worker/api.gen.go"],
   ]) {
     if (check) {
       if (!readFileSync(join(temporary, file)).equals(readFileSync(join(root, target))))
         throw new Error(`Generated file is stale: ${target}`);
-    } else copyFileSync(join(temporary, file), join(root, target));
+    } else {
+      mkdirSync(dirname(join(root, target)), { recursive: true });
+      copyFileSync(join(temporary, file), join(root, target));
+    }
   }
 } finally {
   rmSync(temporary, { recursive: true, force: true });

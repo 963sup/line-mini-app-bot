@@ -15,7 +15,7 @@ import (
 
 	"go.opentelemetry.io/otel/propagation"
 
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generatedinternal"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/worker"
 )
 
 type Queue struct {
@@ -24,7 +24,7 @@ type Queue struct {
 }
 
 func (q *Queue) Enqueue(ctx context.Context, j summaryentity.Job) error {
-	payload, _ := json.Marshal(generatedinternal.SummaryJob{Group: j.GroupID, Id: j.ID})
+	payload, _ := json.Marshal(workerapi.SummaryJob{Group: j.GroupID, Id: j.ID})
 	headers := map[string]string{"Content-Type": "application/json"}
 	propagation.TraceContext{}.Inject(ctx, propagation.MapCarrier(headers))
 	body, _ := json.Marshal(map[string]any{"task": map[string]any{

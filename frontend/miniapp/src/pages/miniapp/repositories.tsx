@@ -1,10 +1,10 @@
 import { Shell } from "../../shell/Shell";
-import { View } from "../../business/repository/View";
+import { RepositoryView } from "../../business/repository/RepositoryView";
 
 export default function Page() {
   return (
     <Shell title="儲存庫" workflow="repositories">
-      <View />
+      <RepositoryView />
     </Shell>
   );
 }

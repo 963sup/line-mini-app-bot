@@ -1,4 +1,4 @@
-package: generatedinternal
+package: workerapi
 generate:
   models: true
 output-options:

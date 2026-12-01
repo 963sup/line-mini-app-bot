@@ -2,12 +2,13 @@ package entity
 
 import (
 	"errors"
-	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
 	"reflect"
 	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
 )
 
 func ValidTypedOwner(kind, id string) bool {

@@ -15,17 +15,17 @@ import (
 
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 )
 
 type Authenticator interface {
 	Authenticate(http.ResponseWriter, *http.Request) (string, string, bool)
 }
 
-func view(r repositoryentity.Repository) generated.Repository {
-	response := generated.Repository{Id: r.ID, OwnerType: generated.RepositoryOwnerType(r.OwnerType), OwnerId: r.OwnerID, Name: r.Name, Status: generated.RepositoryStatus(r.Status), Version: r.Version, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+func view(r repositoryentity.Repository) publicapi.Repository {
+	response := publicapi.Repository{Id: r.ID, OwnerType: publicapi.RepositoryOwnerType(r.OwnerType), OwnerId: r.OwnerID, Name: r.Name, Status: publicapi.RepositoryStatus(r.Status), Version: r.Version, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 	if r.Address != nil {
-		response.Address = &generated.RepositoryAddress{CountryCode: r.Address.CountryCode, PostalCode: r.Address.PostalCode, AddressLine: r.Address.AddressLine}
+		response.Address = &publicapi.RepositoryAddress{CountryCode: r.Address.CountryCode, PostalCode: r.Address.PostalCode, AddressLine: r.Address.AddressLine}
 	}
 	if r.InteractionGroupID != "" {
 		response.GroupId = &r.InteractionGroupID
@@ -49,7 +49,7 @@ func (s *repositoryServer) UpdateRepositoryAddress(w http.ResponseWriter, r *htt
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
-	var input generated.RepositoryAddressUpdate
+	var input publicapi.RepositoryAddressUpdate
 	if !httptransport.ReadJSON(w, r, &input, "地址內容無效。") {
 		return
 	}
@@ -78,7 +78,7 @@ func Register(mux *http.ServeMux, service *repoapp.Service, auth Authenticator) 
 	httpapi.RegisterRepositories(mux, &repositoryServer{service: service, auth: auth})
 }
 
-func (s *repositoryServer) ListRepositories(w http.ResponseWriter, r *http.Request, params generated.ListRepositoriesParams) {
+func (s *repositoryServer) ListRepositories(w http.ResponseWriter, r *http.Request, params publicapi.ListRepositoriesParams) {
 	cursor := ""
 	if params.Cursor != nil {
 		cursor = *params.Cursor
@@ -134,11 +134,11 @@ func (s *repositoryServer) read(w http.ResponseWriter, r *http.Request, id, curs
 	if writeError(w, err) {
 		return
 	}
-	items := make([]generated.Repository, 0, len(page.Items))
+	items := make([]publicapi.Repository, 0, len(page.Items))
 	for _, item := range page.Items {
 		items = append(items, view(item))
 	}
-	httptransport.WriteJSON(w, 200, generated.RepositoryPage{Items: items, NextCursor: page.NextCursor})
+	httptransport.WriteJSON(w, 200, publicapi.RepositoryPage{Items: items, NextCursor: page.NextCursor})
 }
 
 func writeError(w http.ResponseWriter, err error) bool {
@@ -187,14 +187,14 @@ func (s *repositoryServer) writeGovernance(w http.ResponseWriter, r *http.Reques
 }
 
 func (s *repositoryServer) CreateRepository(w http.ResponseWriter, r *http.Request, id string) {
-	var input generated.CreateRepositoryJSONBody
+	var input publicapi.CreateRepositoryJSONBody
 	s.writeGovernance(w, r, &input, func(ctx context.Context, actor string) error {
 		return s.service.Governance.CreateRepository(ctx, actor, id, input.Name, repositoryentity.OwnerType(input.OwnerType), input.OwnerId)
 	})
 }
 
 func (s *repositoryServer) SetRepositoryLineBinding(w http.ResponseWriter, r *http.Request, id string) {
-	var input generated.SetRepositoryLineBindingJSONBody
+	var input publicapi.SetRepositoryLineBindingJSONBody
 	s.writeGovernance(w, r, &input, func(ctx context.Context, actor string) error {
 		if input.Action != "link" && input.Action != "unlink" {
 			return repositoryentity.ErrInput

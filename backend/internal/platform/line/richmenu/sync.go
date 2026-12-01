@@ -150,7 +150,7 @@ func Sync(ctx context.Context, api *messaging_api.MessagingApiAPI, blob *messagi
 			return err
 		}
 		data, err := io.ReadAll(io.LimitReader(res.Body, int64(len(menu.Image))+1))
-		res.Body.Close()
+		_ = res.Body.Close()
 		if err != nil || !bytes.Equal(data, menu.Image) {
 			return fmt.Errorf("rich menu image mismatch: %s", menu.Alias)
 		}

@@ -210,7 +210,6 @@ func TestSummaryRemainsCurrentAfterUnrelatedWithdrawal(t *testing.T) {
 	if current, err := s.CanPublish(ctx, job); err != nil || current {
 		t.Fatalf("withdrawn source could be restored by a worker: %v, %v", current, err)
 	}
-
 }
 
 func TestSummaryLeaseTakeoverAndExpiryBlockPublication(t *testing.T) {

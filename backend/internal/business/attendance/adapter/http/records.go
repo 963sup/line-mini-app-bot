@@ -13,16 +13,16 @@ import (
 	attendancepolicy "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/policy"
 	attendanceservice "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/service"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 )
 
 // List and correction-detail responses omit the persisted location and event evidence.
-type attendanceRecordView = generated.AttendanceRecord
+type attendanceRecordView = publicapi.AttendanceRecord
 
 func recordView(r attendanceentity.Record) attendanceRecordView {
 	breaks := intervalViews(r.Breaks)
 	work, status := attendanceservice.CalculateRecordAttendance(r)
-	return generated.AttendanceRecord{AttendanceMinutes: &work.AttendanceMinutes, EstimatedMinutes: &work.EstimatedTotalMinutes, WorktimeStatus: &status, RecordID: r.RecordID, GroupID: r.GroupID, ClockInAt: r.ClockInAt, ClockOutAt: r.ClockOutAt, Revision: r.Revision, EventSequence: r.EventSequence, Breaks: &breaks, BreakStartedAt: r.BreakStartedAt, RestConfirmed: r.RestConfirmed, RebuildIssues: &r.RebuildIssues}
+	return publicapi.AttendanceRecord{AttendanceMinutes: &work.AttendanceMinutes, EstimatedMinutes: &work.EstimatedTotalMinutes, WorktimeStatus: &status, RecordID: r.RecordID, GroupID: r.GroupID, ClockInAt: r.ClockInAt, ClockOutAt: r.ClockOutAt, Revision: r.Revision, EventSequence: r.EventSequence, Breaks: &breaks, BreakStartedAt: r.BreakStartedAt, RestConfirmed: r.RestConfirmed, RebuildIssues: &r.RebuildIssues}
 }
 
 func (s *attendanceServer) query(w http.ResponseWriter, r *http.Request, serve func(context.Context, attendanceport.RecordQueries, string)) {
@@ -41,7 +41,7 @@ func (s *attendanceServer) query(w http.ResponseWriter, r *http.Request, serve f
 	serve(ctx, store, user)
 }
 
-func (s *attendanceServer) ListAttendanceGroupPage(w http.ResponseWriter, r *http.Request, params generated.ListAttendanceGroupPageParams) {
+func (s *attendanceServer) ListAttendanceGroupPage(w http.ResponseWriter, r *http.Request, params publicapi.ListAttendanceGroupPageParams) {
 	s.query(w, r, func(ctx context.Context, store attendanceport.RecordQueries, user string) {
 		size, cursor, ok := attendancePageInput(w, params.PageSize, params.Cursor)
 		if !ok {
@@ -51,15 +51,15 @@ func (s *attendanceServer) ListAttendanceGroupPage(w http.ResponseWriter, r *htt
 		if writeAttendanceQueryError(w, err) {
 			return
 		}
-		items := make([]generated.GroupItem, 0, len(page.Items))
+		items := make([]publicapi.GroupItem, 0, len(page.Items))
 		for _, id := range page.Items {
-			items = append(items, generated.GroupItem{Id: id, Name: s.bot.historyGroupName(ctx, id)})
+			items = append(items, publicapi.GroupItem{Id: id, Name: s.bot.historyGroupName(ctx, id)})
 		}
-		httptransport.WriteJSON(w, 200, generated.GroupPage{Items: items, NextCursor: page.NextCursor, AsOf: time.Now().UTC(), QueryMode: page.QueryMode})
+		httptransport.WriteJSON(w, 200, publicapi.GroupPage{Items: items, NextCursor: page.NextCursor, AsOf: time.Now().UTC(), QueryMode: page.QueryMode})
 	})
 }
 
-func (s *attendanceServer) ListAttendanceRecords(w http.ResponseWriter, r *http.Request, params generated.ListAttendanceRecordsParams) {
+func (s *attendanceServer) ListAttendanceRecords(w http.ResponseWriter, r *http.Request, params publicapi.ListAttendanceRecordsParams) {
 	s.query(w, r, func(ctx context.Context, store attendanceport.RecordQueries, user string) {
 		group, month, ok := attendanceMonthInput(w, optionalString(params.Group), params.Month, s.bot, true)
 		if !ok {
@@ -77,11 +77,11 @@ func (s *attendanceServer) ListAttendanceRecords(w http.ResponseWriter, r *http.
 		for _, record := range page.Items {
 			items = append(items, recordView(record))
 		}
-		httptransport.WriteJSON(w, 200, generated.RecordPage{Items: items, NextCursor: page.NextCursor, AsOf: time.Now().UTC(), QueryMode: page.QueryMode})
+		httptransport.WriteJSON(w, 200, publicapi.RecordPage{Items: items, NextCursor: page.NextCursor, AsOf: time.Now().UTC(), QueryMode: page.QueryMode})
 	})
 }
 
-func (s *attendanceServer) GetAttendanceMonthlySummary(w http.ResponseWriter, r *http.Request, params generated.GetAttendanceMonthlySummaryParams) {
+func (s *attendanceServer) GetAttendanceMonthlySummary(w http.ResponseWriter, r *http.Request, params publicapi.GetAttendanceMonthlySummaryParams) {
 	s.query(w, r, func(ctx context.Context, store attendanceport.RecordQueries, user string) {
 		group, month, ok := attendanceMonthInput(w, params.Group, params.Month, s.bot, false)
 		if !ok {
@@ -93,11 +93,11 @@ func (s *attendanceServer) GetAttendanceMonthlySummary(w http.ResponseWriter, r 
 		}
 		calculation := calculationView(report.Calculation)
 		calculation.OtherNoticeCount = pointerInt64(report.Calculation.OtherNoticeCount())
-		httptransport.WriteJSON(w, 200, generated.MonthlySummary{Calculation: calculation, Count: int64(len(report.Records)), AsOf: time.Now().UTC()})
+		httptransport.WriteJSON(w, 200, publicapi.MonthlySummary{Calculation: calculation, Count: int64(len(report.Records)), AsOf: time.Now().UTC()})
 	})
 }
 
-func (s *attendanceServer) GetAttendanceRecord(w http.ResponseWriter, r *http.Request, id string, params generated.GetAttendanceRecordParams) {
+func (s *attendanceServer) GetAttendanceRecord(w http.ResponseWriter, r *http.Request, id string, params publicapi.GetAttendanceRecordParams) {
 	s.query(w, r, func(ctx context.Context, store attendanceport.RecordQueries, user string) {
 		group := params.Group
 
@@ -167,7 +167,7 @@ func writeAttendanceQueryError(w http.ResponseWriter, err error) bool {
 	return true
 }
 
-func (s *attendanceServer) GetAttendanceDailyHeadcount(w http.ResponseWriter, r *http.Request, params generated.GetAttendanceDailyHeadcountParams) {
+func (s *attendanceServer) GetAttendanceDailyHeadcount(w http.ResponseWriter, r *http.Request, params publicapi.GetAttendanceDailyHeadcountParams) {
 	if s.bot == nil {
 		httptransport.WriteAPIError(w, 503, "not_configured", "出勤尚未啟用。")
 		return
@@ -196,6 +196,6 @@ func (s *attendanceServer) GetAttendanceDailyHeadcount(w http.ResponseWriter, r 
 	start := time.Date(year, month, day, 0, 0, 0, 0, zone)
 	count, err := reader.DailyHeadcount(ctx, params.Group, start, start.AddDate(0, 0, 1))
 	if !writeAttendanceQueryError(w, err) {
-		httptransport.WriteJSON(w, 200, generated.AttendanceDailyHeadcount{Count: count, AsOf: time.Now().UTC()})
+		httptransport.WriteJSON(w, 200, publicapi.AttendanceDailyHeadcount{Count: count, AsOf: time.Now().UTC()})
 	}
 }

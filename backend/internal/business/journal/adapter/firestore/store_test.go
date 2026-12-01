@@ -1,6 +1,7 @@
 package firestore
 
 import (
+	membershiptest "github.com/963sup/line-mini-app-bot/internal/business/internal/testfixture"
 	journalquery "github.com/963sup/line-mini-app-bot/internal/business/journal/application/query"
 	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
 	objectdb "github.com/963sup/line-mini-app-bot/internal/business/object/adapter/firestore"
@@ -10,7 +11,6 @@ import (
 	projectapp "github.com/963sup/line-mini-app-bot/internal/business/project/application"
 	spacestore "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore/space"
 	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
-	membershiptest "github.com/963sup/line-mini-app-bot/internal/testutil/membership"
 )
 
 import (

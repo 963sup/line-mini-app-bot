@@ -184,7 +184,6 @@ func TestOwnStorageAndCancellationErrorsPropagate(t *testing.T) {
 			t.Fatalf("own storage or cancellation error swallowed: %v => %v", failure, err)
 		}
 	}
-
 }
 
 func (s *store) ListReferences(context.Context, projectApplicationPort.Scope, string, string, string, bool) (projectApplicationDto.ReferencePage, error) {

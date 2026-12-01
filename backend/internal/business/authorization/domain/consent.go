@@ -9,9 +9,11 @@ import (
 
 const consentLifetime = 24 * time.Hour
 
-var ErrInvalid = errors.New("invalid group binding request")
-var ErrDenied = errors.New("group binding approval unavailable")
-var ErrConflict = errors.New("group binding request expired or changed")
+var (
+	ErrInvalid  = errors.New("invalid group binding request")
+	ErrDenied   = errors.New("group binding approval unavailable")
+	ErrConflict = errors.New("group binding request expired or changed")
+)
 
 // Binding identifies one request for a specific target within a LINE group.
 type Binding struct {
@@ -89,8 +91,9 @@ func (p Consent) CheckDelegation(signer, kind, target string, nominationVersion,
 	return nil
 }
 
-// CheckMember asks the application to verify the named person outside Firestore.
-type CheckMember string
+// GroupMembershipCheckRequired signals that the signer must be verified outside the transaction.
+type GroupMembershipCheckRequired struct {
+	SignerID string
+}
 
-func (CheckMember) Error() string           { return "verify current LINE group membership" }
-func (m CheckMember) GroupMemberID() string { return string(m) }
+func (*GroupMembershipCheckRequired) Error() string { return "verify current LINE group membership" }

@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+
 	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
 )
 

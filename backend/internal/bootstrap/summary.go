@@ -18,7 +18,6 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/business/summary/adapter/messaging/cloudtasks"
 	"github.com/963sup/line-mini-app-bot/internal/business/summary/adapter/summarizer"
 	summaryapp "github.com/963sup/line-mini-app-bot/internal/business/summary/application/summarization"
-	identitygoogle "github.com/963sup/line-mini-app-bot/internal/platform/google"
 	lineplatform "github.com/963sup/line-mini-app-bot/internal/platform/line"
 	"golang.org/x/oauth2/google"
 )
@@ -60,6 +59,6 @@ func configureSummary(ctx context.Context, mux *http.ServeMux, bot *lineplatform
 	}
 	store := &summarydb.Summary{Client: db, ChannelID: channel}
 	service := &summaryapp.Service{Store: store, Model: modelAdapter, Sender: summaryline.SummaryDelivery{Bot: bot}}
-	mux.HandleFunc("POST /internal/summary", httpadapter.SummaryWorker(service, &identitygoogle.Verifier{Audience: target, Email: email}))
+	mux.HandleFunc("POST /internal/summary", httpadapter.SummaryWorker(service, &cloudtasks.TokenVerifier{Audience: target, Email: email}))
 	return &summaryline.Summary{Store: store, Queue: &cloudtasks.Queue{Client: auth, Name: queue, URL: target, ServiceAccount: email}}, func(ctx context.Context) error { return store.RecoverPending(ctx, service.Run) }, nil
 }

@@ -15,8 +15,8 @@ import (
 	labeldomain "github.com/963sup/line-mini-app-bot/internal/business/label/domain"
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	firestoreutil "github.com/963sup/line-mini-app-bot/internal/platform/firestore"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
-	"github.com/963sup/line-mini-app-bot/internal/platform/grpcstatus"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -32,6 +32,7 @@ type Store struct {
 func (s *Store) repositoryRef(id string) *firestore.DocumentRef {
 	return s.Client.Collection("channels").Doc(s.ChannelID).Collection("repositories").Doc(id)
 }
+
 func (s *Store) ready() bool {
 	return s != nil && s.Client != nil && s.ChannelID != "" && s.CanContribute != nil
 }
@@ -97,7 +98,7 @@ func labelError(err error) error {
 	if errors.Is(err, repositoryentity.ErrNotFound) {
 		return labeldomain.ErrNotFound
 	}
-	return grpcstatus.NormalizeContextError(err)
+	return firestoreutil.NormalizeContextError(err)
 }
 
 func decodeLabel(snap *firestore.DocumentSnapshot, err error, scope string) (labeldomain.Label, error) {

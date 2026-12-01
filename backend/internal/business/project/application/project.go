@@ -3,8 +3,9 @@ package application
 import (
 	"context"
 	"errors"
-	authorizationapp "github.com/963sup/line-mini-app-bot/internal/business/authorization/application"
 	"regexp"
+
+	authorizationapp "github.com/963sup/line-mini-app-bot/internal/business/authorization/application"
 
 	projectApplicationDto "github.com/963sup/line-mini-app-bot/internal/business/project/application/dto"
 	projectApplicationPort "github.com/963sup/line-mini-app-bot/internal/business/project/application/port"

@@ -3,24 +3,25 @@ package firestore
 import (
 	"context"
 	"errors"
-	authorizationdomain "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
-	labeldb "github.com/963sup/line-mini-app-bot/internal/business/label/adapter/firestore"
-	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	"net"
 	"os"
 	"strings"
 	"testing"
 	"time"
 
+	authorizationdomain "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
+	labeldb "github.com/963sup/line-mini-app-bot/internal/business/label/adapter/firestore"
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
+
 	"cloud.google.com/go/firestore"
 	authorizationdb "github.com/963sup/line-mini-app-bot/internal/business/authorization/adapter/firestore"
+	membershiptest "github.com/963sup/line-mini-app-bot/internal/business/internal/testfixture"
 	labeldomain "github.com/963sup/line-mini-app-bot/internal/business/label/domain"
 	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
-	membershiptest "github.com/963sup/line-mini-app-bot/internal/testutil/membership"
 )
 
 func TestUpdateAddressPersistsOnceAndRejectsStaleVersion(t *testing.T) {
@@ -291,7 +292,11 @@ func TestRepositorySetupWithoutTeam(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer client.Close()
+	t.Cleanup(func() {
+		if closeErr := client.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
 	store := &Store{Client: client, ChannelID: client.Collection("channels").NewDoc().ID}
 	store.ConsumeBinding = authorizationdb.ConsumeBinding
 	actor := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
@@ -415,5 +420,4 @@ func TestRepositorySetupWithoutTeam(t *testing.T) {
 	if first != nil || !errors.Is(second, repositoryentity.ErrConflict) {
 		t.Fatal("competing links", first, second)
 	}
-
 }

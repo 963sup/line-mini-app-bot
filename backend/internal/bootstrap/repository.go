@@ -2,13 +2,14 @@ package bootstrap
 
 import (
 	"fmt"
+	"net/http"
+	"os"
+	"time"
+
 	authorizationdb "github.com/963sup/line-mini-app-bot/internal/business/authorization/adapter/firestore"
 	labeldb "github.com/963sup/line-mini-app-bot/internal/business/label/adapter/firestore"
 	milestonedb "github.com/963sup/line-mini-app-bot/internal/business/milestone/adapter/firestore"
 	wikidb "github.com/963sup/line-mini-app-bot/internal/business/wiki/adapter/firestore"
-	"net/http"
-	"os"
-	"time"
 
 	documentapp "github.com/963sup/line-mini-app-bot/internal/business/object/application/document"
 
@@ -67,7 +68,7 @@ func newRepositories(firestoreConfigured bool, getFirestore func() (*firestore.C
 		return nil, nil, fmt.Errorf("cannot initialize repository database")
 	}
 	projects := &projectdb.Store{Client: client, ChannelID: channel}
-	store := &repodb.Store{ConsumeBinding: authorizationdb.ConsumeBinding, FormalOwner: ownerAccess.FormalOwner, OrganizationVisible: ownerAccess.VisibleTo, Client: client, ChannelID: channel, CountIssues: issuedb.CountRepositoryIssues, CountDiscussions: discussiondb.CountRepositoryDiscussions, CountMilestones: milestonedb.CountRepositoryMilestones, CountProjects: projects.CountRepositoryProjects}
+	store := &repodb.Store{ConsumeBinding: authorizationdb.ConsumeBinding, FormalOwner: ownerAccess.FormalOwner, OrganizationVisible: ownerAccess.VisibleTo, Client: client, ChannelID: channel, CountIssues: issuedb.RepositoryIssueCounts, CountDiscussions: discussiondb.CountRepositoryDiscussions, CountMilestones: milestonedb.CountRepositoryMilestones, CountProjects: projects.CountRepositoryProjects}
 	return &repoapp.Service{Store: store, Governance: store, AddressWriter: store, OwnerAccess: ownerAccess}, store, nil
 }
 

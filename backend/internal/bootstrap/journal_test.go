@@ -4,12 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
-	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"os"
 	"strings"
 	"testing"
 	"time"
+
+	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
+	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 
 	"cloud.google.com/go/firestore"
 	teamdb "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/firestore"

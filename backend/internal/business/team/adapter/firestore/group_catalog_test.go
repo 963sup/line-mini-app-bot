@@ -3,12 +3,13 @@ package teamdb
 import (
 	"context"
 	"errors"
-	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
-	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"os"
 	"strings"
 	"testing"
 	"time"
+
+	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
+	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 
 	"cloud.google.com/go/firestore"
 	teamentity "github.com/963sup/line-mini-app-bot/internal/business/team/domain/entity"
@@ -132,18 +133,32 @@ func TestCatalogContinuesPastOtherMemberships(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer client.Close()
+	t.Cleanup(func() {
+		if closeErr := client.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
 	root := client.Collection("channels").NewDoc()
 	id := "C" + strings.Repeat("4", 32)
 	teamID := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-	batch := client.Batch()
-	batch.Set(root.Collection("teamLineGroups").Doc(id), map[string]any{"teamId": teamID})
-	for _, key := range []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j"} {
-		batch.Set(root.Collection("memberships").Doc("0"+key), map[string]any{"userId": "reader", "resourceType": "organization"})
-	}
-	batch.Set(root.Collection("memberships").Doc(firestorekey.Encode("team", teamID, "reader")), map[string]any{"userId": "reader", "resourceType": "team", "resourceId": teamID})
-	batch.Set(root.Collection("teams").Doc(teamID), map[string]any{"groupId": id, "name": "Team", "status": "ACTIVE"})
-	if _, err = batch.Commit(ctx); err != nil {
+	err = client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		if err := tx.Set(root.Collection("teamLineGroups").Doc(id), map[string]any{"teamId": teamID}); err != nil {
+			return err
+		}
+		for _, key := range []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j"} {
+			if err := tx.Set(root.Collection("memberships").Doc("0"+key), map[string]any{"userId": "reader", "resourceType": "organization"}); err != nil {
+				return err
+			}
+		}
+		if err := tx.Set(root.Collection("memberships").Doc(firestorekey.Encode("team", teamID, "reader")), map[string]any{"userId": "reader", "resourceType": "team", "resourceId": teamID}); err != nil {
+			return err
+		}
+		if err := tx.Set(root.Collection("teams").Doc(teamID), map[string]any{"groupId": id, "name": "Team", "status": "ACTIVE"}); err != nil {
+			return err
+		}
+		return nil
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 	catalog := GroupCatalog{Candidates: membershipdb.TeamCandidates, Store: Store{DB: client, Channel: root.ID, TeamMember: func(*firestore.Transaction, *firestore.DocumentRef, string, string, string, string) (bool, error) {

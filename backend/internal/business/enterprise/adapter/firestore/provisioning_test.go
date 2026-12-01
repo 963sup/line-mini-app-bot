@@ -4,14 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/command"
-	enterprise "github.com/963sup/line-mini-app-bot/internal/business/enterprise/domain"
-	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/command"
+	enterprise "github.com/963sup/line-mini-app-bot/internal/business/enterprise/domain"
+	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
 
 	"cloud.google.com/go/firestore"
 	enterprisedb "github.com/963sup/line-mini-app-bot/internal/business/enterprise/adapter/firestore"
@@ -127,7 +128,11 @@ func TestConcurrentOwnerDeparturesPreserveOneOwner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer client.Close()
+	t.Cleanup(func() {
+		if closeErr := client.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
 	root := client.Collection("channels").NewDoc()
 	id := uuid.NewString()
 	a, b := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"

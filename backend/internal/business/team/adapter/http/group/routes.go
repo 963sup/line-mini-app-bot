@@ -12,15 +12,15 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 )
 
 type Authenticator interface {
 	Authenticate(http.ResponseWriter, *http.Request) (string, string, bool)
 }
 
-func view(r teamentity.Group) generated.Group {
-	return generated.Group{Id: r.ID, GroupId: r.GroupID, Name: r.Name, Status: generated.GroupStatus(r.Status), Version: r.Version, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+func view(r teamentity.Group) publicapi.Group {
+	return publicapi.Group{Id: r.ID, GroupId: r.GroupID, Name: r.Name, Status: publicapi.GroupStatus(r.Status), Version: r.Version, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
 type Catalog interface {
@@ -39,7 +39,7 @@ func Register(mux *http.ServeMux, service Catalog, auth Authenticator) {
 	httpapi.RegisterGroups(mux, &groupServer{service: service, auth: auth})
 }
 
-func (s *groupServer) ListGroups(w http.ResponseWriter, r *http.Request, params generated.ListGroupsParams) {
+func (s *groupServer) ListGroups(w http.ResponseWriter, r *http.Request, params publicapi.ListGroupsParams) {
 	cursor := ""
 	if params.Cursor != nil {
 		cursor = *params.Cursor
@@ -87,11 +87,11 @@ func (s *groupServer) read(w http.ResponseWriter, r *http.Request, id, cursor st
 	if writeError(w, err) {
 		return
 	}
-	items := make([]generated.Group, 0, len(page.Items))
+	items := make([]publicapi.Group, 0, len(page.Items))
 	for _, item := range page.Items {
 		items = append(items, view(item))
 	}
-	httptransport.WriteJSON(w, 200, generated.EngineeringGroupPage{Items: items, NextCursor: page.NextCursor})
+	httptransport.WriteJSON(w, 200, publicapi.EngineeringGroupPage{Items: items, NextCursor: page.NextCursor})
 }
 
 func writeError(w http.ResponseWriter, err error) bool {

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore"
+	membershiptest "github.com/963sup/line-mini-app-bot/internal/business/internal/testfixture"
 	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
@@ -20,8 +21,7 @@ import (
 	wikihttp "github.com/963sup/line-mini-app-bot/internal/business/wiki/adapter/http"
 	wikiapp "github.com/963sup/line-mini-app-bot/internal/business/wiki/application"
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
-	membershiptest "github.com/963sup/line-mini-app-bot/internal/testutil/membership"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 )
 
 type actorAuth struct{ actor string }
@@ -87,7 +87,7 @@ func TestWikiMembershipAndRevisions(t *testing.T) {
 	}
 	first := `{"title":"Pump","body":"initial"}`
 	key := "create-original-0001"
-	var p generated.WikiPage
+	var p publicapi.WikiPage
 	if err = json.Unmarshal(call("POST", "", first, key, 200), &p); err != nil {
 		t.Fatal(err)
 	}
@@ -97,12 +97,12 @@ func TestWikiMembershipAndRevisions(t *testing.T) {
 	call("PATCH", path, edit, "", 200)
 	for _, tc := range []struct {
 		body []byte
-		want generated.APIErrorErrorConflictReason
+		want publicapi.APIErrorErrorConflictReason
 	}{
-		{call("PATCH", path, edit, "", 409), generated.StaleVersion},
-		{call("POST", "", `{"title":"pump sop","body":"duplicate"}`, "second-creation-key", 409), generated.DuplicateTitle},
+		{call("PATCH", path, edit, "", 409), publicapi.StaleVersion},
+		{call("POST", "", `{"title":"pump sop","body":"duplicate"}`, "second-creation-key", 409), publicapi.DuplicateTitle},
 	} {
-		var result generated.APIError
+		var result publicapi.APIError
 		if err := json.Unmarshal(tc.body, &result); err != nil || result.Error.Code != "conflict" || result.Error.ConflictReason == nil || *result.Error.ConflictReason != tc.want {
 			t.Fatalf("want conflict %s, got %s", tc.want, tc.body)
 		}
@@ -111,7 +111,7 @@ func TestWikiMembershipAndRevisions(t *testing.T) {
 	if err = json.Unmarshal(call("POST", "", first, key, 200), &p); err != nil || p.Version != 2 || "/"+p.Id != path {
 		t.Fatal(p, err)
 	}
-	var history generated.WikiHistory
+	var history publicapi.WikiHistory
 	if err = json.Unmarshal(call("GET", path+"/revisions", "", "", 200), &history); err != nil || len(history.Items) != 2 || history.Items[0].AuthorId != "beta" || history.Items[1].Body != "initial" {
 		t.Fatal(history, err)
 	}
@@ -148,7 +148,7 @@ func TestWikiMembershipAndRevisions(t *testing.T) {
 			t.Fatal(err)
 		}
 		legacyPath := "/" + id
-		var page generated.WikiPage
+		var page publicapi.WikiPage
 		if err := json.Unmarshal(call("GET", legacyPath, "", "", 200), &page); err != nil ||
 			page.Id != id || page.Title != "Legacy" || page.Body != "stored body" || page.AuthorId != "beta" || page.Version != 1 {
 			t.Fatalf("legacy page = %+v, %v", page, err)

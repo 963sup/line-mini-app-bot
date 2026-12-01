@@ -14,7 +14,7 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	middleware "github.com/oapi-codegen/nethttp-middleware"
 )
@@ -83,14 +83,14 @@ func Register(mux *http.ServeMux, service *issueapplication.Service, auth Authen
 	})
 }
 
-func view(i issueentity.Issue, actor string) generated.Issue {
+func view(i issueentity.Issue, actor string) publicapi.Issue {
 	ids := append([]string{}, i.LabelIDs...)
 	var milestone *string
 	if i.MilestoneID != "" {
 		v := i.MilestoneID
 		milestone = &v
 	}
-	return generated.Issue{CanEdit: i.CanEdit(actor), MilestoneId: milestone, Id: i.ID, RepositoryId: i.RepositoryID, Number: i.Number, Title: i.Title, Body: i.Body, State: generated.IssueState(i.State), CreatorId: i.CreatorID, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt, LabelIds: &ids}
+	return publicapi.Issue{CanEdit: i.CanEdit(actor), MilestoneId: milestone, Id: i.ID, RepositoryId: i.RepositoryID, Number: i.Number, Title: i.Title, Body: i.Body, State: publicapi.IssueState(i.State), CreatorId: i.CreatorID, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt, LabelIds: &ids}
 }
 
 func writeError(w http.ResponseWriter, err error) bool {
@@ -114,7 +114,7 @@ func writeError(w http.ResponseWriter, err error) bool {
 	return true
 }
 
-func (s *issueServer) ListIssues(w http.ResponseWriter, r *http.Request, repositoryID string, params generated.ListIssuesParams) {
+func (s *issueServer) ListIssues(w http.ResponseWriter, r *http.Request, repositoryID string, params publicapi.ListIssuesParams) {
 	f := issuedto.Filter{}
 	if params.Cursor != nil {
 		f.Cursor = *params.Cursor
@@ -129,11 +129,11 @@ func (s *issueServer) ListIssues(w http.ResponseWriter, r *http.Request, reposit
 	if writeError(w, err) {
 		return
 	}
-	items := make([]generated.Issue, 0, len(page.Items))
+	items := make([]publicapi.Issue, 0, len(page.Items))
 	for _, i := range page.Items {
 		items = append(items, view(i, authentication.UserID(r.Context())))
 	}
-	httptransport.WriteJSON(w, 200, generated.IssuePage{Items: items, NextCursor: page.NextCursor})
+	httptransport.WriteJSON(w, 200, publicapi.IssuePage{Items: items, NextCursor: page.NextCursor})
 }
 
 func (s *issueServer) GetIssue(w http.ResponseWriter, r *http.Request, repositoryID string, id string) {
@@ -143,8 +143,8 @@ func (s *issueServer) GetIssue(w http.ResponseWriter, r *http.Request, repositor
 	}
 }
 
-func (s *issueServer) CreateIssue(w http.ResponseWriter, r *http.Request, repositoryID string, params generated.CreateIssueParams) {
-	var input generated.IssueCreation
+func (s *issueServer) CreateIssue(w http.ResponseWriter, r *http.Request, repositoryID string, params publicapi.CreateIssueParams) {
+	var input publicapi.IssueCreation
 	if !httptransport.ReadJSON(w, r, &input, "問題資料無效。") {
 		return
 	}
@@ -154,9 +154,9 @@ func (s *issueServer) CreateIssue(w http.ResponseWriter, r *http.Request, reposi
 	}
 }
 
-func (s *issueServer) UpdateIssue(w http.ResponseWriter, r *http.Request, repositoryID string, id string, _ generated.UpdateIssueParams) {
+func (s *issueServer) UpdateIssue(w http.ResponseWriter, r *http.Request, repositoryID string, id string, _ publicapi.UpdateIssueParams) {
 	var input struct {
-		generated.IssueUpdate
+		publicapi.IssueUpdate
 		MilestoneID json.RawMessage `json:"milestoneId"`
 	}
 	if !httptransport.ReadJSON(w, r, &input, "問題資料無效。") {

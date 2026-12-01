@@ -39,7 +39,9 @@ Open issues｜阻礙、待決事項、下一個動作
 
 ### 重用查核結果
 
-需要分析產物時，確認其來源版本、範圍及相關未提交或未追蹤檔案仍與工作樹相符。HEAD 相同不足以證明內容一致。產物過期或無法確認時，若仍需要圖譜，執行 `bash scripts/tooling/graphify_ready.sh`；若仍需要來源包，重新打包必要路徑。能直接從原始碼或測試取得證據時，直接查閱。Context7 結果需符合本次問題與依賴版本。
+需要分析產物時，確認其來源版本、範圍及相關未提交或未追蹤檔案仍與工作樹相符。HEAD 相同不足以證明內容一致。產物過期或無法確認時，若仍需要圖譜，執行 `bash scripts/tooling/rebuild_repository_graph.sh`；若仍需要來源包，重新打包必要路徑。能直接從原始碼或測試取得證據時，直接查閱。需要從頭重建時，執行 `bash scripts/tooling/rebuild_repository_graph.sh --force`。Context7 結果需符合本次問題與依賴版本。
+
+圖譜重建會重新盤點來源，預設重用 AST 快取，並以 Turbo、Go 與 TypeScript 的來源結構補充 Graphify 抽取。逐檔狀態在 `graphify-out/coverage.json`。若有解析失敗、非空的程式輸入缺少結構節點，或來源在抽取期間變動，重建會報錯並保留上一版圖譜。分群在本機執行。索引工具回歸測試可用 Graphify 安裝環境的 Python 執行 `scripts/test/check_repository_graph.py`。
 
 ### Repomix 來源範圍
 

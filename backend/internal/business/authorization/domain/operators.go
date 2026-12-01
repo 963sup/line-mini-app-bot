@@ -20,7 +20,9 @@ func (c OperatorChange) Validate() error {
 	if !ValidUUID(c.Request) || c.Expected == "" || strings.TrimSpace(c.Ticket) == "" {
 		return errors.New("provide expected revision, ticket and change UUID")
 	}
-	if !(c.Action == "nominate" && identitydomain.ValidUserID(c.User) || c.Action == "revoke" && c.User == "") {
+	validNomination := c.Action == "nominate" && identitydomain.ValidUserID(c.User)
+	validRevocation := c.Action == "revoke" && c.User == ""
+	if !validNomination && !validRevocation {
 		return errors.New("choose nominate with a valid user, or revoke without a user")
 	}
 	return nil

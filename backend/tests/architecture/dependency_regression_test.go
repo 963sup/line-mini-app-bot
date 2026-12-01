@@ -19,6 +19,7 @@ func TestUnregisteredBusinessContextBoundaries(t *testing.T) {
 		name, source, dependency string
 		denied                   bool
 	}{
+		{"HTTP entry cannot import foreign provider", "business/explore/adapter/http", "business/weather/adapter/cwa/forecast", true},
 		{"consumer cannot import source persistence", "business/journal/adapter/firestore", "business/object/adapter/firestore", true},
 		{"new domain cannot import another domain", "business/future/domain", "business/repository/domain/entity", true},
 		{"new application cannot import another use case", "business/future/application", "business/project/application", true},
@@ -83,15 +84,15 @@ func inspect(root client) { root.Collection("lineGroupSetupOperators") }
 func inspect(root client) { root.Collection("enterprises"); root.Collection("resourceMembershipStates") }
 `,
 		"internal/business/organization/adapter/firestore/probe.go": `package organizationdb
-func inspect(root client) { root.Collection("memberships"); root.Collection("enterpriseTeams") }
+func inspect(root client) { root.Collection("memberships"); root.Collection("enterpriseTeams"); root.Collection("objectTemplates") }
 `,
 	}
 	for name, data := range files {
 		path := filepath.Join(root, name)
-		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+		if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -104,6 +105,7 @@ func inspect(root client) { root.Collection("memberships"); root.Collection("ent
 		"membership/adapter/firestore/probe.go accesses resourceMembershipStates directly",
 		"organization/adapter/firestore/probe.go accesses memberships directly",
 		"organization/adapter/firestore/probe.go accesses enterpriseTeams directly",
+		"organization/adapter/firestore/probe.go accesses objectTemplates directly",
 	} {
 		if err == nil || !strings.Contains(string(output), violation) {
 			t.Errorf("expected %q, got %v: %s", violation, err, output)

@@ -88,7 +88,7 @@ func serveMiniApp(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		page = "miniapp/attendance.html"
-	case "/miniapp/leave", "/miniapp/missing-punch", "/miniapp/correction", "/miniapp/review", "/miniapp/object-recognition", "/miniapp/object-templates", "/miniapp/poppler", "/miniapp/punch", "/miniapp/repositories", "/miniapp/projects", "/miniapp/explore", "/miniapp/dashboard", "/miniapp/feed":
+	case "/miniapp/leave", "/miniapp/missing-punch", "/miniapp/correction", "/miniapp/review", "/miniapp/document-recognition", "/miniapp/object-templates", "/miniapp/pdf-text-extraction", "/miniapp/punch", "/miniapp/repositories", "/miniapp/projects", "/miniapp/explore", "/miniapp/dashboard", "/miniapp/feed":
 		page = strings.TrimPrefix(r.URL.Path, "/") + ".html"
 	default:
 		http.NotFound(w, r)
@@ -112,9 +112,23 @@ func Register(mux *http.ServeMux) error {
 	if err := Validate(); err != nil {
 		return err
 	}
-	for _, route := range []string{"/miniapp/object-recognition", "/miniapp/object-templates", "/miniapp/poppler", "/miniapp", "/miniapp/attendance", "/miniapp/history", "/miniapp/missing-punch", "/miniapp/correction", "/miniapp/review", "/miniapp/punch", "/miniapp/leave", "/miniapp/repositories", "/miniapp/projects", "/miniapp/explore", "/miniapp/dashboard", "/miniapp/feed"} {
+	for _, route := range []string{"/miniapp/document-recognition", "/miniapp/object-templates", "/miniapp/pdf-text-extraction", "/miniapp", "/miniapp/attendance", "/miniapp/history", "/miniapp/missing-punch", "/miniapp/correction", "/miniapp/review", "/miniapp/punch", "/miniapp/leave", "/miniapp/repositories", "/miniapp/projects", "/miniapp/explore", "/miniapp/dashboard", "/miniapp/feed"} {
 		mux.HandleFunc("GET "+route, serveMiniApp)
 	}
+	mux.HandleFunc("GET /geolocation-test", func(w http.ResponseWriter, r *http.Request) {
+		contents, err := ReadFile("geolocation-test.html")
+		if err != nil {
+			http.Error(w, "frontend unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src "+ScriptPolicy(contents)+"; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Permissions-Policy", "geolocation=(self)")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		_, _ = w.Write(contents)
+	})
 	mux.Handle("GET /assets/", Assets())
 	mux.Handle("GET /_next/", Assets())
 	return nil

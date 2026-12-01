@@ -17,7 +17,7 @@ import (
 
 	"cloud.google.com/go/firestore"
 
-	"github.com/963sup/line-mini-app-bot/internal/platform/grpcstatus"
+	firestoreutil "github.com/963sup/line-mini-app-bot/internal/platform/firestore"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -70,7 +70,7 @@ func (s *Store) repositoryRef(rid string) *firestore.DocumentRef {
 }
 
 func (s *Store) Get(ctx context.Context, r repositoryentity.Repository, id string) (result spaceentity.Space, err error) {
-	defer func() { err = grpcstatus.NormalizeContextError(err) }()
+	defer func() { err = firestoreutil.NormalizeContextError(err) }()
 	if !s.ready() {
 		return result, spaceentity.ErrUnavailable
 	}
@@ -81,7 +81,7 @@ func (s *Store) Get(ctx context.Context, r repositoryentity.Repository, id strin
 type cursor struct{ Scope, ID string }
 
 func (s *Store) List(ctx context.Context, r repositoryentity.Repository, actor, token string) (result spacedto.Page, err error) {
-	defer func() { err = grpcstatus.NormalizeContextError(err) }()
+	defer func() { err = firestoreutil.NormalizeContextError(err) }()
 	result.Items = []spaceentity.Space{}
 	if !s.ready() {
 		return result, spaceentity.ErrUnavailable
@@ -142,7 +142,7 @@ type receipt struct {
 }
 
 func (s *Store) Create(ctx context.Context, r repositoryentity.Repository, actor, key string, name string) (result spaceentity.Space, err error) {
-	defer func() { err = grpcstatus.NormalizeContextError(err) }()
+	defer func() { err = firestoreutil.NormalizeContextError(err) }()
 	if !s.ready() {
 		return result, spaceentity.ErrUnavailable
 	}

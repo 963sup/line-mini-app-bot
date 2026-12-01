@@ -17,16 +17,16 @@ import (
 	attendancepolicy "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/policy"
 	attendancevalueobject "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/valueobject"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 )
 
 var correctionIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 
-func (s *attendanceServer) ProposeAttendanceCorrection(w http.ResponseWriter, r *http.Request, params generated.ProposeAttendanceCorrectionParams) {
+func (s *attendanceServer) ProposeAttendanceCorrection(w http.ResponseWriter, r *http.Request, params publicapi.ProposeAttendanceCorrectionParams) {
 	s.correct(w, r, "", false, params.IdempotencyKey)
 }
 
-func (s *attendanceServer) ApproveAttendanceCorrection(w http.ResponseWriter, r *http.Request, id string, _ generated.ApproveAttendanceCorrectionParams) {
+func (s *attendanceServer) ApproveAttendanceCorrection(w http.ResponseWriter, r *http.Request, id string, _ publicapi.ApproveAttendanceCorrectionParams) {
 	s.correct(w, r, id, true, nil)
 }
 
@@ -59,7 +59,7 @@ func (s *attendanceServer) correct(w http.ResponseWriter, r *http.Request, id st
 		r.Body = http.MaxBytesReader(w, r.Body, 16384)
 		decoder := json.NewDecoder(r.Body)
 		decoder.DisallowUnknownFields()
-		var body generated.CorrectionSubmission
+		var body publicapi.CorrectionSubmission
 		if decoder.Decode(&body) != nil {
 			httptransport.WriteAPIError(w, 400, "invalid_input", "更正內容無效。")
 			return
@@ -86,7 +86,7 @@ func (s *attendanceServer) correct(w http.ResponseWriter, r *http.Request, id st
 			id, err = bot.store.ProposeCorrectionOnce(ctx, user, key, c, time.Now().UTC())
 		}
 		if err == nil {
-			httptransport.WriteJSON(w, 202, generated.CorrectionAccepted{Id: id, Status: generated.Accepted})
+			httptransport.WriteJSON(w, 202, publicapi.CorrectionAccepted{Id: id, Status: publicapi.Accepted})
 			return
 		}
 	}
@@ -97,10 +97,10 @@ func (s *attendanceServer) correct(w http.ResponseWriter, r *http.Request, id st
 	if writeCorrectionError(w, err) {
 		return
 	}
-	httptransport.WriteJSON(w, 200, generated.CorrectionApproved{Status: generated.Approved})
+	httptransport.WriteJSON(w, 200, publicapi.CorrectionApproved{Status: publicapi.Approved})
 }
 
-func (s *attendanceServer) GetAttendanceMonthlyReport(w http.ResponseWriter, r *http.Request, params generated.GetAttendanceMonthlyReportParams) {
+func (s *attendanceServer) GetAttendanceMonthlyReport(w http.ResponseWriter, r *http.Request, params publicapi.GetAttendanceMonthlyReportParams) {
 	bot, app := s.bot, s.app
 
 	if bot == nil {
@@ -152,9 +152,9 @@ func (s *attendanceServer) ListAttendanceGroups(w http.ResponseWriter, r *http.R
 		httptransport.WriteAPIError(w, 503, "unavailable", "暫時無法查詢群組。")
 		return
 	}
-	items := []generated.GroupItem{}
+	items := []publicapi.GroupItem{}
 	for _, id := range groups {
-		items = append(items, generated.GroupItem{Id: id, Name: bot.historyGroupName(ctx, id)})
+		items = append(items, publicapi.GroupItem{Id: id, Name: bot.historyGroupName(ctx, id)})
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	httptransport.WriteJSON(w, 200, items)
@@ -215,7 +215,7 @@ func (s *attendanceServer) getCorrectionDetails(w http.ResponseWriter, r *http.R
 			httptransport.WriteJSON(w, 200, correctionDetailsView(details, review))
 			return
 		}
-		view := generated.CorrectionStatus{Id: details.ID, Status: generated.CorrectionLifecycleState(details.Status), DecisionReason: &details.DecisionReason}
+		view := publicapi.CorrectionStatus{Id: details.ID, Status: publicapi.CorrectionLifecycleState(details.Status), DecisionReason: &details.DecisionReason}
 		if !details.ReviewedAt.IsZero() {
 			view.ReviewedAt = &details.ReviewedAt
 		}
@@ -231,15 +231,15 @@ func (s *attendanceServer) ListAttendanceReviewerGroups(w http.ResponseWriter, r
 		if writeCorrectionError(w, err) {
 			return
 		}
-		items := make([]generated.GroupItem, 0, len(groups))
+		items := make([]publicapi.GroupItem, 0, len(groups))
 		for _, group := range groups {
-			items = append(items, generated.GroupItem{Id: group, Name: bot.historyGroupName(ctx, group)})
+			items = append(items, publicapi.GroupItem{Id: group, Name: bot.historyGroupName(ctx, group)})
 		}
 		httptransport.WriteJSON(w, 200, items)
 	})
 }
 
-func (s *attendanceServer) ListAttendanceCorrections(w http.ResponseWriter, r *http.Request, params generated.ListAttendanceCorrectionsParams) {
+func (s *attendanceServer) ListAttendanceCorrections(w http.ResponseWriter, r *http.Request, params publicapi.ListAttendanceCorrectionsParams) {
 	s.correction(w, r, "", func(ctx context.Context, user string) {
 		bot := s.bot
 
@@ -257,19 +257,19 @@ func (s *attendanceServer) ListAttendanceCorrections(w http.ResponseWriter, r *h
 		if writeCorrectionError(w, err) {
 			return
 		}
-		items := make([]generated.CorrectionReview, 0, len(page.Items))
+		items := make([]publicapi.CorrectionReview, 0, len(page.Items))
 		for _, item := range page.Items {
 			items = append(items, correctionDetailsView(item, review))
 		}
-		httptransport.WriteJSON(w, 200, generated.CorrectionPage{Items: items, NextCursor: page.NextCursor})
+		httptransport.WriteJSON(w, 200, publicapi.CorrectionPage{Items: items, NextCursor: page.NextCursor})
 	})
 }
 
-func (s *attendanceServer) RejectAttendanceCorrection(w http.ResponseWriter, r *http.Request, id string, _ generated.RejectAttendanceCorrectionParams) {
+func (s *attendanceServer) RejectAttendanceCorrection(w http.ResponseWriter, r *http.Request, id string, _ publicapi.RejectAttendanceCorrectionParams) {
 	s.decideCorrection(w, r, id, "reject")
 }
 
-func (s *attendanceServer) CancelAttendanceCorrection(w http.ResponseWriter, r *http.Request, id string, _ generated.CancelAttendanceCorrectionParams) {
+func (s *attendanceServer) CancelAttendanceCorrection(w http.ResponseWriter, r *http.Request, id string, _ publicapi.CancelAttendanceCorrectionParams) {
 	s.decideCorrection(w, r, id, "cancel")
 }
 
@@ -281,7 +281,7 @@ func (s *attendanceServer) decideCorrection(w http.ResponseWriter, r *http.Reque
 		if action == "reject" {
 			dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384))
 			dec.DisallowUnknownFields()
-			var input generated.CorrectionDecision
+			var input publicapi.CorrectionDecision
 			if dec.Decode(&input) != nil || dec.Decode(new(any)) != io.EOF {
 				httptransport.WriteAPIError(w, 400, "invalid_input", "請填寫駁回理由。")
 				return
@@ -293,10 +293,10 @@ func (s *attendanceServer) decideCorrection(w http.ResponseWriter, r *http.Reque
 		if writeCorrectionError(w, err) {
 			return
 		}
-		status := generated.DecisionRejected
+		status := publicapi.DecisionRejected
 		if action == "cancel" {
-			status = generated.DecisionCancelled
+			status = publicapi.DecisionCancelled
 		}
-		httptransport.WriteJSON(w, 200, generated.CorrectionDecisionResult{Status: status})
+		httptransport.WriteJSON(w, 200, publicapi.CorrectionDecisionResult{Status: status})
 	})
 }

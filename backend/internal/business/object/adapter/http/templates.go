@@ -10,15 +10,15 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/template"
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 )
 
-func templateView(t objectdto.Template) generated.ObjectTemplate {
-	nodes := make([]generated.ObjectTemplateNode, len(t.Nodes))
+func templateView(t objectdto.Template) publicapi.ObjectTemplate {
+	nodes := make([]publicapi.ObjectTemplateNode, len(t.Nodes))
 	for i, n := range t.Nodes {
-		nodes[i] = generated.ObjectTemplateNode{Id: n.ID, Name: n.Name, ParentId: optional(n.ParentID), Description: optional(n.Description), Type: optional(n.Type), Quantity: optional(n.Quantity), Unit: optional(n.Unit)}
+		nodes[i] = publicapi.ObjectTemplateNode{Id: n.ID, Name: n.Name, ParentId: optional(n.ParentID), Description: optional(n.Description), Type: optional(n.Type), Quantity: optional(n.Quantity), Unit: optional(n.Unit)}
 	}
-	return generated.ObjectTemplate{Id: t.ID, RepositoryId: t.RepositoryID, Name: t.Name, CreatorId: t.CreatorID, Version: t.Version, Nodes: nodes, CreatedAt: t.CreatedAt}
+	return publicapi.ObjectTemplate{Id: t.ID, RepositoryId: t.RepositoryID, Name: t.Name, CreatorId: t.CreatorID, Version: t.Version, Nodes: nodes, CreatedAt: t.CreatedAt}
 }
 
 func optional(s string) *string {
@@ -28,8 +28,8 @@ func optional(s string) *string {
 	return &s
 }
 
-func (s *objectServer) CreateObjectTemplate(w http.ResponseWriter, r *http.Request, rid string, p generated.CreateObjectTemplateParams) {
-	var in generated.ObjectTemplateCreation
+func (s *objectServer) CreateObjectTemplate(w http.ResponseWriter, r *http.Request, rid string, p publicapi.CreateObjectTemplateParams) {
+	var in publicapi.ObjectTemplateCreation
 	if !httptransport.ReadJSON(w, r, &in, "範本資料無效。") {
 		return
 	}
@@ -59,7 +59,7 @@ func (s *objectServer) CreateObjectTemplate(w http.ResponseWriter, r *http.Reque
 	}
 }
 
-func (s *objectServer) ListObjectTemplates(w http.ResponseWriter, r *http.Request, rid string, p generated.ListObjectTemplatesParams) {
+func (s *objectServer) ListObjectTemplates(w http.ResponseWriter, r *http.Request, rid string, p publicapi.ListObjectTemplatesParams) {
 	actor := authentication.UserID(r.Context())
 	var page objectdto.TemplatePage
 	var e error
@@ -71,11 +71,11 @@ func (s *objectServer) ListObjectTemplates(w http.ResponseWriter, r *http.Reques
 	if writeTemplateError(w, e) {
 		return
 	}
-	items := make([]generated.ObjectTemplate, len(page.Items))
+	items := make([]publicapi.ObjectTemplate, len(page.Items))
 	for i, t := range page.Items {
 		items[i] = templateView(t)
 	}
-	httptransport.WriteJSON(w, 200, generated.ObjectTemplatePage{Items: items, NextCursor: page.NextCursor})
+	httptransport.WriteJSON(w, 200, publicapi.ObjectTemplatePage{Items: items, NextCursor: page.NextCursor})
 }
 
 func (s *objectServer) GetObjectTemplate(w http.ResponseWriter, r *http.Request, rid, id string) {
@@ -85,8 +85,8 @@ func (s *objectServer) GetObjectTemplate(w http.ResponseWriter, r *http.Request,
 	}
 }
 
-func (s *objectServer) InstantiateObjectTemplate(w http.ResponseWriter, r *http.Request, rid, id string, p generated.InstantiateObjectTemplateParams) {
-	var in generated.ObjectTemplateInstantiation
+func (s *objectServer) InstantiateObjectTemplate(w http.ResponseWriter, r *http.Request, rid, id string, p publicapi.InstantiateObjectTemplateParams) {
+	var in publicapi.ObjectTemplateInstantiation
 	if !httptransport.ReadJSON(w, r, &in, "套用範本資料無效。") {
 		return
 	}
@@ -119,11 +119,11 @@ func (s *objectServer) InstantiateObjectTemplate(w http.ResponseWriter, r *http.
 		result, e = s.service.InstantiateTemplate(r.Context(), actor, rid, id, p.IdempotencyKey, value(in.ParentId), edits...)
 	}
 	if !writeTemplateError(w, e) {
-		nodes := make([]generated.ObjectTemplateInstanceNode, len(result.Nodes))
+		nodes := make([]publicapi.ObjectTemplateInstanceNode, len(result.Nodes))
 		for i, n := range result.Nodes {
-			nodes[i] = generated.ObjectTemplateInstanceNode{ObjectId: n.ObjectID, ParentId: n.ParentID, Name: n.Name}
+			nodes[i] = publicapi.ObjectTemplateInstanceNode{ObjectId: n.ObjectID, ParentId: n.ParentID, Name: n.Name}
 		}
-		httptransport.WriteJSON(w, 200, generated.ObjectTemplateInstance{Nodes: nodes, RootObjectId: result.RootObjectID, ObjectIds: result.ObjectIDs, TemplateId: result.TemplateID, TemplateVersion: result.TemplateVersion})
+		httptransport.WriteJSON(w, 200, publicapi.ObjectTemplateInstance{Nodes: nodes, RootObjectId: result.RootObjectID, ObjectIds: result.ObjectIDs, TemplateId: result.TemplateID, TemplateVersion: result.TemplateVersion})
 	}
 }
 
@@ -139,12 +139,12 @@ func writeTemplateError(w http.ResponseWriter, e error) bool {
 	return writeError(w, e)
 }
 
-func (s *objectServer) ListPersonalObjectTemplates(w http.ResponseWriter, r *http.Request, p generated.ListPersonalObjectTemplatesParams) {
-	scope := generated.ListObjectTemplatesParamsScopePersonal
-	s.ListObjectTemplates(w, r, "", generated.ListObjectTemplatesParams{Scope: &scope, Cursor: p.Cursor})
+func (s *objectServer) ListPersonalObjectTemplates(w http.ResponseWriter, r *http.Request, p publicapi.ListPersonalObjectTemplatesParams) {
+	scope := publicapi.ListObjectTemplatesParamsScopePersonal
+	s.ListObjectTemplates(w, r, "", publicapi.ListObjectTemplatesParams{Scope: &scope, Cursor: p.Cursor})
 }
 
-func (s *objectServer) CreatePersonalObjectTemplate(w http.ResponseWriter, r *http.Request, p generated.CreatePersonalObjectTemplateParams) {
-	scope := generated.CreateObjectTemplateParamsScopePersonal
-	s.CreateObjectTemplate(w, r, "", generated.CreateObjectTemplateParams{Scope: &scope, IdempotencyKey: p.IdempotencyKey})
+func (s *objectServer) CreatePersonalObjectTemplate(w http.ResponseWriter, r *http.Request, p publicapi.CreatePersonalObjectTemplateParams) {
+	scope := publicapi.CreateObjectTemplateParamsScopePersonal
+	s.CreateObjectTemplate(w, r, "", publicapi.CreateObjectTemplateParams{Scope: &scope, IdempotencyKey: p.IdempotencyKey})
 }

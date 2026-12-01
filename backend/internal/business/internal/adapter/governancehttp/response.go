@@ -27,9 +27,9 @@ func Serve(w http.ResponseWriter, r *http.Request, auth Authenticator, configure
 	}
 	result, err := op(r.Context(), user)
 	switch {
-	case errors.Is(err, organizationentity.ErrForbidden):
+	case errors.Is(err, enterprise.ErrProvisioningForbidden):
 		httptransport.WriteRequestError(w, 403, "forbidden", "帳號尚無企業開通資格。", false)
-	case errors.Is(err, organizationentity.ErrInvalid):
+	case errors.Is(err, organizationentity.ErrInvalid), errors.Is(err, enterprise.ErrInvalid):
 		httptransport.WriteRequestError(w, 400, "invalid_input", "請求資料無效。", false)
 	case errors.Is(err, organizationentity.ErrNotFound), errors.Is(err, enterprise.ErrNotFound):
 		httptransport.WriteRequestError(w, 404, "not_found", "找不到資源。", false)

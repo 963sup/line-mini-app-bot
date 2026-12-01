@@ -14,8 +14,8 @@ import (
 	milestonedomain "github.com/963sup/line-mini-app-bot/internal/business/milestone/domain"
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
+	firestoreutil "github.com/963sup/line-mini-app-bot/internal/platform/firestore"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
-	"github.com/963sup/line-mini-app-bot/internal/platform/grpcstatus"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -30,6 +30,7 @@ type Store struct {
 func (s *Store) repositoryRef(id string) *firestore.DocumentRef {
 	return s.Client.Collection("channels").Doc(s.ChannelID).Collection("repositories").Doc(id)
 }
+
 func (s *Store) ready() bool {
 	return s != nil && s.Client != nil && s.ChannelID != "" && s.CanContribute != nil
 }
@@ -82,7 +83,7 @@ func applyMilestoneCursor(q firestore.Query, token string, scope any) (firestore
 }
 
 func (s *Store) GetMilestone(ctx context.Context, r repositorydto.ContentScope, id string) (result milestonedomain.Milestone, err error) {
-	defer func() { err = grpcstatus.NormalizeContextError(err) }()
+	defer func() { err = firestoreutil.NormalizeContextError(err) }()
 	if !s.ready() {
 		return result, milestonedomain.ErrUnavailable
 	}
@@ -95,7 +96,7 @@ func (s *Store) GetMilestone(ctx context.Context, r repositorydto.ContentScope, 
 }
 
 func (s *Store) ListMilestones(ctx context.Context, r repositorydto.ContentScope, actor, token string) (result milestonedto.Page, err error) {
-	defer func() { err = grpcstatus.NormalizeContextError(err) }()
+	defer func() { err = firestoreutil.NormalizeContextError(err) }()
 	result.Items = []milestonedomain.Milestone{}
 	if !s.ready() {
 		return result, milestonedomain.ErrUnavailable
@@ -136,7 +137,7 @@ type milestoneReceipt struct {
 }
 
 func (s *Store) CreateMilestone(ctx context.Context, r repositorydto.ContentScope, actor, key string, c milestonedomain.Content) (result milestonedomain.Milestone, err error) {
-	defer func() { err = grpcstatus.NormalizeContextError(err) }()
+	defer func() { err = firestoreutil.NormalizeContextError(err) }()
 	if !s.ready() {
 		return result, milestonedomain.ErrUnavailable
 	}
@@ -214,7 +215,7 @@ func writeMilestoneChange(tx *firestore.Transaction, ref *firestore.DocumentRef,
 }
 
 func (s *Store) UpdateMilestone(ctx context.Context, r repositorydto.ContentScope, actor, id string, input milestonedomain.Update) (result milestonedomain.Milestone, err error) {
-	defer func() { err = grpcstatus.NormalizeContextError(err) }()
+	defer func() { err = firestoreutil.NormalizeContextError(err) }()
 	if !s.ready() {
 		return result, milestonedomain.ErrUnavailable
 	}

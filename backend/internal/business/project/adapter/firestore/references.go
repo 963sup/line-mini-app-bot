@@ -11,7 +11,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/963sup/line-mini-app-bot/internal/platform/grpcstatus"
+	firestoreutil "github.com/963sup/line-mini-app-bot/internal/platform/firestore"
 
 	"cloud.google.com/go/firestore"
 
@@ -80,7 +80,7 @@ func (s *Store) sourceReference(tx *firestore.Transaction, actor string, source 
 }
 
 func (s *Store) ListReferences(ctx context.Context, r projectApplicationPort.Scope, actor, pid, token string, hydrate bool) (result projectApplicationDto.ReferencePage, err error) {
-	defer func() { err = grpcstatus.NormalizeContextError(err) }()
+	defer func() { err = firestoreutil.NormalizeContextError(err) }()
 	if !s.ready() {
 		return result, projectDomainEntity.ErrUnavailable
 	}
@@ -169,7 +169,7 @@ func (s *Store) ListReferences(ctx context.Context, r projectApplicationPort.Sco
 }
 
 func (s *Store) ChangeReference(ctx context.Context, r projectApplicationPort.Scope, actor, pid string, ref projectDomainEntity.Reference, add bool, version int64) (result projectDomainEntity.Project, err error) {
-	defer func() { err = grpcstatus.NormalizeContextError(err) }()
+	defer func() { err = firestoreutil.NormalizeContextError(err) }()
 	if !s.ready() {
 		return result, projectDomainEntity.ErrUnavailable
 	}
@@ -262,7 +262,7 @@ func (s *Store) ChangeReference(ctx context.Context, r projectApplicationPort.Sc
 
 // ReferencePresent rechecks owner and creator in the same read transaction.
 func (s *Store) ReferencePresent(ctx context.Context, r projectApplicationPort.Scope, actor, pid string, ref projectDomainEntity.Reference) (present bool, err error) {
-	defer func() { err = grpcstatus.NormalizeContextError(err) }()
+	defer func() { err = firestoreutil.NormalizeContextError(err) }()
 	if !s.ready() {
 		return false, projectDomainEntity.ErrUnavailable
 	}

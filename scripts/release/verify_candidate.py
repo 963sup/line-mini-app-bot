@@ -25,7 +25,7 @@ def smoke_test_miniapp_url(url, expected_liff_id=None):
             raise ValueError("Live LIFF ID differs from the configured environment")
         if not actual:
             raise ValueError("Candidate has no LIFF configuration")
-    with urlopen(url + "/miniapp/object-recognition", timeout=15) as response:
+    with urlopen(url + "/miniapp/document-recognition", timeout=15) as response:
         if response.status != 200 or "text/html" not in response.headers["Content-Type"]:
             raise ValueError("Candidate cannot serve the Mini App")
     try:

@@ -12,7 +12,7 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	middleware "github.com/oapi-codegen/nethttp-middleware"
 )
@@ -83,13 +83,13 @@ func Register(mux *http.ServeMux, service *milestoneapp.Service, auth Authentica
 	})
 }
 
-func view(i milestonedomain.Milestone, actor string) generated.Milestone {
+func view(i milestonedomain.Milestone, actor string) publicapi.Milestone {
 	var percent *int
 	if i.IssueCount > 0 {
 		rounded := int((i.CompletedIssueCount*100 + i.IssueCount/2) / i.IssueCount)
 		percent = &rounded
 	}
-	return generated.Milestone{CompletionPercent: percent, CanEdit: i.CanEdit(actor), Id: i.ID, RepositoryId: i.RepositoryID, Title: i.Title, Body: i.Body, CreatorId: i.CreatorID, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt, IssueCount: i.IssueCount, CompletedIssueCount: i.CompletedIssueCount, State: generated.MilestoneState(i.State), DueDate: i.DueDate}
+	return publicapi.Milestone{CompletionPercent: percent, CanEdit: i.CanEdit(actor), Id: i.ID, RepositoryId: i.RepositoryID, Title: i.Title, Body: i.Body, CreatorId: i.CreatorID, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt, IssueCount: i.IssueCount, CompletedIssueCount: i.CompletedIssueCount, State: publicapi.MilestoneState(i.State), DueDate: i.DueDate}
 }
 
 func writeError(w http.ResponseWriter, e error) bool {
@@ -113,7 +113,7 @@ func writeError(w http.ResponseWriter, e error) bool {
 	return true
 }
 
-func (s *milestoneServer) ListMilestones(w http.ResponseWriter, r *http.Request, repositoryID string, p generated.ListMilestonesParams) {
+func (s *milestoneServer) ListMilestones(w http.ResponseWriter, r *http.Request, repositoryID string, p publicapi.ListMilestonesParams) {
 	cursor := ""
 	if p.Cursor != nil {
 		cursor = *p.Cursor
@@ -122,11 +122,11 @@ func (s *milestoneServer) ListMilestones(w http.ResponseWriter, r *http.Request,
 	if writeError(w, e) {
 		return
 	}
-	items := make([]generated.Milestone, 0, len(page.Items))
+	items := make([]publicapi.Milestone, 0, len(page.Items))
 	for _, i := range page.Items {
 		items = append(items, view(i, authentication.UserID(r.Context())))
 	}
-	httptransport.WriteJSON(w, 200, generated.MilestonePage{Items: items, NextCursor: page.NextCursor})
+	httptransport.WriteJSON(w, 200, publicapi.MilestonePage{Items: items, NextCursor: page.NextCursor})
 }
 
 func (s *milestoneServer) GetMilestone(w http.ResponseWriter, r *http.Request, repositoryID, id string) {
@@ -136,8 +136,8 @@ func (s *milestoneServer) GetMilestone(w http.ResponseWriter, r *http.Request, r
 	}
 }
 
-func (s *milestoneServer) CreateMilestone(w http.ResponseWriter, r *http.Request, repositoryID string, p generated.CreateMilestoneParams) {
-	var input generated.MilestoneCreation
+func (s *milestoneServer) CreateMilestone(w http.ResponseWriter, r *http.Request, repositoryID string, p publicapi.CreateMilestoneParams) {
+	var input publicapi.MilestoneCreation
 	if !httptransport.ReadJSON(w, r, &input, "資料無效。") {
 		return
 	}
@@ -147,8 +147,8 @@ func (s *milestoneServer) CreateMilestone(w http.ResponseWriter, r *http.Request
 	}
 }
 
-func (s *milestoneServer) UpdateMilestone(w http.ResponseWriter, r *http.Request, repositoryID, id string, _ generated.UpdateMilestoneParams) {
-	var input generated.MilestoneUpdate
+func (s *milestoneServer) UpdateMilestone(w http.ResponseWriter, r *http.Request, repositoryID, id string, _ publicapi.UpdateMilestoneParams) {
+	var input publicapi.MilestoneUpdate
 	if !httptransport.ReadJSON(w, r, &input, "資料無效。") {
 		return
 	}

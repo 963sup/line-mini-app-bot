@@ -7,8 +7,10 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/business/topic/domain"
 )
 
-var ErrUnauthenticated = errors.New("topic reader is unauthenticated")
-var ErrUnavailable = errors.New("topic source unavailable")
+var (
+	ErrUnauthenticated = errors.New("topic reader is unauthenticated")
+	ErrUnavailable     = errors.New("topic source unavailable")
+)
 
 type Topic struct {
 	Slug domain.Slug

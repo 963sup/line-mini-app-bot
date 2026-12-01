@@ -14,7 +14,7 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	middleware "github.com/oapi-codegen/nethttp-middleware"
 )
@@ -84,5 +84,5 @@ func (s *statisticsServer) GetRepositoryStatistics(w http.ResponseWriter, r *htt
 		}
 		return
 	}
-	httptransport.WriteJSON(w, 200, generated.RepositoryStatistics{OpenIssues: v.OpenIssues, InProgressIssues: v.InProgressIssues, CompletedIssues: v.CompletedIssues, Discussions: v.Discussions, Milestones: v.Milestones, Projects: v.Projects, ObservedAt: v.ObservedAt})
+	httptransport.WriteJSON(w, 200, publicapi.RepositoryStatistics{OpenIssues: v.OpenIssues, InProgressIssues: v.InProgressIssues, CompletedIssues: v.CompletedIssues, Discussions: v.Discussions, Milestones: v.Milestones, Projects: v.Projects, ObservedAt: v.ObservedAt})
 }

@@ -7,11 +7,11 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/963sup/line-mini-app-bot/internal/business/identity/application/session"
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
-	"github.com/963sup/line-mini-app-bot/internal/platform/authentication/session"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 )
 
 type Authenticator struct {
@@ -28,7 +28,7 @@ func (a *Authenticator) Authenticate(w http.ResponseWriter, r *http.Request) (st
 	}
 	if _, err := r.Cookie(sessionCookie); err == nil || len(r.CookiesNamed(sessionCookie)) > 0 {
 		value, ok := a.authenticateSession(w, r)
-		return a.actor(w, r, value.User, ok)
+		return a.actor(w, r, authentication.Principal(value.User), ok)
 	}
 	user, ok := a.verifyBearer(w, r)
 	return a.actor(w, r, user, ok)
@@ -97,24 +97,24 @@ func (a *Authenticator) GetMiniAppConfig(w http.ResponseWriter, r *http.Request)
 		httptransport.WriteAPIError(w, 503, "not_configured", "MINI App 尚未設定。")
 		return
 	}
-	httptransport.WriteJSON(w, 200, generated.MiniAppConfig{LiffId: a.LIFFID})
+	httptransport.WriteJSON(w, 200, publicapi.MiniAppConfig{LiffId: a.LIFFID})
 }
 
 func (a *Authenticator) GetCurrentUser(w http.ResponseWriter, r *http.Request) {
 	user, name, ok := a.Authenticate(w, r)
 	if ok {
-		httptransport.WriteJSON(w, 200, generated.CurrentUser{UserId: user, DisplayName: name})
+		httptransport.WriteJSON(w, 200, publicapi.CurrentUser{UserId: user, DisplayName: name})
 	}
 }
 
-func (a *Authenticator) CreateSession(w http.ResponseWriter, r *http.Request, _ generated.CreateSessionParams) {
+func (a *Authenticator) CreateSession(w http.ResponseWriter, r *http.Request, _ publicapi.CreateSessionParams) {
 	a.createSession(w, r)
 }
 
-func (a *Authenticator) RefreshSession(w http.ResponseWriter, r *http.Request, _ generated.RefreshSessionParams) {
+func (a *Authenticator) RefreshSession(w http.ResponseWriter, r *http.Request, _ publicapi.RefreshSessionParams) {
 	a.refreshSession(w, r)
 }
 
-func (a *Authenticator) DeleteSession(w http.ResponseWriter, r *http.Request, _ generated.DeleteSessionParams) {
+func (a *Authenticator) DeleteSession(w http.ResponseWriter, r *http.Request, _ publicapi.DeleteSessionParams) {
 	a.deleteSession(w, r)
 }

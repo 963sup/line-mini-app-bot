@@ -4,7 +4,7 @@
     "identity": {
       "contract": "identity/identity.yaml",
       "adapter": "backend/internal/business/identity/adapter/http/identity.go",
-      "core": "backend/internal/platform/authentication/session/session.go",
+      "core": "backend/internal/business/identity/application/session/session.go",
       "specification": "docs/design/authorization.md"
     },
     "repository": {
@@ -229,7 +229,7 @@
     },
     "object.poppler": {
       "contract": "object/poppler.yaml",
-      "adapter": "backend/internal/business/object/adapter/http/document/poppler.go",
+      "adapter": "backend/internal/business/object/adapter/http/document/pdf_text_extraction.go",
       "core": "backend/internal/business/object/application/document/document.go",
       "specification": "docs/architecture/integration.md"
     },
@@ -249,7 +249,7 @@
       "owner": "identity",
       "adapter": "backend/internal/business/identity/adapter/http/identity.go",
       "handler": "GetMiniAppConfig",
-      "core": "backend/internal/platform/authentication/session/session.go",
+      "core": "backend/internal/business/identity/application/session/session.go",
       "specification": "docs/design/authorization.md",
       "consumers": [
         "frontend/miniapp/src/identity/Session.tsx"
@@ -264,7 +264,7 @@
       "owner": "identity",
       "adapter": "backend/internal/business/identity/adapter/http/identity.go",
       "handler": "GetCurrentUser",
-      "core": "backend/internal/platform/authentication/session/session.go",
+      "core": "backend/internal/business/identity/application/session/session.go",
       "specification": "docs/design/authorization.md",
       "consumers": [],
       "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
@@ -277,7 +277,7 @@
       "owner": "identity",
       "adapter": "backend/internal/business/identity/adapter/http/identity.go",
       "handler": "CreateSession",
-      "core": "backend/internal/platform/authentication/session/session.go",
+      "core": "backend/internal/business/identity/application/session/session.go",
       "specification": "docs/design/authorization.md",
       "consumers": [
         "frontend/miniapp/src/identity/Session.tsx"
@@ -292,7 +292,7 @@
       "owner": "identity",
       "adapter": "backend/internal/business/identity/adapter/http/identity.go",
       "handler": "DeleteSession",
-      "core": "backend/internal/platform/authentication/session/session.go",
+      "core": "backend/internal/business/identity/application/session/session.go",
       "specification": "docs/design/authorization.md",
       "consumers": [
         "frontend/miniapp/src/identity/Session.tsx"
@@ -307,7 +307,7 @@
       "owner": "identity",
       "adapter": "backend/internal/business/identity/adapter/http/identity.go",
       "handler": "RefreshSession",
-      "core": "backend/internal/platform/authentication/session/session.go",
+      "core": "backend/internal/business/identity/application/session/session.go",
       "specification": "docs/design/authorization.md",
       "consumers": [
         "frontend/miniapp/src/identity/Session.tsx"
@@ -355,7 +355,7 @@
       "core": "backend/internal/business/repository/domain/entity/repository.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/repository/View.tsx"
+        "frontend/miniapp/src/business/repository/RepositoryView.tsx"
       ]
     },
     {
@@ -369,7 +369,7 @@
       "core": "backend/internal/business/search/application/query/search.go",
       "specification": "docs/design/explore.md",
       "consumers": [
-        "frontend/miniapp/src/business/explore/View.tsx"
+        "frontend/miniapp/src/business/explore/ExploreView.tsx"
       ]
     },
     {
@@ -383,7 +383,7 @@
       "core": "backend/internal/business/attendance/application/port/punch.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/attendance/punch/View.tsx"
+        "frontend/miniapp/src/business/attendance/punch/AttendancePunchView.tsx"
       ],
       "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
     },
@@ -398,7 +398,7 @@
       "core": "backend/internal/business/attendance/application/port/punch.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/attendance/punch/View.tsx"
+        "frontend/miniapp/src/business/attendance/punch/AttendancePunchView.tsx"
       ],
       "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
     },
@@ -413,7 +413,7 @@
       "core": "backend/internal/business/attendance/application/port/punch.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/attendance/punch/View.tsx"
+        "frontend/miniapp/src/business/attendance/punch/AttendancePunchView.tsx"
       ],
       "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
     },
@@ -468,7 +468,7 @@
       "core": "backend/internal/business/attendance/application/port/store.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/attendance/records/View.tsx"
+        "frontend/miniapp/src/business/attendance/records/AttendanceRecordsView.tsx"
       ],
       "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
     },
@@ -483,7 +483,7 @@
       "core": "backend/internal/business/attendance/application/port/store.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/attendance/corrections/View.tsx"
+        "frontend/miniapp/src/business/attendance/corrections/AttendanceCorrectionsView.tsx"
       ],
       "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
     },
@@ -525,7 +525,7 @@
       "specification": "docs/design/domain_rules.md",
       "consumers": [
         "frontend/miniapp/src/business/attendance/corrections/Requests.tsx",
-        "frontend/miniapp/src/business/attendance/corrections/View.tsx"
+        "frontend/miniapp/src/business/attendance/corrections/AttendanceCorrectionsView.tsx"
       ],
       "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
     },
@@ -541,7 +541,7 @@
       "specification": "docs/design/domain_rules.md",
       "consumers": [
         "frontend/miniapp/src/business/attendance/corrections/Requests.tsx",
-        "frontend/miniapp/src/business/attendance/corrections/View.tsx"
+        "frontend/miniapp/src/business/attendance/corrections/AttendanceCorrectionsView.tsx"
       ],
       "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
     },
@@ -584,7 +584,7 @@
       "core": "backend/internal/business/attendance/domain/policy/review.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/attendance/approvals/View.tsx"
+        "frontend/miniapp/src/business/attendance/approvals/AttendanceApprovalsView.tsx"
       ],
       "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
     },
@@ -599,7 +599,7 @@
       "core": "backend/internal/business/attendance/domain/policy/review.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/attendance/approvals/View.tsx"
+        "frontend/miniapp/src/business/attendance/approvals/AttendanceApprovalsView.tsx"
       ],
       "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
     },
@@ -614,7 +614,7 @@
       "core": "backend/internal/business/attendance/domain/policy/review.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/attendance/approvals/View.tsx"
+        "frontend/miniapp/src/business/attendance/approvals/AttendanceApprovalsView.tsx"
       ],
       "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
     },
@@ -642,7 +642,7 @@
       "core": "backend/internal/business/attendance/domain/entity/leave.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/attendance/leave/View.tsx"
+        "frontend/miniapp/src/business/attendance/leave/AttendanceLeaveView.tsx"
       ],
       "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
     },
@@ -657,7 +657,7 @@
       "core": "backend/internal/business/attendance/domain/entity/leave.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/attendance/leave/View.tsx"
+        "frontend/miniapp/src/business/attendance/leave/AttendanceLeaveView.tsx"
       ],
       "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
     },
@@ -687,8 +687,8 @@
       "core": "backend/internal/business/issue/domain/entity/issue.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/issue/View.tsx",
-        "frontend/miniapp/src/business/project/Items.tsx"
+        "frontend/miniapp/src/business/issue/IssueView.tsx",
+        "frontend/miniapp/src/business/project/ProjectItems.tsx"
       ]
     },
     {
@@ -702,7 +702,7 @@
       "core": "backend/internal/business/issue/domain/entity/issue.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/issue/View.tsx"
+        "frontend/miniapp/src/business/issue/IssueView.tsx"
       ]
     },
     {
@@ -716,7 +716,7 @@
       "core": "backend/internal/business/issue/domain/entity/issue.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/issue/View.tsx"
+        "frontend/miniapp/src/business/issue/IssueView.tsx"
       ]
     },
     {
@@ -730,7 +730,7 @@
       "core": "backend/internal/business/issue/domain/entity/issue.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/issue/View.tsx"
+        "frontend/miniapp/src/business/issue/IssueView.tsx"
       ]
     },
     {
@@ -744,7 +744,7 @@
       "core": "backend/internal/business/discussion/application/service.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/discussion/View.tsx"
+        "frontend/miniapp/src/business/discussion/DiscussionView.tsx"
       ]
     },
     {
@@ -758,7 +758,7 @@
       "core": "backend/internal/business/discussion/application/service.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/discussion/View.tsx"
+        "frontend/miniapp/src/business/discussion/DiscussionView.tsx"
       ]
     },
     {
@@ -772,7 +772,7 @@
       "core": "backend/internal/business/discussion/application/service.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/discussion/View.tsx"
+        "frontend/miniapp/src/business/discussion/DiscussionView.tsx"
       ]
     },
     {
@@ -786,7 +786,7 @@
       "core": "backend/internal/business/discussion/application/service.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/discussion/View.tsx"
+        "frontend/miniapp/src/business/discussion/DiscussionView.tsx"
       ]
     },
     {
@@ -842,7 +842,7 @@
       "core": "backend/internal/business/label/domain/labels.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/repository/labels/View.tsx",
+        "frontend/miniapp/src/business/repository/labels/RepositoryLabelsView.tsx",
         "frontend/miniapp/src/business/repository/labels/Picker.tsx"
       ]
     },
@@ -857,7 +857,7 @@
       "core": "backend/internal/business/label/domain/labels.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/repository/labels/View.tsx"
+        "frontend/miniapp/src/business/repository/labels/RepositoryLabelsView.tsx"
       ]
     },
     {
@@ -871,7 +871,7 @@
       "core": "backend/internal/business/label/domain/labels.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/repository/labels/View.tsx"
+        "frontend/miniapp/src/business/repository/labels/RepositoryLabelsView.tsx"
       ]
     },
     {
@@ -885,7 +885,7 @@
       "core": "backend/internal/business/milestone/domain/milestone.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/repository/milestones/View.tsx",
+        "frontend/miniapp/src/business/repository/milestones/RepositoryMilestonesView.tsx",
         "frontend/miniapp/src/business/repository/milestones/Picker.tsx"
       ]
     },
@@ -900,7 +900,7 @@
       "core": "backend/internal/business/milestone/domain/milestone.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/repository/milestones/View.tsx"
+        "frontend/miniapp/src/business/repository/milestones/RepositoryMilestonesView.tsx"
       ]
     },
     {
@@ -914,7 +914,7 @@
       "core": "backend/internal/business/milestone/domain/milestone.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/repository/milestones/View.tsx"
+        "frontend/miniapp/src/business/repository/milestones/RepositoryMilestonesView.tsx"
       ]
     },
     {
@@ -928,7 +928,7 @@
       "core": "backend/internal/business/milestone/domain/milestone.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/repository/milestones/View.tsx"
+        "frontend/miniapp/src/business/repository/milestones/RepositoryMilestonesView.tsx"
       ]
     },
     {
@@ -942,7 +942,7 @@
       "core": "backend/internal/business/repository/domain/entity/statistics/statistics.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/repository/insights/View.tsx"
+        "frontend/miniapp/src/business/repository/insights/RepositoryInsightsView.tsx"
       ]
     },
     {
@@ -982,7 +982,7 @@
       "core": "backend/internal/business/project/domain/entity/project.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/project/View.tsx"
+        "frontend/miniapp/src/business/project/ProjectView.tsx"
       ]
     },
     {
@@ -996,7 +996,7 @@
       "core": "backend/internal/business/project/domain/entity/project.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/project/View.tsx"
+        "frontend/miniapp/src/business/project/ProjectView.tsx"
       ]
     },
     {
@@ -1010,7 +1010,7 @@
       "core": "backend/internal/business/project/domain/entity/project.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/project/View.tsx"
+        "frontend/miniapp/src/business/project/ProjectView.tsx"
       ]
     },
     {
@@ -1024,7 +1024,7 @@
       "core": "backend/internal/business/project/domain/entity/project.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/project/View.tsx"
+        "frontend/miniapp/src/business/project/ProjectView.tsx"
       ]
     },
     {
@@ -1074,7 +1074,7 @@
       "core": "backend/internal/business/object/domain/entity/object.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/object/View.tsx",
+        "frontend/miniapp/src/business/object/useObjectEditor.tsx",
         "frontend/miniapp/src/business/journal/WorkContext.tsx",
         "frontend/miniapp/src/business/object/Children.tsx"
       ]
@@ -1090,7 +1090,7 @@
       "core": "backend/internal/business/object/domain/entity/object.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/object/View.tsx"
+        "frontend/miniapp/src/business/object/useObjectEditor.tsx"
       ]
     },
     {
@@ -1104,7 +1104,7 @@
       "core": "backend/internal/business/object/domain/entity/object.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/object/View.tsx"
+        "frontend/miniapp/src/business/object/useObjectEditor.tsx"
       ]
     },
     {
@@ -1118,7 +1118,7 @@
       "core": "backend/internal/business/object/domain/entity/object.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/object/View.tsx"
+        "frontend/miniapp/src/business/object/useObjectEditor.tsx"
       ]
     },
     {
@@ -1132,7 +1132,7 @@
       "core": "backend/internal/business/project/domain/entity/references.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/project/Items.tsx"
+        "frontend/miniapp/src/business/project/ProjectItems.tsx"
       ]
     },
     {
@@ -1146,7 +1146,7 @@
       "core": "backend/internal/business/project/domain/entity/references.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/project/Items.tsx"
+        "frontend/miniapp/src/business/project/ProjectItems.tsx"
       ]
     },
     {
@@ -1160,7 +1160,7 @@
       "core": "backend/internal/business/project/domain/entity/references.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/project/Items.tsx"
+        "frontend/miniapp/src/business/project/ProjectItems.tsx"
       ]
     },
     {
@@ -1283,7 +1283,7 @@
       "owner": "repository.wiki",
       "handler": "ListWikiPages",
       "consumers": [
-        "frontend/miniapp/src/business/repository/wiki/View.tsx"
+        "frontend/miniapp/src/business/repository/wiki/RepositoryWikiView.tsx"
       ],
       "core": "backend/internal/business/wiki/domain/wiki.go",
       "adapter": "backend/internal/business/wiki/adapter/http/routes.go",
@@ -1297,7 +1297,7 @@
       "owner": "repository.wiki",
       "handler": "CreateWikiPage",
       "consumers": [
-        "frontend/miniapp/src/business/repository/wiki/View.tsx"
+        "frontend/miniapp/src/business/repository/wiki/RepositoryWikiView.tsx"
       ],
       "core": "backend/internal/business/wiki/domain/wiki.go",
       "adapter": "backend/internal/business/wiki/adapter/http/routes.go",
@@ -1311,7 +1311,7 @@
       "owner": "repository.wiki",
       "handler": "GetWikiPage",
       "consumers": [
-        "frontend/miniapp/src/business/repository/wiki/View.tsx"
+        "frontend/miniapp/src/business/repository/wiki/RepositoryWikiView.tsx"
       ],
       "core": "backend/internal/business/wiki/domain/wiki.go",
       "adapter": "backend/internal/business/wiki/adapter/http/routes.go",
@@ -1325,7 +1325,7 @@
       "owner": "repository.wiki",
       "handler": "UpdateWikiPage",
       "consumers": [
-        "frontend/miniapp/src/business/repository/wiki/View.tsx"
+        "frontend/miniapp/src/business/repository/wiki/RepositoryWikiView.tsx"
       ],
       "core": "backend/internal/business/wiki/domain/wiki.go",
       "adapter": "backend/internal/business/wiki/adapter/http/routes.go",
@@ -1339,7 +1339,7 @@
       "owner": "repository.wiki",
       "handler": "ListWikiRevisions",
       "consumers": [
-        "frontend/miniapp/src/business/repository/wiki/View.tsx"
+        "frontend/miniapp/src/business/repository/wiki/RepositoryWikiView.tsx"
       ],
       "core": "backend/internal/business/wiki/domain/wiki.go",
       "adapter": "backend/internal/business/wiki/adapter/http/routes.go",
@@ -1356,7 +1356,7 @@
       "core": "backend/internal/business/project/domain/entity/references.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/project/Items.tsx"
+        "frontend/miniapp/src/business/project/ProjectItems.tsx"
       ]
     },
     {
@@ -1550,7 +1550,7 @@
       "core": "backend/internal/business/object/domain/entity/object.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/object/Candidates.tsx"
+        "frontend/miniapp/src/business/document-recognition/DocumentRecognitionCandidates.tsx"
       ]
     },
     {
@@ -1559,12 +1559,12 @@
       "method": "POST",
       "path": "/api/v1/tools/poppler/extractions",
       "owner": "object.poppler",
-      "adapter": "backend/internal/business/object/adapter/http/document/poppler.go",
+      "adapter": "backend/internal/business/object/adapter/http/document/pdf_text_extraction.go",
       "handler": "ExtractPopplerText",
       "core": "backend/internal/business/object/application/document/document.go",
       "specification": "docs/architecture/integration.md",
       "consumers": [
-        "frontend/miniapp/src/business/object/PDFTextExtraction.tsx"
+        "frontend/miniapp/src/business/pdf-text-extraction/PDFTextExtraction.tsx"
       ]
     },
     {
@@ -1656,7 +1656,7 @@
       "core": "backend/internal/business/object/domain/template/version.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/object/Templates.tsx"
+        "frontend/miniapp/src/business/object-templates/ObjectTemplates.tsx"
       ]
     },
     {
@@ -1670,7 +1670,7 @@
       "core": "backend/internal/business/object/domain/template/version.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/object/Templates.tsx"
+        "frontend/miniapp/src/business/object-templates/ObjectTemplates.tsx"
       ]
     },
     {
@@ -1684,7 +1684,7 @@
       "core": "backend/internal/business/object/domain/template/version.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/object/Templates.tsx"
+        "frontend/miniapp/src/business/object-templates/ObjectTemplates.tsx"
       ]
     },
     {
@@ -1698,7 +1698,7 @@
       "core": "backend/internal/business/object/application/drafts.go",
       "specification": "docs/design/domain_rules.md",
       "consumers": [
-        "frontend/miniapp/src/business/object/TemplatePreparation.tsx"
+        "frontend/miniapp/src/business/object-templates/ObjectTemplatePreparation.tsx"
       ]
     },
     {

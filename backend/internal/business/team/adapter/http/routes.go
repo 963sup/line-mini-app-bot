@@ -3,15 +3,16 @@ package teamhttp
 import (
 	"context"
 	"errors"
-	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
 	"net/http"
+
+	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
 
 	"github.com/963sup/line-mini-app-bot/internal/business/internal/adapter/governancehttp"
 	organizationentity "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
 	teamapp "github.com/963sup/line-mini-app-bot/internal/business/team/application"
 	teamdto "github.com/963sup/line-mini-app-bot/internal/business/team/application/dto"
 	teamdomain "github.com/963sup/line-mini-app-bot/internal/business/team/domain"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 )
 
 type Store interface {
@@ -31,7 +32,7 @@ type Handler struct {
 
 func (h Handler) SetTeamManagement(w http.ResponseWriter, r *http.Request, teamID string) {
 	governancehttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
-		var input generated.TeamManagement
+		var input publicapi.TeamManagement
 		if err := governancehttp.Decode(r, w, &input); err != nil {
 			return nil, err
 		}

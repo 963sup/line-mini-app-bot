@@ -1,5 +1,5 @@
 import { RouteContent } from "@/shell/RouteContent";
-import { View as Records } from "@/business/attendance/records/View";
+import { AttendanceRecordsView as Records } from "@/business/attendance/records/AttendanceRecordsView";
 import { Shell } from "@/shell/Shell";
 
 export default function Page() {

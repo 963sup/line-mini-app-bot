@@ -1,4 +1,4 @@
-import { View as Leave } from "@/business/attendance/leave/View";
+import { AttendanceLeaveView as Leave } from "@/business/attendance/leave/AttendanceLeaveView";
 import { RouteContent } from "@/shell/RouteContent";
 import { Shell } from "@/shell/Shell";
 

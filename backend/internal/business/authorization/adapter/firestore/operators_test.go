@@ -18,7 +18,11 @@ func TestNominationReplayAndRevision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	t.Cleanup(func() {
+		if closeErr := db.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
 	store := Store{DB: db, Channel: uuid.NewString()}
 	group := "Caaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	c := authorizationdomain.OperatorChange{Action: "nominate", User: uuid.NewString(), Expected: "none", Ticket: "ticket", Request: uuid.NewString()}

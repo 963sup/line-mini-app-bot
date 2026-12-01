@@ -3,11 +3,12 @@ package teamdb
 import (
 	"context"
 	"errors"
-	enterprisedb "github.com/963sup/line-mini-app-bot/internal/business/enterprise/adapter/firestore"
-	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 	"os"
 	"testing"
 	"time"
+
+	enterprisedb "github.com/963sup/line-mini-app-bot/internal/business/enterprise/adapter/firestore"
+	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 
 	"cloud.google.com/go/firestore"
 	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"

@@ -2,9 +2,10 @@ package entity
 
 import (
 	"errors"
-	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
 	"regexp"
 	"time"
+
+	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
 )
 
 var ErrNotFound = errors.New("repository not found")

@@ -48,6 +48,7 @@ type receipt struct {
 }
 
 func (s *Store) root() *firestore.DocumentRef { return s.Client.Collection("channels").Doc(s.Channel) }
+
 func (s *Store) entries(group string) *firestore.CollectionRef {
 	return s.root().Collection("journalGroups").Doc(group).Collection("entries")
 }

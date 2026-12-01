@@ -3,15 +3,16 @@ package teamdb
 import (
 	"context"
 	"errors"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
 	authorizationdb "github.com/963sup/line-mini-app-bot/internal/business/authorization/adapter/firestore"
 	enterprisedb "github.com/963sup/line-mini-app-bot/internal/business/enterprise/adapter/firestore"
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
-	"os"
-	"strings"
-	"testing"
-	"time"
 
 	"cloud.google.com/go/firestore"
 	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
@@ -40,7 +41,8 @@ func TestObservedTeamCanOpenWithLINEAndParentAuthority(t *testing.T) {
 	parent := "a5b7ccea-49f7-4b64-b255-9a79ad22b81f"
 	lineMember := false
 	memberships := membershipdb.Store{DB: db, Channel: root.ID, OrganizationScope: orgdb.MembershipScope, OwnerRevision: orgdb.OwnerRevision, EnterpriseScope: enterprisedb.MembershipScope, TeamParent: MembershipParent}
-	store := Store{OrganizationScope: orgdb.ResourceScope, EnterpriseScope: enterprisedb.ResourceScope, DirectNomination: authorizationdb.DirectNomination, ConsumeBinding: authorizationdb.ConsumeBinding,
+	store := Store{
+		OrganizationScope: orgdb.ResourceScope, EnterpriseScope: enterprisedb.ResourceScope, DirectNomination: authorizationdb.DirectNomination, ConsumeBinding: authorizationdb.ConsumeBinding,
 		DB: db, Channel: root.ID, OpenMembership: memberships.OpenTeamMembership, RequireParentManager: memberships.RequireTeamParentManager, TeamMember: memberships.TeamMember,
 	}
 	cmd := teamdomain.Activation{Actor: actor, TeamID: teamID, GroupID: groupID, Scope: "enterprise", ManagementID: parent, Maintainer: actor}

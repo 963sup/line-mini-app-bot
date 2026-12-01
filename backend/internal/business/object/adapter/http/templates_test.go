@@ -15,7 +15,7 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/template"
 
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 )
 
 type templateStore struct {
@@ -66,7 +66,7 @@ func TestTemplateHTTPContractAndAuthorization(t *testing.T) {
 	if response.Code != 200 {
 		t.Fatal(response.Code, response.Body.String())
 	}
-	var created generated.ObjectTemplate
+	var created publicapi.ObjectTemplate
 	if e := json.Unmarshal(response.Body.Bytes(), &created); e != nil || created.Version != 1 || created.CreatorId != "A" || len(created.Nodes) != 1 {
 		t.Fatal(created, e)
 	}
@@ -76,7 +76,7 @@ func TestTemplateHTTPContractAndAuthorization(t *testing.T) {
 		}
 	}
 	rr := invoke("POST", "/object-templates/"+tid+"/instances", `{}`, "apply-template-key")
-	var result generated.ObjectTemplateInstance
+	var result publicapi.ObjectTemplateInstance
 	if e := json.Unmarshal(rr.Body.Bytes(), &result); rr.Code != 200 || e != nil || len(result.Nodes) != 1 || result.RootObjectId != result.Nodes[0].ObjectId {
 		t.Fatal(rr.Code, result, e)
 	}

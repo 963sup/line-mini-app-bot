@@ -5,7 +5,7 @@ import { useSession } from "@/identity/Session";
 import { PagePanel } from "@/shared/PagePanel";
 import { Status } from "@/shared/Status";
 import { Button } from "@/shared/ui/button";
-import { View, type EditorNavigation } from "./View";
+import { ProjectView, type EditorNavigation } from "./ProjectView";
 
 type OwnerType = "user" | "organization";
 type CopySource = { ownerType: OwnerType; ownerId: string; projectId: string };
@@ -176,7 +176,7 @@ function AuthenticatedWorkspace() {
         )}
       </PagePanel>
       {user && (active || (route.kind === "user" && route.owner === user.userId)) && (
-        <View
+        <ProjectView
           key={route.kind + ":" + route.owner}
           ownerType={route.kind}
           ref={editor}

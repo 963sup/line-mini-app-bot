@@ -3,8 +3,6 @@ package organizationhttp
 import (
 	"context"
 	"encoding/json"
-	authorizationhttp "github.com/963sup/line-mini-app-bot/internal/business/authorization/adapter/http"
-	authorizationapp "github.com/963sup/line-mini-app-bot/internal/business/authorization/application"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,11 +10,17 @@ import (
 	"testing"
 	"time"
 
+	authorizationhttp "github.com/963sup/line-mini-app-bot/internal/business/authorization/adapter/http"
+	authorizationapp "github.com/963sup/line-mini-app-bot/internal/business/authorization/application"
+
 	"cloud.google.com/go/firestore"
 	authorizationdb "github.com/963sup/line-mini-app-bot/internal/business/authorization/adapter/firestore"
 	enterprisedb "github.com/963sup/line-mini-app-bot/internal/business/enterprise/adapter/firestore"
 	enterprisehttp "github.com/963sup/line-mini-app-bot/internal/business/enterprise/adapter/http"
+	sessiondb "github.com/963sup/line-mini-app-bot/internal/business/identity/adapter/firestore"
 	identityhttp "github.com/963sup/line-mini-app-bot/internal/business/identity/adapter/http"
+	"github.com/963sup/line-mini-app-bot/internal/business/identity/application/session"
+	membershiptest "github.com/963sup/line-mini-app-bot/internal/business/internal/testfixture"
 	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
 	membershiphttp "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/http"
 	membershipapp "github.com/963sup/line-mini-app-bot/internal/business/membership/application"
@@ -31,12 +35,9 @@ import (
 	teamline "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/line"
 	teamdomain "github.com/963sup/line-mini-app-bot/internal/business/team/domain"
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
-	"github.com/963sup/line-mini-app-bot/internal/platform/authentication/session"
-	sessiondb "github.com/963sup/line-mini-app-bot/internal/platform/authentication/session/firestore"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
-	membershiptest "github.com/963sup/line-mini-app-bot/internal/testutil/membership"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 	linetransport "github.com/963sup/line-mini-app-bot/internal/transport/line"
 	"github.com/google/uuid"
 	"github.com/line/line-bot-sdk-go/v8/linebot/webhook"
@@ -70,7 +71,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	other := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	store := teamdb.LINEObservation{Store: teamdb.Store{DB: db, Channel: channel}}
 	mux := http.NewServeMux()
-	auth := &identityhttp.Authenticator{ResolveAccount: func(_ context.Context, verified string) (string, error) { return verified, nil }, Verifier: &owner, ChannelID: channel, LIFFID: "fixture", Sessions: session.New(&sessiondb.Store{Client: db}, channel)}
+	auth := &identityhttp.Authenticator{ResolveAccount: func(_ context.Context, verified string) (string, error) { return verified, nil }, Verifier: &owner, ChannelID: channel, LIFFID: "fixture", Sessions: session.New(&sessiondb.SessionStore{Client: db}, channel)}
 	auth.Register(mux)
 	memberships := membershipdb.Store{DB: db, Channel: channel, OrganizationScope: orgdb.MembershipScope, OwnerRevision: orgdb.OwnerRevision, EnterpriseScope: enterprisedb.MembershipScope, TeamParent: teamdb.MembershipParent}
 	invitations := &membershipapp.Service{
@@ -110,13 +111,13 @@ func TestWorkspaceLifecycle(t *testing.T) {
 		}
 		return w.Body.Bytes()
 	}
-	var org generated.Organization
+	var org publicapi.Organization
 	if err = json.Unmarshal(call("POST", "organizations", `{"name":"Taipei"}`, 200), &org); err != nil {
 		t.Fatal(err)
 	}
 	root := db.Collection("channels").Doc(channel)
 	id := org.OrganizationId
-	var provisioned generated.EnterpriseLink
+	var provisioned publicapi.EnterpriseLink
 	teamID := uuid.NewString()
 	gid := "C" + strings.Repeat("a", 32)
 	save := func(ref *firestore.DocumentRef, data map[string]any) {

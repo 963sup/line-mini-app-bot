@@ -10,8 +10,8 @@ import (
 	"errors"
 	"time"
 
+	firestoreutil "github.com/963sup/line-mini-app-bot/internal/platform/firestore"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
-	"github.com/963sup/line-mini-app-bot/internal/platform/grpcstatus"
 
 	"cloud.google.com/go/firestore"
 
@@ -89,7 +89,7 @@ func requireProjectLink(tx *firestore.Transaction, project *firestore.DocumentRe
 }
 
 func (s *Store) Progress(ctx context.Context, r projectApplicationPort.Scope, result *projectDomainEntity.Project) (err error) {
-	defer func() { err = grpcstatus.NormalizeContextError(err) }()
+	defer func() { err = firestoreutil.NormalizeContextError(err) }()
 	r.SourceRepositoryID = result.DefaultRepositoryID
 	parent := s.ownerDoc(r.OwnerType, r.OwnerID)
 	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
@@ -138,7 +138,7 @@ func (s *Store) Progress(ctx context.Context, r projectApplicationPort.Scope, re
 }
 
 func (s *Store) ListItems(ctx context.Context, r projectApplicationPort.Scope, actor, pid, token string) (result projectDomainEntity.ItemPage, err error) {
-	defer func() { err = grpcstatus.NormalizeContextError(err) }()
+	defer func() { err = firestoreutil.NormalizeContextError(err) }()
 	result.Items = []projectDomainEntity.Item{}
 	if !s.ready() {
 		return result, projectDomainEntity.ErrUnavailable
@@ -196,7 +196,7 @@ func (s *Store) ListItems(ctx context.Context, r projectApplicationPort.Scope, a
 }
 
 func (s *Store) ChangeItem(ctx context.Context, r projectApplicationPort.Scope, actor, pid, target string, add bool, version int64) (result projectDomainEntity.Project, err error) {
-	defer func() { err = grpcstatus.NormalizeContextError(err) }()
+	defer func() { err = firestoreutil.NormalizeContextError(err) }()
 	if !s.ready() {
 		return result, projectDomainEntity.ErrUnavailable
 	}

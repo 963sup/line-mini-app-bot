@@ -1,5 +1,5 @@
-import { View as Correction } from "@/business/attendance/corrections/View";
-import { View as Records } from "@/business/attendance/records/View";
+import { AttendanceCorrectionsView as Correction } from "@/business/attendance/corrections/AttendanceCorrectionsView";
+import { AttendanceRecordsView as Records } from "@/business/attendance/records/AttendanceRecordsView";
 import { RouteContent } from "@/shell/RouteContent";
 import { Shell } from "@/shell/Shell";
 import { useRouter } from "next/router";

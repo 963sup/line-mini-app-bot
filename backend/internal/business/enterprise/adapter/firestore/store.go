@@ -3,15 +3,15 @@ package enterprisedb
 import (
 	"github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/port"
 	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
-	organizationentity "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
 )
 
 import (
 	"context"
 	"errors"
+	"strings"
+
 	"github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/command"
 	enterprise "github.com/963sup/line-mini-app-bot/internal/business/enterprise/domain"
-	"strings"
 
 	"github.com/963sup/line-mini-app-bot/internal/business/enterprise/domain/policy"
 
@@ -106,21 +106,21 @@ func (s Store) NavigationFacts(tx *firestore.Transaction, root *firestore.Docume
 
 func (s Store) CreateEnterprise(ctx context.Context, user, name string) (*enterprisedto.Link, error) {
 	id := uuid.NewString()
-	return firestoretx.RunChannel(ctx, s.DB, s.Channel, organizationentity.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*enterprisedto.Link, error) {
+	return firestoretx.RunChannel(ctx, s.DB, s.Channel, enterprise.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*enterprisedto.Link, error) {
 		return s.CreateInTransaction(tx, root, user, id, strings.TrimSpace(name), true)
 	})
 }
 
 func (s Store) CreateInTransaction(tx *firestore.Transaction, root *firestore.DocumentRef, user, id, name string, allowExisting bool) (*enterprisedto.Link, error) {
 	if name == "" || len([]rune(name)) > 120 {
-		return nil, organizationentity.ErrInvalid
+		return nil, enterprise.ErrInvalid
 	}
 	g, ref, e := Provisioning(tx, root, user)
 	if e != nil {
 		return nil, e
 	}
 	if !policy.CanProvision(g.Enabled, g.EnterpriseID, allowExisting) {
-		return nil, organizationentity.ErrForbidden
+		return nil, enterprise.ErrProvisioningForbidden
 	}
 	if g.EnterpriseID != "" {
 		existing, e := firestoretx.Read[enterpriseDocument](tx, root.Collection("enterprises").Doc(g.EnterpriseID))
@@ -132,7 +132,7 @@ func (s Store) CreateInTransaction(tx *firestore.Transaction, root *firestore.Do
 			return nil, err
 		}
 		if role != "owner" {
-			return nil, organizationentity.ErrForbidden
+			return nil, enterprise.ErrProvisioningForbidden
 		}
 		return &enterprisedto.Link{ID: g.EnterpriseID, Name: existing.Name}, nil
 	}
@@ -161,18 +161,18 @@ func (s Store) actorRole(tx *firestore.Transaction, root *firestore.DocumentRef,
 
 func (s Store) Enterprise(ctx context.Context, user, id string) (*enterprisedto.Detail, error) {
 	if uuid.Validate(id) != nil {
-		return nil, organizationentity.ErrInvalid
+		return nil, enterprise.ErrInvalid
 	}
 	if s.Organizations == nil || s.Teams == nil {
 		return nil, errors.New("enterprise directory unavailable")
 	}
-	return firestoretx.RunChannel(ctx, s.DB, s.Channel, organizationentity.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*enterprisedto.Detail, error) {
+	return firestoretx.RunChannel(ctx, s.DB, s.Channel, enterprise.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*enterprisedto.Detail, error) {
 		ent, e := firestoretx.Read[enterpriseDocument](tx, root.Collection("enterprises").Doc(id))
 		if e != nil {
 			return nil, e
 		}
 		if ent.Disabled {
-			return nil, organizationentity.ErrNotFound
+			return nil, enterprise.ErrNotFound
 		}
 		role, e := s.actorRole(tx, root, id, user, ent)
 		if e != nil {
@@ -189,7 +189,7 @@ func (s Store) Enterprise(ctx context.Context, user, id string) (*enterprisedto.
 			return nil, e
 		}
 		if role == "" && len(view.Organizations) == 0 {
-			return nil, organizationentity.ErrNotFound
+			return nil, enterprise.ErrNotFound
 		}
 		teams, err := s.Teams(tx, root, user, id, admin, view.Organizations)
 		if err != nil {
@@ -202,9 +202,9 @@ func (s Store) Enterprise(ctx context.Context, user, id string) (*enterprisedto.
 
 func (s Store) RunOrganizationLink(ctx context.Context, id, organization string, apply func(port.OrganizationLink) (*enterprisedto.Link, error)) (*enterprisedto.Link, error) {
 	if uuid.Validate(id) != nil || uuid.Validate(organization) != nil {
-		return nil, organizationentity.ErrInvalid
+		return nil, enterprise.ErrInvalid
 	}
-	return firestoretx.RunChannel(ctx, s.DB, s.Channel, organizationentity.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*enterprisedto.Link, error) {
+	return firestoretx.RunChannel(ctx, s.DB, s.Channel, enterprise.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*enterprisedto.Link, error) {
 		return apply(organizationLink{
 			enterpriseWork: enterpriseWork{store: s, tx: tx, ref: root.Collection("enterprises").Doc(id)},
 			attach: func(actor string) error {
@@ -241,7 +241,7 @@ func (w organizationLink) AttachForOwner(actor string) error { return w.attach(a
 
 func (s Store) SetMemberRole(ctx context.Context, c command.MemberChange) error {
 	if !c.Valid() || !identitydomain.ValidUserID(c.Target) || uuid.Validate(c.EnterpriseID) != nil {
-		return organizationentity.ErrInvalid
+		return enterprise.ErrInvalid
 	}
 	if s.Role == nil || s.WriteRole == nil || s.OtherOwner == nil {
 		return enterprise.ErrNotFound

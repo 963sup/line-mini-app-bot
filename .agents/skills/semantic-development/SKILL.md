@@ -28,7 +28,7 @@ description: 以業務語意、系統關聯與程式符號追蹤需求、實作�
 | `bundle` | 重新產生 `go.xml`，比對其中的檔案清單與 `files.nul`。 |
 | `packages` | 依目前 Go 建置條件重新列出 backend 模組的套件、依賴與測試，輸出 `packages.jsonstream`。核對符號時，在原工作樹的 backend 模組開啟 gopls，重新查詢定義與引用。 |
 
-圖譜與來源包涵蓋工作樹中存在的受追蹤 Go 檔，以及未被 Git 忽略的新 Go 檔。新增、刪除、改名或修改原始碼後，重跑受影響的模式。全專案跨語言圖譜的增量更新仍使用 `bash scripts/tooling/graphify_ready.sh`；跨語言完整來源包使用 `bash scripts/tooling/repomix_full.sh`。
+圖譜與來源包涵蓋工作樹中存在的受追蹤 Go 檔，以及未被 Git 忽略的新 Go 檔。新增、刪除、改名或修改原始碼後，重跑受影響的模式。全專案跨語言圖譜的增量更新仍使用 `bash scripts/tooling/rebuild_repository_graph.sh`；跨語言完整來源包使用 `bash scripts/tooling/repomix_full.sh`。
 
 ## 選擇分析深度
 
@@ -40,7 +40,7 @@ description: 以業務語意、系統關聯與程式符號追蹤需求、實作�
 
 - 使用者指定工具時，用它回答具體問題並維持最小範圍。可用證據已足夠時，直接進入驗收。
 - 需要使用或更新圖譜、來源包時，依[證據重用規則](../../../docs/workflows/development.md#重用查核結果)。最終驗收回到工作樹、契約和實際測試。
-- 圖譜產物可由專案 [Graphify CLI 入口](../../../scripts/tooling/graphify_ready.sh)更新。Graphify 不可用時，用 import、組裝點及 Go 套件依賴分析追路徑。Repomix 不可用時，以 `rg` 定位後直接讀取限定檔案。gopls MCP 缺少操作時，用已安裝的 gopls CLI。兩者皆不可用時，用 Go CLI、原始碼或 AST 核對能證明的範圍。非 Go 程式碼採用該語言的語意工具。依[任務工具](../../../docs/workflows/development.md#任務工具)記錄限制及缺少的證據。
+- 圖譜產物可由專案 [Graphify CLI 入口](../../../scripts/tooling/rebuild_repository_graph.sh)更新。Graphify 不可用時，用 import、組裝點及 Go 套件依賴分析追路徑。Repomix 不可用時，以 `rg` 定位後直接讀取限定檔案。gopls MCP 缺少操作時，用已安裝的 gopls CLI。兩者皆不可用時，用 Go CLI、原始碼或 AST 核對能證明的範圍。非 Go 程式碼採用該語言的語意工具。依[任務工具](../../../docs/workflows/development.md#任務工具)記錄限制及缺少的證據。
 - 主動排除無關模組、快取、生成產物與敏感資料。只有直接影響驗收時才定向查看生成來源或必要接線。即使分析包省略測試，也要依驗收條件另外讀取相關測試和 fixture。
 
 ## 證據與完成條件

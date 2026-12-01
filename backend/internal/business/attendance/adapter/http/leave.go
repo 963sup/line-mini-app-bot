@@ -13,18 +13,18 @@ import (
 	attendancepolicy "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/policy"
 	attendancevalueobject "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/valueobject"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
-	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 )
 
-func leaveView(l attendanceentity.Leave) generated.LeaveRecord {
-	return generated.LeaveRecord{Id: l.ID, GroupId: l.GroupID, Kind: generated.LeaveRecordKind(l.Kind), Start: l.Start, End: l.End, Reason: l.Reason, CreatedAt: l.CreatedAt, Status: generated.Registered}
+func leaveView(l attendanceentity.Leave) publicapi.LeaveRecord {
+	return publicapi.LeaveRecord{Id: l.ID, GroupId: l.GroupID, Kind: publicapi.LeaveRecordKind(l.Kind), Start: l.Start, End: l.End, Reason: l.Reason, CreatedAt: l.CreatedAt, Status: publicapi.Registered}
 }
 
 func (s *attendanceServer) ListOwnLeaveRequests(w http.ResponseWriter, r *http.Request) {
 	s.leave(w, r, false)
 }
 
-func (s *attendanceServer) SubmitLeaveRequest(w http.ResponseWriter, r *http.Request, _ generated.SubmitLeaveRequestParams) {
+func (s *attendanceServer) SubmitLeaveRequest(w http.ResponseWriter, r *http.Request, _ publicapi.SubmitLeaveRequestParams) {
 	s.leave(w, r, true)
 }
 
@@ -48,7 +48,7 @@ func (s *attendanceServer) leave(w http.ResponseWriter, r *http.Request, submit 
 			httptransport.WriteAPIError(w, 503, "unavailable", "暫時無法讀取請假紀錄。")
 			return
 		}
-		items := make([]generated.LeaveRecord, 0, len(records))
+		items := make([]publicapi.LeaveRecord, 0, len(records))
 		for _, l := range records {
 			items = append(items, leaveView(l))
 		}
@@ -58,7 +58,7 @@ func (s *attendanceServer) leave(w http.ResponseWriter, r *http.Request, submit 
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
-	var input generated.LeaveSubmission
+	var input publicapi.LeaveSubmission
 	if decoder.Decode(&input) != nil || decoder.Decode(new(any)) != io.EOF || !launchTokenPattern.MatchString(input.Launch) || !attendancevalueobject.ValidLeaveKey(input.RequestKey) {
 		httptransport.WriteRequestError(w, 400, "invalid_input", "請假資料無效。", false)
 		return
