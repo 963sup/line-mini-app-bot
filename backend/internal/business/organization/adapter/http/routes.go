@@ -52,7 +52,7 @@ func (h Handler) CreateOrganization(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h Handler) TransferOrganization(w http.ResponseWriter, r *http.Request, organizationId string) {
+func (h Handler) TransferOrganization(w http.ResponseWriter, r *http.Request, organizationID string) {
 	governancehttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
 		var input generated.TransferOrganizationRequest
 		if err := governancehttp.Decode(r, w, &input); err != nil {
@@ -61,7 +61,7 @@ func (h Handler) TransferOrganization(w http.ResponseWriter, r *http.Request, or
 		if len(input.MemberId) != 64 {
 			return nil, organizationentity.ErrInvalid
 		}
-		_, err := organizationapp.TransferOwnership(ctx, h.Store, user, organizationId, input.MemberId)
+		_, err := organizationapp.TransferOwnership(ctx, h.Store, user, organizationID, input.MemberId)
 		return nil, err
 	})
 }

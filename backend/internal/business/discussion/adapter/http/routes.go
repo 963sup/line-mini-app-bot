@@ -109,7 +109,7 @@ func writeError(w http.ResponseWriter, err error) bool {
 	return true
 }
 
-func (s *discussionServer) ListDiscussions(w http.ResponseWriter, r *http.Request, repositoryId string, params generated.ListDiscussionsParams) {
+func (s *discussionServer) ListDiscussions(w http.ResponseWriter, r *http.Request, repositoryID string, params generated.ListDiscussionsParams) {
 	f := discussiondto.Filter{}
 	if params.Cursor != nil {
 		f.Cursor = *params.Cursor
@@ -117,7 +117,7 @@ func (s *discussionServer) ListDiscussions(w http.ResponseWriter, r *http.Reques
 	if params.Query != nil {
 		f.Query = *params.Query
 	}
-	page, err := s.service.List(r.Context(), authentication.UserID(r.Context()), repositoryId, f)
+	page, err := s.service.List(r.Context(), authentication.UserID(r.Context()), repositoryID, f)
 	if writeError(w, err) {
 		return
 	}
@@ -128,30 +128,30 @@ func (s *discussionServer) ListDiscussions(w http.ResponseWriter, r *http.Reques
 	httptransport.WriteJSON(w, 200, generated.DiscussionPage{Items: items, NextCursor: page.NextCursor})
 }
 
-func (s *discussionServer) GetDiscussion(w http.ResponseWriter, r *http.Request, repositoryId string, id string) {
-	i, err := s.service.Get(r.Context(), authentication.UserID(r.Context()), repositoryId, id)
+func (s *discussionServer) GetDiscussion(w http.ResponseWriter, r *http.Request, repositoryID string, id string) {
+	i, err := s.service.Get(r.Context(), authentication.UserID(r.Context()), repositoryID, id)
 	if !writeError(w, err) {
 		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
-func (s *discussionServer) CreateDiscussion(w http.ResponseWriter, r *http.Request, repositoryId string, params generated.CreateDiscussionParams) {
+func (s *discussionServer) CreateDiscussion(w http.ResponseWriter, r *http.Request, repositoryID string, params generated.CreateDiscussionParams) {
 	var input generated.DiscussionCreation
 	if !httptransport.ReadJSON(w, r, &input, "討論資料無效。") {
 		return
 	}
-	i, err := s.service.Create(r.Context(), authentication.UserID(r.Context()), repositoryId, params.IdempotencyKey, discussionentity.Content{Title: input.Title, Body: input.Body})
+	i, err := s.service.Create(r.Context(), authentication.UserID(r.Context()), repositoryID, params.IdempotencyKey, discussionentity.Content{Title: input.Title, Body: input.Body})
 	if !writeError(w, err) {
 		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
-func (s *discussionServer) UpdateDiscussion(w http.ResponseWriter, r *http.Request, repositoryId string, id string, _ generated.UpdateDiscussionParams) {
+func (s *discussionServer) UpdateDiscussion(w http.ResponseWriter, r *http.Request, repositoryID string, id string, _ generated.UpdateDiscussionParams) {
 	var input generated.DiscussionUpdate
 	if !httptransport.ReadJSON(w, r, &input, "討論資料無效。") {
 		return
 	}
-	i, err := s.service.Update(r.Context(), authentication.UserID(r.Context()), repositoryId, id, discussionentity.Update{Content: discussionentity.Content{Title: input.Title, Body: input.Body}, ExpectedVersion: input.ExpectedVersion, LabelIDs: input.LabelIds})
+	i, err := s.service.Update(r.Context(), authentication.UserID(r.Context()), repositoryID, id, discussionentity.Update{Content: discussionentity.Content{Title: input.Title, Body: input.Body}, ExpectedVersion: input.ExpectedVersion, LabelIDs: input.LabelIds})
 	if !writeError(w, err) {
 		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
@@ -161,12 +161,12 @@ func commentView(c discussionentity.Comment, actor string) generated.DiscussionC
 	return generated.DiscussionComment{CanEdit: c.CanEdit(actor), Id: c.ID, RepositoryId: c.RepositoryID, DiscussionId: c.DiscussionID, Body: c.Body, AuthorId: c.AuthorID, Version: c.Version, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt}
 }
 
-func (s *discussionServer) ListDiscussionComments(w http.ResponseWriter, r *http.Request, repositoryId string, id string, params generated.ListDiscussionCommentsParams) {
+func (s *discussionServer) ListDiscussionComments(w http.ResponseWriter, r *http.Request, repositoryID string, id string, params generated.ListDiscussionCommentsParams) {
 	cursor := ""
 	if params.Cursor != nil {
 		cursor = *params.Cursor
 	}
-	page, err := s.service.ListComments(r.Context(), authentication.UserID(r.Context()), repositoryId, id, cursor)
+	page, err := s.service.ListComments(r.Context(), authentication.UserID(r.Context()), repositoryID, id, cursor)
 	if writeError(w, err) {
 		return
 	}
@@ -177,23 +177,23 @@ func (s *discussionServer) ListDiscussionComments(w http.ResponseWriter, r *http
 	httptransport.WriteJSON(w, 200, generated.DiscussionCommentPage{Items: items, NextCursor: page.NextCursor})
 }
 
-func (s *discussionServer) CreateDiscussionComment(w http.ResponseWriter, r *http.Request, repositoryId string, id string, params generated.CreateDiscussionCommentParams) {
+func (s *discussionServer) CreateDiscussionComment(w http.ResponseWriter, r *http.Request, repositoryID string, id string, params generated.CreateDiscussionCommentParams) {
 	var input generated.DiscussionCommentCreation
 	if !httptransport.ReadJSON(w, r, &input, "討論資料無效。") {
 		return
 	}
-	item, err := s.service.CreateComment(r.Context(), authentication.UserID(r.Context()), repositoryId, id, params.IdempotencyKey, input.Body)
+	item, err := s.service.CreateComment(r.Context(), authentication.UserID(r.Context()), repositoryID, id, params.IdempotencyKey, input.Body)
 	if !writeError(w, err) {
 		httptransport.WriteJSON(w, 200, commentView(item, authentication.UserID(r.Context())))
 	}
 }
 
-func (s *discussionServer) UpdateDiscussionComment(w http.ResponseWriter, r *http.Request, repositoryId string, id string, commentId string, _ generated.UpdateDiscussionCommentParams) {
+func (s *discussionServer) UpdateDiscussionComment(w http.ResponseWriter, r *http.Request, repositoryID string, id string, commentID string, _ generated.UpdateDiscussionCommentParams) {
 	var input generated.DiscussionCommentUpdate
 	if !httptransport.ReadJSON(w, r, &input, "討論資料無效。") {
 		return
 	}
-	item, err := s.service.UpdateComment(r.Context(), authentication.UserID(r.Context()), repositoryId, id, commentId, input.Body, input.ExpectedVersion)
+	item, err := s.service.UpdateComment(r.Context(), authentication.UserID(r.Context()), repositoryID, id, commentID, input.Body, input.ExpectedVersion)
 	if !writeError(w, err) {
 		httptransport.WriteJSON(w, 200, commentView(item, authentication.UserID(r.Context())))
 	}

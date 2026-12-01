@@ -11,15 +11,15 @@ import (
 )
 
 func ValidTypedOwner(kind, id string) bool {
-	return kind == "user" && identitydomain.ValidUserID(id) || kind == "organization" && IsOrganizationOwner(id)
+	return kind == "user" && identitydomain.ValidUserID(id) || kind == "organization" && ValidOrganizationID(id)
 }
 
-func ValidOwnerID(id string) bool { return identitydomain.ValidUserID(id) || IsOrganizationOwner(id) }
+func ValidOwnerID(id string) bool { return identitydomain.ValidUserID(id) || ValidOrganizationID(id) }
 
 // Organization owners use the canonical UUID stored by the organization domain.
 var organizationID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
-func IsOrganizationOwner(id string) bool { return organizationID.MatchString(id) }
+func ValidOrganizationID(id string) bool { return organizationID.MatchString(id) }
 
 var ErrInput = errors.New("invalid project input")
 

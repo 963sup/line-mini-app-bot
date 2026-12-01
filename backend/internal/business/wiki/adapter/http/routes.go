@@ -82,7 +82,7 @@ func Register(mux *http.ServeMux, service *wikiapp.Service, auth Authenticator) 
 	})
 }
 
-func handleError(w http.ResponseWriter, e error) bool {
+func writeError(w http.ResponseWriter, e error) bool {
 	if e == nil {
 		return false
 	}
@@ -124,7 +124,7 @@ func page(p wikimodel.Page) generated.WikiPage {
 
 func (s *wikiServer) GetWikiPage(w http.ResponseWriter, r *http.Request, rid, id string) {
 	p, e := s.service.Get(r.Context(), authentication.UserID(r.Context()), rid, id)
-	if !handleError(w, e) {
+	if !writeError(w, e) {
 		httptransport.WriteJSON(w, 200, page(p))
 	}
 }
@@ -143,7 +143,7 @@ func (s *wikiServer) list(w http.ResponseWriter, r *http.Request, rid, id string
 		token = *cursor
 	}
 	items, next, e := s.service.List(r.Context(), authentication.UserID(r.Context()), rid, id, token)
-	if handleError(w, e) {
+	if writeError(w, e) {
 		return
 	}
 	if id == "" {
@@ -179,7 +179,7 @@ func (s *wikiServer) UpdateWikiPage(w http.ResponseWriter, r *http.Request, rid,
 
 func (s *wikiServer) save(w http.ResponseWriter, r *http.Request, rid, id, key string, v int64, title, body string) {
 	p, e := s.service.Save(r.Context(), authentication.UserID(r.Context()), rid, id, key, v, title, body)
-	if !handleError(w, e) {
+	if !writeError(w, e) {
 		httptransport.WriteJSON(w, 200, page(p))
 	}
 }

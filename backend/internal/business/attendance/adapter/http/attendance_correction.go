@@ -94,7 +94,7 @@ func (s *attendanceServer) correct(w http.ResponseWriter, r *http.Request, id st
 		httptransport.WriteAPIError(w, 409, "idempotency_conflict", "此重試識別碼已用於不同內容，請確認原申請後重新送出。")
 		return
 	}
-	if correctionHTTPError(w, err) {
+	if writeCorrectionError(w, err) {
 		return
 	}
 	httptransport.WriteJSON(w, 200, generated.CorrectionApproved{Status: generated.Approved})
@@ -160,7 +160,7 @@ func (s *attendanceServer) ListAttendanceGroups(w http.ResponseWriter, r *http.R
 	httptransport.WriteJSON(w, 200, items)
 }
 
-func correctionHTTPError(w http.ResponseWriter, err error) bool {
+func writeCorrectionError(w http.ResponseWriter, err error) bool {
 	if err == nil {
 		return false
 	}
@@ -208,7 +208,7 @@ func (s *attendanceServer) getCorrectionDetails(w http.ResponseWriter, r *http.R
 		bot := s.bot
 
 		details, err := bot.store.CorrectionDetails(ctx, user, id, review)
-		if correctionHTTPError(w, err) {
+		if writeCorrectionError(w, err) {
 			return
 		}
 		if review {
@@ -228,7 +228,7 @@ func (s *attendanceServer) ListAttendanceReviewerGroups(w http.ResponseWriter, r
 		bot := s.bot
 
 		groups, err := bot.store.ReviewerGroups(ctx, user)
-		if correctionHTTPError(w, err) {
+		if writeCorrectionError(w, err) {
 			return
 		}
 		items := make([]generated.GroupItem, 0, len(groups))
@@ -254,7 +254,7 @@ func (s *attendanceServer) ListAttendanceCorrections(w http.ResponseWriter, r *h
 			return
 		}
 		page, err := bot.store.CorrectionsPage(ctx, user, group, cursor, review, size)
-		if correctionHTTPError(w, err) {
+		if writeCorrectionError(w, err) {
 			return
 		}
 		items := make([]generated.CorrectionReview, 0, len(page.Items))
@@ -290,7 +290,7 @@ func (s *attendanceServer) decideCorrection(w http.ResponseWriter, r *http.Reque
 		} else {
 			err = attendancecommand.CancelCorrection(ctx, bot.store, user, id, time.Now().UTC())
 		}
-		if correctionHTTPError(w, err) {
+		if writeCorrectionError(w, err) {
 			return
 		}
 		status := generated.DecisionRejected

@@ -27,23 +27,23 @@ func (h Handler) CreateEnterprise(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h Handler) GetEnterprise(w http.ResponseWriter, r *http.Request, enterpriseId string) {
+func (h Handler) GetEnterprise(w http.ResponseWriter, r *http.Request, enterpriseID string) {
 	governancehttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
-		return enterpriseResponse(h.Store.Enterprise(ctx, user, enterpriseId))
+		return enterpriseResponse(h.Store.Enterprise(ctx, user, enterpriseID))
 	})
 }
 
-func (h Handler) AttachEnterpriseOrganization(w http.ResponseWriter, r *http.Request, enterpriseId string) {
+func (h Handler) AttachEnterpriseOrganization(w http.ResponseWriter, r *http.Request, enterpriseID string) {
 	governancehttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
 		var input generated.SelectOrganizationRequest
 		if err := governancehttp.Decode(r, w, &input); err != nil {
 			return nil, err
 		}
-		return enterpriseLinkResponse(command.AttachOrganization(ctx, h.Store, user, enterpriseId, input.OrganizationId))
+		return enterpriseLinkResponse(command.AttachOrganization(ctx, h.Store, user, enterpriseID, input.OrganizationId))
 	})
 }
 
-func (h Handler) SetEnterpriseMemberRole(w http.ResponseWriter, r *http.Request, enterpriseId string) {
+func (h Handler) SetEnterpriseMemberRole(w http.ResponseWriter, r *http.Request, enterpriseID string) {
 	governancehttp.Serve(w, r, h.Auth, h.Governance != nil, func(ctx context.Context, user string) (any, error) {
 		var input struct {
 			UserId          string `json:"userId"`
@@ -57,7 +57,7 @@ func (h Handler) SetEnterpriseMemberRole(w http.ResponseWriter, r *http.Request,
 		if input.ExpectedVersion == nil {
 			return nil, organizationentity.ErrInvalid
 		}
-		change := command.MemberChange{EnterpriseID: enterpriseId, Actor: user, Target: input.UserId, Role: string(input.Role), ExpectedVersion: *input.ExpectedVersion, RequestID: input.RequestId}
+		change := command.MemberChange{EnterpriseID: enterpriseID, Actor: user, Target: input.UserId, Role: string(input.Role), ExpectedVersion: *input.ExpectedVersion, RequestID: input.RequestId}
 		if err := h.Governance.SetMemberRole(ctx, change); err != nil {
 			return nil, err
 		}
@@ -65,9 +65,9 @@ func (h Handler) SetEnterpriseMemberRole(w http.ResponseWriter, r *http.Request,
 	})
 }
 
-func (h Handler) GetEnterpriseMembershipState(w http.ResponseWriter, r *http.Request, enterpriseId string) {
+func (h Handler) GetEnterpriseMembershipState(w http.ResponseWriter, r *http.Request, enterpriseID string) {
 	governancehttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
-		detail, err := h.Store.Enterprise(ctx, user, enterpriseId)
+		detail, err := h.Store.Enterprise(ctx, user, enterpriseID)
 		if err != nil {
 			return nil, err
 		}

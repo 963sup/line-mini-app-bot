@@ -47,7 +47,7 @@ func (s *Service) Get(ctx context.Context, user, id string) (repositoryentity.Re
 	if err != nil {
 		return repositoryentity.Repository{}, err
 	}
-	allowed, err := s.allowed(ctx, user, r)
+	allowed, err := s.canRead(ctx, user, r)
 	if err != nil {
 		return repositoryentity.Repository{}, err
 	}
@@ -70,7 +70,7 @@ func (s *Service) List(ctx context.Context, user, cursor, ownerID string) (repos
 		if ownerID != "" && r.OwnerID != ownerID {
 			continue
 		}
-		allowed, err := s.allowed(ctx, user, r)
+		allowed, err := s.canRead(ctx, user, r)
 		if err != nil {
 			return repositorydto.Page{}, err
 		}
@@ -82,7 +82,7 @@ func (s *Service) List(ctx context.Context, user, cursor, ownerID string) (repos
 	return page, nil
 }
 
-func (s *Service) allowed(ctx context.Context, user string, r repositoryentity.Repository) (bool, error) {
+func (s *Service) canRead(ctx context.Context, user string, r repositoryentity.Repository) (bool, error) {
 	return CanRead(user, r, func(id, actor string) (bool, error) {
 		if s.OwnerAccess == nil {
 			return false, repositoryentity.ErrUnavailable

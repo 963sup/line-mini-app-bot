@@ -161,17 +161,17 @@ func (s *Store) GetByID(ctx context.Context, id string) (repositoryentity.Reposi
 
 // CanContribute reports whether the actor can still write to this owner in the transaction.
 func (s *Store) CanContribute(tx *firestore.Transaction, id, owner, actor string) (bool, error) {
-	return s.checkOwner(tx, id, "", owner, actor, repoapp.CanContribute)
+	return s.checkRepositoryAccess(tx, id, "", owner, actor, repoapp.CanContribute)
 }
 
 func (s *Store) CanReadOwned(tx *firestore.Transaction, id, kind, owner, actor string) (bool, error) {
 	if kind != "user" && kind != "organization" {
 		return false, nil
 	}
-	return s.checkOwner(tx, id, kind, owner, actor, repoapp.CanRead)
+	return s.checkRepositoryAccess(tx, id, kind, owner, actor, repoapp.CanRead)
 }
 
-func (s *Store) checkOwner(tx *firestore.Transaction, id, kind, owner, actor string, decide func(string, repositoryentity.Repository, repositoryport.CheckOrganization) (bool, error)) (bool, error) {
+func (s *Store) checkRepositoryAccess(tx *firestore.Transaction, id, kind, owner, actor string, decide func(string, repositoryentity.Repository, repositoryport.CheckOrganization) (bool, error)) (bool, error) {
 	current, err := decode(tx.Get(s.repositoryRef(id)))
 	if err == repositoryentity.ErrNotFound {
 		return false, nil

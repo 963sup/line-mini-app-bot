@@ -29,7 +29,7 @@ type Handler struct {
 	Auth              governancehttp.Authenticator
 }
 
-func (h Handler) SetTeamManagement(w http.ResponseWriter, r *http.Request, teamId string) {
+func (h Handler) SetTeamManagement(w http.ResponseWriter, r *http.Request, teamID string) {
 	governancehttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
 		var input generated.TeamManagement
 		if err := governancehttp.Decode(r, w, &input); err != nil {
@@ -39,7 +39,7 @@ func (h Handler) SetTeamManagement(w http.ResponseWriter, r *http.Request, teamI
 		if input.GroupId != nil {
 			groupID = *input.GroupId
 		}
-		err := teamapp.Activate(ctx, h.Store, h.VerifyGroupMember, teamdomain.Activation{Actor: user, TeamID: teamId, GroupID: groupID, Scope: string(input.ManagementScope), ManagementID: input.ManagementId, Maintainer: input.InitialMaintainerUserId})
+		err := teamapp.Activate(ctx, h.Store, h.VerifyGroupMember, teamdomain.Activation{Actor: user, TeamID: teamID, GroupID: groupID, Scope: string(input.ManagementScope), ManagementID: input.ManagementId, Maintainer: input.InitialMaintainerUserId})
 		switch {
 		case errors.Is(err, teamdomain.ErrActivationDenied):
 			return nil, organizationentity.ErrNotFound
@@ -51,7 +51,7 @@ func (h Handler) SetTeamManagement(w http.ResponseWriter, r *http.Request, teamI
 	})
 }
 
-func (h Handler) SetTeamLineBinding(w http.ResponseWriter, r *http.Request, teamId string) {
+func (h Handler) SetTeamLineBinding(w http.ResponseWriter, r *http.Request, teamID string) {
 	governancehttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
 		var input struct {
 			GroupID   string `json:"groupId"`
@@ -64,7 +64,7 @@ func (h Handler) SetTeamLineBinding(w http.ResponseWriter, r *http.Request, team
 		if input.Linked == nil {
 			return nil, organizationentity.ErrInvalid
 		}
-		cmd := teamdomain.LineBindingChange{TeamID: teamId, Actor: user, GroupID: input.GroupID, RequestID: input.RequestID, Linked: *input.Linked}
+		cmd := teamdomain.LineBindingChange{TeamID: teamID, Actor: user, GroupID: input.GroupID, RequestID: input.RequestID, Linked: *input.Linked}
 		err := teamapp.ChangeLineBinding(ctx, h.Store, h.VerifyGroupMember, cmd)
 		if errors.Is(err, teamdomain.ErrActivationDenied) {
 			return nil, organizationentity.ErrNotFound
@@ -76,12 +76,12 @@ func (h Handler) SetTeamLineBinding(w http.ResponseWriter, r *http.Request, team
 	})
 }
 
-func (h Handler) AssignEnterpriseTeam(w http.ResponseWriter, r *http.Request, organizationId, teamId string) {
-	h.changeAssignment(w, r, organizationId, teamId, true)
+func (h Handler) AssignEnterpriseTeam(w http.ResponseWriter, r *http.Request, organizationID, teamID string) {
+	h.changeAssignment(w, r, organizationID, teamID, true)
 }
 
-func (h Handler) RemoveEnterpriseTeam(w http.ResponseWriter, r *http.Request, organizationId, teamId string) {
-	h.changeAssignment(w, r, organizationId, teamId, false)
+func (h Handler) RemoveEnterpriseTeam(w http.ResponseWriter, r *http.Request, organizationID, teamID string) {
+	h.changeAssignment(w, r, organizationID, teamID, false)
 }
 
 func (h Handler) changeAssignment(w http.ResponseWriter, r *http.Request, organizationID, teamID string, assigned bool) {
@@ -94,15 +94,15 @@ func (h Handler) changeAssignment(w http.ResponseWriter, r *http.Request, organi
 	})
 }
 
-func (h Handler) ListOrganizationTeams(w http.ResponseWriter, r *http.Request, organizationId string) {
+func (h Handler) ListOrganizationTeams(w http.ResponseWriter, r *http.Request, organizationID string) {
 	governancehttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
-		return teamResponse(h.Store.List(ctx, user, organizationId))
+		return teamResponse(h.Store.List(ctx, user, organizationID))
 	})
 }
 
-func (h Handler) GetTeamLineBinding(w http.ResponseWriter, r *http.Request, teamId string) {
+func (h Handler) GetTeamLineBinding(w http.ResponseWriter, r *http.Request, teamID string) {
 	governancehttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
-		group, err := h.Store.GetLineBinding(ctx, user, teamId)
+		group, err := h.Store.GetLineBinding(ctx, user, teamID)
 		if errors.Is(err, teamdomain.ErrActivationDenied) {
 			return nil, organizationentity.ErrNotFound
 		}
@@ -110,19 +110,19 @@ func (h Handler) GetTeamLineBinding(w http.ResponseWriter, r *http.Request, team
 	})
 }
 
-func (h Handler) GetGroupTeam(w http.ResponseWriter, r *http.Request, groupId string) {
+func (h Handler) GetGroupTeam(w http.ResponseWriter, r *http.Request, groupID string) {
 	governancehttp.Serve(w, r, h.Auth, h.Store != nil && h.VerifyGroupMember != nil, func(ctx context.Context, user string) (any, error) {
-		if !lineid.ValidGroup(groupId) {
+		if !lineid.ValidGroup(groupID) {
 			return nil, organizationentity.ErrInvalid
 		}
-		member, err := h.VerifyGroupMember(ctx, groupId, user)
+		member, err := h.VerifyGroupMember(ctx, groupID, user)
 		if err != nil {
 			return nil, err
 		}
 		if !member {
 			return nil, organizationentity.ErrNotFound
 		}
-		team, err := h.Store.GroupTeam(ctx, user, groupId)
+		team, err := h.Store.GroupTeam(ctx, user, groupID)
 		if err != nil {
 			return nil, err
 		}

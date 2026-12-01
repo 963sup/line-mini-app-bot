@@ -237,22 +237,22 @@ func (w assignmentWork) Save(assigned bool) error {
 	return w.tx.Delete(link)
 }
 
-func (s Store) List(ctx context.Context, user string, organizationId string) (*teamdto.Listing, error) {
+func (s Store) List(ctx context.Context, user string, organizationID string) (*teamdto.Listing, error) {
 	snapshot, err := firestoretx.RunChannel(ctx, s.DB, s.Channel, organizationentity.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*teamdto.Listing, error) {
-		if uuid.Validate(organizationId) != nil {
+		if uuid.Validate(organizationID) != nil {
 			return nil, organizationentity.ErrInvalid
 		}
-		ref := root.Collection("organizations").Doc(organizationId)
+		ref := root.Collection("organizations").Doc(organizationID)
 		if s.OrganizationScope == nil {
 			return nil, teamport.ErrUnavailable
 		}
-		org, e := s.OrganizationScope(tx, root, organizationId)
+		org, e := s.OrganizationScope(tx, root, organizationID)
 		if e != nil {
 			return nil, e
 		}
 		visible := false
 		if !org.Disabled && s.OrganizationMember != nil {
-			visible, e = s.OrganizationMember(tx, root, organizationId, user)
+			visible, e = s.OrganizationMember(tx, root, organizationID, user)
 			if e != nil {
 				return nil, e
 			}
@@ -261,7 +261,7 @@ func (s Store) List(ctx context.Context, user string, organizationId string) (*t
 			return nil, organizationentity.ErrNotFound
 		}
 		teams := root.Collection("teams")
-		local, e := tx.Documents(teams.Where("managementId", "==", organizationId)).GetAll()
+		local, e := tx.Documents(teams.Where("managementId", "==", organizationID)).GetAll()
 		if e != nil {
 			return nil, e
 		}
@@ -292,7 +292,7 @@ func (s Store) List(ctx context.Context, user string, organizationId string) (*t
 				candidates[doc.Ref.ID] = team
 			}
 		}
-		authority, e := s.managementAuthority(tx, root, "organization", organizationId, user, org.Disabled)
+		authority, e := s.managementAuthority(tx, root, "organization", organizationID, user, org.Disabled)
 		if e != nil {
 			return nil, e
 		}

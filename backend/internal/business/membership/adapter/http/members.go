@@ -83,7 +83,7 @@ func (h Handler) RemoveOrganizationMember(w http.ResponseWriter, r *http.Request
 	})
 }
 
-func (h Handler) SetTeamMember(w http.ResponseWriter, r *http.Request, teamId string, userId string) {
+func (h Handler) SetTeamMember(w http.ResponseWriter, r *http.Request, teamID string, userID string) {
 	h.serve(w, r, h.TeamMembers != nil, func(ctx context.Context, actor string) (any, error) {
 
 		var input struct {
@@ -91,7 +91,7 @@ func (h Handler) SetTeamMember(w http.ResponseWriter, r *http.Request, teamId st
 			ExpectedVersion *int64 `json:"expectedVersion"`
 			RequestID       string `json:"requestId"`
 		}
-		if err := governancehttp.Decode(r, w, &input); err != nil || !identitydomain.ValidUserID(userId) || input.ExpectedVersion == nil {
+		if err := governancehttp.Decode(r, w, &input); err != nil || !identitydomain.ValidUserID(userID) || input.ExpectedVersion == nil {
 			return nil, membershipdomain.ErrInvalidQualification
 		}
 		id, err := uuid.Parse(input.RequestID)
@@ -105,13 +105,13 @@ func (h Handler) SetTeamMember(w http.ResponseWriter, r *http.Request, teamId st
 		default:
 			return nil, membershipdomain.ErrInvalidQualification
 		}
-		return nil, h.TeamMembers.Change(ctx, membershipapp.TeamMemberChange{TeamID: teamId, TargetID: userId, ActorID: actor, Role: input.Role, ExpectedVersion: *input.ExpectedVersion, RequestID: input.RequestID})
+		return nil, h.TeamMembers.Change(ctx, membershipapp.TeamMemberChange{TeamID: teamID, TargetID: userID, ActorID: actor, Role: input.Role, ExpectedVersion: *input.ExpectedVersion, RequestID: input.RequestID})
 	})
 }
 
-func (h Handler) ListTeamMembers(w http.ResponseWriter, r *http.Request, teamId string) {
+func (h Handler) ListTeamMembers(w http.ResponseWriter, r *http.Request, teamID string) {
 	h.serve(w, r, h.TeamRoster != nil, func(ctx context.Context, actor string) (any, error) {
-		roster, err := h.TeamRoster(ctx, teamId, actor)
+		roster, err := h.TeamRoster(ctx, teamID, actor)
 		if err != nil {
 			return nil, err
 		}

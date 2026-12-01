@@ -48,7 +48,7 @@ func (s *attendanceServer) ListAttendanceGroupPage(w http.ResponseWriter, r *htt
 			return
 		}
 		page, err := store.GroupsPage(ctx, user, cursor, size)
-		if attendanceQueryError(w, err) {
+		if writeAttendanceQueryError(w, err) {
 			return
 		}
 		items := make([]generated.GroupItem, 0, len(page.Items))
@@ -70,7 +70,7 @@ func (s *attendanceServer) ListAttendanceRecords(w http.ResponseWriter, r *http.
 			return
 		}
 		page, err := store.RecordsPage(ctx, user, group, month, cursor, size)
-		if attendanceQueryError(w, err) {
+		if writeAttendanceQueryError(w, err) {
 			return
 		}
 		items := make([]attendanceRecordView, 0, len(page.Items))
@@ -88,7 +88,7 @@ func (s *attendanceServer) GetAttendanceMonthlySummary(w http.ResponseWriter, r 
 			return
 		}
 		report, err := attendancequery.ReadMonthlyReport(ctx, store, user, group, month)
-		if attendanceQueryError(w, err) {
+		if writeAttendanceQueryError(w, err) {
 			return
 		}
 		calculation := calculationView(report.Calculation)
@@ -106,7 +106,7 @@ func (s *attendanceServer) GetAttendanceRecord(w http.ResponseWriter, r *http.Re
 			return
 		}
 		record, err := store.Record(ctx, user, group, id)
-		if attendanceQueryError(w, err) {
+		if writeAttendanceQueryError(w, err) {
 			return
 		}
 		httptransport.WriteJSON(w, 200, recordView(record))
@@ -152,7 +152,7 @@ func attendanceMonthInput(w http.ResponseWriter, group, value string, bot *Atten
 	return group, month, true
 }
 
-func attendanceQueryError(w http.ResponseWriter, err error) bool {
+func writeAttendanceQueryError(w http.ResponseWriter, err error) bool {
 	if err == nil {
 		return false
 	}
@@ -183,7 +183,7 @@ func (s *attendanceServer) GetAttendanceDailyHeadcount(w http.ResponseWriter, r 
 		return
 	}
 	member, err := s.bot.membership.IsMember(ctx, params.Group, user)
-	if attendanceQueryError(w, err) {
+	if writeAttendanceQueryError(w, err) {
 		return
 	}
 	if !member {
@@ -195,7 +195,7 @@ func (s *attendanceServer) GetAttendanceDailyHeadcount(w http.ResponseWriter, r 
 	year, month, day := params.Date.Date()
 	start := time.Date(year, month, day, 0, 0, 0, 0, zone)
 	count, err := reader.DailyHeadcount(ctx, params.Group, start, start.AddDate(0, 0, 1))
-	if !attendanceQueryError(w, err) {
+	if !writeAttendanceQueryError(w, err) {
 		httptransport.WriteJSON(w, 200, generated.AttendanceDailyHeadcount{Count: count, AsOf: time.Now().UTC()})
 	}
 }

@@ -129,12 +129,12 @@ func writeError(w http.ResponseWriter, e error) bool {
 	return true
 }
 
-func (s *projectServer) ListOwnerProjects(w http.ResponseWriter, r *http.Request, ownerType, ownerId string, p generated.ListOwnerProjectsParams) {
+func (s *projectServer) ListOwnerProjects(w http.ResponseWriter, r *http.Request, ownerType, ownerID string, p generated.ListOwnerProjectsParams) {
 	cursor := ""
 	if p.Cursor != nil {
 		cursor = *p.Cursor
 	}
-	page, e := s.service.List(r.Context(), authentication.UserID(r.Context()), ownerType, ownerId, cursor)
+	page, e := s.service.List(r.Context(), authentication.UserID(r.Context()), ownerType, ownerID, cursor)
 	if writeError(w, e) {
 		return
 	}
@@ -145,14 +145,14 @@ func (s *projectServer) ListOwnerProjects(w http.ResponseWriter, r *http.Request
 	httptransport.WriteJSON(w, 200, generated.ProjectPage{Items: items, NextCursor: page.NextCursor})
 }
 
-func (s *projectServer) GetOwnerProject(w http.ResponseWriter, r *http.Request, ownerType, ownerId, id string) {
-	i, e := s.service.Get(r.Context(), authentication.UserID(r.Context()), ownerType, ownerId, id)
+func (s *projectServer) GetOwnerProject(w http.ResponseWriter, r *http.Request, ownerType, ownerID, id string) {
+	i, e := s.service.Get(r.Context(), authentication.UserID(r.Context()), ownerType, ownerID, id)
 	if !writeError(w, e) {
 		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
-func (s *projectServer) UpdateOwnerProject(w http.ResponseWriter, r *http.Request, ownerType, ownerId, id string, _ generated.UpdateOwnerProjectParams) {
+func (s *projectServer) UpdateOwnerProject(w http.ResponseWriter, r *http.Request, ownerType, ownerID, id string, _ generated.UpdateOwnerProjectParams) {
 	var input generated.ProjectUpdate
 	if !httptransport.ReadJSON(w, r, &input, "資料無效。") {
 		return
@@ -177,18 +177,18 @@ func (s *projectServer) UpdateOwnerProject(w http.ResponseWriter, r *http.Reques
 	if input.UnlinkRepositoryId != nil {
 		update.UnlinkRepositoryID = *input.UnlinkRepositoryId
 	}
-	i, e := s.service.Update(r.Context(), authentication.UserID(r.Context()), ownerType, ownerId, id, update)
+	i, e := s.service.Update(r.Context(), authentication.UserID(r.Context()), ownerType, ownerID, id, update)
 	if !writeError(w, e) {
 		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
-func (s *projectServer) ListOwnerProjectItems(w http.ResponseWriter, r *http.Request, ownerType, ownerId, id string, p generated.ListOwnerProjectItemsParams) {
+func (s *projectServer) ListOwnerProjectItems(w http.ResponseWriter, r *http.Request, ownerType, ownerID, id string, p generated.ListOwnerProjectItemsParams) {
 	cursor := ""
 	if p.Cursor != nil {
 		cursor = *p.Cursor
 	}
-	page, e := s.service.ListItems(r.Context(), authentication.UserID(r.Context()), ownerType, ownerId, id, cursor)
+	page, e := s.service.ListItems(r.Context(), authentication.UserID(r.Context()), ownerType, ownerID, id, cursor)
 	if writeError(w, e) {
 		return
 	}
@@ -199,25 +199,25 @@ func (s *projectServer) ListOwnerProjectItems(w http.ResponseWriter, r *http.Req
 	httptransport.WriteJSON(w, 200, generated.ProjectItemPage{Items: items, NextCursor: page.NextCursor})
 }
 
-func (s *projectServer) AddOwnerProjectItem(w http.ResponseWriter, r *http.Request, ownerType, ownerId, id string, _ generated.AddOwnerProjectItemParams) {
+func (s *projectServer) AddOwnerProjectItem(w http.ResponseWriter, r *http.Request, ownerType, ownerID, id string, _ generated.AddOwnerProjectItemParams) {
 	var input generated.ProjectItemAddition
 	if !httptransport.ReadJSON(w, r, &input, "資料無效。") {
 		return
 	}
-	i, e := s.service.ChangeItem(r.Context(), authentication.UserID(r.Context()), ownerType, ownerId, id, input.IssueId, true, input.ExpectedVersion)
+	i, e := s.service.ChangeItem(r.Context(), authentication.UserID(r.Context()), ownerType, ownerID, id, input.IssueId, true, input.ExpectedVersion)
 	if !writeError(w, e) {
 		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
-func (s *projectServer) RemoveOwnerProjectItem(w http.ResponseWriter, r *http.Request, ownerType, ownerId, id, itemId string, p generated.RemoveOwnerProjectItemParams) {
-	i, e := s.service.ChangeItem(r.Context(), authentication.UserID(r.Context()), ownerType, ownerId, id, itemId, false, p.ExpectedVersion)
+func (s *projectServer) RemoveOwnerProjectItem(w http.ResponseWriter, r *http.Request, ownerType, ownerID, id, itemID string, p generated.RemoveOwnerProjectItemParams) {
+	i, e := s.service.ChangeItem(r.Context(), authentication.UserID(r.Context()), ownerType, ownerID, id, itemID, false, p.ExpectedVersion)
 	if !writeError(w, e) {
 		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
-func (s *projectServer) CreateOwnerProject(w http.ResponseWriter, r *http.Request, ownerType, ownerId string, p generated.CreateOwnerProjectParams) {
+func (s *projectServer) CreateOwnerProject(w http.ResponseWriter, r *http.Request, ownerType, ownerID string, p generated.CreateOwnerProjectParams) {
 	var input generated.OwnerProjectCreation
 	if !httptransport.ReadJSON(w, r, &input, "資料無效。") {
 		return
@@ -234,7 +234,7 @@ func (s *projectServer) CreateOwnerProject(w http.ResponseWriter, r *http.Reques
 	if input.CopyFrom != nil {
 		content.CopyOwnerType, content.CopyOwnerID, content.CopyProjectID = input.CopyFrom.OwnerType, input.CopyFrom.OwnerId, input.CopyFrom.ProjectId
 	}
-	value, e := s.service.Create(r.Context(), authentication.UserID(r.Context()), ownerType, ownerId, p.IdempotencyKey, content)
+	value, e := s.service.Create(r.Context(), authentication.UserID(r.Context()), ownerType, ownerID, p.IdempotencyKey, content)
 	if !writeError(w, e) {
 		httptransport.WriteJSON(w, 200, view(value, authentication.UserID(r.Context())))
 	}

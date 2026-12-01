@@ -113,12 +113,12 @@ func writeError(w http.ResponseWriter, e error) bool {
 	return true
 }
 
-func (s *milestoneServer) ListMilestones(w http.ResponseWriter, r *http.Request, repositoryId string, p generated.ListMilestonesParams) {
+func (s *milestoneServer) ListMilestones(w http.ResponseWriter, r *http.Request, repositoryID string, p generated.ListMilestonesParams) {
 	cursor := ""
 	if p.Cursor != nil {
 		cursor = *p.Cursor
 	}
-	page, e := s.service.List(r.Context(), authentication.UserID(r.Context()), repositoryId, cursor)
+	page, e := s.service.List(r.Context(), authentication.UserID(r.Context()), repositoryID, cursor)
 	if writeError(w, e) {
 		return
 	}
@@ -129,30 +129,30 @@ func (s *milestoneServer) ListMilestones(w http.ResponseWriter, r *http.Request,
 	httptransport.WriteJSON(w, 200, generated.MilestonePage{Items: items, NextCursor: page.NextCursor})
 }
 
-func (s *milestoneServer) GetMilestone(w http.ResponseWriter, r *http.Request, repositoryId, id string) {
-	i, e := s.service.Get(r.Context(), authentication.UserID(r.Context()), repositoryId, id)
+func (s *milestoneServer) GetMilestone(w http.ResponseWriter, r *http.Request, repositoryID, id string) {
+	i, e := s.service.Get(r.Context(), authentication.UserID(r.Context()), repositoryID, id)
 	if !writeError(w, e) {
 		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
-func (s *milestoneServer) CreateMilestone(w http.ResponseWriter, r *http.Request, repositoryId string, p generated.CreateMilestoneParams) {
+func (s *milestoneServer) CreateMilestone(w http.ResponseWriter, r *http.Request, repositoryID string, p generated.CreateMilestoneParams) {
 	var input generated.MilestoneCreation
 	if !httptransport.ReadJSON(w, r, &input, "資料無效。") {
 		return
 	}
-	i, e := s.service.Create(r.Context(), authentication.UserID(r.Context()), repositoryId, p.IdempotencyKey, milestonedomain.Content{Title: input.Title, Body: input.Body, DueDate: input.DueDate})
+	i, e := s.service.Create(r.Context(), authentication.UserID(r.Context()), repositoryID, p.IdempotencyKey, milestonedomain.Content{Title: input.Title, Body: input.Body, DueDate: input.DueDate})
 	if !writeError(w, e) {
 		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
-func (s *milestoneServer) UpdateMilestone(w http.ResponseWriter, r *http.Request, repositoryId, id string, _ generated.UpdateMilestoneParams) {
+func (s *milestoneServer) UpdateMilestone(w http.ResponseWriter, r *http.Request, repositoryID, id string, _ generated.UpdateMilestoneParams) {
 	var input generated.MilestoneUpdate
 	if !httptransport.ReadJSON(w, r, &input, "資料無效。") {
 		return
 	}
-	i, e := s.service.Update(r.Context(), authentication.UserID(r.Context()), repositoryId, id, milestonedomain.Update{Content: milestonedomain.Content{Title: input.Title, Body: input.Body, DueDate: input.DueDate}, ExpectedVersion: input.ExpectedVersion, State: string(input.State)})
+	i, e := s.service.Update(r.Context(), authentication.UserID(r.Context()), repositoryID, id, milestonedomain.Update{Content: milestonedomain.Content{Title: input.Title, Body: input.Body, DueDate: input.DueDate}, ExpectedVersion: input.ExpectedVersion, State: string(input.State)})
 	if !writeError(w, e) {
 		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}

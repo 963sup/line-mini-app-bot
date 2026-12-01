@@ -73,9 +73,9 @@ func Register(mux *http.ServeMux, service *repostats.Service, auth Authenticator
 	})
 }
 
-func (s *statisticsServer) GetRepositoryStatistics(w http.ResponseWriter, r *http.Request, repositoryId string) {
+func (s *statisticsServer) GetRepositoryStatistics(w http.ResponseWriter, r *http.Request, repositoryID string) {
 	u, _ := authentication.FromContext(r.Context())
-	v, e := s.service.Get(r.Context(), u.ID, repositoryId)
+	v, e := s.service.Get(r.Context(), u.ID, repositoryID)
 	if e != nil {
 		if errors.Is(e, statsentity.ErrNotFound) {
 			httptransport.WriteAPIError(w, 404, "not_found", "找不到此空間。")

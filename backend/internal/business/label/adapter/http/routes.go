@@ -108,12 +108,12 @@ func writeError(w http.ResponseWriter, err error) bool {
 	return true
 }
 
-func (s *labelServer) ListLabels(w http.ResponseWriter, r *http.Request, repositoryId string, params generated.ListLabelsParams) {
+func (s *labelServer) ListLabels(w http.ResponseWriter, r *http.Request, repositoryID string, params generated.ListLabelsParams) {
 	cursor := ""
 	if params.Cursor != nil {
 		cursor = *params.Cursor
 	}
-	page, err := s.service.List(r.Context(), authentication.UserID(r.Context()), repositoryId, cursor)
+	page, err := s.service.List(r.Context(), authentication.UserID(r.Context()), repositoryID, cursor)
 	if writeError(w, err) {
 		return
 	}
@@ -124,23 +124,23 @@ func (s *labelServer) ListLabels(w http.ResponseWriter, r *http.Request, reposit
 	httptransport.WriteJSON(w, 200, generated.LabelPage{Items: items, NextCursor: page.NextCursor})
 }
 
-func (s *labelServer) CreateLabel(w http.ResponseWriter, r *http.Request, repositoryId string, params generated.CreateLabelParams) {
+func (s *labelServer) CreateLabel(w http.ResponseWriter, r *http.Request, repositoryID string, params generated.CreateLabelParams) {
 	var input generated.LabelCreation
 	if !httptransport.ReadJSON(w, r, &input, "標籤資料無效。") {
 		return
 	}
-	item, err := s.service.Create(r.Context(), authentication.UserID(r.Context()), repositoryId, params.IdempotencyKey, input.Name)
+	item, err := s.service.Create(r.Context(), authentication.UserID(r.Context()), repositoryID, params.IdempotencyKey, input.Name)
 	if !writeError(w, err) {
 		httptransport.WriteJSON(w, 200, view(item))
 	}
 }
 
-func (s *labelServer) RenameLabel(w http.ResponseWriter, r *http.Request, repositoryId, id string) {
+func (s *labelServer) RenameLabel(w http.ResponseWriter, r *http.Request, repositoryID, id string) {
 	var input generated.LabelRename
 	if !httptransport.ReadJSON(w, r, &input, "標籤資料無效。") {
 		return
 	}
-	item, err := s.service.Rename(r.Context(), authentication.UserID(r.Context()), repositoryId, id, input.ExpectedName, input.Name)
+	item, err := s.service.Rename(r.Context(), authentication.UserID(r.Context()), repositoryID, id, input.ExpectedName, input.Name)
 	if !writeError(w, err) {
 		httptransport.WriteJSON(w, 200, view(item))
 	}

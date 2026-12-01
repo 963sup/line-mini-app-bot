@@ -85,7 +85,7 @@ func Register(mux *http.ServeMux, service journalport.Operations, auth Authentic
 	})
 }
 
-func replyError(w http.ResponseWriter, err error) bool {
+func writeError(w http.ResponseWriter, err error) bool {
 	if err == nil {
 		return false
 	}
@@ -140,7 +140,7 @@ func (s *journalServer) CreateJournal(w http.ResponseWriter, r *http.Request, p 
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
 	if decoder.Decode(&b) != nil || decoder.Decode(new(any)) != io.EOF || b.RepositoryId == "" || len(b.TodayItems)+len(b.TomorrowItems) == 0 {
-		replyError(w, journalentity.ErrInput)
+		writeError(w, journalentity.ErrInput)
 		return
 	}
 	if !s.enabled(w) {
@@ -154,7 +154,7 @@ func (s *journalServer) CreateJournal(w http.ResponseWriter, r *http.Request, p 
 		d.Tomorrow = append(d.Tomorrow, journalentity.Work{Name: i.Name, Percent: i.ExpectedCompletionPercent, Reference: source(i.Reference), ObjectID: i.ObjectId, SpaceIDs: i.SpaceIds})
 	}
 	e, err := s.service.Create(r.Context(), authentication.UserID(r.Context()), p.IdempotencyKey, d)
-	if !replyError(w, err) {
+	if !writeError(w, err) {
 		httptransport.WriteJSON(w, 201, view(e))
 	}
 }
@@ -164,7 +164,7 @@ func (s *journalServer) GetJournal(w http.ResponseWriter, r *http.Request, id st
 		return
 	}
 	e, err := s.service.Get(r.Context(), authentication.UserID(r.Context()), id)
-	if !replyError(w, err) {
+	if !writeError(w, err) {
 		httptransport.WriteJSON(w, 200, view(e))
 	}
 }
@@ -187,7 +187,7 @@ func (s *journalServer) ListJournals(w http.ResponseWriter, r *http.Request, p g
 		f.Cursor = *p.Cursor
 	}
 	page, err := s.service.List(r.Context(), authentication.UserID(r.Context()), f)
-	if replyError(w, err) {
+	if writeError(w, err) {
 		return
 	}
 	items := make([]generated.Journal, 0, len(page.Items))

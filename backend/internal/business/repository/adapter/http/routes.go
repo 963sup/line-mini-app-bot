@@ -218,12 +218,12 @@ func (s *repositoryServer) GetRepositoryLineBinding(w http.ResponseWriter, r *ht
 	}
 }
 
-func (s *repositoryServer) GetGroupRepository(w http.ResponseWriter, r *http.Request, groupId string) {
+func (s *repositoryServer) GetGroupRepository(w http.ResponseWriter, r *http.Request, groupID string) {
 	actor, _, ok := s.auth.Authenticate(w, r)
 	if !ok {
 		return
 	}
-	if !lineid.ValidGroup(groupId) {
+	if !lineid.ValidGroup(groupID) {
 		writeError(w, repositoryentity.ErrInput)
 		return
 	}
@@ -233,7 +233,7 @@ func (s *repositoryServer) GetGroupRepository(w http.ResponseWriter, r *http.Req
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 	defer cancel()
-	member, err := s.service.VerifyGroupMember(ctx, groupId, actor)
+	member, err := s.service.VerifyGroupMember(ctx, groupID, actor)
 	if writeError(w, err) {
 		return
 	}
@@ -241,7 +241,7 @@ func (s *repositoryServer) GetGroupRepository(w http.ResponseWriter, r *http.Req
 		writeError(w, repositoryentity.ErrNotFound)
 		return
 	}
-	id, err := s.service.Governance.GroupRepository(ctx, actor, groupId)
+	id, err := s.service.Governance.GroupRepository(ctx, actor, groupID)
 	if !writeError(w, err) {
 		httptransport.WriteJSON(w, 200, map[string]string{"repositoryId": id})
 	}

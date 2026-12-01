@@ -20,7 +20,7 @@ type Handler struct {
 	Approvals *authorizationapp.RoomApprovals
 }
 
-func (s Handler) SetGroupBindingRequest(w http.ResponseWriter, r *http.Request, id string, requestId string) {
+func (s Handler) SetGroupBindingRequest(w http.ResponseWriter, r *http.Request, id string, requestID string) {
 	actor, _, ok := s.Auth.Authenticate(w, r)
 	if !ok {
 		return
@@ -40,7 +40,7 @@ func (s Handler) SetGroupBindingRequest(w http.ResponseWriter, r *http.Request, 
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 	defer cancel()
-	err := s.Approvals.Submit(ctx, authorizationdomain.Binding{Group: id, Request: requestId, Actor: actor, Kind: string(input.Kind), Target: input.Target}, string(input.Action))
+	err := s.Approvals.Submit(ctx, authorizationdomain.Binding{Group: id, Request: requestID, Actor: actor, Kind: string(input.Kind), Target: input.Target}, string(input.Action))
 	switch {
 	case err == nil:
 		w.WriteHeader(http.StatusNoContent)

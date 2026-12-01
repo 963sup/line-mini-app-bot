@@ -114,7 +114,7 @@ func writeError(w http.ResponseWriter, err error) bool {
 	return true
 }
 
-func (s *issueServer) ListIssues(w http.ResponseWriter, r *http.Request, repositoryId string, params generated.ListIssuesParams) {
+func (s *issueServer) ListIssues(w http.ResponseWriter, r *http.Request, repositoryID string, params generated.ListIssuesParams) {
 	f := issuedto.Filter{}
 	if params.Cursor != nil {
 		f.Cursor = *params.Cursor
@@ -125,7 +125,7 @@ func (s *issueServer) ListIssues(w http.ResponseWriter, r *http.Request, reposit
 	if params.Query != nil {
 		f.Query = *params.Query
 	}
-	page, err := s.service.List(r.Context(), authentication.UserID(r.Context()), repositoryId, f)
+	page, err := s.service.List(r.Context(), authentication.UserID(r.Context()), repositoryID, f)
 	if writeError(w, err) {
 		return
 	}
@@ -136,25 +136,25 @@ func (s *issueServer) ListIssues(w http.ResponseWriter, r *http.Request, reposit
 	httptransport.WriteJSON(w, 200, generated.IssuePage{Items: items, NextCursor: page.NextCursor})
 }
 
-func (s *issueServer) GetIssue(w http.ResponseWriter, r *http.Request, repositoryId string, id string) {
-	i, err := s.service.Get(r.Context(), authentication.UserID(r.Context()), repositoryId, id)
+func (s *issueServer) GetIssue(w http.ResponseWriter, r *http.Request, repositoryID string, id string) {
+	i, err := s.service.Get(r.Context(), authentication.UserID(r.Context()), repositoryID, id)
 	if !writeError(w, err) {
 		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
-func (s *issueServer) CreateIssue(w http.ResponseWriter, r *http.Request, repositoryId string, params generated.CreateIssueParams) {
+func (s *issueServer) CreateIssue(w http.ResponseWriter, r *http.Request, repositoryID string, params generated.CreateIssueParams) {
 	var input generated.IssueCreation
 	if !httptransport.ReadJSON(w, r, &input, "問題資料無效。") {
 		return
 	}
-	i, err := s.service.Create(r.Context(), authentication.UserID(r.Context()), repositoryId, params.IdempotencyKey, issueentity.Content{Title: input.Title, Body: input.Body})
+	i, err := s.service.Create(r.Context(), authentication.UserID(r.Context()), repositoryID, params.IdempotencyKey, issueentity.Content{Title: input.Title, Body: input.Body})
 	if !writeError(w, err) {
 		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}
 }
 
-func (s *issueServer) UpdateIssue(w http.ResponseWriter, r *http.Request, repositoryId string, id string, _ generated.UpdateIssueParams) {
+func (s *issueServer) UpdateIssue(w http.ResponseWriter, r *http.Request, repositoryID string, id string, _ generated.UpdateIssueParams) {
 	var input struct {
 		generated.IssueUpdate
 		MilestoneID json.RawMessage `json:"milestoneId"`
@@ -171,7 +171,7 @@ func (s *issueServer) UpdateIssue(w http.ResponseWriter, r *http.Request, reposi
 		}
 		milestone = &v
 	}
-	i, err := s.service.Update(r.Context(), authentication.UserID(r.Context()), repositoryId, id, issueentity.Update{Content: issueentity.Content{Title: input.Title, Body: input.Body}, State: string(input.State), ExpectedVersion: input.ExpectedVersion, LabelIDs: input.LabelIds, MilestoneID: milestone})
+	i, err := s.service.Update(r.Context(), authentication.UserID(r.Context()), repositoryID, id, issueentity.Update{Content: issueentity.Content{Title: input.Title, Body: input.Body}, State: string(input.State), ExpectedVersion: input.ExpectedVersion, LabelIDs: input.LabelIds, MilestoneID: milestone})
 	if !writeError(w, err) {
 		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}

@@ -22,7 +22,7 @@ func (s *Service) Get(ctx context.Context, user, id string) (teamentity.Group, e
 	if err != nil {
 		return teamentity.Group{}, err
 	}
-	allowed, err := s.allowed(ctx, user, r)
+	allowed, err := s.canReadGroup(ctx, user, r)
 	if err != nil {
 		return teamentity.Group{}, err
 	}
@@ -42,7 +42,7 @@ func (s *Service) List(ctx context.Context, user, cursor string) (teamdto.Page, 
 	}
 	items := make([]teamentity.Group, 0, len(page.Items))
 	for _, r := range page.Items {
-		allowed, err := s.allowed(ctx, user, r)
+		allowed, err := s.canReadGroup(ctx, user, r)
 		if err != nil {
 			return teamdto.Page{}, err
 		}
@@ -54,7 +54,7 @@ func (s *Service) List(ctx context.Context, user, cursor string) (teamdto.Page, 
 	return page, nil
 }
 
-func (s *Service) allowed(ctx context.Context, user string, r teamentity.Group) (bool, error) {
+func (s *Service) canReadGroup(ctx context.Context, user string, r teamentity.Group) (bool, error) {
 	if r.Status != "ACTIVE" {
 		return false, nil
 	}
