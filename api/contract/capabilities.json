@@ -1,23 +1,29 @@
 {
   "schemaVersion": 2,
   "capabilities": {
-    "identity": {
-      "contract": "identity/identity.yaml",
-      "adapter": "backend/internal/business/identity/adapter/http/identity.go",
-      "core": "backend/internal/business/identity/application/session/session.go",
-      "specification": "docs/design/authorization.md"
+    "attendance.approvals": {
+      "contract": "attendance/approvals.yaml",
+      "adapter": "backend/internal/business/attendance/adapter/http/attendance_correction.go",
+      "core": "backend/internal/business/attendance/domain/policy/review.go",
+      "specification": "docs/design/attendance.md"
     },
-    "repository": {
-      "contract": "repository/repositories.yaml",
-      "adapter": "backend/internal/business/repository/adapter/http/routes.go",
-      "core": "backend/internal/business/repository/domain/entity/repository.go",
-      "specification": "docs/design/repository.md"
+    "attendance.board": {
+      "kind": "event",
+      "document": "docs/design/attendance.md",
+      "core": "backend/internal/business/attendance/application/dto/board.go",
+      "specification": "docs/design/attendance.md"
     },
-    "explore": {
-      "contract": "explore/draft.yaml",
-      "adapter": "backend/internal/business/explore/adapter/http/routes.go",
-      "core": "backend/internal/business/search/application/query/search.go",
-      "specification": "docs/design/explore.md"
+    "attendance.corrections": {
+      "contract": "attendance/corrections.yaml",
+      "adapter": "backend/internal/business/attendance/adapter/http/attendance_correction.go",
+      "core": "backend/internal/business/attendance/domain/service/correction.go",
+      "specification": "docs/design/attendance.md"
+    },
+    "attendance.leave": {
+      "contract": "attendance/leave.yaml",
+      "adapter": "backend/internal/business/attendance/adapter/http/leave.go",
+      "core": "backend/internal/business/attendance/domain/entity/leave.go",
+      "specification": "docs/design/attendance.md"
     },
     "attendance.punch": {
       "contract": "attendance/punch.yaml",
@@ -31,83 +37,11 @@
       "core": "backend/internal/business/attendance/application/port/store.go",
       "specification": "docs/design/attendance.md"
     },
-    "attendance.corrections": {
-      "contract": "attendance/corrections.yaml",
-      "adapter": "backend/internal/business/attendance/adapter/http/attendance_correction.go",
-      "core": "backend/internal/business/attendance/domain/service/correction.go",
-      "specification": "docs/design/attendance.md"
-    },
-    "attendance.approvals": {
-      "contract": "attendance/approvals.yaml",
-      "adapter": "backend/internal/business/attendance/adapter/http/attendance_correction.go",
-      "core": "backend/internal/business/attendance/domain/policy/review.go",
-      "specification": "docs/design/attendance.md"
-    },
-    "attendance.leave": {
-      "contract": "attendance/leave.yaml",
-      "adapter": "backend/internal/business/attendance/adapter/http/leave.go",
-      "core": "backend/internal/business/attendance/domain/entity/leave.go",
-      "specification": "docs/design/attendance.md"
-    },
     "attendance.worktime": {
       "contract": "attendance/worktime.yaml",
       "adapter": "backend/internal/business/attendance/adapter/http/records.go",
       "core": "backend/internal/business/attendance/domain/service/worktime.go",
       "specification": "docs/design/attendance.md"
-    },
-    "summary.summarization": {
-      "contract": "summary/worker.yaml",
-      "adapter": "backend/internal/business/summary/adapter/http/summarization/summary.go",
-      "core": "backend/internal/business/summary/domain/entity/summarization/summary.go",
-      "specification": "docs/design/summary.md"
-    },
-    "summary.messagecollection": {
-      "kind": "event",
-      "document": "docs/design/summary.md",
-      "core": "backend/internal/business/summary/domain/entity/messagecollection/message.go",
-      "specification": "docs/design/summary.md"
-    },
-    "weather.forecast": {
-      "kind": "event",
-      "document": "docs/design/weather.md",
-      "core": "backend/internal/business/weather/domain/entity/forecast/forecast.go",
-      "specification": "docs/design/weather.md"
-    },
-    "attendance.board": {
-      "kind": "event",
-      "document": "docs/design/attendance.md",
-      "core": "backend/internal/business/attendance/application/dto/board.go",
-      "specification": "docs/design/attendance.md"
-    },
-    "repository.labels": {
-      "contract": "repository/labels.yaml",
-      "adapter": "backend/internal/business/label/adapter/http/routes.go",
-      "core": "backend/internal/business/label/domain/labels.go",
-      "specification": "docs/design/label.md"
-    },
-    "repository.milestones": {
-      "contract": "repository/milestones.yaml",
-      "adapter": "backend/internal/business/milestone/adapter/http/routes.go",
-      "core": "backend/internal/business/milestone/domain/milestone.go",
-      "specification": "docs/design/milestone.md"
-    },
-    "issue": {
-      "contract": "issue/issues.yaml",
-      "adapter": "backend/internal/business/issue/adapter/http/routes.go",
-      "core": "backend/internal/business/issue/domain/entity/issue.go",
-      "specification": "docs/design/issue.md"
-    },
-    "issue.types": {
-      "kind": "scaffold",
-      "contract": "issue/types.yaml",
-      "specification": "docs/standards/api.md",
-      "note": "Structure only; not exposed by either OpenAPI entry point. No API, adapter or persistence implemented."
-    },
-    "issue.comments": {
-      "kind": "scaffold",
-      "contract": "issue/comments.yaml",
-      "specification": "docs/standards/api.md",
-      "note": "Structure only; not exposed by either OpenAPI entry point. No API, adapter or persistence implemented."
     },
     "discussion": {
       "contract": "discussion/discussions.yaml",
@@ -127,90 +61,6 @@
       "core": "backend/internal/business/discussion/application/service.go",
       "specification": "docs/design/discussion.md"
     },
-    "project": {
-      "contract": "project/projects.yaml",
-      "adapter": "backend/internal/business/project/adapter/http/routes.go",
-      "core": "backend/internal/business/project/domain/entity/project.go",
-      "specification": "docs/design/project.md"
-    },
-    "project.items": {
-      "contract": "project/items.yaml",
-      "adapter": "backend/internal/business/project/adapter/http/routes.go",
-      "core": "backend/internal/business/project/domain/entity/project.go",
-      "specification": "docs/design/project.md"
-    },
-    "project.fields": {
-      "contract": "project/fields.yaml",
-      "adapter": "backend/internal/business/project/adapter/http/routes.go",
-      "core": "backend/internal/business/project/domain/entity/project.go",
-      "specification": "docs/design/project.md"
-    },
-    "project.views": {
-      "contract": "project/views.yaml",
-      "adapter": "backend/internal/business/project/adapter/http/routes.go",
-      "core": "backend/internal/business/project/domain/entity/project.go",
-      "specification": "docs/design/project.md"
-    },
-    "repository.statistics": {
-      "contract": "repository/statistics.yaml",
-      "adapter": "backend/internal/business/repository/adapter/http/statistics/routes.go",
-      "core": "backend/internal/business/repository/domain/entity/statistics/statistics.go",
-      "specification": "docs/design/repository.md"
-    },
-    "group": {
-      "contract": "group/groups.yaml",
-      "adapter": "backend/internal/business/team/adapter/http/group/routes.go",
-      "core": "backend/internal/business/team/adapter/firestore/group_catalog.go",
-      "specification": "docs/design/team.md"
-    },
-    "project.group": {
-      "contract": "project/owner_projects.yaml",
-      "adapter": "backend/internal/business/project/adapter/http/routes.go",
-      "core": "backend/internal/business/project/domain/entity/project.go",
-      "specification": "docs/design/project.md"
-    },
-    "object": {
-      "contract": "object/objects.yaml",
-      "adapter": "backend/internal/business/object/adapter/http/routes.go",
-      "core": "backend/internal/business/object/domain/entity/object.go",
-      "specification": "docs/design/object.md"
-    },
-    "project.references": {
-      "contract": "project/references.yaml",
-      "adapter": "backend/internal/business/project/adapter/http/references.go",
-      "core": "backend/internal/business/project/domain/entity/references.go",
-      "specification": "docs/design/project.md"
-    },
-    "repository.spaces": {
-      "contract": "repository/spaces.yaml",
-      "adapter": "backend/internal/business/repository/adapter/http/space/routes.go",
-      "core": "backend/internal/business/repository/domain/entity/space/space.go",
-      "specification": "docs/design/repository.md"
-    },
-    "journal": {
-      "contract": "journal/journals.yaml",
-      "adapter": "backend/internal/business/journal/adapter/http/routes.go",
-      "core": "backend/internal/business/journal/application/port/operations.go",
-      "specification": "docs/design/journal.md"
-    },
-    "project.inspections": {
-      "contract": "project/inspection_submissions.yaml",
-      "adapter": "backend/internal/business/project/adapter/http/inspections.go",
-      "core": "backend/internal/business/project/domain/entity/inspections.go",
-      "specification": "docs/design/project.md"
-    },
-    "repository.wiki": {
-      "contract": "repository/wiki.yaml",
-      "core": "backend/internal/business/wiki/domain/wiki.go",
-      "adapter": "backend/internal/business/wiki/adapter/http/routes.go",
-      "specification": "docs/design/wiki.md"
-    },
-    "organization": {
-      "contract": "organization/context.yaml",
-      "adapter": "backend/internal/business/organization/adapter/http/routes.go",
-      "core": "backend/internal/business/organization/application/dto/context.go",
-      "specification": "docs/design/organization.md"
-    },
     "enterprise": {
       "contract": "enterprise/enterprises.yaml",
       "adapter": "backend/internal/business/enterprise/adapter/http/routes.go",
@@ -221,11 +71,59 @@
       "contract": "enterprise/types.yaml",
       "specification": "docs/design/enterprise.md"
     },
-    "team": {
-      "contract": "team/teams.yaml",
-      "adapter": "backend/internal/business/team/adapter/http/routes.go",
-      "core": "backend/internal/business/team/adapter/firestore/store.go",
+    "explore": {
+      "contract": "explore/draft.yaml",
+      "adapter": "backend/internal/business/explore/adapter/http/routes.go",
+      "core": "backend/internal/business/search/application/query/search.go",
+      "specification": "docs/design/explore.md"
+    },
+    "group": {
+      "contract": "group/groups.yaml",
+      "adapter": "backend/internal/business/team/adapter/http/group/routes.go",
+      "core": "backend/internal/business/team/adapter/firestore/group_catalog.go",
       "specification": "docs/design/team.md"
+    },
+    "identity": {
+      "contract": "identity/identity.yaml",
+      "adapter": "backend/internal/business/identity/adapter/http/identity.go",
+      "core": "backend/internal/business/identity/application/session/session.go",
+      "specification": "docs/design/authorization.md"
+    },
+    "issue": {
+      "contract": "issue/issues.yaml",
+      "adapter": "backend/internal/business/issue/adapter/http/routes.go",
+      "core": "backend/internal/business/issue/domain/entity/issue.go",
+      "specification": "docs/design/issue.md"
+    },
+    "issue.comments": {
+      "kind": "scaffold",
+      "contract": "issue/comments.yaml",
+      "specification": "docs/standards/api.md",
+      "note": "Structure only; not exposed by either OpenAPI entry point. No API, adapter or persistence implemented."
+    },
+    "issue.types": {
+      "kind": "scaffold",
+      "contract": "issue/types.yaml",
+      "specification": "docs/standards/api.md",
+      "note": "Structure only; not exposed by either OpenAPI entry point. No API, adapter or persistence implemented."
+    },
+    "journal": {
+      "contract": "journal/journals.yaml",
+      "adapter": "backend/internal/business/journal/adapter/http/routes.go",
+      "core": "backend/internal/business/journal/application/port/operations.go",
+      "specification": "docs/design/journal.md"
+    },
+    "membership": {
+      "contract": "organization/membership.yaml",
+      "adapter": "backend/internal/business/membership/adapter/http/members.go",
+      "core": "backend/internal/business/membership/application/members.go",
+      "specification": "docs/design/authorization.md"
+    },
+    "object": {
+      "contract": "object/objects.yaml",
+      "adapter": "backend/internal/business/object/adapter/http/routes.go",
+      "core": "backend/internal/business/object/domain/entity/object.go",
+      "specification": "docs/design/object.md"
     },
     "object.poppler": {
       "contract": "object/poppler.yaml",
@@ -233,144 +131,263 @@
       "core": "backend/internal/business/object/application/document/document.go",
       "specification": "docs/architecture/integration.md"
     },
-    "membership": {
-      "contract": "organization/membership.yaml",
-      "adapter": "backend/internal/business/membership/adapter/http/members.go",
-      "core": "backend/internal/business/membership/application/members.go",
-      "specification": "docs/design/authorization.md"
+    "organization": {
+      "contract": "organization/context.yaml",
+      "adapter": "backend/internal/business/organization/adapter/http/routes.go",
+      "core": "backend/internal/business/organization/application/dto/context.go",
+      "specification": "docs/design/organization.md"
+    },
+    "project": {
+      "contract": "project/projects.yaml",
+      "adapter": "backend/internal/business/project/adapter/http/routes.go",
+      "core": "backend/internal/business/project/domain/entity/project.go",
+      "specification": "docs/design/project.md"
+    },
+    "project.fields": {
+      "contract": "project/fields.yaml",
+      "adapter": "backend/internal/business/project/adapter/http/routes.go",
+      "core": "backend/internal/business/project/domain/entity/project.go",
+      "specification": "docs/design/project.md"
+    },
+    "project.group": {
+      "contract": "project/owner_projects.yaml",
+      "adapter": "backend/internal/business/project/adapter/http/routes.go",
+      "core": "backend/internal/business/project/domain/entity/project.go",
+      "specification": "docs/design/project.md"
+    },
+    "project.inspections": {
+      "contract": "project/inspection_submissions.yaml",
+      "adapter": "backend/internal/business/project/adapter/http/inspections.go",
+      "core": "backend/internal/business/project/domain/entity/inspections.go",
+      "specification": "docs/design/project.md"
+    },
+    "project.items": {
+      "contract": "project/items.yaml",
+      "adapter": "backend/internal/business/project/adapter/http/routes.go",
+      "core": "backend/internal/business/project/domain/entity/project.go",
+      "specification": "docs/design/project.md"
+    },
+    "project.references": {
+      "contract": "project/references.yaml",
+      "adapter": "backend/internal/business/project/adapter/http/references.go",
+      "core": "backend/internal/business/project/domain/entity/references.go",
+      "specification": "docs/design/project.md"
+    },
+    "project.views": {
+      "contract": "project/views.yaml",
+      "adapter": "backend/internal/business/project/adapter/http/routes.go",
+      "core": "backend/internal/business/project/domain/entity/project.go",
+      "specification": "docs/design/project.md"
+    },
+    "repository": {
+      "contract": "repository/repositories.yaml",
+      "adapter": "backend/internal/business/repository/adapter/http/routes.go",
+      "core": "backend/internal/business/repository/domain/entity/repository.go",
+      "specification": "docs/design/repository.md"
+    },
+    "repository.labels": {
+      "contract": "repository/labels.yaml",
+      "adapter": "backend/internal/business/label/adapter/http/routes.go",
+      "core": "backend/internal/business/label/domain/labels.go",
+      "specification": "docs/design/label.md"
+    },
+    "repository.milestones": {
+      "contract": "repository/milestones.yaml",
+      "adapter": "backend/internal/business/milestone/adapter/http/routes.go",
+      "core": "backend/internal/business/milestone/domain/milestone.go",
+      "specification": "docs/design/milestone.md"
+    },
+    "repository.spaces": {
+      "contract": "repository/spaces.yaml",
+      "adapter": "backend/internal/business/repository/adapter/http/space/routes.go",
+      "core": "backend/internal/business/repository/domain/entity/space/space.go",
+      "specification": "docs/design/repository.md"
+    },
+    "repository.statistics": {
+      "contract": "repository/statistics.yaml",
+      "adapter": "backend/internal/business/repository/adapter/http/statistics/routes.go",
+      "core": "backend/internal/business/repository/domain/entity/statistics/statistics.go",
+      "specification": "docs/design/repository.md"
+    },
+    "repository.wiki": {
+      "contract": "repository/wiki.yaml",
+      "core": "backend/internal/business/wiki/domain/wiki.go",
+      "adapter": "backend/internal/business/wiki/adapter/http/routes.go",
+      "specification": "docs/design/wiki.md"
+    },
+    "summary.messagecollection": {
+      "kind": "event",
+      "document": "docs/design/summary.md",
+      "core": "backend/internal/business/summary/domain/entity/messagecollection/message.go",
+      "specification": "docs/design/summary.md"
+    },
+    "summary.summarization": {
+      "contract": "summary/worker.yaml",
+      "adapter": "backend/internal/business/summary/adapter/http/summarization/summary.go",
+      "core": "backend/internal/business/summary/domain/entity/summarization/summary.go",
+      "specification": "docs/design/summary.md"
+    },
+    "team": {
+      "contract": "team/teams.yaml",
+      "adapter": "backend/internal/business/team/adapter/http/routes.go",
+      "core": "backend/internal/business/team/adapter/firestore/store.go",
+      "specification": "docs/design/team.md"
+    },
+    "weather.forecast": {
+      "kind": "event",
+      "document": "docs/design/weather.md",
+      "core": "backend/internal/business/weather/domain/entity/forecast/forecast.go",
+      "specification": "docs/design/weather.md"
     }
   },
   "operations": [
     {
-      "operationId": "getMiniAppConfig",
+      "operationId": "listAttendanceReviewerGroups",
       "audience": "public",
       "method": "GET",
-      "path": "/api/v1/miniapp/config",
-      "owner": "identity",
-      "adapter": "backend/internal/business/identity/adapter/http/identity.go",
-      "handler": "GetMiniAppConfig",
-      "core": "backend/internal/business/identity/application/session/session.go",
-      "specification": "docs/design/authorization.md",
-      "consumers": [
-        "frontend/miniapp/src/identity/Session.tsx"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
-    },
-    {
-      "operationId": "getCurrentUser",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/me",
-      "owner": "identity",
-      "adapter": "backend/internal/business/identity/adapter/http/identity.go",
-      "handler": "GetCurrentUser",
-      "core": "backend/internal/business/identity/application/session/session.go",
-      "specification": "docs/design/authorization.md",
+      "path": "/api/v1/attendance/corrections/reviewer-groups",
+      "owner": "attendance.approvals",
+      "adapter": "backend/internal/business/attendance/adapter/http/attendance_correction.go",
+      "handler": "ListAttendanceReviewerGroups",
+      "core": "backend/internal/business/attendance/domain/policy/review.go",
+      "specification": "docs/design/attendance.md",
       "consumers": [],
       "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
     },
     {
-      "operationId": "createSession",
+      "operationId": "approveAttendanceCorrection",
       "audience": "public",
       "method": "POST",
-      "path": "/api/v1/session",
-      "owner": "identity",
-      "adapter": "backend/internal/business/identity/adapter/http/identity.go",
-      "handler": "CreateSession",
-      "core": "backend/internal/business/identity/application/session/session.go",
-      "specification": "docs/design/authorization.md",
+      "path": "/api/v1/attendance/corrections/{id}/approve",
+      "owner": "attendance.approvals",
+      "adapter": "backend/internal/business/attendance/adapter/http/attendance_correction.go",
+      "handler": "ApproveAttendanceCorrection",
+      "core": "backend/internal/business/attendance/domain/policy/review.go",
+      "specification": "docs/design/attendance.md",
       "consumers": [
-        "frontend/miniapp/src/identity/Session.tsx"
+        "frontend/miniapp/src/business/attendance/approvals/AttendanceApprovalsView.tsx"
       ],
       "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
     },
     {
-      "operationId": "deleteSession",
-      "audience": "public",
-      "method": "DELETE",
-      "path": "/api/v1/session",
-      "owner": "identity",
-      "adapter": "backend/internal/business/identity/adapter/http/identity.go",
-      "handler": "DeleteSession",
-      "core": "backend/internal/business/identity/application/session/session.go",
-      "specification": "docs/design/authorization.md",
-      "consumers": [
-        "frontend/miniapp/src/identity/Session.tsx"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
-    },
-    {
-      "operationId": "refreshSession",
+      "operationId": "rejectAttendanceCorrection",
       "audience": "public",
       "method": "POST",
-      "path": "/api/v1/session/refresh",
-      "owner": "identity",
-      "adapter": "backend/internal/business/identity/adapter/http/identity.go",
-      "handler": "RefreshSession",
-      "core": "backend/internal/business/identity/application/session/session.go",
-      "specification": "docs/design/authorization.md",
+      "path": "/api/v1/attendance/corrections/{id}/reject",
+      "owner": "attendance.approvals",
+      "adapter": "backend/internal/business/attendance/adapter/http/attendance_correction.go",
+      "handler": "RejectAttendanceCorrection",
+      "core": "backend/internal/business/attendance/domain/policy/review.go",
+      "specification": "docs/design/attendance.md",
       "consumers": [
-        "frontend/miniapp/src/identity/Session.tsx"
+        "frontend/miniapp/src/business/attendance/approvals/AttendanceApprovalsView.tsx"
       ],
       "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
     },
     {
-      "operationId": "listRepositories",
+      "operationId": "getAttendanceCorrectionReview",
       "audience": "public",
       "method": "GET",
-      "path": "/api/v1/repositories",
-      "owner": "repository",
-      "adapter": "backend/internal/business/repository/adapter/http/routes.go",
-      "handler": "ListRepositories",
-      "core": "backend/internal/business/repository/domain/entity/repository.go",
-      "specification": "docs/design/repository.md",
+      "path": "/api/v1/attendance/corrections/{id}/review",
+      "owner": "attendance.approvals",
+      "adapter": "backend/internal/business/attendance/adapter/http/attendance_correction.go",
+      "handler": "GetAttendanceCorrectionReview",
+      "core": "backend/internal/business/attendance/domain/policy/review.go",
+      "specification": "docs/design/attendance.md",
       "consumers": [
-        "frontend/miniapp/src/business/repository/RepositoryContext.tsx"
+        "frontend/miniapp/src/business/attendance/approvals/AttendanceApprovalsView.tsx"
       ],
       "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
     },
     {
-      "operationId": "getRepository",
+      "operationId": "listAttendanceCorrections",
       "audience": "public",
       "method": "GET",
-      "path": "/api/v1/repositories/{id}",
-      "owner": "repository",
-      "adapter": "backend/internal/business/repository/adapter/http/routes.go",
-      "handler": "GetRepository",
-      "core": "backend/internal/business/repository/domain/entity/repository.go",
-      "specification": "docs/design/repository.md",
+      "path": "/api/v1/attendance/corrections",
+      "owner": "attendance.corrections",
+      "adapter": "backend/internal/business/attendance/adapter/http/attendance_correction.go",
+      "handler": "ListAttendanceCorrections",
+      "core": "backend/internal/business/attendance/domain/service/correction.go",
+      "specification": "docs/design/attendance.md",
       "consumers": [
-        "frontend/miniapp/src/business/repository/RepositoryContext.tsx"
+        "frontend/miniapp/src/business/attendance/corrections/AttendanceCorrectionsView.tsx",
+        "frontend/miniapp/src/business/attendance/corrections/Requests.tsx"
       ],
       "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
     },
     {
-      "operationId": "updateRepositoryAddress",
+      "operationId": "proposeAttendanceCorrection",
       "audience": "public",
-      "method": "PATCH",
-      "path": "/api/v1/repositories/{id}",
-      "owner": "repository",
-      "adapter": "backend/internal/business/repository/adapter/http/routes.go",
-      "handler": "UpdateRepositoryAddress",
-      "core": "backend/internal/business/repository/domain/entity/repository.go",
-      "specification": "docs/design/repository.md",
+      "method": "POST",
+      "path": "/api/v1/attendance/corrections",
+      "owner": "attendance.corrections",
+      "adapter": "backend/internal/business/attendance/adapter/http/attendance_correction.go",
+      "handler": "ProposeAttendanceCorrection",
+      "core": "backend/internal/business/attendance/domain/service/correction.go",
+      "specification": "docs/design/attendance.md",
       "consumers": [
-        "frontend/miniapp/src/business/repository/RepositoryView.tsx"
-      ]
+        "frontend/miniapp/src/business/attendance/corrections/AttendanceCorrectionsView.tsx",
+        "frontend/miniapp/src/business/attendance/corrections/Requests.tsx"
+      ],
+      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
     },
     {
-      "operationId": "searchExplore",
+      "operationId": "getAttendanceCorrectionStatus",
       "audience": "public",
       "method": "GET",
-      "path": "/api/v1/explore",
-      "owner": "explore",
-      "adapter": "backend/internal/business/explore/adapter/http/routes.go",
-      "handler": "SearchExplore",
-      "core": "backend/internal/business/search/application/query/search.go",
-      "specification": "docs/design/explore.md",
+      "path": "/api/v1/attendance/corrections/{id}",
+      "owner": "attendance.corrections",
+      "adapter": "backend/internal/business/attendance/adapter/http/attendance_correction.go",
+      "handler": "GetAttendanceCorrectionStatus",
+      "core": "backend/internal/business/attendance/domain/service/correction.go",
+      "specification": "docs/design/attendance.md",
+      "consumers": [],
+      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+    },
+    {
+      "operationId": "cancelAttendanceCorrection",
+      "audience": "public",
+      "method": "POST",
+      "path": "/api/v1/attendance/corrections/{id}/cancel",
+      "owner": "attendance.corrections",
+      "adapter": "backend/internal/business/attendance/adapter/http/attendance_correction.go",
+      "handler": "CancelAttendanceCorrection",
+      "core": "backend/internal/business/attendance/domain/service/correction.go",
+      "specification": "docs/design/attendance.md",
       "consumers": [
-        "frontend/miniapp/src/business/explore/ExploreView.tsx"
-      ]
+        "frontend/miniapp/src/business/attendance/corrections/Requests.tsx"
+      ],
+      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+    },
+    {
+      "operationId": "listOwnLeaveRequests",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/attendance/leaves",
+      "owner": "attendance.leave",
+      "adapter": "backend/internal/business/attendance/adapter/http/leave.go",
+      "handler": "ListOwnLeaveRequests",
+      "core": "backend/internal/business/attendance/domain/entity/leave.go",
+      "specification": "docs/design/attendance.md",
+      "consumers": [
+        "frontend/miniapp/src/business/attendance/leave/AttendanceLeaveView.tsx"
+      ],
+      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+    },
+    {
+      "operationId": "submitLeaveRequest",
+      "audience": "public",
+      "method": "POST",
+      "path": "/api/v1/attendance/leaves",
+      "owner": "attendance.leave",
+      "adapter": "backend/internal/business/attendance/adapter/http/leave.go",
+      "handler": "SubmitLeaveRequest",
+      "core": "backend/internal/business/attendance/domain/entity/leave.go",
+      "specification": "docs/design/attendance.md",
+      "consumers": [
+        "frontend/miniapp/src/business/attendance/leave/AttendanceLeaveView.tsx"
+      ],
+      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
     },
     {
       "operationId": "exchangeAttendanceLaunch",
@@ -418,6 +435,20 @@
       "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
     },
     {
+      "operationId": "getAttendanceDailyHeadcount",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/attendance/daily-headcount",
+      "owner": "attendance.records",
+      "adapter": "backend/internal/business/attendance/adapter/http/records.go",
+      "handler": "GetAttendanceDailyHeadcount",
+      "core": "backend/internal/business/attendance/application/port/store.go",
+      "specification": "docs/design/attendance.md",
+      "consumers": [
+        "frontend/miniapp/src/business/journal/Composer.tsx"
+      ]
+    },
+    {
       "operationId": "listAttendanceGroups",
       "audience": "public",
       "method": "GET",
@@ -444,18 +475,30 @@
       "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
     },
     {
-      "operationId": "getAttendanceDailyHeadcount",
+      "operationId": "getAttendanceMonthlyReport",
       "audience": "public",
       "method": "GET",
-      "path": "/api/v1/attendance/daily-headcount",
+      "path": "/api/v1/attendance/monthly",
       "owner": "attendance.records",
-      "adapter": "backend/internal/business/attendance/adapter/http/records.go",
-      "handler": "GetAttendanceDailyHeadcount",
+      "adapter": "backend/internal/business/attendance/adapter/http/attendance_correction.go",
+      "handler": "GetAttendanceMonthlyReport",
       "core": "backend/internal/business/attendance/application/port/store.go",
       "specification": "docs/design/attendance.md",
-      "consumers": [
-        "frontend/miniapp/src/business/journal/Composer.tsx"
-      ]
+      "consumers": [],
+      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+    },
+    {
+      "operationId": "getAttendanceMonthlySummary",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/attendance/monthly/summary",
+      "owner": "attendance.records",
+      "adapter": "backend/internal/business/attendance/adapter/http/records.go",
+      "handler": "GetAttendanceMonthlySummary",
+      "core": "backend/internal/business/attendance/application/port/store.go",
+      "specification": "docs/design/attendance.md",
+      "consumers": [],
+      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
     },
     {
       "operationId": "listAttendanceRecords",
@@ -488,252 +531,6 @@
       "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
     },
     {
-      "operationId": "getAttendanceMonthlyReport",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/attendance/monthly",
-      "owner": "attendance.records",
-      "adapter": "backend/internal/business/attendance/adapter/http/attendance_correction.go",
-      "handler": "GetAttendanceMonthlyReport",
-      "core": "backend/internal/business/attendance/application/port/store.go",
-      "specification": "docs/design/attendance.md",
-      "consumers": [],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
-    },
-    {
-      "operationId": "getAttendanceMonthlySummary",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/attendance/monthly/summary",
-      "owner": "attendance.records",
-      "adapter": "backend/internal/business/attendance/adapter/http/records.go",
-      "handler": "GetAttendanceMonthlySummary",
-      "core": "backend/internal/business/attendance/application/port/store.go",
-      "specification": "docs/design/attendance.md",
-      "consumers": [],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
-    },
-    {
-      "operationId": "proposeAttendanceCorrection",
-      "audience": "public",
-      "method": "POST",
-      "path": "/api/v1/attendance/corrections",
-      "owner": "attendance.corrections",
-      "adapter": "backend/internal/business/attendance/adapter/http/attendance_correction.go",
-      "handler": "ProposeAttendanceCorrection",
-      "core": "backend/internal/business/attendance/domain/service/correction.go",
-      "specification": "docs/design/attendance.md",
-      "consumers": [
-        "frontend/miniapp/src/business/attendance/corrections/Requests.tsx",
-        "frontend/miniapp/src/business/attendance/corrections/AttendanceCorrectionsView.tsx"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
-    },
-    {
-      "operationId": "listAttendanceCorrections",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/attendance/corrections",
-      "owner": "attendance.corrections",
-      "adapter": "backend/internal/business/attendance/adapter/http/attendance_correction.go",
-      "handler": "ListAttendanceCorrections",
-      "core": "backend/internal/business/attendance/domain/service/correction.go",
-      "specification": "docs/design/attendance.md",
-      "consumers": [
-        "frontend/miniapp/src/business/attendance/corrections/Requests.tsx",
-        "frontend/miniapp/src/business/attendance/corrections/AttendanceCorrectionsView.tsx"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
-    },
-    {
-      "operationId": "getAttendanceCorrectionStatus",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/attendance/corrections/{id}",
-      "owner": "attendance.corrections",
-      "adapter": "backend/internal/business/attendance/adapter/http/attendance_correction.go",
-      "handler": "GetAttendanceCorrectionStatus",
-      "core": "backend/internal/business/attendance/domain/service/correction.go",
-      "specification": "docs/design/attendance.md",
-      "consumers": [],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
-    },
-    {
-      "operationId": "cancelAttendanceCorrection",
-      "audience": "public",
-      "method": "POST",
-      "path": "/api/v1/attendance/corrections/{id}/cancel",
-      "owner": "attendance.corrections",
-      "adapter": "backend/internal/business/attendance/adapter/http/attendance_correction.go",
-      "handler": "CancelAttendanceCorrection",
-      "core": "backend/internal/business/attendance/domain/service/correction.go",
-      "specification": "docs/design/attendance.md",
-      "consumers": [
-        "frontend/miniapp/src/business/attendance/corrections/Requests.tsx"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
-    },
-    {
-      "operationId": "getAttendanceCorrectionReview",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/attendance/corrections/{id}/review",
-      "owner": "attendance.approvals",
-      "adapter": "backend/internal/business/attendance/adapter/http/attendance_correction.go",
-      "handler": "GetAttendanceCorrectionReview",
-      "core": "backend/internal/business/attendance/domain/policy/review.go",
-      "specification": "docs/design/attendance.md",
-      "consumers": [
-        "frontend/miniapp/src/business/attendance/approvals/AttendanceApprovalsView.tsx"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
-    },
-    {
-      "operationId": "approveAttendanceCorrection",
-      "audience": "public",
-      "method": "POST",
-      "path": "/api/v1/attendance/corrections/{id}/approve",
-      "owner": "attendance.approvals",
-      "adapter": "backend/internal/business/attendance/adapter/http/attendance_correction.go",
-      "handler": "ApproveAttendanceCorrection",
-      "core": "backend/internal/business/attendance/domain/policy/review.go",
-      "specification": "docs/design/attendance.md",
-      "consumers": [
-        "frontend/miniapp/src/business/attendance/approvals/AttendanceApprovalsView.tsx"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
-    },
-    {
-      "operationId": "rejectAttendanceCorrection",
-      "audience": "public",
-      "method": "POST",
-      "path": "/api/v1/attendance/corrections/{id}/reject",
-      "owner": "attendance.approvals",
-      "adapter": "backend/internal/business/attendance/adapter/http/attendance_correction.go",
-      "handler": "RejectAttendanceCorrection",
-      "core": "backend/internal/business/attendance/domain/policy/review.go",
-      "specification": "docs/design/attendance.md",
-      "consumers": [
-        "frontend/miniapp/src/business/attendance/approvals/AttendanceApprovalsView.tsx"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
-    },
-    {
-      "operationId": "listAttendanceReviewerGroups",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/attendance/corrections/reviewer-groups",
-      "owner": "attendance.approvals",
-      "adapter": "backend/internal/business/attendance/adapter/http/attendance_correction.go",
-      "handler": "ListAttendanceReviewerGroups",
-      "core": "backend/internal/business/attendance/domain/policy/review.go",
-      "specification": "docs/design/attendance.md",
-      "consumers": [],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
-    },
-    {
-      "operationId": "listOwnLeaveRequests",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/attendance/leaves",
-      "owner": "attendance.leave",
-      "adapter": "backend/internal/business/attendance/adapter/http/leave.go",
-      "handler": "ListOwnLeaveRequests",
-      "core": "backend/internal/business/attendance/domain/entity/leave.go",
-      "specification": "docs/design/attendance.md",
-      "consumers": [
-        "frontend/miniapp/src/business/attendance/leave/AttendanceLeaveView.tsx"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
-    },
-    {
-      "operationId": "submitLeaveRequest",
-      "audience": "public",
-      "method": "POST",
-      "path": "/api/v1/attendance/leaves",
-      "owner": "attendance.leave",
-      "adapter": "backend/internal/business/attendance/adapter/http/leave.go",
-      "handler": "SubmitLeaveRequest",
-      "core": "backend/internal/business/attendance/domain/entity/leave.go",
-      "specification": "docs/design/attendance.md",
-      "consumers": [
-        "frontend/miniapp/src/business/attendance/leave/AttendanceLeaveView.tsx"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
-    },
-    {
-      "operationId": "runSummary",
-      "audience": "internal",
-      "method": "POST",
-      "path": "/internal/summary",
-      "owner": "summary.summarization",
-      "adapter": "backend/internal/business/summary/adapter/http/summarization/summary.go",
-      "handler": "SummaryWorker",
-      "core": "backend/internal/business/summary/domain/entity/summarization/summary.go",
-      "specification": "docs/design/summary.md",
-      "consumers": [
-        "backend/internal/business/summary/adapter/messaging/cloudtasks/queue.go"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
-    },
-    {
-      "operationId": "listIssues",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/repositories/{repositoryId}/issues",
-      "owner": "issue",
-      "adapter": "backend/internal/business/issue/adapter/http/routes.go",
-      "handler": "ListIssues",
-      "core": "backend/internal/business/issue/domain/entity/issue.go",
-      "specification": "docs/design/issue.md",
-      "consumers": [
-        "frontend/miniapp/src/business/issue/IssueView.tsx",
-        "frontend/miniapp/src/business/project/ProjectItems.tsx"
-      ]
-    },
-    {
-      "operationId": "createIssue",
-      "audience": "public",
-      "method": "POST",
-      "path": "/api/v1/repositories/{repositoryId}/issues",
-      "owner": "issue",
-      "adapter": "backend/internal/business/issue/adapter/http/routes.go",
-      "handler": "CreateIssue",
-      "core": "backend/internal/business/issue/domain/entity/issue.go",
-      "specification": "docs/design/issue.md",
-      "consumers": [
-        "frontend/miniapp/src/business/issue/IssueView.tsx"
-      ]
-    },
-    {
-      "operationId": "getIssue",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/repositories/{repositoryId}/issues/{id}",
-      "owner": "issue",
-      "adapter": "backend/internal/business/issue/adapter/http/routes.go",
-      "handler": "GetIssue",
-      "core": "backend/internal/business/issue/domain/entity/issue.go",
-      "specification": "docs/design/issue.md",
-      "consumers": [
-        "frontend/miniapp/src/business/issue/IssueView.tsx"
-      ]
-    },
-    {
-      "operationId": "updateIssue",
-      "audience": "public",
-      "method": "PATCH",
-      "path": "/api/v1/repositories/{repositoryId}/issues/{id}",
-      "owner": "issue",
-      "adapter": "backend/internal/business/issue/adapter/http/routes.go",
-      "handler": "UpdateIssue",
-      "core": "backend/internal/business/issue/domain/entity/issue.go",
-      "specification": "docs/design/issue.md",
-      "consumers": [
-        "frontend/miniapp/src/business/issue/IssueView.tsx"
-      ]
-    },
-    {
       "operationId": "listDiscussions",
       "audience": "public",
       "method": "GET",
@@ -744,7 +541,8 @@
       "core": "backend/internal/business/discussion/application/service.go",
       "specification": "docs/design/discussion.md",
       "consumers": [
-        "frontend/miniapp/src/business/discussion/DiscussionView.tsx"
+        "frontend/miniapp/src/business/discussion/DiscussionView.tsx",
+        "frontend/miniapp/src/business/project/ProjectItems.tsx"
       ]
     },
     {
@@ -832,117 +630,87 @@
       ]
     },
     {
-      "operationId": "listLabels",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/repositories/{repositoryId}/labels",
-      "owner": "repository.labels",
-      "adapter": "backend/internal/business/label/adapter/http/routes.go",
-      "handler": "ListLabels",
-      "core": "backend/internal/business/label/domain/labels.go",
-      "specification": "docs/design/label.md",
-      "consumers": [
-        "frontend/miniapp/src/business/repository/labels/RepositoryLabelsView.tsx",
-        "frontend/miniapp/src/business/repository/labels/Picker.tsx"
-      ]
-    },
-    {
-      "operationId": "createLabel",
+      "operationId": "createEnterprise",
       "audience": "public",
       "method": "POST",
-      "path": "/api/v1/repositories/{repositoryId}/labels",
-      "owner": "repository.labels",
-      "adapter": "backend/internal/business/label/adapter/http/routes.go",
-      "handler": "CreateLabel",
-      "core": "backend/internal/business/label/domain/labels.go",
-      "specification": "docs/design/label.md",
+      "path": "/api/v1/enterprises",
+      "owner": "enterprise",
+      "adapter": "backend/internal/business/enterprise/adapter/http/routes.go",
+      "handler": "CreateEnterprise",
+      "core": "backend/internal/business/enterprise/adapter/firestore/store.go",
+      "specification": "docs/design/enterprise.md",
       "consumers": [
-        "frontend/miniapp/src/business/repository/labels/RepositoryLabelsView.tsx"
+        "frontend/miniapp/src/business/enterprise/Enterprise.tsx"
       ]
     },
     {
-      "operationId": "renameLabel",
-      "audience": "public",
-      "method": "PATCH",
-      "path": "/api/v1/repositories/{repositoryId}/labels/{id}",
-      "owner": "repository.labels",
-      "adapter": "backend/internal/business/label/adapter/http/routes.go",
-      "handler": "RenameLabel",
-      "core": "backend/internal/business/label/domain/labels.go",
-      "specification": "docs/design/label.md",
-      "consumers": [
-        "frontend/miniapp/src/business/repository/labels/RepositoryLabelsView.tsx"
-      ]
-    },
-    {
-      "operationId": "listMilestones",
+      "operationId": "getEnterprise",
       "audience": "public",
       "method": "GET",
-      "path": "/api/v1/repositories/{repositoryId}/milestones",
-      "owner": "repository.milestones",
-      "adapter": "backend/internal/business/milestone/adapter/http/routes.go",
-      "handler": "ListMilestones",
-      "core": "backend/internal/business/milestone/domain/milestone.go",
-      "specification": "docs/design/milestone.md",
+      "path": "/api/v1/enterprises/{enterpriseId}",
+      "owner": "enterprise",
+      "adapter": "backend/internal/business/enterprise/adapter/http/routes.go",
+      "handler": "GetEnterprise",
+      "core": "backend/internal/business/enterprise/adapter/firestore/store.go",
+      "specification": "docs/design/enterprise.md",
       "consumers": [
-        "frontend/miniapp/src/business/repository/milestones/RepositoryMilestonesView.tsx",
-        "frontend/miniapp/src/business/repository/milestones/Picker.tsx"
+        "frontend/miniapp/src/business/enterprise/Enterprise.tsx"
       ]
     },
     {
-      "operationId": "createMilestone",
+      "operationId": "getEnterpriseMembershipState",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/enterprises/{enterpriseId}/membership",
+      "owner": "enterprise",
+      "adapter": "backend/internal/business/enterprise/adapter/http/routes.go",
+      "handler": "GetEnterpriseMembershipState",
+      "core": "backend/internal/business/enterprise/adapter/firestore/store.go",
+      "specification": "docs/design/enterprise.md",
+      "consumers": [
+        "frontend/miniapp/src/business/enterprise/Enterprise.tsx"
+      ]
+    },
+    {
+      "operationId": "setEnterpriseMemberRole",
+      "audience": "public",
+      "method": "PUT",
+      "path": "/api/v1/enterprises/{enterpriseId}/membership",
+      "owner": "enterprise",
+      "adapter": "backend/internal/business/enterprise/adapter/http/routes.go",
+      "handler": "SetEnterpriseMemberRole",
+      "core": "backend/internal/business/enterprise/adapter/firestore/store.go",
+      "specification": "docs/design/enterprise.md",
+      "consumers": [
+        "frontend/miniapp/src/business/enterprise/Enterprise.tsx"
+      ]
+    },
+    {
+      "operationId": "attachEnterpriseOrganization",
       "audience": "public",
       "method": "POST",
-      "path": "/api/v1/repositories/{repositoryId}/milestones",
-      "owner": "repository.milestones",
-      "adapter": "backend/internal/business/milestone/adapter/http/routes.go",
-      "handler": "CreateMilestone",
-      "core": "backend/internal/business/milestone/domain/milestone.go",
-      "specification": "docs/design/milestone.md",
+      "path": "/api/v1/enterprises/{enterpriseId}/organizations",
+      "owner": "enterprise",
+      "adapter": "backend/internal/business/enterprise/adapter/http/routes.go",
+      "handler": "AttachEnterpriseOrganization",
+      "core": "backend/internal/business/enterprise/adapter/firestore/store.go",
+      "specification": "docs/design/enterprise.md",
       "consumers": [
-        "frontend/miniapp/src/business/repository/milestones/RepositoryMilestonesView.tsx"
+        "frontend/miniapp/src/business/enterprise/Enterprise.tsx"
       ]
     },
     {
-      "operationId": "getMilestone",
+      "operationId": "searchExplore",
       "audience": "public",
       "method": "GET",
-      "path": "/api/v1/repositories/{repositoryId}/milestones/{id}",
-      "owner": "repository.milestones",
-      "adapter": "backend/internal/business/milestone/adapter/http/routes.go",
-      "handler": "GetMilestone",
-      "core": "backend/internal/business/milestone/domain/milestone.go",
-      "specification": "docs/design/milestone.md",
+      "path": "/api/v1/explore",
+      "owner": "explore",
+      "adapter": "backend/internal/business/explore/adapter/http/routes.go",
+      "handler": "SearchExplore",
+      "core": "backend/internal/business/search/application/query/search.go",
+      "specification": "docs/design/explore.md",
       "consumers": [
-        "frontend/miniapp/src/business/repository/milestones/RepositoryMilestonesView.tsx"
-      ]
-    },
-    {
-      "operationId": "updateMilestone",
-      "audience": "public",
-      "method": "PATCH",
-      "path": "/api/v1/repositories/{repositoryId}/milestones/{id}",
-      "owner": "repository.milestones",
-      "adapter": "backend/internal/business/milestone/adapter/http/routes.go",
-      "handler": "UpdateMilestone",
-      "core": "backend/internal/business/milestone/domain/milestone.go",
-      "specification": "docs/design/milestone.md",
-      "consumers": [
-        "frontend/miniapp/src/business/repository/milestones/RepositoryMilestonesView.tsx"
-      ]
-    },
-    {
-      "operationId": "getRepositoryStatistics",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/repositories/{repositoryId}/statistics",
-      "owner": "repository.statistics",
-      "adapter": "backend/internal/business/repository/adapter/http/statistics/routes.go",
-      "handler": "GetRepositoryStatistics",
-      "core": "backend/internal/business/repository/domain/entity/statistics/statistics.go",
-      "specification": "docs/design/repository.md",
-      "consumers": [
-        "frontend/miniapp/src/business/repository/insights/RepositoryInsightsView.tsx"
+        "frontend/miniapp/src/business/explore/ExploreView.tsx"
       ]
     },
     {
@@ -970,6 +738,512 @@
       "core": "backend/internal/business/team/adapter/firestore/group_catalog.go",
       "specification": "docs/design/team.md",
       "consumers": []
+    },
+    {
+      "operationId": "setGroupBindingRequest",
+      "audience": "public",
+      "method": "PUT",
+      "path": "/api/v1/groups/{id}/binding-requests/{requestId}",
+      "owner": "group",
+      "adapter": "backend/internal/business/authorization/adapter/http/room.go",
+      "handler": "SetGroupBindingRequest",
+      "core": "backend/internal/business/authorization/application/room.go",
+      "specification": "docs/design/authorization.md",
+      "consumers": [
+        "frontend/miniapp/src/navigation/home/GroupBindingRequest.tsx"
+      ]
+    },
+    {
+      "operationId": "getCurrentUser",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/me",
+      "owner": "identity",
+      "adapter": "backend/internal/business/identity/adapter/http/identity.go",
+      "handler": "GetCurrentUser",
+      "core": "backend/internal/business/identity/application/session/session.go",
+      "specification": "docs/design/authorization.md",
+      "consumers": [],
+      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+    },
+    {
+      "operationId": "getMiniAppConfig",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/miniapp/config",
+      "owner": "identity",
+      "adapter": "backend/internal/business/identity/adapter/http/identity.go",
+      "handler": "GetMiniAppConfig",
+      "core": "backend/internal/business/identity/application/session/session.go",
+      "specification": "docs/design/authorization.md",
+      "consumers": [
+        "frontend/miniapp/src/identity/Session.tsx"
+      ],
+      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+    },
+    {
+      "operationId": "deleteSession",
+      "audience": "public",
+      "method": "DELETE",
+      "path": "/api/v1/session",
+      "owner": "identity",
+      "adapter": "backend/internal/business/identity/adapter/http/identity.go",
+      "handler": "DeleteSession",
+      "core": "backend/internal/business/identity/application/session/session.go",
+      "specification": "docs/design/authorization.md",
+      "consumers": [
+        "frontend/miniapp/src/identity/Session.tsx"
+      ],
+      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+    },
+    {
+      "operationId": "createSession",
+      "audience": "public",
+      "method": "POST",
+      "path": "/api/v1/session",
+      "owner": "identity",
+      "adapter": "backend/internal/business/identity/adapter/http/identity.go",
+      "handler": "CreateSession",
+      "core": "backend/internal/business/identity/application/session/session.go",
+      "specification": "docs/design/authorization.md",
+      "consumers": [
+        "frontend/miniapp/src/identity/Session.tsx"
+      ],
+      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+    },
+    {
+      "operationId": "refreshSession",
+      "audience": "public",
+      "method": "POST",
+      "path": "/api/v1/session/refresh",
+      "owner": "identity",
+      "adapter": "backend/internal/business/identity/adapter/http/identity.go",
+      "handler": "RefreshSession",
+      "core": "backend/internal/business/identity/application/session/session.go",
+      "specification": "docs/design/authorization.md",
+      "consumers": [
+        "frontend/miniapp/src/identity/Session.tsx"
+      ],
+      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+    },
+    {
+      "operationId": "listIssues",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/repositories/{repositoryId}/issues",
+      "owner": "issue",
+      "adapter": "backend/internal/business/issue/adapter/http/routes.go",
+      "handler": "ListIssues",
+      "core": "backend/internal/business/issue/domain/entity/issue.go",
+      "specification": "docs/design/issue.md",
+      "consumers": [
+        "frontend/miniapp/src/business/issue/IssueView.tsx",
+        "frontend/miniapp/src/business/project/ProjectItems.tsx"
+      ]
+    },
+    {
+      "operationId": "createIssue",
+      "audience": "public",
+      "method": "POST",
+      "path": "/api/v1/repositories/{repositoryId}/issues",
+      "owner": "issue",
+      "adapter": "backend/internal/business/issue/adapter/http/routes.go",
+      "handler": "CreateIssue",
+      "core": "backend/internal/business/issue/domain/entity/issue.go",
+      "specification": "docs/design/issue.md",
+      "consumers": [
+        "frontend/miniapp/src/business/issue/IssueView.tsx"
+      ]
+    },
+    {
+      "operationId": "getIssue",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/repositories/{repositoryId}/issues/{id}",
+      "owner": "issue",
+      "adapter": "backend/internal/business/issue/adapter/http/routes.go",
+      "handler": "GetIssue",
+      "core": "backend/internal/business/issue/domain/entity/issue.go",
+      "specification": "docs/design/issue.md",
+      "consumers": [
+        "frontend/miniapp/src/business/issue/IssueView.tsx"
+      ]
+    },
+    {
+      "operationId": "updateIssue",
+      "audience": "public",
+      "method": "PATCH",
+      "path": "/api/v1/repositories/{repositoryId}/issues/{id}",
+      "owner": "issue",
+      "adapter": "backend/internal/business/issue/adapter/http/routes.go",
+      "handler": "UpdateIssue",
+      "core": "backend/internal/business/issue/domain/entity/issue.go",
+      "specification": "docs/design/issue.md",
+      "consumers": [
+        "frontend/miniapp/src/business/issue/IssueView.tsx"
+      ]
+    },
+    {
+      "operationId": "listJournals",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/journals",
+      "owner": "journal",
+      "adapter": "backend/internal/business/journal/adapter/http/routes.go",
+      "handler": "ListJournals",
+      "core": "backend/internal/business/journal/application/port/operations.go",
+      "specification": "docs/design/journal.md",
+      "consumers": [
+        "frontend/miniapp/src/business/journal/Workspace.tsx"
+      ]
+    },
+    {
+      "operationId": "createJournal",
+      "audience": "public",
+      "method": "POST",
+      "path": "/api/v1/journals",
+      "owner": "journal",
+      "adapter": "backend/internal/business/journal/adapter/http/routes.go",
+      "handler": "CreateJournal",
+      "core": "backend/internal/business/journal/application/port/operations.go",
+      "specification": "docs/design/journal.md",
+      "consumers": [
+        "frontend/miniapp/src/business/journal/Composer.tsx",
+        "frontend/miniapp/src/business/journal/Workspace.tsx"
+      ]
+    },
+    {
+      "operationId": "getJournal",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/journals/{journalId}",
+      "owner": "journal",
+      "adapter": "backend/internal/business/journal/adapter/http/routes.go",
+      "handler": "GetJournal",
+      "core": "backend/internal/business/journal/application/port/operations.go",
+      "specification": "docs/design/journal.md",
+      "consumers": [
+        "frontend/miniapp/src/business/journal/Workspace.tsx"
+      ]
+    },
+    {
+      "operationId": "listOrganizationMembers",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/organizations/{organizationId}/members",
+      "owner": "membership",
+      "adapter": "backend/internal/business/membership/adapter/http/members.go",
+      "handler": "ListOrganizationMembers",
+      "core": "backend/internal/business/membership/application/members.go",
+      "specification": "docs/design/authorization.md",
+      "consumers": [
+        "frontend/miniapp/src/business/organization/OrganizationPage.tsx",
+        "frontend/miniapp/src/business/repository/RepositoryView.tsx"
+      ]
+    },
+    {
+      "operationId": "removeOrganizationMember",
+      "audience": "public",
+      "method": "DELETE",
+      "path": "/api/v1/organizations/{organizationId}/members/{memberId}",
+      "owner": "membership",
+      "adapter": "backend/internal/business/membership/adapter/http/members.go",
+      "handler": "RemoveOrganizationMember",
+      "core": "backend/internal/business/membership/application/members.go",
+      "specification": "docs/design/authorization.md",
+      "consumers": [
+        "frontend/miniapp/src/business/organization/OrganizationPage.tsx"
+      ]
+    },
+    {
+      "operationId": "leaveOrganization",
+      "audience": "public",
+      "method": "DELETE",
+      "path": "/api/v1/organizations/{organizationId}/membership",
+      "owner": "membership",
+      "adapter": "backend/internal/business/membership/adapter/http/members.go",
+      "handler": "LeaveOrganization",
+      "core": "backend/internal/business/membership/application/members.go",
+      "specification": "docs/design/authorization.md",
+      "consumers": [
+        "frontend/miniapp/src/business/organization/OrganizationPage.tsx"
+      ]
+    },
+    {
+      "operationId": "listTeamMembers",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/teams/{teamId}/members",
+      "owner": "membership",
+      "adapter": "backend/internal/business/membership/adapter/http/members.go",
+      "handler": "ListTeamMembers",
+      "core": "backend/internal/business/membership/adapter/firestore/team_members.go",
+      "specification": "docs/design/authorization.md",
+      "consumers": [
+        "frontend/miniapp/src/business/team/TeamPeople.tsx"
+      ]
+    },
+    {
+      "operationId": "setTeamMember",
+      "audience": "public",
+      "method": "PUT",
+      "path": "/api/v1/teams/{teamId}/members/{userId}",
+      "owner": "membership",
+      "adapter": "backend/internal/business/membership/adapter/http/members.go",
+      "handler": "SetTeamMember",
+      "core": "backend/internal/business/membership/application/team_members.go",
+      "specification": "docs/design/authorization.md",
+      "consumers": [
+        "frontend/miniapp/src/business/team/TeamPeople.tsx"
+      ]
+    },
+    {
+      "operationId": "prepareObjectTemplateDraft",
+      "audience": "public",
+      "method": "POST",
+      "path": "/api/v1/object-template-drafts",
+      "owner": "object",
+      "adapter": "backend/internal/business/object/adapter/http/drafts.go",
+      "handler": "PrepareObjectTemplateDraft",
+      "core": "backend/internal/business/object/application/drafts.go",
+      "specification": "docs/design/object.md",
+      "consumers": [
+        "frontend/miniapp/src/business/object-templates/ObjectTemplatePreparation.tsx"
+      ]
+    },
+    {
+      "operationId": "listPersonalObjectTemplates",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/object-templates",
+      "owner": "object",
+      "adapter": "backend/internal/business/object/adapter/http/templates.go",
+      "handler": "ListPersonalObjectTemplates",
+      "core": "backend/internal/business/object/domain/template/version.go",
+      "specification": "docs/design/object.md",
+      "consumers": [
+        "frontend/miniapp/src/business/object-templates/ObjectTemplates.tsx"
+      ]
+    },
+    {
+      "operationId": "createPersonalObjectTemplate",
+      "audience": "public",
+      "method": "POST",
+      "path": "/api/v1/object-templates",
+      "owner": "object",
+      "adapter": "backend/internal/business/object/adapter/http/templates.go",
+      "handler": "CreatePersonalObjectTemplate",
+      "core": "backend/internal/business/object/domain/template/version.go",
+      "specification": "docs/design/object.md",
+      "consumers": [
+        "frontend/miniapp/src/business/object-templates/ObjectTemplates.tsx"
+      ]
+    },
+    {
+      "operationId": "listObjectQuantityChanges",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/repositories/{repositoryId}/object-quantity-changes",
+      "owner": "object",
+      "adapter": "backend/internal/business/object/adapter/http/routes.go",
+      "handler": "ListObjectQuantityChanges",
+      "core": "backend/internal/business/object/domain/entity/object.go",
+      "specification": "docs/design/object.md",
+      "consumers": [
+        "frontend/miniapp/src/business/object/QuantityHistory.tsx"
+      ]
+    },
+    {
+      "operationId": "listObjectTemplates",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/repositories/{repositoryId}/object-templates",
+      "owner": "object",
+      "adapter": "backend/internal/business/object/adapter/http/templates.go",
+      "handler": "ListObjectTemplates",
+      "core": "backend/internal/business/object/domain/template/version.go",
+      "specification": "docs/design/object.md",
+      "consumers": []
+    },
+    {
+      "operationId": "createObjectTemplate",
+      "audience": "public",
+      "method": "POST",
+      "path": "/api/v1/repositories/{repositoryId}/object-templates",
+      "owner": "object",
+      "adapter": "backend/internal/business/object/adapter/http/templates.go",
+      "handler": "CreateObjectTemplate",
+      "core": "backend/internal/business/object/domain/template/version.go",
+      "specification": "docs/design/object.md",
+      "consumers": []
+    },
+    {
+      "operationId": "getObjectTemplate",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/repositories/{repositoryId}/object-templates/{id}",
+      "owner": "object",
+      "adapter": "backend/internal/business/object/adapter/http/templates.go",
+      "handler": "GetObjectTemplate",
+      "core": "backend/internal/business/object/domain/template/version.go",
+      "specification": "docs/design/object.md",
+      "consumers": []
+    },
+    {
+      "operationId": "instantiateObjectTemplate",
+      "audience": "public",
+      "method": "POST",
+      "path": "/api/v1/repositories/{repositoryId}/object-templates/{id}/instances",
+      "owner": "object",
+      "adapter": "backend/internal/business/object/adapter/http/templates.go",
+      "handler": "InstantiateObjectTemplate",
+      "core": "backend/internal/business/object/domain/template/version.go",
+      "specification": "docs/design/object.md",
+      "consumers": [
+        "frontend/miniapp/src/business/object-templates/ObjectTemplates.tsx"
+      ]
+    },
+    {
+      "operationId": "listObjects",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/repositories/{repositoryId}/objects",
+      "owner": "object",
+      "adapter": "backend/internal/business/object/adapter/http/routes.go",
+      "handler": "ListObjects",
+      "core": "backend/internal/business/object/domain/entity/object.go",
+      "specification": "docs/design/object.md",
+      "consumers": [
+        "frontend/miniapp/src/business/journal/WorkContext.tsx",
+        "frontend/miniapp/src/business/object/Children.tsx",
+        "frontend/miniapp/src/business/object/useObjectEditor.tsx",
+        "frontend/miniapp/src/business/project/ProjectItems.tsx"
+      ]
+    },
+    {
+      "operationId": "createObject",
+      "audience": "public",
+      "method": "POST",
+      "path": "/api/v1/repositories/{repositoryId}/objects",
+      "owner": "object",
+      "adapter": "backend/internal/business/object/adapter/http/routes.go",
+      "handler": "CreateObject",
+      "core": "backend/internal/business/object/domain/entity/object.go",
+      "specification": "docs/design/object.md",
+      "consumers": [
+        "frontend/miniapp/src/business/document-recognition/DocumentRecognitionCandidates.tsx",
+        "frontend/miniapp/src/business/object/useObjectEditor.tsx"
+      ]
+    },
+    {
+      "operationId": "extractObjectCandidates",
+      "audience": "public",
+      "method": "POST",
+      "path": "/api/v1/repositories/{repositoryId}/objects/candidates",
+      "owner": "object",
+      "adapter": "backend/internal/business/object/adapter/http/routes.go",
+      "handler": "ExtractObjectCandidates",
+      "core": "backend/internal/business/object/domain/entity/object.go",
+      "specification": "docs/design/object.md",
+      "consumers": [
+        "frontend/miniapp/src/business/document-recognition/DocumentRecognitionCandidates.tsx"
+      ]
+    },
+    {
+      "operationId": "getObject",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/repositories/{repositoryId}/objects/{id}",
+      "owner": "object",
+      "adapter": "backend/internal/business/object/adapter/http/routes.go",
+      "handler": "GetObject",
+      "core": "backend/internal/business/object/domain/entity/object.go",
+      "specification": "docs/design/object.md",
+      "consumers": [
+        "frontend/miniapp/src/business/object/useObjectEditor.tsx"
+      ]
+    },
+    {
+      "operationId": "updateObject",
+      "audience": "public",
+      "method": "PATCH",
+      "path": "/api/v1/repositories/{repositoryId}/objects/{id}",
+      "owner": "object",
+      "adapter": "backend/internal/business/object/adapter/http/routes.go",
+      "handler": "UpdateObject",
+      "core": "backend/internal/business/object/domain/entity/object.go",
+      "specification": "docs/design/object.md",
+      "consumers": [
+        "frontend/miniapp/src/business/object/useObjectEditor.tsx"
+      ]
+    },
+    {
+      "operationId": "ExtractPopplerText",
+      "audience": "public",
+      "method": "POST",
+      "path": "/api/v1/tools/poppler/extractions",
+      "owner": "object.poppler",
+      "adapter": "backend/internal/business/object/adapter/http/document/pdf_text_extraction.go",
+      "handler": "ExtractPopplerText",
+      "core": "backend/internal/business/object/application/document/document.go",
+      "specification": "docs/architecture/integration.md",
+      "consumers": [
+        "frontend/miniapp/src/business/pdf-text-extraction/PDFTextExtraction.tsx"
+      ]
+    },
+    {
+      "operationId": "getOrganizationContext",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/me/organization-context",
+      "owner": "organization",
+      "adapter": "backend/internal/business/organization/adapter/http/routes.go",
+      "handler": "GetOrganizationContext",
+      "core": "backend/internal/business/organization/application/dto/context.go",
+      "specification": "docs/design/organization.md",
+      "consumers": [
+        "frontend/miniapp/src/business/organization/OrganizationSelection.tsx"
+      ]
+    },
+    {
+      "operationId": "selectOrganization",
+      "audience": "public",
+      "method": "PUT",
+      "path": "/api/v1/me/organization-context",
+      "owner": "organization",
+      "adapter": "backend/internal/business/organization/adapter/http/routes.go",
+      "handler": "SelectOrganization",
+      "core": "backend/internal/business/organization/application/dto/context.go",
+      "specification": "docs/design/organization.md",
+      "consumers": [
+        "frontend/miniapp/src/business/organization/OrganizationSelection.tsx"
+      ]
+    },
+    {
+      "operationId": "createOrganization",
+      "audience": "public",
+      "method": "POST",
+      "path": "/api/v1/organizations",
+      "owner": "organization",
+      "adapter": "backend/internal/business/organization/adapter/http/routes.go",
+      "handler": "CreateOrganization",
+      "core": "backend/internal/business/organization/application/dto/context.go",
+      "specification": "docs/design/organization.md",
+      "consumers": []
+    },
+    {
+      "operationId": "transferOrganization",
+      "audience": "public",
+      "method": "PUT",
+      "path": "/api/v1/organizations/{organizationId}/owner",
+      "owner": "organization",
+      "adapter": "backend/internal/business/organization/adapter/http/routes.go",
+      "handler": "TransferOrganization",
+      "core": "backend/internal/business/organization/domain/entity/ownership.go",
+      "specification": "docs/design/organization.md",
+      "consumers": [
+        "frontend/miniapp/src/business/organization/OrganizationPage.tsx"
+      ]
     },
     {
       "operationId": "listOwnerProjects",
@@ -1024,6 +1298,7 @@
       "core": "backend/internal/business/project/domain/entity/project.go",
       "specification": "docs/design/project.md",
       "consumers": [
+        "frontend/miniapp/src/business/project/ProjectItems.tsx",
         "frontend/miniapp/src/business/project/ProjectView.tsx"
       ]
     },
@@ -1064,61 +1339,45 @@
       "consumers": []
     },
     {
-      "operationId": "listObjects",
+      "operationId": "listInspectionSubmissions",
       "audience": "public",
       "method": "GET",
-      "path": "/api/v1/repositories/{repositoryId}/objects",
-      "owner": "object",
-      "adapter": "backend/internal/business/object/adapter/http/routes.go",
-      "handler": "ListObjects",
-      "core": "backend/internal/business/object/domain/entity/object.go",
-      "specification": "docs/design/object.md",
+      "path": "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId}/inspection-submissions",
+      "owner": "project.inspections",
+      "adapter": "backend/internal/business/project/adapter/http/inspections.go",
+      "handler": "ListInspectionSubmissions",
+      "core": "backend/internal/business/project/domain/entity/inspections.go",
+      "specification": "docs/design/project.md",
       "consumers": [
-        "frontend/miniapp/src/business/object/useObjectEditor.tsx",
-        "frontend/miniapp/src/business/journal/WorkContext.tsx",
-        "frontend/miniapp/src/business/object/Children.tsx"
+        "frontend/miniapp/src/business/project/Inspections.tsx"
       ]
     },
     {
-      "operationId": "createObject",
+      "operationId": "submitInspection",
       "audience": "public",
       "method": "POST",
-      "path": "/api/v1/repositories/{repositoryId}/objects",
-      "owner": "object",
-      "adapter": "backend/internal/business/object/adapter/http/routes.go",
-      "handler": "CreateObject",
-      "core": "backend/internal/business/object/domain/entity/object.go",
-      "specification": "docs/design/object.md",
+      "path": "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId}/inspection-submissions",
+      "owner": "project.inspections",
+      "adapter": "backend/internal/business/project/adapter/http/inspections.go",
+      "handler": "SubmitInspection",
+      "core": "backend/internal/business/project/domain/entity/inspections.go",
+      "specification": "docs/design/project.md",
       "consumers": [
-        "frontend/miniapp/src/business/object/useObjectEditor.tsx"
+        "frontend/miniapp/src/business/project/Inspections.tsx"
       ]
     },
     {
-      "operationId": "getObject",
+      "operationId": "getProjectReferenceState",
       "audience": "public",
       "method": "GET",
-      "path": "/api/v1/repositories/{repositoryId}/objects/{id}",
-      "owner": "object",
-      "adapter": "backend/internal/business/object/adapter/http/routes.go",
-      "handler": "GetObject",
-      "core": "backend/internal/business/object/domain/entity/object.go",
-      "specification": "docs/design/object.md",
+      "path": "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/reference-state",
+      "owner": "project.references",
+      "adapter": "backend/internal/business/project/adapter/http/references.go",
+      "handler": "GetProjectReferenceState",
+      "core": "backend/internal/business/project/domain/entity/references.go",
+      "specification": "docs/design/project.md",
       "consumers": [
-        "frontend/miniapp/src/business/object/useObjectEditor.tsx"
-      ]
-    },
-    {
-      "operationId": "updateObject",
-      "audience": "public",
-      "method": "PATCH",
-      "path": "/api/v1/repositories/{repositoryId}/objects/{id}",
-      "owner": "object",
-      "adapter": "backend/internal/business/object/adapter/http/routes.go",
-      "handler": "UpdateObject",
-      "core": "backend/internal/business/object/domain/entity/object.go",
-      "specification": "docs/design/object.md",
-      "consumers": [
-        "frontend/miniapp/src/business/object/useObjectEditor.tsx"
+        "frontend/miniapp/src/business/project/ProjectItems.tsx"
       ]
     },
     {
@@ -1164,6 +1423,211 @@
       ]
     },
     {
+      "operationId": "getGroupRepository",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/groups/{groupId}/repository",
+      "owner": "repository",
+      "adapter": "backend/internal/business/repository/adapter/http/routes.go",
+      "handler": "GetGroupRepository",
+      "core": "backend/internal/business/repository/adapter/firestore/governance.go",
+      "specification": "docs/design/repository.md",
+      "consumers": [
+        "frontend/miniapp/src/navigation/home/ResourceSection.tsx"
+      ]
+    },
+    {
+      "operationId": "listRepositories",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/repositories",
+      "owner": "repository",
+      "adapter": "backend/internal/business/repository/adapter/http/routes.go",
+      "handler": "ListRepositories",
+      "core": "backend/internal/business/repository/domain/entity/repository.go",
+      "specification": "docs/design/repository.md",
+      "consumers": [
+        "frontend/miniapp/src/business/journal/Composer.tsx",
+        "frontend/miniapp/src/business/journal/Workspace.tsx",
+        "frontend/miniapp/src/business/project/SourcePicker.tsx",
+        "frontend/miniapp/src/business/repository/RepositoryContext.tsx"
+      ],
+      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+    },
+    {
+      "operationId": "getRepository",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/repositories/{id}",
+      "owner": "repository",
+      "adapter": "backend/internal/business/repository/adapter/http/routes.go",
+      "handler": "GetRepository",
+      "core": "backend/internal/business/repository/domain/entity/repository.go",
+      "specification": "docs/design/repository.md",
+      "consumers": [
+        "frontend/miniapp/src/business/journal/Composer.tsx",
+        "frontend/miniapp/src/business/project/SourcePicker.tsx",
+        "frontend/miniapp/src/business/repository/RepositoryContext.tsx"
+      ],
+      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+    },
+    {
+      "operationId": "updateRepositoryAddress",
+      "audience": "public",
+      "method": "PATCH",
+      "path": "/api/v1/repositories/{id}",
+      "owner": "repository",
+      "adapter": "backend/internal/business/repository/adapter/http/routes.go",
+      "handler": "UpdateRepositoryAddress",
+      "core": "backend/internal/business/repository/domain/entity/repository.go",
+      "specification": "docs/design/repository.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/RepositoryView.tsx"
+      ]
+    },
+    {
+      "operationId": "createRepository",
+      "audience": "public",
+      "method": "PUT",
+      "path": "/api/v1/repositories/{id}",
+      "owner": "repository",
+      "adapter": "backend/internal/business/repository/adapter/http/routes.go",
+      "handler": "CreateRepository",
+      "core": "backend/internal/business/repository/adapter/firestore/governance.go",
+      "specification": "docs/design/repository.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/Governance.tsx"
+      ]
+    },
+    {
+      "operationId": "getRepositoryLineBinding",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/repositories/{id}/line-binding",
+      "owner": "repository",
+      "adapter": "backend/internal/business/repository/adapter/http/routes.go",
+      "handler": "GetRepositoryLineBinding",
+      "core": "backend/internal/business/repository/adapter/firestore/governance.go",
+      "specification": "docs/design/repository.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/Governance.tsx"
+      ]
+    },
+    {
+      "operationId": "setRepositoryLineBinding",
+      "audience": "public",
+      "method": "PUT",
+      "path": "/api/v1/repositories/{id}/line-binding",
+      "owner": "repository",
+      "adapter": "backend/internal/business/repository/adapter/http/routes.go",
+      "handler": "SetRepositoryLineBinding",
+      "core": "backend/internal/business/repository/adapter/firestore/governance.go",
+      "specification": "docs/design/repository.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/Governance.tsx"
+      ]
+    },
+    {
+      "operationId": "listLabels",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/repositories/{repositoryId}/labels",
+      "owner": "repository.labels",
+      "adapter": "backend/internal/business/label/adapter/http/routes.go",
+      "handler": "ListLabels",
+      "core": "backend/internal/business/label/domain/labels.go",
+      "specification": "docs/design/label.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/labels/Picker.tsx",
+        "frontend/miniapp/src/business/repository/labels/RepositoryLabelsView.tsx"
+      ]
+    },
+    {
+      "operationId": "createLabel",
+      "audience": "public",
+      "method": "POST",
+      "path": "/api/v1/repositories/{repositoryId}/labels",
+      "owner": "repository.labels",
+      "adapter": "backend/internal/business/label/adapter/http/routes.go",
+      "handler": "CreateLabel",
+      "core": "backend/internal/business/label/domain/labels.go",
+      "specification": "docs/design/label.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/labels/RepositoryLabelsView.tsx"
+      ]
+    },
+    {
+      "operationId": "renameLabel",
+      "audience": "public",
+      "method": "PATCH",
+      "path": "/api/v1/repositories/{repositoryId}/labels/{id}",
+      "owner": "repository.labels",
+      "adapter": "backend/internal/business/label/adapter/http/routes.go",
+      "handler": "RenameLabel",
+      "core": "backend/internal/business/label/domain/labels.go",
+      "specification": "docs/design/label.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/labels/RepositoryLabelsView.tsx"
+      ]
+    },
+    {
+      "operationId": "listMilestones",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/repositories/{repositoryId}/milestones",
+      "owner": "repository.milestones",
+      "adapter": "backend/internal/business/milestone/adapter/http/routes.go",
+      "handler": "ListMilestones",
+      "core": "backend/internal/business/milestone/domain/milestone.go",
+      "specification": "docs/design/milestone.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/milestones/Picker.tsx",
+        "frontend/miniapp/src/business/repository/milestones/RepositoryMilestonesView.tsx"
+      ]
+    },
+    {
+      "operationId": "createMilestone",
+      "audience": "public",
+      "method": "POST",
+      "path": "/api/v1/repositories/{repositoryId}/milestones",
+      "owner": "repository.milestones",
+      "adapter": "backend/internal/business/milestone/adapter/http/routes.go",
+      "handler": "CreateMilestone",
+      "core": "backend/internal/business/milestone/domain/milestone.go",
+      "specification": "docs/design/milestone.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/milestones/RepositoryMilestonesView.tsx"
+      ]
+    },
+    {
+      "operationId": "getMilestone",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/repositories/{repositoryId}/milestones/{id}",
+      "owner": "repository.milestones",
+      "adapter": "backend/internal/business/milestone/adapter/http/routes.go",
+      "handler": "GetMilestone",
+      "core": "backend/internal/business/milestone/domain/milestone.go",
+      "specification": "docs/design/milestone.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/milestones/RepositoryMilestonesView.tsx"
+      ]
+    },
+    {
+      "operationId": "updateMilestone",
+      "audience": "public",
+      "method": "PATCH",
+      "path": "/api/v1/repositories/{repositoryId}/milestones/{id}",
+      "owner": "repository.milestones",
+      "adapter": "backend/internal/business/milestone/adapter/http/routes.go",
+      "handler": "UpdateMilestone",
+      "core": "backend/internal/business/milestone/domain/milestone.go",
+      "specification": "docs/design/milestone.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/milestones/RepositoryMilestonesView.tsx"
+      ]
+    },
+    {
       "operationId": "listRepositorySpaces",
       "audience": "public",
       "method": "GET",
@@ -1174,8 +1638,8 @@
       "core": "backend/internal/business/repository/domain/entity/space/space.go",
       "specification": "docs/design/repository.md",
       "consumers": [
-        "frontend/miniapp/src/business/repository/useSpaces.ts",
-        "frontend/miniapp/src/business/journal/WorkContext.tsx"
+        "frontend/miniapp/src/business/journal/WorkContext.tsx",
+        "frontend/miniapp/src/business/repository/useSpaces.ts"
       ]
     },
     {
@@ -1189,8 +1653,8 @@
       "core": "backend/internal/business/repository/domain/entity/space/space.go",
       "specification": "docs/design/repository.md",
       "consumers": [
-        "frontend/miniapp/src/business/repository/Spaces.tsx",
-        "frontend/miniapp/src/business/journal/WorkContext.tsx"
+        "frontend/miniapp/src/business/journal/WorkContext.tsx",
+        "frontend/miniapp/src/business/repository/Spaces.tsx"
       ]
     },
     {
@@ -1206,73 +1670,17 @@
       "consumers": []
     },
     {
-      "operationId": "listJournals",
+      "operationId": "getRepositoryStatistics",
       "audience": "public",
       "method": "GET",
-      "path": "/api/v1/journals",
-      "owner": "journal",
-      "adapter": "backend/internal/business/journal/adapter/http/routes.go",
-      "handler": "ListJournals",
-      "core": "backend/internal/business/journal/application/port/operations.go",
-      "specification": "docs/design/journal.md",
+      "path": "/api/v1/repositories/{repositoryId}/statistics",
+      "owner": "repository.statistics",
+      "adapter": "backend/internal/business/repository/adapter/http/statistics/routes.go",
+      "handler": "GetRepositoryStatistics",
+      "core": "backend/internal/business/repository/domain/entity/statistics/statistics.go",
+      "specification": "docs/design/repository.md",
       "consumers": [
-        "frontend/miniapp/src/business/journal/Workspace.tsx"
-      ]
-    },
-    {
-      "operationId": "createJournal",
-      "audience": "public",
-      "method": "POST",
-      "path": "/api/v1/journals",
-      "owner": "journal",
-      "adapter": "backend/internal/business/journal/adapter/http/routes.go",
-      "handler": "CreateJournal",
-      "core": "backend/internal/business/journal/application/port/operations.go",
-      "specification": "docs/design/journal.md",
-      "consumers": [
-        "frontend/miniapp/src/business/journal/Workspace.tsx"
-      ]
-    },
-    {
-      "operationId": "getJournal",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/journals/{journalId}",
-      "owner": "journal",
-      "adapter": "backend/internal/business/journal/adapter/http/routes.go",
-      "handler": "GetJournal",
-      "core": "backend/internal/business/journal/application/port/operations.go",
-      "specification": "docs/design/journal.md",
-      "consumers": [
-        "frontend/miniapp/src/business/journal/Workspace.tsx"
-      ]
-    },
-    {
-      "operationId": "listInspectionSubmissions",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId}/inspection-submissions",
-      "owner": "project.inspections",
-      "adapter": "backend/internal/business/project/adapter/http/inspections.go",
-      "handler": "ListInspectionSubmissions",
-      "core": "backend/internal/business/project/domain/entity/inspections.go",
-      "specification": "docs/design/project.md",
-      "consumers": [
-        "frontend/miniapp/src/business/project/Inspections.tsx"
-      ]
-    },
-    {
-      "operationId": "submitInspection",
-      "audience": "public",
-      "method": "POST",
-      "path": "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId}/inspection-submissions",
-      "owner": "project.inspections",
-      "adapter": "backend/internal/business/project/adapter/http/inspections.go",
-      "handler": "SubmitInspection",
-      "core": "backend/internal/business/project/domain/entity/inspections.go",
-      "specification": "docs/design/project.md",
-      "consumers": [
-        "frontend/miniapp/src/business/project/Inspections.tsx"
+        "frontend/miniapp/src/business/repository/insights/RepositoryInsightsView.tsx"
       ]
     },
     {
@@ -1346,81 +1754,41 @@
       "specification": "docs/design/wiki.md"
     },
     {
-      "operationId": "getProjectReferenceState",
+      "operationId": "getGroupTeam",
       "audience": "public",
       "method": "GET",
-      "path": "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/reference-state",
-      "owner": "project.references",
-      "adapter": "backend/internal/business/project/adapter/http/references.go",
-      "handler": "GetProjectReferenceState",
-      "core": "backend/internal/business/project/domain/entity/references.go",
-      "specification": "docs/design/project.md",
-      "consumers": [
-        "frontend/miniapp/src/business/project/ProjectItems.tsx"
-      ]
-    },
-    {
-      "operationId": "getOrganizationContext",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/me/organization-context",
-      "owner": "organization",
-      "adapter": "backend/internal/business/organization/adapter/http/routes.go",
-      "handler": "GetOrganizationContext",
-      "core": "backend/internal/business/organization/application/dto/context.go",
-      "specification": "docs/design/organization.md",
-      "consumers": [
-        "frontend/miniapp/src/business/organization/OrganizationSelection.tsx"
-      ]
-    },
-    {
-      "operationId": "selectOrganization",
-      "audience": "public",
-      "method": "PUT",
-      "path": "/api/v1/me/organization-context",
-      "owner": "organization",
-      "adapter": "backend/internal/business/organization/adapter/http/routes.go",
-      "handler": "SelectOrganization",
-      "core": "backend/internal/business/organization/application/dto/context.go",
-      "specification": "docs/design/organization.md",
-      "consumers": [
-        "frontend/miniapp/src/business/organization/OrganizationSelection.tsx"
-      ]
-    },
-    {
-      "operationId": "createOrganization",
-      "audience": "public",
-      "method": "POST",
-      "path": "/api/v1/organizations",
-      "owner": "organization",
-      "adapter": "backend/internal/business/organization/adapter/http/routes.go",
-      "handler": "CreateOrganization",
-      "core": "backend/internal/business/organization/application/dto/context.go",
-      "specification": "docs/design/organization.md",
-      "consumers": []
-    },
-    {
-      "operationId": "transferOrganization",
-      "audience": "public",
-      "method": "PUT",
-      "path": "/api/v1/organizations/{organizationId}/owner",
-      "owner": "organization",
-      "adapter": "backend/internal/business/organization/adapter/http/routes.go",
-      "handler": "TransferOrganization",
-      "core": "backend/internal/business/organization/domain/entity/ownership.go",
-      "specification": "docs/design/organization.md",
-      "consumers": [
-        "frontend/miniapp/src/business/organization/OrganizationPage.tsx"
-      ]
-    },
-    {
-      "operationId": "setTeamManagement",
-      "audience": "public",
-      "method": "PUT",
-      "path": "/api/v1/teams/{teamId}/management",
+      "path": "/api/v1/groups/{groupId}/team",
       "owner": "team",
       "adapter": "backend/internal/business/team/adapter/http/routes.go",
-      "handler": "SetTeamManagement",
+      "handler": "GetGroupTeam",
+      "core": "backend/internal/business/team/adapter/firestore/store.go",
+      "specification": "docs/design/team.md",
+      "consumers": [
+        "frontend/miniapp/src/navigation/home/ResourceSection.tsx"
+      ]
+    },
+    {
+      "operationId": "removeEnterpriseTeam",
+      "audience": "public",
+      "method": "DELETE",
+      "path": "/api/v1/organizations/{organizationId}/enterprise-teams/{teamId}",
+      "owner": "team",
+      "adapter": "backend/internal/business/team/adapter/http/routes.go",
+      "handler": "RemoveEnterpriseTeam",
+      "core": "backend/internal/business/team/adapter/firestore/store.go",
+      "specification": "docs/design/team.md",
+      "consumers": [
+        "frontend/miniapp/src/business/team/TeamActions.tsx"
+      ]
+    },
+    {
+      "operationId": "assignEnterpriseTeam",
+      "audience": "public",
+      "method": "PUT",
+      "path": "/api/v1/organizations/{organizationId}/enterprise-teams/{teamId}",
+      "owner": "team",
+      "adapter": "backend/internal/business/team/adapter/http/routes.go",
+      "handler": "AssignEnterpriseTeam",
       "core": "backend/internal/business/team/adapter/firestore/store.go",
       "specification": "docs/design/team.md",
       "consumers": [
@@ -1442,277 +1810,17 @@
       ]
     },
     {
-      "operationId": "assignEnterpriseTeam",
+      "operationId": "getTeamLineBinding",
       "audience": "public",
-      "method": "PUT",
-      "path": "/api/v1/organizations/{organizationId}/enterprise-teams/{teamId}",
+      "method": "GET",
+      "path": "/api/v1/teams/{teamId}/line-binding",
       "owner": "team",
       "adapter": "backend/internal/business/team/adapter/http/routes.go",
-      "handler": "AssignEnterpriseTeam",
+      "handler": "GetTeamLineBinding",
       "core": "backend/internal/business/team/adapter/firestore/store.go",
       "specification": "docs/design/team.md",
       "consumers": [
         "frontend/miniapp/src/business/team/TeamActions.tsx"
-      ]
-    },
-    {
-      "operationId": "removeEnterpriseTeam",
-      "audience": "public",
-      "method": "DELETE",
-      "path": "/api/v1/organizations/{organizationId}/enterprise-teams/{teamId}",
-      "owner": "team",
-      "adapter": "backend/internal/business/team/adapter/http/routes.go",
-      "handler": "RemoveEnterpriseTeam",
-      "core": "backend/internal/business/team/adapter/firestore/store.go",
-      "specification": "docs/design/team.md",
-      "consumers": [
-        "frontend/miniapp/src/business/team/TeamActions.tsx"
-      ]
-    },
-    {
-      "operationId": "createEnterprise",
-      "audience": "public",
-      "method": "POST",
-      "path": "/api/v1/enterprises",
-      "owner": "enterprise",
-      "adapter": "backend/internal/business/enterprise/adapter/http/routes.go",
-      "handler": "CreateEnterprise",
-      "core": "backend/internal/business/enterprise/adapter/firestore/store.go",
-      "specification": "docs/design/enterprise.md",
-      "consumers": [
-        "frontend/miniapp/src/business/enterprise/Enterprise.tsx"
-      ]
-    },
-    {
-      "operationId": "getEnterprise",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/enterprises/{enterpriseId}",
-      "owner": "enterprise",
-      "adapter": "backend/internal/business/enterprise/adapter/http/routes.go",
-      "handler": "GetEnterprise",
-      "core": "backend/internal/business/enterprise/adapter/firestore/store.go",
-      "specification": "docs/design/enterprise.md",
-      "consumers": [
-        "frontend/miniapp/src/business/enterprise/Enterprise.tsx"
-      ]
-    },
-    {
-      "operationId": "getEnterpriseMembershipState",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/enterprises/{enterpriseId}/membership",
-      "owner": "enterprise",
-      "adapter": "backend/internal/business/enterprise/adapter/http/routes.go",
-      "handler": "GetEnterpriseMembershipState",
-      "core": "backend/internal/business/enterprise/adapter/firestore/store.go",
-      "specification": "docs/design/enterprise.md",
-      "consumers": [
-        "frontend/miniapp/src/business/enterprise/Enterprise.tsx"
-      ]
-    },
-    {
-      "operationId": "setEnterpriseMemberRole",
-      "audience": "public",
-      "method": "PUT",
-      "path": "/api/v1/enterprises/{enterpriseId}/membership",
-      "owner": "enterprise",
-      "adapter": "backend/internal/business/enterprise/adapter/http/routes.go",
-      "handler": "SetEnterpriseMemberRole",
-      "core": "backend/internal/business/enterprise/adapter/firestore/store.go",
-      "specification": "docs/design/enterprise.md",
-      "consumers": [
-        "frontend/miniapp/src/business/enterprise/Enterprise.tsx"
-      ]
-    },
-    {
-      "operationId": "attachEnterpriseOrganization",
-      "audience": "public",
-      "method": "POST",
-      "path": "/api/v1/enterprises/{enterpriseId}/organizations",
-      "owner": "enterprise",
-      "adapter": "backend/internal/business/enterprise/adapter/http/routes.go",
-      "handler": "AttachEnterpriseOrganization",
-      "core": "backend/internal/business/enterprise/adapter/firestore/store.go",
-      "specification": "docs/design/enterprise.md",
-      "consumers": [
-        "frontend/miniapp/src/business/enterprise/Enterprise.tsx"
-      ]
-    },
-    {
-      "operationId": "extractObjectCandidates",
-      "audience": "public",
-      "method": "POST",
-      "path": "/api/v1/repositories/{repositoryId}/objects/candidates",
-      "owner": "object",
-      "adapter": "backend/internal/business/object/adapter/http/routes.go",
-      "handler": "ExtractObjectCandidates",
-      "core": "backend/internal/business/object/domain/entity/object.go",
-      "specification": "docs/design/object.md",
-      "consumers": [
-        "frontend/miniapp/src/business/document-recognition/DocumentRecognitionCandidates.tsx"
-      ]
-    },
-    {
-      "operationId": "ExtractPopplerText",
-      "audience": "public",
-      "method": "POST",
-      "path": "/api/v1/tools/poppler/extractions",
-      "owner": "object.poppler",
-      "adapter": "backend/internal/business/object/adapter/http/document/pdf_text_extraction.go",
-      "handler": "ExtractPopplerText",
-      "core": "backend/internal/business/object/application/document/document.go",
-      "specification": "docs/architecture/integration.md",
-      "consumers": [
-        "frontend/miniapp/src/business/pdf-text-extraction/PDFTextExtraction.tsx"
-      ]
-    },
-    {
-      "operationId": "listOrganizationMembers",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/organizations/{organizationId}/members",
-      "owner": "membership",
-      "adapter": "backend/internal/business/membership/adapter/http/members.go",
-      "handler": "ListOrganizationMembers",
-      "core": "backend/internal/business/membership/application/members.go",
-      "specification": "docs/design/authorization.md",
-      "consumers": [
-        "frontend/miniapp/src/business/organization/OrganizationPage.tsx"
-      ]
-    },
-    {
-      "operationId": "leaveOrganization",
-      "audience": "public",
-      "method": "DELETE",
-      "path": "/api/v1/organizations/{organizationId}/membership",
-      "owner": "membership",
-      "adapter": "backend/internal/business/membership/adapter/http/members.go",
-      "handler": "LeaveOrganization",
-      "core": "backend/internal/business/membership/application/members.go",
-      "specification": "docs/design/authorization.md",
-      "consumers": [
-        "frontend/miniapp/src/business/organization/OrganizationPage.tsx"
-      ]
-    },
-    {
-      "operationId": "removeOrganizationMember",
-      "audience": "public",
-      "method": "DELETE",
-      "path": "/api/v1/organizations/{organizationId}/members/{memberId}",
-      "owner": "membership",
-      "adapter": "backend/internal/business/membership/adapter/http/members.go",
-      "handler": "RemoveOrganizationMember",
-      "core": "backend/internal/business/membership/application/members.go",
-      "specification": "docs/design/authorization.md",
-      "consumers": [
-        "frontend/miniapp/src/business/organization/OrganizationPage.tsx"
-      ]
-    },
-    {
-      "operationId": "listObjectTemplates",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/repositories/{repositoryId}/object-templates",
-      "owner": "object",
-      "adapter": "backend/internal/business/object/adapter/http/templates.go",
-      "handler": "ListObjectTemplates",
-      "core": "backend/internal/business/object/domain/template/version.go",
-      "specification": "docs/design/object.md",
-      "consumers": []
-    },
-    {
-      "operationId": "createObjectTemplate",
-      "audience": "public",
-      "method": "POST",
-      "path": "/api/v1/repositories/{repositoryId}/object-templates",
-      "owner": "object",
-      "adapter": "backend/internal/business/object/adapter/http/templates.go",
-      "handler": "CreateObjectTemplate",
-      "core": "backend/internal/business/object/domain/template/version.go",
-      "specification": "docs/design/object.md",
-      "consumers": []
-    },
-    {
-      "operationId": "getObjectTemplate",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/repositories/{repositoryId}/object-templates/{id}",
-      "owner": "object",
-      "adapter": "backend/internal/business/object/adapter/http/templates.go",
-      "handler": "GetObjectTemplate",
-      "core": "backend/internal/business/object/domain/template/version.go",
-      "specification": "docs/design/object.md",
-      "consumers": []
-    },
-    {
-      "operationId": "instantiateObjectTemplate",
-      "audience": "public",
-      "method": "POST",
-      "path": "/api/v1/repositories/{repositoryId}/object-templates/{id}/instances",
-      "owner": "object",
-      "adapter": "backend/internal/business/object/adapter/http/templates.go",
-      "handler": "InstantiateObjectTemplate",
-      "core": "backend/internal/business/object/domain/template/version.go",
-      "specification": "docs/design/object.md",
-      "consumers": [
-        "frontend/miniapp/src/business/object-templates/ObjectTemplates.tsx"
-      ]
-    },
-    {
-      "operationId": "listPersonalObjectTemplates",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/object-templates",
-      "owner": "object",
-      "adapter": "backend/internal/business/object/adapter/http/templates.go",
-      "handler": "ListPersonalObjectTemplates",
-      "core": "backend/internal/business/object/domain/template/version.go",
-      "specification": "docs/design/object.md",
-      "consumers": [
-        "frontend/miniapp/src/business/object-templates/ObjectTemplates.tsx"
-      ]
-    },
-    {
-      "operationId": "createPersonalObjectTemplate",
-      "audience": "public",
-      "method": "POST",
-      "path": "/api/v1/object-templates",
-      "owner": "object",
-      "adapter": "backend/internal/business/object/adapter/http/templates.go",
-      "handler": "CreatePersonalObjectTemplate",
-      "core": "backend/internal/business/object/domain/template/version.go",
-      "specification": "docs/design/object.md",
-      "consumers": [
-        "frontend/miniapp/src/business/object-templates/ObjectTemplates.tsx"
-      ]
-    },
-    {
-      "operationId": "prepareObjectTemplateDraft",
-      "audience": "public",
-      "method": "POST",
-      "path": "/api/v1/object-template-drafts",
-      "owner": "object",
-      "adapter": "backend/internal/business/object/adapter/http/drafts.go",
-      "handler": "PrepareObjectTemplateDraft",
-      "core": "backend/internal/business/object/application/drafts.go",
-      "specification": "docs/design/object.md",
-      "consumers": [
-        "frontend/miniapp/src/business/object-templates/ObjectTemplatePreparation.tsx"
-      ]
-    },
-    {
-      "operationId": "listObjectQuantityChanges",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/repositories/{repositoryId}/object-quantity-changes",
-      "owner": "object",
-      "adapter": "backend/internal/business/object/adapter/http/routes.go",
-      "handler": "ListObjectQuantityChanges",
-      "core": "backend/internal/business/object/domain/entity/object.go",
-      "specification": "docs/design/object.md",
-      "consumers": [
-        "frontend/miniapp/src/business/object/QuantityHistory.tsx"
       ]
     },
     {
@@ -1730,41 +1838,13 @@
       ]
     },
     {
-      "operationId": "createRepository",
+      "operationId": "setTeamManagement",
       "audience": "public",
       "method": "PUT",
-      "path": "/api/v1/repositories/{id}",
-      "owner": "repository",
-      "adapter": "backend/internal/business/repository/adapter/http/routes.go",
-      "handler": "CreateRepository",
-      "core": "backend/internal/business/repository/adapter/firestore/governance.go",
-      "specification": "docs/design/repository.md",
-      "consumers": [
-        "frontend/miniapp/src/business/repository/Governance.tsx"
-      ]
-    },
-    {
-      "operationId": "setRepositoryLineBinding",
-      "audience": "public",
-      "method": "PUT",
-      "path": "/api/v1/repositories/{id}/line-binding",
-      "owner": "repository",
-      "adapter": "backend/internal/business/repository/adapter/http/routes.go",
-      "handler": "SetRepositoryLineBinding",
-      "core": "backend/internal/business/repository/adapter/firestore/governance.go",
-      "specification": "docs/design/repository.md",
-      "consumers": [
-        "frontend/miniapp/src/business/repository/Governance.tsx"
-      ]
-    },
-    {
-      "operationId": "getTeamLineBinding",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/teams/{teamId}/line-binding",
+      "path": "/api/v1/teams/{teamId}/management",
       "owner": "team",
       "adapter": "backend/internal/business/team/adapter/http/routes.go",
-      "handler": "GetTeamLineBinding",
+      "handler": "SetTeamManagement",
       "core": "backend/internal/business/team/adapter/firestore/store.go",
       "specification": "docs/design/team.md",
       "consumers": [
@@ -1772,91 +1852,38 @@
       ]
     },
     {
-      "operationId": "getRepositoryLineBinding",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/repositories/{id}/line-binding",
-      "owner": "repository",
-      "adapter": "backend/internal/business/repository/adapter/http/routes.go",
-      "handler": "GetRepositoryLineBinding",
-      "core": "backend/internal/business/repository/adapter/firestore/governance.go",
-      "specification": "docs/design/repository.md",
+      "operationId": "runSummary",
+      "audience": "internal",
+      "method": "POST",
+      "path": "/internal/summary",
+      "owner": "summary.summarization",
+      "adapter": "backend/internal/business/summary/adapter/http/summarization/summary.go",
+      "handler": "SummaryWorker",
+      "core": "backend/internal/business/summary/domain/entity/summarization/summary.go",
+      "specification": "docs/design/summary.md",
       "consumers": [
-        "frontend/miniapp/src/business/repository/Governance.tsx"
-      ]
-    },
-    {
-      "operationId": "getGroupTeam",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/groups/{groupId}/team",
-      "owner": "team",
-      "adapter": "backend/internal/business/team/adapter/http/routes.go",
-      "handler": "GetGroupTeam",
-      "core": "backend/internal/business/team/adapter/firestore/store.go",
-      "specification": "docs/design/team.md",
-      "consumers": [
-        "frontend/miniapp/src/navigation/home/ResourceSection.tsx"
-      ]
-    },
-    {
-      "operationId": "getGroupRepository",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/groups/{groupId}/repository",
-      "owner": "repository",
-      "adapter": "backend/internal/business/repository/adapter/http/routes.go",
-      "handler": "GetGroupRepository",
-      "core": "backend/internal/business/repository/adapter/firestore/governance.go",
-      "specification": "docs/design/repository.md",
-      "consumers": [
-        "frontend/miniapp/src/navigation/home/ResourceSection.tsx"
-      ]
-    },
-    {
-      "operationId": "setTeamMember",
-      "audience": "public",
-      "method": "PUT",
-      "path": "/api/v1/teams/{teamId}/members/{userId}",
-      "owner": "membership",
-      "adapter": "backend/internal/business/membership/adapter/http/members.go",
-      "handler": "SetTeamMember",
-      "core": "backend/internal/business/membership/application/team_members.go",
-      "specification": "docs/design/authorization.md",
-      "consumers": [
-        "frontend/miniapp/src/business/team/TeamPeople.tsx"
-      ]
-    },
-    {
-      "operationId": "listTeamMembers",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/teams/{teamId}/members",
-      "owner": "membership",
-      "adapter": "backend/internal/business/membership/adapter/http/members.go",
-      "handler": "ListTeamMembers",
-      "core": "backend/internal/business/membership/adapter/firestore/team_members.go",
-      "specification": "docs/design/authorization.md",
-      "consumers": [
-        "frontend/miniapp/src/business/team/TeamPeople.tsx"
-      ]
-    },
-    {
-      "operationId": "setGroupBindingRequest",
-      "audience": "public",
-      "method": "PUT",
-      "path": "/api/v1/groups/{id}/binding-requests/{requestId}",
-      "owner": "group",
-      "adapter": "backend/internal/business/authorization/adapter/http/room.go",
-      "handler": "SetGroupBindingRequest",
-      "core": "backend/internal/business/authorization/application/room.go",
-      "specification": "docs/design/authorization.md",
-      "consumers": [
-        "frontend/miniapp/src/navigation/home/GroupBindingRequest.tsx"
-      ]
+        "backend/internal/business/summary/adapter/messaging/cloudtasks/queue.go"
+      ],
+      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
     }
   ],
   "events": [
+    {
+      "owner": "attendance.board",
+      "action": "Board",
+      "contract": "docs/design/attendance.md",
+      "adapter": "backend/internal/business/attendance/adapter/line/board.go",
+      "handler": "replyGroupStatus",
+      "note": "Existing LINE-only query; no public HTTP operation."
+    },
+    {
+      "owner": "organization",
+      "action": "Create organization or enterprise in private chat",
+      "contract": "docs/design/authorization.md",
+      "adapter": "backend/internal/business/organization/adapter/line/creation_line.go",
+      "handler": "CreationHandler",
+      "note": "Verified private LINE messages drive the transactional naming prompt and replay-safe creation."
+    },
     {
       "owner": "repository",
       "action": "Observe",
@@ -1888,37 +1915,14 @@
       "adapter": "backend/internal/business/weather/adapter/line/forecast/forecast.go",
       "handler": "ReplyForEvent",
       "note": "LINE location event; no public HTTP operation."
-    },
-    {
-      "owner": "attendance.board",
-      "action": "Board",
-      "contract": "docs/design/attendance.md",
-      "adapter": "backend/internal/business/attendance/adapter/line/board.go",
-      "handler": "replyGroupStatus",
-      "note": "Existing LINE-only query; no public HTTP operation."
-    },
-    {
-      "owner": "organization",
-      "action": "Create organization or enterprise in private chat",
-      "contract": "docs/design/authorization.md",
-      "adapter": "backend/internal/business/organization/adapter/line/creation_line.go",
-      "handler": "CreationHandler",
-      "note": "Verified private LINE messages drive the transactional naming prompt and replay-safe creation."
     }
   ],
   "resources": [
     {
-      "entity": "Repository",
-      "collection": "repositories",
-      "path": "/api/v1/repositories",
-      "owner": "repository",
-      "kind": "resource"
-    },
-    {
-      "entity": "AttendanceRecord",
-      "collection": "records",
-      "path": "/api/v1/attendance/records",
-      "owner": "attendance.records",
+      "entity": "CorrectionReview",
+      "collection": "corrections",
+      "path": "/api/v1/attendance/corrections",
+      "owner": "attendance.corrections",
       "kind": "resource"
     },
     {
@@ -1929,13 +1933,6 @@
       "kind": "resource"
     },
     {
-      "entity": "GroupItem",
-      "collection": "groups",
-      "path": "/api/v1/attendance/groups",
-      "owner": "attendance.records",
-      "kind": "projection"
-    },
-    {
       "entity": "PunchResponse",
       "collection": "punches",
       "path": "/api/v1/attendance/punches",
@@ -1943,17 +1940,17 @@
       "kind": "command-result"
     },
     {
-      "entity": "CorrectionReview",
-      "collection": "corrections",
-      "path": "/api/v1/attendance/corrections",
-      "owner": "attendance.corrections",
-      "kind": "resource"
+      "entity": "GroupItem",
+      "collection": "groups",
+      "path": "/api/v1/attendance/groups",
+      "owner": "attendance.records",
+      "kind": "projection"
     },
     {
-      "entity": "Issue",
-      "collection": "issues",
-      "path": "/api/v1/repositories/{repositoryId}/issues",
-      "owner": "issue",
+      "entity": "AttendanceRecord",
+      "collection": "records",
+      "path": "/api/v1/attendance/records",
+      "owner": "attendance.records",
       "kind": "resource"
     },
     {
@@ -1971,6 +1968,97 @@
       "kind": "resource"
     },
     {
+      "entity": "Enterprise",
+      "collection": "enterprises",
+      "path": "/api/v1/enterprises",
+      "owner": "enterprise",
+      "kind": "resource"
+    },
+    {
+      "entity": "Group",
+      "collection": "groups",
+      "path": "/api/v1/groups",
+      "owner": "group",
+      "kind": "resource"
+    },
+    {
+      "entity": "Issue",
+      "collection": "issues",
+      "path": "/api/v1/repositories/{repositoryId}/issues",
+      "owner": "issue",
+      "kind": "resource"
+    },
+    {
+      "entity": "Journal",
+      "collection": "journals",
+      "path": "/api/v1/journals",
+      "owner": "journal",
+      "kind": "resource"
+    },
+    {
+      "entity": "TeamMember",
+      "collection": "members",
+      "path": "/api/v1/teams/{teamId}/members",
+      "owner": "membership",
+      "kind": "projection"
+    },
+    {
+      "entity": "ObjectTemplateDraft",
+      "collection": "object-template-drafts",
+      "path": "/api/v1/object-template-drafts",
+      "owner": "object",
+      "kind": "resource"
+    },
+    {
+      "entity": "ObjectTemplate",
+      "collection": "object-templates",
+      "path": "/api/v1/object-templates",
+      "owner": "object",
+      "kind": "resource"
+    },
+    {
+      "entity": "Object",
+      "collection": "objects",
+      "path": "/api/v1/repositories/{repositoryId}/objects",
+      "owner": "object",
+      "kind": "resource"
+    },
+    {
+      "entity": "PopplerText",
+      "collection": "extractions",
+      "path": "/api/v1/tools/poppler/extractions",
+      "owner": "object.poppler",
+      "kind": "command-result"
+    },
+    {
+      "entity": "Organization",
+      "collection": "organizations",
+      "path": "/api/v1/organizations",
+      "owner": "organization",
+      "kind": "resource"
+    },
+    {
+      "entity": "Project",
+      "collection": "projects",
+      "path": "/api/v1/owners/{ownerType}/{ownerId}/projects",
+      "owner": "project.group",
+      "kind": "resource"
+    },
+    {
+      "entity": "ProjectItem",
+      "collection": "items",
+      "path": "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items",
+      "owner": "project.group",
+      "kind": "resource"
+    },
+    {
+      "entity": "Repository",
+      "collection": "repositories",
+      "path": "/api/v1/repositories",
+      "owner": "repository",
+      "kind": "resource"
+    },
+    {
       "entity": "Label",
       "collection": "labels",
       "path": "/api/v1/repositories/{repositoryId}/labels",
@@ -1985,106 +2073,130 @@
       "kind": "resource"
     },
     {
-      "entity": "ProjectItem",
-      "collection": "items",
-      "path": "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items",
-      "owner": "project.group",
-      "kind": "resource"
-    },
-    {
-      "entity": "Group",
-      "collection": "groups",
-      "path": "/api/v1/groups",
-      "owner": "group",
-      "kind": "resource"
-    },
-    {
-      "entity": "Project",
-      "collection": "projects",
-      "path": "/api/v1/owners/{ownerType}/{ownerId}/projects",
-      "owner": "project.group",
-      "kind": "resource"
-    },
-    {
-      "entity": "Object",
-      "collection": "objects",
-      "path": "/api/v1/repositories/{repositoryId}/objects",
-      "owner": "object",
-      "kind": "resource"
-    },
-    {
-      "entity": "Journal",
-      "collection": "journals",
-      "path": "/api/v1/journals",
-      "owner": "journal",
-      "kind": "resource"
-    },
-    {
       "entity": "WikiPage",
       "collection": "wiki-pages",
       "path": "/api/v1/repositories/{repositoryId}/wiki-pages",
       "owner": "repository.wiki",
       "kind": "resource"
-    },
-    {
-      "entity": "Organization",
-      "collection": "organizations",
-      "path": "/api/v1/organizations",
-      "owner": "organization",
-      "kind": "resource"
-    },
-    {
-      "entity": "Enterprise",
-      "collection": "enterprises",
-      "path": "/api/v1/enterprises",
-      "owner": "enterprise",
-      "kind": "resource"
-    },
-    {
-      "entity": "PopplerText",
-      "collection": "extractions",
-      "path": "/api/v1/tools/poppler/extractions",
-      "owner": "object.poppler",
-      "kind": "command-result"
-    },
-    {
-      "entity": "ObjectTemplate",
-      "collection": "object-templates",
-      "path": "/api/v1/object-templates",
-      "owner": "object",
-      "kind": "resource"
-    },
-    {
-      "entity": "ObjectTemplateDraft",
-      "collection": "object-template-drafts",
-      "path": "/api/v1/object-template-drafts",
-      "owner": "object",
-      "kind": "resource"
-    },
-    {
-      "entity": "TeamMember",
-      "collection": "members",
-      "path": "/api/v1/teams/{teamId}/members",
-      "owner": "membership",
-      "kind": "projection"
     }
   ],
   "namingExceptions": {
-    "/api/v1/explore": "Read-only cross-resource discovery query; it does not own discovered resources.",
     "/api/v1/attendance/daily-headcount": "Read-only attendance aggregate scoped to one authorized group and work date.",
-    "/api/v1/miniapp/config": "Existing public configuration singleton.",
-    "/api/v1/me": "Existing current-actor singleton.",
-    "/api/v1/session": "Existing session singleton; keep public compatibility.",
-    "/api/v1/session/refresh": "Existing session action.",
     "/api/v1/attendance/launch": "Existing launch exchange, not a resource collection.",
     "/api/v1/attendance/monthly": "Existing deprecated monthly query.",
     "/api/v1/attendance/monthly/summary": "Existing monthly summary query.",
-    "/internal/summary": "Existing internal worker action; do not rename task URL.",
-    "/api/v1/me/organization-context": "Current user organization selection.",
-    "/api/v1/teams/{teamId}/management": "Singleton management scope of a LINE team.",
-    "/api/v1/teams/{teamId}/line-binding": "Singleton LINE chat link for a Team.",
-    "/api/v1/repositories/{id}/line-binding": "Singleton LINE chat link for a Repository.",
+    "/api/v1/explore": "Read-only cross-resource discovery query; it does not own discovered resources.",
+    "/api/v1/groups/{groupId}/repository": "Singleton repository linked to the external group.",
     "/api/v1/groups/{groupId}/team": "Singleton team linked to the external group.",
-    "/api/v1/groups/{groupId}/repository": "Singleton repository linked to the external group."
+    "/api/v1/me": "Existing current-actor singleton.",
+    "/api/v1/me/organization-context": "Current user organization selection.",
+    "/api/v1/miniapp/config": "Existing public configuration singleton.",
+    "/api/v1/repositories/{id}/line-binding": "Singleton LINE chat link for a Repository.",
+    "/api/v1/session": "Existing session singleton; keep public compatibility.",
+    "/api/v1/session/refresh": "Existing session action.",
+    "/api/v1/teams/{teamId}/line-binding": "Singleton LINE chat link for a Team.",
+    "/api/v1/teams/{teamId}/management": "Singleton management scope of a LINE team.",
+    "/internal/summary": "Existing internal worker action; do not rename task URL."
+  },
+  "diagnostics": [
+    {
+      "operationId": "validateLocation",
+      "method": "POST",
+      "path": "/api/location/validate",
+      "contract": "api/diagnostics/openapi.yaml",
+      "adapter": "backend/internal/transport/http/geolocation.go",
+      "handler": "handleGeolocationValidation",
+      "specification": "docs/architecture/integration.md",
+      "consumers": [
+        "frontend/miniapp/src/diagnostics/geolocation-test/GeolocationTest.tsx"
+      ]
+    }
+  ],
+  "lineDispatch": {
+    "wiring": "backend/internal/bootstrap/line.go",
+    "specification": "docs/design/line_commands.md",
+    "earlyCommands": [
+      {
+        "owner": "membership",
+        "action": "Organization invitations",
+        "binding": "membershipline.Handler(invitations)",
+        "adapter": "backend/internal/business/membership/adapter/line/invitations.go",
+        "handler": "Handler"
+      },
+      {
+        "owner": "organization",
+        "action": "Create organization or enterprise",
+        "binding": "organizationline.CreationHandler(creation, appURL)",
+        "adapter": "backend/internal/business/organization/adapter/line/creation_line.go",
+        "handler": "CreationHandler"
+      },
+      {
+        "owner": "repository",
+        "action": "My Engineering",
+        "binding": "repoline.EngineeringHandler(appURL, catalog)",
+        "adapter": "backend/internal/business/repository/adapter/line/my_engineering.go",
+        "handler": "EngineeringHandler"
+      }
+    ],
+    "observers": [
+      {
+        "owner": "team",
+        "action": "Observe LINE group for Team",
+        "binding": "groups.Observe",
+        "adapter": "backend/internal/business/team/adapter/line/observer.go",
+        "handler": "Observe"
+      },
+      {
+        "owner": "repository",
+        "action": "Observe LINE group for Repository",
+        "binding": "repositories.Observe",
+        "adapter": "backend/internal/business/repository/adapter/line/observer.go",
+        "handler": "Observe"
+      }
+    ],
+    "commands": [
+      {
+        "owner": "summary.summarization",
+        "action": "Request summary",
+        "binding": "summaries.Handler()",
+        "adapter": "backend/internal/business/summary/adapter/line/commands.go",
+        "handler": "Handler"
+      },
+      {
+        "owner": "summary.messagecollection",
+        "action": "Collect, edit or recall summary source messages",
+        "binding": "summaries.Collect",
+        "adapter": "backend/internal/business/summary/adapter/line/collection.go",
+        "handler": "Collect"
+      },
+      {
+        "owner": "attendance.punch",
+        "action": "Attendance commands and postbacks",
+        "binding": "punches.Handler()",
+        "adapter": "backend/internal/business/attendance/adapter/line/attendance.go",
+        "handler": "Handler"
+      },
+      {
+        "owner": "weather.forecast",
+        "action": "Forecast from LINE group location",
+        "binding": "weather.Handler(client)",
+        "adapter": "backend/internal/business/weather/adapter/line/forecast/forecast.go",
+        "handler": "Handler"
+      },
+      {
+        "owner": "object",
+        "action": "Open personal object templates",
+        "binding": "objectline.Handler(appURL)",
+        "adapter": "backend/internal/business/object/adapter/line/webhook.go",
+        "handler": "Handler"
+      },
+      {
+        "owner": "navigation",
+        "action": "Menu, help and MINI App navigation",
+        "binding": "navigation.Menu{",
+        "adapter": "backend/internal/transport/line/navigation/events.go",
+        "handler": "Handler"
+      }
+    ]
   }
 }

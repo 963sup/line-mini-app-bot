@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { dirname, join, resolve, sep } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { checkDispatch, type DispatchOperation } from "./check_dispatch.mts";
 
 import { checkResourceSemantics, type ResourceEntry } from "./check_resource_semantics.mts";
@@ -12,6 +12,23 @@ interface Operation extends DispatchOperation {
   specification: string;
   consumers: string[];
 }
+interface Diagnostic {
+  operationId: string;
+  method: string;
+  path: string;
+  contract: string;
+  adapter: string;
+  handler: string;
+  specification: string;
+  consumers: string[];
+}
+interface LineEntry {
+  owner: string;
+  action: string;
+  binding: string;
+  adapter: string;
+  handler: string;
+}
 interface Inventory {
   schemaVersion: number;
   operations: Operation[];
@@ -21,6 +38,14 @@ interface Inventory {
   >;
   resources: ResourceEntry[];
   namingExceptions: Record<string, string>;
+  diagnostics: Diagnostic[];
+  lineDispatch: {
+    wiring: string;
+    specification: string;
+    earlyCommands: LineEntry[];
+    observers: LineEntry[];
+    commands: LineEntry[];
+  };
   events: {
     owner: string;
     contract: string;
@@ -231,6 +256,87 @@ for (const event of inventory.events) {
   assert(hasHandler(source(event.adapter), event.handler), "Missing event adapter");
   assert(event.owner && event.action && event.note, "Incomplete event contract");
 }
+
+const frontendRoutes = new Map(
+  [
+    ...inventory.operations.filter(({ audience }) => audience === "public"),
+    ...inventory.diagnostics,
+  ].map((operation) => [`${operation.method} ${operation.path}`, operation]),
+);
+for (const operation of inventory.diagnostics) {
+  const contractText = source(operation.contract);
+  assert(
+    contractText.includes(`  ${operation.path}:\n`),
+    `Missing diagnostic path: ${operation.path}`,
+  );
+  assert(
+    contractText.includes(`operationId: ${operation.operationId}\n`),
+    `Missing diagnostic operation: ${operation.operationId}`,
+  );
+  const adapter = source(operation.adapter);
+  assert(
+    hasHandler(adapter, operation.handler),
+    `Missing diagnostic handler: ${operation.handler}`,
+  );
+  assert(
+    adapter.includes(`"${operation.method} ${operation.path}"`),
+    `Missing diagnostic registration: ${operation.path}`,
+  );
+  source(operation.specification);
+  for (const consumer of operation.consumers) {
+    assert(
+      source(consumer).includes(`"${operation.path}"`),
+      `Stale diagnostic consumer: ${consumer}`,
+    );
+  }
+}
+const frontend = join(root, "frontend/miniapp/src");
+for (const file of readdirSync(frontend, { recursive: true, withFileTypes: true })) {
+  if (!file.isFile() || !/\.tsx?$/.test(file.name)) continue;
+  const path = relative(root, join(file.parentPath, file.name));
+  const calls = source(path).matchAll(
+    /\.\s*(GET|POST|PUT|PATCH|DELETE)\s*\(\s*["'](\/api\/[^"']+)["']/g,
+  );
+  for (const [, method, route] of calls) {
+    const operation = frontendRoutes.get(`${method} ${route}`);
+    assert(operation, `Unregistered frontend operation: ${method} ${route} in ${path}`);
+    assert(
+      operation.consumers.includes(path),
+      `Unlisted consumer: ${operation.operationId}: ${path}`,
+    );
+  }
+}
+
+const dispatch = inventory.lineDispatch;
+const wiring = source(dispatch.wiring);
+source(dispatch.specification);
+for (const [stage, entries] of [
+  ["EarlyCommands", dispatch.earlyCommands],
+  ["Observers", dispatch.observers],
+  ["Commands", dispatch.commands],
+] as const) {
+  const header = new RegExp(`^\\s+${stage}: `, "m").exec(wiring);
+  assert(header, `Missing LINE dispatch stage: ${stage}`);
+  const start = header.index + header[0].length;
+  const end = wiring.indexOf("\n\t\t},", start);
+  assert(end > start, `Missing LINE dispatch stage boundary: ${stage}`);
+  const lines = wiring.slice(start, end).trim().split("\n").slice(1);
+  assert.equal(lines.length, entries.length, `LINE dispatch count differs: ${stage}`);
+  for (const [index, entry] of entries.entries()) {
+    assert(
+      Object.hasOwn(inventory.capabilities, entry.owner) || entry.owner === "navigation",
+      `Unknown LINE owner: ${entry.owner}`,
+    );
+    assert(
+      entry.action && hasHandler(source(entry.adapter), entry.handler),
+      `Missing LINE handler: ${entry.action}`,
+    );
+    assert(
+      lines[index]?.includes(entry.binding),
+      `LINE dispatch differs: ${stage}/${entry.action}`,
+    );
+  }
+}
 console.log(
-  `PASS: ${operations.size} operations, ${docs.size} contract sources, ${inventory.events.length} event entries; ownership, references, naming and dispatch`,
+  `PASS: ${operations.size} operations, ${inventory.diagnostics.length} diagnostics, ${docs.size} contract sources, ${inventory.events.length} event entries, ${dispatch.earlyCommands.length + dispatch.observers.length + dispatch.commands.length} LINE dispatch entries; ownership, consumers, references, naming and dispatch`,
 );
