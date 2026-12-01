@@ -21,7 +21,7 @@ type Service struct {
 	Store   projectApplicationPort.Store
 }
 
-func (s *Service) resolveProjectScope(ctx context.Context, actor, ownerType, id string) (projectApplicationPort.Scope, error) {
+func (s *Service) authorizeOwnerScope(ctx context.Context, actor, ownerType, id string) (projectApplicationPort.Scope, error) {
 	if s == nil || s.Sources == nil || s.Store == nil {
 		return projectApplicationPort.Scope{}, projectDomainEntity.ErrUnavailable
 	}
@@ -80,7 +80,7 @@ func (s *Service) committed(ctx context.Context, r projectApplicationPort.Scope,
 }
 
 func (s *Service) List(ctx context.Context, actor, ownerType, ownerID, cursor string) (projectApplicationDto.Page, error) {
-	r, e := s.resolveProjectScope(ctx, actor, ownerType, ownerID)
+	r, e := s.authorizeOwnerScope(ctx, actor, ownerType, ownerID)
 	if e != nil {
 		return projectApplicationDto.Page{}, e
 	}
@@ -100,7 +100,7 @@ func (s *Service) List(ctx context.Context, actor, ownerType, ownerID, cursor st
 }
 
 func (s *Service) Get(ctx context.Context, actor, ownerType, ownerID, id string) (projectDomainEntity.Project, error) {
-	r, e := s.resolveProjectScope(ctx, actor, ownerType, ownerID)
+	r, e := s.authorizeOwnerScope(ctx, actor, ownerType, ownerID)
 	if e != nil {
 		return projectDomainEntity.Project{}, e
 	}
@@ -115,7 +115,7 @@ func (s *Service) Get(ctx context.Context, actor, ownerType, ownerID, id string)
 }
 
 func (s *Service) Create(ctx context.Context, actor, ownerType, ownerID, key string, c projectDomainEntity.Content) (projectDomainEntity.Project, error) {
-	r, e := s.resolveProjectScope(ctx, actor, ownerType, ownerID)
+	r, e := s.authorizeOwnerScope(ctx, actor, ownerType, ownerID)
 	if e != nil {
 		return projectDomainEntity.Project{}, e
 	}
@@ -142,7 +142,7 @@ func (s *Service) Create(ctx context.Context, actor, ownerType, ownerID, key str
 }
 
 func (s *Service) Update(ctx context.Context, actor, ownerType, ownerID, id string, input projectDomainEntity.Update) (projectDomainEntity.Project, error) {
-	r, e := s.resolveProjectScope(ctx, actor, ownerType, ownerID)
+	r, e := s.authorizeOwnerScope(ctx, actor, ownerType, ownerID)
 	if e != nil {
 		return projectDomainEntity.Project{}, e
 	}
@@ -225,7 +225,7 @@ func updateProject(work projectApplicationPort.UpdateWork, actor string, input p
 }
 
 func (s *Service) ListItems(ctx context.Context, actor, ownerType, ownerID, id, cursor string) (projectDomainEntity.ItemPage, error) {
-	r, e := s.resolveProjectScope(ctx, actor, ownerType, ownerID)
+	r, e := s.authorizeOwnerScope(ctx, actor, ownerType, ownerID)
 	if e != nil {
 		return projectDomainEntity.ItemPage{}, e
 	}
@@ -247,7 +247,7 @@ func (s *Service) ListItems(ctx context.Context, actor, ownerType, ownerID, id, 
 }
 
 func (s *Service) ChangeItem(ctx context.Context, actor, ownerType, ownerID, id, target string, add bool, version int64) (projectDomainEntity.Project, error) {
-	r, e := s.resolveProjectScope(ctx, actor, ownerType, ownerID)
+	r, e := s.authorizeOwnerScope(ctx, actor, ownerType, ownerID)
 	if e != nil {
 		return projectDomainEntity.Project{}, e
 	}

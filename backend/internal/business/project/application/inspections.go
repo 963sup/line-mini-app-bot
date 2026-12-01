@@ -19,7 +19,7 @@ func (s *Service) Inspections(ctx context.Context, actor, ownerType, ownerID, pr
 			return nil, projectDomainEntity.ErrInput
 		}
 	}
-	scope, _, err := s.projectScope(ctx, actor, ownerType, ownerID, projectID)
+	scope, _, err := s.loadProjectWithSourceScope(ctx, actor, ownerType, ownerID, projectID)
 	if err != nil {
 		return nil, err
 	}

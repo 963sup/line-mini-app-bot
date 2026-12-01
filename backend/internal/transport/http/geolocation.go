@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-type locationInput struct {
+type geolocationValidationRequest struct {
 	Latitude       *float64   `json:"latitude"`
 	Longitude      *float64   `json:"longitude"`
 	AccuracyMeters *float64   `json:"accuracyMeters"`
@@ -19,11 +19,11 @@ type locationInput struct {
 
 func RegisterGeolocationValidation(mux *http.ServeMux) {
 	protection := http.NewCrossOriginProtection()
-	mux.Handle("POST /api/location/validate", protection.Handler(http.HandlerFunc(validateLocation)))
+	mux.Handle("POST /api/location/validate", protection.Handler(http.HandlerFunc(handleGeolocationValidation)))
 }
 
-// validateLocation is a public, stateless diagnostic. It grants no attendance or identity claims.
-func validateLocation(w http.ResponseWriter, r *http.Request) {
+// handleGeolocationValidation is a public, stateless diagnostic. It grants no attendance or identity claims.
+func handleGeolocationValidation(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -35,7 +35,7 @@ func validateLocation(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 2048)
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
-	var input locationInput
+	var input geolocationValidationRequest
 	if err := decoder.Decode(&input); err != nil {
 		writeLocationDecodeError(w, err)
 		return

@@ -17,7 +17,7 @@ import (
 )
 
 func (s *Store) ListQuantityChanges(ctx context.Context, r repositorydto.ContentScope, actor, token string) (page objectdto.QuantityChangePage, err error) {
-	defer func() { err = translate(err) }()
+	defer func() { err = normalizeStoreError(err) }()
 	if !s.ready() {
 		return page, objectentity.ErrUnavailable
 	}

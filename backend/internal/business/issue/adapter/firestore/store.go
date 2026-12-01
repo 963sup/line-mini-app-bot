@@ -86,7 +86,7 @@ func decode(snap *firestore.DocumentSnapshot, err error, repositoryID string) (i
 	if idErr != nil || (d.MilestoneID != "" && !repositoryentity.ValidID(d.MilestoneID)) {
 		return issueentity.Issue{}, issueport.ErrUnavailable
 	}
-	if err != nil || !d.referenceValid(snap.Ref.ID, repositoryID) || !repositoryentity.ValidID(d.ID) || d.Number < 1 || d.Number > repositoryentity.MaxResourceNumber || d.Version < 1 || d.Version > repositoryentity.MaxResourceNumber || d.CreatorID == "" || d.CreatedAt.IsZero() || d.UpdatedAt.Before(d.CreatedAt) || c.Title != d.Title || c.Body != d.Body {
+	if err != nil || !d.validForProjectReference(snap.Ref.ID, repositoryID) || !repositoryentity.ValidID(d.ID) || d.Number < 1 || d.Number > repositoryentity.MaxResourceNumber || d.Version < 1 || d.Version > repositoryentity.MaxResourceNumber || d.CreatorID == "" || d.CreatedAt.IsZero() || d.UpdatedAt.Before(d.CreatedAt) || c.Title != d.Title || c.Body != d.Body {
 		return issueentity.Issue{}, issueport.ErrUnavailable
 	}
 	return issueentity.Issue{ID: d.ID, RepositoryID: d.RepositoryID, Number: d.Number, Title: d.Title, Body: d.Body, State: d.State, CreatorID: d.CreatorID, Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, LabelIDs: ids, MilestoneID: d.MilestoneID}, nil
@@ -99,7 +99,7 @@ func (s *Store) ready() bool { return s != nil && s.Client != nil && s.ChannelID
 
 // Translate at the adapter boundary; SDK status/cause never becomes a domain dependency.
 
-func translate(err error) error {
+func translateStoreError(err error) error {
 	if err == nil {
 		return nil
 	}
@@ -119,7 +119,7 @@ func translate(err error) error {
 }
 
 func (s *Store) Get(ctx context.Context, scope repositorydto.ContentScope, id string) (result issueentity.Issue, err error) {
-	defer func() { err = translate(err) }()
+	defer func() { err = translateStoreError(err) }()
 	if !s.ready() {
 		return result, issueport.ErrUnavailable
 	}
@@ -133,7 +133,7 @@ type cursor struct {
 }
 
 func (s *Store) List(ctx context.Context, scope repositorydto.ContentScope, actor string, f issuedto.Filter) (result issuedto.Page, err error) {
-	defer func() { err = translate(err) }()
+	defer func() { err = translateStoreError(err) }()
 	result.Items = []issueentity.Issue{}
 	if !s.ready() {
 		return result, issueport.ErrUnavailable
@@ -183,7 +183,7 @@ func (s *Store) List(ctx context.Context, scope repositorydto.ContentScope, acto
 }
 
 func (s *Store) Create(ctx context.Context, repo repositorydto.ContentScope, actorID, idempotencyKey string, c issueentity.Content) (result issueentity.Issue, err error) {
-	defer func() { err = translate(err) }()
+	defer func() { err = translateStoreError(err) }()
 	if !s.ready() || s.Numbers == nil {
 		return result, issueport.ErrUnavailable
 	}
@@ -216,7 +216,7 @@ type change struct {
 }
 
 func (s *Store) RunUpdate(ctx context.Context, scope repositorydto.ContentScope, id string, update func(issueport.UpdateWork) (issueentity.Issue, error)) (result issueentity.Issue, err error) {
-	defer func() { err = translate(err) }()
+	defer func() { err = translateStoreError(err) }()
 	if !s.ready() {
 		return result, issueport.ErrUnavailable
 	}
@@ -241,10 +241,10 @@ type updateWork struct {
 }
 
 func (w updateWork) CheckRepository(actor string) error {
-	return w.store.checkWrite(w.tx, w.scope, actor)
+	return w.store.requireRepositoryWriteAccess(w.tx, w.scope, actor)
 }
 
-func (s *Store) checkWrite(tx *firestore.Transaction, r repositorydto.ContentScope, actor string) error {
+func (s *Store) requireRepositoryWriteAccess(tx *firestore.Transaction, r repositorydto.ContentScope, actor string) error {
 	if s.RepositoryWritable == nil {
 		return issueport.ErrUnavailable
 	}
@@ -324,7 +324,7 @@ func CountRepositoryIssues(documents func(firestore.Query) *firestore.DocumentIt
 	return counts, nil
 }
 
-func (d document) referenceValid(id, rid string) bool {
+func (d document) validForProjectReference(id, rid string) bool {
 	return d.SchemaVersion == 1 && d.ID == id && d.RepositoryID == rid && d.Title != "" && issuepolicy.ValidState(d.State)
 }
 
@@ -338,7 +338,7 @@ func ProjectReference(tx *firestore.Transaction, channel *firestore.DocumentRef,
 	if err := snap.DataTo(&d); err != nil {
 		return "", "", err
 	}
-	if !d.referenceValid(id, repositoryID) {
+	if !d.validForProjectReference(id, repositoryID) {
 		return "", "", issueport.ErrUnavailable
 	}
 	return d.Title, d.State, nil

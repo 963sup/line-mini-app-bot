@@ -96,7 +96,7 @@ func (s *Store) repositoryRef(id string) *firestore.DocumentRef {
 	return s.Client.Collection("channels").Doc(s.ChannelID).Collection("repositories").Doc(id)
 }
 
-func translate(e error) error {
+func normalizeStoreError(e error) error {
 	if e == nil {
 		return nil
 	}
@@ -109,7 +109,7 @@ func translate(e error) error {
 }
 
 func (s *Store) Get(ctx context.Context, r repositorydto.ContentScope, id string) (result objectentity.Object, err error) {
-	defer func() { err = translate(err) }()
+	defer func() { err = normalizeStoreError(err) }()
 	if !s.ready() {
 		return result, objectentity.ErrUnavailable
 	}
@@ -120,7 +120,7 @@ func (s *Store) Get(ctx context.Context, r repositorydto.ContentScope, id string
 type cursor struct{ Scope, ID string }
 
 func (s *Store) List(ctx context.Context, r repositorydto.ContentScope, actor, token string, parent ...string) (result objectdto.Page, err error) {
-	defer func() { err = translate(err) }()
+	defer func() { err = normalizeStoreError(err) }()
 	result.Items = []objectentity.Object{}
 	if !s.ready() {
 		return result, objectentity.ErrUnavailable
@@ -167,7 +167,7 @@ func (s *Store) List(ctx context.Context, r repositorydto.ContentScope, actor, t
 	return result, nil
 }
 
-func (s *Store) checkWrite(tx *firestore.Transaction, r repositorydto.ContentScope, actor string) error {
+func (s *Store) requireRepositoryWriteAccess(tx *firestore.Transaction, r repositorydto.ContentScope, actor string) error {
 	if s.RepositoryWritable == nil {
 		return objectentity.ErrUnavailable
 	}
@@ -188,7 +188,7 @@ type receipt struct {
 }
 
 func (s *Store) Create(ctx context.Context, r repositorydto.ContentScope, actor, key string, c objectentity.Content) (result objectentity.Object, err error) {
-	defer func() { err = translate(err) }()
+	defer func() { err = normalizeStoreError(err) }()
 	if !s.ready() {
 		return result, objectentity.ErrUnavailable
 	}
@@ -205,7 +205,7 @@ func (s *Store) Create(ctx context.Context, r repositorydto.ContentScope, actor,
 	payload := creationHash(c)
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		result = objectentity.Object{}
-		if e := s.checkWrite(tx, r, actor); e != nil {
+		if e := s.requireRepositoryWriteAccess(tx, r, actor); e != nil {
 			return e
 		}
 		if e := s.validateSpace(tx, parent, r.ID, c.SpaceID); e != nil {
@@ -256,7 +256,7 @@ func (s *Store) Create(ctx context.Context, r repositorydto.ContentScope, actor,
 }
 
 func (s *Store) Update(ctx context.Context, r repositorydto.ContentScope, actor, id string, u objectentity.Update) (result objectentity.Object, err error) {
-	defer func() { err = translate(err) }()
+	defer func() { err = normalizeStoreError(err) }()
 	if !s.ready() {
 		return result, objectentity.ErrUnavailable
 	}
@@ -265,7 +265,7 @@ func (s *Store) Update(ctx context.Context, r repositorydto.ContentScope, actor,
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		result = objectentity.Object{}
-		if e := s.checkWrite(tx, r, actor); e != nil {
+		if e := s.requireRepositoryWriteAccess(tx, r, actor); e != nil {
 			return e
 		}
 		snap, e := tx.Get(ref)

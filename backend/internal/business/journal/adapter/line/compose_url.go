@@ -6,7 +6,7 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/transport/line/navigation"
 )
 
-func JournalURL(appURL string, repositoryIDs ...string) string {
+func ComposeURL(appURL string, repositoryIDs ...string) string {
 	if appURL == "" {
 		return ""
 	}

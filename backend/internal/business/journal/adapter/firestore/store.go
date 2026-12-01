@@ -69,7 +69,7 @@ func (s *Store) group(ctx context.Context, actor, group string) error {
 	return missing(e)
 }
 
-func (s *Store) reference(ctx context.Context, actor, ownerType, group string, r journalentity.Reference) error {
+func (s *Store) checkReferenceAccess(ctx context.Context, actor, ownerType, group string, r journalentity.Reference) error {
 	switch r.Kind {
 	case "repository":
 		kind, owner, e := s.LookupVisibleRepositoryOwner(ctx, actor, r.ID)
@@ -91,7 +91,7 @@ func (s *Store) reference(ctx context.Context, actor, ownerType, group string, r
 	return journalentity.ErrNotFound
 }
 
-func (s *Store) checkRefs(ctx context.Context, actor, ownerType, owner string, d journalentity.Draft, redact bool, cache map[journalentity.Reference]error) error {
+func (s *Store) applyWorkReferenceChecks(ctx context.Context, actor, ownerType, owner string, d journalentity.Draft, redact bool, cache map[journalentity.Reference]error) error {
 	for _, rows := range [][]journalentity.Work{d.Today, d.Tomorrow} {
 		for i := range rows {
 			work := &rows[i]
@@ -104,7 +104,7 @@ func (s *Store) checkRefs(ctx context.Context, actor, ownerType, owner string, d
 				if d.RepositoryID != "" && r.Kind == "repository" && r.ID != d.RepositoryID {
 					err = journalentity.ErrNotFound
 				} else {
-					err = s.reference(ctx, actor, ownerType, owner, r)
+					err = s.checkReferenceAccess(ctx, actor, ownerType, owner, r)
 				}
 				cache[r] = err
 			}
@@ -168,7 +168,7 @@ func (s *Store) Create(ctx context.Context, actorID, idempotencyKey string, d jo
 	if e != nil {
 		return journalentity.Entry{}, missing(e)
 	}
-	if e := s.checkRefs(ctx, actorID, kind, owner, d, false, map[journalentity.Reference]error{}); e != nil {
+	if e := s.applyWorkReferenceChecks(ctx, actorID, kind, owner, d, false, map[journalentity.Reference]error{}); e != nil {
 		return journalentity.Entry{}, e
 	}
 	entryID := firestorekey.Digest([]byte(actorID + "\x00" + idempotencyKey))[:32]
@@ -274,7 +274,7 @@ func (s *Store) Get(ctx context.Context, actor, id string) (journalentity.Entry,
 	}
 	item, _, e := decode(snap)
 	if e == nil {
-		e = s.checkRefs(ctx, actor, ownerType, owner, item.Draft, true, map[journalentity.Reference]error{})
+		e = s.applyWorkReferenceChecks(ctx, actor, ownerType, owner, item.Draft, true, map[journalentity.Reference]error{})
 	}
 	return item, e
 }
@@ -370,7 +370,7 @@ func (s *Store) List(ctx context.Context, actor string, f journaldto.Filter) (jo
 		if caches[g] == nil {
 			caches[g] = map[journalentity.Reference]error{}
 		}
-		if e := s.checkRefs(ctx, actor, ownerType, g, r.item.Draft, true, caches[g]); e != nil {
+		if e := s.applyWorkReferenceChecks(ctx, actor, ownerType, g, r.item.Draft, true, caches[g]); e != nil {
 			return journaldto.Page{}, e
 		}
 		page.Items = append(page.Items, r.item)

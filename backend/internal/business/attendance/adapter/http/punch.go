@@ -48,7 +48,7 @@ func (s *attendanceServer) SubmitAttendancePunch(w http.ResponseWriter, r *http.
 		return
 	}
 	now := time.Now().UTC()
-	if !requestIDPattern.MatchString(input.RequestId) || !validAttendanceLocation(locationInput{Latitude: &input.Latitude, Longitude: &input.Longitude, AccuracyMeters: &input.AccuracyMeters, CapturedAt: &input.CapturedAt}, now) {
+	if !requestIDPattern.MatchString(input.RequestId) || !validAttendanceLocation(punchLocationInput{Latitude: &input.Latitude, Longitude: &input.Longitude, AccuracyMeters: &input.AccuracyMeters, CapturedAt: &input.CapturedAt}, now) {
 		httptransport.WriteAPIError(w, 400, "invalid_position", "位置資料無效或過期，請重新取得位置。")
 		return
 	}
@@ -67,7 +67,7 @@ func (s *attendanceServer) SubmitAttendancePunch(w http.ResponseWriter, r *http.
 	httptransport.WriteJSON(w, 200, bot.punchResponse(result))
 }
 
-func validAttendanceLocation(input locationInput, now time.Time) bool {
+func validAttendanceLocation(input punchLocationInput, now time.Time) bool {
 	if input.Latitude == nil || input.Longitude == nil || input.AccuracyMeters == nil || input.CapturedAt == nil {
 		return false
 	}

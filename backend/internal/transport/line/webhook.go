@@ -61,7 +61,7 @@ func WebhookHandler(secret string, send SendReply, dispatch Dispatch) http.Handl
 		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 		defer cancel()
 		for _, event := range callback.Events {
-			event, err = resolveEventUserIDs(ctx, event, dispatch.ResolveAccount)
+			event, err = resolveEventAccountIDs(ctx, event, dispatch.ResolveAccount)
 			if errors.Is(err, authentication.ErrAccountDenied) {
 				continue
 			}

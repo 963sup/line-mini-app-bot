@@ -121,7 +121,7 @@ func (s *Store) List(ctx context.Context, r repositoryentity.Repository, actor, 
 	return result, nil
 }
 
-func (s *Store) checkWrite(tx *firestore.Transaction, r repositoryentity.Repository, actor string) error {
+func (s *Store) requireRepositoryWriteAccess(tx *firestore.Transaction, r repositoryentity.Repository, actor string) error {
 	if s.RepositoryWritable == nil {
 		return spaceentity.ErrUnavailable
 	}
@@ -159,7 +159,7 @@ func (s *Store) Create(ctx context.Context, r repositoryentity.Repository, actor
 	payload := firestorekey.JSONDigest(struct{ Name string }{name})
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		result = spaceentity.Space{}
-		if e := s.checkWrite(tx, r, actor); e != nil {
+		if e := s.requireRepositoryWriteAccess(tx, r, actor); e != nil {
 			return e
 		}
 		prior, e := tx.Get(rec)

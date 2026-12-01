@@ -9,8 +9,8 @@ import (
 	projectDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/project/domain/entity"
 )
 
-func (s *Service) projectScope(ctx context.Context, actor, ownerType, ownerID, pid string) (projectApplicationPort.Scope, projectDomainEntity.Project, error) {
-	r, e := s.resolveProjectScope(ctx, actor, ownerType, ownerID)
+func (s *Service) loadProjectWithSourceScope(ctx context.Context, actor, ownerType, ownerID, pid string) (projectApplicationPort.Scope, projectDomainEntity.Project, error) {
+	r, e := s.authorizeOwnerScope(ctx, actor, ownerType, ownerID)
 	if e != nil {
 		return projectApplicationPort.Scope{}, projectDomainEntity.Project{}, e
 	}
@@ -27,7 +27,7 @@ func (s *Service) projectScope(ctx context.Context, actor, ownerType, ownerID, p
 }
 
 func (s *Service) ListReferences(ctx context.Context, actor, ownerType, ownerID, pid, cursor string) (projectApplicationDto.ReferencePage, error) {
-	r, _, e := s.projectScope(ctx, actor, ownerType, ownerID, pid)
+	r, _, e := s.loadProjectWithSourceScope(ctx, actor, ownerType, ownerID, pid)
 	if e != nil {
 		return projectApplicationDto.ReferencePage{}, e
 	}
@@ -45,7 +45,7 @@ func (s *Service) ListReferences(ctx context.Context, actor, ownerType, ownerID,
 }
 
 func (s *Service) AddReference(ctx context.Context, actor, ownerType, ownerID, pid string, ref projectDomainEntity.Reference, version int64) (projectDomainEntity.Project, error) {
-	r, p, e := s.projectScope(ctx, actor, ownerType, ownerID, pid)
+	r, p, e := s.loadProjectWithSourceScope(ctx, actor, ownerType, ownerID, pid)
 	if e != nil {
 		return projectDomainEntity.Project{}, e
 	}
@@ -73,7 +73,7 @@ func (s *Service) AddReference(ctx context.Context, actor, ownerType, ownerID, p
 }
 
 func (s *Service) RemoveReference(ctx context.Context, actor, ownerType, ownerID, pid, itemID string, version int64) (projectDomainEntity.Project, error) {
-	r, p, e := s.projectScope(ctx, actor, ownerType, ownerID, pid)
+	r, p, e := s.loadProjectWithSourceScope(ctx, actor, ownerType, ownerID, pid)
 	if e != nil {
 		return projectDomainEntity.Project{}, e
 	}
@@ -89,7 +89,7 @@ func (s *Service) RemoveReference(ctx context.Context, actor, ownerType, ownerID
 
 // ReferenceState checks the current state, not the outcome of a past request.
 func (s *Service) ReferenceState(ctx context.Context, actor, ownerType, ownerID, pid string, ref projectDomainEntity.Reference, desired bool) (present, matches bool, err error) {
-	r, p, err := s.projectScope(ctx, actor, ownerType, ownerID, pid)
+	r, p, err := s.loadProjectWithSourceScope(ctx, actor, ownerType, ownerID, pid)
 	if err != nil {
 		return false, false, err
 	}

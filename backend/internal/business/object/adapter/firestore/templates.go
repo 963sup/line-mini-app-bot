@@ -98,7 +98,7 @@ func archivedTemplate(ref *firestore.DocumentRef, version int64) *firestore.Docu
 }
 
 func (s *Store) createTemplate(ctx context.Context, r repositorydto.ContentScope, actor, key string, in objectdto.TemplateCreation) (result objectdto.Template, err error) {
-	defer func() { err = translate(err) }()
+	defer func() { err = normalizeStoreError(err) }()
 	if !s.ready() {
 		return result, objectentity.ErrUnavailable
 	}
@@ -122,7 +122,7 @@ func (s *Store) createTemplate(ctx context.Context, r repositorydto.ContentScope
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		result = objectdto.Template{}
 		if r.ID != "" {
-			if e := s.checkWrite(tx, r, actor); e != nil {
+			if e := s.requireRepositoryWriteAccess(tx, r, actor); e != nil {
 				return e
 			}
 		}
@@ -189,7 +189,7 @@ func (s *Store) createTemplate(ctx context.Context, r repositorydto.ContentScope
 }
 
 func (s *Store) GetTemplate(ctx context.Context, r repositorydto.ContentScope, id string) (result objectdto.Template, err error) {
-	defer func() { err = translate(err) }()
+	defer func() { err = normalizeStoreError(err) }()
 	if !s.ready() {
 		return result, objectentity.ErrUnavailable
 	}
@@ -206,7 +206,7 @@ func (s *Store) ListPersonalTemplates(ctx context.Context, actor, token string) 
 }
 
 func (s *Store) GetPersonalTemplate(ctx context.Context, actor, id string) (result objectdto.Template, err error) {
-	defer func() { err = translate(err) }()
+	defer func() { err = normalizeStoreError(err) }()
 	if !s.ready() || actor == "" {
 		return result, objectentity.ErrUnavailable
 	}
@@ -219,7 +219,7 @@ func (s *Store) GetPersonalTemplate(ctx context.Context, actor, id string) (resu
 }
 
 func (s *Store) listTemplates(ctx context.Context, rid, actor, token string) (result objectdto.TemplatePage, err error) {
-	defer func() { err = translate(err) }()
+	defer func() { err = normalizeStoreError(err) }()
 	result.Items = []objectdto.Template{}
 	if !s.ready() {
 		return result, objectentity.ErrUnavailable
@@ -295,7 +295,7 @@ func (s *Store) InstantiatePersonalTemplate(ctx context.Context, r repositorydto
 }
 
 func (s *Store) instantiateTemplate(ctx context.Context, r repositorydto.ContentScope, actor, key string, snapshot objectdto.Template, parentID string, nodes []template.Node, plan []objectentity.Content, edited, personal bool) (result objectdto.TemplateInstance, err error) {
-	defer func() { err = translate(err) }()
+	defer func() { err = normalizeStoreError(err) }()
 	if !s.ready() {
 		return result, objectentity.ErrUnavailable
 	}
@@ -330,7 +330,7 @@ func (s *Store) instantiateTemplate(ctx context.Context, r repositorydto.Content
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		result = objectdto.TemplateInstance{}
-		if e := s.checkWrite(tx, r, actor); e != nil {
+		if e := s.requireRepositoryWriteAccess(tx, r, actor); e != nil {
 			return e
 		}
 		old, e := tx.Get(rec)

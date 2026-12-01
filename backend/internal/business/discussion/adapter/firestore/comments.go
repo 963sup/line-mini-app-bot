@@ -65,7 +65,7 @@ func (s *Store) topic(scope repositorydto.ContentScope, id string) *firestore.Do
 
 // Every comment write rechecks the container and topic within the same transaction.
 func (s *Store) checkThread(tx *firestore.Transaction, scope repositorydto.ContentScope, actor, id string) error {
-	if err := s.checkWrite(tx, scope, actor); err != nil {
+	if err := s.requireRepositoryWriteAccess(tx, scope, actor); err != nil {
 		return err
 	}
 	snap, err := tx.Get(s.topic(scope, id))
@@ -79,7 +79,7 @@ type commentCursor struct {
 }
 
 func (s *Store) ListComments(ctx context.Context, scope repositorydto.ContentScope, actor, id, value string) (result discussiondto.CommentPage, err error) {
-	defer func() { err = translate(err) }()
+	defer func() { err = translateStoreError(err) }()
 	result.Items = []discussionentity.Comment{}
 	if !s.ready() {
 		return result, discussionport.ErrUnavailable
@@ -136,7 +136,7 @@ type commentReceipt struct {
 }
 
 func (s *Store) CreateComment(ctx context.Context, scope repositorydto.ContentScope, actor, id, key, body string) (result discussionentity.Comment, err error) {
-	defer func() { err = translate(err) }()
+	defer func() { err = translateStoreError(err) }()
 	if !s.ready() {
 		return result, discussionport.ErrUnavailable
 	}
@@ -205,7 +205,7 @@ func (s *Store) CreateComment(ctx context.Context, scope repositorydto.ContentSc
 }
 
 func (s *Store) UpdateComment(ctx context.Context, scope repositorydto.ContentScope, actor, id, commentID, body string, version int64) (result discussionentity.Comment, err error) {
-	defer func() { err = translate(err) }()
+	defer func() { err = translateStoreError(err) }()
 	if !s.ready() {
 		return result, discussionport.ErrUnavailable
 	}
