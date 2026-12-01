@@ -65,3 +65,11 @@ Weather 以 LINE 群組分享的位置查詢目前有效時段的官方縣市預
 ## 驗收案例與待決事項
 
 核對群組位置、私聊或地圖 URL 的過濾，以及無效位置與來源失敗。[LINE 天氣測試](../../backend/internal/business/weather/adapter/line/forecast/forecast_test.go)
+
+### 規則驗收對照
+
+| 情境            | 預期結果                                                                   | 證據或完成條件                                                                                                                                                 |
+| --------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| LINE 事件與例外 | 只處理可回覆的群組位置訊息，無法比對及上游錯誤回傳相應訊息。               | [測試原始碼](../../backend/internal/business/weather/adapter/line/forecast/forecast_test.go)中的 `TestWeatherOnlyGroupLocation`、`TestWeatherFailureReplies`   |
+| 資料來源與時段  | 以當下有效的區域預報回覆。無效座標、無適用資料或過期預報不得當作有效結果。 | [測試原始碼](../../backend/internal/business/weather/adapter/cwa/forecast/cwa_test.go)中的 `TestLookupRejectsInvalidCoordinates`、`TestSelectRegionalForecast` |
+| 正式整合        | 在正式 LINE 測試群組分享支援區域及區域外的位置，對照正式預報內容。         | **待正式驗收**。須有 LINE 測試群組及已設定的天氣來源。                                                                                                         |

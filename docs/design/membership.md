@@ -65,3 +65,11 @@ Membership 保存資源範圍內的成員資格與邀請。各領域依當前資
 ## 驗收案例與待決事項
 
 核對接受、重送及撤銷，再查退出及移除前後的資格。[邀請交易測試](../../backend/internal/business/membership/adapter/firestore/invitations_test.go)
+
+### 規則驗收對照
+
+| 情境                   | 預期結果                                                         | 證據或完成條件                                                                                                                                                                                 |
+| ---------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 名單和操作能力         | 名單回應中的可操作能力依當前成員、Owner 及目標關係決定。         | [測試原始碼](../../backend/internal/business/membership/application/members_test.go)中的 `TestRosterActions`                                                                                   |
+| 邀請重送與退出後再加入 | 相同邀請重送不重複建立資格或稽核。退出後只接受仍符合條件的邀請。 | [測試原始碼](../../backend/internal/business/membership/adapter/firestore/invitations_test.go)中的 `TestAcceptRedeliveryPreservesMembershipAndAudit`、`TestFormalInvitationDepartureAndRejoin` |
+| 團隊成員名單與設定     | 有資格者可查閱及設定。撤權後相同請求拒絕，成員狀態保持原值。     | [TestTeamMemberHTTPRechecksRevokedParentQualification](../../backend/internal/bootstrap/team_members_test.go) 從公開路由核對名單、設定、撤權後 404 與成員狀態讀回。                            |

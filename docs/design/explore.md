@@ -81,7 +81,7 @@ Repository 擁有曝光欄位與候選查詢；缺少曝光設定的資料不列
 - **Business Rules**。現行僅接受 repository，依候選名稱比對。
 - **State**。查詢只讀。畫面維護請求中、已回應及錯誤狀態。
 - **Lifecycle**。每次新查詢建立自己的續頁範圍，切換關鍵字時開始新查詢。
-- **Exception**。空結果可有下一頁。來源錯誤獨立呈現。空游標與契約最短長度的落差待裁決。
+- **Exception**。空結果可有下一頁。來源錯誤獨立呈現。現行 HTTP 省略游標與傳入 `cursor=` 均從首頁查詢並回 200，無效的非空游標回 400。OpenAPI 仍限制已傳入的游標最短為 1 字元。
 
 ### 探索可見性（提案）
 
@@ -115,4 +115,12 @@ Identity 記錄個人檔案可見性異動，Repository 記錄儲存庫可見性
 
 ## 驗收案例與待決事項
 
-測試核對查詢正規化、可見資料及跨查詢游標拒絕。空游標需補契約決策。[查詢測試](../../backend/internal/business/search/application/query/search_test.go)
+測試核對查詢正規化、可見資料及跨查詢游標拒絕。整合變更須裁決空字串的契約語意。相容性方案是沿用現行 HTTP 將空字串視同省略，並同步 OpenAPI 與 HTTP 驗收。若要拒絕空字串，須先確認既有使用端及發布相容性。[查詢測試](../../backend/internal/business/search/application/query/search_test.go)
+
+### 規則驗收對照
+
+| 情境             | 預期結果                                                                   | 證據或完成條件                                                                                                                                                                                  |
+| ---------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 搜尋與續頁       | 每頁依名稱過濾，以目前查詢範圍核驗游標，來源失敗傳遞為錯誤。               | [測試原始碼](../../backend/internal/business/search/application/query/search_test.go)中的 `TestSearchFiltersOneVisiblePageAndScopesCursor`、`TestSearchRejectsInvalidInputAndUnavailableSource` |
+| 已曝光摘要與詳情 | 只回傳啟用且允許曝光的庫。點擊後依詳情操作重查庫權。                       | [TestExploreDiscoveryDoesNotGrantRepositoryAccess](../../backend/internal/bootstrap/repository_test.go) 從 HTTP 到 Firestore 核對曝光、停用與詳情權限。                                         |
+| 省略與空游標     | 現行兩者均讀首頁並回 200，無效非空游標回 400。決策後以三種輸入鎖定相容性。 | [TestExploreCursorHTTPBaseline](../../backend/internal/business/explore/adapter/http/routes_test.go) 固定現行 HTTP 結果。OpenAPI 仍待裁決。                                                     |

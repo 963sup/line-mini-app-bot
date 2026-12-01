@@ -93,7 +93,7 @@ ObjectTemplate 是 Object 領域內的獨立聚合。本庫範本歸屬單一儲
 
 - **Data**。物件、版本歷史、收據與待送事件依操作保存。數量在事件本文維持字串。
 - **Event**。數量異動發布 object.quantity_changed，事件契約與舊訊息相容見下方。
-- **Consistency**。寫入交易保護資格、版本與收據。外部發布以事件 ID 去重。
+- **Consistency**。寫入交易保護資格、版本與收據。發布可能重送，同一事件沿用 `eventId`，由訂閱端去重。
 
 ### 提交與發布
 
@@ -150,3 +150,12 @@ Object 的 `object.quantity_changed` 以 Pub/Sub 屬性傳遞 `eventId`、`type`
 - 其他使用者不得讀取或使用該個人範本。持有人無權在目標庫建立時不得寫入。確認前零物件寫入，成功請求重試不得建立第二棵樹。
 
 [套用與交易測試](../../backend/internal/business/object/adapter/firestore/templates_test.go)
+
+### 規則驗收對照
+
+| 情境               | 預期結果                                                                       | 證據或完成條件                                                                                                                                                                   |
+| ------------------ | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 範本成功與失敗回滾 | 有效套用建立獨立物件樹。緩衝寫入後失敗時無部分物件提交。                       | [測試原始碼](../../backend/internal/business/object/adapter/firestore/templates_test.go)中的 `TestEmulatorTemplateClosedLoop`、`TestEmulatorTemplateRollbackAfterBufferedWrites` |
+| 文件覆核邊界       | 候選查詢核對 scope，且成功取得候選時不建立物件。後續建立是獨立操作。           | [測試原始碼](../../backend/internal/business/object/adapter/http/routes_test.go)中的 `TestCandidateRouteChecksScopeAndDoesNotCreate`                                             |
+| 數量異動重送       | 已提交修訂的待送事件發布失敗時保留，再用相同事件 ID 重送。                     | [測試原始碼](../../backend/internal/business/object/adapter/firestore/store_test.go)中的 `TestQuantityOutboxRetriesCommittedRevision`                                            |
+| 正式事件訂閱       | 以相同事件 ID 重送時，訂閱端只處理一次。舊版資料缺少時間或版本屬性時仍可讀取。 | **待正式驗收**。使用實際 Pub/Sub 及訂閱端。                                                                                                                                      |

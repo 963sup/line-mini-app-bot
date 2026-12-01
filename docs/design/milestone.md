@@ -68,3 +68,11 @@ Issue 分類命令在同一提交核對目標庫與里程碑；查詢端依 Issu
 ## 驗收案例與待決事項
 
 驗收涵蓋建立至完成和重開、版本競爭與撤權。[里程碑生命週期測試](../../backend/internal/business/milestone/adapter/firestore/milestones_test.go)
+
+### 規則驗收對照
+
+| 情境           | 預期結果                                                       | 證據或完成條件                                                                                                                                                                                          |
+| -------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 從建立到重開   | 建立即可查閱，完成及重開遵守庫資格。進度由當前來源事項計算。   | [測試原始碼](../../backend/internal/business/milestone/adapter/firestore/milestones_test.go)中的 `TestRepositoryMilestoneLifecycle`                                                                     |
+| 零分母及失敗   | 來源為零時進度不以無效比例呈現，儲存失敗依 HTTP 契約回應。     | [測試原始碼](../../backend/internal/business/milestone/adapter/http/storage_error_test.go)中的 `TestStorageFailureResponse`、`TestMilestoneCompletionPercent`                                           |
+| 並行編輯及撤權 | 以同一版本併發更新時至多一次成功。撤權後以最近版本送出仍拒絕。 | [TestRepositoryMilestoneLifecycle](../../backend/internal/business/milestone/adapter/firestore/milestones_test.go) 用 Firestore emulator 核對一次成功、一次衝突，以及失去庫資格後以最新版本更新被拒絕。 |

@@ -222,3 +222,11 @@ Authorization 保存一次性提名、異動稽核及綁定申請。營運 CLI �
 
 - OpenAPI operationId、公開方法、Go handler、業務實作及前端消費端的逐筆對照保存在[操作清冊](../../api/contract/capabilities.json)。[企業契約](../../api/contract/enterprise/enterprises.yaml) · [組織名單契約](../../api/contract/organization/membership.yaml)
 - 資格的交易判斷、父世代和候選索引見[資格讀取](../../backend/internal/business/membership/adapter/firestore/qualification.go)。授權回歸覆蓋 [HTTP 操作鏈](../../backend/internal/business/organization/adapter/http/routes_test.go)、[邀請與退出](../../backend/internal/business/membership/adapter/firestore/invitations_test.go)與 [Team 交易與重送](../../backend/internal/business/team/adapter/firestore/activation_test.go)。
+
+### 規則驗收對照
+
+| 情境             | 預期結果                                                          | 證據或完成條件                                                                                                                                         |
+| ---------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 核准範圍與撤權   | 過期、改換設定人或資源歸屬後，舊核准不能提交綁定。                | [測試原始碼](../../backend/internal/business/authorization/adapter/firestore/approval_test.go)中的 `TestDelegatedConsentScopeExpiryAndResourceChanges` |
+| 讀取、貢獻及治理 | 以不同的 Owner 或成員資格執行相同資源操作，依各能力得到不同許可。 | [測試原始碼](../../backend/internal/business/authorization/application/repository_test.go)中的 `TestRepositoryActionQualifications`                    |
+| 指定防重         | 同一操作重送維持一致，指定修訂後舊版本不再有效。                  | [測試原始碼](../../backend/internal/business/authorization/adapter/firestore/operators_test.go)中的 `TestNominationReplayAndRevision`                  |

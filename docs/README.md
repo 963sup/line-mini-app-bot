@@ -85,6 +85,7 @@
 - [shadcn MCP 元件實作](workflows/shadcn_mcp.md)
 - [Next.js MCP 診斷](workflows/nextjs_mcp.md)
 - [驗證流程](workflows/verification.md)
+- [全庫語意整合基線](workflows/verification.md#全庫語意整合基線)
 - [發布流程](workflows/release.md)
 
 ## 維運

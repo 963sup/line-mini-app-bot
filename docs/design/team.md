@@ -71,3 +71,11 @@ Team 的業務狀態由 Team 擁有。聊天室離線是外部連線狀態，上
 ## 驗收案例與待決事項
 
 核對觀察與啟用的權限差異、指派與撤權後的可見性。[團隊啟用測試](../../backend/internal/business/team/adapter/firestore/activation_test.go)
+
+### 規則驗收對照
+
+| 情境           | 預期結果                                               | 證據或完成條件                                                                                                                                  |
+| -------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| 觀察與啟用     | 觀察不等同啟用。啟用須有 LINE 與上層資格。             | [測試原始碼](../../backend/internal/business/team/adapter/firestore/activation_test.go)中的 `TestObservedTeamCanOpenWithLINEAndParentAuthority` |
+| 群組與成員資格 | 外部群組可觀察，但目錄只回傳符合正式團隊資格的項目。   | [測試原始碼](../../backend/internal/business/team/adapter/firestore/group_catalog_test.go)中的 `TestGroupCatalogUsesFormalTeamQualification`    |
+| 有效生命週期   | 非啟用狀態的寫入拒絕，結束或撤權後依現行團隊資格判定。 | [測試原始碼](../../backend/internal/business/team/adapter/firestore/assignment_lifecycle_test.go)中的 `TestTeamWritesRequireActiveLifecycle`    |

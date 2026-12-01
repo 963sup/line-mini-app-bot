@@ -215,3 +215,12 @@ Attendance 管理打卡嘗試、出勤紀錄、補正與請假登記。群組提
 ## 驗收案例與待決事項
 
 以工時計算測試核對跨午夜班次與休息規則，再依本頁的預檢及補正規則檢查 HTTP 結果。[工時計算測試](../../backend/internal/business/attendance/domain/service/worktime_test.go)
+
+### 規則驗收對照
+
+| 情境                 | 預期結果                                                                                     | 證據或完成條件                                                                                                                                                                                    |
+| -------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 打卡憑證與請求範圍   | 入口綁定原群組。同一使用者交換同一入口取得相同 request ID，不同使用者取得各自的 request ID。 | [測試原始碼](../../backend/internal/business/attendance/adapter/firestore/attendance_integration_test.go)中的 `TestLaunchExchangeIsStableAndScoped`                                               |
+| 補正與核准           | 提交後原紀錄維持不變，核准後才形成有效版本。                                                 | [測試原始碼](../../backend/internal/business/attendance/adapter/firestore/attendance_integration_test.go)中的 `TestAttendanceCorrectionRoundTrip`                                                 |
+| HTTP 請求與舊版資料  | 無效請求在寫入前遭拒，DTO 維持既有線上值。                                                   | [測試原始碼](../../backend/internal/business/attendance/adapter/http/contract_validation_test.go)中的 `TestContractRejectsInvalidRequestsBeforeStore`、`TestContractDTOPreservesLegacyWireValues` |
+| 正式 LINE 打卡與請假 | 從群組入口開啟 MINI App。越權時無有效出勤寫入，重送相同登記不增加第二筆。                    | **待正式驗收**。需測試群組及正式渠道。                                                                                                                                                            |

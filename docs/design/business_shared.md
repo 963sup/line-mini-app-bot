@@ -55,3 +55,10 @@ Enterprise、Organization、Membership 與 Team 的 HTTP adapter 使用 `governa
 ### 測試資料
 
 `testfixture` 準備組織、Owner 與成員資格資料，供整合測試建立與切換資格情境。測試可用它直接建立所需資料。正式程式透過對應領域的用例操作，架構測試禁止正式程式匯入這個套件。[測試資料實作](../../backend/internal/business/internal/testfixture/organization_membership.go) · [依賴與寫入邊界測試](../../backend/tests/architecture/dependency_test.go) · [資格資料模型](data_model.md#資格與聊天室文件)
+
+### 規則驗收對照
+
+| 情境               | 預期結果                                               | 證據或完成條件                                                                                                                               |
+| ------------------ | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| 正式程式與 fixture | 正式依賴不可指向測試 fixture，資料寫入維持領域所有權。 | [測試原始碼](../../backend/tests/architecture/dependency_test.go)中的 `TestDependencyBoundaries`                                             |
+| 治理 HTTP 回應     | 企業業務錯誤仍轉譯為既定的 HTTP 狀態與公開錯誤碼。     | [測試原始碼](../../backend/internal/business/enterprise/adapter/http/responses_test.go)中的 `TestEnterpriseErrorsPreservePublicHTTPContract` |

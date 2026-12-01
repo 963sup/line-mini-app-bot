@@ -11,6 +11,32 @@
 
 在共享工作目錄交付固定 SHA 時，使用隔離 checkout 或 git archive 快照。需讀取 Git 歷史或索引的工具使用同一提交的 checkout；使用 archive 時必須配合同一提交的臨時 index 與快照工作樹。從該版鎖檔與來源重建所需產物，以原提交重現問題並以交付 SHA 驗證。記錄實際執行、跳過項目及工作樹狀態，本地與遠端結果分別留證。
 
+## 全庫語意整合基線
+
+基準提交是 `05ff2fb3ad60f953824888a7aacd4462f2016af8`。在此基準上補入的設計驗收表與回歸案例必須一起帶入整合分支。開始修改行為前核對 `git rev-parse HEAD`、`git status --short` 和生成碼檢查。若基準有後續提交，先核對受影響的契約、實作和驗收結果。
+
+從[領域及共用模組索引](../README.md#領域設計)找到規則擁有者，再以[清冊](../../api/contract/capabilities.json)的 `operationId` 查方法、路徑、handler、核心實作與呼叫端。LINE 查 `lineDispatch` 和 `events`，定位診斷查 `diagnostics`。每項納入整合的入口在變更說明中記錄規則、現行結果、預期結果、受影響的呼叫端和可重跑的驗收。可共用同一案例的操作應列出其各自驗證的結果。
+
+| 納入核對的入口                                                                                                           | 現行結果與相容性要求                                                                                                                   | 驗收位置                                                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `searchExplore`、`getRepository`                                                                                         | 省略游標與空值回同一首頁，無效非空值回 400。曝光摘要後仍須重新授權詳情。以現行 HTTP 行為作為整合基線。OpenAPI 的最短長度限制仍需裁決。 | [Explore 驗收](../design/explore.md#驗收案例與待決事項)                                                                       |
+| `createOwnerProject`、`getOwnerProject`、`listOwnerProjectItems`、`addOwnerProjectItem`、`removeOwnerProjectItem`        | 專案初始來源與逐筆引用分別保存。Go 內部命名對齊時保留兩個對外欄位、空初始來源及撤權行為。                                              | [Project 驗收](../design/project.md#驗收案例與待決事項)                                                                       |
+| `createIssue`、`listIssues`、`createDiscussion`、`listDiscussions`、`createDiscussionComment`、`updateDiscussionComment` | 相同鍵與內容回原識別，內容變更或版本衝突依契約處理。保留共用的編號收據範圍及空頁續查。                                                 | [Issue 驗收](../design/issue.md#驗收案例與待決事項) · [Discussion 驗收](../design/discussion.md#驗收案例與待決事項)           |
+| `renameLabel`、`updateIssue`、`updateDiscussion`、`updateMilestone`                                                      | 改名保留標籤 ID 和引用，跨庫指派拒絕。里程碑競爭更新檢查版本，資格變更後重新授權。                                                     | [Label 驗收](../design/label.md#驗收案例與待決事項) · [Milestone 驗收](../design/milestone.md#驗收案例與待決事項)             |
+| `assignEnterpriseTeam`、`removeEnterpriseTeam`、`listTeamMembers`、`setTeamMember`                                       | Team 指派取決於企業範圍和現行資格。移除指派後更新組織範圍目錄。團隊名單及設定於撤權後回 404，原成員狀態維持。                          | [Enterprise 驗收](../design/enterprise.md#驗收案例與待決事項) · [Membership 驗收](../design/membership.md#驗收案例與待決事項) |
+
+重跑基線時從儲存庫根目錄執行以下命令。瀏覽器案例依[專案建立重送與跨組織複製](#專案建立重送與跨組織複製)準備所需資源。
+
+```bash
+scripts/tooling/node.sh pnpm docs:check
+scripts/tooling/node.sh pnpm api:check
+scripts/tooling/node.sh pnpm --filter @repo/miniapp test
+MINIAPP_BROWSER_EXPORT="$PWD/frontend/miniapp/out" bash scripts/test/firestore_emulator.sh ./...
+git diff --check
+```
+
+提案依各領域設計的完成條件驗收。正式 LINE 與裝置、Cloud Tasks、Pub/Sub 和既有正式資料依相關設計的正式驗收案例及[發布流程](release.md)查驗。整合更新某個入口前，應先取得適用的現行行為證據及相容性決定，並記錄仍需要候選環境驗證的情境。
+
 ## 用 GitHub 檢查 main 的 CI
 
 1. 用 GitHub MCP 核對遠端 `main` 的完整 SHA。以該 SHA 找到 `push` 觸發的 Repository checks。若 MCP 的執行紀錄查詢只回傳 PR，可用 `gh run list --branch main --event push --commit <SHA>` 取得 run ID。

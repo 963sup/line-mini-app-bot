@@ -57,3 +57,11 @@ Wiki 以渠道與 RepositoryID 定位，是庫內共同維護的知識頁集合�
 ## 驗收案例與待決事項
 
 核對存取順序，以及建立請求在頁面改版後重送時不新增修訂。[Wiki 用例測試](../../backend/internal/business/wiki/application/wiki_test.go)
+
+### 規則驗收對照
+
+| 情境             | 預期結果                                                                   | 證據或完成條件                                                                                                                |
+| ---------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| 存取、修訂與撤權 | 資料查詢先驗證當前庫權。版本更新保留歷史，撤權後舊連結不能取得正文或修訂。 | [測試原始碼](../../backend/internal/business/wiki/adapter/http/routes_test.go)中的 `TestWikiMembershipAndRevisions`           |
+| 建立重送         | 建立後改版，再重送原建立鍵時回相同頁面，無新修訂。                         | [測試原始碼](../../backend/internal/business/wiki/application/wiki_test.go)中的 `TestCreateReplayAfterEditDoesNotAddRevision` |
+| 前端編輯衝突     | 建立失敗沿用原請求重送，過期版本的回應保留原草稿。                         | [測試原始碼](../../frontend/miniapp/tests/repository_editors.test.tsx)中的 「Wiki creation retries the same request」         |

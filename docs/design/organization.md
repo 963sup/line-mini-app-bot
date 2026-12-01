@@ -61,3 +61,11 @@ Organization 擁有組織基本資料與治理用例。每個組織有一位現�
 ## 驗收案例與待決事項
 
 驗收包含私聊建立流程、情境選取及 Owner 移轉時的資格核對。[建立對話測試](../../backend/internal/business/organization/adapter/firestore/conversation_test.go)
+
+### 規則驗收對照
+
+| 情境         | 預期結果                                                                   | 證據或完成條件                                                                                                                   |
+| ------------ | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| 私聊建立     | 經私聊流程建立組織，初始 Owner 和資格與組織一致。                          | [測試原始碼](../../backend/internal/business/organization/adapter/firestore/conversation_test.go)中的 `TestCreationConversation` |
+| 目前組織情境 | 有效偏好保持選取。偏好指向已撤權的組織時回退至可見組織，空清單維持無選取。 | [測試原始碼](../../backend/internal/business/organization/application/context_test.go)中的 `TestContext`                         |
+| 治理生命週期 | 建立與 Owner 移轉依現行契約回應，移轉後原 Owner 權限依新關係重新判定。     | [測試原始碼](../../backend/internal/business/organization/adapter/http/routes_test.go)中的 `TestWorkspaceLifecycle`              |

@@ -73,3 +73,11 @@ Summary 管理群聊訊息的摘要來源與產出工作。群組指令建立或
 ## 驗收案例與待決事項
 
 驗收涵蓋重試、來源收回、推送及工作失效。正式渠道交付依部署驗收。[摘要工作測試](../../backend/internal/business/summary/application/summarization/summary_test.go)
+
+### 規則驗收對照
+
+| 情境                    | 預期結果                                                                     | 證據或完成條件                                                                                                                                                                                    |
+| ----------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 工作重送與模型呼叫      | 已保存結果時，推送失敗後重試直接使用原結果。已取消或重複的工作不再呼叫模型。 | [測試原始碼](../../backend/internal/business/summary/application/summarization/summary_test.go)中的 `TestRunReusesSavedResultAfterPushFailure`、`TestRunDuplicateAndCancelledJobsDoNotCallModel`  |
+| 來源收回及租約          | 重送收回事件不讓後續工作失效。舊租約或過期工作不能發布。                     | [測試原始碼](../../backend/internal/business/summary/adapter/firestore/documents_test.go)中的 `TestDuplicateUnsendKeepsSubsequentJobCurrent`、`TestSummaryLeaseTakeoverAndExpiryBlockPublication` |
+| Cloud Tasks 與正式 LINE | 任務驗證身分並可安全重送。以工作識別核對正式 LINE 的推送結果。               | **待正式驗收**。本地測試以替身驗證任務與投遞。                                                                                                                                                    |

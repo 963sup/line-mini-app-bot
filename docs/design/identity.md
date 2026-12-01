@@ -31,7 +31,9 @@ Identity 讓同一使用者跨入口取得穩定的內部 UserID。UserID 由平
 
 ### 操作、授權與狀態
 
-Adapter 驗證 LINE token 或 webhook，提供可信的發行者、provider 範圍與 subject；Identity 以該組合解析 UserID。LINE user ID 僅為外部 subject。首次登入可建立 active 帳號；綁定新身分須同時證明目前帳號及新身分控制權。禁止以名稱、電子郵件或相同字串跨 provider 自動合併。解除最後一個可登入身分須拒絕。停用後即使 Session 尚有效亦拒絕業務操作。Identity 管理瀏覽器 Session 的生命週期，並在 HTTP 入口核對 CSRF。LINE Webhook 由傳輸層驗簽。
+Adapter 驗證 LINE token 或 Webhook，以可信的 issuer、provider 與 subject 解析站內 UserID。LINE user ID 是外部 subject。首次登入可建立 active 帳號，不依名稱、電子郵件或跨 provider 的相同字串自動合併。停用帳號即使持有尚有效的 Session，也無法執行業務操作。Identity 管理瀏覽器 Session 的生命週期，並在 HTTP 入口核對 CSRF。LINE Webhook 由傳輸層驗簽。
+
+後續若加入自助綁定，須同時證明目前帳號及新身分控制權，並禁止解除最後一個可登入身分。在清冊登錄正式操作、稽核契約及驗收前，這些條件屬設計要求。
 
 ## 業務規則、狀態與例外
 
@@ -43,12 +45,14 @@ Adapter 驗證 LINE token 或 webhook，提供可信的發行者、provider 範�
 ## 資料、事件與一致性
 
 - **Data**。身分綁定及 Session 各自保存，站內 ID 供其他領域參考。
-- **Event**。稽核用途與欄位限制見身分契約，憑證不放入稽核。
+- **Event**。帳號及首次綁定屬資料異動。自助綁定、解除及停用的稽核要求見下節。
 - **Consistency**。首次建立和外部綁定同交易。每次用 Cookie 時重查有效帳號。
 
 ### 契約、事件與一致性
 
-入口以 ResolveActor 取得內部主體；只暴露 ID、類別及有效狀態。帳號建立與首次唯一綁定同交易，競爭建立只產生一個帳號。綁定、解除與停用提交後留下具時間及操作者的紀錄，不含 token。Membership 管理成員資格及角色。Identity 的 Session 服務透過自身的持久化介面建立、續期及撤銷瀏覽器 Session。[Session 實作](../../backend/internal/business/identity/application/session/session.go)
+HTTP 與 LINE 分派皆接線至 `ResolveAccount`，再由 LINE 帳號 adapter 的 `Resolve` 呼叫 `ResolveOrCreate`。帳號與首次唯一綁定在同一交易建立，競爭建立只產生一個帳號。Membership 管理成員資格及角色。Identity 的 Session 服務透過自己的持久化介面建立、續期及撤銷瀏覽器 Session。[HTTP 帳號解析](../../backend/internal/business/identity/adapter/http/identity.go) · [LINE 帳號解析](../../backend/internal/business/identity/adapter/line/accounts.go) · [Session 實作](../../backend/internal/business/identity/application/session/session.go)
+
+後續的身分綁定、解除與停用操作，如對外提供，須在提交後留下時間及操作者紀錄，憑證不得寫入稽核。
 
 ## 介面、依賴與時序
 
@@ -79,3 +83,11 @@ Emulator 案例已涵蓋同一外部身分並行首次登入、同 subject 不�
 ### 驗收
 
 同一已驗身分從 HTTP 與 LINE 得到相同 ID；兩個不同 provider 的相同 subject 保持區隔；搶綁同一外部身分只成功一次；停用者使用舊 Session 不能寫入。以新建帳號、會員與資源驗證 Actor、Creator 與 Owner 的識別一致。[現行入口](../architecture/identity.md)
+
+### 規則驗收對照
+
+| 情境           | 預期結果                                                                        | 證據或完成條件                                                                                                               |
+| -------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| 跨入口帳號對應 | 以同一可信 LINE 身分走 HTTP 與已簽章 Webhook，取得同一站內 ID。停用後兩端拒絕。 | [測試原始碼](../../backend/internal/bootstrap/identity_test.go)中的 `TestMiniAppAndInvitationShareAccount`                   |
+| 外部綁定一致性 | 同一外部身分並行首次登入維持單一帳號，同 subject 的不同 provider 保持隔離。     | [測試原始碼](../../backend/internal/business/identity/adapter/firestore/accounts_test.go)中的 `TestResolveOrCreate`          |
+| Session 失效   | 到期與撤銷後拒絕載入 Session。                                                  | [測試原始碼](../../backend/internal/business/identity/adapter/firestore/session_store_test.go)中的 `TestRevocationAndExpiry` |

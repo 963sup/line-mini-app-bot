@@ -33,7 +33,7 @@ Project 擁有個人或組織範圍內的專案、欄位、檢視與項目進度
 
 這是唯讀操作，不新增業務事件、不寫入資料；回應禁止快取。前端在符合預期後解除待確認狀態並重新讀取專案，不再逐頁掃描引用推斷原操作結果。未符合或查詢失敗時保留原請求供重試。
 
-契約見 [references.yaml](../../api/contract/project/references.yaml)，核心見 [references.go](../../backend/internal/business/project/domain/entity/references.go)。既有引用授權、HTTP 與前端流程檢查涵蓋此路徑；真實 Firestore 交易與 LINE 裝置驗收仍需另行執行。
+契約見 [references.yaml](../../api/contract/project/references.yaml)，核心見 [references.go](../../backend/internal/business/project/domain/entity/references.go)。引用授權與交易已有用例、HTTP、前端及 Firestore emulator 測試。正式 Firestore 既有資料及 LINE 裝置流程另行驗收。
 
 ## 業務規則、狀態與例外
 
@@ -58,9 +58,9 @@ Project 擁有個人或組織範圍內的專案、欄位、檢視與項目進度
 
 #### Project 契約切換
 
-下一個次版本同步切換 Mini App 與 Go API。已發布基準 `8b77f529` 的 13 個 Project 操作移至 `/api/v1/owners/{ownerType}/{ownerId}/projects`，保留原操作識別字及業務能力。個人操作使用登入帳戶的平台 UserID，組織操作使用組織 UUID。複製專案時，`copyFrom` 同時提供來源的 `ownerType`、`ownerId` 與 `projectId`。[契約轉換清冊](../../api/contract/approved-public-changes.json)
+目前 Mini App 與 Go API 使用 Owner 路徑。相對於已發布基準 `8b77f529`，13 個 Project 操作已移至 `/api/v1/owners/{ownerType}/{ownerId}/projects`，保留原操作識別字及業務能力。個人操作使用登入帳戶的平台 UserID，組織操作使用組織 UUID。複製專案時，`copyFrom` 同時提供來源的 `ownerType`、`ownerId` 與 `projectId`。[契約轉換清冊](../../api/contract/approved-public-changes.json)
 
-切換前以同一候選 revision 驗證前端及 API 的個人與組織流程，並在發布說明告知使用者切換後重新開啟 Mini App。回退時將流量指回前後端配對的舊 revision，依[發布流程](../workflows/release.md)驗證。Firestore 已清空，本次切換無舊專案資料需要遷移。
+部署切換前，以同一候選 revision 驗證前端與 API 的個人及組織流程。發布說明須告知使用者切換後重新開啟 Mini App。回退時將流量指回前後端配對的舊 revision。是否需要遷移，依目標環境查驗既有資料與版本，並按[發布流程](../workflows/release.md)驗證。
 
 #### 工程驗收送件
 
@@ -98,4 +98,13 @@ GET／POST /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId
 
 核對跨庫同名識別、來源撤權、複製與送件，區分快照和現在狀態。[引用與獨立授權測試](../../backend/internal/business/project/application/references_test.go)
 
-待決事項包括將 Go 內部的初始來源 scope 欄位命名對齊 `defaultRepositoryId`，並保留單筆引用的 `sourceRepositoryId` 語意。[初始來源賦值](../../backend/internal/business/project/application/references.go) · [Project 資料模型](data_model.md#專案歸屬與引用位置)
+整合時可將 Go 內部 `Scope.SourceRepositoryID` 更名為 `DefaultRepositoryID`。公開 JSON 與 Firestore 的專案欄位維持 `defaultRepositoryId`，逐筆引用欄位維持 `sourceRepositoryId`。既有空初始來源仍可表示未選來源，既有引用的實際來源及撤權行為須保留。驗收以個人與組織專案、不同來源的引用及撤權讀回為基準。[初始來源賦值](../../backend/internal/business/project/application/references.go) · [Project 資料模型](data_model.md#專案歸屬與引用位置)
+
+### 規則驗收對照
+
+| 情境                    | 預期結果                                                                                | 證據或完成條件                                                                                                                                             |
+| ----------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 引用來源與撤權          | 跨庫引用可保持各自 ID。撤銷來源權限後限制預覽及驗收讀取，符合資格的建立者仍可解除引用。 | [測試原始碼](../../backend/internal/business/project/adapter/firestore/references_test.go)中的 `TestEmulatorProjectTypedReferencesLatestAndRevokedSources` |
+| 建立重送及跨 Owner 複製 | 中斷後重試可讀回原專案。複製後保有獨立欄位、選項及視圖。                                | [測試原始碼](../../backend/internal/business/project/adapter/firestore/browser_test.go)中的 `TestProjectSettingsBrowserRoundTrip`                          |
+| 驗收能力                | 工程物件有驗收模式，問題與討論沒有；回應仍受來源可見性限制。                            | [測試原始碼](../../backend/internal/business/project/adapter/http/references_test.go)中的 `TestReferenceInspectionModes`                                   |
+| 發布與既有資料          | 同一候選 revision 驗證兩類 Owner 與舊資料。明確保留初始來源和逐筆引用來源的相容性。     | **待正式驗收**。須查驗目標 Firestore 及 LINE 裝置。                                                                                                        |

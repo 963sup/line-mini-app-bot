@@ -8,6 +8,7 @@ import (
 	"time"
 
 	enterprisedb "github.com/963sup/line-mini-app-bot/internal/business/enterprise/adapter/firestore"
+	enterprisedto "github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/dto"
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 
 	"cloud.google.com/go/firestore"
@@ -40,7 +41,7 @@ func TestTeamWritesRequireActiveLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	memberships := membershipdb.Store{DB: db, Channel: root.ID, OrganizationScope: orgdb.MembershipScope, OwnerRevision: orgdb.OwnerRevision, EnterpriseScope: enterprisedb.MembershipScope, TeamParent: MembershipParent}
-	store := Store{OrganizationScope: orgdb.ResourceScope, EnterpriseScope: enterprisedb.ResourceScope, DB: db, Channel: root.ID, EnterpriseRole: memberships.EnterpriseRole}
+	store := Store{OrganizationScope: orgdb.ResourceScope, EnterpriseScope: enterprisedb.ResourceScope, DB: db, Channel: root.ID, EnterpriseRole: memberships.EnterpriseRole, TeamMember: memberships.TeamMember}
 	ref := root.Collection("teams").Doc(teamID)
 	link := root.Collection("organizations").Doc(orgID).Collection("enterpriseTeams").Doc(teamID)
 	for _, tc := range []struct {
@@ -63,5 +64,44 @@ func TestTeamWritesRequireActiveLifecycle(t *testing.T) {
 				t.Fatal("removed or rejected assignment unexpectedly persists")
 			}
 		})
+	}
+	if _, err := ref.Set(ctx, map[string]any{
+		"name": "team", "status": "ACTIVE", "managementScope": "enterprise", "managementId": entID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		return memberships.OpenTeamMembership(tx, root, teamID, "enterprise", entID, actor, actor)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, assigned := range []bool{true, false} {
+		if err := teamapp.AssignEnterpriseTeam(ctx, store, actor, orgID, teamID, assigned); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+			teams, err := store.EnterpriseTeams(tx, root, actor, entID, false, []enterprisedto.Link{{ID: orgID}})
+			if err != nil {
+				return err
+			}
+			if assigned && (len(teams) != 1 || teams[0].ID != teamID) || !assigned && len(teams) != 0 {
+				t.Fatalf("organization-scoped catalog after assignment=%v: %+v", assigned, teams)
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if _, err := ref.Set(ctx, map[string]any{
+		"status": "ACTIVE", "managementScope": "enterprise", "managementId": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := teamapp.AssignEnterpriseTeam(ctx, store, actor, orgID, teamID, true); !errors.Is(err, teamapp.ErrAssignmentNotFound) {
+		t.Fatalf("assignment across enterprises: %v", err)
+	}
+	if _, err := link.Get(ctx); err == nil {
+		t.Fatal("cross-enterprise assignment unexpectedly persists")
 	}
 }

@@ -17,7 +17,7 @@ Issue 擁有儲存庫內問題的內容與狀態。Project 可引用問題，並
 
 - **Behavior**。查詢問題，建立、更新、關閉或重開。
 - **Workflow**。從庫清單或來源挑選入口定位問題，編輯時提交當前版本。
-- **Authorization**。依當前庫資格核對讀寫，關閉和重開須核對操作者。
+- **Authorization**。依當前庫資格核對讀寫。合格成員可分類，內容編輯、關閉及重開限問題建立者。
 
 ### 操作與責任邊界
 
@@ -73,3 +73,11 @@ Repository 提供資源範圍，Issue 維護自己的開啟與關閉狀態。問
 ## 驗收案例與待決事項
 
 核對關閉、重開與既有狀態轉換，分類另檢查同庫參照。[問題模型測試](../../backend/internal/business/issue/domain/entity/issue_test.go)
+
+### 規則驗收對照
+
+| 情境             | 預期結果                                                                                                   | 證據或完成條件                                                                                                                                                   |
+| ---------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 問題生命週期     | 建立者可關閉並重開，舊狀態仍可按公開規則轉換。                                                             | [測試原始碼](../../backend/internal/business/issue/domain/entity/issue_test.go)中的 `TestCloseAndReopenExistingIssues`                                           |
+| 獨立分類權       | 合格成員的分類異動有效，同時修改內容的請求仍受作者權限限制。                                               | [測試原始碼](../../backend/internal/business/issue/domain/entity/classification_test.go)中的 `TestMemberClassificationCannotEditContent`                         |
+| 查詢、收據及版本 | 同庫同一操作者以相同鍵和內容重送回原 ID 與編號，改變內容回 409。空頁可續查，換查詢條件或庫後舊游標被拒絕。 | [TestCrossRepositoryClassification](../../backend/internal/bootstrap/repository_test.go) 核對重送 ID 與編號、公開 HTTP 409、空頁續查，以及跨庫或跨查詢游標拒絕。 |

@@ -69,6 +69,8 @@ Repository 擁有工作庫身分、Owner、啟用狀態、聊天室綁定及庫�
 - **Event**。群組事件是外部觀察，綁定與變更經明確操作產生結果。
 - **Consistency**。交易重查庫身分、Owner、狀態與版本，統計沒有跨請求快照保證。
 
+Issue 與 Discussion 的編號配置共用 Repository 的建立收據。收據鍵的範圍是儲存庫、操作者與冪等鍵，相同鍵重用於另一種編號資源會衝突。整合時保留既有收據的識別與結果。[收據實作](../../backend/internal/business/repository/adapter/firestore/numbering.go) · [公開 HTTP 回歸](../../backend/internal/bootstrap/repository_test.go)
+
 ## 介面、依賴與時序
 
 - **Interface**。庫、空間、統計與 LINE 群組和工程入口見清冊。
@@ -88,3 +90,11 @@ Repository 擁有工作庫身分、Owner、啟用狀態、聊天室綁定及庫�
 ## 驗收案例與待決事項
 
 核對未啟用拒絕、授權範圍分頁、地址版本及綁定資格。[Repository 用例測試](../../backend/internal/business/repository/application/repository_test.go)
+
+### 規則驗收對照
+
+| 情境             | 預期結果                                                     | 證據或完成條件                                                                                                                                                                                                  |
+| ---------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 地址併發         | 有權者更新地址，過期版本拒絕。重送或拒絕後可核對持久化結果。 | [測試原始碼](../../backend/internal/business/repository/adapter/firestore/store_test.go)中的 `TestUpdateAddressPersistsOnceAndRejectsStaleVersion`                                                              |
+| 觀察、綁定與撤權 | 群組觀察維持與 Owner 不同的生命週期。寫入重查目前組織資格。  | [測試原始碼](../../backend/internal/business/repository/adapter/firestore/store_test.go)中的 `TestGroupObservationSeparatesOwnerAndBindingLifecycle`、`TestRepositoryWritesUseCurrentOrganizationQualification` |
+| 空間與範圍       | 建立收據與分頁受庫範圍約束。                                 | [測試原始碼](../../backend/internal/business/repository/adapter/firestore/space/store_test.go)中的 `TestEmulatorSpaceReceiptsScopeAndPagination`                                                                |

@@ -69,3 +69,11 @@ Enterprise 管理企業治理範圍及旗下組織。Organization 可獨立存�
 ## 驗收案例與待決事項
 
 核對首次開通、重複開通及無開通資格的結果。[開通測試](../../backend/internal/business/enterprise/adapter/firestore/provisioning_test.go)
+
+### 規則驗收對照
+
+| 情境             | 預期結果                                                   | 證據或完成條件                                                                                                                                                                                               |
+| ---------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 開通與重送       | 符合資格時可建立企業，重送重查目前資格及原操作的生命週期。 | [測試原始碼](../../backend/internal/business/enterprise/adapter/firestore/provisioning_test.go)中的 `TestProvisioningReplayRevalidatesLifecycle`                                                             |
+| 最後一位 Owner   | 並行撤除 Owner 時至少保留一位有效 Owner。                  | [測試原始碼](../../backend/internal/business/enterprise/adapter/firestore/provisioning_test.go)中的 `TestConcurrentOwnerDeparturesPreserveOneOwner`                                                          |
+| 企業旗下團隊指派 | 同企業可指派，跨企業請求拒絕。移除後依該指派的資格失效。   | [TestTeamWritesRequireActiveLifecycle](../../backend/internal/business/team/adapter/firestore/assignment_lifecycle_test.go) 核對同企業指派、跨企業與停用拒絕，以及移除後不再出現在經指派取得的組織範圍目錄。 |

@@ -53,3 +53,11 @@ Label 擁有分類字典，Repository 是資源歸屬。渠道、RepositoryID �
 ## 驗收案例與待決事項
 
 核對改名後原 ID 及建立重送、大小寫衝突。退役併發為提案驗收。[標籤交易測試](../../backend/internal/business/label/adapter/firestore/labels_test.go)
+
+### 規則驗收對照
+
+| 情境           | 預期結果                                                     | 證據或完成條件                                                                                                                                              |
+| -------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 改名與舊收據   | 改名保留 LabelID，使用原建立鍵重送仍解析到原標籤。           | [測試原始碼](../../backend/internal/business/label/adapter/firestore/labels_test.go)中的 `TestRenameLabelPreservesIdentityAndCreationReplay`                |
+| 跨領域指派     | Issue 和 Discussion 仍可解析改名後的同一標籤，跨庫指派拒絕。 | [TestCrossRepositoryClassification](../../backend/internal/bootstrap/repository_test.go) 用 Firestore emulator 核對改名後可用原 ID 指派，且跨庫指派被拒絕。 |
+| 退役與指派競爭 | 退役後阻止新指派，既有引用仍可解析並解除。                   | **提案驗收**。待退役契約與資料變更。                                                                                                                        |

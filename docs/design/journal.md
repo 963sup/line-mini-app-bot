@@ -63,3 +63,12 @@ Journal 擁有發佈後的工作日誌。新稿以儲存庫為主範圍，舊群
 ## 驗收案例與待決事項
 
 驗收涵蓋發佈、範圍分頁與今日及明日的引用遮蔽。[日誌整合測試](../../backend/internal/business/journal/adapter/firestore/store_test.go)
+
+### 規則驗收對照
+
+| 情境           | 預期結果                                                                             | 證據或完成條件                                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| 新稿發佈與分頁 | 在主庫發佈後按範圍與工作日期查閱，不混入其他範圍。                                   | [測試原始碼](../../backend/internal/business/journal/adapter/firestore/store_test.go)中的 `TestPublishingAndScopedPagination`    |
+| 舊群組資料相容 | 舊與新版 payload 均能解碼並保留正確的識別。                                          | [測試原始碼](../../backend/internal/business/journal/adapter/firestore/payload_test.go)中的 `TestPayloadCompatibility`           |
+| 引用遮蔽       | 沒有來源資格時，今日與明日工作列皆不洩露受限引用。                                   | [測試原始碼](../../backend/internal/business/journal/adapter/firestore/store_test.go)中的 `TestReferenceRedactionCoversBothDays` |
+| 正式渠道       | 由 LINE 啟動撰寫並確認現行發布結果與可分享入口。群組摘要發送依上文的待接線範圍處理。 | **待正式驗收**。需測試群組及正式渠道。                                                                                           |

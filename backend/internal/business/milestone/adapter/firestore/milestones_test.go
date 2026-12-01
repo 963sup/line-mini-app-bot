@@ -68,4 +68,40 @@ func TestRepositoryMilestoneLifecycle(t *testing.T) {
 	if _, err := service.Update(ctx, actor, rid, created.ID, changes); !errors.Is(err, milestonedomain.ErrConflict) {
 		t.Fatalf("stale update: %v", err)
 	}
+
+	concurrent := milestonedomain.Update{Content: content, ExpectedVersion: updated.Version, State: "open"}
+	results := make(chan error, 2)
+	for range 2 {
+		go func() {
+			_, err := service.Update(ctx, actor, rid, created.ID, concurrent)
+			results <- err
+		}()
+	}
+	var successes, conflicts int
+	for range 2 {
+		switch err := <-results; {
+		case err == nil:
+			successes++
+		case errors.Is(err, milestonedomain.ErrConflict):
+			conflicts++
+		default:
+			t.Fatalf("concurrent update: %v", err)
+		}
+	}
+	if successes != 1 || conflicts != 1 {
+		t.Fatalf("concurrent updates: %d successes, %d conflicts", successes, conflicts)
+	}
+	stored, err := service.Get(ctx, actor, rid, created.ID)
+	if err != nil || stored.Version != updated.Version+1 || stored.State != "open" {
+		t.Fatalf("after concurrent reopen: %+v, %v", stored, err)
+	}
+
+	repo := channel.Collection("repositories").Doc(rid)
+	if _, err := repo.Update(ctx, []firestore.Update{{Path: "ownerId", Value: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"}}); err != nil {
+		t.Fatal(err)
+	}
+	changes.ExpectedVersion = stored.Version
+	if _, err := service.Update(ctx, actor, rid, created.ID, changes); !errors.Is(err, milestonedomain.ErrNotFound) {
+		t.Fatalf("update after losing repository eligibility: %v", err)
+	}
 }
