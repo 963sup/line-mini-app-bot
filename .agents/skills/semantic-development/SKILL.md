@@ -1,6 +1,6 @@
 ---
 name: semantic-development
-description: 以業務語意、系統關聯與程式符號追蹤需求、實作和驗收證據。用於功能開發、領域建模、架構或依賴分析、影響範圍評估、程式重構、錯誤修復與程式碼審查，例如「誰擁有這條規則」、「這個介面的實作者有哪些」或「改這個符號會影響哪些流程」。
+description: 以業務語意、系統關聯與程式符號追蹤需求、實作和驗收證據。用於重建 Go 分析索引、功能開發、領域建模、架構或依賴分析、影響範圍評估、程式重構、錯誤修復與程式碼審查，例如「誰擁有這條規則」、「這個介面的實作者有哪些」或「改這個符號會影響哪些流程」。
 ---
 
 # 語意化開發
@@ -17,6 +17,18 @@ description: 以業務語意、系統關聯與程式符號追蹤需求、實作�
 6. **Implementation** — 沿規則擁有者做最小必要修改，依專案規範維持 DDD、六邊形架構與 Go 慣用法。分析或審查任務交付證據與結論。重構涉及契約或持久化時，依[重構流程](../../../docs/workflows/refactoring.md)核對相容性。
 7. **Verification** — 依[驗證流程](../../../docs/workflows/verification.md)與影響面選用 gopls 診斷、編譯、靜態分析、單元、整合與架構測試。對業務規則核對成功及拒絕路徑。跨邊界變更核對契約、接線、依賴方向與消費端。記錄實際命令、結果和未驗證事項。
 8. **Synchronization** — 更新受影響的權威文件與契約。若交付包含圖譜或依賴查詢，更新受影響的產物並重查該路徑。在範圍內持續採用能證明淨效益的最小變更，直到沒有證據支持下一項。
+
+## 重建分析產物
+
+在儲存庫根目錄執行 `bash scripts/tooling/rebuild_go_index.sh all`。需要個別重建時，將 `all` 換成以下模式。每次產生獨立暫存目錄，成功時會顯示完成訊息及路徑。
+
+| 模式 | 產物與查核方式 |
+| --- | --- |
+| `graph` | 對目前 Go 來源快照重新擷取 AST，查詢 `source/graphify-out/graph.json`。需要社群分析時，對輸出的 `source` 目錄執行 Graphify `cluster-only`。 |
+| `bundle` | 重新產生 `go.xml`，比對其中的檔案清單與 `files.nul`。 |
+| `packages` | 依目前 Go 建置條件重新列出 backend 模組的套件、依賴與測試，輸出 `packages.jsonstream`。核對符號時，在原工作樹的 backend 模組開啟 gopls，重新查詢定義與引用。 |
+
+圖譜與來源包涵蓋工作樹中存在的受追蹤 Go 檔，以及未被 Git 忽略的新 Go 檔。新增、刪除、改名或修改原始碼後，重跑受影響的模式。全專案跨語言圖譜的增量更新仍使用 `bash scripts/tooling/graphify_ready.sh`；跨語言完整來源包使用 `bash scripts/tooling/repomix_full.sh`。
 
 ## 選擇分析深度
 
