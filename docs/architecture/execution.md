@@ -6,11 +6,11 @@
 
 LINE Transport 驗簽後逐件分派。Observer 記錄外部平台事實，Command Handler 可執行用例，Reply 在處理後交付。批次失敗可能重送已處理事件；各寫入依自身水位、識別或收據處理。[LINE 分派與重送](line.md)
 
-摘要請求先保存工作，worker 取得租約、核對來源、保存生成結果與推送進度。恢復路徑見[摘要工作恢復](#摘要工作恢復)。物件的外部發布走[數量事件投遞](#數量事件投遞)。[內部契約](../../api/contract/internal_openapi.yaml) · [事件與投遞契約](../design/event_model.md)
+摘要請求先保存工作，worker 取得租約、核對來源、保存生成結果與推送進度。恢復路徑見[摘要工作恢復](#摘要工作恢復)。物件的外部發布走[數量事件投遞](#數量事件投遞)。[內部契約](../../api/contract/internal_openapi.yaml) · [事件與投遞契約](../design/object.md#物件數量異動的-pubsub-投遞)
 
 ## 失敗與恢復
 
-同步請求的 context 傳遞至儲存與外部 client；批次 Webhook 有整體 deadline，背景執行另有租約與重試窗口。拒絕、版本衝突、供應端暫時不可用、結果未知應分別呈現。排查時區分業務提交、任務排程及供應端接受三個時點，依請求或工作識別核對紀錄。[可觀測性](../operations/observability.md) · [狀態轉換](../design/state_transition.md)
+同步請求的 context 傳遞至儲存與外部 client；批次 Webhook 有整體 deadline，背景執行另有租約與重試窗口。拒絕、版本衝突、供應端暫時不可用、結果未知應分別呈現。排查時區分業務提交、任務排程及供應端接受三個時點，依請求或工作識別核對紀錄。[可觀測性](../operations/observability.md) · [狀態轉換](../standards/architecture.md#狀態轉換契約)
 
 ## 數量事件投遞
 
@@ -21,3 +21,11 @@ LINE Transport 驗簽後逐件分派。Observer 記錄外部平台事實，Comma
 ## 摘要工作恢復
 
 Summary 以原 job 作為持久化的工作意圖。正常請求經 Cloud Tasks；伺服器另輪巡本頻道既有工作，對超過兩分鐘且沒有有效租約的 pending 工作沿用原 Claim、版本檢查與 Push retry key 執行。重啟後沿用 Firestore 游標。過期未完成的工作在 Claim 時標記 expired；未遭處理即被 TTL 移除的工作仍須依外部監控辨識。重複收到相同訊息收回事件時，既有 tombstone 阻止群組版本重複增加，交易後仍會重試清除來源快取。
+
+## 事件、命令與收據
+
+事件表示已發生且值得其他流程知道的事實；Command 表示意圖。兩者不得用相同名稱或 payload 混用。
+
+物件修訂是業務事實，對外發布的數量異動是整合契約。LINE 入群是平台觀測，摘要排程是工作命令，推送是通知。稽核保存誰做過哪個操作，收據用於核對重送；各自依用例需求保存。
+
+[整合事件契約與提交要求](../standards/backend.md#事件契約)

@@ -2,7 +2,7 @@
 
 本標準是 LINE 一對一私聊、群組、Room 與 LINE MINI App 互動分配的唯一權威來源。業務領域擁有規則與資料；本標準擁有呈現方式、名稱、Action、路由與錯誤回覆的一致性。
 
-LINE Adapter 必須將互動情境轉譯成既有業務用例；用例的 Actor、Resource、Action 或 Query、Authorization、State、結果與 Event 遵循[用例設計概念](../design/domain_rules.md#用例設計概念)。LINE 使用者、群組、Message、Postback、畫面可見性及客戶端輸入本身都不是業務授權證據。
+LINE Adapter 必須將互動情境轉譯成既有業務用例；用例的 Actor、Resource、Action 或 Query、Authorization、State、結果與 Event 遵循[用例設計概念](../design/business_capability_model.md#用例設計概念)。LINE 使用者、群組、Message、Postback、畫面可見性及客戶端輸入本身都不是業務授權證據。
 
 每個 Messaging API Webhook、Message、Template、Quick Reply、Rich Menu、Postback、LIFF 或 MINI App 入口都必須能追溯到其互動目的與用例結果：
 

@@ -58,7 +58,7 @@ Token、channel secret 與 API key 只透過 Secret Manager 或受控本機環�
 
 - 部署環境注入 CWA_API_KEY（氣象資料開放平臺會員授權碼）；未設定時回覆尚未設定。 API Key 不放進前端或日誌。此功能不需要 Firestore，不影響出勤的設定。
 
-[使用者分享位置的結果](../design/domain_rules.md#weather) · [天氣供應端整合](../architecture/integration.md#ai-與外部資料)
+[使用者分享位置的結果](../design/weather.md#領域規則) · [天氣供應端整合](../architecture/integration.md#ai-與外部資料)
 
 ## 聊天室設定人
 
@@ -76,7 +76,7 @@ Token、channel secret 與 API key 只透過 Secret Manager 或受控本機環�
 
 ## 物件數量事件
 
-設定 `OBJECT_QUANTITY_PUBSUB_TOPIC=projects/<project>/topics/<topic>` 可啟用數量異動投遞。主題須已建立，執行身分須有發布權限。未設定時仍保存數量稽核。[事件設計](../design/event_model.md)
+設定 `OBJECT_QUANTITY_PUBSUB_TOPIC=projects/<project>/topics/<topic>` 可啟用數量異動投遞。主題須已建立，執行身分須有發布權限。未設定時仍保存數量稽核。[事件設計](../design/object.md#物件數量異動的-pubsub-投遞)
 
 ## Identity 雙入口驗證
 

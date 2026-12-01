@@ -16,3 +16,5 @@
 最小讀取用例由 Topic 依 slug 取得主題並列出可見儲存庫。最小寫入用例由 Repository 驗權後新增或移除主題關聯。先定義主題資料來源與關聯儲存介面，再由 bootstrap 接上 adapter、HTTP 路由與 MINI App 頁面。測試須從正常入口走到真實儲存讀寫。
 
 先提供 Repository 的主題設定與主題頁，再接入 [Explore](explore.md) 的瀏覽入口，以及 [Search](search.md) 的主題分類及篩選。驗收涵蓋 slug 衝突、無權變更、重複加入、移除及切回私人後清單同步排除。
+
+探索相關的狀態轉換與事件見 [Explore 可見性提案](explore.md#探索可見性提案)及[主題與可見性異動提案](explore.md#探索可見性與主題異動提案)。

@@ -71,7 +71,7 @@ Clock In 表示上班打卡，Create、Read、Update 分別表示建立、讀取
 | 搜尋並查看工作資源 | Explore 回傳搜尋結果，使用者開啟選定資源，由所屬領域依授權讀取      | 查看資源詳情                                                                     |
 | 查閱群組出勤       | 由 LINE 已驗簽事件定位聊天室，Attendance 依該群組的打卡紀錄彙總人數 | 取得[本群看板](../../backend/internal/business/attendance/adapter/line/board.go) |
 
-此處描述業務參與關係。事件及狀態變更分別見[事件模型](event_model.md)與[狀態轉換](state_transition.md)。
+此處描述業務參與關係。各領域設計說明其狀態變更與事件。共用概念見[事件、命令與收據](../architecture/execution.md#事件命令與收據)及[狀態轉換契約](../standards/architecture.md#狀態轉換契約)。
 
 ## 8. 業務能力與契約索引
 
@@ -81,10 +81,10 @@ Clock In 表示上班打卡，Create、Read、Update 分別表示建立、讀取
 | -------------------------- | ------------------------------------------------------------------------------------------------------- |
 | 系統能完成哪些業務目標？   | 本業務能力模型                                                                                          |
 | 管理哪些資源？             | [Resource Model](resource_model.md)                                                                     |
-| 遵守哪些業務規則？         | [Domain Rules](domain_rules.md)                                                                         |
+| 遵守哪些業務規則？         | [領域設計索引](../README.md#領域設計)                                                                   |
 | 誰可以操作？               | [Authorization](authorization.md)                                                                       |
-| 操作如何改變狀態？         | [State Transition](state_transition.md)                                                                 |
-| 發生哪些事件？             | [Event Model](event_model.md)                                                                           |
+| 操作如何改變狀態？         | [狀態轉換契約](../standards/architecture.md#狀態轉換契約)                                               |
+| 發生哪些事件？             | [Event Model](../architecture/execution.md#事件命令與收據)                                              |
 | 資料如何組織？             | [Data Model](data_model.md)                                                                             |
 | 使用者如何操作並取得結果？ | [LINE Interaction Model](line_interaction_model.md) 與[互動分配標準](../standards/line_interactions.md) |
 
@@ -147,3 +147,43 @@ Team 成員異動的用例及交易工作介面可從實作追蹤。[成員異�
 同一意圖可由不同介面觸發。私聊建立企業／組織沿開通流程；「物件範本」及「我的工程」提供導覽。按鈕出現不代表伺服器已授權。登錄檔中的 issue.comments、issue.types、discussion.categories 等鍵須回查根契約才可認定有獨立操作。
 
 Identity、Enterprise、Organization、Membership 與 Team 的逐操作模式、狀態及結果見[資格治理矩陣](authorization.md#操作矩陣)。
+
+## 用例設計概念
+
+所有業務領域以相同概念檢查用例是否完整，但各 bounded context 仍擁有自己的模型、規則、授權與狀態轉移。這組概念不是新的領域、共用資料模型或通用互動框架，也不要求建立對應的共用型別、介面或服務。
+
+| 概念          | 設計問題                                 | 責任邊界                                                                  |
+| ------------- | ---------------------------------------- | ------------------------------------------------------------------------- |
+| Actor         | 誰正在提出操作或查詢？                   | 行為主體由可信身分解析；Role、Membership 只可作為授權事實，不等同 Actor。 |
+| Resource      | 操作或查詢的業務對象是什麼？             | 由所屬 bounded context 定義身分、生命週期與權威資料。                     |
+| Action        | Actor 想執行什麼業務操作？               | 表達意圖；不等同操作成功後才成立的 Event。                                |
+| Authorization | Actor 是否可以對 Resource 操作？         | 由後端依操作、資源與目前關係明確判定，不接受客戶端自行宣告。              |
+| Policy        | 已獲授權後，內容與操作仍須滿足哪些條件？ | 由資源擁有者核對業務不變條件，例如補正禁止不合法的班次時間。              |
+| State         | Resource 目前是否允許這項操作？          | 描述業務狀態與合法轉移；不等同 Actor 的 Permission。                      |
+| Event         | 哪個已提交的業務事實值得記錄？           | 只描述已成立的事實；唯讀查詢或無事件需求的操作不必為形式完整而產生事件。  |
+
+狀態變更用例依下列順序分析：
+
+```text
+Actor + Resource + Action
+          ↓
+Authorization + Current State
+          ↓
+      Business Rules
+          ↓
+Resulting State + Event（需要時）
+```
+
+唯讀用例不修改資源，也不為符合模型而產生事件：
+
+```text
+Actor + Resource + Query
+          ↓
+     Authorization
+          ↓
+       Projection
+```
+
+用例設計至少應能回答 Actor、Resource、Action 或 Query、Authorization、Policy、相關 State、結果，以及適用時的 Event。此要求適用於 HTTP、LINE Messaging API、LINE MINI App、背景工作及其他 delivery channel。Delivery channel、Handler、Controller、LINE 群組或 MINI App 畫面只提供互動情境，不得取代資源歸屬、授權或狀態判斷。相同用例從不同入口觸發時共用業務規則，由各 Adapter 轉譯輸入與呈現結果。
+
+下列概念不得混同：Actor 與 Role、Identity 與 Membership、Resource 與 Capability、Action 與 Event、State 與 Permission、Projection 與 Aggregate、External ID 與 Domain Identity、Authentication 與 Authorization。這些區分用於審查設計，不要求以一套跨領域基底型別實作。

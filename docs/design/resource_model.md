@@ -173,4 +173,4 @@ flowchart TD
 | Repository 的 ownerType／ownerId、repositoryLineBindings        | Owner 決定內容存取。Binding 的狀態與事件水位決定聊天室入口。建立指令明選 Owner；群組觀察更新連線狀態與水位，已連結且聊天室有效時可更新 repositoryUsers 候選索引。[讀寫判定](../../backend/internal/business/repository/application/repository.go) · [聊天室觀察](../../backend/internal/business/repository/adapter/firestore/store.go) |
 | Project 的 Owner 路徑、linkedRepositories、items                | 建立者編輯權與來源讀權分判。defaultRepositoryId 表示初始來源，專案操作一律使用個人或組織的 Owner 路徑。複製專案產生新 ID，來源移除權限時仍能顯示可見專案的基本資料。[所有權測試](../../backend/internal/business/project/adapter/firestore/ownership_test.go) · [前端專案測試](../../frontend/miniapp/tests/projects.test.tsx)          |
 
-收據、唯一名稱索引、查詢游標、候選清單、稽核與 outbox 均服務於具體操作，其生命週期依[資料模型](data_model.md)與[事件模型](event_model.md)。逐項讀寫資格和提交結果見[七要素矩陣](business_capability_model.md#七要素用例矩陣)。
+收據、唯一名稱索引、查詢游標、候選清單、稽核與 outbox 均服務於具體操作，其生命週期依[資料模型](data_model.md)與[事件模型](../architecture/execution.md#事件命令與收據)。逐項讀寫資格和提交結果見[七要素矩陣](business_capability_model.md#七要素用例矩陣)。

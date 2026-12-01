@@ -26,7 +26,7 @@
 
 直接輸入 `上班`、`下班`、`休息開始`、`休息結束` 或 `確認休息` 會收到操作引導。出勤只在完成 `打卡` 選單中的驗證流程後寫入。群組也可分享位置查天氣，這是位置訊息操作。
 
-[出勤指令實作](../../backend/internal/business/attendance/adapter/line/attendance.go) · [摘要指令實作](../../backend/internal/business/summary/adapter/line/commands.go) · [出勤規格](domain_rules.md#attendance)
+[出勤指令實作](../../backend/internal/business/attendance/adapter/line/attendance.go) · [摘要指令實作](../../backend/internal/business/summary/adapter/line/commands.go) · [出勤規格](attendance.md#領域規則)
 
 ## 私聊
 
@@ -41,7 +41,7 @@
 
 [工程入口實作](../../backend/internal/business/repository/adapter/line/my_engineering.go) · [建立流程實作](../../backend/internal/business/organization/adapter/line/creation_line.go) · [邀請指令實作](../../backend/internal/business/membership/adapter/line/invitations.go)
 
-「物件範本」回覆個人範本庫的 Mini App 連結。開啟後沿用登入流程，套用時核對目標儲存庫權限。[物件範本規格](domain_rules.md#object)
+「物件範本」回覆個人範本庫的 Mini App 連結。開啟後沿用登入流程，套用時核對目標儲存庫權限。[物件範本規格](object.md#領域規則)
 
 ## 聊天室選單
 

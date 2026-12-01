@@ -38,19 +38,38 @@
 ## 設計
 
 - [業務能力、Actor 與七要素用例索引](design/business_capability_model.md)
-- [業務領域規則](design/domain_rules.md)
 - [LINE 使用者旅程](design/line_interaction_model.md)
 - [LINE Bot 聊天指令](design/line_commands.md)
-- [Explore 資源探索](design/explore.md)
-- [Search 跨領域搜尋](design/search.md)
-- [Topic 主題](design/topic.md)
-- [打卡預檢、出勤月報與補正](design/attendance_punches.md)
-- [物件範本版本與套用](design/object_templates.md)
-- [授權設計](design/authorization.md)
 - [資源模型](design/resource_model.md)
-- [狀態轉換模型](design/state_transition.md)
-- [事件模型](design/event_model.md)
 - [資料模型](design/data_model.md)
+
+### 領域設計
+
+- [出勤](design/attendance.md)
+- [授權](design/authorization.md)
+- [討論](design/discussion.md)
+- [企業](design/enterprise.md)
+- [資源探索](design/explore.md)
+- [身分與帳號](design/identity.md)
+- [問題](design/issue.md)
+- [工作日誌](design/journal.md)
+- [標籤](design/label.md)
+- [成員資格](design/membership.md)
+- [里程碑](design/milestone.md)
+- [工程物件](design/object.md)
+- [組織](design/organization.md)
+- [專案](design/project.md)
+- [儲存庫](design/repository.md)
+- [搜尋](design/search.md)
+- [群聊摘要](design/summary.md)
+- [團隊](design/team.md)
+- [主題](design/topic.md)
+- [天氣預報](design/weather.md)
+- [Wiki](design/wiki.md)
+
+### 共用模組設計
+
+- [業務共用模組](design/business_shared.md)
 
 ## 架構決策
 
