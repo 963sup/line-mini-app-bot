@@ -1,0 +1,488 @@
+package bootstrap
+
+import (
+	"encoding/json"
+	"fmt"
+	"maps"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"cloud.google.com/go/firestore"
+	authorization "github.com/963sup/line-mini-app-bot/internal/business/authorization"
+	issue "github.com/963sup/line-mini-app-bot/internal/business/issue"
+	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/composition"
+	object "github.com/963sup/line-mini-app-bot/internal/business/object"
+	orgcomposition "github.com/963sup/line-mini-app-bot/internal/business/organization/composition"
+	projectcomposition "github.com/963sup/line-mini-app-bot/internal/business/project/composition"
+	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
+	publicapi "github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
+)
+
+func TestProjectSourceAuthorizationMatrix(t *testing.T) {
+	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
+		t.Skip("requires Firestore emulator")
+	}
+	ctx := t.Context()
+	db, err := firestore.NewClient(ctx, "demo-project-source-auth")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	root := db.Collection("channels").NewDoc()
+	const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	const creator = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+	const reader = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+	const foreignActor = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+	members := newMembershipStore(db, root.ID)
+	organizations := orgcomposition.New(db, root.ID, orgcomposition.Dependencies{OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs, OrganizationMember: members.OrganizationMember})
+	org, err := organizations.Create(ctx, owner, "Project owner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreignOrg, err := organizations.Create(ctx, foreignActor, "Other tenant")
+	if err != nil {
+		t.Fatal(err)
+	}
+	memberRef := func(actor string) *firestore.DocumentRef {
+		return root.Collection("memberships").Doc(firestorekey.Encode("organization", org, actor))
+	}
+	setMember := func(t *testing.T, actor, state string) {
+		t.Helper()
+		if _, err := memberRef(actor).Set(ctx, map[string]any{"resourceType": "organization", "resourceId": org, "userId": actor, "status": state, "role": "member", "generation": 1, "version": firestore.Increment(1)}, firestore.MergeAll); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setMember(t, creator, "active")
+	setMember(t, reader, "active")
+	repos := newRepositoryRuntime(db, root.ID, repositoryDependencies(db, root.ID, organizations))
+	rid, foreignRID := strings.Repeat("1", 32), strings.Repeat("2", 32)
+	if err := repos.CreateRepository(ctx, owner, rid, "Inputs", "ORGANIZATION", org); err != nil {
+		t.Fatal(err)
+	}
+	if err := repos.CreateRepository(ctx, foreignActor, foreignRID, "Foreign inputs", "ORGANIZATION", foreignOrg); err != nil {
+		t.Fatal(err)
+	}
+	setRole := func(t *testing.T, actor string, role authorization.RepositoryRole) {
+		t.Helper()
+		if err := repos.SetCollaboration(ctx, rid, owner, actor, role); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setRole(t, creator, "write")
+	setRole(t, reader, "read")
+	labels, milestones := newRepositoryContentStores(repos)
+	issues := newIssues(labels, milestones, repos)
+	localIssue, err := issues.Create(ctx, owner, rid, "project-issue-fixture", issue.Content{Title: "Assigned issue"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreignIssue, err := issues.Create(ctx, foreignActor, foreignRID, "project-issue-fixture", issue.Content{Title: "Private foreign issue"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	work, err := newObjects(repos).Create(ctx, owner, rid, "project-object-fixture", object.Content{Name: "Inspection work", Type: object.TypeWork, Quantity: "5", Unit: "SET"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	projects := newProjects(db, root.ID, repos, organizations)
+	base := "/api/v1/owners/organization/" + org + "/projects"
+	foreignBase := "/api/v1/owners/organization/" + foreignOrg + "/projects"
+	call := func(t *testing.T, actor, method, path, body, key string, want int, output any) string {
+		t.Helper()
+		mux := http.NewServeMux()
+		projectcomposition.Register(mux, projects, repositoryTestActor(actor))
+		r := httptest.NewRequest(method, path, strings.NewReader(body))
+		if body != "" {
+			r.Header.Set("Content-Type", "application/json")
+		}
+		if key != "" {
+			r.Header.Set("Idempotency-Key", key)
+		}
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		if w.Code != want || output != nil && json.Unmarshal(w.Body.Bytes(), output) != nil {
+			t.Fatalf("%s %s for %s got %d want %d: %s", method, path, actor, w.Code, want, w.Body)
+		}
+		return w.Body.String()
+	}
+	create := func(t *testing.T, key string) publicapi.Project {
+		t.Helper()
+		var project publicapi.Project
+		call(t, creator, http.MethodPost, base, fmt.Sprintf(`{"title":"Test Project","body":"","defaultRepositoryId":%q}`, rid), key, http.StatusOK, &project)
+		if project.Id == "" || project.OwnerId != org || project.Version != 1 {
+			t.Fatalf("unexpected Project: %+v", project)
+		}
+		return project
+	}
+	documents := func(t *testing.T, collection *firestore.CollectionRef) []*firestore.DocumentSnapshot {
+		t.Helper()
+		rows, err := collection.Documents(ctx).GetAll()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rows
+	}
+	snapshot := func(t *testing.T, pid string) map[string]time.Time {
+		t.Helper()
+		ref := root.Collection("organizations").Doc(org).Collection("projects").Doc(pid)
+		out := make(map[string]time.Time)
+		read := func(ref *firestore.DocumentRef) {
+			t.Helper()
+			row, err := ref.Get(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out[ref.Path] = row.UpdateTime
+		}
+		read(ref)
+		repository := root.Collection("repositories").Doc(rid)
+		read(repository.Collection("issues").Doc(localIssue.ID))
+		read(repository.Collection("objects").Doc(work.ID))
+		read(root.Collection("repositories").Doc(foreignRID).Collection("issues").Doc(foreignIssue.ID))
+		for _, name := range []string{"items", "linkedRepositories"} {
+			for _, row := range documents(t, ref.Collection(name)) {
+				out[row.Ref.Path] = row.UpdateTime
+				if name == "items" {
+					for _, stored := range documents(t, row.Ref.Collection("inspectionSubmissions")) {
+						out[stored.Ref.Path] = stored.UpdateTime
+					}
+				}
+			}
+		}
+		return out
+	}
+	unchanged := func(t *testing.T, pid string, before map[string]time.Time) {
+		t.Helper()
+		if !maps.Equal(before, snapshot(t, pid)) {
+			t.Fatal("unexpected change to Project, linked source or inspection evidence")
+		}
+	}
+	t.Run("creation", func(t *testing.T) {
+		organizationRef := root.Collection("organizations").Doc(org)
+		versions := func(t *testing.T) map[string]time.Time {
+			t.Helper()
+			out := make(map[string]time.Time)
+			for _, collection := range []*firestore.CollectionRef{
+				organizationRef.Collection("projects"),
+				organizationRef.Collection("projectCreationScopes").Doc("without-source").Collection("receipts"),
+			} {
+				for _, doc := range documents(t, collection) {
+					out[doc.Ref.Path] = doc.UpdateTime
+				}
+			}
+			return out
+		}
+		for _, copySettings := range []bool{false, true} {
+			name, body := "blank", `{"title":"Blank project","body":""}`
+			var source *firestore.DocumentRef
+			if copySettings {
+				name = "copy"
+				personal := "/api/v1/owners/user/" + creator + "/projects"
+				var original publicapi.Project
+				call(t, creator, http.MethodPost, personal, body, "personal-template-project", http.StatusOK, &original)
+				call(t, creator, http.MethodPatch, personal+"/"+original.Id, `{"title":"Blank project","body":"","expectedVersion":1,"settings":{"fields":[{"id":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","name":"Priority","options":["High"]}],"views":[]}}`, "", http.StatusOK, nil)
+				source = root.Collection("users").Doc(creator).Collection("projects").Doc(original.Id)
+				body = fmt.Sprintf(`{"title":"Copy","body":"","copyFrom":{"ownerType":"user","ownerId":%q,"projectId":%q}}`, creator, original.Id)
+			}
+			t.Run(name, func(t *testing.T) {
+				key := "project-creation-" + name
+				before := versions(t)
+				call(t, foreignActor, http.MethodPost, base, body, key, http.StatusNotFound, nil)
+				call(t, creator, http.MethodPost, foreignBase, body, key, http.StatusNotFound, nil)
+				if copySettings {
+					call(t, reader, http.MethodPost, base, body, key, http.StatusNotFound, nil)
+				}
+				if !maps.Equal(before, versions(t)) {
+					t.Fatal("denied creation changed project documents or receipts")
+				}
+				var beforeSource *firestore.DocumentSnapshot
+				if source != nil {
+					var err error
+					beforeSource, err = source.Get(ctx)
+					if err != nil {
+						t.Fatal(err)
+					}
+				}
+				var created, replay publicapi.Project
+				call(t, creator, http.MethodPost, base, body, key, http.StatusOK, &created)
+				stable := versions(t)
+				call(t, creator, http.MethodPost, base, body, key, http.StatusOK, &replay)
+				if created.Id == "" || replay.Id != created.Id || created.OwnerId != org || created.CreatorId != creator || created.DefaultRepositoryId != nil || len(stable) != len(before)+2 {
+					t.Fatalf("project or receipt scope: %+v", created)
+				}
+				if source != nil {
+					updated, err := source.Get(ctx)
+					if err != nil || !updated.UpdateTime.Equal(beforeSource.UpdateTime) || created.Id == source.ID || created.Settings == nil || len(created.Settings.Fields) != 1 || created.Settings.Fields[0].Name != "Priority" {
+						t.Fatalf("copied project linked to original or missing settings: %+v (%v)", created, err)
+					}
+				}
+				setMember(t, creator, "removed")
+				call(t, creator, http.MethodPost, base, body, key, http.StatusNotFound, nil)
+				call(t, creator, http.MethodPost, base, body, key+"-new", http.StatusNotFound, nil)
+				setMember(t, creator, "active")
+				if !maps.Equal(stable, versions(t)) {
+					t.Fatal("replay or loss of destination membership changed project data")
+				}
+			})
+		}
+	})
+
+	t.Run("updates", func(t *testing.T) {
+		secondary := strings.Repeat("4", 32)
+		if err := repos.CreateRepository(ctx, owner, secondary, "Secondary source", "ORGANIZATION", org); err != nil {
+			t.Fatal(err)
+		}
+		if err := repos.SetCollaboration(ctx, secondary, owner, creator, "read"); err != nil {
+			t.Fatal(err)
+		}
+		for _, action := range []string{"body", "settings", "link", "unlink", "progress"} {
+			t.Run(action, func(t *testing.T) {
+				p := create(t, "project-update-"+action)
+				path := base + "/" + p.Id
+				body, fields := "", ""
+				switch action {
+				case "body":
+					body = "New project description"
+				case "settings":
+					fields = `,"settings":{"fields":[{"id":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","name":"Priority","options":["High"]}],"views":[]}`
+				case "link":
+					fields = fmt.Sprintf(`,"linkRepositoryId":%q`, secondary)
+				case "unlink":
+					fields = fmt.Sprintf(`,"unlinkRepositoryId":%q`, rid)
+				case "progress":
+					call(t, creator, http.MethodPost, path+"/references", fmt.Sprintf(`{"sourceType":"issue","sourceId":%q,"expectedVersion":1}`, localIssue.ID), "", http.StatusOK, &p)
+					var page publicapi.ProjectReferencePage
+					call(t, creator, http.MethodGet, path+"/references", "", "", http.StatusOK, &page)
+					if len(page.Items) != 1 {
+						t.Fatalf("no progress target: %+v", page)
+					}
+					fields = fmt.Sprintf(`,"itemProgress":{"itemId":%q,"status":"done"}`, page.Items[0].Id)
+				}
+				payload := func(v int64) string {
+					return fmt.Sprintf(`{"title":"Test Project","body":%q,"expectedVersion":%d%s}`, body, v, fields)
+				}
+				before := snapshot(t, p.Id)
+				projectRef := root.Collection("organizations").Doc(org).Collection("projects").Doc(p.Id)
+				changes := len(documents(t, projectRef.Collection("changes")))
+				if action != "link" {
+					call(t, reader, http.MethodPatch, path, payload(p.Version), "", http.StatusForbidden, nil)
+				}
+				call(t, foreignActor, http.MethodPatch, path, payload(p.Version), "", http.StatusNotFound, nil)
+				if action == "link" {
+					call(t, creator, http.MethodPatch, path, strings.Replace(payload(p.Version), secondary, foreignRID, 1), "", http.StatusNotFound, nil)
+					if err := repos.SetCollaboration(ctx, secondary, owner, creator, ""); err != nil {
+						t.Fatal(err)
+					}
+					call(t, creator, http.MethodPatch, path, payload(p.Version), "", http.StatusNotFound, nil)
+					if err := repos.SetCollaboration(ctx, secondary, owner, creator, "read"); err != nil {
+						t.Fatal(err)
+					}
+				}
+				setMember(t, creator, "removed")
+				call(t, creator, http.MethodPatch, path, payload(p.Version), "", http.StatusNotFound, nil)
+				setMember(t, creator, "active")
+				unchanged(t, p.Id, before)
+				if len(documents(t, projectRef.Collection("changes"))) != changes {
+					t.Fatal("denied update wrote a change record")
+				}
+				var updated publicapi.Project
+				call(t, creator, http.MethodPatch, path, payload(p.Version), "", http.StatusOK, &updated)
+				if updated.Version != p.Version+1 || updated.CreatorId != creator || updated.OwnerId != org || len(documents(t, projectRef.Collection("changes"))) != changes+1 {
+					t.Fatalf("update failed to advance the project and history together: %+v", updated)
+				}
+				switch action {
+				case "body":
+					if updated.Body != body || updated.DefaultRepositoryId == nil || *updated.DefaultRepositoryId != rid {
+						t.Fatal("description update changed the source")
+					}
+				case "settings":
+					if updated.Settings == nil || len(updated.Settings.Fields) != 1 || updated.Settings.Fields[0].Name != "Priority" {
+						t.Fatalf("unexpected settings: %+v", updated.Settings)
+					}
+				case "link", "unlink":
+					want := 0
+					if action == "link" {
+						want = 2
+					}
+					if updated.LinkedRepositoryIds == nil || len(*updated.LinkedRepositoryIds) != want {
+						t.Fatalf("incorrect link result: %+v", updated)
+					}
+				case "progress":
+					var page publicapi.ProjectReferencePage
+					call(t, creator, http.MethodGet, path+"/references", "", "", http.StatusOK, &page)
+					if len(page.Items) != 1 || page.Items[0].ItemStatus == nil || *page.Items[0].ItemStatus != "done" || page.Items[0].SourceState != "open" {
+						t.Fatalf("local progress changed the source state or did not persist: %+v", page)
+					}
+				}
+				stable := snapshot(t, p.Id)
+				call(t, creator, http.MethodPatch, path, payload(p.Version), "", http.StatusConflict, nil)
+				unchanged(t, p.Id, stable)
+			})
+		}
+	})
+
+	for _, legacy := range []bool{true, false} {
+		kind := "references"
+		if legacy {
+			kind = "items"
+		}
+		t.Run(kind, func(t *testing.T) {
+			payload := func(id string, version int64) string {
+				if legacy {
+					return fmt.Sprintf(`{"issueId":%q,"expectedVersion":%d}`, id, version)
+				}
+				return fmt.Sprintf(`{"sourceType":"issue","sourceId":%q,"expectedVersion":%d}`, id, version)
+			}
+			seed := func(t *testing.T, key string) (string, string) {
+				t.Helper()
+				p := create(t, key+"-"+kind)
+				path := base + "/" + p.Id + "/" + kind
+				call(t, creator, http.MethodPost, path, payload(localIssue.ID, p.Version), "", http.StatusOK, nil)
+				return p.Id, path
+			}
+			t.Run("add", func(t *testing.T) {
+				p := create(t, "project-test-add-"+kind)
+				path := base + "/" + p.Id + "/" + kind
+				before := snapshot(t, p.Id)
+				body := payload(localIssue.ID, p.Version)
+				call(t, reader, http.MethodPost, path, body, "", http.StatusForbidden, nil)
+				call(t, foreignActor, http.MethodPost, path, body, "", http.StatusNotFound, nil)
+				call(t, creator, http.MethodPost, path, payload(foreignIssue.ID, p.Version), "", http.StatusBadRequest, nil)
+				setRole(t, creator, "")
+				call(t, creator, http.MethodPost, path, body, "", http.StatusNotFound, nil)
+				unchanged(t, p.Id, before)
+				setRole(t, creator, "write")
+				var updated publicapi.Project
+				call(t, creator, http.MethodPost, path, body, "", http.StatusOK, &updated)
+				if updated.Version != 2 || len(snapshot(t, p.Id)) != len(before)+1 {
+					t.Fatalf("add should create one reference and advance the Project: %+v", updated)
+				}
+				stable := snapshot(t, p.Id)
+				want := http.StatusOK
+				if legacy {
+					want = http.StatusConflict
+				}
+				call(t, creator, http.MethodPost, path, body, "", want, nil)
+				unchanged(t, p.Id, stable)
+			})
+			t.Run("list", func(t *testing.T) {
+				pid, path := seed(t, "project-test-list")
+				before := snapshot(t, pid)
+				var page struct {
+					Items []struct {
+						Id, Title, SourceTitle string
+						SourceUnavailable      bool
+					}
+				}
+				call(t, reader, http.MethodGet, path, "", "", http.StatusOK, &page)
+				if len(page.Items) != 1 || page.Items[0].Title != "Assigned issue" && page.Items[0].SourceTitle != "Assigned issue" {
+					t.Fatalf("unexpected list: %+v", page)
+				}
+				call(t, foreignActor, http.MethodGet, path, "", "", http.StatusNotFound, nil)
+				call(t, foreignActor, http.MethodGet, foreignBase+"/"+pid+"/"+kind, "", "", http.StatusNotFound, nil)
+				setRole(t, reader, "")
+				if legacy {
+					call(t, reader, http.MethodGet, path, "", "", http.StatusNotFound, nil)
+				} else {
+					call(t, reader, http.MethodGet, path, "", "", http.StatusOK, &page)
+					if len(page.Items) != 1 || !page.Items[0].SourceUnavailable || page.Items[0].SourceTitle != "" {
+						t.Fatalf("source permission loss must redact the projection: %+v", page)
+					}
+				}
+				setRole(t, reader, "read")
+				setMember(t, reader, "removed")
+				call(t, reader, http.MethodGet, path, "", "", http.StatusNotFound, nil)
+				setMember(t, reader, "active")
+				unchanged(t, pid, before)
+			})
+			t.Run("remove", func(t *testing.T) {
+				pid, path := seed(t, "project-test-remove")
+				var page struct{ Items []struct{ Id string } }
+				call(t, creator, http.MethodGet, path, "", "", http.StatusOK, &page)
+				if len(page.Items) != 1 {
+					t.Fatalf("no removal target: %+v", page)
+				}
+				before := snapshot(t, pid)
+				remove := path + "/" + page.Items[0].Id + "?expectedVersion="
+				call(t, reader, http.MethodDelete, remove+"2", "", "", http.StatusForbidden, nil)
+				call(t, foreignActor, http.MethodDelete, remove+"2", "", "", http.StatusNotFound, nil)
+				call(t, creator, http.MethodDelete, remove+"1", "", "", http.StatusConflict, nil)
+				unchanged(t, pid, before)
+				setRole(t, creator, "")
+				if legacy {
+					call(t, creator, http.MethodDelete, remove+"2", "", "", http.StatusNotFound, nil)
+					unchanged(t, pid, before)
+					setRole(t, creator, "write")
+				}
+				var updated publicapi.Project
+				call(t, creator, http.MethodDelete, remove+"2", "", "", http.StatusOK, &updated)
+				if updated.Version != 3 || len(snapshot(t, pid)) != len(before)-1 {
+					t.Fatalf("remove should delete only the reference and advance the Project: %+v", updated)
+				}
+				setRole(t, creator, "write")
+			})
+		})
+	}
+
+	t.Run("inspections", func(t *testing.T) {
+		seed := func(t *testing.T, key string) (string, string) {
+			t.Helper()
+			p := create(t, key)
+			path := base + "/" + p.Id + "/references"
+			call(t, creator, http.MethodPost, path, fmt.Sprintf(`{"sourceType":"object","sourceId":%q,"expectedVersion":1}`, work.ID), "", http.StatusOK, nil)
+			var page publicapi.ProjectReferencePage
+			call(t, creator, http.MethodGet, path, "", "", http.StatusOK, &page)
+			if len(page.Items) != 1 {
+				t.Fatalf("missing inspection target: %+v", page)
+			}
+			return p.Id, path + "/" + page.Items[0].Id
+		}
+		const note = `{"note":"Ready for inspection"}`
+		t.Run("submit", func(t *testing.T) {
+			pid, item := seed(t, "project-inspection-submit")
+			inspection := item + "/inspection-submissions"
+			before := snapshot(t, pid)
+			call(t, foreignActor, http.MethodPost, inspection, note, "", http.StatusNotFound, nil)
+			setRole(t, reader, "")
+			call(t, reader, http.MethodPost, inspection, note, "", http.StatusNotFound, nil)
+			unchanged(t, pid, before)
+			setRole(t, reader, "read")
+			var first, replay publicapi.InspectionSubmission
+			call(t, reader, http.MethodPost, inspection, note, "", http.StatusOK, &first)
+			stable := snapshot(t, pid)
+			call(t, reader, http.MethodPost, inspection, note, "", http.StatusOK, &replay)
+			if first.Id == "" || first.Id != replay.Id || first.SubmittedBy != reader || first.Status != "pending" || len(stable) != len(before)+1 {
+				t.Fatalf("invalid submission or replay: %+v %+v", first, replay)
+			}
+			call(t, reader, http.MethodPost, inspection, `{"note":"Conflicting"}`, "", http.StatusConflict, nil)
+			call(t, creator, http.MethodDelete, item+"?expectedVersion=2", "", "", http.StatusConflict, nil)
+			setRole(t, reader, "")
+			call(t, reader, http.MethodPost, inspection, note, "", http.StatusNotFound, nil)
+			setRole(t, reader, "read")
+			unchanged(t, pid, stable)
+		})
+		t.Run("history", func(t *testing.T) {
+			pid, item := seed(t, "project-inspection-history")
+			inspection := item + "/inspection-submissions"
+			call(t, reader, http.MethodPost, inspection, note, "", http.StatusOK, nil)
+			before := snapshot(t, pid)
+			var saved []publicapi.InspectionSubmission
+			call(t, creator, http.MethodGet, inspection, "", "", http.StatusOK, &saved)
+			if len(saved) != 1 || saved[0].SourceId != work.ID {
+				t.Fatalf("unexpected inspection history: %+v", saved)
+			}
+			call(t, foreignActor, http.MethodGet, inspection, "", "", http.StatusNotFound, nil)
+			setRole(t, reader, "")
+			call(t, reader, http.MethodGet, inspection, "", "", http.StatusNotFound, nil)
+			setRole(t, reader, "read")
+			setMember(t, reader, "removed")
+			call(t, reader, http.MethodGet, inspection, "", "", http.StatusNotFound, nil)
+			setMember(t, reader, "active")
+			unchanged(t, pid, before)
+		})
+	})
+}
