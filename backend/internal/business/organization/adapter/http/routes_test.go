@@ -45,11 +45,11 @@ import (
 
 type actor string
 
-func (a *actor) Verify(_ context.Context, token string) (authentication.Principal, error) {
+func (a *actor) Verify(_ context.Context, token string) (authentication.VerifiedIdentity, error) {
 	if token != "fixture" {
-		return authentication.Principal{}, authentication.ErrRejectedToken
+		return authentication.VerifiedIdentity{}, authentication.ErrRejectedToken
 	}
-	return authentication.Principal{ID: string(*a), Name: "Tester", ExpiresAt: time.Now().Add(time.Hour)}, nil
+	return authentication.VerifiedIdentity{Subject: string(*a), Name: "Tester", ExpiresAt: time.Now().Add(time.Hour)}, nil
 }
 
 func TestWorkspaceLifecycle(t *testing.T) {
@@ -71,7 +71,8 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	other := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	store := teamdb.LINEObservation{Store: teamdb.Store{DB: db, Channel: channel}}
 	mux := http.NewServeMux()
-	auth := &identityhttp.Authenticator{ResolveAccount: func(_ context.Context, verified string) (string, error) { return verified, nil }, Verifier: &owner, ChannelID: channel, LIFFID: "fixture", Sessions: session.New(&sessiondb.SessionStore{Client: db}, channel)}
+	resolve := func(_ context.Context, verified string) (string, error) { return verified, nil }
+	auth := &identityhttp.Authenticator{ResolveAccount: resolve, Verifier: &owner, ChannelID: channel, LIFFID: "fixture", Sessions: session.New(&sessiondb.SessionStore{Client: db, Issuer: "fixture", Provider: channel}, channel)}
 	auth.Register(mux)
 	memberships := membershipdb.Store{DB: db, Channel: channel, OrganizationScope: orgdb.MembershipScope, OwnerRevision: orgdb.OwnerRevision, EnterpriseScope: enterprisedb.MembershipScope, TeamParent: teamdb.MembershipParent}
 	invitations := &membershipapp.Service{
@@ -274,6 +275,8 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	if out := os.Getenv("MINIAPP_BROWSER_EXPORT"); out != "" {
 		t.Run("browser team opening and attendance selection", func(t *testing.T) {
 			save(db.Collection("users").Doc(string(owner)), map[string]any{"state": "active"})
+			save(db.Collection("externalIdentities").Doc(firestorekey.Encode("fixture", channel, string(owner))),
+				map[string]any{"userId": string(owner), "issuer": "fixture", "provider": channel, "subject": string(owner)})
 			runTeamBrowser(t, out, mux, teams, store, string(owner), id, gid, auth, repos)
 		})
 	}

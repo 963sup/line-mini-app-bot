@@ -374,6 +374,8 @@ Space、Object 及庫內範本讀取已在讀取資料的 Firestore 交易內重
 
 - Space 列表游標綁定庫與 actor。詳情按庫定位，契約沒有登錄詳情頁消費者。寫入以同庫 Write 為門檻，授權先於收據回放。正向建立後撤權，同一建立鍵及新鍵均遭拒；逐筆比對 Space 與收據的路徑、更新時間、筆數，既有 Space 可由 Owner 重讀。前端驗證分頁遭拒時清除列表及以相同鍵重試建立。[交易測試](../../backend/internal/business/repository/adapter/firestore/space/store_test.go) · [HTTP 測試](../../backend/internal/business/repository/adapter/http/space/routes_test.go) · [MINI App 測試](../../frontend/miniapp/tests/object_spaces.test.tsx)
 - Session 建立與續期在交易內重新讀取 HTTP 已解析的站內帳號。測試先停用帳號，再直接使用先前解析的帳號 ID 嘗試輪換與續期，並核對原 Session 版本。撤銷自己的 Session 仍可用於清除憑證。[交易測試](../../backend/internal/business/identity/adapter/firestore/session_store_test.go)
+- 新 Session 分開保存外部 Subject 與簽發時的站內 UserID。Emulator 透過正式 HTTP 路由驗證，刪除綁定後使用 Cookie 不會重建綁定。改綁至另一個有效帳號後，原 Cookie 無法讀取或續期。交易層也拒絕以其他帳號續期。舊格式 Cookie 無法登入或續期。[生命週期測試](../../backend/internal/business/identity/adapter/firestore/session_store_test.go)
+- Session 續期與撤銷同時開始時，撤銷提交後，原 Cookie 無法再讀取或續期。舊 v1 與 v2 格式均拒絕登入及續期，既有撤銷憑據仍可登出。無法登入的未知格式文件仍可用正確渠道及 CSRF 撤銷。交易以 Firestore 時間核對綁定是否晚於 Session 建立。刪除後重綁至另一帳號或原帳號，舊 Cookie 皆無法讀取或續期，原帳號重新登入後可取得有效 Cookie。正式回滾目標仍待外部驗收。[生命週期測試](../../backend/internal/business/identity/adapter/firestore/session_store_test.go)
 
 ### 摘要 worker 的本機交付驗收
 

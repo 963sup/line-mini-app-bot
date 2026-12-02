@@ -11,8 +11,12 @@ type (
 		ID, Name  string
 		ExpiresAt time.Time
 	}
+	VerifiedIdentity struct {
+		Subject, Name string
+		ExpiresAt     time.Time
+	}
 	Verifier interface {
-		Verify(context.Context, string) (Principal, error)
+		Verify(context.Context, string) (VerifiedIdentity, error)
 	}
 )
 

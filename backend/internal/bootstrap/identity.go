@@ -31,7 +31,7 @@ func newLineAccounts(miniProvider, botProvider string, configured bool, getClien
 	return &identityline.Accounts{Store: accountsdb.Accounts{Client: client}, Provider: miniProvider}, nil
 }
 
-func newSessions(firestoreConfigured bool, getFirestore func() (*firestore.Client, error), channel string) (*session.Service, error) {
+func newSessions(firestoreConfigured bool, getFirestore func() (*firestore.Client, error), channel, provider string) (*session.Service, error) {
 	if !firestoreConfigured || channel == "" {
 		return nil, nil
 	}
@@ -39,7 +39,7 @@ func newSessions(firestoreConfigured bool, getFirestore func() (*firestore.Clien
 	if err != nil {
 		return nil, err
 	}
-	store := &accountsdb.SessionStore{Client: client}
+	store := &accountsdb.SessionStore{Client: client, Issuer: lineplatform.Issuer, Provider: provider}
 	return session.New(store, channel), nil
 }
 

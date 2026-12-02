@@ -19,4 +19,8 @@ HTTP Adapter 解析 Bearer、Cookie、Origin 與 CSRF 標頭。Bootstrap 驗證�
 
 Bootstrap 核對並注入可信 provider。Identity 的 LINE adapter 將已驗證的 subject 解析為平台 Actor，查詢 LINE 群員時依同一 provider 反查外部 ID。LINE 平台 client 執行憑證與群員協定。[身分轉譯](../../backend/internal/business/identity/adapter/line/accounts.go)
 
-HTTP 與 Bot 傳入的 LINE subject 由 [Identity](../design/identity.md) 解析為平台 UserID。
+HTTP 與 Bot 以可信 provider 範圍解析 LINE subject。Identity 綁定決定對應的站內 UserID。新 Session 在 v2 儲存格式中分別保存該渠道的 LINE `subject` 和簽發時的站內 `accountId`。Cookie 的讀取與續期在 Firestore 交易內查詢既有綁定及帳號狀態。綁定若在 Session 建立後被改寫，即使仍指向原帳號，原 Cookie 也會失效。兩個時間點都取自 Firestore。新文件省略 `userID`，使舊版可撤銷該 Cookie，使用者需重新登入。僅含舊 `userID` 的文件無法登入或續期，仍可登出並刪除紀錄。新 Session 受簽發時最多八小時的絕對期限限制。[Identity 設計](../design/identity.md) · [Session 文件映射](../../backend/internal/business/identity/adapter/firestore/session_store.go)
+
+登出只讀取 Session 的渠道和 CSRF 雜湊。正確渠道及 CSRF 可撤銷版本未知或已過期的文件。回滾目標若仍以 Session 格式解析作為撤銷前置條件，對不支援的格式可能回報成功卻留下文件。發布前須驗證回滾目標具備相同的撤銷行為。[撤銷交易](../../backend/internal/business/identity/adapter/firestore/session_store.go)
+
+Project 與 Repository 的 Owner 以資源記錄上的類型與站內識別碼定位。個人 Owner 對應 Identity 的 UserID，組織 Owner 對應 Organization 的識別碼。兩個領域的公開 Owner ID 共用 UUID 格式，用例再依資源歸屬與 Membership 當前資格授權。LINE Group ID 用於互動綁定。[共用契約](../../api/contract/common/ownership.yaml) · [Project Owner](../../backend/internal/business/project/domain/entity/project.go) · [Repository Owner](../../backend/internal/business/repository/domain/entity/repository.go)

@@ -47,8 +47,9 @@ export async function fixture(
     },
     isLoggedIn: () => true,
     isInClient: () => client,
+    getDecodedIDToken: () => ({ sub: "U" + "a".repeat(32) }),
     getProfile: async () => ({
-      userId: "u1",
+      userId: "U" + "a".repeat(32),
       pictureUrl: "https://profile.line-scdn.net/test-avatar",
     }),
     getIDToken: () => "token",

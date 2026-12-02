@@ -69,7 +69,7 @@ func TestMiniAppAndInvitationShareAccount(t *testing.T) {
 		body := fmt.Sprintf(`{"iss":"https://access.line.me","aud":"11","sub":%q,"exp":%d}`, subject, time.Now().Add(time.Hour).Unix())
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
 	})}}}
-	auth.Sessions, err = newSessions(true, func() (*firestore.Client, error) { return client, nil }, "11")
+	auth.Sessions, err = newSessions(true, func() (*firestore.Client, error) { return client, nil }, "11", check.Provider)
 	if err != nil {
 		t.Fatal(err)
 	}

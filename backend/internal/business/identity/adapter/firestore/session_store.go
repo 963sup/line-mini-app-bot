@@ -13,12 +13,16 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-type SessionStore struct{ Client *firestore.Client }
+type SessionStore struct {
+	Client           *firestore.Client
+	Issuer, Provider string
+}
 
 var _ session.Store = (*SessionStore)(nil)
 
 type sessionDocument struct {
-	UserID            string    `firestore:"userID"`
+	Subject           string    `firestore:"subject,omitempty"`
+	AccountID         string    `firestore:"accountId,omitempty"`
 	DisplayName       string    `firestore:"displayName"`
 	ChannelID         string    `firestore:"channelID"`
 	CreatedAt         time.Time `firestore:"createdAt"`
@@ -30,11 +34,11 @@ type sessionDocument struct {
 	SchemaVersion     int       `firestore:"schemaVersion"`
 }
 
-func (s *SessionStore) Replace(ctx context.Context, previous, key, accountID string, value session.Session) error {
+func (s *SessionStore) Replace(ctx context.Context, previous, key string, value session.Session) error {
 	// Atomic replacement prevents issuing a new cookie while the old session remains active.
 	// A retry only repeats database operations; credentials are generated before the transaction.
 	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		if err := s.requireActiveAccount(tx, accountID); err != nil {
+		if err := s.checkAuthority(tx, value, time.Time{}); err != nil {
 			return err
 		}
 		var replaced *firestore.DocumentRef
@@ -54,7 +58,7 @@ func (s *SessionStore) Replace(ctx context.Context, previous, key, accountID str
 			}
 		}
 		if err := tx.Create(s.Client.Collection("sessions").Doc(key), sessionDocument{
-			UserID: value.User.ID, DisplayName: value.User.Name, ChannelID: value.ChannelID,
+			Subject: value.User.Subject, AccountID: string(value.AccountID), DisplayName: value.User.Name, ChannelID: value.ChannelID,
 			CreatedAt: value.CreatedAt, ExpiresAt: value.ExpiresAt, CSRFHash: value.CSRFHash, SchemaVersion: 2,
 			AbsoluteExpiresAt: value.AbsoluteExpiresAt, LastRenewedAt: value.LastRenewedAt, Revision: value.Revision,
 		}); err != nil {
@@ -88,15 +92,64 @@ func (s *SessionStore) requireActiveAccount(tx *firestore.Transaction, accountID
 	return nil
 }
 
-func (s *SessionStore) Get(ctx context.Context, key string) (session.Session, error) {
-	snapshot, err := s.Client.Collection("sessions").Doc(key).Get(ctx)
-	if status.Code(err) == codes.NotFound {
-		return session.Session{}, session.ErrInvalid
+func (s *SessionStore) checkAuthority(tx *firestore.Transaction, value session.Session, issuedAt time.Time) error {
+	identity := identitydomain.ExternalIdentity{Issuer: s.Issuer, Provider: s.Provider, Subject: value.User.Subject}
+	if !identity.Valid() {
+		return session.ErrInvalid
 	}
+	snapshot, err := tx.Get(bindingRef(s.Client, identity))
+	if status.Code(err) == codes.NotFound {
+		return session.ErrInvalid
+	}
+	if err != nil {
+		return err
+	}
+	binding, err := decodeBinding(snapshot, identity)
+	if err != nil {
+		return err
+	}
+	// Both timestamps come from Firestore. A recreated or changed binding
+	// cannot authorize a credential issued before that binding was written.
+	if !issuedAt.IsZero() && snapshot.UpdateTime.After(issuedAt) {
+		return session.ErrInvalid
+	}
+	accountID := identitydomain.UserID(binding.UserID)
+	if value.AccountID != accountID {
+		return session.ErrInvalid
+	}
+	if err := s.requireActiveAccount(tx, binding.UserID); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (s *SessionStore) Get(ctx context.Context, key, channel string, now time.Time) (session.Session, error) {
+	var result session.Session
+	err := s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		snapshot, err := tx.Get(s.Client.Collection("sessions").Doc(key))
+		if status.Code(err) == codes.NotFound {
+			return session.ErrInvalid
+		}
+		if err != nil {
+			return err
+		}
+		value, err := decodeSession(snapshot)
+		if err != nil {
+			return err
+		}
+		if !value.ValidAt(now, channel) {
+			return session.ErrInvalid
+		}
+		if err := s.checkAuthority(tx, value, snapshot.CreateTime); err != nil {
+			return err
+		}
+		result = value
+		return nil
+	}, firestore.ReadOnly)
 	if err != nil {
 		return session.Session{}, err
 	}
-	return decodeSession(snapshot)
+	return result, nil
 }
 
 func decodeSession(snapshot *firestore.DocumentSnapshot) (session.Session, error) {
@@ -104,20 +157,19 @@ func decodeSession(snapshot *firestore.DocumentSnapshot) (session.Session, error
 	if err := snapshot.DataTo(&doc); err != nil {
 		return session.Session{}, errors.New("invalid session document")
 	}
-	if doc.SchemaVersion != 1 && doc.SchemaVersion != 2 {
+	// Retain the v2 revocation envelope for rollback. Only documents
+	// containing the new identity fields can authenticate.
+	if doc.SchemaVersion != 2 || doc.Subject == "" || !identitydomain.ValidUserID(doc.AccountID) ||
+		doc.AbsoluteExpiresAt.IsZero() || doc.LastRenewedAt.IsZero() || doc.Revision < 1 ||
+		doc.ExpiresAt.After(doc.AbsoluteExpiresAt) {
 		return session.Session{}, session.ErrInvalid
 	}
-	if doc.SchemaVersion == 2 && (doc.AbsoluteExpiresAt.IsZero() || doc.LastRenewedAt.IsZero() || doc.Revision < 1 || doc.ExpiresAt.After(doc.AbsoluteExpiresAt)) {
-		return session.Session{}, session.ErrInvalid
-	}
-	value := session.Session{
-		User: session.User{ID: doc.UserID, Name: doc.DisplayName}, ChannelID: doc.ChannelID,
+	return session.Session{
+		AccountID: identitydomain.UserID(doc.AccountID),
+		User:      session.User{Subject: doc.Subject, Name: doc.DisplayName}, ChannelID: doc.ChannelID,
 		CreatedAt: doc.CreatedAt, ExpiresAt: doc.ExpiresAt, CSRFHash: doc.CSRFHash,
-	}
-	if doc.SchemaVersion == 2 {
-		value.AbsoluteExpiresAt, value.LastRenewedAt, value.Revision = doc.AbsoluteExpiresAt, doc.LastRenewedAt, doc.Revision
-	}
-	return value, nil
+		AbsoluteExpiresAt: doc.AbsoluteExpiresAt, LastRenewedAt: doc.LastRenewedAt, Revision: doc.Revision,
+	}, nil
 }
 
 // Renew reads before updating and never upserts, so a deleted session cannot be resurrected.
@@ -136,12 +188,15 @@ func (s *SessionStore) Renew(ctx context.Context, key, channel, csrf, accountID 
 		if err != nil {
 			return err
 		}
-		if err := s.requireActiveAccount(tx, accountID); err != nil {
-			return err
-		}
 		value, changed, err := value.Renew(now(), channel, csrf)
 		if err != nil {
 			return err
+		}
+		if err := s.checkAuthority(tx, value, snapshot.CreateTime); err != nil {
+			return err
+		}
+		if string(value.AccountID) != accountID {
+			return session.ErrInvalid
 		}
 		if changed {
 			if err := tx.Update(ref, []firestore.Update{
@@ -171,13 +226,16 @@ func (s *SessionStore) Revoke(ctx context.Context, key, channel, csrf string) er
 		if err != nil {
 			return err
 		}
-		value, err := decodeSession(snap)
-		if errors.Is(err, session.ErrInvalid) {
-			return nil
+		// Revocation only needs the stable credential envelope. A reader
+		// that cannot authenticate a newer schema can still revoke it.
+		var envelope struct {
+			ChannelID string `firestore:"channelID"`
+			CSRFHash  string `firestore:"csrfTokenHash"`
 		}
-		if err != nil {
+		if err := snap.DataTo(&envelope); err != nil {
 			return err
 		}
+		value := session.Session{ChannelID: envelope.ChannelID, CSRFHash: envelope.CSRFHash}
 		if err := value.AuthorizeRevocation(channel, csrf); err != nil {
 			return err
 		}

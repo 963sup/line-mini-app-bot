@@ -28,8 +28,7 @@ func (a Accounts) ResolveOrCreate(ctx context.Context, external identitydomain.E
 	if !external.Valid() {
 		return "", identitydomain.ErrInvalidIdentity
 	}
-	keys := a.Client.Collection("externalIdentities")
-	ref := keys.Doc(firestorekey.Encode(external.Issuer, external.Provider, external.Subject))
+	ref := bindingRef(a.Client, external)
 	users := a.Client.Collection("users")
 	candidate := uuid.NewString()
 	var id identitydomain.UserID
@@ -45,12 +44,9 @@ func (a Accounts) ResolveOrCreate(ctx context.Context, external identitydomain.E
 		if err != nil {
 			return err
 		}
-		var b binding
-		if err := snapshot.DataTo(&b); err != nil {
+		b, err := decodeBinding(snapshot, external)
+		if err != nil {
 			return err
-		}
-		if !identitydomain.ValidUserID(b.UserID) || b.Issuer != external.Issuer || b.Provider != external.Provider || b.Subject != external.Subject {
-			return errors.New("inconsistent identity binding")
 		}
 		user, err := tx.Get(users.Doc(b.UserID))
 		if err != nil {
@@ -70,6 +66,21 @@ func (a Accounts) ResolveOrCreate(ctx context.Context, external identitydomain.E
 		return "", err
 	}
 	return id, nil
+}
+
+func bindingRef(client *firestore.Client, identity identitydomain.ExternalIdentity) *firestore.DocumentRef {
+	return client.Collection("externalIdentities").Doc(firestorekey.Encode(identity.Issuer, identity.Provider, identity.Subject))
+}
+
+func decodeBinding(snapshot *firestore.DocumentSnapshot, identity identitydomain.ExternalIdentity) (binding, error) {
+	var b binding
+	if err := snapshot.DataTo(&b); err != nil {
+		return binding{}, err
+	}
+	if !identitydomain.ValidUserID(b.UserID) || b.Issuer != identity.Issuer || b.Provider != identity.Provider || b.Subject != identity.Subject {
+		return binding{}, errors.New("inconsistent identity binding")
+	}
+	return b, nil
 }
 
 // ExternalSubject returns the active account's bound identifier in the requested provider.
