@@ -10,7 +10,13 @@ import { rejectedAttempt, errorMessage, useLatestRequest } from "@/shared/http/l
 import { useRepositoryGuard } from "./NavigationGuard";
 import { useSpaces } from "./useSpaces";
 
-export function Spaces({ repositoryId }: { repositoryId: string }) {
+export function Spaces({
+  repositoryId,
+  canWriteContent,
+}: {
+  repositoryId: string;
+  canWriteContent: boolean;
+}) {
   const { user, request } = useSession();
   const { spaces, setSpaces, spacesBusy, spaceStatus, spaceCursor, loadSpaces } =
     useSpaces(repositoryId);
@@ -23,7 +29,15 @@ export function Spaces({ repositoryId }: { repositoryId: string }) {
   const guard = useRepositoryGuard(!!name.trim(), () => input.current?.focus());
   const write = useLatestRequest();
   function create() {
-    if (!user || !name.trim() || lock.current || spacesBusy || !guard.canWrite()) return;
+    if (
+      !canWriteContent ||
+      !user ||
+      !name.trim() ||
+      lock.current ||
+      spacesBusy ||
+      !guard.canWrite()
+    )
+      return;
     const retry = !!pending.current;
     const attempt = pending.current ?? { key: crypto.randomUUID(), name: name.trim() };
     pending.current = attempt;
@@ -64,28 +78,30 @@ export function Spaces({ repositoryId }: { repositoryId: string }) {
   }
   return (
     <PagePanel heading="空間">
-      <form
-        className="grid gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          create();
-        }}
-      >
-        <FormField>
-          空間名稱
-          <Input
-            ref={input}
-            required
-            maxLength={120}
-            disabled={!!pending.current}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </FormField>
-        <Button type="submit" disabled={!user || busy || spacesBusy || !name.trim()}>
-          {pending.current && !busy ? "重試原空間建立請求" : "新增空間"}
-        </Button>
-      </form>
+      {canWriteContent && (
+        <form
+          className="grid gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            create();
+          }}
+        >
+          <FormField>
+            空間名稱
+            <Input
+              ref={input}
+              required
+              maxLength={120}
+              disabled={!!pending.current}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </FormField>
+          <Button type="submit" disabled={!user || busy || spacesBusy || !name.trim()}>
+            {pending.current && !busy ? "重試原空間建立請求" : "新增空間"}
+          </Button>
+        </form>
+      )}
       <Status role="status">{message}</Status>
       <ReadFeedback
         busy={spacesBusy}

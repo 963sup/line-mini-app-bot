@@ -152,3 +152,44 @@ func (s *attendanceStub) RecordsOverlappingMonth(_ context.Context, user, group 
 	s.queriedGroup = group
 	return s.records, s.err
 }
+
+type boardMembership struct {
+	allowed bool
+	err     error
+}
+
+func (m boardMembership) IsMember(_ context.Context, group, user string) (bool, error) {
+	if group != "group" || user != "actor" {
+		return false, attendanceport.ErrInvalidRequest
+	}
+	return m.allowed, m.err
+}
+
+type recordingBoard struct {
+	attendanceStub
+	reads int
+}
+
+func (b *recordingBoard) GroupBoard(_ context.Context, _ string, _, _ time.Time) (attendancedto.Board, error) {
+	b.reads++
+	return attendancedto.Board{}, nil
+}
+func TestBoardRequiresCurrentGroupMembership(t *testing.T) {
+	e := webhook.MessageEvent{Mode: "active", ReplyToken: "reply", Source: webhook.GroupSource{GroupId: "group", UserId: "actor"}, Message: webhook.TextMessageContent{Text: "出勤"}}
+	for _, tc := range []struct {
+		name            string
+		membership      attendanceport.Membership
+		allowed, failed bool
+	}{
+		{"current", boardMembership{allowed: true}, true, false}, {"left", boardMembership{}, false, false}, {"unavailable", boardMembership{err: attendanceport.ErrUnavailable}, false, true}, {"unconfigured", nil, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &recordingBoard{}
+			bot := Attendance{Store: store, Membership: tc.membership}
+			reply, handled, err := bot.Handler().Handle(t.Context(), e)
+			if !handled || (err != nil) != tc.failed || (store.reads == 1) != tc.allowed || (reply.Message != nil) != tc.allowed {
+				t.Fatalf("handled=%v err=%v reads=%d reply=%+v", handled, err, store.reads, reply)
+			}
+		})
+	}
+}

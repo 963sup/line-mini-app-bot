@@ -71,6 +71,8 @@ Attendance 管理打卡嘗試、出勤紀錄、補正與請假登記。群組提
 
 打卡日期、查詢區間與月報使用出勤領域的臺北時區（`Asia/Taipei`）。[出勤時區定義](../../backend/internal/business/attendance/domain/policy/calendar.go)
 
+打卡連結交換、預檢、提交及重試各自確認當前 LINE 群員資格。預檢與提交先由站內請求解析群組與本人，再查 LINE；交易再次核對請求綁定、收據與狀態。
+
 伺服器以 Session Cookie 或 LINE ID token 驗證本人，不接受指定他人的 user ID。回應不快取；新版列表與詳情不公開精確位置或原始事件證據。
 
 下表均為 GET，路徑前綴為 `/api/v1/attendance`。參數型別與回應結構見[出勤 OpenAPI](../../api/contract/attendance/records.yaml)。

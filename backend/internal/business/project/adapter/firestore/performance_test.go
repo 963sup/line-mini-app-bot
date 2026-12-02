@@ -128,7 +128,7 @@ func TestEmulatorPerformanceBaseline(t *testing.T) {
 			rs := &repodb.Store{Client: client, ChannelID: channel, CountIssues: issuedb.RepositoryIssueCounts, CountDiscussions: discussiondb.CountRepositoryDiscussions, CountMilestones: milestonedb.CountRepositoryMilestones, CountProjects: ps.CountRepositoryProjects}
 			repositories := &repoapp.Service{Store: rs}
 			proj := &projectapp.Service{Store: ps, Sources: projectsource.Sources{Repositories: repositories}}
-			statistics := repostats.Service{Repositories: repositories, Store: rs}
+			statistics := repostats.Service{Store: rs}
 			search := searchquery.Service{Repositories: searchrepository.Source{Discovery: repoapp.Discovery{Store: rs}}}
 			summaries := &summarydb.Summary{Client: client, ChannelID: channel}
 			now := time.Now().Add(-time.Minute).UTC()

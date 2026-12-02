@@ -37,5 +37,5 @@ func (s *Operations) Get(ctx context.Context, actor, repositoryID, id string) (i
 	if !repositoryentity.ValidID(id) {
 		return issueentity.Issue{}, issueentity.ErrNotFound
 	}
-	return s.Store.Get(ctx, r, id)
+	return s.Store.Get(ctx, r, actor, id)
 }

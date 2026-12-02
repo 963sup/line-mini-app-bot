@@ -56,7 +56,7 @@ func (s *attendanceServer) ExchangeAttendanceLaunch(w http.ResponseWriter, r *ht
 	if !bot.requireGroupMember(w, ctx, group, user) {
 		return
 	}
-	id, err := store.ExchangeLaunch(ctx, input.Launch, user)
+	id, err := store.ExchangeLaunch(ctx, input.Launch, user, group)
 	if errors.Is(err, attendanceport.ErrExpiredLaunch) {
 		httptransport.WriteAPIError(w, 403, "expired_launch", "打卡連結已過期。")
 		return

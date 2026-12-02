@@ -55,7 +55,7 @@ func (s *attendanceServer) SubmitAttendancePunch(w http.ResponseWriter, r *http.
 	position := attendancevalueobject.Position{Latitude: input.Latitude, Longitude: input.Longitude, AccuracyMeters: input.AccuracyMeters, CapturedAt: input.CapturedAt}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	result, err := store.SubmitPunch(ctx, input.RequestId, user, position, now)
+	result, err := store.SubmitPunch(ctx, input.RequestId, user, position, now, bot.membership)
 	if errors.Is(err, attendanceport.ErrInvalidRequest) {
 		httptransport.WriteAPIError(w, 403, "invalid_request", "此打卡連結已過期或不屬於本人，請回原群組重新操作。")
 		return

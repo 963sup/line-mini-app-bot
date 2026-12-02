@@ -23,7 +23,7 @@ type Repositories interface {
 }
 
 type Store interface {
-	GetWiki(context.Context, repositorydto.ContentScope, string) (wikimodel.Page, error)
+	GetWiki(context.Context, repositorydto.ContentScope, string, string) (wikimodel.Page, error)
 	ListWiki(context.Context, repositorydto.ContentScope, string, string, string) ([]wikimodel.Page, string, error)
 	// WriteWiki decides against one transactional snapshot. It may retry the
 	// decision and must commit the page, title reservation, and revision together.

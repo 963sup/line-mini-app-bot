@@ -11,20 +11,37 @@ import (
 	"strings"
 	"time"
 
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
+	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
+	identity "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
 
 	"cloud.google.com/go/firestore"
 )
 
-func (s *Store) Statistics(ctx context.Context, r repositoryentity.Repository) (result statsentity.Statistics, err error) {
+func (s *Store) Statistics(ctx context.Context, actor, id string) (result statsentity.Statistics, err error) {
 	if !s.ready() || s.CountIssues == nil || s.CountDiscussions == nil || s.CountProjects == nil || s.CountMilestones == nil {
 		return result, statsentity.ErrUnavailable
 	}
+	if !repositoryentity.ValidID(id) || !identity.ValidUserID(actor) {
+		return result, statsentity.ErrNotFound
+	}
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		result = statsentity.Statistics{}
-		if e := s.checkActiveRepository(tx, r); e != nil {
-			return e
+		r, err := decode(tx.Get(s.repositoryRef(id)))
+		if err == repositoryentity.ErrNotFound {
+			return statsentity.ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if r.Status != "ACTIVE" {
+			return statsentity.ErrNotFound
+		}
+		_, role, err := s.repositoryRole(tx, r, actor)
+		if err != nil {
+			return err
+		}
+		if !role.Allows(auth.ViewRepository) {
+			return statsentity.ErrNotFound
 		}
 		parent := s.repositoryRef(r.ID)
 		issues, err := s.CountIssues(tx, parent)
@@ -48,26 +65,4 @@ func (s *Store) Statistics(ctx context.Context, r repositoryentity.Repository) (
 	}
 	result.ObservedAt = time.Now().UTC()
 	return result, nil
-}
-
-func (s *Store) checkActiveRepository(tx *firestore.Transaction, r repositoryentity.Repository) error {
-	snap, e := tx.Get(s.repositoryRef(r.ID))
-	if status.Code(e) == codes.NotFound {
-		return statsentity.ErrNotFound
-	}
-	if e != nil {
-		return e
-	}
-	var d struct {
-		ID      string `firestore:"id"`
-		OwnerID string `firestore:"ownerId"`
-		Status  string `firestore:"status"`
-	}
-	if e := snap.DataTo(&d); e != nil {
-		return e
-	}
-	if !r.MatchesActive(d.ID, d.OwnerID, d.Status) {
-		return statsentity.ErrNotFound
-	}
-	return nil
 }

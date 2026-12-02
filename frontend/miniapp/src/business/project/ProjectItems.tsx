@@ -18,6 +18,7 @@ import { RadioGroup, RadioGroupItem } from "@/shared/ui/radio_group";
 import { FieldGroup, FieldSet, FieldLegend, Field, FieldLabel } from "@/shared/ui/field";
 
 import { Inspections } from "./Inspections";
+import { issueStateLabels } from "../issue/stateLabels";
 import { SourcePicker } from "./SourcePicker";
 
 type Project = components["schemas"]["Project"];
@@ -33,6 +34,7 @@ const kinds: Record<Kind, string> = {
   issue: "問題",
   discussion: "討論",
 };
+const issueStates: Record<string, string> = issueStateLabels;
 const states: Record<string, string> = {
   open: "待處理",
   in_progress: "進行中",
@@ -551,11 +553,11 @@ export function ProjectItems({
           </Button>
         </>
       )}
-      {(["工程對象", "待處理問題", "決策討論"] as const).map((group) => {
+      {(["工程對象", "問題", "決策討論"] as const).map((group) => {
         const entries = items.filter(
           (item) =>
             (item.sourceType === "issue"
-              ? "待處理問題"
+              ? "問題"
               : item.sourceType === "discussion"
                 ? "決策討論"
                 : "工程對象") === group,
@@ -584,7 +586,9 @@ export function ProjectItems({
                               來源狀態：
                               {item.type === "non_work"
                                 ? "不適用"
-                                : states[item.sourceState] || item.sourceState}
+                                : (item.sourceType === "issue" ? issueStates : states)[
+                                    item.sourceState
+                                  ] || item.sourceState}
                             </p>
                           )}
                           {item.quantity !== undefined && (

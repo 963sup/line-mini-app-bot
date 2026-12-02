@@ -1,50 +1,49 @@
 ---
 name: semantic-development
-description: 以業務語意、系統關聯與程式符號追蹤需求、實作和驗收證據。用於重建 Go 分析索引、功能開發、領域建模、架構或依賴分析、影響範圍評估、程式重構、錯誤修復與程式碼審查，例如「誰擁有這條規則」、「這個介面的實作者有哪些」或「改這個符號會影響哪些流程」。
+description: 業務規則的擁有者、跨層接線或受影響的消費端尚待定位時使用。
 ---
 
 # 語意化開發
 
-先核對基準提交、分支、工作樹與適用指引。以 [AGENTS.md](../../../AGENTS.md)、[專案文件](../../../docs/README.md)及現行契約為規範來源。依需要讀下列工具文件和工作流程。
+1. 依 [AGENTS.md](../../../AGENTS.md) 核對工作樹與適用指引。把需求寫成可觀察的結果。從現有入口、契約、規則擁有者與測試找出基準；有衝突時分別記錄承諾與現行行為。
+2. 從意圖沿規則、契約、入口及接線追到實作符號與驗收。從預計或實際變更的符號反查引用、組裝、資料與消費端，再對回受影響規則與檢查。遇到跨邊界的未知點才擴大搜尋。保留能改變決策的具體路徑、符號與未查範圍。
+3. 在規則擁有者做範圍內最小修正。依 [驗證流程](../../../docs/workflows/verification.md) 執行與風險相稱的檢查；依受影響規則確認成功、拒絕、相容性或重送行為。交付時附執行命令、結果與適用條件。只找到測試時，標記為待執行。審查或分析任務以查核證據交付。
 
-## 工作流
+## 按缺口選工具
 
-1. **Intent** — 確認目標、限制、交付範圍與可觀察的驗收條件。分辨既有行為、要求變更的行為及待證實假設。
-2. **Domain** — 找出規則擁有者、資料所有權與契約。依問題追查 Actor、Resource、Action、Authorization、Policy、State 與 Event。遇到文件與實作分歧時，記下哪條規則或契約仍待釐清。
-3. **Graph** — 需要跨層或跨領域分析時，先依下節驗證或更新圖譜，再用 [Graphify Skill](../graphify/SKILL.md) 查入口、依賴方向、耦合點與消費端。逐一查證會影響決策的邊。
-4. **Context** — 需要跨檔整合時，用 [Repomix Explorer](../repomix-explorer/SKILL.md) 擷取最小必要範圍。先看檔案清單，再讀相關片段。範圍已知且很小時直接讀原始碼。
-5. **Symbol** — 在正確的 Go 模組及建置條件下，用 gopls MCP 查所需的定義、引用、型別、介面實作、呼叫關係或診斷。改名先預覽差異。字串接線、設定、生成來源和動態分派另回工作樹查證。
-6. **Implementation** — 沿規則擁有者做最小必要修改，依專案規範維持 DDD、六邊形架構與 Go 慣用法。分析或審查任務交付證據與結論。重構涉及契約或持久化時，依[重構流程](../../../docs/workflows/refactoring.md)核對相容性。
-7. **Verification** — 依[驗證流程](../../../docs/workflows/verification.md)與影響面選用 gopls 診斷、編譯、靜態分析、單元、整合與架構測試。對業務規則核對成功及拒絕路徑。跨邊界變更核對契約、接線、依賴方向與消費端。記錄實際命令、結果和未驗證事項。
-8. **Synchronization** — 更新受影響的權威文件與契約。若交付包含圖譜或依賴查詢，更新受影響的產物並重查該路徑。在範圍內持續採用能證明淨效益的最小變更，直到沒有證據支持下一項。
-
-## 重建分析產物
-
-在儲存庫根目錄執行 `bash scripts/tooling/rebuild_go_index.sh all`。需要個別重建時，將 `all` 換成以下模式。每次產生獨立暫存目錄，成功時會顯示完成訊息及路徑。
-
-| 模式 | 產物與查核方式 |
+| 缺口 | 查核方式 |
 | --- | --- |
-| `graph` | 對目前 Go 來源快照重新擷取 AST，查詢 `source/graphify-out/graph.json`。需要社群分析時，對輸出的 `source` 目錄執行 Graphify `cluster-only`。 |
-| `bundle` | 重新產生 `go.xml`，比對其中的檔案清單與 `files.nul`。 |
-| `packages` | 依目前 Go 建置條件重新列出 backend 模組的套件、依賴與測試，輸出 `packages.jsonstream`。核對符號時，在原工作樹的 backend 模組開啟 gopls，重新查詢定義與引用。 |
+| 現行規則、接線、設定、動態或跨語言呼叫 | 用 `rg` 和工作樹確認宣告、實際組裝點與消費者。生成碼溯回生成來源，必要時對照生成結果。 |
+| Go 定義、引用、介面實作、診斷 | 依下方 Go 符號查核流程使用原生 gopls MCP 或 CLI。 |
+| 跨領域路徑未知，定點查找不足 | 用 Graphify 查少量候選邊。依 [圖譜工作流](../../../docs/workflows/development.md#重用查核結果) 核對來源與覆蓋。所有決策相關邊回原始碼或組裝點查證；查無邊無法判定無依賴。工具或新鮮度不足時沿 import、組裝與契約反查。 |
+| 已知檔案分散，需要合併交接或比對 | 依[來源打包指引](../repomix-explorer/SKILL.md)提供已知檔案清單。局部讀取足夠時直接讀。 |
+| 公開承諾或可觀察結果 | 用設計與契約確認預期，以受影響入口及實際執行的檢查確認行為。記錄版本、環境、範圍與未驗證情境。 |
 
-圖譜與來源包涵蓋工作樹中存在的受追蹤 Go 檔，以及未被 Git 忽略的新 Go 檔。新增、刪除、改名或修改原始碼後，重跑受影響的模式。全專案跨語言圖譜的增量更新仍使用 `bash scripts/tooling/rebuild_repository_graph.sh`；跨語言完整來源包使用 `bash scripts/tooling/repomix_full.sh`。
+工具輸出只支撐其來源和覆蓋範圍內的結論。依[查核結果重用規則](../../../docs/workflows/development.md#重用查核結果)確認產物與工作樹相符。使用者要求產出全量 Go 索引時才執行 `bash scripts/tooling/rebuild_go_index.sh all`，只需單項時明確指定 `graph`、`bundle` 或 `packages`。受影響的契約、文件及檢查同步核對。交付前確認每項驗收條件有對應證據，並標明受阻檢查及其影響。其餘查詢應能改變決策或補足驗收才繼續。
 
-## 選擇分析深度
+## Go 符號查核
 
-| 任務範圍 | 行動 |
+1. 定位已知符號或調查陌生套件時，先用語意工具確認定義、型別與所在套件。MCP 可用時，以 `go_workspace` 確認 Go 模組包含 `backend/go.mod`，用 `go_search` 找候選符號，按需用 `go_file_context` 或 `go_package_api` 補同套件脈絡。目標已明確的小改動可直接讀相關原始碼。
+2. 跨檔修改或重新命名前，先核對定義及引用。套件層級符號、欄位及方法可用 `go_symbol_references`，指定絕對檔案路徑和符號名稱（例如 `T.M`）。需要定位游標上的符號、查介面實作或追呼叫階層時，用下表的 CLI 指令。沿 bootstrap 組裝及呼叫端原始碼確認實際注入的實作，也查字串、設定、反射及跨語言契約。
+3. 修改後對受影響的 Go 檔案查 `go_diagnostics` 或 `gopls check`，再依驗證流程執行相關套件的檢查。依查詢所載入的模組、套件、build tags、平台和測試條件解讀結果。若 MCP 缺少所需工具或未載入，使用 CLI。兩者皆不可用時，查原始碼並做適用的 Go 套件或編譯檢查，交付時標明型別引用的覆蓋缺口。
+
+從儲存庫根目錄設定 CLI 環境，再進入 Go 模組執行。位置格式為 `檔案:行:欄`，行與欄從 1 開始。
+
+```bash
+repo_root=$(pwd)
+gopls_bin="$repo_root/.cache/codex-mcp/gopls/bin"
+export PATH="$gopls_bin:$PATH" GOTOOLCHAIN=local
+export GOCACHE="$repo_root/.cache/go-build"
+export GOMODCACHE="$repo_root/.cache/go-mod"
+export GOPATH="$repo_root/.cache/gopath"
+cd "$repo_root/backend"
+```
+
+| 查核項目 | CLI |
 | --- | --- |
-| 單一符號或已知局部修正 | 直接讀宣告與測試，以 gopls 查引用及預覽，執行相關套件驗證。發現跨層消費端或契約影響再擴大。 |
-| 多檔或單一領域 | 以局部查閱或限定範圍的 Repomix 對照來源、契約和測試。用 gopls 查符號與接線，遇到不清楚的依賴路徑再查圖譜。 |
-| 跨領域、未知影響或架構變更 | 從圖譜找候選路徑，用限定範圍的 Repomix 補齊脈絡，再以工作樹、gopls 和相關測試逐段確認。必要時回頭擴大範圍。 |
+| 定義與來源位置 | `gopls definition 檔案:行:欄` |
+| 引用與介面實作 | `gopls references 檔案:行:欄`、`gopls implementation 檔案:行:欄` |
+| 呼叫階層 | `gopls call_hierarchy 檔案:行:欄` |
+| 檔案符號與診斷 | `gopls symbols 檔案`、`gopls check 檔案` |
 
-- 使用者指定工具時，用它回答具體問題並維持最小範圍。可用證據已足夠時，直接進入驗收。
-- 需要使用或更新圖譜、來源包時，依[證據重用規則](../../../docs/workflows/development.md#重用查核結果)。最終驗收回到工作樹、契約和實際測試。
-- 圖譜產物可由專案 [Graphify CLI 入口](../../../scripts/tooling/rebuild_repository_graph.sh)更新。Graphify 不可用時，用 import、組裝點及 Go 套件依賴分析追路徑。Repomix 不可用時，以 `rg` 定位後直接讀取限定檔案。gopls MCP 缺少操作時，用已安裝的 gopls CLI。兩者皆不可用時，用 Go CLI、原始碼或 AST 核對能證明的範圍。非 Go 程式碼採用該語言的語意工具。依[任務工具](../../../docs/workflows/development.md#任務工具)記錄限制及缺少的證據。
-- 主動排除無關模組、快取、生成產物與敏感資料。只有直接影響驗收時才定向查看生成來源或必要接線。即使分析包省略測試，也要依驗收條件另外讀取相關測試和 fixture。
-
-## 證據與完成條件
-
-- **圖譜推論**記錄候選依賴與待查證路徑。**靜態結果**標明符號、來源位置、建置條件及工具。**已驗證事實**附上直接證據與範圍，例如實際組裝點、編譯結果或通過的行為測試。證據只支撐其涵蓋的結論。
-- 由需求或規則往下追到領域擁有者、契約、入口、符號與驗收測試。從變更符號往上追到呼叫者、組裝點與受影響規則。保留足以重現的檔案位置與命令。
-- 完成前核對意圖、領域邊界、契約、實作與測試是否一致。逐項記錄通過、未驗證及原因。若為分析或審查，標明仍待查證的假設與影響。
+工作流程參考 [use-lsp-when-coding](https://github.com/bchh-s/codex-gopls-mcp/blob/HEAD/skills/use-lsp-when-coding/SKILL.md) 與 [gopls-mcp](https://github.com/xieyuschen/gopls-mcp/blob/HEAD/plugin/skills/gopls-mcp/SKILL.md)。

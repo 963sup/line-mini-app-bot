@@ -9,8 +9,14 @@ import {
   useRepositoryNavigation,
 } from "@/business/repository/NavigationGuard";
 
+import { useRepositories } from "@/business/repository/RepositoryContext";
+
 function DocumentRecognitionWorkspace() {
   const [target, setTarget] = useState("");
+  const repositories = useRepositories();
+  const writable = repositories.items.some(
+    (item) => item.id === target && item.canWriteContent === true,
+  );
   const guard = useRepositoryNavigation();
   return (
     <RepositoryNavigationContext.Provider value={guard.context}>
@@ -24,7 +30,7 @@ function DocumentRecognitionWorkspace() {
           })
         }
       />
-      {target && <DocumentRecognition repositoryId={target} />}
+      {writable && <DocumentRecognition repositoryId={target} />}
       {guard.dialog}
     </RepositoryNavigationContext.Provider>
   );

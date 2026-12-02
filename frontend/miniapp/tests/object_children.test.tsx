@@ -75,6 +75,7 @@ async function fixture(
         id: rid,
         ownerId: "C" + rid,
         name: "測試儲存庫",
+        canWriteContent: true,
         status: "ACTIVE",
         version: 1,
         createdAt: "2026-11-01T00:00:00Z",
@@ -89,7 +90,7 @@ async function fixture(
     await act(async () => {
       root.render(
         <Shell title="測試" workflow={integrated ? "repositories" : "projects"}>
-          {integrated ? <RepositoryView /> : <Objects repositoryId={repository} />}
+          {integrated ? <RepositoryView /> : <Objects canWriteContent repositoryId={repository} />}
         </Shell>,
       );
       await flush();

@@ -98,7 +98,7 @@ export async function fixture(
           ) : documentRecognition ? (
             <DocumentRecognition repositoryId={repository} />
           ) : (
-            <Objects repositoryId={repository} initialObjectId={initialObjectId} />
+            <Objects canWriteContent repositoryId={repository} initialObjectId={initialObjectId} />
           )}
         </Shell>,
       );

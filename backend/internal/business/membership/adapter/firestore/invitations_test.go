@@ -1,6 +1,11 @@
 package membershipdb
 
 import (
+	membershiphttp "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/http"
+	membershipdomain "github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
+	httpapi "github.com/963sup/line-mini-app-bot/internal/transport/http/api"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"testing"
 
@@ -11,6 +16,12 @@ import (
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"github.com/google/uuid"
 )
+
+type memberRequestActor string
+
+func (a memberRequestActor) Authenticate(http.ResponseWriter, *http.Request) (string, string, bool) {
+	return string(a), "", true
+}
 
 func TestAcceptRedeliveryPreservesMembershipAndAudit(t *testing.T) {
 	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
@@ -114,8 +125,30 @@ func TestFormalInvitationDepartureAndRejoin(t *testing.T) {
 		if _, err := service.ListMembers(ctx, "member", org.ID); err != nil {
 			t.Fatal(err)
 		}
-		if err := service.EndMembership(ctx, "member", org.ID, "", event); err != nil {
-			t.Fatal(err)
+		if generation == 0 {
+			if err := service.EndMembership(ctx, "member", org.ID, "", event); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			for _, actor := range []string{"member", "owner"} {
+				mux := http.NewServeMux()
+				httpapi.RegisterMembership(mux, membershiphttp.Handler{Service: &service, Auth: memberRequestActor(actor)})
+				r := httptest.NewRequest("DELETE", "/api/v1/organizations/"+org.ID+"/members/"+membershipdomain.MemberRef(org.ID, "member"), nil)
+				r.Header.Set("Idempotency-Key", event)
+				w := httptest.NewRecorder()
+				mux.ServeHTTP(w, r)
+				if actor == "member" {
+					if w.Code != 404 {
+						t.Fatalf("member removal: %d %s", w.Code, w.Body.String())
+					}
+					current, err := snap.Ref.Get(ctx)
+					if err != nil || !current.UpdateTime.Equal(snap.UpdateTime) {
+						t.Fatal("denied removal changed relationship", err)
+					}
+				} else if w.Code != 204 {
+					t.Fatalf("owner removal: %d %s", w.Code, w.Body.String())
+				}
+			}
 		}
 		if _, err := service.ListMembers(ctx, "member", org.ID); err == nil {
 			t.Fatal("removed member retains access")

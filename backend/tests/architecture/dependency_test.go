@@ -19,10 +19,11 @@ func TestDependencyBoundaries(t *testing.T) {
 		t.Fatal(err)
 	}
 	core := map[string][]string{
-		"business/authorization/domain": {"business/identity/domain"},
+		"business/repository/application/dto": {"business/authorization/domain"},
+		"business/authorization/domain":       {"business/identity/domain"},
 		// Issue uses Repository scope and Label classification values.
-		"business/issue/application/command": {"business/repository/domain/entity"},
-		"business/issue/application/port":    {"business/repository/domain/entity", "business/repository/application/dto"},
+		"business/issue/application/command": {"business/authorization/domain", "business/repository/domain/entity"},
+		"business/issue/application/port":    {"business/authorization/domain", "business/repository/domain/entity", "business/repository/application/dto"},
 		"business/issue/application/query":   {"business/repository/domain/entity"},
 		"business/issue/domain/entity":       {"business/repository/domain/entity", "business/label/domain"},
 
@@ -44,10 +45,10 @@ func TestDependencyBoundaries(t *testing.T) {
 		"platform/line/lineid":                    {},
 		"business/team/application/query":         {"platform/line/lineid"},
 		"business/project/domain/entity":          {"business/identity/domain"},
-		"business/repository/domain/entity":       {"business/identity/domain"},
+		"business/repository/domain/entity":       {"business/authorization/domain", "business/identity/domain"},
 		"business/discussion/domain/entity":       {"business/repository/domain/entity", "business/label/domain"},
-		"business/discussion/application/port":    {"business/repository/domain/entity", "business/repository/application/dto"},
-		"business/discussion/application/command": {"business/repository/domain/entity"},
+		"business/discussion/application/port":    {"business/authorization/domain", "business/repository/domain/entity", "business/repository/application/dto"},
+		"business/discussion/application/command": {"business/authorization/domain", "business/repository/domain/entity"},
 		"business/discussion/application/query":   {"business/repository/domain/entity"},
 		"business/issue":                          {},
 		"business/object/application":             {"business/repository/domain/entity", "business/repository/application/dto"},

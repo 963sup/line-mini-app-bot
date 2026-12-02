@@ -2,6 +2,7 @@ package entity
 
 import (
 	"errors"
+	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
 	"regexp"
 	"time"
 
@@ -52,6 +53,7 @@ func ValidOwnerID(id string) bool {
 func ValidID(id string) bool { return idPattern.MatchString(id) }
 
 type Repository struct {
+	ViewerRole                auth.RepositoryRole
 	ID, OwnerID, Name, Status string
 	// InteractionGroupID is a read projection from the LINE binding authority.
 	// It is never persisted as Repository state or used for authorization.

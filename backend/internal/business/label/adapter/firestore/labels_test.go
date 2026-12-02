@@ -35,7 +35,7 @@ func TestRenameLabelPreservesIdentityAndCreationReplay(t *testing.T) {
 	})
 	s := Store{Client: c, ChannelID: c.Collection("channels").NewDoc().ID}
 	repos := repodb.Store{Client: c, ChannelID: s.ChannelID}
-	s.CanContribute = repos.CanContribute
+	s.AllowsRepository = repos.AllowsRepository
 	r := repositorydto.ContentScope{ID: strings.Repeat("1", 32), OwnerID: "22222222-2222-4222-8222-222222222222"}
 	if _, err = s.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "ownerType": "USER", "ownerId": r.OwnerID, "status": "ACTIVE", "version": int64(1)}); err != nil {
 		t.Fatal(err)

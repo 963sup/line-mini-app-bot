@@ -83,13 +83,13 @@ func Register(mux *http.ServeMux, service *milestoneapp.Service, auth Authentica
 	})
 }
 
-func view(i milestonedomain.Milestone, actor string) publicapi.Milestone {
+func view(i milestonedomain.Milestone) publicapi.Milestone {
 	var percent *int
 	if i.IssueCount > 0 {
 		rounded := int((i.CompletedIssueCount*100 + i.IssueCount/2) / i.IssueCount)
 		percent = &rounded
 	}
-	return publicapi.Milestone{CompletionPercent: percent, CanEdit: i.CanEdit(actor), Id: i.ID, RepositoryId: i.RepositoryID, Title: i.Title, Body: i.Body, CreatorId: i.CreatorID, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt, IssueCount: i.IssueCount, CompletedIssueCount: i.CompletedIssueCount, State: publicapi.MilestoneState(i.State), DueDate: i.DueDate}
+	return publicapi.Milestone{CompletionPercent: percent, CanEdit: i.CanEdit, Id: i.ID, RepositoryId: i.RepositoryID, Title: i.Title, Body: i.Body, CreatorId: i.CreatorID, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt, IssueCount: i.IssueCount, CompletedIssueCount: i.CompletedIssueCount, State: publicapi.MilestoneState(i.State), DueDate: i.DueDate}
 }
 
 func writeError(w http.ResponseWriter, e error) bool {
@@ -102,8 +102,6 @@ func writeError(w http.ResponseWriter, e error) bool {
 		code, status, message = "invalid_input", 400, "輸入或同空間引用無效。"
 	case errors.Is(e, milestonedomain.ErrNotFound):
 		code, status, message = "not_found", 404, "找不到此資源。"
-	case errors.Is(e, milestonedomain.ErrForbidden):
-		code, status, message = "forbidden", 403, "只有建立者可以修改。"
 	case errors.Is(e, milestonedomain.ErrConflict):
 		code, status, message = "version_conflict", 409, "版本已更新，請重新讀取。"
 	case errors.Is(e, milestonedomain.ErrCreationConflict):
@@ -124,7 +122,7 @@ func (s *milestoneServer) ListMilestones(w http.ResponseWriter, r *http.Request,
 	}
 	items := make([]publicapi.Milestone, 0, len(page.Items))
 	for _, i := range page.Items {
-		items = append(items, view(i, authentication.UserID(r.Context())))
+		items = append(items, view(i))
 	}
 	httptransport.WriteJSON(w, 200, publicapi.MilestonePage{Items: items, NextCursor: page.NextCursor})
 }
@@ -132,7 +130,7 @@ func (s *milestoneServer) ListMilestones(w http.ResponseWriter, r *http.Request,
 func (s *milestoneServer) GetMilestone(w http.ResponseWriter, r *http.Request, repositoryID, id string) {
 	i, e := s.service.Get(r.Context(), authentication.UserID(r.Context()), repositoryID, id)
 	if !writeError(w, e) {
-		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
+		httptransport.WriteJSON(w, 200, view(i))
 	}
 }
 
@@ -143,7 +141,7 @@ func (s *milestoneServer) CreateMilestone(w http.ResponseWriter, r *http.Request
 	}
 	i, e := s.service.Create(r.Context(), authentication.UserID(r.Context()), repositoryID, p.IdempotencyKey, milestonedomain.Content{Title: input.Title, Body: input.Body, DueDate: input.DueDate})
 	if !writeError(w, e) {
-		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
+		httptransport.WriteJSON(w, 200, view(i))
 	}
 }
 
@@ -154,6 +152,6 @@ func (s *milestoneServer) UpdateMilestone(w http.ResponseWriter, r *http.Request
 	}
 	i, e := s.service.Update(r.Context(), authentication.UserID(r.Context()), repositoryID, id, milestonedomain.Update{Content: milestonedomain.Content{Title: input.Title, Body: input.Body, DueDate: input.DueDate}, ExpectedVersion: input.ExpectedVersion, State: string(input.State)})
 	if !writeError(w, e) {
-		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
+		httptransport.WriteJSON(w, 200, view(i))
 	}
 }

@@ -40,6 +40,7 @@ Graphify 圖譜、Repomix 原文包、coverage／profile 與工具日誌可能�
 僅在受控工作區處理，分享前檢查實際內容，不將產物提交至 Git 或公開通報。
 `.env.example` 只能放非機密範例；真實憑證透過環境安全注入。
 ignore 只控制各工具的收錄，不撤銷已提交的秘密；已追蹤檔案也不受 `.gitignore` 保護。
-分析入口排除 `.agents`、`.claude`、`agent` 與 `skills-lock.json`，但排除規則及安全掃描
-都不能證明剩餘內容不含敏感資訊。保留既有安全掃描，不以停用排除規則解決漏檔。
+Graphify 與 Repomix 都排除 `.agents` 下的工具與安裝副本、`.claude`、`agent` 及 `skills-lock.json`。
+Repomix 的排除規則明列 `.agents/AGENTS.md` 與 `.agents/README.md` 為例外。分享前仍須檢查產物內容。
+保留既有安全掃描，不以停用排除規則解決漏檔。
 Codex Cloud 安裝、MCP 握手、應用測試與真實服務權限需分開驗證。

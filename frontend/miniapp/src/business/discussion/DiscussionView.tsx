@@ -25,7 +25,15 @@ import { Item, ItemGroup, ItemContent, ItemTitle } from "@/shared/ui/item";
 type Discussion = components["schemas"]["Discussion"];
 type Creation = components["schemas"]["DiscussionCreation"];
 
-export function DiscussionView({ repositoryId }: { repositoryId: string }) {
+export function DiscussionView({
+  repositoryId,
+  canParticipate = false,
+  canTriage = false,
+}: {
+  repositoryId: string;
+  canParticipate?: boolean;
+  canTriage?: boolean;
+}) {
   const { user, request } = useSession();
   const { run: readRun, cancel: cancelRead } = useLatestRequest();
   const detailRequest = useLatestRequest(),
@@ -298,7 +306,7 @@ export function DiscussionView({ repositoryId }: { repositoryId: string }) {
                 title: title.trim(),
                 body: body.trim(),
                 expectedVersion: selected.version,
-                labelIds: labelIDs,
+                labelIds: canTriage ? labelIDs : undefined,
               },
             }),
           { signal },
@@ -323,7 +331,14 @@ export function DiscussionView({ repositoryId }: { repositoryId: string }) {
       <PagePanel heading="討論" description="空間成員可整理討論標籤；主題正文與留言各由作者編輯。">
         <div className="mb-4 flex flex-wrap gap-2">
           <Button
-            disabled={!user || busy || createOutcomeUnknown || needsRefresh || commentsBlocked}
+            disabled={
+              !canParticipate ||
+              !user ||
+              busy ||
+              createOutcomeUnknown ||
+              needsRefresh ||
+              commentsBlocked
+            }
             onClick={openCreateForm}
           >
             發起討論
@@ -459,7 +474,7 @@ export function DiscussionView({ repositoryId }: { repositoryId: string }) {
                     />
                   </FormField>
                 </FieldSet>
-                {selected && (
+                {selected && canTriage && (
                   <LabelPicker
                     repositoryId={repositoryId}
                     value={labelIDs}
@@ -467,7 +482,7 @@ export function DiscussionView({ repositoryId }: { repositoryId: string }) {
                     disabled={busy || detailBusy || createOutcomeUnknown || needsRefresh}
                   />
                 )}
-                {(mode === "create" || selected) && (
+                {(mode === "create" || (selected && (canEdit || canTriage))) && (
                   <div className="flex flex-wrap gap-2">
                     <Button type="submit" disabled={busy || needsRefresh}>
                       {mode === "create"
@@ -502,6 +517,7 @@ export function DiscussionView({ repositoryId }: { repositoryId: string }) {
       )}
       {selected && (
         <Comments
+          canParticipate={canParticipate}
           key={selected.id}
           repositoryId={repositoryId}
           discussionId={selected.id}

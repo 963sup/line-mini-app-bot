@@ -28,7 +28,7 @@ func SummaryWorker(service *summaryapp.Service, verifier WorkerVerifier) http.Ha
 		ctx, cancel := context.WithTimeout(r.Context(), 80*time.Second)
 		defer cancel()
 		parts := strings.Fields(r.Header.Get("Authorization"))
-		if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
+		if len(r.Header.Values("Authorization")) != 1 || len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}

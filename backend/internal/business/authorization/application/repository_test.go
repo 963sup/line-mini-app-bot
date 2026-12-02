@@ -25,37 +25,16 @@ func TestOwnerQualification(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			called := false
-			allowed, err := tc.scope.Allows(tc.actor, Read, OrganizationFacts{Member: func(id, user string) (bool, error) {
+			allowed, err := tc.scope.Participates(tc.actor, func(id, user string) (bool, error) {
 				called = true
 				if id != tc.scope.OwnerID || user != tc.actor {
 					t.Fatal("wrong lookup scope")
 				}
 				return tc.member, tc.err
-			}})
+			})
 			if allowed != tc.want || !errors.Is(err, tc.err) || called != tc.lookup {
 				t.Fatalf("allowed=%v err=%v lookup=%v", allowed, err, called)
 			}
 		})
-	}
-}
-
-func TestRepositoryActionQualifications(t *testing.T) {
-	scope := OwnerScope{Type: Organization, OwnerID: "org"}
-	facts := OrganizationFacts{Member: func(string, string) (bool, error) { return true, nil }, Owner: func(string) (string, error) { return "owner", nil }}
-	for _, tc := range []struct {
-		actor   string
-		action  RepositoryAction
-		allowed bool
-	}{
-		{"member", Read, true}, {"member", Contribute, true}, {"member", Manage, false}, {"owner", Manage, true}, {"owner", 0, false},
-	} {
-		got, err := scope.Allows(tc.actor, tc.action, facts)
-		if err != nil || got != tc.allowed {
-			t.Fatalf("%s action %d: %v %v", tc.actor, tc.action, got, err)
-		}
-	}
-	got, err := scope.Allows("member", Contribute, OrganizationFacts{})
-	if got || !errors.Is(err, ErrFactsUnavailable) {
-		t.Fatalf("missing facts: %v %v", got, err)
 	}
 }

@@ -1,6 +1,7 @@
 package command
 
 import (
+	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
@@ -39,7 +40,11 @@ func (s *Service) Update(ctx context.Context, actor, repositoryID, id string, in
 	}
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	return s.Store.RunUpdate(ctx, r, id, func(work discussionport.UpdateWork) (discussionentity.Discussion, error) {
-		if err := work.CheckRepository(actor); err != nil {
+		permission := auth.ViewRepository
+		if input.LabelIDs != nil {
+			permission = auth.TriageIssues
+		}
+		if err := work.CheckPermission(actor, permission); err != nil {
 			return discussionentity.Discussion{}, err
 		}
 		current, err := work.Current()

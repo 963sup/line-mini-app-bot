@@ -1,6 +1,7 @@
 package port
 
 import (
+	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
@@ -21,7 +22,7 @@ type (
 	}
 	Store interface {
 		List(context.Context, repositorydto.ContentScope, string, discussiondto.Filter) (discussiondto.Page, error)
-		Get(context.Context, repositorydto.ContentScope, string) (discussionentity.Discussion, error)
+		Get(context.Context, repositorydto.ContentScope, string, string) (discussionentity.Discussion, error)
 		Create(context.Context, repositorydto.ContentScope, string, string, discussionentity.Content) (discussionentity.Discussion, error)
 		RunUpdate(ctx context.Context, scope repositorydto.ContentScope, id string, update func(UpdateWork) (discussionentity.Discussion, error)) (discussionentity.Discussion, error)
 		ListComments(context.Context, repositorydto.ContentScope, string, string, string) (discussiondto.CommentPage, error)
@@ -47,7 +48,7 @@ func (s *Access) Scope(ctx context.Context, actor, repositoryID string) (reposit
 }
 
 type UpdateWork interface {
-	CheckRepository(actor string) error
+	CheckPermission(actor string, permission auth.RepositoryPermission) error
 	Current() (discussionentity.Discussion, error)
 	ValidateLabels([]string) error
 	Save(actor string, previous, updated discussionentity.Discussion) error

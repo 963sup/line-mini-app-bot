@@ -94,7 +94,7 @@ async function fixture(handle: (r: Request) => Promise<Response>, standalone = f
         </MiniAppProviders>
       ) : (
         <Shell title="測試" workflow="projects">
-          <ObjectView repositoryId={rid} />
+          <ObjectView canWriteContent repositoryId={rid} />
         </Shell>
       ),
     );

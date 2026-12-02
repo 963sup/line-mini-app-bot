@@ -27,21 +27,39 @@ const Objects = dynamic(() => import("../object/ObjectView").then((module) => mo
 const Issues = dynamic(() => import("../issue/IssueView").then((module) => module.IssueView), {
   loading: Loading,
 });
-const Discussions = dynamic(() => import("../discussion/DiscussionView").then((module) => module.DiscussionView), {
-  loading: Loading,
-});
-const Milestones = dynamic(() => import("./milestones/RepositoryMilestonesView").then((module) => module.RepositoryMilestonesView), {
-  loading: Loading,
-});
-const Insights = dynamic(() => import("./insights/RepositoryInsightsView").then((module) => module.RepositoryInsightsView), {
-  loading: Loading,
-});
-const Wiki = dynamic(() => import("./wiki/RepositoryWikiView").then((module) => module.RepositoryWikiView), {
-  loading: Loading,
-});
-const Labels = dynamic(() => import("./labels/RepositoryLabelsView").then((module) => module.RepositoryLabelsView), {
-  loading: Loading,
-});
+const Discussions = dynamic(
+  () => import("../discussion/DiscussionView").then((module) => module.DiscussionView),
+  {
+    loading: Loading,
+  },
+);
+const Milestones = dynamic(
+  () =>
+    import("./milestones/RepositoryMilestonesView").then(
+      (module) => module.RepositoryMilestonesView,
+    ),
+  {
+    loading: Loading,
+  },
+);
+const Insights = dynamic(
+  () => import("./insights/RepositoryInsightsView").then((module) => module.RepositoryInsightsView),
+  {
+    loading: Loading,
+  },
+);
+const Wiki = dynamic(
+  () => import("./wiki/RepositoryWikiView").then((module) => module.RepositoryWikiView),
+  {
+    loading: Loading,
+  },
+);
+const Labels = dynamic(
+  () => import("./labels/RepositoryLabelsView").then((module) => module.RepositoryLabelsView),
+  {
+    loading: Loading,
+  },
+);
 
 const Spaces = dynamic(() => import("./Spaces").then((module) => module.Spaces), {
   loading: Loading,
@@ -171,32 +189,8 @@ function Content() {
   const repositories = useRepositories();
   const { selected, selectedID, detailBusy, detailStatus, reloadDetail, acceptDetail, canLoad } =
     repositories;
-  const { user, request } = useSession();
-  const organizationId = selected?.ownerType === "ORGANIZATION" ? selected.ownerId : "";
-  const [managedOrganization, setManagedOrganization] = useState("");
-  const { run: readOwner, cancel: cancelOwner } = useLatestRequest();
-  useEffect(() => {
-    setManagedOrganization("");
-    if (organizationId)
-      void readOwner(
-        (signal) =>
-          request(
-            (api, s) =>
-              api.GET("/api/v1/organizations/{organizationId}/members", {
-                signal: s,
-                params: { path: { organizationId } },
-              }),
-            { signal },
-          ),
-        (roster) => setManagedOrganization(roster.isOwner ? organizationId : ""),
-        () => setManagedOrganization(""),
-      );
-    return cancelOwner;
-  }, [organizationId, request, readOwner, cancelOwner]);
-  const canEditAddress =
-    selected?.ownerType === "USER"
-      ? selected.ownerId === user?.userId
-      : !!organizationId && managedOrganization === organizationId;
+  const { user } = useSession();
+  const canEditAddress = selected?.canEditAddress === true;
   const [wikiId] = useState(() => {
     if (typeof window === "undefined") return "";
     const params = new URLSearchParams(location.search);
@@ -364,7 +358,9 @@ function Content() {
                       </Button>
                     </div>
                   </PagePanel>
-                  {canEditAddress && <RepositoryChat id={selected.id} onChanged={reloadDetail} />}
+                  {selected.canManageBinding && (
+                    <RepositoryChat id={selected.id} onChanged={reloadDetail} />
+                  )}
                   {canEditAddress ? (
                     <AddressEditor repository={selected} onUpdated={acceptDetail} />
                   ) : (
@@ -397,25 +393,43 @@ function Content() {
                 </div>
               </TabsContent>
               <TabsContent value="空間">
-                <Spaces repositoryId={selected.id} />
+                <Spaces
+                  canWriteContent={selected.canWriteContent === true}
+                  repositoryId={selected.id}
+                />
               </TabsContent>
               <TabsContent value="物件">
-                <Objects repositoryId={selected.id} initialObjectId={objectId} />
+                <Objects
+                  canWriteContent={selected.canWriteContent === true}
+                  repositoryId={selected.id}
+                  initialObjectId={objectId}
+                />
               </TabsContent>
               <TabsContent value="問題">
-                <Issues repositoryId={selected.id} />
+                <Issues repositoryId={selected.id} canTriage={selected.canTriageIssues === true} />
               </TabsContent>
               <TabsContent value="討論">
-                <Discussions repositoryId={selected.id} />
+                <Discussions
+                  canParticipate={selected.canParticipateInDiscussions === true}
+                  canTriage={selected.canTriageIssues === true}
+                  repositoryId={selected.id}
+                />
               </TabsContent>
               <TabsContent value="標籤">
-                <Labels repositoryId={selected.id} />
+                <Labels canManage={selected.canManageLabels === true} repositoryId={selected.id} />
               </TabsContent>
               <TabsContent value="里程碑">
-                <Milestones repositoryId={selected.id} />
+                <Milestones
+                  canCreate={selected.canManageMilestones === true}
+                  repositoryId={selected.id}
+                />
               </TabsContent>
               <TabsContent value="Wiki">
-                <Wiki repositoryId={selected.id} initialId={wikiId} />
+                <Wiki
+                  canWriteContent={selected.canWriteContent === true}
+                  repositoryId={selected.id}
+                  initialId={wikiId}
+                />
               </TabsContent>
               <TabsContent value="洞察">
                 <Insights repositoryId={selected.id} />

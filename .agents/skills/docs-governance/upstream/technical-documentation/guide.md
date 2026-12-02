@@ -38,13 +38,13 @@ Produce, review, and audit technical documentation that is clear, unambiguous, a
 3. Detect multilingual scope and define the required parity level.
 4. Read `references/agent-and-contributing.md` for agent instruction and `CONTRIBUTING.md` rules.
 5. Read `references/principles.md` for the governing ruleset (Matt Palmer, OpenAI, and ASD-STE100).
-6. Read `references/simplified-technical-english.md` before writing or rewriting any prose. Pick Strict or STE-flavored mode per file.
+6. Read `references/simplified-technical-english.md` when rewriting English prose for STE. Pick Strict or STE-flavored mode per file.
 7. Use `sub-agent-assisted` when delegation helps and the Agent tool exists, otherwise use `single-agent`. Read `references/workflows.md` when the scope needs sharding or the user requests a Workflow. Use `workflow` only with user opt-in and an available Workflow tool.
 8. For build tasks, follow `references/build.md`.
 9. For review tasks, follow `references/review.md` and detect issues proactively.
 10. When the requested audit scope needs sharding, follow `references/large-docs-audit.md`. Run the round-0 mechanical scans and the repo's native validators first, then shard by character budget and audit every page in scope in full. Batch adversarial checks per shard. Run further rounds until two add nothing new, and report the count each round added rather than claiming convergence. Never cut an audit short to fit a message.
-11. For rewrite tasks, run `scripts/ste-lint.py` first, rewrite per the STE process, and re-run the lint. Hard violations must not increase. Return the rewritten text alone unless the user asks for the rule table.
-12. For remediation at scale, group the ledger into PRs with `references/pr-program.md` before editing anything, then land them in phase order.
+11. For English STE rewrite tasks, run `scripts/ste-lint.py` first, rewrite per the STE process, and re-run the lint. Hard violations must not increase. Return the rewritten text alone unless the user asks for the rule table.
+12. For an authorized multi-PR delivery, use `references/pr-program.md` to group dependent fixes and plan landing order. Local remediation can proceed in coherent verified batches.
 13. Use `references/tooling.md` when platform/tooling choices affect recommendations.
 14. Run a proactive issue sweep within the requested scope. Fix high-confidence defects in the same pass unless asked for report-only mode.
 15. In brownfield mode, prioritize compatibility with current docs IA, tooling, and release state. In evergreen mode, prioritize timeless wording and durable structure.
@@ -52,7 +52,7 @@ Produce, review, and audit technical documentation that is clear, unambiguous, a
 
 ## Sub-agent orchestration guidance
 
-Prefer delegation when the requested work is broad. Use it by default for repo-wide, multi-framework, or high-conflict work.
+Use these role descriptions when the task permits delegation and the work can be split without duplicating evidence. The same checks can run in the current session.
 
 - `inventory-agent` -> `agents/inventory-agent.md` (`haiku`): file/config discovery, coverage map, missing-path checks.
 - `ste-lint-agent` -> `agents/ste-lint-agent.md` (`haiku`): deterministic STE lint baseline per shard.

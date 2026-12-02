@@ -1,6 +1,7 @@
 package firestore
 
 import (
+	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
@@ -64,8 +65,8 @@ func (s *Store) topic(scope repositorydto.ContentScope, id string) *firestore.Do
 }
 
 // Every comment write rechecks the container and topic within the same transaction.
-func (s *Store) checkThread(tx *firestore.Transaction, scope repositorydto.ContentScope, actor, id string) error {
-	if err := s.requireRepositoryWriteAccess(tx, scope, actor); err != nil {
+func (s *Store) checkThread(tx *firestore.Transaction, scope repositorydto.ContentScope, actor, id string, permission auth.RepositoryPermission) error {
+	if err := s.requirePermission(tx, scope, actor, permission); err != nil {
 		return err
 	}
 	snap, err := tx.Get(s.topic(scope, id))
@@ -84,9 +85,6 @@ func (s *Store) ListComments(ctx context.Context, scope repositorydto.ContentSco
 	if !s.ready() {
 		return result, discussionport.ErrUnavailable
 	}
-	if _, err := s.Get(ctx, scope, id); err != nil {
-		return result, err
-	}
 	key, err := json.Marshal([]string{s.ChannelID, scope.ID, actor, id})
 	if err != nil {
 		return result, err
@@ -103,7 +101,15 @@ func (s *Store) ListComments(ctx context.Context, scope repositorydto.ContentSco
 	if c.ID != "" {
 		q = q.StartAfter(c.At, c.ID)
 	}
-	docs, err := q.Limit(21).Documents(ctx).GetAll()
+	var docs []*firestore.DocumentSnapshot
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		if err := s.checkThread(tx, scope, actor, id, auth.ViewRepository); err != nil {
+			return err
+		}
+		snapshots, err := tx.Documents(q.Limit(21)).GetAll()
+		docs = snapshots
+		return err
+	}, firestore.ReadOnly)
 	if err != nil {
 		return result, err
 	}
@@ -161,7 +167,7 @@ func (s *Store) CreateComment(ctx context.Context, scope repositorydto.ContentSc
 	receipt := parent.Collection("commentCreationReceipts").Doc(firestorekey.Digest(keyScope))
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		result = discussionentity.Comment{}
-		if err := s.checkThread(tx, scope, actor, id); err != nil {
+		if err := s.checkThread(tx, scope, actor, id, auth.ParticipateInDiscussions); err != nil {
 			return err
 		}
 		snap, err := tx.Get(receipt)
@@ -213,7 +219,7 @@ func (s *Store) UpdateComment(ctx context.Context, scope repositorydto.ContentSc
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		result = discussionentity.Comment{}
-		if err := s.checkThread(tx, scope, actor, id); err != nil {
+		if err := s.checkThread(tx, scope, actor, id, auth.ViewRepository); err != nil {
 			return err
 		}
 		snap, err := tx.Get(ref)

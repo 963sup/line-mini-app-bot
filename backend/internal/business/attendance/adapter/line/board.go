@@ -8,6 +8,7 @@ import (
 	"time"
 
 	attendancedto "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/dto"
+	attendanceport "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/port"
 	attendancepolicy "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/policy"
 	linetransport "github.com/963sup/line-mini-app-bot/internal/transport/line"
 	"github.com/line/line-bot-sdk-go/v8/linebot/messaging_api"
@@ -66,6 +67,16 @@ func (b *Attendance) groupStatus(ctx context.Context, group, user, command strin
 }
 
 func (b *Attendance) replyGroupStatus(ctx context.Context, group, user, command, token string) (linetransport.Reply, bool, error) {
+	if b.Membership == nil {
+		return linetransport.Reply{}, true, attendanceport.ErrUnavailable
+	}
+	member, err := b.Membership.IsMember(ctx, group, user)
+	if err != nil {
+		return linetransport.Reply{}, true, err
+	}
+	if !member {
+		return linetransport.Reply{}, true, nil
+	}
 	message, err := b.groupStatus(ctx, group, user, command)
 	return linetransport.Reply{Token: token, Message: message}, true, err
 }

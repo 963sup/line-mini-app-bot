@@ -19,10 +19,12 @@ type Comment = components["schemas"]["DiscussionComment"];
 export function Comments({
   repositoryId,
   discussionId,
+  canParticipate,
   onWriteStateChange,
 }: {
   repositoryId: string;
   discussionId: string;
+  canParticipate: boolean;
   onWriteStateChange: (blocked: boolean) => boolean;
 }) {
   const { user, request } = useSession();
@@ -336,24 +338,26 @@ export function Comments({
           </FieldGroup>
         </form>
       ) : (
-        <form onSubmit={submit}>
-          <FieldGroup>
-            <FormField>
-              新增留言
-              <Textarea
-                ref={input}
-                required
-                maxLength={4000}
-                value={body}
-                disabled={busy || uncertain || needsRefresh}
-                onChange={(e) => setBody(e.target.value)}
-              />
-            </FormField>
-            <Button type="submit" disabled={!user || busy || needsRefresh}>
-              {uncertain ? "重試原留言" : "送出留言"}
-            </Button>
-          </FieldGroup>
-        </form>
+        canParticipate && (
+          <form onSubmit={submit}>
+            <FieldGroup>
+              <FormField>
+                新增留言
+                <Textarea
+                  ref={input}
+                  required
+                  maxLength={4000}
+                  value={body}
+                  disabled={busy || uncertain || needsRefresh}
+                  onChange={(e) => setBody(e.target.value)}
+                />
+              </FormField>
+              <Button type="submit" disabled={!user || busy || needsRefresh}>
+                {uncertain ? "重試原留言" : "送出留言"}
+              </Button>
+            </FieldGroup>
+          </form>
+        )
       )}
       {discard.dialog}
     </PagePanel>

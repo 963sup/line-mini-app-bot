@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
 	"strconv"
 	"time"
 
@@ -21,10 +22,10 @@ import (
 )
 
 type Store struct {
-	Client        *firestore.Client
-	ChannelID     string
-	CanContribute func(*firestore.Transaction, string, string, string) (bool, error)
-	CountIssues   func(func(firestore.Query) *firestore.DocumentIterator, *firestore.DocumentRef, string) (issuedto.StateCounts, error)
+	Client           *firestore.Client
+	ChannelID        string
+	AllowsRepository func(*firestore.Transaction, string, string, string, auth.RepositoryPermission) (bool, error)
+	CountIssues      func(func(firestore.Query) *firestore.DocumentIterator, *firestore.DocumentRef, string) (issuedto.StateCounts, error)
 }
 
 func (s *Store) repositoryRef(id string) *firestore.DocumentRef {
@@ -32,7 +33,7 @@ func (s *Store) repositoryRef(id string) *firestore.DocumentRef {
 }
 
 func (s *Store) ready() bool {
-	return s != nil && s.Client != nil && s.ChannelID != "" && s.CanContribute != nil
+	return s != nil && s.Client != nil && s.ChannelID != "" && s.AllowsRepository != nil
 }
 
 type milestoneDocument struct {
@@ -89,6 +90,7 @@ func (s *Store) GetMilestone(ctx context.Context, r repositorydto.ContentScope, 
 	}
 	snap, e := s.repositoryRef(r.ID).Collection("milestones").Doc(id).Get(ctx)
 	result, err = decodeMilestone(snap, e, r.ID)
+	result.CanEdit = r.ViewerRole.Allows(auth.ManageMilestones)
 	if err == nil {
 		err = s.loadMilestoneIssueCounts(ctx, r, &result)
 	}
@@ -122,6 +124,7 @@ func (s *Store) ListMilestones(ctx context.Context, r repositorydto.ContentScope
 		if e := s.loadMilestoneIssueCounts(ctx, r, &i); e != nil {
 			return milestonedto.Page{}, e
 		}
+		i.CanEdit = r.ViewerRole.Allows(auth.ManageMilestones)
 		result.Items = append(result.Items, i)
 	}
 	if more {
@@ -156,7 +159,7 @@ func (s *Store) CreateMilestone(ctx context.Context, r repositorydto.ContentScop
 	parent := s.repositoryRef(r.ID)
 	receipt := parent.Collection("milestonesCreationReceipts").Doc(firestorekey.JSONDigest([]string{actor, key}))
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		allowed, err := s.CanContribute(tx, r.ID, r.OwnerID, actor)
+		allowed, err := s.AllowsRepository(tx, r.ID, r.OwnerID, actor, auth.ManageMilestones)
 		if err != nil {
 			return err
 		}
@@ -221,7 +224,7 @@ func (s *Store) UpdateMilestone(ctx context.Context, r repositorydto.ContentScop
 	}
 	ref := s.repositoryRef(r.ID).Collection("milestones").Doc(id)
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		allowed, err := s.CanContribute(tx, r.ID, r.OwnerID, actor)
+		allowed, err := s.AllowsRepository(tx, r.ID, r.OwnerID, actor, auth.ManageMilestones)
 		if err != nil {
 			return err
 		}
@@ -233,7 +236,7 @@ func (s *Store) UpdateMilestone(ctx context.Context, r repositorydto.ContentScop
 		if e != nil {
 			return e
 		}
-		updated, e := milestonedomain.ApplyUpdate(current, actor, input)
+		updated, e := milestonedomain.ApplyUpdate(current, input)
 		if e != nil {
 			return e
 		}

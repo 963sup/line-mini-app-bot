@@ -6,14 +6,19 @@
 
 1. 依影響選擇[驗證矩陣](../standards/testing.md#驗證矩陣)的檢查。複雜決策記錄最可能推翻方案的假設與相應的實驗或回歸案例。
 2. 依[測試規範](../standards/testing.md)選擇測試層級。重跑原始失敗路徑，驗證造成問題的規則與受影響的其他入口。核對斷言來自業務規則或契約，並納入適用的拒絕與相容案例。
+   涉及授權重建時，用[授權驗收清單](authorization_acceptance.md)定位受影響的領域與入口，逐項記錄實測結果。
 3. 執行必要的共用檢查。
 4. 需要外部系統或裝置時，分開取得環境證據。
+
+### 完整儲存庫驗證
+
+完整儲存庫驗證與 GitHub Actions 共用 `pnpm verify`。本機在 Linux x86_64 安裝鎖檔依賴，依 [CI 設定](../../.github/workflows/check.yml)準備 Playwright、Chromium 與系統依賴，並將該 Python 環境加入 PATH。設定 `SUPPORTED_SHA` 為受支援公開契約的完整提交 SHA；worker 有獨立基準時另設 `WORKER_SHA`。確認本地有相關 Git 歷史與發布 tags，再執行 `scripts/tooling/node.sh pnpm verify`。日常使用 `check`、`test` 或 `build` 時，交付紀錄列出實際通過的項目。
 
 在共享工作目錄交付固定 SHA 時，使用隔離 checkout 或 git archive 快照。需讀取 Git 歷史或索引的工具使用同一提交的 checkout；使用 archive 時必須配合同一提交的臨時 index 與快照工作樹。從該版鎖檔與來源重建所需產物，以原提交重現問題並以交付 SHA 驗證。記錄實際執行、跳過項目及工作樹狀態，本地與遠端結果分別留證。
 
 ## 全庫語意整合基線
 
-基準提交是 `05ff2fb3ad60f953824888a7aacd4462f2016af8`。在此基準上補入的設計驗收表與回歸案例必須一起帶入整合分支。開始修改行為前核對 `git rev-parse HEAD`、`git status --short` 和生成碼檢查。若基準有後續提交，先核對受影響的契約、實作和驗收結果。
+將本節的設計驗收表與回歸案例帶入全庫語意整合分支時，使用的基準提交是 `05ff2fb3ad60f953824888a7aacd4462f2016af8`。在此基準上補入的設計驗收表與回歸案例必須一起帶入整合分支。開始修改行為前核對 `git rev-parse HEAD`、`git status --short` 和生成碼檢查。若基準有後續提交，先核對受影響的契約、實作和驗收結果。
 
 從[領域及共用模組索引](../README.md#領域設計)找到規則擁有者，再以[清冊](../../api/contract/capabilities.json)的 `operationId` 查方法、路徑、handler、核心實作與呼叫端。LINE 查 `lineDispatch` 和 `events`，定位診斷查 `diagnostics`。每項納入整合的入口在變更說明中記錄規則、現行結果、預期結果、受影響的呼叫端和可重跑的驗收。可共用同一案例的操作應列出其各自驗證的結果。
 

@@ -19,10 +19,11 @@ import (
 )
 
 type Attendance struct {
-	Store     Backend
-	Zone      *time.Location
-	AppURL    string
-	GroupName func(context.Context, string) string
+	Membership attendanceport.Membership
+	Store      Backend
+	Zone       *time.Location
+	AppURL     string
+	GroupName  func(context.Context, string) string
 }
 
 // Backend is the complete driven-port contract required by the LINE adapter.

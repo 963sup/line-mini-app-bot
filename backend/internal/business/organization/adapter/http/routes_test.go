@@ -136,6 +136,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	}
 	enterprise := provisioned.Id
 	ep := "enterprises/" + enterprise
+	call("GET", ep+"/membership", "", 200)
 	if !strings.Contains(string(call("POST", "enterprises", `{"name":"HQ"}`, 200)), enterprise) {
 		t.Fatal("duplicate enterprise on retry")
 	}
@@ -156,12 +157,14 @@ func TestWorkspaceLifecycle(t *testing.T) {
 			if detail.CanManage || detail.CanManageTeams != (role == "manager") {
 				t.Fatalf("role %s: %+v", role, detail)
 			}
+			call("GET", ep+"/membership", "", 404)
 			call("POST", ep+"/owners", `{"userId":"`+other+`"}`, 404)
 		}
 		save(root.Collection("enterprises").Doc(enterprise), map[string]any{"disabled": true})
 		call("GET", ep, "", 404)
 		save(root.Collection("enterprises").Doc(enterprise), map[string]any{"disabled": false, "managerUserIds": []string{string(stranger)}})
 		save(ref, map[string]any{"status": "removed", "version": 2})
+		call("GET", ep+"/membership", "", 404)
 		call("GET", ep, "", 404)
 		if strings.Contains(string(call("GET", "me/organization-context", "", 200)), enterprise) {
 			t.Fatal("revoked manager appears in navigation")
@@ -313,12 +316,14 @@ func TestWorkspaceLifecycle(t *testing.T) {
 		t.Fatal("read-only roster exposed management or user identity")
 	}
 	call("PUT", memberPath, grant, 404)
+	call("GET", "groups/"+gid, "", 200)
 	call("GET", "groups/"+gid+"/team", "", 200)
 	call("GET", "teams/"+teamID+"/line-binding", "", 404)
 	owner = original
 	call("PUT", memberPath, `{"role":"removed","expectedVersion":0,"requestId":"`+uuid.NewString()+`"}`, 409)
 	call("PUT", memberPath, `{"role":"removed","expectedVersion":1,"requestId":"`+uuid.NewString()+`"}`, 204)
 	owner = viewer
+	call("GET", "groups/"+gid, "", 404)
 	call("GET", "groups/"+gid+"/team", "", 404)
 	owner = original
 

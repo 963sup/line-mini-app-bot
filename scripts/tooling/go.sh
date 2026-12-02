@@ -12,8 +12,7 @@ if [[ ! -x $go_executable && ${GITHUB_ACTIONS:-} == true ]]; then
   fi
 fi
 if [[ ! -x $go_executable ]]; then
-  echo 'The workspace Go SDK is required. Run scripts/setup/install_gopls.sh first.' >&2
-  exit 1
+  bash "$root/scripts/setup/install_gopls.sh" --sdk-only >&2
 fi
 export PATH="$go_bin:$PATH"
 export GOPATH="$root/.cache/gopath"

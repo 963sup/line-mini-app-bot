@@ -191,7 +191,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** submitAttendancePunch */
+        /**
+         * submitAttendancePunch
+         * @description Requires a fresh LINE membership check for the authenticated actor and the group bound to the request, including retries. Membership denial or lookup failure prevents attendance writes.
+         */
         post: operations["submitAttendancePunch"];
         delete?: never;
         options?: never;
@@ -330,7 +333,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Resolve an existing outcome or require a fresh position without recording a successful punch */
+        /**
+         * Resolve an existing outcome or require a fresh position without recording a successful punch
+         * @description Requires a fresh LINE membership check for the authenticated actor and the group bound to the request, including retries. Membership denial or lookup failure prevents attendance writes.
+         */
         post: operations["preflightAttendancePunch"];
         delete?: never;
         options?: never;
@@ -396,7 +402,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List repositories from verified group interactions; current membership is rechecked */
+        /** List active repository candidates visible to the actor under the current repository role */
         get: operations["listRepositories"];
         put?: never;
         post?: never;
@@ -413,7 +419,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read a repository as a current group member */
+        /** Read an active repository with Read or higher access */
         get: operations["getRepository"];
         /** Create an independently owned repository */
         put: operations["createRepository"];
@@ -477,7 +483,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Members classify issues; only the creator edits content or lifecycle; version checked */
+        /** Update issue with optimistic concurrency. Triage is required for assignment, classification and lifecycle changes to another author’s issue */
         patch: operations["updateIssue"];
         trace?: never;
     };
@@ -559,10 +565,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the current member-visible label catalog */
+        /** List the role-visible label catalog */
         get: operations["listLabels"];
         put?: never;
-        /** Create a unique-name repository label */
+        /** Create a unique-name repository label with Moderate or higher access */
         post: operations["createLabel"];
         delete?: never;
         options?: never;
@@ -577,10 +583,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** listMilestones: current repository members read/create; creator-only versioned updates */
+        /** listMilestones: Read to view; Moderate to create or update with optimistic concurrency */
         get: operations["listMilestones"];
         put?: never;
-        /** createMilestone: current repository members read/create; creator-only versioned updates */
+        /** createMilestone: Read to view; Moderate to create or update with optimistic concurrency */
         post: operations["createMilestone"];
         delete?: never;
         options?: never;
@@ -595,14 +601,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** getMilestone: current repository members read/create; creator-only versioned updates */
+        /** getMilestone: Read to view; Moderate to create or update with optimistic concurrency */
         get: operations["getMilestone"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /** updateMilestone: current repository members read/create; creator-only versioned updates */
+        /** updateMilestone: Read to view; Moderate to create or update with optimistic concurrency */
         patch: operations["updateMilestone"];
         trace?: never;
     };
@@ -900,7 +906,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Rename a repository label as a current member */
+        /** Rename a repository label with Moderate or higher access */
         patch: operations["renameLabel"];
         trace?: never;
     };
@@ -1497,6 +1503,14 @@ export interface components {
             expiresAt: string;
         };
         Repository: {
+            canEditAddress?: boolean;
+            canManageBinding?: boolean;
+            canManageLabels?: boolean;
+            canParticipateInDiscussions?: boolean;
+            canTriageIssues?: boolean;
+            /** @description Current actor may write repository content; resource-specific rules still apply. */
+            canWriteContent?: boolean;
+            canManageMilestones?: boolean;
             id: string;
             /** @description User ID for USER owners or UUID for ORGANIZATION owners */
             ownerId: string;
@@ -1536,12 +1550,16 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
-            /** @description Same-repository label IDs. Update omission preserves existing references; [] clears them. Requires the existing resource author and expectedVersion. */
+            /** @description Same-repository label IDs. Update omission preserves existing references; [] clears them. Updates require repository contribution rights and expectedVersion. */
             labelIds?: string[];
             /** @description Same repository milestone; omitted on update preserves, null clears */
             milestoneId?: string | null;
             /** @description Whether the authenticated actor may edit the content. Writes recheck authorization. */
             canEdit: boolean;
+            /** @description Repository reader user ID. Omit to preserve assignment; an empty string clears it. */
+            assigneeId?: string;
+            /** @description Reason for closing. Absent for legacy closures without a recorded reason. */
+            closeReason?: string;
         };
         IssueCreation: {
             title: string;
@@ -1554,10 +1572,14 @@ export interface components {
             state: "open" | "in_progress" | "completed";
             /** Format: int64 */
             expectedVersion: number;
-            /** @description Same-repository label IDs. Update omission preserves existing references; [] clears them. Requires the existing resource author and expectedVersion. */
+            /** @description Same-repository label IDs. Update omission preserves existing references; [] clears them. Updates require repository contribution rights and expectedVersion. */
             labelIds?: string[];
             /** @description Same repository milestone; omitted on update preserves, null clears */
             milestoneId?: string | null;
+            /** @description Repository reader user ID. Omit to preserve assignment; an empty string clears it. */
+            assigneeId?: string;
+            /** @description Reason for closing. Absent for legacy closures without a recorded reason. */
+            closeReason?: string;
         };
         IssuePage: {
             items: components["schemas"]["Issue"][];
@@ -1663,7 +1685,7 @@ export interface components {
             completedIssueCount: number;
             /** @description Whether the authenticated actor may edit the content. Writes recheck authorization. */
             canEdit: boolean;
-            /** @description Rounded percent of completed issues. Omitted when there are no issues. */
+            /** @description Rounded percent of closed issues, including those closed as not planned. Omitted when there are no issues. */
             completionPercent?: number;
         };
         MilestoneCreation: {

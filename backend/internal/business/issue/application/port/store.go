@@ -1,6 +1,7 @@
 package port
 
 import (
+	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
@@ -21,7 +22,7 @@ type (
 	}
 	Store interface {
 		List(context.Context, repositorydto.ContentScope, string, issuedto.Filter) (issuedto.Page, error)
-		Get(context.Context, repositorydto.ContentScope, string) (issueentity.Issue, error)
+		Get(context.Context, repositorydto.ContentScope, string, string) (issueentity.Issue, error)
 		Create(context.Context, repositorydto.ContentScope, string, string, issueentity.Content) (issueentity.Issue, error)
 		RunUpdate(ctx context.Context, scope repositorydto.ContentScope, id string, update func(UpdateWork) (issueentity.Issue, error)) (issueentity.Issue, error)
 	}
@@ -44,7 +45,7 @@ func (s *Access) Scope(ctx context.Context, actor, repositoryID string) (reposit
 }
 
 type UpdateWork interface {
-	CheckRepository(actor string) error
+	CheckPermission(actor string, permission auth.RepositoryPermission) error
 	Current() (issueentity.Issue, error)
 	ValidateLabels([]string) error
 	ValidateMilestone(string) error

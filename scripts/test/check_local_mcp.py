@@ -15,6 +15,15 @@ NODE = ROOT / "scripts/tooling/node.sh"
 MINIAPP = ROOT / "frontend/miniapp"
 
 
+REQUIRED_TOOLS = {
+    "gopls": {"go_workspace", "go_search", "go_symbol_references", "go_diagnostics"},
+    "graphify": {"query_graph"},
+    "repomix": {"pack_codebase", "read_repomix_output"},
+    "shadcn": {"get_project_registries", "search_items_in_registries", "view_items_in_registries", "get_add_command_for_items"},
+    "next-devtools": {"nextjs_index", "nextjs_call"},
+}
+
+
 def check(name, command, cwd=ROOT, env=None):
     with subprocess.Popen(
         command, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE
@@ -34,6 +43,8 @@ def check(name, command, cwd=ROOT, env=None):
             })
             deadline = time.monotonic() + 30
             buffer = b""
+            names = set()
+            cursors = set()
             while select.select([process.stdout], [], [], max(0, deadline - time.monotonic()))[0]:
                 chunk = os.read(process.stdout.fileno(), 65536)
                 if not chunk:
@@ -44,14 +55,30 @@ def check(name, command, cwd=ROOT, env=None):
                     message = json.loads(line)
                     if message.get("method") == "roots/list":
                         send({"jsonrpc": "2.0", "id": message["id"],
-                              "result": {"roots": [{"uri": ROOT.as_uri()}]}})
+                              "result": {"roots": [{"uri": cwd.as_uri()}]}})
                     elif message.get("id") == 1:
                         server = message["result"]["serverInfo"]
-                        print(f"{name}: {server['name']} {server['version']}", flush=True)
+                        send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+                        send({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+                    elif message.get("id") == 2:
+                        page = message["result"]
+                        names.update(tool["name"] for tool in page["tools"])
+                        cursor = page.get("nextCursor")
+                        if cursor:
+                            if cursor in cursors:
+                                raise RuntimeError(f"{name}: repeated tool-list cursor")
+                            cursors.add(cursor)
+                            send({"jsonrpc": "2.0", "id": 2, "method": "tools/list",
+                                  "params": {"cursor": cursor}})
+                            continue
+                        missing = REQUIRED_TOOLS[name] - names
+                        if missing:
+                            raise RuntimeError(f"{name}: missing documented tools {sorted(missing)}")
+                        print(f"{name}: {server['version']} " + ", ".join(sorted(names)), flush=True)
                         return
                 if time.monotonic() >= deadline:
                     break
-            raise RuntimeError(f"{name}: no initialize response")
+            raise RuntimeError(f"{name}: incomplete initialization or tool discovery")
         finally:
             process.stdin.close()
             try:

@@ -39,7 +39,7 @@ test("Project reference list shows current four typed sources without mixed prog
       unit: "M2",
       type: "non_work",
     }),
-    reference({ id: "3".repeat(32) }),
+    reference({ id: "3".repeat(32), sourceState: "completed" }),
     reference({
       id: "4".repeat(32),
       sourceType: "discussion",
@@ -58,6 +58,8 @@ test("Project reference list shows current four typed sources without mixed prog
     for (const title of ["最新物件", "最新子工序", "最新問題", "最新討論"])
       assert.ok(document.body.textContent!.includes(title));
     assert.match(document.body.textContent!, /進度：3\/10 SET/);
+    assert.match(document.body.textContent!, /來源狀態：已關閉/);
+    assert.match(document.body.textContent!, /來源狀態：進行中/);
     assert.match(document.body.textContent!, /進度：不適用/);
     assert.match(document.body.textContent!, /不會修改來源/);
     assert.ok(![...document.querySelectorAll("p")].some((node) => node.textContent === "狀態："));

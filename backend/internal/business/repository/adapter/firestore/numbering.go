@@ -1,6 +1,7 @@
 package firestore
 
 import (
+	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
 
@@ -81,7 +82,16 @@ func (s *Store) CreateNumberedResource(ctx context.Context, command repositoryen
 	var result repositoryentity.NumberedResource
 	err = s.Client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
 		result = repositoryentity.NumberedResource{}
-		allowed, err := s.CanContribute(tx, command.RepositoryID, command.OwnerID, command.ActorID)
+		var permission auth.RepositoryPermission
+		switch command.ResourceType {
+		case "issue":
+			permission = auth.OpenIssue
+		case "discussion":
+			permission = auth.ParticipateInDiscussions
+		default:
+			return repositoryentity.ErrNumberedCreation
+		}
+		allowed, err := s.AllowsRepository(tx, command.RepositoryID, command.OwnerID, command.ActorID, permission)
 		if err != nil {
 			return err
 		}

@@ -36,7 +36,7 @@ func (s *Service) Get(ctx context.Context, actor, repositoryID, id string) (disc
 	if !repositoryentity.ValidID(id) {
 		return discussionentity.Discussion{}, discussionentity.ErrNotFound
 	}
-	return s.Store.Get(ctx, r, id)
+	return s.Store.Get(ctx, r, actor, id)
 }
 
 func (s *Service) ListComments(ctx context.Context, actor, repositoryID, id, cursor string) (discussiondto.CommentPage, error) {

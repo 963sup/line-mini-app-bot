@@ -4,18 +4,29 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	attendancehttp "github.com/963sup/line-mini-app-bot/internal/business/attendance/adapter/http"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
 	"cloud.google.com/go/firestore"
 	attendancecommand "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/command"
 	attendancedto "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/dto"
+	attendanceport "github.com/963sup/line-mini-app-bot/internal/business/attendance/application/port"
 	attendanceentity "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/entity"
 	attendanceservice "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/service"
 	attendancevalueobject "github.com/963sup/line-mini-app-bot/internal/business/attendance/domain/valueobject"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 )
+
+type correctionRequestActor string
+
+func (a correctionRequestActor) Authenticate(http.ResponseWriter, *http.Request) (string, string, bool) {
+	return string(a), "", true
+}
 
 // Never runs against a production Firestore project.
 func TestAttendanceCorrectionRoundTrip(t *testing.T) {
@@ -287,9 +298,26 @@ func TestAttendanceCorrectionRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := attendancecommand.RejectCorrection(ctx, s, "reviewer", rejectID, "未提供出勤佐證", submittedAt); err != nil {
-		t.Fatal(err)
+	decide := func(actor, id, action, body string, want int) {
+		t.Helper()
+		mux := http.NewServeMux()
+		attendancehttp.RegisterAttendanceAPI(mux, attendancehttp.NewAttendance(s, time.UTC, nil, nil), correctionRequestActor(actor))
+		req := httptest.NewRequest("POST", "/api/v1/attendance/corrections/"+id+"/"+action, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Idempotency-Key", "correction-decision")
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, req)
+		if w.Code != want {
+			t.Fatalf("%s %s got %d want %d: %s", actor, action, w.Code, want, w.Body.String())
+		}
+		if want == 403 {
+			if state, err := s.CorrectionStatus(ctx, "missing-employee", id); err != nil || state != "pending" {
+				t.Fatalf("denied %s: state=%s err=%v", action, state, err)
+			}
+		}
 	}
+	decide("missing-employee", rejectID, "reject", `{"reason":"未提供出勤佐證"}`, 403)
+	decide("reviewer", rejectID, "reject", `{"reason":"未提供出勤佐證"}`, 200)
 	if err := attendancecommand.RejectCorrection(ctx, s, "reviewer", rejectID, "未提供出勤佐證", submittedAt); err != nil {
 		t.Fatal("rejection replay", err)
 	}
@@ -304,12 +332,8 @@ func TestAttendanceCorrectionRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := attendancecommand.CancelCorrection(ctx, s, "stranger", cancelID, submittedAt); err == nil {
-		t.Fatal("other user withdrew request")
-	}
-	if err := attendancecommand.CancelCorrection(ctx, s, "missing-employee", cancelID, submittedAt); err != nil {
-		t.Fatal(err)
-	}
+	decide("stranger", cancelID, "cancel", "", 403)
+	decide("missing-employee", cancelID, "cancel", "", 200)
 	if state, err := s.CorrectionStatus(ctx, "missing-employee", cancelID); err != nil || state != "cancelled" {
 		t.Fatalf("cancel: %s %v", state, err)
 	}
@@ -423,15 +447,18 @@ func TestLaunchExchangeIsStableAndScoped(t *testing.T) {
 	if err != nil || group != "group" {
 		t.Fatal("launch must stay group bound")
 	}
-	first, err := s.ExchangeLaunch(ctx, token, "user-a")
+	if _, err := s.ExchangeLaunch(ctx, token, "user-a", "other-group"); !errors.Is(err, ErrExpiredLaunch) {
+		t.Fatalf("exchange for a different verified group: %v", err)
+	}
+	first, err := s.ExchangeLaunch(ctx, token, "user-a", group)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := s.ExchangeLaunch(ctx, token, "user-a")
+	second, err := s.ExchangeLaunch(ctx, token, "user-a", group)
 	if err != nil || second != first {
 		t.Fatal("same user/card must reuse request")
 	}
-	other, err := s.ExchangeLaunch(ctx, token, "user-b")
+	other, err := s.ExchangeLaunch(ctx, token, "user-b", group)
 	if err != nil || other == first {
 		t.Fatal("each member needs separate request")
 	}
@@ -445,5 +472,78 @@ func TestLaunchExchangeIsStableAndScoped(t *testing.T) {
 	}
 	if request.GroupID != "group" || request.Action != "clock-in" || request.UserID != firestorekey.Encode("user-a") {
 		t.Fatal("request binding changed")
+	}
+}
+
+type membershipLookup func(context.Context, string, string) (bool, error)
+
+func (lookup membershipLookup) IsMember(ctx context.Context, group, actor string) (bool, error) {
+	return lookup(ctx, group, actor)
+}
+
+func TestPunchRechecksMembershipAfterLaunch(t *testing.T) {
+	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
+		t.Skip("requires Firestore emulator")
+	}
+	ctx := t.Context()
+	client, err := firestore.NewClient(ctx, "attendance-local-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = client.Close() })
+	store := Attendance{Client: client, ChannelID: client.Collection("channels").NewDoc().ID}
+	const group, actor = "group", "employee"
+	token, err := store.CreateLaunch(ctx, group, "clock-in")
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := store.ExchangeLaunch(ctx, token, actor, group)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	position := attendancevalueobject.Position{Latitude: 25, Longitude: 121, AccuracyMeters: 5, CapturedAt: now}
+	for _, tc := range []struct {
+		name            string
+		member          bool
+		lookupErr, want error
+	}{
+		{"revoked", false, nil, attendanceport.ErrInvalidRequest},
+		{"unavailable", false, errors.New("LINE unavailable"), attendanceport.ErrUnavailable},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			verify := membershipLookup(func(_ context.Context, g, u string) (bool, error) {
+				calls++
+				if g != group || u != actor {
+					t.Fatalf("unexpected membership lookup %q %q", g, u)
+				}
+				return tc.member, tc.lookupErr
+			})
+			before, err := store.requests().Doc(id).Get(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err = store.ResolvePunchAttempt(ctx, id, actor, now, verify); !errors.Is(err, tc.want) {
+				t.Fatalf("preflight: %v", err)
+			}
+			if _, err = store.SubmitPunch(ctx, id, actor, position, now, verify); !errors.Is(err, tc.want) {
+				t.Fatalf("submit: %v", err)
+			}
+			after, err := store.requests().Doc(id).Get(ctx)
+			if err != nil || calls != 2 || !before.UpdateTime.Equal(after.UpdateTime) {
+				t.Fatalf("request after denial: calls=%d err=%v", calls, err)
+			}
+			for _, collection := range []string{"attendance", "attendanceStates", "attendanceEvents", "attendanceRawEvents"} {
+				rows, err := store.user(actor).Collection(collection).Documents(ctx).GetAll()
+				if err != nil || len(rows) != 0 {
+					t.Fatalf("%s after denial: %d rows %v", collection, len(rows), err)
+				}
+			}
+		})
+	}
+	verify := membershipLookup(func(context.Context, string, string) (bool, error) { return true, nil })
+	if result, err := store.SubmitPunch(ctx, id, actor, position, now, verify); err != nil || result.Code != "clocked_in" {
+		t.Fatalf("allowed submit: %+v %v", result, err)
 	}
 }

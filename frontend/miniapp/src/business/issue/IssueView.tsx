@@ -1,3 +1,4 @@
+import { issueStateLabels as states } from "./stateLabels";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRepositoryGuard } from "../repository/NavigationGuard";
 import { useDiscardChanges } from "@/shared/useDiscardChanges";
@@ -20,8 +21,13 @@ import { Item, ItemGroup, ItemContent, ItemTitle, ItemActions, ItemFooter } from
 
 type Issue = components["schemas"]["Issue"];
 type Creation = components["schemas"]["IssueCreation"];
-const states = { open: "開啟", in_progress: "開啟（原進行中）", completed: "已關閉" };
-export function IssueView({ repositoryId }: { repositoryId: string }) {
+export function IssueView({
+  repositoryId,
+  canTriage = false,
+}: {
+  repositoryId: string;
+  canTriage?: boolean;
+}) {
   const { user, request } = useSession();
   const { run: readRun, cancel: cancelRead } = useLatestRequest();
   const detailRequest = useLatestRequest(),
@@ -39,6 +45,7 @@ export function IssueView({ repositoryId }: { repositoryId: string }) {
   const [title, setTitle] = useState(""),
     [body, setBody] = useState("");
   const [milestoneID, setMilestoneID] = useState("");
+  const [assignee, setAssignee] = useState("");
   const [labelIDs, setLabelIDs] = useState<string[]>([]);
   const [busy, setBusy] = useState(false),
     [detailBusy, setDetailBusy] = useState(false);
@@ -49,8 +56,9 @@ export function IssueView({ repositoryId }: { repositoryId: string }) {
   const createAttempt = useRef<{ idempotencyKey: string; body: Creation } | null>(null);
   const canEdit = selected?.canEdit === true;
   const [activeId, setActiveId] = useState("");
-  const baseline = useRef(JSON.stringify(["", "", "", []]));
-  const dirty = !!mode && JSON.stringify([title, body, milestoneID, labelIDs]) !== baseline.current;
+  const baseline = useRef(JSON.stringify(["", "", "", [], ""]));
+  const dirty =
+    !!mode && JSON.stringify([title, body, milestoneID, labelIDs, assignee]) !== baseline.current;
   const titleInput = useRef<HTMLInputElement>(null),
     editorPanel = useRef<HTMLElement>(null),
     opener = useRef<HTMLElement | null>(null);
@@ -159,10 +167,12 @@ export function IssueView({ repositoryId }: { repositoryId: string }) {
       item.body,
       item.milestoneId || "",
       item.labelIds || [],
+      item.assigneeId || "",
     ]);
     setActiveId(item.id);
     guard.block(false);
     setSelected(item);
+    setAssignee(item.assigneeId || "");
     setTitle(item.title);
     setBody(item.body);
     setLabelIDs(item.labelIds || []);
@@ -186,10 +196,11 @@ export function IssueView({ repositoryId }: { repositoryId: string }) {
       navigating.current = true;
       cancelRead();
       setListBusy(false);
-      baseline.current = JSON.stringify(["", "", "", []]);
+      baseline.current = JSON.stringify(["", "", "", [], ""]);
       setTitle("");
       setBody("");
       setMilestoneID("");
+      setAssignee("");
       setLabelIDs([]);
       setActiveId(id);
       setSelected(null);
@@ -225,11 +236,12 @@ export function IssueView({ repositoryId }: { repositoryId: string }) {
       cancelRead();
       setListBusy(false);
       clearEditor();
-      baseline.current = JSON.stringify(["", "", "", []]);
+      baseline.current = JSON.stringify(["", "", "", [], ""]);
       setMode("create");
       setTitle("");
       setBody("");
       setMilestoneID("");
+      setAssignee("");
       setLabelIDs([]);
       createAttempt.current = null;
     });
@@ -246,7 +258,7 @@ export function IssueView({ repositoryId }: { repositoryId: string }) {
     )
       return;
     if (mode === "detail") {
-      if (selected) save(selected.state);
+      if (selected && (canEdit || canTriage)) save(selected.state);
       return;
     }
     const content = { title: title.trim(), body: body.trim() };
@@ -296,7 +308,7 @@ export function IssueView({ repositoryId }: { repositoryId: string }) {
       },
     );
   }
-  function save(state: Issue["state"]) {
+  function save(state: Issue["state"], closeReason?: "completed" | "not_planned") {
     if (
       !user ||
       !selected ||
@@ -323,9 +335,12 @@ export function IssueView({ repositoryId }: { repositoryId: string }) {
                 title: title.trim(),
                 body: body.trim(),
                 state,
+                closeReason,
+                assigneeId:
+                  canTriage && assignee !== (selected.assigneeId || "") ? assignee : undefined,
                 expectedVersion: selected.version,
-                labelIds: labelIDs,
-                milestoneId: milestoneID || null,
+                labelIds: canTriage ? labelIDs : undefined,
+                milestoneId: canTriage ? milestoneID || null : undefined,
               },
             }),
           { signal },
@@ -389,6 +404,32 @@ export function IssueView({ repositoryId }: { repositoryId: string }) {
               </FormField>
             </FieldSet>
             {selected && (
+              <FormField>
+                負責人
+                {canTriage ? (
+                  <Input
+                    maxLength={128}
+                    disabled={busy || detailBusy || needsRefresh}
+                    placeholder="站內使用者 ID，清空可解除指派"
+                    value={assignee}
+                    onChange={(e) => setAssignee(e.target.value)}
+                  />
+                ) : (
+                  <span>{selected.assigneeId || "未指派"}</span>
+                )}
+              </FormField>
+            )}
+            {selected?.state === "completed" && (
+              <p>
+                關閉原因：
+                {selected.closeReason === "completed"
+                  ? "已完成"
+                  : selected.closeReason === "not_planned"
+                    ? "不計畫處理"
+                    : "未記錄"}
+              </p>
+            )}
+            {selected && canTriage && (
               <MilestonePicker
                 repositoryId={repositoryId}
                 value={milestoneID}
@@ -396,7 +437,7 @@ export function IssueView({ repositoryId }: { repositoryId: string }) {
                 disabled={busy || detailBusy || createOutcomeUnknown || needsRefresh}
               />
             )}
-            {selected && (
+            {selected && canTriage && (
               <LabelPicker
                 repositoryId={repositoryId}
                 value={labelIDs}
@@ -404,7 +445,7 @@ export function IssueView({ repositoryId }: { repositoryId: string }) {
                 disabled={busy || detailBusy || createOutcomeUnknown || needsRefresh}
               />
             )}
-            {(mode === "create" || selected) && (
+            {(mode === "create" || (selected && (canEdit || canTriage))) && (
               <div className="flex flex-wrap gap-2">
                 <Button type="submit" disabled={busy || needsRefresh}>
                   {mode === "create"
@@ -413,16 +454,43 @@ export function IssueView({ repositoryId }: { repositoryId: string }) {
                       : "建立問題"
                     : canEdit
                       ? "儲存內容"
-                      : "儲存分類"}
+                      : "儲存變更"}
                 </Button>
-                {selected && canEdit && (
+                {selected && (canEdit || canTriage) && (
                   <Button
                     type="button"
                     variant="outline"
                     disabled={busy || needsRefresh}
-                    onClick={() => save(selected.state === "completed" ? "open" : "completed")}
+                    onClick={() =>
+                      selected.state === "completed" ? save("open") : save("completed", "completed")
+                    }
                   >
-                    {selected.state === "completed" ? "重新開啟" : "關閉問題"}
+                    {selected.state === "completed" ? "重新開啟" : "以已完成結案"}
+                  </Button>
+                )}
+                {selected?.state === "completed" &&
+                  (canEdit || canTriage) &&
+                  (["completed", "not_planned"] as const)
+                    .filter((reason) => reason !== selected.closeReason)
+                    .map((reason) => (
+                      <Button
+                        key={reason}
+                        type="button"
+                        variant="outline"
+                        disabled={busy || needsRefresh}
+                        onClick={() => save("completed", reason)}
+                      >
+                        {reason === "completed" ? "改為已完成結案" : "改為不計畫處理結案"}
+                      </Button>
+                    ))}
+                {selected && (canEdit || canTriage) && selected.state !== "completed" && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy || needsRefresh}
+                    onClick={() => save("completed", "not_planned")}
+                  >
+                    以不計畫處理結案
                   </Button>
                 )}
               </div>
@@ -444,7 +512,7 @@ export function IssueView({ repositoryId }: { repositoryId: string }) {
     <>
       <PagePanel
         heading="問題"
-        description="空間成員可整理標籤及里程碑；問題內容與狀態由建立者修改。"
+        description="建立者可編輯內容。具 Triage 以上權限者可指派負責人、整理分類，也可關閉或重開問題。"
       >
         <div className="mb-4 flex flex-wrap gap-2">
           <Button

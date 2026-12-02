@@ -57,7 +57,15 @@ function Markdown({ body }: { body: string }) {
   );
 }
 
-export function RepositoryWikiView({ repositoryId, initialId }: { repositoryId: string; initialId: string }) {
+export function RepositoryWikiView({
+  repositoryId,
+  initialId,
+  canWriteContent,
+}: {
+  repositoryId: string;
+  initialId: string;
+  canWriteContent: boolean;
+}) {
   const { request } = useSession();
   const { run, cancel } = useLatestRequest();
   const [id, setId] = useState(initialId),
@@ -152,7 +160,7 @@ export function RepositoryWikiView({ repositoryId, initialId }: { repositoryId: 
     );
   }
   function save() {
-    if (!draft || lock.current || !guard.canWrite() || compare) return;
+    if (!canWriteContent || !draft || lock.current || !guard.canWrite() || compare) return;
     lock.current = true;
     guard.block(true);
     setBusy(true);
@@ -205,15 +213,17 @@ export function RepositoryWikiView({ repositoryId, initialId }: { repositoryId: 
       {message && <Status role="status">{message}</Status>}
       {!draft && !id && (
         <>
-          <Button
-            disabled={busy}
-            onClick={() => {
-              key.current = crypto.randomUUID();
-              setDraft({ title: "", body: "" });
-            }}
-          >
-            建立頁面
-          </Button>
+          {canWriteContent && (
+            <Button
+              disabled={busy}
+              onClick={() => {
+                key.current = crypto.randomUUID();
+                setDraft({ title: "", body: "" });
+              }}
+            >
+              建立頁面
+            </Button>
+          )}
           <ReadFeedback busy={busy} label="正在讀取 Wiki 目錄……" />
           {!busy && !message && !items.length && !cursor && (
             <Empty>
@@ -253,12 +263,14 @@ export function RepositoryWikiView({ repositoryId, initialId }: { repositoryId: 
           <h2 className="text-xl font-semibold [overflow-wrap:anywhere]">{page.title}</h2>
           <Markdown body={page.body} />
           <div className="flex flex-wrap gap-2">
-            <Button
-              disabled={busy}
-              onClick={() => setDraft({ title: page.title, body: page.body })}
-            >
-              編輯
-            </Button>
+            {canWriteContent && (
+              <Button
+                disabled={busy}
+                onClick={() => setDraft({ title: page.title, body: page.body })}
+              >
+                編輯
+              </Button>
+            )}
             <Button variant="outline" disabled={busy} onClick={() => versions()}>
               版本歷史
             </Button>

@@ -32,7 +32,7 @@ func (s *Service) Get(ctx context.Context, actor, repositoryID, pageID string) (
 	if err != nil {
 		return wikimodel.Page{}, err
 	}
-	return s.Store.GetWiki(ctx, repo, pageID)
+	return s.Store.GetWiki(ctx, repo, actor, pageID)
 }
 
 func (s *Service) List(ctx context.Context, actor, repositoryID, pageID, cursor string) ([]wikimodel.Page, string, error) {

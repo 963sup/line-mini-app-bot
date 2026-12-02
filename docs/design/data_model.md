@@ -10,6 +10,10 @@ Identity 在同一交易建立 `users/{userId}` 與 `externalIdentities/{binding
 
 Label、Milestone、Wiki 各自保存庫文件之下的定義、目標與頁面。Issue 與 Discussion 持有分類指派，寫入時由對應模組參與同一交易查驗。里程碑從 Issue 統計推導進度。Wiki 在同一交易保存目前頁面與修訂。[Label](label.md) · [Milestone](milestone.md) · [Wiki](wiki.md)
 
+## 儲存庫協作授權
+
+`channels/{channel}/repositories/{id}/collaborations/{actorHash}` 記錄 actorId 與 role。授予、改授、撤銷皆由同庫 Admin 提交，交易內核對目前授權。撤銷刪除協作文件，候選清單索引仍須經當前角色過濾。個人及組織所有權由各自的權威文件解析。[交易實作](../../backend/internal/business/repository/adapter/firestore/collaboration.go)
+
 ## 儲存庫共用資源編號
 
 - 每個 Bot 管理的 Repository 共用一條資源編號序列，從 1 開始。例如 Issue #1、Discussion #2、Issue #3；不按資源類型另建計數器。另一個 Repository 從 1 開始。

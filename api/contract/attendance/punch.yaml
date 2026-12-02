@@ -129,6 +129,7 @@
       "post": {
         "operationId": "submitAttendancePunch",
         "summary": "submitAttendancePunch",
+        "description": "Requires a fresh LINE membership check for the authenticated actor and the group bound to the request, including retries. Membership denial or lookup failure prevents attendance writes.",
         "tags": [
           "attendance"
         ],
@@ -254,6 +255,7 @@
       "post": {
         "operationId": "preflightAttendancePunch",
         "summary": "Resolve an existing outcome or require a fresh position without recording a successful punch",
+        "description": "Requires a fresh LINE membership check for the authenticated actor and the group bound to the request, including retries. Membership denial or lookup failure prevents attendance writes.",
         "tags": [
           "attendance"
         ],

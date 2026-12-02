@@ -10,6 +10,7 @@
     "api:generate": "node scripts/generate/api_generate.mts",
     "rich-menu:generate": "pnpm --filter @repo/miniapp rich-menu:generate",
     "api:check": "pnpm scripts:typecheck && node --test scripts/test/check_dispatch.test.mts scripts/test/check_resource_semantics.test.mts scripts/test/check_compatibility.test.mts && node scripts/contract/check_capabilities.mts && node scripts/generate/api_generate.mts --check",
+    "verify": "bash scripts/check/verify.sh",
     "check": "pnpm docs:check && pnpm api:check && python3 scripts/check/check_config.py --only build && turbo run check",
     "test": "turbo run test",
     "build": "turbo run build",

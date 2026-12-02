@@ -30,46 +30,15 @@ jobs:
           cache-dependency-path: backend/go.sum
       - run: npm install --global pnpm@12.18.0
       - run: pnpm install --frozen-lockfile
-      - run: pnpm api:check
-      - name: Check supported contracts
-        env:
-          SUPPORTED_SHA: ${{ vars.SUPPORTED_CONTRACT_SHA }}
-          WORKER_SHA: ${{ vars.SUPPORTED_WORKER_CONTRACT_SHA }}
-          EVENT_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          check() {
-            [[ "$2" =~ ^[0-9a-f]{40}$ ]]
-            git merge-base --is-ancestor "$2" HEAD
-            pnpm api:compat --audience "$1" --base "$2"
-          }
-          tag=$(git for-each-ref --merged=HEAD --sort=-version:refname --format='%(objecttype) %(refname:short)' refs/tags |
-            awk '$1 == "tag" && $2 ~ /^v[0-9]+\.[0-9]+\.[0-9]+$/ && !found { print $2; found=1 }')
-          public_base=${SUPPORTED_SHA:-$EVENT_SHA}
-          check public "$public_base"
-          if [[ -n "$tag" ]]; then
-            published=$(git rev-parse --verify "$tag^{commit}")
-            if [[ "$published" != "$public_base" ]]; then check public "$published"; fi
-          fi
-          check worker "${WORKER_SHA:-$public_base}"
-      - run: python3 scripts/check/check_config.py --only build
-      - run: python3 scripts/test/test_release_gate.py
-      - run: pnpm --filter @repo/miniapp check
-      - run: pnpm --filter @repo/miniapp test
-      - run: pnpm --filter @repo/miniapp build
       - name: Install browser integration tools
         run: |
           python3 -m venv "$RUNNER_TEMP/browser"
           "$RUNNER_TEMP/browser/bin/pip" install playwright==1.62.0
           "$RUNNER_TEMP/browser/bin/playwright" install --with-deps chromium
           echo "$RUNNER_TEMP/browser/bin" >> "$GITHUB_PATH"
-      - name: Run Go, Firestore and browser integration tests
+      - name: Run repository verification
         env:
-          MINIAPP_BROWSER_EXPORT: ${{ github.workspace }}/frontend/miniapp/out
-        run: |
-          set -euo pipefail
-          go -C backend list ./... > "$RUNNER_TEMP/packages"
-          bash scripts/test/firestore_emulator.sh -json ./... | tee "$RUNNER_TEMP/go-results"
-          python3 scripts/check/check_go_test_results.py "$RUNNER_TEMP/go-results" "$RUNNER_TEMP/packages"
-      - run: go -C backend vet ./...
-      - run: go -C backend build ./...
-      - run: pnpm docs:check
+          SUPPORTED_SHA: ${{ vars.SUPPORTED_CONTRACT_SHA }}
+          WORKER_SHA: ${{ vars.SUPPORTED_WORKER_CONTRACT_SHA }}
+          EVENT_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: pnpm verify

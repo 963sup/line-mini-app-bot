@@ -41,7 +41,10 @@ func TestWeatherOnlyGroupLocation(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			s := &weatherStub{}
 			e := webhook.MessageEvent{Mode: "active", ReplyToken: "reply", Source: tc.source, Message: tc.message, DeliveryContext: &webhook.DeliveryContext{IsRedelivery: tc.redelivery}}
-			r, handled := ReplyForEvent(context.Background(), e, s)
+			r, handled, err := Handler(s).Handle(context.Background(), e)
+			if err != nil {
+				t.Fatal(err)
+			}
 			if handled != tc.want || (s.calls == 1) != tc.want {
 				t.Fatalf("handled=%v calls=%d", handled, s.calls)
 			}

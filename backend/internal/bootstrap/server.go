@@ -148,6 +148,7 @@ func Run() (resultErr error) {
 		punches = &attendanceline.Attendance{Store: attendance.store, Zone: attendance.zone, GroupName: lookup}
 		punches.AppURL = appURL
 		membership := lineMembership(accounts, lineConfig.token, 5*time.Second)
+		punches.Membership = membership
 		browserAttendance = attendancehttp.NewAttendance(attendance.store, attendance.zone, membership, func(ctx context.Context, group string) string {
 			return presentation.GroupName(group, lookup(ctx, group))
 		})
@@ -263,7 +264,7 @@ func Run() (resultErr error) {
 	labelhttp.Register(mux, newLabels(repositories, labelStore), auth)
 	milestonehttp.Register(mux, newMilestones(repositories, milestoneStore), auth)
 	projecthttp.Register(mux, projects, auth)
-	statisticshttp.Register(mux, newStatistics(repositories, repositoryStore), auth)
+	statisticshttp.Register(mux, newStatistics(repositoryStore), auth)
 	issuehttp.Register(mux, newIssues(labelStore, milestoneStore, repositories, repositoryStore), auth)
 	spacehttp.Register(mux, newRepositorySpaces(repositories, repositoryStore), auth)
 	objecthttp.Register(mux, newObjects(repositories, repositoryStore), auth)

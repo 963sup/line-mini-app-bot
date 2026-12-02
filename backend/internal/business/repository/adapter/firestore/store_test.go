@@ -139,7 +139,7 @@ func TestGroupObservationSeparatesOwnerAndBindingLifecycle(t *testing.T) {
 	if _, exists := repositoryData.Data()["groupId"]; exists {
 		t.Fatal("repository duplicates the group binding")
 	}
-	page, err := store.Candidates(ctx, owner, "", "")
+	page, err := store.ListVisible(ctx, owner, "", "")
 	if err != nil || len(page.Items) != 1 || page.Items[0].InteractionGroupID != group {
 		t.Fatalf("candidate binding projection = %+v, %v", page, err)
 	}
@@ -177,7 +177,7 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 	organizations := orgdb.Store{DB: client, Channel: root.ID, OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.MembershipScope}).OrganizationMember}
 	store.FormalOwner = organizations.FormalOwner
 	store.OrganizationVisible = organizations.VisibleTo
-	service := repoapp.Service{Store: store, AddressWriter: store, OwnerAccess: organizations}
+	service := repoapp.Service{Store: store, AddressWriter: store}
 	const rid = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	repo := root.Collection("repositories").Doc(rid)
 	if _, err := repo.Set(ctx, document{ID: rid, OwnerID: org.ID, OwnerType: "ORGANIZATION", Version: 1, Status: "ACTIVE"}); err != nil {
@@ -198,7 +198,7 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 	if _, err := membershiptest.SetActive(ctx, org, member, true); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.Get(ctx, member, rid); err != nil {
+	if _, err := service.Get(ctx, member, rid); !errors.Is(err, repositoryentity.ErrNotFound) {
 		t.Fatal(err)
 	}
 	if _, err := service.UpdateAddress(ctx, member, rid, 1, address, time.Now()); !errors.Is(err, repositoryentity.ErrNotFound) {
@@ -221,10 +221,16 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 	if _, err := service.Get(ctx, user, rid); err != nil {
 		t.Fatal(err)
 	}
-	labelStore := labeldb.Store{Client: client, ChannelID: root.ID, CanContribute: store.CanContribute}
+	labelStore := labeldb.Store{Client: client, ChannelID: root.ID, AllowsRepository: store.AllowsRepository}
 	scope := repositorydto.ContentScope{ID: current.ID, OwnerID: current.OwnerID}
 	label, err := labelStore.CreateLabel(ctx, scope, user, "create-label-receipt", "工程")
 	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := labelStore.RenameLabel(ctx, scope, member, label.ID, "工程", "協作"); !errors.Is(err, labeldomain.ErrNotFound) {
+		t.Fatalf("membership alone authorized label write: %v", err)
+	}
+	if err := store.SetCollaboration(ctx, rid, user, member, "write"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := labelStore.RenameLabel(ctx, scope, member, label.ID, "工程", "協作"); err != nil {

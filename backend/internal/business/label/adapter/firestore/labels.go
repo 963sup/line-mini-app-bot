@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
 	"time"
 
 	"cloud.google.com/go/firestore"
@@ -24,9 +25,9 @@ import (
 var _ labelport.Store = (*Store)(nil)
 
 type Store struct {
-	Client        *firestore.Client
-	ChannelID     string
-	CanContribute func(*firestore.Transaction, string, string, string) (bool, error)
+	Client           *firestore.Client
+	ChannelID        string
+	AllowsRepository func(*firestore.Transaction, string, string, string, auth.RepositoryPermission) (bool, error)
 }
 
 func (s *Store) repositoryRef(id string) *firestore.DocumentRef {
@@ -34,7 +35,7 @@ func (s *Store) repositoryRef(id string) *firestore.DocumentRef {
 }
 
 func (s *Store) ready() bool {
-	return s != nil && s.Client != nil && s.ChannelID != "" && s.CanContribute != nil
+	return s != nil && s.Client != nil && s.ChannelID != "" && s.AllowsRepository != nil
 }
 
 // LabelsExist only reads within the caller's transaction, before its writes.
@@ -141,7 +142,19 @@ func (s *Store) ListLabels(ctx context.Context, scope repositorydto.ContentScope
 	if c.ID != "" {
 		q = q.StartAfter(c.ID)
 	}
-	docs, err := q.Limit(21).Documents(ctx).GetAll()
+	var docs []*firestore.DocumentSnapshot
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		allowed, err := s.AllowsRepository(tx, scope.ID, scope.OwnerID, actor, auth.ViewRepository)
+		if err != nil {
+			return err
+		}
+		if !allowed {
+			return labeldomain.ErrNotFound
+		}
+		snapshots, err := tx.Documents(q.Limit(21)).GetAll()
+		docs = snapshots
+		return err
+	}, firestore.ReadOnly)
 	if err != nil {
 		return result, err
 	}
@@ -195,7 +208,7 @@ func (s *Store) CreateLabel(ctx context.Context, scope repositorydto.ContentScop
 	binding := parent.Collection("labelNames").Doc(firestorekey.Digest([]byte(nameKey)))
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		result = labeldomain.Label{}
-		allowed, err := s.CanContribute(tx, scope.ID, scope.OwnerID, actor)
+		allowed, err := s.AllowsRepository(tx, scope.ID, scope.OwnerID, actor, auth.ManageLabels)
 		if err != nil {
 			return err
 		}
@@ -288,7 +301,7 @@ func (s *Store) RenameLabel(ctx context.Context, scope repositorydto.ContentScop
 	parent := s.repositoryRef(scope.ID)
 	item := parent.Collection("labels").Doc(id)
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		allowed, err := s.CanContribute(tx, scope.ID, scope.OwnerID, actor)
+		allowed, err := s.AllowsRepository(tx, scope.ID, scope.OwnerID, actor, auth.ManageLabels)
 		if err != nil {
 			return err
 		}

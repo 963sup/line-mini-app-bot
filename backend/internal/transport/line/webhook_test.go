@@ -127,3 +127,29 @@ func TestRegistrationAcrossDispatchPhases(t *testing.T) {
 		}
 	}
 }
+
+func TestWebhookDispatchIsBoundToConfiguredChannel(t *testing.T) {
+	const body = `{"events":[{"type":"message","message":{"type":"text","text":"hello"}}]}`
+	mux := http.NewServeMux()
+	channels := []string{"first", "second"}
+	for index, channel := range channels {
+		var dispatches int
+		RegisterWebhook(mux, channel, channel+"-secret", nil, Dispatch{Observers: []Observer{{Observe: func(context.Context, webhook.EventInterface, *GroupEvent) error { dispatches++; return nil }}}})
+		for _, tc := range []struct {
+			secret, payload string
+			status, calls   int
+		}{
+			{channels[1-index] + "-secret", body, 401, 0}, {channel + "-secret", body + " ", 401, 0}, {channel + "-secret", body, 200, 1},
+		} {
+			mac := hmac.New(sha256.New, []byte(tc.secret))
+			mac.Write([]byte(body))
+			req := httptest.NewRequest("POST", "/webhooks/line/"+channel, strings.NewReader(tc.payload))
+			req.Header.Set("X-Line-Signature", base64.StdEncoding.EncodeToString(mac.Sum(nil)))
+			w := httptest.NewRecorder()
+			mux.ServeHTTP(w, req)
+			if w.Code != tc.status || dispatches != tc.calls {
+				t.Fatalf("%s: status=%d dispatches=%d", channel, w.Code, dispatches)
+			}
+		}
+	}
+}

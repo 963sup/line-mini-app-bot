@@ -90,7 +90,11 @@ func view(i issueentity.Issue, actor string) publicapi.Issue {
 		v := i.MilestoneID
 		milestone = &v
 	}
-	return publicapi.Issue{CanEdit: i.CanEdit(actor), MilestoneId: milestone, Id: i.ID, RepositoryId: i.RepositoryID, Number: i.Number, Title: i.Title, Body: i.Body, State: publicapi.IssueState(i.State), CreatorId: i.CreatorID, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt, LabelIds: &ids}
+	var reason *string
+	if i.CloseReason != "" {
+		reason = &i.CloseReason
+	}
+	return publicapi.Issue{AssigneeId: &i.AssigneeID, CloseReason: reason, CanEdit: i.CanEdit(actor), MilestoneId: milestone, Id: i.ID, RepositoryId: i.RepositoryID, Number: i.Number, Title: i.Title, Body: i.Body, State: publicapi.IssueState(i.State), CreatorId: i.CreatorID, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt, LabelIds: &ids}
 }
 
 func writeError(w http.ResponseWriter, err error) bool {
@@ -102,7 +106,7 @@ func writeError(w http.ResponseWriter, err error) bool {
 	case errors.Is(err, issueentity.ErrNotFound):
 		code, status, message = "not_found", 404, "找不到此空間或問題。"
 	case errors.Is(err, issueentity.ErrForbidden):
-		code, status, message = "forbidden", 403, "只有建立者可以修改此問題。"
+		code, status, message = "forbidden", 403, "沒有執行此問題操作的權限。"
 	case errors.Is(err, issueentity.ErrInput):
 		code, status, message = "invalid_input", 400, "請確認標題、內容、標籤與合法狀態轉換。"
 	case errors.Is(err, issueentity.ErrConflict):
@@ -171,7 +175,7 @@ func (s *issueServer) UpdateIssue(w http.ResponseWriter, r *http.Request, reposi
 		}
 		milestone = &v
 	}
-	i, err := s.service.Update(r.Context(), authentication.UserID(r.Context()), repositoryID, id, issueentity.Update{Content: issueentity.Content{Title: input.Title, Body: input.Body}, State: string(input.State), ExpectedVersion: input.ExpectedVersion, LabelIDs: input.LabelIds, MilestoneID: milestone})
+	i, err := s.service.Update(r.Context(), authentication.UserID(r.Context()), repositoryID, id, issueentity.Update{Content: issueentity.Content{Title: input.Title, Body: input.Body}, State: string(input.State), ExpectedVersion: input.ExpectedVersion, LabelIDs: input.LabelIds, MilestoneID: milestone, AssigneeID: input.AssigneeId, CloseReason: input.CloseReason})
 	if !writeError(w, err) {
 		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}

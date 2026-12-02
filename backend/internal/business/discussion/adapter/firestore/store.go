@@ -1,6 +1,7 @@
 package firestore
 
 import (
+	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
 	labeldomain "github.com/963sup/line-mini-app-bot/internal/business/label/domain"
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
@@ -31,11 +32,11 @@ type Numberer interface {
 	CreateNumberedResource(context.Context, repositoryentity.NumberedCreation, func(context.Context, *firestore.Transaction, repositoryentity.NumberedResource) error) (repositoryentity.NumberedResource, error)
 }
 type Store struct {
-	RepositoryWritable func(*firestore.Transaction, string, string, string) (bool, error)
-	Client             *firestore.Client
-	ChannelID          string
-	Numbers            Numberer
-	Labels             LabelValidator
+	AllowsRepository func(*firestore.Transaction, string, string, string, auth.RepositoryPermission) (bool, error)
+	Client           *firestore.Client
+	ChannelID        string
+	Numbers          Numberer
+	Labels           LabelValidator
 }
 
 type LabelValidator interface {
@@ -110,13 +111,20 @@ func translateStoreError(err error) error {
 	}
 }
 
-func (s *Store) Get(ctx context.Context, scope repositorydto.ContentScope, id string) (result discussionentity.Discussion, err error) {
+func (s *Store) Get(ctx context.Context, scope repositorydto.ContentScope, actor, id string) (result discussionentity.Discussion, err error) {
 	defer func() { err = translateStoreError(err) }()
 	if !s.ready() {
 		return result, discussionport.ErrUnavailable
 	}
-	snap, err := s.repositoryRef(scope.ID).Collection("discussions").Doc(id).Get(ctx)
-	return decode(snap, err, scope.ID)
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		if err := s.requirePermission(tx, scope, actor, auth.ViewRepository); err != nil {
+			return err
+		}
+		snap, err := tx.Get(s.repositoryRef(scope.ID).Collection("discussions").Doc(id))
+		result, err = decode(snap, err, scope.ID)
+		return err
+	}, firestore.ReadOnly)
+	return result, err
 }
 
 type cursor struct {
@@ -146,7 +154,15 @@ func (s *Store) List(ctx context.Context, scope repositorydto.ContentScope, acto
 	if c.Number != 0 {
 		q = q.StartAfter(c.Number)
 	}
-	docs, err := q.Limit(21).Documents(ctx).GetAll()
+	var docs []*firestore.DocumentSnapshot
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		if err := s.requirePermission(tx, scope, actor, auth.ViewRepository); err != nil {
+			return err
+		}
+		snapshots, err := tx.Documents(q.Limit(21)).GetAll()
+		docs = snapshots
+		return err
+	}, firestore.ReadOnly)
 	if err != nil {
 		return result, err
 	}
@@ -196,7 +212,7 @@ func (s *Store) Create(ctx context.Context, repo repositorydto.ContentScope, act
 		return result, err
 	}
 	// Replays return the same identity/number and its current persisted snapshot.
-	return s.Get(ctx, repo, reference.ResourceID)
+	return s.Get(ctx, repo, actorID, reference.ResourceID)
 }
 
 type change struct {
@@ -230,15 +246,15 @@ type updateWork struct {
 	parent, ref *firestore.DocumentRef
 }
 
-func (w updateWork) CheckRepository(actor string) error {
-	return w.store.requireRepositoryWriteAccess(w.tx, w.scope, actor)
+func (w updateWork) CheckPermission(actor string, permission auth.RepositoryPermission) error {
+	return w.store.requirePermission(w.tx, w.scope, actor, permission)
 }
 
-func (s *Store) requireRepositoryWriteAccess(tx *firestore.Transaction, r repositorydto.ContentScope, actor string) error {
-	if s.RepositoryWritable == nil {
+func (s *Store) requirePermission(tx *firestore.Transaction, r repositorydto.ContentScope, actor string, permission auth.RepositoryPermission) error {
+	if s.AllowsRepository == nil {
 		return discussionport.ErrUnavailable
 	}
-	allowed, err := s.RepositoryWritable(tx, r.ID, r.OwnerID, actor)
+	allowed, err := s.AllowsRepository(tx, r.ID, r.OwnerID, actor, permission)
 	if err != nil {
 		return err
 	}

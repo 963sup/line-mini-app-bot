@@ -67,12 +67,12 @@ func TestSummaryEnqueuesWithoutCallingModel(t *testing.T) {
 	q := &queueStub{}
 	b := &Summary{Store: s, Queue: q}
 	e := webhook.MessageEvent{Mode: "active", Timestamp: time.Now().UnixMilli(), ReplyToken: "reply", WebhookEventId: "event", Source: webhook.GroupSource{GroupId: "g", UserId: "u"}, Message: webhook.TextMessageContent{Text: "摘要"}, DeliveryContext: &webhook.DeliveryContext{IsRedelivery: true}}
-	r, handled, err := b.Reply(context.Background(), e)
+	r, handled, err := b.Handler().Handle(context.Background(), e)
 	if err != nil || !handled || r.Message == nil || q.calls != 1 || s.commands != 1 {
 		t.Fatal("must persist and enqueue a command, including redelivery")
 	}
 	s.job.Status = "done"
-	_, _, _ = b.Reply(context.Background(), e)
+	_, _, _ = b.Handler().Handle(context.Background(), e)
 	if q.calls != 1 {
 		t.Fatal("completed job must not be requeued")
 	}
@@ -83,7 +83,7 @@ func TestLegacySummarySwitchCommandsDoNothing(t *testing.T) {
 	b := &Summary{Store: s}
 	for _, command := range []string{"關閉摘要", "開啟摘要"} {
 		e := webhook.MessageEvent{Mode: "active", Timestamp: time.Now().UnixMilli(), ReplyToken: "reply", WebhookEventId: "event", Source: webhook.GroupSource{GroupId: "g", UserId: "u"}, Message: webhook.TextMessageContent{Id: "m", Text: command}}
-		reply, handled, err := b.Reply(context.Background(), e)
+		reply, handled, err := b.Handler().Handle(context.Background(), e)
 		collectedReply, collectedHandled, collectionErr := b.Collect(context.Background(), e)
 		if err != nil || handled || reply.Message != nil || collectionErr != nil ||
 			collectedHandled || collectedReply.Message != nil || s.commands != 0 || len(s.collected) != 0 {

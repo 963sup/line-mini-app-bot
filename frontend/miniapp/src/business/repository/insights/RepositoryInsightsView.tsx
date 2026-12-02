@@ -9,9 +9,9 @@ import { Card, CardHeader, CardDescription, CardContent } from "@/shared/ui/card
 import { Skeleton } from "@/shared/ui/skeleton";
 
 const metrics = [
-  ["openIssues", "待處理問題"],
-  ["inProgressIssues", "進行中問題"],
-  ["completedIssues", "已完成問題"],
+  ["openIssues", "開啟問題（不含舊版進行中）"],
+  ["inProgressIssues", "開啟問題（原進行中）"],
+  ["completedIssues", "已關閉問題"],
   ["discussions", "討論"],
   ["milestones", "里程碑"],
   ["projects", "以本庫為初始來源的專案"],

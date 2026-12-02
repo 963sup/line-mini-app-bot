@@ -1,6 +1,7 @@
 package repositoryhttp
 
 import (
+	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
 	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
@@ -23,7 +24,11 @@ type Authenticator interface {
 }
 
 func view(r repositoryentity.Repository) publicapi.Repository {
-	response := publicapi.Repository{Id: r.ID, OwnerType: publicapi.RepositoryOwnerType(r.OwnerType), OwnerId: r.OwnerID, Name: r.Name, Status: publicapi.RepositoryStatus(r.Status), Version: r.Version, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+	labels, discussions := r.ViewerRole.Allows(auth.ManageLabels), r.ViewerRole.Allows(auth.ParticipateInDiscussions)
+	address, binding := r.ViewerRole.Allows(auth.MaintainRepository), r.ViewerRole.Allows(auth.ManageRepositoryAccess)
+	triage, milestones := r.ViewerRole.Allows(auth.TriageIssues), r.ViewerRole.Allows(auth.ManageMilestones)
+	writeContent := r.ViewerRole.Allows(auth.WriteRepositoryContent)
+	response := publicapi.Repository{CanWriteContent: &writeContent, CanManageLabels: &labels, CanParticipateInDiscussions: &discussions, CanEditAddress: &address, CanManageBinding: &binding, CanTriageIssues: &triage, CanManageMilestones: &milestones, Id: r.ID, OwnerType: publicapi.RepositoryOwnerType(r.OwnerType), OwnerId: r.OwnerID, Name: r.Name, Status: publicapi.RepositoryStatus(r.Status), Version: r.Version, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 	if r.Address != nil {
 		response.Address = &publicapi.RepositoryAddress{CountryCode: r.Address.CountryCode, PostalCode: r.Address.PostalCode, AddressLine: r.Address.AddressLine}
 	}

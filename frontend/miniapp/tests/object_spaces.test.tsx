@@ -77,7 +77,7 @@ async function fixture(handle: (request: Request) => Promise<Response>, Panel = 
   await act(async () => {
     root.render(
       <Shell title="測試" workflow="projects">
-        <Panel repositoryId={rid} />
+        <Panel canWriteContent repositoryId={rid} />
       </Shell>,
     );
     await flush();

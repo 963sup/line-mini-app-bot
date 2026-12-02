@@ -8,8 +8,9 @@ import (
 	"unicode/utf8"
 
 	"cloud.google.com/go/firestore"
+
 	authorizationdomain "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
-	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
+
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
@@ -19,16 +20,11 @@ import (
 )
 
 func (s *Store) requireManager(tx *firestore.Transaction, actor string, r repositoryentity.Repository) error {
-	ok, err := repoapp.CanManage(actor, r, func(id string) (string, error) {
-		if s.FormalOwner == nil {
-			return "", repositoryentity.ErrUnavailable
-		}
-		return s.FormalOwner(tx, s.channel(), id)
-	})
+	_, role, err := s.repositoryRole(tx, r, actor)
 	if err != nil {
 		return err
 	}
-	if !ok {
+	if r.Status != "ACTIVE" || !role.Allows(authorizationdomain.ManageRepositoryAccess) {
 		return repositoryentity.ErrNotFound
 	}
 	return nil
@@ -43,8 +39,19 @@ func (s *Store) CreateRepository(ctx context.Context, actor, id, name string, ki
 	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		now := time.Now().UTC()
 		d := document{ID: id, OwnerType: string(kind), OwnerID: owner, Name: name, Status: "ACTIVE", Version: 1, CreatedAt: now, UpdatedAt: now}
-		if err := s.requireManager(tx, actor, d.model()); err != nil {
-			return err
+		creator := owner
+		if kind == repositoryentity.OwnerOrganization {
+			if s.FormalOwner == nil {
+				return repositoryentity.ErrUnavailable
+			}
+			var err error
+			creator, err = s.FormalOwner(tx, s.channel(), owner)
+			if err != nil {
+				return err
+			}
+		}
+		if actor == "" || actor != creator {
+			return repositoryentity.ErrNotFound
 		}
 		current, err := decode(tx.Get(ref))
 		if err == nil {
@@ -209,11 +216,14 @@ func (s *Store) GroupRepository(ctx context.Context, actor, group string) (strin
 		if err != nil {
 			return err
 		}
-		allowed, err := repoapp.CanRead(actor, repo, s.organizationCheck(tx))
+		if repo.Status != "ACTIVE" {
+			return repositoryentity.ErrNotFound
+		}
+		_, role, err := s.repositoryRole(tx, repo, actor)
 		if err != nil {
 			return err
 		}
-		if !allowed {
+		if !role.Allows(authorizationdomain.ViewRepository) {
 			return repositoryentity.ErrNotFound
 		}
 		id = repo.ID

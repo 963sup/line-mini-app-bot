@@ -2,7 +2,9 @@ package identityhttp
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	httpapi "github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -36,6 +38,38 @@ func TestRejectedTokenMessageDoesNotExposeProviderDetail(t *testing.T) {
 		}
 		if tc.diagnostic != "" && !strings.Contains(res.Body.String(), tc.diagnostic) {
 			t.Fatal("safe provider status lost")
+		}
+	}
+}
+
+func TestAmbiguousBearerDeniedBeforeIdentityLookup(t *testing.T) {
+	a := Authenticator{ChannelID: "123"}
+	r := httptest.NewRequest(http.MethodGet, "/api/v1/me", nil)
+	r.Header.Add("Authorization", "Bearer first")
+	r.Header.Add("Authorization", "Bearer second")
+	w := httptest.NewRecorder()
+	a.GetCurrentUser(w, r)
+	if w.Code != 401 {
+		t.Fatalf("got %d", w.Code)
+	}
+}
+
+func TestPublicConfigDisclosesOnlyLIFFIdentifier(t *testing.T) {
+	for _, id := range []string{"", "configured-client"} {
+		mux := http.NewServeMux()
+		httpapi.RegisterIdentity(mux, &Authenticator{LIFFID: id, ChannelID: "internal-channel"})
+		r := httptest.NewRequest(http.MethodGet, "/api/v1/miniapp/config", nil)
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		if id == "" {
+			if w.Code != 503 || strings.Contains(w.Body.String(), "internal-channel") {
+				t.Fatalf("unexpected unconfigured response: %d %s", w.Code, w.Body.String())
+			}
+			continue
+		}
+		var result map[string]any
+		if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil || w.Code != 200 || len(result) != 1 || result["liffId"] != id {
+			t.Fatalf("unexpected public configuration: %d %s", w.Code, w.Body.String())
 		}
 	}
 }

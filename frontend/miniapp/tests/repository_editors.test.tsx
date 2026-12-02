@@ -32,6 +32,7 @@ const flush = async () => {
 async function fixture(
   handle: (request: Request) => Promise<Response | undefined> = async () => undefined,
   canEditAddress = true,
+  canTriageIssues = true,
 ) {
   document.body.innerHTML = '<div id="root"></div>';
   window.history.replaceState(null, "", `/miniapp/repositories?selected=${rid}`);
@@ -66,6 +67,13 @@ async function fixture(
         ownerType: "ORGANIZATION",
         ownerId: rid,
         name: "測試儲存庫",
+        canEditAddress,
+        canManageBinding: canEditAddress,
+        canManageLabels: true,
+        canParticipateInDiscussions: true,
+        canTriageIssues,
+        canManageMilestones: true,
+        canWriteContent: true,
         status: "ACTIVE",
         version: 1,
       });
@@ -147,6 +155,13 @@ test("repository address uses generated PATCH contract and authoritative respons
       ownerType: "ORGANIZATION",
       ownerId: rid,
       name: "測試儲存庫",
+      canEditAddress: true,
+      canManageBinding: true,
+      canManageLabels: true,
+      canParticipateInDiscussions: true,
+      canTriageIssues: true,
+      canManageMilestones: true,
+      canWriteContent: true,
       status: "ACTIVE",
       version: 2,
       address: { countryCode: "TW", postalCode: "100", addressLine: "臺北市中正區" },
@@ -751,5 +766,91 @@ test("an interrupted label rename keeps its original target through a later deni
     assert.deepEqual(bodies, Array(3).fill({ name: "新名稱", expectedName: "原名稱" }));
   } finally {
     await f.dispose();
+  }
+});
+
+test("issue assignment controls follow triage independently of authorship", async () => {
+  for (const canTriage of [false, true]) {
+    let assigneeId = "";
+    let version = 1;
+    const f = await fixture(
+      async (request) => {
+        if (!new URL(request.url).pathname.endsWith("/issues/" + id)) return;
+        if (request.method === "PATCH") {
+          const body = await request.json();
+          assert.equal(body.expectedVersion, version);
+          assigneeId = body.assigneeId;
+          version++;
+        }
+        return Response.json(item({ canEdit: false, assigneeId, version }));
+      },
+      false,
+      canTriage,
+    );
+    try {
+      await f.click("問題");
+      for (const target of ["first", "second", ""]) {
+        await f.click("#1 測試項目");
+        const editor = document.querySelector('[aria-label="問題編輯"]')!;
+        assert.equal(!!editor.querySelector('input[placeholder*="解除指派"]'), canTriage);
+        if (!canTriage) {
+          assert.doesNotMatch(editor.textContent!, /儲存變更/);
+          break;
+        }
+        await f.fill("負責人", target);
+        await f.click("儲存變更");
+        assert.equal(assigneeId, target);
+      }
+    } finally {
+      await f.dispose();
+    }
+  }
+});
+
+test("issue lifecycle follows current author or triage authority", async () => {
+  for (const [author, triage] of [
+    [false, false],
+    [true, false],
+    [false, true],
+  ]) {
+    let state = "open",
+      reason = "",
+      version = 1;
+    const f = await fixture(
+      async (request) => {
+        if (!new URL(request.url).pathname.endsWith("/issues/" + id)) return;
+        if (request.method === "PATCH") {
+          const body = await request.json();
+          assert.equal(body.expectedVersion, version);
+          state = body.state;
+          reason = body.closeReason ?? "";
+          version++;
+        }
+        return Response.json(item({ canEdit: author, state, closeReason: reason, version }));
+      },
+      false,
+      triage,
+    );
+    try {
+      await f.click("問題");
+      for (const [action, expectedState, expectedReason] of [
+        ["以已完成結案", "completed", "completed"],
+        ["改為不計畫處理結案", "completed", "not_planned"],
+        ["重新開啟", "open", ""],
+      ]) {
+        await f.click("#1 測試項目");
+        if (!author && !triage) {
+          assert.doesNotMatch(
+            document.querySelector('[aria-label="問題編輯"]')!.textContent!,
+            /以已完成結案|重新開啟|改為不計畫處理結案/,
+          );
+          break;
+        }
+        await f.click(action);
+        assert.deepEqual([state, reason], [expectedState, expectedReason]);
+      }
+    } finally {
+      await f.dispose();
+    }
   }
 });

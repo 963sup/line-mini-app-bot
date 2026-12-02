@@ -8,8 +8,8 @@ bin="$tool_root/gopls/bin"
 sdk="$tool_root/go-$version"
 readonly gopls_package='golang.org/x/tools/gopls@v0.24.0'
 export PATH="$bin:$sdk/bin:$PATH"
-if (( $# > 1 )) || [[ $# == 1 && $1 != --update ]]; then
-  echo "Usage: $0 [--update]" >&2
+if (( $# > 1 )) || [[ $# == 1 && $1 != --update && $1 != --sdk-only ]]; then
+  echo "Usage: $0 [--update|--sdk-only]" >&2
   exit 2
 fi
 
@@ -20,6 +20,8 @@ cleanup() {
 }
 trap cleanup EXIT
 mkdir -p "$bin"
+exec 9>"$tool_root/.go-sdk-install.lock"
+flock 9
 if [[ ! -x "$sdk/bin/go" ]]; then
   case "$(uname -sm)" in
     'Linux x86_64') platform=linux-amd64 ;;
@@ -37,6 +39,8 @@ if [[ ! -x "$sdk/bin/go" ]]; then
 fi
 ln -sfn "$sdk/bin/go" "$bin/go"
 [[ $("$bin/go" version) == "go version go$version "* ]]
+
+[[ ${1:-} != --sdk-only ]] || exit 0
 
 if [[ ${1:-} == --update ]] || [[ ! -x "$bin/gopls" ]] || ! "$bin/gopls" help mcp >/dev/null 2>&1; then
   GOTOOLCHAIN=local GOBIN="$tmp/bin" \

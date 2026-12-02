@@ -30,7 +30,7 @@ export type ObjectCandidateSelection = {
 
 type Resource = components["schemas"]["Object"];
 type Creation = components["schemas"]["ObjectCreation"];
-type Props = { repositoryId: string; initialObjectId?: string };
+type Props = { canWriteContent: boolean; repositoryId: string; initialObjectId?: string };
 const empty: Creation = { name: "" };
 const fields = [
   ["name", "物件名稱", 120],
@@ -38,7 +38,7 @@ const fields = [
   ["unit", "單位", 32],
 ] as const;
 
-export function useObjectEditor({ repositoryId, initialObjectId }: Props) {
+export function useObjectEditor({ repositoryId, initialObjectId, canWriteContent }: Props) {
   const { user, request } = useSession();
   const read = useLatestRequest(),
     detail = useLatestRequest(),
@@ -89,7 +89,7 @@ export function useObjectEditor({ repositoryId, initialObjectId }: Props) {
   useEffect(() => {
     formNavigation.current = false;
   });
-  const canEdit = selected?.canEdit === true;
+  const canEdit = canWriteContent && selected?.canEdit === true;
   const requiresCompletion =
     content.type === "work" &&
     (!!content.completedQuantity?.trim() ||
@@ -278,7 +278,8 @@ export function useObjectEditor({ repositoryId, initialObjectId }: Props) {
     location = "",
     expand?: () => void,
   ) {
-    if (lock.current || uncertain || needsRefresh || formNavigation.current) return;
+    if (!canWriteContent || lock.current || uncertain || needsRefresh || formNavigation.current)
+      return;
     discard.navigate(() => {
       opener.current = trigger;
       formNavigation.current = true;
@@ -314,6 +315,7 @@ export function useObjectEditor({ repositoryId, initialObjectId }: Props) {
       lock.current ||
       formNavigation.current ||
       needsRefresh ||
+      !canWriteContent ||
       !repositoryGuard.canWrite() ||
       (mode === "detail" && !canEdit)
     )

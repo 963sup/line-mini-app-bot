@@ -4,9 +4,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	authorizationdomain "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
+	objecthttp "github.com/963sup/line-mini-app-bot/internal/business/object/adapter/http"
+	objectentity "github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
+	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
+	spacehttp "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/http/space"
+	statisticshttp "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/http/statistics"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -19,6 +26,8 @@ import (
 	issuehttp "github.com/963sup/line-mini-app-bot/internal/business/issue/adapter/http"
 	issuedto "github.com/963sup/line-mini-app-bot/internal/business/issue/application/dto"
 	issueentity "github.com/963sup/line-mini-app-bot/internal/business/issue/domain/entity"
+	labelhttp "github.com/963sup/line-mini-app-bot/internal/business/label/adapter/http"
+	milestonehttp "github.com/963sup/line-mini-app-bot/internal/business/milestone/adapter/http"
 	milestonedomain "github.com/963sup/line-mini-app-bot/internal/business/milestone/domain"
 	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
 	repohttp "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/http"
@@ -218,6 +227,34 @@ func TestCrossRepositoryClassification(t *testing.T) {
 	if err != nil || len(discussionPage.Items) != 1 || discussionPage.Items[0].ID != thread.ID {
 		t.Fatalf("continued discussion page: %+v, %v", discussionPage, err)
 	}
+
+	t.Run("assignment and close reason survive reload and reopen", func(t *testing.T) {
+		reason := "not_planned"
+		update := issueentity.Update{Content: content, State: "completed", ExpectedVersion: classifiedIssue.Version, CloseReason: &reason, AssigneeID: &actor}
+		outsider := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+		update.AssigneeID = &outsider
+		if _, err := issues.Update(ctx, actor, local, work.ID, update); !errors.Is(err, issueentity.ErrNotFound) {
+			t.Fatalf("ineligible assignment: %v", err)
+		}
+		update.AssigneeID = &actor
+		closed, err := issues.Update(ctx, actor, local, work.ID, update)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stored, err := issues.Get(ctx, actor, local, work.ID)
+		if err != nil || stored.CloseReason != reason || stored.AssigneeID != actor {
+			t.Fatalf("persisted closure: %+v %v", stored, err)
+		}
+		update.State, update.CloseReason, update.AssigneeID, update.ExpectedVersion = "open", nil, nil, closed.Version
+		reopened, err := issues.Update(ctx, actor, local, work.ID, update)
+		if err != nil || reopened.CloseReason != "" || reopened.AssigneeID != actor {
+			t.Fatalf("reopen: %+v %v", reopened, err)
+		}
+		history, err := root.Collection("repositories").Doc(local).Collection("issues").Doc(work.ID).Collection("changes").Doc(fmt.Sprint(reopened.Version)).Get(ctx)
+		if err != nil || history.Data()["priorCloseReason"] != reason {
+			t.Fatalf("reopen history: %v %v", history, err)
+		}
+	})
 }
 
 type repositoryTestActor string
@@ -273,5 +310,319 @@ func TestExploreDiscoveryDoesNotGrantRepositoryAccess(t *testing.T) {
 	mux.ServeHTTP(detail, httptest.NewRequest(http.MethodGet, "/api/v1/repositories/"+visible, nil))
 	if detail.Code != http.StatusNotFound {
 		t.Fatalf("discovered repository detail status = %d, want 404: %s", detail.Code, detail.Body)
+	}
+}
+
+func TestIssueAndMilestoneRoleRevocation(t *testing.T) {
+	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
+		t.Skip("requires Firestore emulator")
+	}
+	ctx := t.Context()
+	client, err := firestore.NewClient(ctx, "demo-repository-roles")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = client.Close() })
+	const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	actor := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+	const org = "11111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	rid := strings.Repeat("1", 32)
+	store := &repodb.Store{Client: client, ChannelID: client.Collection("channels").NewDoc().ID, FormalOwner: func(_ *firestore.Transaction, _ *firestore.DocumentRef, id string) (string, error) {
+		if id == org {
+			return owner, nil
+		}
+		return "", nil
+	}}
+	if err := store.CreateRepository(ctx, owner, rid, "roles", "ORGANIZATION", org); err != nil {
+		t.Fatal(err)
+	}
+	catalog := &repoapp.Service{Store: store}
+	labels, goals, _ := newRepositoryContentStores(store)
+	issues := newIssues(labels, goals, catalog, store)
+	milestones := newMilestones(catalog, goals)
+	content := issueentity.Content{Title: "Inspect"}
+	item, err := issues.Create(ctx, owner, rid, "create-issue-role", content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	goalContent := milestonedomain.Content{Title: "Release"}
+	goal, err := milestones.Create(ctx, owner, rid, "create-goal-role", goalContent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	setRole := func(role authorizationdomain.RepositoryRole) {
+		t.Helper()
+		if err := store.SetCollaboration(ctx, rid, owner, actor, role); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setRole("read")
+	authored, err := issues.Create(ctx, actor, rid, "create-author-lifecycle", content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, transition := range []struct{ state, reason string }{
+		{"completed", "completed"}, {"completed", "not_planned"}, {"open", ""},
+	} {
+		change := issueentity.Update{Content: content, ExpectedVersion: authored.Version, State: transition.state}
+		if transition.reason != "" {
+			change.CloseReason = &transition.reason
+		}
+		setRole("")
+		if _, err := issues.Update(ctx, actor, rid, authored.ID, change); !errors.Is(err, issueentity.ErrNotFound) {
+			t.Fatalf("revoked author: %v", err)
+		}
+		persisted, err := issues.Get(ctx, owner, rid, authored.ID)
+		if err != nil || persisted.Version != authored.Version || persisted.State != authored.State || persisted.CloseReason != authored.CloseReason {
+			t.Fatalf("denied transition changed issue: %+v %v", persisted, err)
+		}
+		setRole("read")
+		authored, err = issues.Update(ctx, actor, rid, authored.ID, change)
+		if err != nil || authored.Version != change.ExpectedVersion+1 || authored.State != transition.state || authored.CloseReason != transition.reason {
+			t.Fatalf("current author: %+v %v", authored, err)
+		}
+	}
+	update := issueentity.Update{Content: content, ExpectedVersion: item.Version, State: item.State, AssigneeID: &actor}
+	if _, err := issues.Update(ctx, actor, rid, item.ID, update); !errors.Is(err, issueentity.ErrNotFound) {
+		t.Fatalf("reader assigned issue: %v", err)
+	}
+	setRole("triage")
+	assigned, err := issues.Update(ctx, actor, rid, item.ID, update)
+	if err != nil || assigned.AssigneeID != actor || assigned.Version != item.Version+1 {
+		t.Fatalf("triage assignment: %+v %v", assigned, err)
+	}
+	change := milestonedomain.Update{Content: goalContent, State: "completed", ExpectedVersion: goal.Version}
+	if _, err := milestones.Update(ctx, actor, rid, goal.ID, change); !errors.Is(err, milestonedomain.ErrNotFound) {
+		t.Fatalf("triage edited milestone: %v", err)
+	}
+	if _, err := milestones.Create(ctx, actor, rid, "denied-create-goal", goalContent); !errors.Is(err, milestonedomain.ErrNotFound) {
+		t.Fatalf("triage created milestone: %v", err)
+	}
+	setRole("moderate")
+	updated, err := milestones.Update(ctx, actor, rid, goal.ID, change)
+	if err != nil || updated.Version != goal.Version+1 || !updated.CanEdit {
+		t.Fatalf("non-author edit: %+v %v", updated, err)
+	}
+	setRole("")
+	if _, err := issues.Get(ctx, actor, rid, item.ID); !errors.Is(err, issueentity.ErrNotFound) {
+		t.Fatalf("revoked read: %v", err)
+	}
+	change.State = "open"
+	change.ExpectedVersion = updated.Version
+	if _, err := milestones.Update(ctx, actor, rid, goal.ID, change); !errors.Is(err, milestonedomain.ErrNotFound) {
+		t.Fatalf("revoked update: %v", err)
+	}
+	current, err := milestones.Get(ctx, owner, rid, goal.ID)
+	if err != nil || current.Version != updated.Version || current.State != updated.State {
+		t.Fatalf("denial changed milestone: %+v %v", current, err)
+	}
+}
+
+// Exercise the HTTP contract and the transaction against the same live grant.
+func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
+	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
+		t.Skip("requires Firestore emulator")
+	}
+	ctx := t.Context()
+	client, err := firestore.NewClient(ctx, "demo-role-matrix")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = client.Close() })
+	const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	const actor = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+	const org = "11111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	catalog, store, err := newRepositories(true, func() (*firestore.Client, error) { return client, nil }, client.Collection("channels").NewDoc().ID, &orgdb.Store{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.FormalOwner = func(_ *firestore.Transaction, _ *firestore.DocumentRef, id string) (string, error) {
+		if id == org {
+			return owner, nil
+		}
+		return "", nil
+	}
+	labels, goals, _ := newRepositoryContentStores(store)
+	issues := newIssues(labels, goals, catalog, store)
+	miles := newMilestones(catalog, goals)
+	labelService := newLabels(catalog, labels)
+	mux := http.NewServeMux()
+	auth := repositoryTestActor(actor)
+	repohttp.Register(mux, catalog, auth)
+	issuehttp.Register(mux, issues, auth)
+	labelhttp.Register(mux, labelService, auth)
+	milestonehttp.Register(mux, miles, auth)
+	topics := newDiscussions(labels, catalog, store)
+	objects := newObjects(catalog, store)
+	spaces := newRepositorySpaces(catalog, store)
+	discussionhttp.Register(mux, topics, auth)
+	objecthttp.Register(mux, objects, auth)
+	spacehttp.Register(mux, spaces, auth)
+	statisticshttp.Register(mux, newStatistics(store), auth)
+	for i, tc := range []struct {
+		role                   authorizationdomain.RepositoryRole
+		read, triage, moderate bool
+	}{
+		{"", false, false, false}, {"read", true, false, false}, {"triage", true, true, false}, {"moderate", true, true, true}, {"write", true, true, true}, {"maintain", true, true, true}, {"admin", true, true, true},
+	} {
+		t.Run("role-"+string(tc.role), func(t *testing.T) {
+			rid := fmt.Sprintf("%032x", i+1)
+			if err := store.CreateRepository(ctx, owner, rid, "roles", "ORGANIZATION", org); err != nil {
+				t.Fatal(err)
+			}
+			if tc.role != "" {
+				if err := store.SetCollaboration(ctx, rid, owner, actor, tc.role); err != nil {
+					t.Fatal(err)
+				}
+			}
+			issue, err := issues.Create(ctx, owner, rid, "create-issue-seed", issueentity.Content{Title: "original"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			mile, err := miles.Create(ctx, owner, rid, "create-milestone-seed", milestonedomain.Content{Title: "original"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			label, err := labelService.Create(ctx, owner, rid, "create-label-seed", "original")
+			if err != nil {
+				t.Fatal(err)
+			}
+			topic, err := topics.Create(ctx, owner, rid, "create-topic-seed", discussionentity.Content{Title: "original"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			object, err := objects.Create(ctx, owner, rid, "create-object-seed", objectentity.Content{Name: "Pump", Type: "Work", Quantity: "1", Unit: "SET"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			space, err := spaces.Create(ctx, owner, rid, "create-space-seed", "Main")
+			if err != nil {
+				t.Fatal(err)
+			}
+			call := func(method, path, body string, allowed bool) {
+				t.Helper()
+				req := httptest.NewRequest(method, strings.TrimSuffix("/api/v1/repositories/"+rid+"/"+path, "/"), strings.NewReader(body))
+				if body != "" {
+					req.Header.Set("Content-Type", "application/json")
+				}
+				if method == "POST" {
+					req.Header.Set("Idempotency-Key", "role-matrix-create-0001")
+				}
+				w := httptest.NewRecorder()
+				mux.ServeHTTP(w, req)
+				want := http.StatusNotFound
+				if allowed {
+					want = http.StatusOK
+				}
+				if w.Code != want {
+					t.Fatalf("%s %s: got %d, want %d: %s", method, path, w.Code, want, w.Body.String())
+				}
+			}
+			for _, path := range []string{"statistics", "discussions", "discussions/" + topic.ID, "discussions/" + topic.ID + "/comments", "objects/" + object.ID, "object-quantity-changes", "spaces/" + space.ID, "issues", "issues/" + issue.ID, "milestones", "milestones/" + mile.ID, "labels"} {
+				call("GET", path, "", tc.read)
+			}
+			call("PATCH", "", `{"address":{"countryCode":"TW","postalCode":"100","addressLine":"Test"},"expectedVersion":1}`, tc.role == "maintain" || tc.role == "admin")
+			call("POST", "labels", `{"name":"new"}`, tc.moderate)
+			call("PATCH", "labels/"+label.ID, `{"name":"changed","expectedName":"original"}`, tc.moderate)
+			call("POST", "milestones", `{"title":"new","body":"","dueDate":""}`, tc.moderate)
+			call("PATCH", "milestones/"+mile.ID, `{"title":"changed","body":"","dueDate":"","state":"open","expectedVersion":1}`, tc.moderate)
+			const colleague = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+			if err := store.SetCollaboration(ctx, rid, owner, colleague, authorizationdomain.RoleRead); err != nil {
+				t.Fatal(err)
+			}
+			assignmentBody := func(target string, version int64) string {
+				return fmt.Sprintf(`{"title":"original","body":"","state":"open","expectedVersion":%d,"assigneeId":%q}`, version, target)
+			}
+			getIssue := func() issueentity.Issue {
+				t.Helper()
+				value, err := issues.Get(ctx, owner, rid, issue.ID)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return value
+			}
+			assignPath := "issues/" + issue.ID
+			for _, target := range []string{owner, colleague, ""} {
+				before := getIssue()
+				call("PATCH", assignPath, assignmentBody(target, before.Version), tc.triage)
+				after := getIssue()
+				if tc.triage {
+					if after.AssigneeID != target || after.Version != before.Version+1 || after.CreatorID != owner {
+						t.Fatalf("incorrect assignment: %+v", after)
+					}
+				} else {
+					if !reflect.DeepEqual(before, after) {
+						t.Fatal("denied assignment changed issue")
+					}
+					// Exercise the next transition from the same starting state for every role.
+					_, err := issues.Update(ctx, owner, rid, issue.ID, issueentity.Update{Content: issueentity.Content{Title: "original"}, State: "open", ExpectedVersion: before.Version, AssigneeID: &target})
+					if err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			// Exercise independent classification and lifecycle transitions against the same actor.
+			reasonDone, reasonDeclined, empty := "completed", "not_planned", ""
+			labelsOn, labelsOff := []string{label.ID}, []string{}
+			for _, change := range []struct {
+				state             string
+				reason, milestone *string
+				labels            *[]string
+			}{
+				{state: "open", labels: &labelsOn}, {state: "open", labels: &labelsOff},
+				{state: "open", milestone: &mile.ID}, {state: "open", milestone: &empty},
+				{state: "completed", reason: &reasonDone}, {state: "completed", reason: &reasonDeclined}, {state: "open"},
+			} {
+				before := getIssue()
+				payload := map[string]any{"title": "original", "body": "", "state": change.state, "expectedVersion": before.Version}
+				if change.reason != nil {
+					payload["closeReason"] = *change.reason
+				}
+				if change.labels != nil {
+					payload["labelIds"] = *change.labels
+				}
+				if change.milestone != nil {
+					if *change.milestone == "" {
+						payload["milestoneId"] = nil
+					} else {
+						payload["milestoneId"] = *change.milestone
+					}
+				}
+				body, err := json.Marshal(payload)
+				if err != nil {
+					t.Fatal(err)
+				}
+				call("PATCH", assignPath, string(body), tc.triage)
+				after := getIssue()
+				if !tc.triage {
+					if !reflect.DeepEqual(before, after) {
+						t.Fatal("denied classification or lifecycle change modified issue")
+					}
+					_, err := issues.Update(ctx, owner, rid, issue.ID, issueentity.Update{Content: issueentity.Content{Title: "original"}, State: change.state, CloseReason: change.reason, MilestoneID: change.milestone, LabelIDs: change.labels, ExpectedVersion: before.Version})
+					if err != nil {
+						t.Fatal(err)
+					}
+				} else if after.Version != before.Version+1 || after.State != change.state || change.reason != nil && after.CloseReason != *change.reason || change.milestone != nil && after.MilestoneID != *change.milestone || change.labels != nil && !slices.Equal(after.LabelIDs, *change.labels) {
+					t.Fatalf("unexpected issue after %s: %+v", body, after)
+				}
+			}
+			if err := store.SetCollaboration(ctx, rid, owner, colleague, ""); err != nil {
+				t.Fatal(err)
+			}
+			before := getIssue()
+			call("PATCH", assignPath, assignmentBody(colleague, before.Version), false)
+			if err := store.SetCollaboration(ctx, rid, owner, actor, ""); err != nil {
+				t.Fatal(err)
+			}
+			call("PATCH", assignPath, assignmentBody(owner, before.Version), false)
+			call("GET", assignPath, "", false)
+			if !reflect.DeepEqual(before, getIssue()) {
+				t.Fatal("revoked actor or target changed issue")
+			}
+			current, err := miles.Get(ctx, owner, rid, mile.ID)
+			if err != nil || (current.Title == "changed") != tc.moderate {
+				t.Fatalf("persisted milestone: %+v %v", current, err)
+			}
+		})
 	}
 }

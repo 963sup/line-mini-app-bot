@@ -60,7 +60,7 @@ scripts/tooling/node.sh npx --yes skills list --json
 git diff -- skills-lock.json
 ```
 
-Codex 必須完整讀取所選 Skill 的 `SKILL.md` 後才能依其指引操作。若目前工作階段沒有顯示新 Skill，重新開啟 Codex 工作階段；不要以「已寫入 lockfile」取代可用性與實際載入驗證。
+Codex 必須完整讀取所選 Skill 的 `SKILL.md` 後才能依其指引操作。若目前工作階段沒有顯示新 Skill，先用已授權且能取得等效證據的工具繼續；交付依賴新 Skill 的自動載入時，再由新工作階段確認可用性。
 
 安裝狀態分開判定：
 

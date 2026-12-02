@@ -49,7 +49,7 @@ type attendanceStub struct {
 	punchCalls         int
 }
 
-func (s *attendanceStub) SubmitPunch(context.Context, string, string, attendancevalueobject.Position, time.Time) (attendancedto.PunchResult, error) {
+func (s *attendanceStub) SubmitPunch(context.Context, string, string, attendancevalueobject.Position, time.Time, attendanceport.Membership) (attendancedto.PunchResult, error) {
 	return attendancedto.PunchResult{}, s.err
 }
 

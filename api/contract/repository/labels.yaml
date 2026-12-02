@@ -3,7 +3,7 @@
     "/api/v1/repositories/{repositoryId}/labels": {
       "get": {
         "operationId": "listLabels",
-        "summary": "List the current member-visible label catalog",
+        "summary": "List the role-visible label catalog",
         "security": [
           {
             "bearerAuth": []
@@ -67,7 +67,7 @@
       },
       "post": {
         "operationId": "createLabel",
-        "summary": "Create a unique-name repository label",
+        "summary": "Create a unique-name repository label with Moderate or higher access",
         "security": [
           {
             "bearerAuth": []
@@ -152,7 +152,7 @@
     "/api/v1/repositories/{repositoryId}/labels/{id}": {
       "patch": {
         "operationId": "renameLabel",
-        "summary": "Rename a repository label as a current member",
+        "summary": "Rename a repository label with Moderate or higher access",
         "security": [
           {
             "bearerAuth": []

@@ -1,6 +1,7 @@
 package firestore
 
 import (
+	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
 	labeldomain "github.com/963sup/line-mini-app-bot/internal/business/label/domain"
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
@@ -32,12 +33,12 @@ type Numberer interface {
 	CreateNumberedResource(context.Context, repositoryentity.NumberedCreation, func(context.Context, *firestore.Transaction, repositoryentity.NumberedResource) error) (repositoryentity.NumberedResource, error)
 }
 type Store struct {
-	RepositoryWritable func(*firestore.Transaction, string, string, string) (bool, error)
-	Client             *firestore.Client
-	ChannelID          string
-	Numbers            Numberer
-	Labels             LabelValidator
-	Milestones         MilestoneValidator
+	AllowsRepository func(*firestore.Transaction, string, string, string, auth.RepositoryPermission) (bool, error)
+	Client           *firestore.Client
+	ChannelID        string
+	Numbers          Numberer
+	Labels           LabelValidator
+	Milestones       MilestoneValidator
 }
 
 type MilestoneValidator interface {
@@ -51,6 +52,8 @@ type LabelValidator interface {
 var _ issueport.Store = (*Store)(nil)
 
 type document struct {
+	AssigneeID    string    `firestore:"assigneeId,omitempty"`
+	CloseReason   string    `firestore:"closeReason,omitempty"`
 	MilestoneID   string    `firestore:"milestoneId,omitempty"`
 	SchemaVersion int64     `firestore:"schemaVersion"`
 	ID            string    `firestore:"id"`
@@ -67,7 +70,7 @@ type document struct {
 }
 
 func encode(i issueentity.Issue) document {
-	return document{i.MilestoneID, 1, i.ID, i.RepositoryID, i.Number, i.Title, i.Body, i.State, i.CreatorID, i.Version, i.CreatedAt, i.UpdatedAt, append([]string{}, i.LabelIDs...)}
+	return document{i.AssigneeID, i.CloseReason, i.MilestoneID, 1, i.ID, i.RepositoryID, i.Number, i.Title, i.Body, i.State, i.CreatorID, i.Version, i.CreatedAt, i.UpdatedAt, append([]string{}, i.LabelIDs...)}
 }
 
 func decode(snap *firestore.DocumentSnapshot, err error, repositoryID string) (issueentity.Issue, error) {
@@ -89,7 +92,7 @@ func decode(snap *firestore.DocumentSnapshot, err error, repositoryID string) (i
 	if err != nil || !d.validForProjectReference(snap.Ref.ID, repositoryID) || !repositoryentity.ValidID(d.ID) || d.Number < 1 || d.Number > repositoryentity.MaxResourceNumber || d.Version < 1 || d.Version > repositoryentity.MaxResourceNumber || d.CreatorID == "" || d.CreatedAt.IsZero() || d.UpdatedAt.Before(d.CreatedAt) || c.Title != d.Title || c.Body != d.Body {
 		return issueentity.Issue{}, issueport.ErrUnavailable
 	}
-	return issueentity.Issue{ID: d.ID, RepositoryID: d.RepositoryID, Number: d.Number, Title: d.Title, Body: d.Body, State: d.State, CreatorID: d.CreatorID, Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, LabelIDs: ids, MilestoneID: d.MilestoneID}, nil
+	return issueentity.Issue{AssigneeID: d.AssigneeID, CloseReason: d.CloseReason, ID: d.ID, RepositoryID: d.RepositoryID, Number: d.Number, Title: d.Title, Body: d.Body, State: d.State, CreatorID: d.CreatorID, Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, LabelIDs: ids, MilestoneID: d.MilestoneID}, nil
 }
 
 func (s *Store) repositoryRef(id string) *firestore.DocumentRef {
@@ -118,13 +121,20 @@ func translateStoreError(err error) error {
 	}
 }
 
-func (s *Store) Get(ctx context.Context, scope repositorydto.ContentScope, id string) (result issueentity.Issue, err error) {
+func (s *Store) Get(ctx context.Context, scope repositorydto.ContentScope, actor, id string) (result issueentity.Issue, err error) {
 	defer func() { err = translateStoreError(err) }()
 	if !s.ready() {
 		return result, issueport.ErrUnavailable
 	}
-	snap, err := s.repositoryRef(scope.ID).Collection("issues").Doc(id).Get(ctx)
-	return decode(snap, err, scope.ID)
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		if err := s.requirePermission(tx, scope, actor, auth.ViewRepository); err != nil {
+			return err
+		}
+		snap, err := tx.Get(s.repositoryRef(scope.ID).Collection("issues").Doc(id))
+		result, err = decode(snap, err, scope.ID)
+		return err
+	}, firestore.ReadOnly)
+	return result, err
 }
 
 type cursor struct {
@@ -154,7 +164,15 @@ func (s *Store) List(ctx context.Context, scope repositorydto.ContentScope, acto
 	if c.Number != 0 {
 		q = q.StartAfter(c.Number)
 	}
-	docs, err := q.Limit(21).Documents(ctx).GetAll()
+	var docs []*firestore.DocumentSnapshot
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		if err := s.requirePermission(tx, scope, actor, auth.ViewRepository); err != nil {
+			return err
+		}
+		snapshots, err := tx.Documents(q.Limit(21)).GetAll()
+		docs = snapshots
+		return err
+	}, firestore.ReadOnly)
 	if err != nil {
 		return result, err
 	}
@@ -204,15 +222,17 @@ func (s *Store) Create(ctx context.Context, repo repositorydto.ContentScope, act
 		return result, err
 	}
 	// Replays return the same identity/number and its current persisted snapshot.
-	return s.Get(ctx, repo, reference.ResourceID)
+	return s.Get(ctx, repo, actorID, reference.ResourceID)
 }
 
 type change struct {
-	ActorID string    `firestore:"actorId"`
-	From    string    `firestore:"fromState"`
-	To      string    `firestore:"toState"`
-	Version int64     `firestore:"version"`
-	At      time.Time `firestore:"at"`
+	PriorReason string    `firestore:"priorCloseReason,omitempty"`
+	CloseReason string    `firestore:"closeReason,omitempty"`
+	ActorID     string    `firestore:"actorId"`
+	From        string    `firestore:"fromState"`
+	To          string    `firestore:"toState"`
+	Version     int64     `firestore:"version"`
+	At          time.Time `firestore:"at"`
 }
 
 func (s *Store) RunUpdate(ctx context.Context, scope repositorydto.ContentScope, id string, update func(issueport.UpdateWork) (issueentity.Issue, error)) (result issueentity.Issue, err error) {
@@ -240,15 +260,15 @@ type updateWork struct {
 	parent, ref *firestore.DocumentRef
 }
 
-func (w updateWork) CheckRepository(actor string) error {
-	return w.store.requireRepositoryWriteAccess(w.tx, w.scope, actor)
+func (w updateWork) CheckPermission(actor string, permission auth.RepositoryPermission) error {
+	return w.store.requirePermission(w.tx, w.scope, actor, permission)
 }
 
-func (s *Store) requireRepositoryWriteAccess(tx *firestore.Transaction, r repositorydto.ContentScope, actor string) error {
-	if s.RepositoryWritable == nil {
+func (s *Store) requirePermission(tx *firestore.Transaction, scope repositorydto.ContentScope, actor string, permission auth.RepositoryPermission) error {
+	if s.AllowsRepository == nil {
 		return issueport.ErrUnavailable
 	}
-	allowed, err := s.RepositoryWritable(tx, r.ID, r.OwnerID, actor)
+	allowed, err := s.AllowsRepository(tx, scope.ID, scope.OwnerID, actor, permission)
 	if err != nil {
 		return err
 	}
@@ -289,7 +309,7 @@ func (w updateWork) Save(actor string, previous, updated issueentity.Issue) erro
 	if err := w.tx.Set(w.ref, encode(updated)); err != nil {
 		return err
 	}
-	return w.tx.Create(w.ref.Collection("changes").Doc(strconv.FormatInt(updated.Version, 10)), change{actor, previous.State, updated.State, updated.Version, updated.UpdatedAt})
+	return w.tx.Create(w.ref.Collection("changes").Doc(strconv.FormatInt(updated.Version, 10)), change{previous.CloseReason, updated.CloseReason, actor, previous.State, updated.State, updated.Version, updated.UpdatedAt})
 }
 
 func CountRepositoryIssues(documents func(firestore.Query) *firestore.DocumentIterator, repository *firestore.DocumentRef, milestoneID string) (issuedto.StateCounts, error) {

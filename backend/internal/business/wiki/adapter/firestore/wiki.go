@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore"
+	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	wikiport "github.com/963sup/line-mini-app-bot/internal/business/wiki/application/port"
@@ -18,9 +19,9 @@ import (
 )
 
 type Store struct {
-	Client        *firestore.Client
-	ChannelID     string
-	CanContribute func(*firestore.Transaction, string, string, string) (bool, error)
+	Client           *firestore.Client
+	ChannelID        string
+	AllowsRepository func(*firestore.Transaction, string, string, string, auth.RepositoryPermission) (bool, error)
 }
 
 func (s *Store) repositoryRef(id string) *firestore.DocumentRef {
@@ -51,8 +52,31 @@ func readWiki(snap *firestore.DocumentSnapshot, err error) (p wikimodel.Page, e 
 	return wikimodel.Page(stored), nil
 }
 
-func (s *Store) GetWiki(ctx context.Context, r repositorydto.ContentScope, id string) (wikimodel.Page, error) {
-	return readWiki(s.repositoryRef(r.ID).Collection("wikiPages").Doc(id).Get(ctx))
+func (s *Store) authorize(tx *firestore.Transaction, r repositorydto.ContentScope, actor string, permission auth.RepositoryPermission) error {
+	if s.AllowsRepository == nil {
+		return wikimodel.ErrUnavailable
+	}
+	allowed, err := s.AllowsRepository(tx, r.ID, r.OwnerID, actor, permission)
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return wikimodel.ErrNotFound
+	}
+	return nil
+}
+
+func (s *Store) GetWiki(ctx context.Context, r repositorydto.ContentScope, actor, id string) (wikimodel.Page, error) {
+	var result wikimodel.Page
+	err := s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		if err := s.authorize(tx, r, actor, auth.ViewRepository); err != nil {
+			return err
+		}
+		var err error
+		result, err = readWiki(tx.Get(s.repositoryRef(r.ID).Collection("wikiPages").Doc(id)))
+		return err
+	}, firestore.ReadOnly)
+	return result, err
 }
 
 func (s *Store) ListWiki(ctx context.Context, r repositorydto.ContentScope, actor, id, cursor string) ([]wikimodel.Page, string, error) {
@@ -60,9 +84,6 @@ func (s *Store) ListWiki(ctx context.Context, r repositorydto.ContentScope, acto
 	q := pages.OrderBy(firestore.DocumentID, firestore.Asc).Select("id", "title", "authorId", "version", "updatedAt")
 	if id != "" {
 		doc := pages.Doc(id)
-		if _, e := readWiki(doc.Get(ctx)); e != nil {
-			return nil, "", e
-		}
 		q = doc.Collection("revisions").OrderBy("version", firestore.Desc)
 	}
 	scope := []string{s.ChannelID, r.ID, actor, id}
@@ -82,7 +103,20 @@ func (s *Store) ListWiki(ctx context.Context, r repositorydto.ContentScope, acto
 			q = q.StartAfter(v)
 		}
 	}
-	docs, e := q.Limit(21).Documents(ctx).GetAll()
+	var docs []*firestore.DocumentSnapshot
+	e := s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		if err := s.authorize(tx, r, actor, auth.ViewRepository); err != nil {
+			return err
+		}
+		if id != "" {
+			if _, err := readWiki(tx.Get(pages.Doc(id))); err != nil {
+				return err
+			}
+		}
+		var err error
+		docs, err = tx.Documents(q.Limit(21)).GetAll()
+		return err
+	}, firestore.ReadOnly)
 	if e != nil {
 		return nil, "", e
 	}
@@ -103,7 +137,7 @@ func (s *Store) ListWiki(ctx context.Context, r repositorydto.ContentScope, acto
 }
 
 func (s *Store) WriteWiki(ctx context.Context, r repositorydto.ContentScope, target wikiport.WriteTarget, decide wikiport.DecideWrite) (wikimodel.Page, error) {
-	if s == nil || s.CanContribute == nil {
+	if s == nil || s.AllowsRepository == nil {
 		return wikimodel.Page{}, wikimodel.ErrUnavailable
 	}
 	id := target.ID
@@ -116,12 +150,8 @@ func (s *Store) WriteWiki(ctx context.Context, r repositorydto.ContentScope, tar
 	doc := root.Collection("wikiPages").Doc(id)
 	names := root.Collection("wikiTitles")
 	err := s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		allowed, err := s.CanContribute(tx, r.ID, r.OwnerID, target.Actor)
-		if err != nil {
+		if err := s.authorize(tx, r, target.Actor, auth.WriteRepositoryContent); err != nil {
 			return err
-		}
-		if !allowed {
-			return wikimodel.ErrNotFound
 		}
 		snap, e := tx.Get(doc)
 		exists := e == nil

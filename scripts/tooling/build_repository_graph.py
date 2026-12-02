@@ -30,7 +30,7 @@ def relative(path):
 
 
 def snapshot(paths):
-    return {path: hashlib.sha256((ROOT / path).read_bytes()).digest() for path in paths}
+    return {path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest() for path in paths}
 
 
 class Supplement:
@@ -205,6 +205,7 @@ def main():
     if not to_json(graph, {}, str(out / "graph.json")):
         raise SystemExit("Graphify declined to write the verified graph")
     (out / "coverage.json").write_text(json.dumps(coverage, ensure_ascii=False, indent=2) + "\n")
+    (out / "source_hashes.json").write_text(json.dumps(inputs, sort_keys=True) + "\n")
     file_only = [path for path, status in coverage.items() if status == "file only"]
     print(f"Verified coverage for {len(code)} code inputs; {len(file_only)} file-only inputs.")
     for path in file_only:

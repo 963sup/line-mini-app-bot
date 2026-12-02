@@ -10,7 +10,7 @@ import (
 
 func TestEmulatorObjectHierarchy(t *testing.T) {
 	ctx, store, repo := emulatorStore(t)
-	const actor = "actor-a"
+	const actor = objectOwner
 	content := testContent()
 	root, err := store.Create(ctx, repo, actor, "hierarchy-root", content)
 	if err != nil {

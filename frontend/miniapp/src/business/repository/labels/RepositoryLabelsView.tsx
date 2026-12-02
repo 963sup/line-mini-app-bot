@@ -14,7 +14,13 @@ import { Empty, EmptyHeader, EmptyTitle } from "@/shared/ui/empty";
 import { Item, ItemGroup, ItemContent, ItemTitle } from "@/shared/ui/item";
 
 type Label = components["schemas"]["Label"];
-export function RepositoryLabelsView({ repositoryId }: { repositoryId: string }) {
+export function RepositoryLabelsView({
+  repositoryId,
+  canManage = false,
+}: {
+  repositoryId: string;
+  canManage?: boolean;
+}) {
   const { user, request } = useSession();
   const { run: readRun, cancel: cancelRead } = useLatestRequest(),
     write = useLatestRequest();
@@ -160,43 +166,45 @@ export function RepositoryLabelsView({ repositoryId }: { repositoryId: string })
   }
   return (
     <PagePanel heading="標籤">
-      <form onSubmit={submit}>
-        <FieldGroup>
-          <FormField>
-            標籤名稱
-            <Input
-              ref={input}
-              required
-              maxLength={40}
-              value={name}
-              disabled={!user || busy || uncertain}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </FormField>
-          <Button type="submit" disabled={!user || busy}>
-            {uncertain
-              ? editing
-                ? "重試改名"
-                : "重試原建立請求"
-              : editing
-                ? "儲存新名稱"
-                : "建立標籤"}
-          </Button>
-          {editing && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy || uncertain}
-              onClick={() => {
-                setEditing(null);
-                setName("");
-              }}
-            >
-              取消改名
+      {canManage && (
+        <form onSubmit={submit}>
+          <FieldGroup>
+            <FormField>
+              標籤名稱
+              <Input
+                ref={input}
+                required
+                maxLength={40}
+                value={name}
+                disabled={!user || busy || uncertain}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </FormField>
+            <Button type="submit" disabled={!user || busy}>
+              {uncertain
+                ? editing
+                  ? "重試改名"
+                  : "重試原建立請求"
+                : editing
+                  ? "儲存新名稱"
+                  : "建立標籤"}
             </Button>
-          )}
-        </FieldGroup>
-      </form>
+            {editing && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy || uncertain}
+                onClick={() => {
+                  setEditing(null);
+                  setName("");
+                }}
+              >
+                取消改名
+              </Button>
+            )}
+          </FieldGroup>
+        </form>
+      )}
       <Status role="status">{status}</Status>
       <ReadFeedback
         busy={readBusy}
@@ -212,7 +220,7 @@ export function RepositoryLabelsView({ repositoryId }: { repositoryId: string })
             </ItemContent>
             <Button
               variant="outline"
-              disabled={!user || busy || uncertain || !!name}
+              disabled={!canManage || !user || busy || uncertain || !!name}
               onClick={() => {
                 setEditing(item);
                 setName(item.name);

@@ -10,13 +10,15 @@
 ## 開發與驗證
 
 ```bash
-pnpm install --frozen-lockfile
-go -C backend test ./...
-go -C backend vet ./...
-pnpm --filter @repo/miniapp check
-pnpm --filter @repo/miniapp test
+scripts/tooling/node.sh pnpm install --frozen-lockfile
+scripts/tooling/go.sh -C backend test ./...
+scripts/tooling/go.sh -C backend vet ./...
+scripts/tooling/node.sh pnpm --filter @repo/miniapp check
+scripts/tooling/node.sh pnpm --filter @repo/miniapp test
 git diff --check
 ```
+
+純文件變更依發布流程執行 `scripts/tooling/node.sh pnpm docs:check`。
 
 實際命令以目前 manifest、Go module 與 CI workflow 為準。格式修改只限本次擁有的檔案，勿順手重排其他內容。
 

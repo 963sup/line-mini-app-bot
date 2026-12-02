@@ -3,7 +3,6 @@ package firestore
 import (
 	authorizationdomain "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
 	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
-	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repositoryport "github.com/963sup/line-mini-app-bot/internal/business/repository/application/port"
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
@@ -159,19 +158,42 @@ func (s *Store) GetByID(ctx context.Context, id string) (repositoryentity.Reposi
 	return decode(s.repositoryRef(id).Get(ctx))
 }
 
+// GetVisible reads repository data and its effective role from one snapshot.
+func (s *Store) GetVisible(ctx context.Context, actor, id string) (result repositoryentity.Repository, err error) {
+	if !repositoryentity.ValidID(id) || !identitydomain.ValidUserID(actor) {
+		return result, repositoryentity.ErrNotFound
+	}
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		current, err := decode(tx.Get(s.repositoryRef(id)))
+		if err != nil {
+			return err
+		}
+		if current.Status != "ACTIVE" {
+			return repositoryentity.ErrNotFound
+		}
+		_, role, err := s.repositoryRole(tx, current, actor)
+		if err != nil {
+			return err
+		}
+		if !role.Allows(authorizationdomain.ViewRepository) {
+			return repositoryentity.ErrNotFound
+		}
+		current.ViewerRole = role
+		result = current
+		return nil
+	}, firestore.ReadOnly)
+	return result, err
+}
+
 // CanContribute reports whether the actor can still write to this owner in the transaction.
 func (s *Store) CanContribute(tx *firestore.Transaction, id, owner, actor string) (bool, error) {
-	return s.checkRepositoryAccess(tx, id, "", owner, actor, repoapp.CanContribute)
+	return s.AllowsRepository(tx, id, owner, actor, authorizationdomain.WriteRepositoryContent)
 }
 
 func (s *Store) CanReadOwned(tx *firestore.Transaction, id, kind, owner, actor string) (bool, error) {
 	if kind != "user" && kind != "organization" {
 		return false, nil
 	}
-	return s.checkRepositoryAccess(tx, id, kind, owner, actor, repoapp.CanRead)
-}
-
-func (s *Store) checkRepositoryAccess(tx *firestore.Transaction, id, kind, owner, actor string, decide func(string, repositoryentity.Repository, repositoryport.CheckOrganization) (bool, error)) (bool, error) {
 	current, err := decode(tx.Get(s.repositoryRef(id)))
 	if err == repositoryentity.ErrNotFound {
 		return false, nil
@@ -179,22 +201,14 @@ func (s *Store) checkRepositoryAccess(tx *firestore.Transaction, id, kind, owner
 	if err != nil {
 		return false, err
 	}
-	if current.OwnerID != owner || kind != "" && strings.ToLower(string(current.OwnerType)) != kind {
+	if current.OwnerID != owner || current.Status != "ACTIVE" || strings.ToLower(string(current.OwnerType)) != kind {
 		return false, nil
 	}
-	return decide(actor, current, s.organizationCheck(tx))
+	_, role, err := s.repositoryRole(tx, current, actor)
+	return err == nil && role.Allows(authorizationdomain.ViewRepository), err
 }
 
-func (s *Store) organizationCheck(tx *firestore.Transaction) repositoryport.CheckOrganization {
-	return func(org, actor string) (bool, error) {
-		if s.OrganizationVisible == nil {
-			return false, repositoryentity.ErrUnavailable
-		}
-		return s.OrganizationVisible(tx, s.channel(), org, actor)
-	}
-}
-
-func (s *Store) RunAddressChange(ctx context.Context, id string, change repositoryport.AddressChange) (repositoryentity.Repository, error) {
+func (s *Store) RunAddressChange(ctx context.Context, actor, id string, change repositoryport.AddressChange) (repositoryentity.Repository, error) {
 	if !s.ready() {
 		return repositoryentity.Repository{}, repositoryentity.ErrUnavailable
 	}
@@ -205,12 +219,15 @@ func (s *Store) RunAddressChange(ctx context.Context, id string, change reposito
 		if err != nil {
 			return err
 		}
-		updated, err = change(current, func(id string) (string, error) {
-			if s.FormalOwner == nil {
-				return "", repositoryentity.ErrUnavailable
-			}
-			return s.FormalOwner(tx, s.channel(), id)
-		})
+		_, role, err := s.repositoryRole(tx, current, actor)
+		if err != nil {
+			return err
+		}
+		if current.Status != "ACTIVE" || !role.Allows(authorizationdomain.MaintainRepository) {
+			return repositoryentity.ErrNotFound
+		}
+		current.ViewerRole = role
+		updated, err = change(current)
 		if err != nil {
 			return err
 		}
@@ -276,7 +293,7 @@ func (s *Store) interactionGroupID(ctx context.Context, repositoryID string) (st
 
 type cursor struct{ Scope, ID string }
 
-func (s *Store) Candidates(ctx context.Context, user, value, ownerID string) (repositorydto.Page, error) {
+func (s *Store) ListVisible(ctx context.Context, user, value, ownerID string) (repositorydto.Page, error) {
 	page := repositorydto.Page{Items: []repositoryentity.Repository{}}
 	scope := firestorekey.Digest([]byte(s.ChannelID + ":" + user))
 	if ownerID != "" {
@@ -306,7 +323,10 @@ func (s *Store) Candidates(ctx context.Context, user, value, ownerID string) (re
 		docs = docs[:10]
 	}
 	for _, doc := range docs {
-		r, err := s.GetByID(ctx, doc.Ref.ID)
+		r, err := s.GetVisible(ctx, user, doc.Ref.ID)
+		if err == repositoryentity.ErrNotFound || err == nil && ownerID != "" && r.OwnerID != ownerID {
+			continue
+		}
 		if err != nil {
 			return page, err
 		}

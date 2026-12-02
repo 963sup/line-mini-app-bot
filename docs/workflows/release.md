@@ -11,7 +11,7 @@
 1. 固定在 `/workspace/line-mini-app-bot` 的 `main` 開發，共用同一個工作目錄。任務直接在 `main` 完成，不開任務分支、額外 worktree 或 PR。
 2. 開始前以 GitHub MCP 查遠端 main，再用 Git CLI 抓取並比對 `origin/main`。有遠端更新時，先整合到本地 `main`；工作區有未提交變更時，先核對歸屬並保留內容。
 3. 依[驗證流程](verification.md#選擇檢查)執行推送前檢查。純文件變更執行 `pnpm docs:check`。審閱暫存差異，僅提交本次授權的內容。本地工作樹、暫存、diff、squash 與 rebase 使用 Git CLI；同一項完整變更以一個 atomic commit 發布，禁止用逐檔 MCP 寫入拆成零碎提交。
-4. 再核對遠端 `main`。涉及正式部署，或無法確認本次推送是否會觸發部署時，再用專案的 gcloud wrapper 查 Cloud Build trigger 的啟用狀態、分支與檔案條件，確認授權涵蓋實際副作用後以一般快進推送。遠端已前進時，整合並重驗後再推。若 GitHub 拒絕直接推送，回報實際規則與錯誤，交由有權限者調整衝突的設定。
+4. 再核對遠端 `main`。涉及正式部署，或無法確認本次推送是否會觸發部署時，再用專案的 gcloud wrapper 查 Cloud Build trigger 的啟用狀態、分支與檔案條件，依[治理規範](../standards/governance.md#授權與決策)核對本次授權與實際副作用。尚待部署授權時，可完成本地驗證、審閱與提交準備；授權齊備後以一般快進推送。遠端已前進時，整合並重驗後再推。若 GitHub 拒絕直接推送，回報實際規則與錯誤，交由有權限者調整衝突的設定。
 5. 以 GitHub MCP 核對 `main` 的提交與內容，再依[驗證流程](verification.md#用-github-檢查-main-的-ci)追蹤該提交的 push CI。回報 SHA、CI 結果及連結。若推送同時觸發正式部署，依當次交付範圍核對同一 SHA 的 Cloud Build、映像 digest、Cloud Run revision 與流量。若只要求推送，回報推送結果與已觀察到的狀態。
 
 日常部署由符合檔案條件的 main 推送啟動。Cloud Build 等待同一 SHA 的 CI 成功後建置、部署並驗收。LINE 導航有變更時，另依[導航同步流程](../operations/troubleshooting.md#rich-menu-發布與重試)執行。
@@ -34,11 +34,11 @@
 
 ## 產品工作管理
 
-先搜尋相關 Issue，確認範圍、所屬 Milestone 與 Project Item。首版使用 [v0.1.0 Milestone](https://github.com/963sup/line-mini-app-bot/milestone/1)。開始實作時移至 In Progress；驗收後附證據、關閉 Issue 並移至 Done。看板不可用時先在 Issue 記錄優先級與阻擋原因，恢復後再同步。使用者入口變更時核對 [Wiki](https://github.com/963sup/line-mini-app-bot/wiki) 導覽。
+先搜尋相關 Issue，確認範圍、所屬 Milestone 與 Project Item。首版使用 [v0.1.0 Milestone](https://github.com/963sup/line-mini-app-bot/milestone/1)。任務包含產品追蹤時，依[產品工作與知識](../standards/governance.md#產品工作與知識)更新對應 Item；關單後移至 Done。使用者入口變更時核對 [Wiki](https://github.com/963sup/line-mini-app-bot/wiki) 導覽。
 
 ### 初始化與維護 Views
 
-先列出 owner 的 Projects 與儲存庫已連結的 Projects，查重後重用或建立 LINE MINI App Bot，連結儲存庫並加入版本 Issues。如查詢遭拒，在現有 Issue 記錄 owner、缺少的讀取或專案寫入能力與下次重試條件。由 owner 授予指定 Project 的最小存取權；個人 Projects 可用官方 GraphQL `createProjectV2View`、`updateProjectV2View` 與 Field／Item mutations；先以 introspection 核對支援的 layout、configuration，再依目標 Project 讀回結果。CLI OAuth 的 `read:project` 支援盤點，`project` 才可管理；依憑證類型及 owner 的實際存取權選最小範圍，限定指定產品，憑證留在授權環境。在看板可用時按需要建立下列檢視，版本切換時同步更新 Milestone 篩選。
+先列出 owner 的 Projects 與儲存庫已連結的 Projects，查重後重用或建立 LINE MINI App Bot，連結儲存庫並加入版本 Issues。查詢受阻時依[授權與決策](../standards/governance.md#授權與決策)處理。由 owner 授予指定 Project 的最小存取權；個人 Projects 可用官方 GraphQL `createProjectV2View`、`updateProjectV2View` 與 Field／Item mutations；先以 introspection 核對支援的 layout、configuration，再依目標 Project 讀回結果。CLI OAuth 的 `read:project` 支援盤點，`project` 才可管理；依憑證類型及 owner 的實際存取權選最小範圍，限定指定產品，憑證留在授權環境。在看板可用時按需要建立下列檢視，版本切換時同步更新 Milestone 篩選。
 
 - Development Board 用 Board 按 Status 分欄、Priority 排序，顯示 Milestone 及 Labels。Todo 與 Done 欄分別提供 Backlog、Completed。
 - Current Milestone 用 Table 篩選目前 Milestone，按 Status 分組、Priority 排序。以標籤篩選 Bugs、架構與技術債；經常獨立使用時才儲存為 View。

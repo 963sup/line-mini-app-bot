@@ -63,7 +63,7 @@ FENCE = re.compile(r"^```")
 # Commands worth checking. Anything else in a fenced block is left alone.
 CMD_NPM = re.compile(r"\b(?:npm|pnpm|yarn|bun)\s+run\s+([A-Za-z0-9:_.-]+)")
 CMD_MAKE = re.compile(r"\bmake\s+([A-Za-z0-9_.-]+)")
-CMD_SCRIPT = re.compile(r"(?:^|\s)(\./[A-Za-z0-9_./-]+|(?:python3?|node|bash|sh|ruby)\s+([A-Za-z0-9_./-]+\.[A-Za-z0-9]+))")
+CMD_SCRIPT = re.compile(r"^\s*(?:\$\s+)?(\./[A-Za-z0-9_./-]+|(?:python3?|node|bash|sh|ruby)\s+([A-Za-z0-9_./-]+\.[A-Za-z0-9]+))")
 
 MD_LINK = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)")
 BACKTICK = re.compile(r"`([^`\n]+)`")
@@ -77,6 +77,7 @@ ENV_IN_CODE = [
     re.compile(r"process\.env\.([A-Z][A-Z0-9_]*)"),
     re.compile(r"""process\.env\[\s*['"]([A-Z][A-Z0-9_]*)['"]"""),
     re.compile(r"""os\.environ(?:\.get)?\[?\(?\s*['"]([A-Z][A-Z0-9_]*)['"]"""),
+    re.compile(r'os\.(?:Getenv|LookupEnv)\(\s*"([A-Z][A-Z0-9_]*)"'),
     re.compile(r"""os\.getenv\(\s*['"]([A-Z][A-Z0-9_]*)['"]"""),
     re.compile(r"""getenv\(\s*['"]([A-Z][A-Z0-9_]*)['"]"""),
     re.compile(r"""ENV\[\s*['"]([A-Z][A-Z0-9_]*)['"]"""),
@@ -111,10 +112,10 @@ def run_git(args: list[str], cwd: Path) -> str | None:
 
 
 def list_files(repo: Path) -> list[str]:
-    out = run_git(["ls-files", "--cached", "--other", "--exclude-standard"], repo)
-    if out is not None and out.strip():
-        return sorted(x.strip() for x in out.splitlines() if x.strip())
-    warnings.append("git unavailable or empty index; walking the filesystem instead")
+    out = run_git(["ls-files", "-z", "--cached", "--others", "--exclude-standard"], repo)
+    if out is not None:
+        return sorted(set(filter(None, out.split("\0"))))
+    warnings.append("git unavailable; walking the filesystem instead")
     files = []
     for p in repo.rglob("*"):
         if p.is_file() and not any(part in SKIP_DIRS for part in p.parts):
@@ -237,7 +238,7 @@ def env_names_documented(repo: Path, files: list[str]) -> dict[str, str]:
                 stripped = line.strip()
                 if not stripped or stripped.startswith("#") or "=" not in stripped:
                     continue
-                key = stripped.split("=", 1)[0].strip().lstrip("export ").strip()
+                key = stripped.split("=", 1)[0].strip().removeprefix("export ").strip()
                 if ENV_NAME.fullmatch(key or ""):
                     documented.setdefault(key, f"{rel}:{i}")
             else:
@@ -282,7 +283,10 @@ def build(repo: Path, files: list[str], check_paths: bool = False) -> dict:
             continue
 
         # 1. commands
-        for lineno, line in fenced_blocks(text):
+        code_lines = dict(fenced_blocks(text))
+        for lineno, line in code_lines.items():
+            if code_lines.get(lineno - 1, "").rstrip().endswith(chr(92)):
+                continue
             for script in set(CMD_NPM.findall(line)):
                 if not all_npm:
                     continue
@@ -298,18 +302,20 @@ def build(repo: Path, files: list[str], check_paths: bool = False) -> dict:
                         f"documents `make {target}`, which is not a target in the Makefile.",
                         source="Makefile")
             for whole, inner in CMD_SCRIPT.findall(line):
-                candidate = (inner or whole).lstrip("./")
+                candidate = (inner or whole).removeprefix("./")
                 if not candidate or PLACEHOLDER.search(candidate):
                     continue
                 if candidate.endswith("/") or any(part in SKIP_DIRS
                                                   for part in Path(candidate).parts):
                     continue
-                if candidate not in file_set and not (repo / candidate).exists():
+                if candidate not in file_set and not (repo / candidate).exists() and not (repo / Path(doc).parent / candidate).exists():
                     add("missing-script-file", "high", doc, lineno,
                         f"documents running `{candidate}`, which does not exist.")
 
         # 2 and 3. links and backticked paths
         for i, line in enumerate(text.splitlines(), start=1):
+            if i in code_lines:
+                continue
             for target in MD_LINK.findall(line):
                 t = target.split("#")[0].strip()
                 if not t or t.startswith(("http://", "https://", "mailto:", "#", "tel:", "data:")):
@@ -362,20 +368,17 @@ def build(repo: Path, files: list[str], check_paths: bool = False) -> dict:
         doc_path, _, doc_line = where.rpartition(":")
         if not readers:
             add("documented-unused-env", "medium", doc_path, int(doc_line),
-                f"`{name}` is documented but nothing in the code reads it. "
-                "Either it is dead configuration or the docs promise a knob that does not exist.",
+                f"No literal reader matched `{name}` in the scanned code. Check runtime configuration and external consumers.",
                 source="no reader found")
         elif all(r.rsplit(":", 1)[0] in dead for r in readers):
             where_read = ", ".join(readers[:3])
             add("documented-env-in-unreferenced-module", "medium", doc_path, int(doc_line),
-                f"`{name}` is read only in a module nothing imports, so the documented setting "
-                "cannot take effect. The docs describe a working knob that does nothing.",
+                f"Readers of `{name}` have no matched static importer. Check CLI entry points and dynamic imports.",
                 source=where_read)
     for name, readers in sorted(in_code.items()):
         if name not in in_docs:
             add("undocumented-env", "medium", "(docs)", None,
-                f"`{name}` is read by the code but is not documented anywhere, "
-                "and is not in an env sample file.",
+                f"No documentation match for `{name}` was detected in the scanned sources.",
                 source=readers[0])
 
     # 5. staleness
@@ -431,7 +434,7 @@ def render(d: dict, top: int) -> str:
         L.append("## Warnings")
         L.extend(f"- {w}" for w in d["warnings"])
         L.append("")
-    L.append("Checks only claims with a definite answer. Wording, completeness and whether an")
+    L.append("Static matches are leads. Wording, completeness and whether an")
     L.append("explanation is actually correct are not checked here. Confirm each finding by")
     L.append("opening both the doc and the source before reporting it.")
     return "\n".join(L)

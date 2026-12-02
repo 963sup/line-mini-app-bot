@@ -7,13 +7,13 @@ import { Button } from "@/shared/ui/button";
 import { ObjectRows } from "./Children";
 import { useObjectEditor } from "./useObjectEditor";
 
-type Props = { repositoryId: string; initialObjectId?: string };
+type Props = { canWriteContent: boolean; repositoryId: string; initialObjectId?: string };
 export function ObjectView(props: Props) {
   const { epoch, user } = useSession();
   return <Content key={`${props.repositoryId}:${epoch}:${user?.userId || ""}`} {...props} />;
 }
 
-function Content({ repositoryId, initialObjectId }: Props) {
+function Content({ repositoryId, initialObjectId, canWriteContent }: Props) {
   const {
     user,
     mode,
@@ -35,7 +35,7 @@ function Content({ repositoryId, initialObjectId }: Props) {
     locked,
     open,
     cursor,
-  } = useObjectEditor({ repositoryId, initialObjectId });
+  } = useObjectEditor({ repositoryId, initialObjectId, canWriteContent });
   useEffect(() => {
     load();
     return cancelRead;
@@ -61,6 +61,7 @@ function Content({ repositoryId, initialObjectId }: Props) {
           items={items.filter((item) => !item.parentId)}
           branch=""
           tree={{
+            canWriteContent,
             repositoryId,
             activeId,
             branch,
@@ -83,18 +84,20 @@ function Content({ repositoryId, initialObjectId }: Props) {
           </Button>
         )}
         {!branch && mode === "create" && editor}
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="self-start"
-          title="新增物件"
-          aria-label="新增物件"
-          disabled={!user || locked || mode === "create"}
-          onClick={(event) => openCreateForm(event.currentTarget)}
-        >
-          <Plus aria-hidden="true" />
-        </Button>
+        {canWriteContent && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="self-start"
+            title="新增物件"
+            aria-label="新增物件"
+            disabled={!user || locked || mode === "create"}
+            onClick={(event) => openCreateForm(event.currentTarget)}
+          >
+            <Plus aria-hidden="true" />
+          </Button>
+        )}
       </div>
       {discardDialog}
     </>

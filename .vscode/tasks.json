@@ -6,8 +6,7 @@
       "type": "process",
       "command": "bash",
       "args": [
-        "scripts/bootstrap.sh",
-        "core"
+        "scripts/setup/install_gopls.sh"
       ],
       "options": {
         "cwd": "${workspaceFolder}"
@@ -15,10 +14,10 @@
       "problemMatcher": []
     },
     {
-      "label": "Environment: doctor",
+      "label": "Environment: check local MCP tools",
       "type": "process",
-      "command": "bash",
-      "args": ["scripts/tooling/doctor.sh"],
+      "command": "python3",
+      "args": ["scripts/test/check_local_mcp.py"],
       "options": {
         "cwd": "${workspaceFolder}"
       },
@@ -27,8 +26,8 @@
     {
       "label": "Go: check application",
       "type": "process",
-      "command": "pnpm",
-      "args": ["--filter", "@repo/backend", "check"],
+      "command": "scripts/tooling/node.sh",
+      "args": ["pnpm", "--filter", "@repo/backend", "check"],
       "options": {
         "cwd": "${workspaceFolder}"
       },

@@ -30,10 +30,10 @@ bash scripts/tooling/gcloud.sh auth application-default login --no-launch-browse
 ## 每次操作
 
 1. 讀取適用的 Google 產品 Skill，再套用 `gcloud` Skill 的共通限制。Agent 在終端執行時使用產品 Skill 的 attribution；不把 attribution 寫入專案腳本或使用者命令。
-2. 先執行 `gcloud help <leaf command>`，以目前安裝版本核對位置參數、旗標、`--dry-run` 或 `--validate-only` 支援。父層 help 與網路搜尋不能取代 leaf help。
+2. 首次使用該指令、版本變動或旗標不確定時，執行 `gcloud help <leaf command>` 核對位置參數、旗標、`--dry-run` 或 `--validate-only` 支援。父層 help 與網路搜尋不能取代 leaf help。
 3. 每次只執行一條 `gcloud` 命令。資源操作明確提供 `--project` 與適用的 `--region`、`--location` 或 `--database`，並加上 `--quiet`。不要依賴 active project。
 4. `list` 必須使用 `--limit`、`--filter` 或 `--format` 縮小輸出。欄位未知時先用 `--limit=1 --format=json` 確認結構。
 5. help 若支援 dry-run 或 validate-only，先執行預覽。IAM、API 啟用、billing、刪除、更新、移除及正式部署依 Skill 與[治理授權](../standards/governance.md#授權與決策)取得明確授權。
-6. 執行後讀回目標資源，記錄 project、location、不可變識別、時間與結果。命令成功不能單獨證明發布或整合驗收完成。
+6. 修改資源後讀回目標狀態。唯讀查詢沿用此次回應，記錄 project、location、不可變識別、時間與結果。命令成功不能單獨證明發布或整合驗收完成。
 
 官方參考：[CLI 登入](https://docs.cloud.google.com/sdk/gcloud/reference/auth/login)、[ADC 登入](https://docs.cloud.google.com/sdk/gcloud/reference/auth/application-default/login)、[自動化指引](https://docs.cloud.google.com/sdk/docs/scripting-gcloud)。

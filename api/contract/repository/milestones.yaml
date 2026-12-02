@@ -3,7 +3,7 @@
     "/api/v1/repositories/{repositoryId}/milestones": {
       "get": {
         "operationId": "listMilestones",
-        "summary": "listMilestones: current repository members read/create; creator-only versioned updates",
+        "summary": "listMilestones: Read to view; Moderate to create or update with optimistic concurrency",
         "security": [
           {
             "bearerAuth": []
@@ -67,7 +67,7 @@
       },
       "post": {
         "operationId": "createMilestone",
-        "summary": "createMilestone: current repository members read/create; creator-only versioned updates",
+        "summary": "createMilestone: Read to view; Moderate to create or update with optimistic concurrency",
         "security": [
           {
             "bearerAuth": []
@@ -153,7 +153,7 @@
     "/api/v1/repositories/{repositoryId}/milestones/{id}": {
       "get": {
         "operationId": "getMilestone",
-        "summary": "getMilestone: current repository members read/create; creator-only versioned updates",
+        "summary": "getMilestone: Read to view; Moderate to create or update with optimistic concurrency",
         "security": [
           {
             "bearerAuth": []
@@ -218,7 +218,7 @@
       },
       "patch": {
         "operationId": "updateMilestone",
-        "summary": "updateMilestone: current repository members read/create; creator-only versioned updates",
+        "summary": "updateMilestone: Read to view; Moderate to create or update with optimistic concurrency",
         "security": [
           {
             "bearerAuth": []
@@ -390,7 +390,7 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 100,
-            "description": "Rounded percent of completed issues. Omitted when there are no issues."
+            "description": "Rounded percent of closed issues, including those closed as not planned. Omitted when there are no issues."
           }
         }
       },

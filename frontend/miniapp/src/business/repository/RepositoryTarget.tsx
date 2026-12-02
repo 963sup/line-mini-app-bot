@@ -15,6 +15,7 @@ export function RepositoryTarget({
   disabled: boolean;
 }) {
   const repositories = useRepositories();
+  const writable = repositories.items.filter((item) => item.canWriteContent === true);
   useEffect(() => {
     repositories.ensure();
   }, []);
@@ -25,11 +26,11 @@ export function RepositoryTarget({
         <NativeSelect
           required
           value={value}
-          disabled={disabled || !repositories.items.length}
+          disabled={disabled || !writable.length}
           onChange={(event) => onChange(event.target.value)}
         >
           <NativeSelectOption value="">請選擇要建立物件的儲存庫</NativeSelectOption>
-          {repositories.items.map((item) => (
+          {writable.map((item) => (
             <NativeSelectOption key={item.id} value={item.id}>
               {item.name || "群組空間"}
             </NativeSelectOption>

@@ -1,3 +1,3 @@
-# 規範維護指引
+# Standards maintenance guide
 
-修改本目錄前，閱讀[規範維護與驗證](documentation.md#規範維護與驗證)與受影響的權威規範。
+Before editing this directory, read the [standards maintenance and verification guidance](documentation.md#規範維護與驗證) and the authoritative standards affected by the change.

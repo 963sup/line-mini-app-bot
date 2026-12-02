@@ -37,7 +37,7 @@ func (s *Attendance) CreateLaunch(ctx context.Context, group, action string) (_ 
 }
 
 // ExchangeLaunch creates a stable request for this card, action and user.
-func (s *Attendance) ExchangeLaunch(ctx context.Context, token, user string) (_ string, err error) {
+func (s *Attendance) ExchangeLaunch(ctx context.Context, token, user, verifiedGroup string) (_ string, err error) {
 	defer func() { err = translateError(err, nil) }()
 	id := firestorekey.Encode(token, user)
 	err = s.Client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
@@ -52,7 +52,7 @@ func (s *Attendance) ExchangeLaunch(ctx context.Context, token, user string) (_ 
 		if err = snap.DataTo(&l); err != nil {
 			return err
 		}
-		if !time.Now().UTC().Before(l.ExpiresAt) {
+		if verifiedGroup == "" || l.GroupID != verifiedGroup || !time.Now().UTC().Before(l.ExpiresAt) {
 			return ErrExpiredLaunch
 		}
 		ref := s.requests().Doc(id)

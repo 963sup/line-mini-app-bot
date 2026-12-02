@@ -17,8 +17,14 @@ type candidatePage struct {
 	repositorydto.Page
 }
 
-func (p candidatePage) Candidates(context.Context, string, string, string) (repositorydto.Page, error) {
-	return p.Page, nil
+func (p candidatePage) ListVisible(_ context.Context, user, cursor, owner string) (repositorydto.Page, error) {
+	page := repositorydto.Page{NextCursor: p.NextCursor}
+	for _, r := range p.Items {
+		if r.Status == "ACTIVE" && r.OwnerID == user && r.OwnerID == owner {
+			page.Items = append(page.Items, r)
+		}
+	}
+	return page, nil
 }
 
 func TestListForOwnerPreservesAuthorizationAndContinuation(t *testing.T) {
@@ -42,12 +48,15 @@ type singleRepository struct {
 	updated repositoryentity.Repository
 }
 
-func (s singleRepository) GetByID(context.Context, string) (repositoryentity.Repository, error) {
+func (s singleRepository) GetVisible(context.Context, string, string) (repositoryentity.Repository, error) {
+	if s.item.Status != "ACTIVE" {
+		return repositoryentity.Repository{}, repositoryentity.ErrNotFound
+	}
 	return s.item, nil
 }
 
-func (s *singleRepository) RunAddressChange(_ context.Context, _ string, change repositoryport.AddressChange) (repositoryentity.Repository, error) {
-	updated, err := change(s.item, nil)
+func (s *singleRepository) RunAddressChange(_ context.Context, _, _ string, change repositoryport.AddressChange) (repositoryentity.Repository, error) {
+	updated, err := change(s.item)
 	if err == nil {
 		s.updated = updated
 	}

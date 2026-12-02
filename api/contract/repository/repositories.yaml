@@ -3,7 +3,7 @@
     "/api/v1/repositories": {
       "get": {
         "operationId": "listRepositories",
-        "summary": "List repositories from verified group interactions; current membership is rechecked",
+        "summary": "List active repository candidates visible to the actor under the current repository role",
         "security": [
           {
             "bearerAuth": []
@@ -88,7 +88,7 @@
     "/api/v1/repositories/{id}": {
       "get": {
         "operationId": "getRepository",
-        "summary": "Read a repository as a current group member",
+        "summary": "Read an active repository with Read or higher access",
         "security": [
           {
             "bearerAuth": []
@@ -734,6 +734,13 @@
           "version"
         ],
         "properties": {
+          "canEditAddress": { "type": "boolean" },
+          "canManageBinding": { "type": "boolean" },
+          "canManageLabels": { "type": "boolean" },
+          "canParticipateInDiscussions": { "type": "boolean" },
+          "canTriageIssues": { "type": "boolean" },
+          "canWriteContent": { "type": "boolean", "description": "Current actor may write repository content; resource-specific rules still apply." },
+          "canManageMilestones": { "type": "boolean" },
           "id": {
             "type": "string",
             "pattern": "^[a-f0-9]{32}$"

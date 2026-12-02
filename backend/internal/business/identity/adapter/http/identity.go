@@ -59,7 +59,7 @@ func (a *Authenticator) verifyBearer(w http.ResponseWriter, r *http.Request) (au
 		return authentication.Principal{}, false
 	}
 	fields := strings.Fields(r.Header.Get("Authorization"))
-	if len(fields) != 2 || !strings.EqualFold(fields[0], "Bearer") {
+	if len(r.Header.Values("Authorization")) != 1 || len(fields) != 2 || !strings.EqualFold(fields[0], "Bearer") {
 		httptransport.WriteAPIError(w, 401, "unauthenticated", "請先登入 LINE。")
 		return authentication.Principal{}, false
 	}

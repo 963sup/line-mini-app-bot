@@ -238,7 +238,7 @@
       },
       "patch": {
         "operationId": "updateIssue",
-        "summary": "Members classify issues; only the creator edits content or lifecycle; version checked",
+        "summary": "Update issue with optimistic concurrency. Triage is required for assignment, classification and lifecycle changes to another author’s issue",
         "security": [
           {
             "bearerAuth": []
@@ -397,7 +397,7 @@
               "type": "string",
               "pattern": "^[a-f0-9]{32}$"
             },
-            "description": "Same-repository label IDs. Update omission preserves existing references; [] clears them. Requires the existing resource author and expectedVersion."
+            "description": "Same-repository label IDs. Update omission preserves existing references; [] clears them. Updates require repository contribution rights and expectedVersion."
           },
           "milestoneId": {
             "type": "string",
@@ -408,6 +408,16 @@
           "canEdit": {
             "type": "boolean",
             "description": "Whether the authenticated actor may edit the content. Writes recheck authorization."
+          },
+          "assigneeId": {
+            "type": "string",
+            "pattern": "^($|[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$",
+            "description": "Repository reader user ID. Omit to preserve assignment; an empty string clears it."
+          },
+          "closeReason": {
+            "type": "string",
+            "pattern": "^(completed|not_planned)$",
+            "description": "Reason for closing. Absent for legacy closures without a recorded reason."
           }
         }
       },
@@ -471,13 +481,23 @@
               "type": "string",
               "pattern": "^[a-f0-9]{32}$"
             },
-            "description": "Same-repository label IDs. Update omission preserves existing references; [] clears them. Requires the existing resource author and expectedVersion."
+            "description": "Same-repository label IDs. Update omission preserves existing references; [] clears them. Updates require repository contribution rights and expectedVersion."
           },
           "milestoneId": {
             "type": "string",
             "pattern": "^[a-f0-9]{32}$",
             "nullable": true,
             "description": "Same repository milestone; omitted on update preserves, null clears"
+          },
+          "assigneeId": {
+            "type": "string",
+            "pattern": "^($|[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$",
+            "description": "Repository reader user ID. Omit to preserve assignment; an empty string clears it."
+          },
+          "closeReason": {
+            "type": "string",
+            "pattern": "^(completed|not_planned)$",
+            "description": "Reason for closing. Absent for legacy closures without a recorded reason."
           }
         }
       },

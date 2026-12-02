@@ -17,7 +17,7 @@ Discussion 擁有工作庫內的討論主題與留言。
 
 - **Behavior**。列出、讀取、建立與更新主題及留言。
 - **Workflow**。選擇儲存庫與主題後讀取分頁，送出內容時使用對應的建立鍵或版本。
-- **Authorization**。讀取與寫入各自核對當前庫權。具寫入資格的成員可做分類，主題內容及留言內容各受作者規則限制。
+- **Authorization**。讀取與寫入各自核對當前庫權。Triage 以上可做分類，主題內容及留言內容各受作者規則限制。
 
 ### 操作與責任邊界
 
@@ -74,6 +74,8 @@ Discussion 擁有工作庫內的討論主題與留言。
 
 | 情境                             | 預期結果                                                                                         | 證據或完成條件                                                                                                                                             |
 | -------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 分類與編輯                       | 合格成員可更新分類，同一請求混入非作者的內容修改時拒絕。                                         | [測試原始碼](../../backend/internal/business/discussion/domain/entity/classification_test.go)中的 `TestMemberClassificationCannotEditContent`              |
+| 分類與編輯                       | Triage 以上可更新分類，同一請求混入非作者的內容修改時拒絕。                                      | [測試原始碼](../../backend/internal/business/discussion/domain/entity/classification_test.go)中的 `TestMemberClassificationCannotEditContent`              |
 | 留言分頁與編輯                   | 續頁失敗保留已載入資料與編輯狀態，同一頁重試不覆蓋已提交的編輯。                                 | [測試原始碼](../../frontend/miniapp/tests/repository_editors.test.tsx)中的 「comment pagination preserves an edit」、「a comments page already in flight」 |
 | Firestore 主題及留言的重送和併發 | 主題與留言各用原鍵重送，各只建立一筆。相同鍵更換本文及過期版本回 409。無符合項的主題頁仍可續查。 | [TestCrossRepositoryClassification](../../backend/internal/bootstrap/repository_test.go) 核對重送識別、HTTP 409、主題與留言舊版本及主題空頁續查。          |
+
+建立主題與新增留言依 GitHub 角色表允許 Read、Triage、Write、Maintain、Admin。Moderate 可整理分類。編輯主題與留言正文仍核對當前讀取資格與作者。

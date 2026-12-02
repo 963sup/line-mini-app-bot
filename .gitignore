@@ -22,6 +22,20 @@ __pycache__/
 /.agents/**
 !/.agents/AGENTS.md
 !/.agents/skills/
+!/.agents/skills/context7-mcp/
+!/.agents/skills/context7-mcp/SKILL.md
+!/.agents/skills/behavior-verification/
+!/.agents/skills/behavior-verification/SKILL.md
+!/.agents/skills/security-review/
+!/.agents/skills/security-review/SKILL.md
+!/.agents/skills/runtime-reliability/
+!/.agents/skills/runtime-reliability/SKILL.md
+!/.agents/skills/data-consistency/
+!/.agents/skills/data-consistency/SKILL.md
+!/.agents/skills/performance-engineering/
+!/.agents/skills/performance-engineering/SKILL.md
+!/.agents/skills/product-design/
+!/.agents/skills/product-design/SKILL.md
 !/.agents/skills/next-bundle-optimizer/
 !/.agents/skills/next-bundle-optimizer/**
 !/.agents/skills/next-dev-loop/
@@ -70,3 +84,5 @@ coverage/
 /repomix-*.md
 /repomix-*.json
 !/.agents/README.md
+
+/.agents/**/__pycache__/

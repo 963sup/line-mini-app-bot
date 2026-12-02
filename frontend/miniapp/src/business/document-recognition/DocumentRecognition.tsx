@@ -27,7 +27,7 @@ function RecognitionContent({ repositoryId }: { repositoryId: string }) {
     loaded,
     listStatus,
     discardDialog,
-  } = useObjectEditor({ repositoryId });
+  } = useObjectEditor({ repositoryId, canWriteContent: true });
   return (
     <>
       <DocumentRecognitionCandidates

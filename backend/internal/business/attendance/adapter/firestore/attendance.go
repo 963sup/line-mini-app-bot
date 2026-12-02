@@ -194,7 +194,7 @@ func (s *Attendance) requests() *firestore.CollectionRef {
 	return s.Client.Collection("channels").Doc(s.ChannelID).Collection("punchRequests")
 }
 
-func (s *Attendance) executePunchRequest(ctx context.Context, command punchCommand) (attendancedto.PunchResult, error) {
+func (s *Attendance) executePunchRequest(ctx context.Context, membership attendanceport.Membership, command punchCommand) (attendancedto.PunchResult, error) {
 	snapshot, err := s.requests().Doc(command.RequestID).Get(ctx)
 	if status.Code(err) == codes.NotFound {
 		return attendancedto.PunchResult{}, attendanceport.ErrInvalidRequest
@@ -207,6 +207,16 @@ func (s *Attendance) executePunchRequest(ctx context.Context, command punchComma
 		return attendancedto.PunchResult{}, err
 	}
 	if request.UserID != firestorekey.Encode(command.UserID) {
+		return attendancedto.PunchResult{}, attendanceport.ErrInvalidRequest
+	}
+	if membership == nil {
+		return attendancedto.PunchResult{}, attendanceport.ErrUnavailable
+	}
+	member, err := membership.IsMember(ctx, request.GroupID, command.UserID)
+	if err != nil {
+		return attendancedto.PunchResult{}, attendanceport.ErrUnavailable
+	}
+	if !member {
 		return attendancedto.PunchResult{}, attendanceport.ErrInvalidRequest
 	}
 	command.GroupID, command.EventID, command.Action = request.GroupID, request.EventID, request.Action

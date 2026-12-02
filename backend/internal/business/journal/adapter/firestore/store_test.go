@@ -35,10 +35,12 @@ import (
 	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
 )
 
+const journalWriter = "12345678-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+
 type membership struct{}
 
 func (membership) IsMember(_ context.Context, _, actor string) (bool, error) {
-	return actor == "writer", nil
+	return actor == journalWriter, nil
 }
 
 func TestPublishingAndScopedPagination(t *testing.T) {
@@ -59,7 +61,7 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 	channel := fmt.Sprintf("test-%d", time.Now().UnixNano())
 	groups := &groupdb.Store{Client: client, ChannelID: channel}
 	g := "C" + strings.Repeat("a", 32)
-	if e := groups.Observe(ctx, teamevent.Observation{GroupID: g, Status: "ACTIVE", At: time.Now(), EventID: "join", Users: []string{"writer"}}); e != nil {
+	if e := groups.Observe(ctx, teamevent.Observation{GroupID: g, Status: "ACTIVE", At: time.Now(), EventID: "join", Users: []string{journalWriter}}); e != nil {
 		t.Fatal(e)
 	}
 	store := Store{ObjectName: objectdb.ReferenceName, SpaceName: spacestore.ReferenceName, Client: client, Channel: channel, ReferenceCatalog: journalquery.ReferenceCatalog{Groups: &groupquery.Service{Store: groups, Membership: membership{}}}}
@@ -71,24 +73,24 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 		t.Fatal(e)
 	}
 	organizations := orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.MembershipScope}).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs, DB: client, Channel: channel}
-	if _, err := membershiptest.Organization(ctx, client.Collection("channels").Doc(channel).Collection("organizations").Doc(owner), "writer"); err != nil {
+	if _, err := membershiptest.Organization(ctx, client.Collection("channels").Doc(channel).Collection("organizations").Doc(owner), journalWriter); err != nil {
 		t.Fatal(err)
 	}
-	repoStore := &repodb.Store{Client: client, ChannelID: channel, OrganizationVisible: organizations.VisibleTo}
-	repositories := &repoapp.Service{Store: repoStore, OwnerAccess: organizations}
+	repoStore := &repodb.Store{Client: client, ChannelID: channel, FormalOwner: organizations.FormalOwner}
+	repositories := &repoapp.Service{Store: repoStore}
 	store.RepositoryWritable = repoStore.CanContribute
 	store.LookupVisibleRepositoryOwner = repositories.LookupVisibleOwner
 	draft := journalentity.Draft{RepositoryID: rid, WorkDate: time.Date(2026, 11, 18, 0, 0, 0, 0, time.UTC), Today: []journalentity.Work{{Name: "鋪設", Percent: 40}}}
-	entry, e := store.Create(ctx, "writer", "key", draft)
+	entry, e := store.Create(ctx, journalWriter, "key", draft)
 	if e != nil {
 		t.Fatal(e)
 	}
-	replay, e := store.Create(ctx, "writer", "key", draft)
+	replay, e := store.Create(ctx, journalWriter, "key", draft)
 	if e != nil || replay.ID != entry.ID || !entry.CreatedAt.Equal(replay.CreatedAt) {
 		t.Fatalf("replay: %v", e)
 	}
 	draft.Today[0].Percent = 41
-	if _, e := store.Create(ctx, "writer", "key", draft); !errors.Is(e, journalentity.ErrConflict) {
+	if _, e := store.Create(ctx, journalWriter, "key", draft); !errors.Is(e, journalentity.ErrConflict) {
 		t.Fatalf("expected conflict: %v", e)
 	}
 	if _, e := store.Get(ctx, "outsider", entry.ID); !errors.Is(e, journalentity.ErrNotFound) {
@@ -98,22 +100,22 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 		t.Fatalf("unauthorized write: %v", e)
 	}
 	for i := 0; i < 20; i++ {
-		if _, e := store.Create(ctx, "writer", fmt.Sprint(i), draft); e != nil {
+		if _, e := store.Create(ctx, journalWriter, fmt.Sprint(i), draft); e != nil {
 			t.Fatal(e)
 		}
 	}
 	f := journaldto.Filter{RepositoryID: rid, WorkDate: "2026-11-18"}
-	p, e := store.List(ctx, "writer", f)
+	p, e := store.List(ctx, journalWriter, f)
 	if e != nil || len(p.Items) != 20 || p.NextCursor == "" {
 		t.Fatalf("page: %d %v", len(p.Items), e)
 	}
 	f.Cursor = p.NextCursor
-	p, e = store.List(ctx, "writer", f)
+	p, e = store.List(ctx, journalWriter, f)
 	if e != nil || len(p.Items) != 1 || p.Items[0].ID != entry.ID {
 		t.Fatalf("continuation: %d %v", len(p.Items), e)
 	}
 	f.GroupID = g
-	if _, e := store.List(ctx, "writer", f); !errors.Is(e, journalentity.ErrInput) {
+	if _, e := store.List(ctx, journalWriter, f); !errors.Is(e, journalentity.ErrInput) {
 		t.Fatalf("filter changed: %v", e)
 	}
 
@@ -136,7 +138,7 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 	}
 	draft.Today[0].ObjectID, draft.Today[0].SpaceIDs = childID, []string{spaceID}
 	draft.Tomorrow = []journalentity.Work{{Name: "明日工作", Percent: 60, Reference: &journalentity.Reference{Kind: "repository", ID: rid}, ObjectID: objectID, SpaceIDs: []string{spaceID}}}
-	linked, e := store.Create(ctx, "writer", "linked", draft)
+	linked, e := store.Create(ctx, journalWriter, "linked", draft)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -162,12 +164,12 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
-	replayed, e := store.Create(ctx, "writer", "linked", draft)
+	replayed, e := store.Create(ctx, journalWriter, "linked", draft)
 	if e != nil || replayed.ID != linked.ID || !replayed.CreatedAt.Equal(linked.CreatedAt) {
 		t.Fatalf("snapshot replay: %v", e)
 	}
 	assertSnapshot(replayed)
-	persisted, e := store.Get(ctx, "writer", linked.ID)
+	persisted, e := store.Get(ctx, journalWriter, linked.ID)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -196,7 +198,7 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 	} {
 		invalid := draft
 		invalid.Today = []journalentity.Work{tc.row}
-		if _, e := store.Create(ctx, "writer", tc.name, invalid); !errors.Is(e, tc.want) {
+		if _, e := store.Create(ctx, journalWriter, tc.name, invalid); !errors.Is(e, tc.want) {
 			t.Fatalf("%s: got %v, want %v", tc.name, e, tc.want)
 		}
 	}
@@ -221,10 +223,10 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 	if _, err := store.root().Collection("journalReceipts").Doc(legacy.ID).Set(ctx, receipt{Group: g}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Create(ctx, "writer", "legacy-rejected", legacy.Draft); !errors.Is(err, journalentity.ErrInput) {
+	if _, err := store.Create(ctx, journalWriter, "legacy-rejected", legacy.Draft); !errors.Is(err, journalentity.ErrInput) {
 		t.Fatalf("legacy write accepted: %v", err)
 	}
-	page, err := store.List(ctx, "writer", journaldto.Filter{GroupID: g, WorkDate: "2026-11-18"})
+	page, err := store.List(ctx, journalWriter, journaldto.Filter{GroupID: g, WorkDate: "2026-11-18"})
 	if err != nil || len(page.Items) != 1 || page.Items[0].ID != legacy.ID {
 		t.Fatalf("legacy list failed: %+v %v", page, err)
 	}
@@ -232,10 +234,10 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if _, err := store.Get(ctx, "writer", linked.ID); !errors.Is(err, journalentity.ErrNotFound) {
+	if _, err := store.Get(ctx, journalWriter, linked.ID); !errors.Is(err, journalentity.ErrNotFound) {
 		t.Fatalf("inactive repository still readable: %v", err)
 	}
-	redacted, e := store.Get(ctx, "writer", legacy.ID)
+	redacted, e := store.Get(ctx, journalWriter, legacy.ID)
 	if e != nil || redacted.Today[0].Reference != nil {
 		t.Fatalf("redaction: %v", e)
 	}
@@ -244,7 +246,7 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 			t.Fatalf("unreadable source leaked selection or names: %+v", row)
 		}
 	}
-	if _, e := store.Create(ctx, "writer", "denied-source", draft); !errors.Is(e, journalentity.ErrNotFound) {
+	if _, e := store.Create(ctx, journalWriter, "denied-source", draft); !errors.Is(e, journalentity.ErrNotFound) {
 		t.Fatalf("inactive source: %v", e)
 	}
 }

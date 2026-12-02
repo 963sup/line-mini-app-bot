@@ -877,7 +877,7 @@
       "owner": "issue",
       "adapter": "backend/internal/business/issue/adapter/http/routes.go",
       "handler": "UpdateIssue",
-      "core": "backend/internal/business/issue/domain/entity/issue.go",
+      "core": "backend/internal/business/issue/application/command/issue.go",
       "specification": "docs/design/issue.md",
       "consumers": [
         "frontend/miniapp/src/business/issue/IssueView.tsx"
@@ -937,8 +937,7 @@
       "core": "backend/internal/business/membership/application/members.go",
       "specification": "docs/design/authorization.md",
       "consumers": [
-        "frontend/miniapp/src/business/organization/OrganizationPage.tsx",
-        "frontend/miniapp/src/business/repository/RepositoryView.tsx"
+        "frontend/miniapp/src/business/organization/OrganizationPage.tsx"
       ]
     },
     {

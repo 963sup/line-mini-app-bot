@@ -42,7 +42,7 @@ func newIssues(labels *labeldb.Store, milestones *milestonedb.Store, repositorie
 	if store == nil {
 		return nil
 	}
-	return issueapplication.New(repositories, &issuedb.Store{RepositoryWritable: store.CanContribute, Client: store.Client, ChannelID: store.ChannelID, Numbers: store, Labels: labels, Milestones: milestones})
+	return issueapplication.New(repositories, &issuedb.Store{AllowsRepository: store.AllowsRepository, Client: store.Client, ChannelID: store.ChannelID, Numbers: store, Labels: labels, Milestones: milestones})
 }
 
 func newLabels(repositories *repoapp.Service, store *labeldb.Store) *labelapp.Service {
@@ -56,7 +56,7 @@ func newDiscussions(labels *labeldb.Store, repositories *repoapp.Service, store 
 	if store == nil {
 		return nil
 	}
-	return discussionapp.New(repositories, &discussiondb.Store{RepositoryWritable: store.CanContribute, Client: store.Client, ChannelID: store.ChannelID, Numbers: store, Labels: labels})
+	return discussionapp.New(repositories, &discussiondb.Store{AllowsRepository: store.AllowsRepository, Client: store.Client, ChannelID: store.ChannelID, Numbers: store, Labels: labels})
 }
 
 func newRepositories(firestoreConfigured bool, getFirestore func() (*firestore.Client, error), channel string, ownerAccess *orgdb.Store) (*repoapp.Service, *repodb.Store, error) {
@@ -69,7 +69,7 @@ func newRepositories(firestoreConfigured bool, getFirestore func() (*firestore.C
 	}
 	projects := &projectdb.Store{Client: client, ChannelID: channel}
 	store := &repodb.Store{ConsumeBinding: authorizationdb.ConsumeBinding, FormalOwner: ownerAccess.FormalOwner, OrganizationVisible: ownerAccess.VisibleTo, Client: client, ChannelID: channel, CountIssues: issuedb.RepositoryIssueCounts, CountDiscussions: discussiondb.CountRepositoryDiscussions, CountMilestones: milestonedb.CountRepositoryMilestones, CountProjects: projects.CountRepositoryProjects}
-	return &repoapp.Service{Store: store, Governance: store, AddressWriter: store, OwnerAccess: ownerAccess}, store, nil
+	return &repoapp.Service{Store: store, Governance: store, AddressWriter: store}, store, nil
 }
 
 func newMilestones(r *repoapp.Service, store *milestonedb.Store) *milestoneapp.Service {
@@ -79,11 +79,11 @@ func newMilestones(r *repoapp.Service, store *milestonedb.Store) *milestoneapp.S
 	return &milestoneapp.Service{Repositories: r, Store: store}
 }
 
-func newStatistics(r *repoapp.Service, store *repodb.Store) *repostats.Service {
+func newStatistics(store *repodb.Store) *repostats.Service {
 	if store == nil {
 		return nil
 	}
-	return &repostats.Service{Repositories: r, Store: store}
+	return &repostats.Service{Store: store}
 }
 
 func newObjects(r *repoapp.Service, store *repodb.Store) *objectapp.Service {
@@ -120,7 +120,7 @@ func newRepositoryContentStores(store *repodb.Store) (*labeldb.Store, *milestone
 	if store == nil {
 		return nil, nil, nil
 	}
-	return &labeldb.Store{Client: store.Client, ChannelID: store.ChannelID, CanContribute: store.CanContribute},
-		&milestonedb.Store{Client: store.Client, ChannelID: store.ChannelID, CanContribute: store.CanContribute, CountIssues: issuedb.CountRepositoryIssues},
-		&wikidb.Store{Client: store.Client, ChannelID: store.ChannelID, CanContribute: store.CanContribute}
+	return &labeldb.Store{Client: store.Client, ChannelID: store.ChannelID, AllowsRepository: store.AllowsRepository},
+		&milestonedb.Store{Client: store.Client, ChannelID: store.ChannelID, AllowsRepository: store.AllowsRepository, CountIssues: issuedb.CountRepositoryIssues},
+		&wikidb.Store{Client: store.Client, ChannelID: store.ChannelID, AllowsRepository: store.AllowsRepository}
 }

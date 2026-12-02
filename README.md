@@ -52,19 +52,21 @@ LINE MINI App Bot 是 Go 與 Next.js monorepo，整合 LINE Messaging API、MINI
 從儲存庫根目錄安裝 workspace 依賴：
 
 ```bash
-pnpm install --frozen-lockfile
+scripts/tooling/node.sh pnpm install --frozen-lockfile
 ```
 
 依變更範圍執行：
 
 ```bash
-go -C backend test ./...
-go -C backend vet ./...
-go -C backend build ./...
-pnpm --filter @repo/miniapp check
-pnpm --filter @repo/miniapp test
+scripts/tooling/go.sh -C backend test ./...
+scripts/tooling/go.sh -C backend vet ./...
+scripts/tooling/go.sh -C backend build ./...
+scripts/tooling/node.sh pnpm --filter @repo/miniapp check
+scripts/tooling/node.sh pnpm --filter @repo/miniapp test
 git diff --check
 ```
+
+完整儲存庫驗證使用 `scripts/tooling/node.sh pnpm verify`，執行前請依[驗證流程](docs/workflows/verification.md#完整儲存庫驗證)準備瀏覽器環境與契約基準。
 
 實際任務與建置入口以目前 `package.json`、Go module 及 [CI workflow](.github/workflows/check.yml) 為準。工具成功不代表 LINE、Firestore、Cloud Run 或真實裝置已完成整合驗收。
 

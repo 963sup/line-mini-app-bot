@@ -1,4 +1,5 @@
-# API 契約指引
+# API contract guide
 
-- 依[API 規範](../docs/standards/api.md)修改 `contract/`，從儲存庫根目錄透過 Node wrapper 執行 `pnpm api:generate` 與 `pnpm api:check`。
-- 共用錯誤格式讀取[傳輸 schema](contract/common/transport.yaml)；業務操作讀取[資源模型](../docs/design/resource_model.md)。
+- For shared error formats, consult the [transport schema](contract/common/transport.yaml). For business operations, consult the [resource model](../docs/design/resource_model.md).
+- Follow the [API standards](../docs/standards/api.md) when editing `contract/`.
+- After changing a contract or generator input, run `scripts/tooling/node.sh pnpm api:generate` followed by `scripts/tooling/node.sh pnpm api:check` from the repository root.

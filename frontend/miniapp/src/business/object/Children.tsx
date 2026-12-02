@@ -36,6 +36,7 @@ type Tree = {
   locked: boolean;
   changes: ReadonlyMap<string, Resource>;
   open: (id: string, trigger: HTMLElement, field: string, branch: string) => void;
+  canWriteContent: boolean;
   addChild: (trigger: HTMLElement, parentId: string, branch: string, expand: () => void) => void;
 };
 
@@ -83,30 +84,42 @@ export function ObjectRows({
                 </CollapsibleTrigger>
                 <Button
                   variant="link"
-                  aria-label={branch && item.canEdit ? `編輯子物件：${item.name}` : item.name}
-                  title={item.canEdit ? `編輯物件：${item.name}` : "物件詳情"}
+                  aria-label={
+                    branch && tree.canWriteContent && item.canEdit
+                      ? `編輯子物件：${item.name}`
+                      : item.name
+                  }
+                  title={
+                    tree.canWriteContent && item.canEdit ? `編輯物件：${item.name}` : "物件詳情"
+                  }
                   className="h-auto min-w-0 max-w-full justify-start whitespace-normal text-left [overflow-wrap:anywhere]"
                   disabled={tree.locked}
                   onClick={(event) => tree.open(item.id, event.currentTarget, "name", branch)}
                 >
-                  {item.canEdit ? <Pencil aria-hidden="true" className="size-3.5" /> : "詳情"}
+                  {tree.canWriteContent && item.canEdit ? (
+                    <Pencil aria-hidden="true" className="size-3.5" />
+                  ) : (
+                    "詳情"
+                  )}
                   <span className="sr-only">名稱：{item.name}</span>
                 </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  title={`在「${item.name}」下新增子物件`}
-                  aria-label={`在「${item.name}」下新增子物件`}
-                  disabled={tree.locked}
-                  onClick={(event) =>
-                    tree.addChild(event.currentTarget, item.id, branch + "/" + item.id, () =>
-                      setExpanded(item.id),
-                    )
-                  }
-                >
-                  <Plus aria-hidden="true" />
-                </Button>
+                {tree.canWriteContent && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    title={`在「${item.name}」下新增子物件`}
+                    aria-label={`在「${item.name}」下新增子物件`}
+                    disabled={tree.locked}
+                    onClick={(event) =>
+                      tree.addChild(event.currentTarget, item.id, branch + "/" + item.id, () =>
+                        setExpanded(item.id),
+                      )
+                    }
+                  >
+                    <Plus aria-hidden="true" />
+                  </Button>
+                )}
               </ItemTitle>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 ps-2 text-xs text-muted-foreground sm:ps-12">
                 {(
@@ -128,7 +141,7 @@ export function ObjectRows({
                   ([label, value, field]) =>
                     value && (
                       <p key={label} className="min-w-0 [overflow-wrap:anywhere]">
-                        {item.canEdit && field ? (
+                        {tree.canWriteContent && item.canEdit && field ? (
                           <Button
                             type="button"
                             variant="ghost"

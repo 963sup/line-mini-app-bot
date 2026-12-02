@@ -22,7 +22,13 @@ const states = { open: "進行中", completed: "已完成" };
 const nextState = { open: "completed", completed: "open" } as const;
 const action = { open: "標記完成", completed: "重新開啟" };
 
-export function RepositoryMilestonesView({ repositoryId }: { repositoryId: string }) {
+export function RepositoryMilestonesView({
+  repositoryId,
+  canCreate = false,
+}: {
+  repositoryId: string;
+  canCreate?: boolean;
+}) {
   const { user, request } = useSession();
   const { run: readRun, cancel: cancelRead } = useLatestRequest();
   const detailRequest = useLatestRequest(),
@@ -409,12 +415,14 @@ export function RepositoryMilestonesView({ repositoryId }: { repositoryId: strin
     <>
       <PagePanel heading="里程碑">
         <div className="mb-4 flex flex-wrap gap-2">
-          <Button
-            disabled={!user || busy || uncertain || needsRefresh}
-            onClick={(event) => openCreateForm(event.currentTarget)}
-          >
-            新增里程碑
-          </Button>
+          {canCreate && (
+            <Button
+              disabled={!user || busy || uncertain || needsRefresh}
+              onClick={(event) => openCreateForm(event.currentTarget)}
+            >
+              新增里程碑
+            </Button>
+          )}
         </div>
         <ReadFeedback
           busy={listBusy}

@@ -18,13 +18,13 @@ import (
 var (
 	ErrInput            = errors.New("invalid issue input")
 	ErrNotFound         = errors.New("issue not found")
-	ErrForbidden        = errors.New("only the creator may update this issue")
+	ErrForbidden        = errors.New("issue operation is forbidden")
 	ErrConflict         = errors.New("issue version conflict")
 	ErrCreationConflict = errors.New("issue creation key conflict")
 )
 
 type Issue struct {
-	MilestoneID                                     string
+	AssigneeID, CloseReason, MilestoneID            string
 	ID, RepositoryID, Title, Body, State, CreatorID string
 	Number, Version                                 int64
 	CreatedAt, UpdatedAt                            time.Time
@@ -37,10 +37,11 @@ type (
 	Content struct{ Title, Body string }
 	Update  struct {
 		Content
-		State           string
-		ExpectedVersion int64
-		LabelIDs        *[]string
-		MilestoneID     *string
+		State                   string
+		ExpectedVersion         int64
+		LabelIDs                *[]string
+		MilestoneID             *string
+		AssigneeID, CloseReason *string
 	}
 )
 
@@ -52,9 +53,27 @@ func Normalize(c Content) (Content, error) {
 	return c, nil
 }
 
-// ApplyUpdate runs inside the storage transaction against the current item.
-func ApplyUpdate(current Issue, actor string, input Update) (Issue, error) {
-	if actor == "" || (!current.CanEdit(actor) && (input.Title != current.Title || input.Body != current.Body || input.State != current.State || (input.LabelIDs == nil && input.MilestoneID == nil))) {
+// RequiresTriage identifies protected fields against the transaction's current issue.
+func (input Update) RequiresTriage(current Issue, actor string) bool {
+	return input.AssigneeID != nil && *input.AssigneeID != current.AssigneeID ||
+		input.LabelIDs != nil || input.MilestoneID != nil ||
+		!current.CanEdit(actor) && (input.State != current.State || input.CloseReason != nil)
+}
+
+func ApplyAuthorizedUpdate(current Issue, actor string, input Update, triageAuthorized bool) (Issue, error) {
+	if !triageAuthorized && input.RequiresTriage(current, actor) {
+		return Issue{}, ErrForbidden
+	}
+	author := current.CanEdit(actor)
+	assignment := current.AssigneeID
+	if input.AssigneeID != nil {
+		assignment = *input.AssigneeID
+		if assignment != "" && !repositoryentity.ValidTypedOwner(repositoryentity.OwnerUser, assignment) {
+			return Issue{}, ErrInput
+		}
+	}
+	lifecycle := current.State != input.State || input.CloseReason != nil
+	if actor == "" || (!author && (input.Title != current.Title || input.Body != current.Body || (!lifecycle && input.AssigneeID == nil && input.LabelIDs == nil && input.MilestoneID == nil))) {
 		return Issue{}, ErrForbidden
 	}
 	content, err := Normalize(input.Content)
@@ -82,13 +101,26 @@ func ApplyUpdate(current Issue, actor string, input Update) (Issue, error) {
 			return Issue{}, ErrInput
 		}
 	}
-	if milestoneID == current.MilestoneID && current.Title == content.Title && current.Body == content.Body && current.State == input.State && slices.Equal(current.LabelIDs, ids) {
+	reason := current.CloseReason
+	if input.State != "completed" {
+		if input.CloseReason != nil {
+			return Issue{}, ErrInput
+		}
+		reason = ""
+	} else if input.CloseReason != nil {
+		reason = *input.CloseReason
+		if reason != "completed" && reason != "not_planned" {
+			return Issue{}, ErrInput
+		}
+	}
+	if assignment == current.AssigneeID && reason == current.CloseReason && milestoneID == current.MilestoneID && current.Title == content.Title && current.Body == content.Body && current.State == input.State && slices.Equal(current.LabelIDs, ids) {
 		return current, nil
 	}
 	if current.Version >= repositoryentity.MaxResourceNumber {
 		return Issue{}, ErrConflict
 	}
 	current.Title, current.Body, current.State = content.Title, content.Body, input.State
+	current.AssigneeID, current.CloseReason = assignment, reason
 	current.MilestoneID = milestoneID
 	current.LabelIDs = append([]string{}, ids...)
 	current.Version++

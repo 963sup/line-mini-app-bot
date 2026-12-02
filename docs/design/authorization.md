@@ -47,9 +47,9 @@ Authorization 對外提供 Decide(subject, resource, action)，回傳 allow 或 
 | Authority | 成員關係、擁有權、審核資格或服務帳戶允許範圍              |
 | Policy    | 業務規則；與「有沒有權」分開判斷                          |
 
-Repository 先驗證庫啟用狀態及 typed owner。Authorization 的 `OwnerScope.Allows` 判斷個人所有權，或查驗本次操作需要的組織資格。讀取及協作使用有效會員事實，管理操作使用現任 Owner 事實。Firestore 寫入沿用提交交易提供的資格查詢。其他領域仍保有各自的操作資格與狀態規則。[共用決策](../../backend/internal/business/authorization/application/repository.go) · [Repository 接線](../../backend/internal/business/repository/application/repository.go)
+Repository 在交易中讀取啟用狀態、typed owner、當前組織 Owner 與此庫的協作授權。個人擁有者與組織現任 Owner 為 Admin。個人庫協作者為 Write，組織庫協作者依當前明確授予的角色判定。查無關係或操作一律拒絕。[角色決策](../../backend/internal/business/authorization/domain/roles.go) · [交易讀取](../../backend/internal/business/repository/adapter/firestore/collaboration.go)
 
-Project 與 Repository 共用 `OwnerScope.Participates` 判斷個人所有者與有效組織成員。Project 保留其 Owner ID 契約、建立者編輯規則及資源遮蔽錯誤。寫入時由 Store 以本次 Firestore 交易提供組織資格。[共用資格決策](../../backend/internal/business/authorization/application/repository.go) · [Project 交易](../../backend/internal/business/project/adapter/firestore/store.go)
+Project 使用 `OwnerScope.Participates` 判斷個人所有者與有效組織成員。Project 保留其 Owner ID 契約、建立者編輯規則及資源遮蔽錯誤。寫入時由 Store 以本次 Firestore 交易提供組織資格。[共用資格決策](../../backend/internal/business/authorization/application/repository.go) · [Project 交易](../../backend/internal/business/project/adapter/firestore/store.go)
 
 ## 操作、流程與授權
 
@@ -88,7 +88,7 @@ Authorization 保存一次性提名、異動稽核及綁定申請。營運 CLI �
 | Ownership   | Organization 的唯一 Owner、Enterprise 的有效 Owner 角色、Repository 的 typed owner、Project 的 Owner 範圍各自決定歸屬。企業連結組織不繼承內容權。 |
 | Membership  | 有效關係回答能否參與指定範圍。Team 另核上層資格世代；候選清單與偏好只供查詢。                                                                     |
 | Management  | Team 的管理上層決定誰可啟用及管理；組織 Owner 移轉與企業角色異動各有治理規則。                                                                    |
-| Creator     | 保存建立事實。Project、Object、Milestone 目前也比對建立者以允許編輯；原建立者退出後，共用資源缺少可接手的編輯路徑。                               |
+| Creator     | 保存建立事實。Project 與 Object 的編輯另核對領域規則。Milestone 建立者只記錄建立事實，編輯取決於當前庫角色。                                      |
 | Maintainer  | Team 有正式維護角色。該資格只在目前有效上層內成立，不能沿 Team 指派推導庫管理資格。                                                               |
 | Assignment  | Enterprise Team 指派給組織，提供組織內的團隊視圖；解除指派只改該組合。                                                                            |
 | Binding     | LINE groupId 識別聊天室入口。明確建庫時指定所有者；群組事件只更新觀測，連結或解除須經資源管理資格驗證。                                           |
@@ -97,39 +97,39 @@ Authorization 保存一次性提名、異動稽核及綁定申請。營運 CLI �
 
 #### 現行操作授權
 
-- **Repository。** 個人庫本人與有效組織成員可讀取、協作。標籤新增、套用與改名，以及里程碑建立與引用，均屬協作；正文與里程碑編輯另受各領域規則限制。地址管理限個人庫本人或現任組織 Owner，交易內重查資格與預期版本。[讀寫用例](../../backend/internal/business/repository/application/repository.go) · [交易測試](../../backend/internal/business/repository/adapter/firestore/store_test.go)
+- **Repository。** Read 可讀與建立 Issue；Triage 可處理指派與分類；Moderate 可建立與更新 Label、Milestone；Write 可寫入工程內容與 Wiki；Maintain 可修改地址；Admin 可改變協作授權與綁定聊天室。建立討論與新增留言遵循 GitHub 角色表的個別權限。[角色政策](../../backend/internal/business/authorization/domain/roles.go) · [交易測試](../../backend/internal/business/repository/adapter/firestore/store_test.go)
 - **聊天室綁定。** 依[聊天室連結授權](#聊天室連結授權)辦理。
 - **Project 引用。** 新增引用時，提交交易重查 Project 編輯資格，並以同一 Actor 核對來源 Repository 的當前存取權。已發表的 Journal 保留快照，顯示引用時仍依資格遮蔽。[引用交易](../../backend/internal/business/project/adapter/firestore/references.go) · [日誌遮蔽測試](../../backend/internal/business/journal/adapter/firestore/store_test.go)
 
-**未決政策：建立者退出後的維護權。** 是否允許現任組織 Owner 接手 Project、Object 或 Milestone 的編輯，仍待決定。若採用交接，應保留 CreatorID，並驗證接手者與原建立者各自的操作結果。
+**未決政策：建立者退出後的維護權。** 是否允許現任組織 Owner 接手 Project 或 Object 的編輯，仍待決定。若採用交接，應保留 CreatorID，並驗證接手者與原建立者各自的操作結果。
 
 ### 操作矩陣
 
 下表的「無事件」指沒有對外發布的業務事件。收據、稽核與 HTTP 或 LINE 結果分列。讀取入口不改寫業務狀態。
 
-| Actor／Resource                      | Action                                       | Authority／Authorization                                 | Policy                                                             | Current → Next                                    | Event／Result                                      |
-| ------------------------------------ | -------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------- | -------------------------------------------------- |
-| 訪客／Mini App                       | getMiniAppConfig                             | 公開設定                                                 | 限公開欄位                                                         | 唯讀                                              | 無事件；設定                                       |
-| 本人／Identity                       | getCurrentUser                               | 已驗憑證                                                 | 限本人                                                             | 唯讀                                              | 無事件；使用者                                     |
-| LINE 本人／Session                   | createSession、refreshSession、deleteSession | 驗 token 或現行 Session；依入口驗證 CSRF                 | 效期與撤銷檢查                                                     | 建立、更新或撤銷                                  | 無事件；Cookie                                     |
-| 已登入者或已驗簽私聊者／Organization | createOrganization、LINE 建立組織            | 本人建立；首位 Owner 取自 Actor                          | 名稱有效；LINE 使用對話收據                                        | 不存在 → 組織資源、Owner 狀態、初始 member 同交易 | 無事件；組織或對話回覆                             |
-| 本人／組織偏好                       | getOrganizationContext、selectOrganization   | 以成員關係列出候選，逐筆重驗資源及關係                   | 選取限可見組織                                                     | 讀快照或更新本人偏好                              | 無事件；排序後的導覽                               |
-| Owner／組織邀請                      | LINE 邀請加入、撤銷邀請                      | 確認目前 Owner 及其有效成員資格                          | 原事件重送、24 小時效期；已接受的邀請不可撤回                      | 建立或標為 revoked                                | 無整合事件；私聊回覆                               |
-| 成員／名單                           | listOrganizationMembers                      | 列出有效成員，Owner 須有效                               | 回傳組織範圍的 memberId                                            | 唯讀                                              | 無事件；People 與能力                              |
-| 成員或 Owner／組織關係               | leaveOrganization、removeOrganizationMember  | 本人退出；只准 Owner 移除他人                            | Owner 須先移轉；收據檢查目標                                       | 有效 → 退出；保留世代                             | departure 收據與稽核；204                          |
-| 現任 Owner／Organization             | transferOrganization                         | 同一交易解析目標的有效名單與現任 Owner                   | 單一接任者；保留兩人的成員資格                                     | Owner 更換、Owner 版本遞增                        | 無事件；204，請求使用 memberId                     |
-| 獲授權本人／Enterprise               | createEnterprise、LINE 建立企業              | 伺服器 entitlement；已開通的 API 重送核對當前 Owner      | 單次開通、有效名稱                                                 | 未開通 → 企業與 Owner，連結 entitlement           | 無事件；企業或 LINE 回覆                           |
-| 成員或關聯組織讀者／Enterprise       | getEnterprise                                | 讀目前角色與可見組織                                     | Member 限可見投影；Manager 可管理 Team                             | 唯讀                                              | 無事件；企業詳情及能力                             |
-| 企業 Owner／Enterprise               | getEnterpriseMembershipState                 | 有效 Owner                                               | 取得本次操作預期版本                                               | 唯讀                                              | 無事件；治理版本                                   |
-| 企業 Owner／直接關係                 | setEnterpriseMemberRole                      | 有效 Owner；Manager、Member 無權修改                     | member、manager、owner 或 removed；版本相符；保留最後一位 Owner    | 關係、治理版本與收據同交易；同鍵同內容重送        | membershipAudits；204，版本衝突或最後 Owner 回 409 |
-| 企業與組織共同 Owner／組織           | attachEnterpriseOrganization                 | 同交易核對兩個資源各自的 Owner                           | 只能加入單一企業；相同連結重送                                     | 未連結 → 連結                                     | 無事件；企業連結                                   |
-| 上層管理者／Team                     | setTeamManagement                            | 驗上層管理權及初始維護者的上層資格，必要時查 LINE        | 已啟用時只接受一致重送                                             | 建立 Team、管理歸屬與初始 Maintainer              | team_opened 收據；204                              |
-| 上層管理者或有效 Team 成員／名單     | listTeamMembers                              | 核對上層與 Team 當代資格                                 | 一般成員只見有效名單、角色與團隊限定識別；管理者另見操作身分及版本 | 唯讀                                              | 名單與管理能力                                     |
-| 上層管理者或 Maintainer／Team 關係   | setTeamMember                                | 核對操作者、目前及目標角色；授予另驗目標上層資格         | 交易核對預期版本；Maintainer 只能管理一般成員                      | 授予、變更角色或撤銷                              | team_member_change 收據；成功或衝突                |
-| 組織讀者／Teams                      | listOrganizationTeams                        | 組織當前資格；Team 再驗衍生資格                          | 企業指派須仍符合同一管理範圍                                       | 唯讀                                              | 無事件；可見清單                                   |
-| 企業 Owner 或 Manager／Team 指派     | assignEnterpriseTeam、removeEnterpriseTeam   | 交易讀企業角色與組織、Team 現況                          | 同企業、資源有效；只處理該組合                                     | 指派建立或解除                                    | 無事件；204                                        |
-| Team 讀者／Group                     | listGroups、getGroup                         | 驗證 Team 關係與上層當代資格                             | 候選逐筆核對；不同上層不可沿用舊世代                               | 唯讀                                              | 無事件；清單或詳情                                 |
-| Repo、Project 操作者／組織擁有的資源 | Repository 及 Project 現有讀寫操作           | 以組織的當前資格作基本存取判斷，資源用例另行決定具體操作 | 個人 Owner、Creator 限制及資源版本仍由所屬領域檢查                 | 依各命令改變資源                                  | 依各領域事件、歷史及回應                           |
+| Actor／Resource                      | Action                                       | Authority／Authorization                            | Policy                                                             | Current → Next                                    | Event／Result                                      |
+| ------------------------------------ | -------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------- | -------------------------------------------------- |
+| 訪客／Mini App                       | getMiniAppConfig                             | 公開設定                                            | 限公開欄位                                                         | 唯讀                                              | 無事件；設定                                       |
+| 本人／Identity                       | getCurrentUser                               | 已驗憑證                                            | 限本人                                                             | 唯讀                                              | 無事件；使用者                                     |
+| LINE 本人／Session                   | createSession、refreshSession、deleteSession | 驗 token 或現行 Session；依入口驗證 CSRF            | 效期與撤銷檢查                                                     | 建立、更新或撤銷                                  | 無事件；Cookie                                     |
+| 已登入者或已驗簽私聊者／Organization | createOrganization、LINE 建立組織            | 本人建立；首位 Owner 取自 Actor                     | 名稱有效；LINE 使用對話收據                                        | 不存在 → 組織資源、Owner 狀態、初始 member 同交易 | 無事件；組織或對話回覆                             |
+| 本人／組織偏好                       | getOrganizationContext、selectOrganization   | 以成員關係列出候選，逐筆重驗資源及關係              | 選取限可見組織                                                     | 讀快照或更新本人偏好                              | 無事件；排序後的導覽                               |
+| Owner／組織邀請                      | LINE 邀請加入、撤銷邀請                      | 確認目前 Owner 及其有效成員資格                     | 原事件重送、24 小時效期；已接受的邀請不可撤回                      | 建立或標為 revoked                                | 無整合事件；私聊回覆                               |
+| 成員／名單                           | listOrganizationMembers                      | 列出有效成員，Owner 須有效                          | 回傳組織範圍的 memberId                                            | 唯讀                                              | 無事件；People 與能力                              |
+| 成員或 Owner／組織關係               | leaveOrganization、removeOrganizationMember  | 本人退出；只准 Owner 移除他人                       | Owner 須先移轉；收據檢查目標                                       | 有效 → 退出；保留世代                             | departure 收據與稽核；204                          |
+| 現任 Owner／Organization             | transferOrganization                         | 同一交易解析目標的有效名單與現任 Owner              | 單一接任者；保留兩人的成員資格                                     | Owner 更換、Owner 版本遞增                        | 無事件；204，請求使用 memberId                     |
+| 獲授權本人／Enterprise               | createEnterprise、LINE 建立企業              | 伺服器 entitlement；已開通的 API 重送核對當前 Owner | 單次開通、有效名稱                                                 | 未開通 → 企業與 Owner，連結 entitlement           | 無事件；企業或 LINE 回覆                           |
+| 成員或關聯組織讀者／Enterprise       | getEnterprise                                | 讀目前角色與可見組織                                | Member 限可見投影；Manager 可管理 Team                             | 唯讀                                              | 無事件；企業詳情及能力                             |
+| 企業 Owner／Enterprise               | getEnterpriseMembershipState                 | 有效 Owner                                          | 取得本次操作預期版本                                               | 唯讀                                              | 無事件；治理版本                                   |
+| 企業 Owner／直接關係                 | setEnterpriseMemberRole                      | 有效 Owner；Manager、Member 無權修改                | member、manager、owner 或 removed；版本相符；保留最後一位 Owner    | 關係、治理版本與收據同交易；同鍵同內容重送        | membershipAudits；204，版本衝突或最後 Owner 回 409 |
+| 企業與組織共同 Owner／組織           | attachEnterpriseOrganization                 | 同交易核對兩個資源各自的 Owner                      | 只能加入單一企業；相同連結重送                                     | 未連結 → 連結                                     | 無事件；企業連結                                   |
+| 上層管理者／Team                     | setTeamManagement                            | 驗上層管理權及初始維護者的上層資格，必要時查 LINE   | 已啟用時只接受一致重送                                             | 建立 Team、管理歸屬與初始 Maintainer              | team_opened 收據；204                              |
+| 上層管理者或有效 Team 成員／名單     | listTeamMembers                              | 核對上層與 Team 當代資格                            | 一般成員只見有效名單、角色與團隊限定識別；管理者另見操作身分及版本 | 唯讀                                              | 名單與管理能力                                     |
+| 上層管理者或 Maintainer／Team 關係   | setTeamMember                                | 核對操作者、目前及目標角色；授予另驗目標上層資格    | 交易核對預期版本；Maintainer 只能管理一般成員                      | 授予、變更角色或撤銷                              | team_member_change 收據；成功或衝突                |
+| 組織讀者／Teams                      | listOrganizationTeams                        | 組織當前資格；Team 再驗衍生資格                     | 企業指派須仍符合同一管理範圍                                       | 唯讀                                              | 無事件；可見清單                                   |
+| 企業 Owner 或 Manager／Team 指派     | assignEnterpriseTeam、removeEnterpriseTeam   | 交易讀企業角色與組織、Team 現況                     | 同企業、資源有效；只處理該組合                                     | 指派建立或解除                                    | 無事件；204                                        |
+| Team 讀者／Group                     | listGroups、getGroup                         | 驗證 Team 關係與上層當代資格                        | 候選逐筆核對；不同上層不可沿用舊世代                               | 唯讀                                              | 無事件；清單或詳情                                 |
+| Repo、Project 操作者／組織擁有的資源 | Repository 及 Project 讀寫操作               | Repository 讀取當前庫角色；Project 查目前組織資格   | 引用資源獨立核對來源庫讀權                                         | 依命令與版本提交                                  | 各領域歷史及回應                                   |
 
 成員名單可從團隊頁開啟；上層管理者也可在管理區輸入團隊 ID。
 
@@ -162,7 +162,7 @@ Authorization 保存一次性提名、異動稽核及綁定申請。營運 CLI �
 
 分類操作只更新同庫的標籤引用，以及 Issue 可選的里程碑。Go 重新核驗操作者資格、資源歸屬與版本。只有分類權的操作者若同時修改正文或問題狀態，整筆拒絕。Discussion 沿用同一套標籤規則。
 
-授權改名時保留 Label ID；新名稱仍需在同庫唯一，名稱綁定與標籤在同一交易更新。以原建立鍵重送原請求，應取回同一 ID 與目前名稱。改名不需要逐筆更新 Issue 或 Discussion。Organization-owned Repository 在寫入交易以 CanContribute 核對組織協作資格，再依內容領域核對分類或改名條件；個人 Repository 僅限本人。改名須提交讀到的原名稱，名稱過期回 409。
+授權改名時保留 Label ID；新名稱仍需在同庫唯一，名稱綁定與標籤在同一交易更新。以原建立鍵重送原請求，應取回同一 ID 與目前名稱。改名不需要逐筆更新 Issue 或 Discussion。交易核對當前操作者在同庫的 Moderate 或以上權限。改名須提交讀到的原名稱，名稱過期回 409。
 
 [標籤契約](../../api/contract/repository/labels.yaml) · [改名及重送案例](../../backend/internal/business/label/adapter/firestore/labels_test.go)
 
@@ -200,7 +200,7 @@ Authorization 保存一次性提名、異動稽核及綁定申請。營運 CLI �
 
 提交時點與外部事實的驗證要求依[寫入決定與提交](../standards/architecture.md#寫入決定與提交)。
 
-出勤等明確依 LINE 群組資格授權的操作使用本次請求取得的 LINE 成員查詢結果，查詢失敗時拒絕操作。成功查詢至 Firestore 提交之間可能發生撤權，包含交易重試所花的時間；LINE 查詢的 timeout 只限制查詢時間。產品若要求撤權與寫入具備相同提交順序，資格須由能參與該交易的權威來源提供。
+LINE Platform 是 LINE 群員資格的唯一權威。需要群員資格的操作在執行前即時查驗，逾時、查無成員或無法確認時拒絕。Firestore 是站內角色、會員資格、資源關係與狀態的唯一權威，寫入交易重新讀取相關事實。LINE 查驗與 Firestore 提交之間可能發生離群，包含交易重試期間。這是接受的跨系統 TOCTOU 邊界，群員查驗結果僅用於當次操作。
 
 ## 介面、依賴與時序
 

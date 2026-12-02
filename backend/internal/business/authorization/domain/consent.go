@@ -42,8 +42,12 @@ type Consent struct {
 	GrantVersion, Created             time.Time
 }
 
+func (p Consent) validAt(now time.Time) bool {
+	return !p.Created.IsZero() && !now.Before(p.Created) && now.Sub(p.Created) < consentLifetime
+}
+
 func (p Consent) checkTarget(kind, target string, now time.Time) error {
-	if p.Kind != kind || p.Target != target || now.Sub(p.Created) >= consentLifetime {
+	if p.Kind != kind || p.Target != target || !p.validAt(now) {
 		return ErrConflict
 	}
 	return nil
@@ -79,13 +83,13 @@ func (p Consent) RecordApproval(b Binding, action, operator string, revision, no
 }
 
 func (p Consent) CheckDelegation(signer, kind, target string, nominationVersion, resourceUpdated, now time.Time) error {
-	if p.Approver != signer || p.Kind != kind || p.Target != target || !p.GrantVersion.Equal(nominationVersion) {
+	if signer == "" || nominationVersion.IsZero() || p.Approver != signer || p.Kind != kind || p.Target != target || !p.GrantVersion.Equal(nominationVersion) {
 		return ErrDenied
 	}
 	if resourceUpdated.After(p.Created) {
 		return ErrConflict
 	}
-	if now.Sub(p.Created) >= consentLifetime {
+	if !p.validAt(now) {
 		return ErrConflict
 	}
 	return nil

@@ -1,6 +1,6 @@
 {
   "go.alternateTools": {
-    "go": "${workspaceFolder}/scripts/tooling/go-tool.sh"
+    "go": "${workspaceFolder}/scripts/tooling/go.sh"
   },
   "go.toolsManagement.autoUpdate": false,
   "[go]": {

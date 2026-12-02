@@ -17,11 +17,11 @@ type engineeringCatalog struct {
 	repositoryport.Store
 }
 
-func (engineeringCatalog) Candidates(_ context.Context, user, cursor, _ string) (repositorydto.Page, error) {
+func (engineeringCatalog) ListVisible(_ context.Context, user, cursor, _ string) (repositorydto.Page, error) {
 	if user != "member" {
 		return repositorydto.Page{}, repositoryentity.ErrNotFound
 	}
-	return repositorydto.Page{Items: []repositoryentity.Repository{{ID: strings.Repeat("a", 32), OwnerType: repositoryentity.OwnerOrganization, OwnerID: "11111111-1111-4111-8111-111111111111", Name: "工程 A", Status: "ACTIVE"}, {ID: strings.Repeat("b", 32), OwnerType: repositoryentity.OwnerOrganization, OwnerID: "22222222-2222-4222-8222-222222222222", Name: "工程 B", Status: "ACTIVE"}}}, nil
+	return repositorydto.Page{Items: []repositoryentity.Repository{{ID: strings.Repeat("a", 32), OwnerType: repositoryentity.OwnerOrganization, OwnerID: "11111111-1111-4111-8111-111111111111", Name: "工程 A", Status: "ACTIVE"}}}, nil
 }
 
 func (engineeringCatalog) CanAccessOrganization(_ context.Context, owner, user string) (bool, error) {
@@ -29,9 +29,9 @@ func (engineeringCatalog) CanAccessOrganization(_ context.Context, owner, user s
 }
 
 func TestMyEngineeringUsesPrivateIdentityAndCurrentMembership(t *testing.T) {
-	svc := &repoapp.Service{Store: engineeringCatalog{}, OwnerAccess: engineeringCatalog{}}
+	svc := &repoapp.Service{Store: engineeringCatalog{}}
 	msg := webhook.MessageEvent{Mode: "active", ReplyToken: "token", Source: webhook.UserSource{UserId: "member"}, Message: webhook.TextMessageContent{Text: "我的工程"}}
-	reply, handled, err := MyEngineering(context.Background(), msg, "https://example.org", svc)
+	reply, handled, err := EngineeringHandler("https://example.org", svc).Handle(context.Background(), msg)
 	if err != nil || !handled {
 		t.Fatal(err, handled)
 	}
@@ -41,7 +41,7 @@ func TestMyEngineeringUsesPrivateIdentityAndCurrentMembership(t *testing.T) {
 		t.Fatal(columns)
 	}
 	msg.Source = webhook.GroupSource{GroupId: "A", UserId: "member"}
-	if _, handled, err = MyEngineering(context.Background(), msg, "https://example.org", nil); handled || err != nil {
+	if _, handled, err = EngineeringHandler("https://example.org", nil).Handle(context.Background(), msg); handled || err != nil {
 		t.Fatal("group request handled", handled, err)
 	}
 }

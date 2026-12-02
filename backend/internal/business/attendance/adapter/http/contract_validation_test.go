@@ -77,16 +77,16 @@ func (s *contractStore) LaunchGroup(context.Context, string) (string, error) {
 	return "", attendanceport.ErrExpiredLaunch
 }
 
-func (s *contractStore) ExchangeLaunch(context.Context, string, string) (string, error) {
+func (s *contractStore) ExchangeLaunch(context.Context, string, string, string) (string, error) {
 	s.writes++
 	return "", nil
 }
 
-func (s *contractStore) ResolvePunchAttempt(context.Context, string, string, time.Time) (attendancedto.PunchResult, error) {
+func (s *contractStore) ResolvePunchAttempt(context.Context, string, string, time.Time, attendanceport.Membership) (attendancedto.PunchResult, error) {
 	return attendancedto.PunchResult{Code: "needs_position"}, nil
 }
 
-func (s *contractStore) SubmitPunch(context.Context, string, string, attendancevalueobject.Position, time.Time) (attendancedto.PunchResult, error) {
+func (s *contractStore) SubmitPunch(context.Context, string, string, attendancevalueobject.Position, time.Time, attendanceport.Membership) (attendancedto.PunchResult, error) {
 	return attendancedto.PunchResult{Code: "break_started"}, nil
 }
 

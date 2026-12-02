@@ -13,7 +13,6 @@ var ErrInput = errors.New("invalid milestones input")
 
 var ErrNotFound = errors.New("milestones not found")
 
-var ErrForbidden = errors.New("only creator may edit")
 
 var ErrConflict = errors.New("version conflict")
 
@@ -22,14 +21,13 @@ var ErrCreationConflict = errors.New("creation key conflict")
 var ErrUnavailable = errors.New("milestones unavailable")
 
 type Milestone struct {
+	CanEdit                                  bool
 	ID, RepositoryID, Title, Body, CreatorID string
 	Version                                  int64
 	CreatedAt, UpdatedAt                     time.Time
 	IssueCount, CompletedIssueCount          int64
 	State, DueDate                           string
 }
-
-func (v Milestone) CanEdit(actor string) bool { return actor != "" && actor == v.CreatorID }
 
 type Content struct {
 	Title, Body string
@@ -64,10 +62,8 @@ func (v *Milestone) SetIssueCounts(open, inProgress, completed int64) {
 
 func ValidState(state string) bool { return state == "open" || state == "completed" }
 
-func CheckUpdate(current Milestone, actor string, version int64) error {
-	if !current.CanEdit(actor) {
-		return ErrForbidden
-	}
+func CheckUpdate(current Milestone, version int64) error {
+
 	if version < 1 {
 		return ErrInput
 	}
@@ -77,8 +73,8 @@ func CheckUpdate(current Milestone, actor string, version int64) error {
 	return nil
 }
 
-func ApplyUpdate(current Milestone, actor string, input Update) (Milestone, error) {
-	if e := CheckUpdate(current, actor, input.ExpectedVersion); e != nil {
+func ApplyUpdate(current Milestone, input Update) (Milestone, error) {
+	if e := CheckUpdate(current, input.ExpectedVersion); e != nil {
 		return Milestone{}, e
 	}
 	c, e := Normalize(input.Content)

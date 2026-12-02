@@ -37,7 +37,7 @@ func TestRepositoryMilestoneLifecycle(t *testing.T) {
 	})
 	channel := client.Collection("channels").NewDoc()
 	repos := repodb.Store{Client: client, ChannelID: channel.ID}
-	storage := milestonedb.Store{Client: client, ChannelID: channel.ID, CanContribute: repos.CanContribute, CountIssues: issuedb.CountRepositoryIssues}
+	storage := milestonedb.Store{Client: client, ChannelID: channel.ID, AllowsRepository: repos.AllowsRepository, CountIssues: issuedb.CountRepositoryIssues}
 	service := milestoneapp.Service{Repositories: &repoapp.Service{Store: &repos}, Store: &storage}
 	actor := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	rid, other := strings.Repeat("1", 32), strings.Repeat("2", 32)

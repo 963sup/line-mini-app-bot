@@ -36,6 +36,6 @@ func (s *launchStub) CreateLaunch(_ context.Context, _, action string) (string, 
 	return strings.Repeat(string('a'+byte(len(s.actions)-1)), 64), nil
 }
 func (s *launchStub) LaunchGroup(context.Context, string) (string, error) { return "group", nil }
-func (s *launchStub) ExchangeLaunch(context.Context, string, string) (string, error) {
+func (s *launchStub) ExchangeLaunch(context.Context, string, string, string) (string, error) {
 	return strings.Repeat("f", 64), nil
 }

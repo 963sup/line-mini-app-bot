@@ -8,8 +8,8 @@ import (
 )
 
 type Store interface {
-	GetByID(context.Context, string) (repositoryentity.Repository, error)
-	Candidates(context.Context, string, string, string) (repositorydto.Page, error)
+	GetVisible(context.Context, string, string) (repositoryentity.Repository, error)
+	ListVisible(context.Context, string, string, string) (repositorydto.Page, error)
 }
 
 type BindingStore interface {
@@ -17,19 +17,10 @@ type BindingStore interface {
 	GetByGroupID(context.Context, string) (repositoryentity.Repository, error)
 }
 
-// CheckOrganization reads membership from the same snapshot as the repository.
-type (
-	CheckOrganization func(organizationID, actor string) (bool, error)
-	OrganizationOwner func(organizationID string) (string, error)
-	AddressChange     func(repositoryentity.Repository, OrganizationOwner) (repositoryentity.Repository, error)
-)
+type AddressChange func(repositoryentity.Repository) (repositoryentity.Repository, error)
 
 type AddressWriter interface {
-	RunAddressChange(context.Context, string, AddressChange) (repositoryentity.Repository, error)
-}
-
-type OwnerAccess interface {
-	CanAccessOrganization(context.Context, string, string) (bool, error)
+	RunAddressChange(context.Context, string, string, AddressChange) (repositoryentity.Repository, error)
 }
 
 type Governance interface {

@@ -4,9 +4,9 @@
 
 ## Unreleased
 
-- 準備以手動 trigger 核對同一 SHA 的 CI，以固定映像驗收候選並依序發布 LINE 選單與正式流量。正式切換由發布 Issue 記錄。
+- Repository checks 在推送至 `main` 或對 `main` 發出 PR 時執行，與本機共用 `pnpm verify`，並比對公開 API 與內部 worker 契約基準。
 
-- 工程交接改由原 Issue 恢復；日常文件檢查驗證連結，Repository checks 比對 API 契約基準。
+- 工程交接改由原 Issue 恢復，日常文件檢查驗證連結。
 
 ## 2026-11-11 補卡與審核閉環
 
@@ -43,4 +43,4 @@
 ### 當時的實作狀態
 
 - 現有 HTTP 服務已組裝 LINE Webhook、MINI App、出勤及摘要模組，沒有健康檢查路由；真實服務、裝置及部署驗收仍須另行確認。
-- 使用者層 Codex plugins 不包含在 Git；安裝紀錄見 docs/development/tooling/agents/skills.md。
+- 使用者層 Codex plugins 不包含在 Git；當時的安裝紀錄位於舊路徑 `docs/development/tooling/agents/skills.md`。
