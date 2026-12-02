@@ -198,5 +198,40 @@
     "operation": "GET /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/reference-state",
     "before": "7a89106cd4818e6d3a45c83f70684cfb5efa2c3c95f6beb54dfe3ffb153781a0",
     "after": "f2edd812e8bf35864f0a21e58af1849b0f458f9782c9ee992df6b442f96e1028"
+  },
+  {
+    "operation": "GET /api/v1/repositories",
+    "before": "e55dc6d0a5cb97232a3a095a1a037143da413c4bf96d4b92ad8f607ab808a21c",
+    "after": "1f24117426436da2feb6f28f4bc78f8b8a70755e0fa3a3ec985d46fc534c4d5b"
+  },
+  {
+    "operation": "GET /api/v1/repositories/{id}",
+    "before": "d4ee6e68fc62ab22be5a7f23d3620c146326da329b85ead7f9d4951520117424",
+    "after": "e3f069c54441e81789843ff1a5f4c2db9a13a0de549596ce77b2da073d1356d4"
+  },
+  {
+    "operation": "PATCH /api/v1/repositories/{id}",
+    "before": "149f19390368d68af149711f5c536486e30e9441f2d8e48835ad7163f22c9434",
+    "after": "9fa17407c85310f6b05ed29ae7e32e60aedc2e5b6a44484cd9e4f0393a9e8070"
+  },
+  {
+    "operation": "GET /api/v1/repositories/{repositoryId}/issues",
+    "before": "a4f769b91a3b072151c5516707eb662254d82a3ebd2f5776dac5e65c98dc1618",
+    "after": "827a48c9fce7566990016ac2eb376c68bdd1c52ae017726de38e33a5b55fa0b9"
+  },
+  {
+    "operation": "POST /api/v1/repositories/{repositoryId}/issues",
+    "before": "b830efa183e3d227a55bed4899738c0378bf082b8ba01b82319a46be68be8989",
+    "after": "37c8d074c051949547701a283a42dc692d4953d642c4248d9fd6424225cec51d"
+  },
+  {
+    "operation": "GET /api/v1/repositories/{repositoryId}/issues/{id}",
+    "before": "e8901156e7b64549c30e2b8f73764c13248ca2f12feb0af70621da85d8f428a4",
+    "after": "61c7c00524a387fcfc37db737abdfbfdcc4e4e545b5fcd51c4ee1c6ea7b3759d"
+  },
+  {
+    "operation": "PATCH /api/v1/repositories/{repositoryId}/issues/{id}",
+    "before": "555a48fe5361d10543452e0b017a6de20c84f1916f626a8be42ad879df4965ac",
+    "after": "68491caddca99059e02cae60bbe03bdd83ebbeaebab9654ed93bb1668f0e6862"
   }
 ]
