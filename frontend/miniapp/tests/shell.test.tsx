@@ -297,9 +297,16 @@ test("changing organizations keeps the authenticated context across Next.js page
     { organizationId: "org1", name: "台北營運" },
     { organizationId: "org2", name: "高雄營運" },
   ];
+  const revoked = { organizationId: "org3", name: "已撤回組織" };
+  let accessRevoked = false;
   const context = (index: number) =>
     Response.json({
-      groups: [{ label: "獨立組織", organizations }],
+      groups: [
+        {
+          label: "獨立組織",
+          organizations: accessRevoked ? organizations : [...organizations, revoked],
+        },
+      ],
       selected: organizations[index],
       canSwitch: true,
     });
@@ -330,7 +337,15 @@ test("changing organizations keeps the authenticated context across Next.js page
       case "/api/v1/me/organization-context":
         if (request.method === "PUT") {
           writes++;
-          assert.deepEqual(await request.json(), { organizationId: "org2" });
+          const body = await request.json();
+          if (body.organizationId === revoked.organizationId) {
+            accessRevoked = true;
+            return Response.json(
+              { error: { code: "not_found", message: "組織資格已變更" } },
+              { status: 404 },
+            );
+          }
+          assert.deepEqual(body, { organizationId: "org2" });
           return context(1);
         }
         reads++;
@@ -372,6 +387,29 @@ test("changing organizations keeps the authenticated context across Next.js page
   });
   assert.equal(writes, 0);
   assert.equal(push.mock.callCount(), 0);
+  const revokedChoice = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find(
+    (node) => node.textContent?.trim() === revoked.name,
+  );
+  assert.ok(revokedChoice);
+  await act(async () => {
+    revokedChoice.click();
+    await flush();
+  });
+  assert.equal(push.mock.callCount(), 0);
+  assert.equal(writes, 1);
+  assert.match(document.querySelector('[role="alert"]')?.textContent ?? "", /組織資格已變更/);
+  await act(async () => {
+    document
+      .querySelector('[aria-label="切換組織"]')!
+      .dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await flush();
+  });
+  assert.doesNotMatch(
+    [...document.querySelectorAll('[role="menuitemradio"]')]
+      .map((node) => node.textContent)
+      .join(" "),
+    /已撤回組織/,
+  );
   const choice = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find(
     (node) => node.textContent?.trim() === "高雄營運",
   );
@@ -381,9 +419,9 @@ test("changing organizations keeps the authenticated context across Next.js page
     await flush();
   });
   assert.equal(push.mock.callCount(), 1);
-  assert.equal(writes, 1);
+  assert.equal(writes, 2);
   assert.equal(sessions, 1);
-  assert.equal(reads, 1);
+  assert.equal(reads, 2);
   assert.match(document.querySelector('[aria-label="切換組織"]')!.textContent!, /高雄營運/);
   assert.equal(document.querySelector('[aria-label="組織切換狀態"]'), null);
 });

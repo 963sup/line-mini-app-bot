@@ -6,6 +6,7 @@ import { AttendancePunchView as Punch } from "../src/business/attendance/punch/A
 import { AttendanceLeaveView as Leave } from "../src/business/attendance/leave/AttendanceLeaveView";
 import { AttendanceRecordsView as History } from "../src/business/attendance/records/AttendanceRecordsView";
 import { AttendanceCorrectionsView as Correction } from "../src/business/attendance/corrections/AttendanceCorrectionsView";
+import { Requests as CorrectionRequests } from "../src/business/attendance/corrections/Requests";
 import { AttendanceApprovalsView as Review } from "../src/business/attendance/approvals/AttendanceApprovalsView";
 import { launch, record, flush, fixture, position } from "./workflow_fixture";
 test("Strict Mode initializes SDK once, auto punches once, ignores duplicate callbacks and clears state on logout", async () => {
@@ -402,6 +403,62 @@ test("editing review ID rejects a late proposal and prevents approval of another
   }
 });
 
+for (const { action, label, result } of [
+  { action: "approve", label: "查看申請與審核", result: "已核准" },
+  { action: "cancel", label: "撤回申請", result: "已撤回" },
+] as const) {
+  test(`a correction can ${action} only through the matching action and refreshes on success`, async () => {
+    const review = action === "approve";
+    let decided = false;
+    const f = await fixture(review ? <Review /> : <CorrectionRequests />, "", async (r, next) => {
+      const path = new URL(r.url).pathname;
+      if (path.endsWith(`/c1/${action}`) && r.method === "POST") {
+        decided = true;
+        return Response.json({ status: review ? "approved" : "cancelled" });
+      }
+      if (path.endsWith("/corrections")) {
+        return Response.json({
+          items: [
+            {
+              id: "c1",
+              status: decided ? (review ? "approved" : "cancelled") : "pending",
+              groupId: "g1",
+              canApprove: review && !decided,
+              canCancel: !review && !decided,
+            },
+          ],
+          nextCursor: "",
+        });
+      }
+      return next(r);
+    });
+    try {
+      if (review) assert.equal(f.node<HTMLButtonElement>("approve-correction").disabled, true);
+      await act(async () => {
+        const button = [...f.node("requests-list").querySelectorAll("button")].find(
+          (item) => item.textContent === label,
+        );
+        assert.ok(button);
+        button.click();
+        await flush();
+      });
+      if (review) await f.click("approve-correction");
+      const posts = f.requests.filter(
+        (r) => r.method === "POST" && r.url.includes("/corrections/"),
+      );
+      assert.deepEqual(
+        posts.map((r) => new URL(r.url).pathname),
+        [`/api/v1/attendance/corrections/c1/${action}`],
+      );
+      assert.match(f.node("requests-list").textContent!, new RegExp(result));
+      if (review) assert.equal(f.node<HTMLButtonElement>("approve-correction").disabled, true);
+      else assert.doesNotMatch(f.node("requests-list").textContent!, /撤回申請/);
+    } finally {
+      await f.dispose();
+    }
+  });
+}
+
 test("own location and HTTP deadlines allow retry and reject late success", async () => {
   const originalSet = globalThis.setTimeout,
     originalClear = globalThis.clearTimeout;
@@ -479,24 +536,30 @@ test("review without a reported status never offers approval or rejection", asyn
   }
 });
 
-test("new-shift corrections discover membership groups before any attendance records exist", async () => {
-  const f = await fixture(<Correction mode="missing-punch" />, "", async (r, next) =>
-    new URL(r.url).pathname === "/api/v1/groups"
-      ? Response.json({ items: [{ id: "g1", groupId: "g1", name: "First group" }], nextCursor: "" })
-      : next(r),
-  );
-  try {
-    assert.equal(document.getElementById("correction-group"), null);
-    assert.equal(f.node<HTMLFieldSetElement>("correction-fields").disabled, false);
-    assert.ok(f.requests.some((r) => new URL(r.url).pathname === "/api/v1/groups"));
-    assert.equal(
-      f.requests.some((r) => new URL(r.url).pathname.endsWith("/groups/page")),
-      false,
+for (const hasGroup of [true, false]) {
+  test(`new-shift corrections respect the membership catalog: ${hasGroup ? "one group" : "empty"}`, async () => {
+    const f = await fixture(<Correction mode="missing-punch" />, "", async (r, next) =>
+      new URL(r.url).pathname === "/api/v1/groups"
+        ? Response.json({
+            items: hasGroup ? [{ id: "g1", groupId: "g1", name: "First group" }] : [],
+            nextCursor: "",
+          })
+        : next(r),
     );
-  } finally {
-    await f.dispose();
-  }
-});
+    try {
+      assert.equal(document.getElementById("correction-group"), null);
+      assert.equal(f.node<HTMLFieldSetElement>("correction-fields").disabled, !hasGroup);
+      assert.equal(document.body.textContent?.includes("目前沒有可選群組"), !hasGroup);
+      assert.ok(f.requests.some((r) => new URL(r.url).pathname === "/api/v1/groups"));
+      assert.equal(
+        f.requests.some((r) => new URL(r.url).pathname.endsWith("/groups/page")),
+        false,
+      );
+    } finally {
+      await f.dispose();
+    }
+  });
+}
 
 test("leave history filters already loaded records by group without issuing another request", async () => {
   const f = await fixture(<Leave />, "", async (r, next) =>

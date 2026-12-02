@@ -1,5 +1,6 @@
 import { OrganizationPage } from "../src/business/organization/OrganizationPage";
 import { OrganizationTeams } from "../src/business/team/OrganizationTeams";
+import { TeamPeople } from "../src/business/team/TeamPeople";
 import { pressButton } from "./sidebar_dom";
 import { Enterprise } from "../src/business/enterprise/Enterprise";
 import React from "react";
@@ -151,6 +152,142 @@ test("organization team binding uses the selected scope and reloads its list", a
     assert.ok(bound);
     assert.equal(reads, 2);
     assert.match(document.body.textContent!, /排班組/);
+  } finally {
+    await f.dispose();
+  }
+});
+
+for (const role of ["member", "maintainer", "removed"] as const) {
+  test(`team roster submits ${role} with the current member version and refreshes on 204`, async () => {
+    const userId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    let version = 2;
+    let currentRole = role === "member" ? "maintainer" : "member";
+    const f = await fixture(<TeamPeople teamId="team1" />, "", async (r, next) => {
+      const path = new URL(r.url).pathname;
+      if (path === "/api/v1/teams/team1/members" && r.method === "GET")
+        return Response.json({
+          canManageMembers: true,
+          canManageMaintainers: true,
+          members: [
+            {
+              memberId: "member",
+              userId,
+              version,
+              role: currentRole,
+              active: currentRole !== "removed",
+            },
+          ],
+        });
+      if (path === `/api/v1/teams/team1/members/${userId}` && r.method === "PUT") {
+        const body = await r.clone().json();
+        assert.equal(body.role, role);
+        assert.equal(body.expectedVersion, 2);
+        assert.match(body.requestId, /^[0-9a-f-]{36}$/);
+        version++;
+        currentRole = role;
+        return new Response(null, { status: 204 });
+      }
+      return next(r);
+    });
+    try {
+      const rosterReads = () =>
+        f.requests.filter((r) => r.method === "GET" && r.url.endsWith("/team1/members")).length;
+      const initialReads = rosterReads();
+      await act(async () => {
+        const selectMember = [...document.querySelectorAll("button")].find(
+          (button) => button.textContent === "選取成員",
+        );
+        assert.ok(selectMember);
+        pressButton(selectMember);
+        await flush();
+      });
+      await act(async () => {
+        const select = document.querySelector<HTMLSelectElement>('select[name="role"]')!;
+        select.value = role;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+        select.form!.requestSubmit();
+        await flush();
+      });
+      assert.equal(version, 3);
+      assert.equal(f.requests.filter((r) => r.method === "PUT").length, 1);
+      assert.equal(rosterReads(), initialReads + 1);
+      const roster = document.querySelector("ul")?.textContent ?? "";
+      if (role === "removed") assert.doesNotMatch(roster, new RegExp(userId));
+      else
+        assert.match(
+          roster,
+          new RegExp(`${userId}（${role === "maintainer" ? "維護者" : "成員"}）`),
+        );
+    } finally {
+      await f.dispose();
+    }
+  });
+}
+
+test("organization owner confirms transfer to the selected member and loses management controls", async () => {
+  const memberId = "a".repeat(64);
+  const transfers: unknown[] = [];
+  let changed = 0;
+  const f = await fixture(
+    <OrganizationPage organizationId="org1" onChanged={() => changed++} onLeave={() => {}}>
+      {null}
+    </OrganizationPage>,
+    "",
+    async (r, next) => {
+      if (r.url.endsWith("/organizations/org1/members")) {
+        const isOwner = transfers.length === 0;
+        return Response.json({
+          organizationName: "工程組織",
+          isOwner,
+          canLeave: !isOwner,
+          canTransferOwnership: isOwner,
+          members: [{ memberId, self: false, owner: !isOwner, canReceiveOwnership: isOwner }],
+        });
+      }
+      if (r.url.endsWith("/organizations/org1/owner") && r.method === "PUT") {
+        transfers.push(await r.clone().json());
+        return new Response(null, { status: 204 });
+      }
+      return next(r);
+    },
+  );
+  try {
+    await act(async () => {
+      const management = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
+        (button) => button.textContent === "管理",
+      );
+      assert.ok(management);
+      pressButton(management);
+      await flush();
+    });
+    const control = [...document.querySelectorAll("button")].find(
+      (b) => b.textContent === "移轉所有權",
+    )!;
+    assert.equal(control.disabled, true);
+    await act(async () => {
+      const select = [...document.querySelectorAll("label")]
+        .find((label) => label.textContent?.includes("新擁有者"))!
+        .querySelector("select")!;
+      select.value = memberId;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      await flush();
+      pressButton(control);
+      await flush();
+    });
+    assert.deepEqual(transfers, []);
+    const dialog = document.querySelector('[role="alertdialog"]');
+    assert.ok(dialog?.textContent?.includes(memberId));
+    await act(async () => {
+      const confirm = [...dialog!.querySelectorAll("button")].find(
+        (b) => b.textContent === "移轉所有權",
+      );
+      assert.ok(confirm);
+      pressButton(confirm);
+      await flush();
+    });
+    assert.deepEqual(transfers, [{ memberId }]);
+    assert.equal(changed, 1);
+    assert.doesNotMatch(document.body.textContent!, /新擁有者|移轉所有權/);
   } finally {
     await f.dispose();
   }
@@ -443,59 +580,74 @@ test("enterprise management retries only the original action and target", async 
   }
 });
 
-test("formal enterprise role updates retain revision and identity on retry", async () => {
-  const bodies: unknown[] = [];
-  const f = await fixture(<Enterprise id="hq" onSaved={() => {}} />, "", async (r, next) => {
-    if (r.url.endsWith("/enterprises/hq"))
-      return Response.json({
-        id: "hq",
-        name: "HQ",
-        canManage: true,
-        organizations: [],
-        teams: [],
-      });
-    if (!r.url.endsWith("/enterprises/hq/membership")) return next(r);
-    if (r.method === "GET") return Response.json({ version: 7 });
-    bodies.push(await r.json());
-    return bodies.length === 1
-      ? Response.json(
-          { error: { code: "unavailable", message: "待確認", retrySameRequest: true } },
-          { status: 503 },
-        )
-      : new Response(null, { status: 204 });
-  });
-  try {
-    const tab = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
-      (t) => t.textContent === "企業管理",
-    )!;
-    await act(async () => {
-      pressButton(tab);
-      await flush();
+for (const role of ["member", "manager", "owner", "removed"]) {
+  test(`enterprise ${role} submission requires the current revision and retains it on retry`, async () => {
+    let versionReads = 0;
+    const bodies: unknown[] = [];
+    const f = await fixture(<Enterprise id="hq" onSaved={() => {}} />, "", async (r, next) => {
+      if (r.url.endsWith("/enterprises/hq"))
+        return Response.json({
+          id: "hq",
+          name: "HQ",
+          canManage: true,
+          organizations: [],
+          teams: [],
+        });
+      if (!r.url.endsWith("/enterprises/hq/membership")) return next(r);
+      if (r.method === "GET") {
+        versionReads++;
+        return versionReads === 1
+          ? Response.json({ error: { code: "not_found", message: "資格已變更" } }, { status: 404 })
+          : Response.json({ version: 7 });
+      }
+      bodies.push(await r.json());
+      return bodies.length === 1
+        ? Response.json(
+            { error: { code: "unavailable", message: "待確認", retrySameRequest: true } },
+            { status: 503 },
+          )
+        : new Response(null, { status: 204 });
     });
-    const manage = [...document.querySelectorAll("button")].find(
-      (b) => b.textContent === "管理正式成員角色",
-    )!;
-    await act(async () => {
-      pressButton(manage);
-      await flush();
-    });
-    const form = [...document.forms].find((f) => f.querySelector('select[name="role"]'))!;
-    form.querySelector("input")!.value = "U" + "a".repeat(32);
-    form.querySelector("select")!.value = "manager";
-    for (let i = 0; i < 2; i++)
+    try {
+      const tab = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
+        (t) => t.textContent === "企業管理",
+      )!;
       await act(async () => {
-        form.requestSubmit();
+        pressButton(tab);
         await flush();
       });
-    assert.equal(bodies.length, 2);
-    assert.deepEqual(bodies[0], bodies[1]);
-    assert.equal((bodies[0] as { expectedVersion: number }).expectedVersion, 7);
-    assert.equal((bodies[0] as { role: string }).role, "manager");
-    assert.match(document.body.textContent!, /已更新企業資格/);
-  } finally {
-    await f.dispose();
-  }
-});
+      const manage = [...document.querySelectorAll("button")].find(
+        (b) => b.textContent === "管理正式成員角色",
+      )!;
+      await act(async () => {
+        pressButton(manage);
+        await flush();
+      });
+      assert.match(document.body.textContent!, /資格已變更/);
+      assert.equal(document.querySelector('select[name="role"]'), null);
+      assert.equal(bodies.length, 0);
+      await act(async () => {
+        pressButton(manage);
+        await flush();
+      });
+      const form = [...document.forms].find((f) => f.querySelector('select[name="role"]'))!;
+      form.querySelector("input")!.value = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+      form.querySelector("select")!.value = role;
+      for (let i = 0; i < 2; i++)
+        await act(async () => {
+          form.requestSubmit();
+          await flush();
+        });
+      assert.equal(bodies.length, 2);
+      assert.deepEqual(bodies[0], bodies[1]);
+      assert.equal((bodies[0] as { expectedVersion: number }).expectedVersion, 7);
+      assert.equal((bodies[0] as { role: string }).role, role);
+      assert.match(document.body.textContent!, /已更新企業資格/);
+    } finally {
+      await f.dispose();
+    }
+  });
+}
 
 for (const isOwner of [false, true]) {
   test(
@@ -563,4 +715,84 @@ for (const isOwner of [false, true]) {
       }
     },
   );
+}
+
+for (const outcome of ["member", "removed", "revoked"]) {
+  test(`organization roster and removal use the selected organization: ${outcome}`, async () => {
+    const isOwner = outcome !== "member";
+    const memberId = "b".repeat(64);
+    const requests: Request[] = [];
+    const rosters: string[] = [];
+    const f = await fixture(
+      <OrganizationPage organizationId="org1" onChanged={() => {}} onLeave={() => {}}>
+        {null}
+      </OrganizationPage>,
+      "",
+      async (r, next) => {
+        const path = new URL(r.url).pathname;
+        if (r.method === "GET" && path === "/api/v1/organizations/org1/members") {
+          rosters.push(path);
+          if (requests.length > 0 && outcome === "revoked")
+            return Response.json(
+              { error: { code: "not_found", message: "成員資格已變更" } },
+              { status: 404 },
+            );
+          return Response.json({
+            organizationName: "測試組織",
+            isOwner,
+            canLeave: !isOwner,
+            members: requests.length
+              ? []
+              : [{ memberId, self: false, canRemove: isOwner, canReceiveOwnership: isOwner }],
+          });
+        }
+        if (r.method === "DELETE") {
+          requests.push(r);
+          return outcome === "revoked"
+            ? Response.json(
+                { error: { code: "not_found", message: "成員資格已變更" } },
+                { status: 404 },
+              )
+            : new Response(null, { status: 204 });
+        }
+        return next(r);
+      },
+    );
+    try {
+      assert.equal(document.querySelectorAll('[role="listitem"]').length, 1);
+      const remove = [...document.querySelectorAll("button")].find((b) => b.textContent === "移除");
+      if (!isOwner) {
+        assert.equal(remove, undefined);
+        assert.equal(requests.length, 0);
+        return;
+      }
+      assert.ok(remove);
+      await act(async () => {
+        pressButton(remove);
+        await flush();
+      });
+      assert.equal(requests.length, 0);
+      const dialog = document.querySelector('[role="alertdialog"]');
+      assert.ok(dialog?.textContent?.includes(memberId));
+      const confirm = [...dialog!.querySelectorAll("button")].find(
+        (b) => b.textContent === "移除成員",
+      );
+      assert.ok(confirm);
+      await act(async () => {
+        pressButton(confirm);
+        await flush();
+      });
+      assert.equal(requests.length, 1);
+      assert.equal(
+        new URL(requests[0].url).pathname,
+        `/api/v1/organizations/org1/members/${memberId}`,
+      );
+      assert.ok(requests[0].headers.get("Idempotency-Key"));
+      assert.ok(rosters.length >= 2);
+      assert.equal(document.querySelectorAll('[role="listitem"]').length, 0);
+      if (outcome === "revoked") assert.match(document.body.textContent!, /成員資格已變更/);
+    } finally {
+      await f.dispose();
+    }
+  });
 }

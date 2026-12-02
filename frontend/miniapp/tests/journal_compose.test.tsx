@@ -14,6 +14,7 @@ for (const scenario of [
   "cancel",
   "publish",
   "repository publish",
+  "attendance reference",
   "publish with reference",
   "space deferred",
   "space unknown",
@@ -28,6 +29,7 @@ for (const scenario of [
     let finishSpace!: (response: Response) => void;
     const repositoryId = "b".repeat(32);
     const preselected = scenario === "repository publish";
+    const attendanceGroup = "C" + "a".repeat(32);
     let closes = 0;
     globalThis.fetch = async (input, init) => {
       const request =
@@ -43,6 +45,18 @@ for (const scenario of [
         });
       if (url.pathname === "/api/v1/repositories/" + repositoryId)
         return Response.json({ id: repositoryId, name: "工程甲" });
+      if (scenario === "attendance reference" && url.pathname === "/api/v1/groups") {
+        return Response.json({ items: [{ id: attendanceGroup, name: "工程群" }], nextCursor: "" });
+      }
+      if (
+        scenario === "attendance reference" &&
+        url.pathname === "/api/v1/attendance/daily-headcount"
+      ) {
+        assert.equal(url.searchParams.get("group"), attendanceGroup);
+        return url.searchParams.get("date") === "2026-11-03"
+          ? Response.json({ error: { code: "not_member" } }, { status: 403 })
+          : Response.json({ count: 12, asOf: "2026-11-02T03:14:15Z" });
+      }
       if (url.pathname.endsWith("/config")) return Response.json({ liffId: "test" });
       if (url.pathname.endsWith("/session"))
         return Response.json({
@@ -146,6 +160,34 @@ for (const scenario of [
         };
         const input = (name: string) =>
           document.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+        if (scenario === "attendance reference") {
+          const changeDate = async (value: string) => {
+            await act(async () => {
+              const date = input("date");
+              Object.getOwnPropertyDescriptor(
+                window.HTMLInputElement.prototype,
+                "value",
+              )!.set!.call(date, value);
+              date.dispatchEvent(new Event("input", { bubbles: true }));
+              await flush();
+            });
+          };
+          await changeDate("2026-11-02");
+          await click("查看出勤參考（選填）");
+          const scope = [...document.querySelectorAll("select")].find((select) =>
+            [...select.options].some((option) => option.value === attendanceGroup),
+          )!;
+          await act(async () => {
+            scope.value = attendanceGroup;
+            scope.dispatchEvent(new Event("change", { bubbles: true }));
+            await flush();
+          });
+          assert.match(document.body.textContent!, /當日開始班次：12 人/);
+          await changeDate("2026-11-03");
+          assert.match(document.body.textContent!, /暫時無法取得出勤資料，仍可繼續填寫/);
+          assert.doesNotMatch(document.body.textContent!, /當日開始班次：12 人/);
+          assert.equal(writes.length, 0);
+        }
         input("workers").value = "甲、乙";
         await click("下一步");
         await click("下一步");

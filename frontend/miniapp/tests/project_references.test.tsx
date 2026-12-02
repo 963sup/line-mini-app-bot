@@ -529,6 +529,71 @@ test("creator links a repository from a second group before adding its issue", a
   }
 });
 
+for (const action of ["unlink", "progress"] as const) {
+  test(`project ${action} patches only the project and refreshes its references`, async () => {
+    const writes: unknown[] = [];
+    let refreshed = false;
+    const item = reference({ itemStatus: "todo", sourceState: "open" });
+    const f = await fixture(
+      `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
+      async (request) => {
+        if (request.method === "PATCH") {
+          assert.equal(
+            new URL(request.url).pathname,
+            `/api/v1/owners/organization/${sa}/projects/${pid}`,
+          );
+          writes.push(await request.json());
+          refreshed = true;
+          return Response.json({
+            ...project,
+            linkedRepositoryIds: action === "unlink" ? [] : [rid],
+            version: project.version + 1,
+          });
+        }
+        if (new URL(request.url).pathname.endsWith("/references")) {
+          return Response.json({
+            items: [
+              {
+                ...item,
+                itemStatus: refreshed && action === "progress" ? "done" : "todo",
+                sourceUnavailable: refreshed && action === "unlink",
+              },
+            ],
+            nextCursor: "",
+          });
+        }
+        return sourceCatalog(request);
+      },
+    );
+    try {
+      if (action === "unlink") {
+        await f.select("來源儲存庫", rid);
+        await f.click("解除儲存庫連結");
+      } else await f.select("本專案進度", "done");
+      assert.deepEqual(writes, [
+        {
+          title: project.title,
+          body: project.body,
+          expectedVersion: project.version,
+          ...(action === "unlink"
+            ? { unlinkRepositoryId: rid }
+            : { itemProgress: { itemId: item.id, status: "done" } }),
+        },
+      ]);
+      if (action === "unlink") assert.match(document.body.textContent!, /來源目前不可讀取/);
+      else {
+        const progress = [...document.querySelectorAll("label")]
+          .find((label) => label.textContent?.startsWith("本專案進度"))
+          ?.querySelector("select");
+        assert.equal(progress?.value, "done");
+        assert.match(document.body.textContent!, /來源狀態：開啟/);
+      }
+    } finally {
+      await f.dispose();
+    }
+  });
+}
+
 test("inspection on a SubObject submits once and reads the saved pending result", async () => {
   const saved = {
     id: "submission",

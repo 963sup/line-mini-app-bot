@@ -4,6 +4,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { pressButton } from "./sidebar_dom";
 import { Shell } from "./shell_fixture";
+import { fixture as workflowFixture, flush as flushWorkflow } from "./workflow_fixture";
+import { CreateRepository } from "../src/business/repository/Governance";
+import { RepositoryInsightsView } from "../src/business/repository/insights/RepositoryInsightsView";
 import { RepositoryView } from "../src/business/repository/RepositoryView";
 
 const rid = "a".repeat(32),
@@ -999,3 +1002,174 @@ test("label and milestone controls follow repository moderation access", async (
     }
   }
 });
+
+for (const visible of [true, false]) {
+  test(`repository statistics follow the selected repository and access: ${visible}`, async () => {
+    const requests: string[] = [];
+    const f = await workflowFixture(
+      <RepositoryInsightsView repositoryId={rid} />,
+      "",
+      async (request, next) => {
+        const path = new URL(request.url).pathname;
+        if (!path.endsWith("/statistics")) return next(request);
+        requests.push(path);
+        return visible
+          ? Response.json({
+              openIssues: 7,
+              inProgressIssues: 0,
+              completedIssues: 0,
+              discussions: 0,
+              milestones: 0,
+              projects: 0,
+              observedAt: "2026-12-01T01:00:00Z",
+            })
+          : Response.json(
+              { error: { code: "not_found", message: "找不到儲存庫" } },
+              { status: 404 },
+            );
+      },
+    );
+    try {
+      const stats = document.querySelector('[aria-label="儲存庫統計"]');
+      assert.equal(Boolean(stats), visible);
+      assert.deepEqual(requests, [`/api/v1/repositories/${rid}/statistics`]);
+      if (visible) {
+        assert.ok(stats?.querySelector('[aria-label="開啟問題（不含舊版進行中）：7"]'));
+      } else {
+        assert.match(document.body.textContent!, /找不到儲存庫/);
+        const retry = [...document.querySelectorAll("button")].find(
+          (button) => button.textContent === "重試讀取",
+        );
+        assert.ok(retry);
+        await act(async () => {
+          pressButton(retry);
+          await flushWorkflow();
+        });
+        assert.equal(requests.length, 2);
+        assert.equal(document.querySelector('[aria-label="儲存庫統計"]'), null);
+      }
+    } finally {
+      await f.dispose();
+    }
+  });
+}
+
+for (const ownerType of ["USER", "ORGANIZATION"] as const) {
+  test(`repository creation preserves the target and owner across an uncertain retry: ${ownerType}`, async () => {
+    const actor = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const organization = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    const opened: string[] = [],
+      writes: { path: string; body: unknown }[] = [];
+    const f = await workflowFixture(
+      <CreateRepository actor={actor} open={(id) => opened.push(id)} />,
+      "",
+      async (request, next) => {
+        if (request.method !== "PUT") return next(request);
+        writes.push({ path: new URL(request.url).pathname, body: await request.json() });
+        if (writes.length === 1) throw new Error("response lost");
+        if (writes.length === 2)
+          return Response.json(
+            { error: { code: "not_found", message: "目前無權建立" } },
+            { status: 404 },
+          );
+        return new Response(null, { status: 204 });
+      },
+    );
+    try {
+      const form = document.querySelector("form")!;
+      await act(async () => {
+        form.querySelector<HTMLInputElement>('input[name="name"]')!.value = "工程庫";
+        if (ownerType === "ORGANIZATION") {
+          const select = form.querySelector<HTMLSelectElement>('select[name="owner"]')!;
+          select.value = "organization";
+          select.dispatchEvent(new window.Event("change", { bubbles: true }));
+        }
+        await flushWorkflow();
+      });
+      if (ownerType === "ORGANIZATION")
+        form.querySelector<HTMLInputElement>('input[name="organizationId"]')!.value = organization;
+      const submit = async () => {
+        await act(async () => {
+          pressButton(form.querySelector("button")!);
+          await flushWorkflow();
+        });
+      };
+      await submit();
+      assert.equal(writes.length, 1);
+      assert.deepEqual(writes[0].body, {
+        name: "工程庫",
+        ownerType,
+        ownerId: ownerType === "USER" ? actor : organization,
+      });
+      assert.match(writes[0].path, /^\/api\/v1\/repositories\/[a-f0-9]{32}$/);
+      await submit();
+      assert.deepEqual(writes[1], writes[0]);
+      assert.match(form.textContent!, /目前無權建立/);
+      assert.deepEqual(opened, []);
+      await submit();
+      assert.deepEqual(writes[2], writes[0]);
+      assert.deepEqual(opened, [writes[0].path.split("/").at(-1)]);
+    } finally {
+      await f.dispose();
+    }
+  });
+}
+
+for (const action of ["author", "triage", "reader"] as const) {
+  test(`discussion edit capabilities keep content and classification separate: ${action}`, async () => {
+    const labelId = "c".repeat(32);
+    const patches: Record<string, unknown>[] = [];
+    const original = item({ canEdit: action === "author", labelIds: [], version: 2 });
+    const f = await fixture(
+      async (request) => {
+        const path = new URL(request.url).pathname;
+        if (path.endsWith("/labels"))
+          return Response.json({ items: [{ id: labelId, name: "現場" }], nextCursor: "" });
+        if (!path.endsWith("/discussions/" + id)) return;
+        if (request.method === "PATCH") {
+          patches.push(await request.json());
+          return Response.json({ ...original, ...patches[0], version: 3 });
+        }
+        return Response.json(original);
+      },
+      false,
+      action === "triage",
+    );
+    try {
+      await f.click("討論");
+      await f.click("#1 測試項目");
+      const title = [...document.querySelectorAll("label")]
+        .find((label) => label.textContent?.trim() === "標題")
+        ?.querySelector("input");
+      assert.ok(title);
+      assert.equal(title.matches(":disabled"), action !== "author");
+      if (action === "author") {
+        await f.fill("內容", "作者更新的內容");
+        await f.click("儲存內容");
+        assert.deepEqual(patches, [
+          { title: "測試項目", body: "作者更新的內容", expectedVersion: 2 },
+        ]);
+      } else if (action === "triage") {
+        await act(async () => {
+          const label = document.querySelector<HTMLElement>('[role="checkbox"]');
+          assert.ok(label);
+          label.click();
+          await flush();
+        });
+        await f.click("儲存分類");
+        assert.deepEqual(patches, [
+          { title: "測試項目", body: "原內容", labelIds: [labelId], expectedVersion: 2 },
+        ]);
+      } else {
+        assert.ok(
+          [...document.querySelectorAll("button")].every(
+            (button) => !["儲存內容", "儲存分類"].includes(button.textContent?.trim() ?? ""),
+          ),
+        );
+        assert.deepEqual(patches, []);
+      }
+    } finally {
+      await f.dispose();
+    }
+  });
+}
