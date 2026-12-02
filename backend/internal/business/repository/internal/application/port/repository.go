@@ -29,3 +29,8 @@ type Governance interface {
 	CreateRepository(context.Context, string, string, string, repositoryentity.OwnerType, string) error
 	ChangeLineBinding(context.Context, string, string, string, string, bool, string) error
 }
+
+type Collaborations interface {
+	ListCollaborations(context.Context, string, string, string) (repositoryentity.CollaborationPage, error)
+	ChangeCollaboration(context.Context, string, string, repositoryentity.CollaborationChange) error
+}

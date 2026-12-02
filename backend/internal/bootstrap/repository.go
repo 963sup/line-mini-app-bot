@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/963sup/line-mini-app-bot/internal/business/discussion"
 	discussioncomposition "github.com/963sup/line-mini-app-bot/internal/business/discussion/composition"
+	identitycomposition "github.com/963sup/line-mini-app-bot/internal/business/identity/composition"
 	"github.com/963sup/line-mini-app-bot/internal/business/issue"
 	issuecomposition "github.com/963sup/line-mini-app-bot/internal/business/issue/composition"
 	objectcomposition "github.com/963sup/line-mini-app-bot/internal/business/object/composition"
@@ -65,6 +66,7 @@ func repositoryDependencies(client *firestore.Client, channel string, owners *or
 	projects := projectcomposition.New(client, channel, projectcomposition.Dependencies{})
 	return repocomposition.Dependencies{
 		ConsumeBinding: authorizationdb.ConsumeBinding, FormalOwner: owners.FormalOwner,
+		ActiveAccount:      identitycomposition.ActiveAccountLookup(client),
 		OwnedOrganizations: owners.OwnedOrganizations, OrganizationVisible: owners.VisibleTo,
 		CountIssues: issuecomposition.RepositoryIssueCounts, CountDiscussions: discussioncomposition.CountRepositoryDiscussions,
 		CountMilestones: milestonecomposition.CountRepositoryMilestones, CountProjects: projects.CountRepositoryProjects,

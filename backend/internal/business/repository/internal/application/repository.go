@@ -16,6 +16,7 @@ import (
 
 type Service struct {
 	Governance        repositoryport.Governance
+	Collaborations    repositoryport.Collaborations
 	VerifyGroupMember func(context.Context, string, string) (bool, error)
 	Store             repositoryport.Store
 	AddressWriter     repositoryport.AddressWriter

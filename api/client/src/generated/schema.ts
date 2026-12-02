@@ -451,6 +451,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/repositories/{id}/collaborations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List explicit repository collaborators as the current formal owner */
+        get: operations["listRepositoryCollaborations"];
+        put?: never;
+        /** Grant a role to an active account as the current formal owner */
+        post: operations["grantRepositoryCollaboration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/repositories/{id}/collaborations/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change a current collaborator role as the formal owner */
+        patch: operations["changeRepositoryCollaborationRole"];
+        trace?: never;
+    };
+    "/api/v1/repositories/{id}/collaborations/{userId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke a current grant as the formal owner */
+        post: operations["revokeRepositoryCollaboration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/repositories/{repositoryId}/issues": {
         parameters: {
             query?: never;
@@ -2480,6 +2532,47 @@ export interface components {
             items: components["schemas"]["ExploreItem"][];
             /** @description Empty string at end. Otherwise continue even if items is empty. */
             nextCursor: string;
+        };
+        RepositoryCollaboration: {
+            userId: string;
+            /**
+             * @description Existing organization grants may contain the historical admin role.
+             * @enum {string}
+             */
+            role: "read" | "triage" | "moderate" | "write" | "maintain" | "admin";
+            /** @description Opaque current grant version from the collaboration list. */
+            version: string;
+        };
+        RepositoryCollaborationPage: {
+            items: components["schemas"]["RepositoryCollaboration"][];
+            nextCursor?: string;
+        };
+        RepositoryCollaborationGrant: {
+            userId: string;
+            /**
+             * @description Personal repositories accept write only.
+             * @enum {string}
+             */
+            role: "read" | "triage" | "moderate" | "write" | "maintain";
+            /** @description Nonzero canonical request UUID. Scoped to the current actor and repository across all collaboration mutations. A successful identical retry returns 204 after current authorization is checked. */
+            requestId: string;
+        };
+        RepositoryCollaborationRoleChange: {
+            /**
+             * @description Personal repositories accept write only.
+             * @enum {string}
+             */
+            role: "read" | "triage" | "moderate" | "write" | "maintain";
+            /** @description Opaque current grant version from the collaboration list. */
+            expectedVersion: string;
+            /** @description Nonzero canonical request UUID. Scoped to the current actor and repository across all collaboration mutations. A successful identical retry returns 204 after current authorization is checked. */
+            requestId: string;
+        };
+        RepositoryCollaborationRevocation: {
+            /** @description Opaque current grant version from the collaboration list. */
+            expectedVersion: string;
+            /** @description Nonzero canonical request UUID. Scoped to the current actor and repository across all collaboration mutations. A successful identical retry returns 204 after current authorization is checked. */
+            requestId: string;
         };
         ProjectField: {
             id: string;
@@ -4981,6 +5074,329 @@ export interface operations {
                 };
             };
             /** @description unavailable: discovery source unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listRepositoryCollaborations: {
+        parameters: {
+            query?: {
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Explicit grants only, paginated; no-store */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryCollaborationPage"];
+                };
+            };
+            /** @description Request failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Repository missing, inactive, or not administered by the current formal owner */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    grantRepositoryCollaboration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepositoryCollaborationGrant"];
+            };
+        };
+        responses: {
+            /** @description Change committed or an identical authorized retry; no-store */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Repository missing, inactive, or not administered by the current formal owner */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Grant state or version changed, or request ID was reused with different input */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    changeRepositoryCollaborationRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepositoryCollaborationRoleChange"];
+            };
+        };
+        responses: {
+            /** @description Change committed or an identical authorized retry; no-store */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Repository missing, inactive, or not administered by the current formal owner */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Grant state or version changed, or request ID was reused with different input */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    revokeRepositoryCollaboration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepositoryCollaborationRevocation"];
+            };
+        };
+        responses: {
+            /** @description Change committed or an identical authorized retry; no-store */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Repository missing, inactive, or not administered by the current formal owner */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Grant state or version changed, or request ID was reused with different input */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
             503: {
                 headers: {
                     [name: string]: unknown;

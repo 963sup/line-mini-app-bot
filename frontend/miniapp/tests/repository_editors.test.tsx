@@ -39,6 +39,7 @@ async function fixture(
   canWriteContent = true,
   initialURL = `/miniapp/repositories?selected=${rid}`,
   canModerate = true,
+  canManageCollaborations = false,
 ) {
   document.body.innerHTML = '<div id="root"></div>';
   window.history.replaceState(null, "", initialURL);
@@ -83,6 +84,12 @@ async function fixture(
         status: "ACTIVE",
         version: 1,
       });
+    if (path.endsWith("/collaborations") && !canManageCollaborations) {
+      return Response.json(
+        { error: { code: "not_found", message: "找不到此空間。" } },
+        { status: 404 },
+      );
+    }
     const response = await handle(request);
     if (response) return response;
     if (path.endsWith(id)) return Response.json(item());
@@ -1173,3 +1180,121 @@ for (const action of ["author", "triage", "reader"] as const) {
     }
   });
 }
+
+test("repository collaboration overview lists, grants, changes and revokes through the generated client", async () => {
+  const userId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const paths = `/api/v1/repositories/${rid}/collaborations`;
+  let row: { userId: string; role: string; version: string } | null = null;
+  const grants: { userId: string; role: string; requestId: string }[] = [];
+  let reads = 0;
+  const f = await fixture(
+    async (req) => {
+      const path = new URL(req.url).pathname;
+      if (path === paths && req.method === "GET") {
+        reads++;
+        return Response.json({ items: row ? [row] : [] });
+      }
+      if (path === paths && req.method === "POST") {
+        assert.equal(req.headers.get("x-csrf-token"), "c".repeat(43));
+        const body = await req.json();
+        grants.push(body);
+        assert.equal(body.userId, userId);
+        assert.equal(body.role, "read");
+        row = { userId, role: "read", version: "a".repeat(64) };
+        if (grants.length === 1) throw new Error("response lost after commit");
+        return new Response(null, { status: 204 });
+      }
+      if (path === `${paths}/${userId}` && req.method === "PATCH") {
+        const body = await req.json();
+        assert.equal(body.expectedVersion, "a".repeat(64));
+        assert.equal(body.role, "maintain");
+        row = { userId, role: "maintain", version: "b".repeat(64) };
+        return new Response(null, { status: 204 });
+      }
+      if (path === `${paths}/${userId}/revoke` && req.method === "POST") {
+        const body = await req.json();
+        assert.equal(body.expectedVersion, "b".repeat(64));
+        row = null;
+        return new Response(null, { status: 204 });
+      }
+    },
+    false,
+    false,
+    false,
+    undefined,
+    false,
+    true,
+  );
+  try {
+    assert.equal(reads, 0);
+    await f.click("管理協作者");
+    assert.match(document.body.textContent!, /目前沒有協作者/);
+    await f.fill("協作者帳號 ID", userId);
+    await f.click("授予協作權");
+    assert.match(document.body.textContent!, /結果待確認/);
+    await f.click("重試原操作");
+    assert.equal(grants.length, 2);
+    assert.deepEqual(grants[0], grants[1]);
+    assert.match(grants[0].requestId, /^[a-f0-9-]{36}$/);
+    assert.match(document.body.textContent!, new RegExp(userId));
+    await f.click("變更角色");
+    const role = document.querySelector<HTMLSelectElement>("li select[name=role]")!;
+    assert.deepEqual(
+      [...role.options].map((option) => option.value),
+      ["read", "triage", "moderate", "write", "maintain"],
+    );
+    await act(async () => {
+      role.value = "maintain";
+      role.form!.requestSubmit();
+      await flush();
+    });
+    assert.match(document.body.textContent!, /已變更協作角色/);
+    await f.click("撤回");
+    await act(async () => {
+      const confirm = document.querySelector<HTMLInputElement>("li input[type=checkbox]")!;
+      confirm.click();
+      confirm.form!.requestSubmit();
+      await flush();
+    });
+    assert.match(document.body.textContent!, /已撤回協作/);
+    assert.doesNotMatch(document.body.textContent!, new RegExp(userId));
+    assert.ok(reads >= 4);
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("repository collaboration withholds management and clears a previously loaded roster after denial", async () => {
+  const userId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  let reads = 0;
+  const handle = async (req: Request) => {
+    if (!new URL(req.url).pathname.endsWith("/collaborations")) return;
+    if (++reads === 1)
+      return Response.json({ items: [{ userId, role: "admin", version: "legacy" }] });
+    return Response.json(
+      { error: { code: "not_found", message: "找不到此空間。" } },
+      { status: 404 },
+    );
+  };
+  const withoutAccess = await fixture(handle);
+  try {
+    await withoutAccess.click("管理協作者");
+    assert.doesNotMatch(document.body.textContent!, /授予協作權/);
+    assert.match(document.body.textContent!, /目前無法管理/);
+    assert.equal(reads, 0);
+  } finally {
+    await withoutAccess.dispose();
+  }
+
+  const owner = await fixture(handle, false, false, false, undefined, false, true);
+  try {
+    await owner.click("管理協作者");
+    assert.match(document.body.textContent!, new RegExp(userId));
+    await owner.click("重新整理協作者");
+    assert.match(document.body.textContent!, /目前無法管理/);
+    assert.doesNotMatch(document.body.textContent!, new RegExp(userId));
+    assert.doesNotMatch(document.body.textContent!, /授予協作權/);
+  } finally {
+    await owner.dispose();
+  }
+});

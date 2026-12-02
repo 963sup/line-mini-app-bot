@@ -87,6 +87,10 @@ type RepositoryServer interface {
 	ListRepositories(w http.ResponseWriter, r *http.Request, params publicapi.ListRepositoriesParams)
 	GetRepository(w http.ResponseWriter, r *http.Request, id string)
 	UpdateRepositoryAddress(w http.ResponseWriter, r *http.Request, id string)
+	ListRepositoryCollaborations(w http.ResponseWriter, r *http.Request, id string, params publicapi.ListRepositoryCollaborationsParams)
+	GrantRepositoryCollaboration(w http.ResponseWriter, r *http.Request, id string)
+	ChangeRepositoryCollaborationRole(w http.ResponseWriter, r *http.Request, id string, userId string)
+	RevokeRepositoryCollaboration(w http.ResponseWriter, r *http.Request, id string, userId string)
 }
 
 // ExploreServer owns the cross-context, read-only discovery query.

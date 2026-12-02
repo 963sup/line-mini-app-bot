@@ -31,6 +31,7 @@ type Store struct {
 
 	OwnedOrganizations  func(context.Context, string) ([]string, error)
 	FormalOwner         func(*firestore.Transaction, *firestore.DocumentRef, string) (string, error)
+	ActiveAccount       func(*firestore.Transaction, string) (bool, error)
 	OrganizationVisible func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
 	CountIssues         func(*firestore.Transaction, *firestore.DocumentRef) (repository.IssueCounts, error)
 	CountDiscussions    func(*firestore.Transaction, *firestore.DocumentRef) (int64, error)

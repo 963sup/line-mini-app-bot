@@ -141,6 +141,10 @@ export function ResourceSection({ section, group }: { section: string; group: st
     return (
       <PagePanel heading="個人設定">
         <p>{user.displayName}</p>
+        <div>
+          <p>帳號 ID</p>
+          <p className="select-all break-all">{user.userId}</p>
+        </div>
         <Button disabled={busy} onClick={verify}>
           重新驗證身分
         </Button>

@@ -26,6 +26,7 @@ type Dependencies struct {
 	ConsumeBinding      func(*firestore.Transaction, *firestore.DocumentRef, auth.Binding, time.Time, string) error
 	OwnedOrganizations  func(context.Context, string) ([]string, error)
 	FormalOwner         func(*firestore.Transaction, *firestore.DocumentRef, string) (string, error)
+	ActiveAccount       func(*firestore.Transaction, string) (bool, error)
 	OrganizationVisible func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
 	VerifyGroupMember   func(context.Context, string, string) (bool, error)
 	CountIssues         func(*firestore.Transaction, *firestore.DocumentRef) (repository.IssueCounts, error)
@@ -43,11 +44,11 @@ type Repositories struct {
 func New(client *firestore.Client, channel string, deps Dependencies) *Repositories {
 	r := &Repositories{store: repodb.Store{
 		Client: client, ChannelID: channel, ConsumeBinding: deps.ConsumeBinding,
-		OwnedOrganizations: deps.OwnedOrganizations, FormalOwner: deps.FormalOwner,
+		OwnedOrganizations: deps.OwnedOrganizations, FormalOwner: deps.FormalOwner, ActiveAccount: deps.ActiveAccount,
 		OrganizationVisible: deps.OrganizationVisible, CountIssues: deps.CountIssues,
 		CountDiscussions: deps.CountDiscussions, CountMilestones: deps.CountMilestones, CountProjects: deps.CountProjects,
 	}}
-	r.catalog = repoapp.Service{Store: &r.store, Governance: &r.store, AddressWriter: &r.store, VerifyGroupMember: deps.VerifyGroupMember}
+	r.catalog = repoapp.Service{Store: &r.store, Governance: &r.store, Collaborations: &r.store, AddressWriter: &r.store, VerifyGroupMember: deps.VerifyGroupMember}
 	r.bindings = repoapp.Bindings{Store: &r.store}
 	return r
 }

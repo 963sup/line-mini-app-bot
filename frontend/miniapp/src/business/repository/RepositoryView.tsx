@@ -1,4 +1,5 @@
 import { CreateRepository, RepositoryChat } from "./Governance";
+import { Collaborations } from "./Collaborations";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Empty, EmptyHeader, EmptyTitle } from "@/shared/ui/empty";
@@ -361,6 +362,11 @@ function Content() {
                   {selected.canManageBinding && (
                     <RepositoryChat id={selected.id} onChanged={reloadDetail} />
                   )}
+                  <Collaborations
+                    id={selected.id}
+                    personal={selected.ownerType === "USER"}
+                    onDenied={reloadDetail}
+                  />
                   {canEditAddress ? (
                     <AddressEditor repository={selected} onUpdated={acceptDetail} />
                   ) : (

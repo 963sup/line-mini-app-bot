@@ -122,7 +122,7 @@ Authorization 保存一次性提名、異動稽核及綁定申請。營運 CLI �
 
 #### 現行操作授權
 
-- **Repository。** Read 可讀與建立 Issue；Triage 可處理指派與分類；Moderate 可建立與更新 Label、Milestone；Write 可寫入工程內容與 Wiki；Maintain 可修改地址；Admin 可改變協作授權與綁定聊天室。建立討論與新增留言遵循 GitHub 角色表的個別權限。[角色政策](../../backend/internal/business/authorization/roles.go) · [交易測試](../../backend/internal/business/repository/internal/adapter/firestore/store_test.go)
+- **Repository。** Read 可讀與建立 Issue；Triage 可處理指派與分類；Moderate 可建立與更新 Label、Milestone；Write 可寫入工程內容與 Wiki；Maintain 可修改地址；Admin 可依既有核准規則綁定聊天室。協作授予、查詢、變更與撤回由現任正式 Owner 執行。建立討論與新增留言遵循 GitHub 角色表的個別權限。[角色政策](../../backend/internal/business/authorization/roles.go) · [協作治理](repository.md#協作治理)
 - **聊天室綁定。** 依[聊天室連結授權](#聊天室連結授權)辦理。
 - **Project 引用。** 新增引用時，提交交易重查 Project 編輯資格，並以同一 Actor 核對來源 Repository 的當前存取權。已發表的 Journal 保留快照，顯示引用時仍依資格遮蔽。[引用交易](../../backend/internal/business/project/internal/adapter/firestore/references.go) · [日誌遮蔽測試](../../backend/internal/business/journal/internal/adapter/firestore/store_test.go)
 

@@ -17,6 +17,22 @@ type Accounts struct{ Client *firestore.Client }
 
 var _ identityapp.Accounts = Accounts{}
 
+// ActiveInTransaction reads the same account state used for sign-in.
+func (a Accounts) ActiveInTransaction(tx *firestore.Transaction, id string) (bool, error) {
+	if !identitydomain.ValidUserID(id) {
+		return false, nil
+	}
+	doc, err := tx.Get(a.Client.Collection("users").Doc(id))
+	if status.Code(err) == codes.NotFound {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	state, err := doc.DataAt("state")
+	return state == "active" && err == nil, err
+}
+
 type binding struct {
 	UserID   string `firestore:"userId"`
 	Issuer   string `firestore:"issuer"`

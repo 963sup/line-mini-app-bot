@@ -1499,6 +1499,62 @@
       ]
     },
     {
+      "operationId": "listRepositoryCollaborations",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/repositories/{id}/collaborations",
+      "owner": "repository",
+      "adapter": "backend/internal/business/repository/internal/adapter/http/collaboration.go",
+      "handler": "ListRepositoryCollaborations",
+      "core": "backend/internal/business/repository/internal/adapter/firestore/collaboration_governance.go",
+      "specification": "docs/design/repository.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/Collaborations.tsx"
+      ]
+    },
+    {
+      "operationId": "grantRepositoryCollaboration",
+      "audience": "public",
+      "method": "POST",
+      "path": "/api/v1/repositories/{id}/collaborations",
+      "owner": "repository",
+      "adapter": "backend/internal/business/repository/internal/adapter/http/collaboration.go",
+      "handler": "GrantRepositoryCollaboration",
+      "core": "backend/internal/business/repository/internal/adapter/firestore/collaboration_governance.go",
+      "specification": "docs/design/repository.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/Collaborations.tsx"
+      ]
+    },
+    {
+      "operationId": "changeRepositoryCollaborationRole",
+      "audience": "public",
+      "method": "PATCH",
+      "path": "/api/v1/repositories/{id}/collaborations/{userId}",
+      "owner": "repository",
+      "adapter": "backend/internal/business/repository/internal/adapter/http/collaboration.go",
+      "handler": "ChangeRepositoryCollaborationRole",
+      "core": "backend/internal/business/repository/internal/adapter/firestore/collaboration_governance.go",
+      "specification": "docs/design/repository.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/Collaborations.tsx"
+      ]
+    },
+    {
+      "operationId": "revokeRepositoryCollaboration",
+      "audience": "public",
+      "method": "POST",
+      "path": "/api/v1/repositories/{id}/collaborations/{userId}/revoke",
+      "owner": "repository",
+      "adapter": "backend/internal/business/repository/internal/adapter/http/collaboration.go",
+      "handler": "RevokeRepositoryCollaboration",
+      "core": "backend/internal/business/repository/internal/adapter/firestore/collaboration_governance.go",
+      "specification": "docs/design/repository.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/Collaborations.tsx"
+      ]
+    },
+    {
       "operationId": "getRepositoryLineBinding",
       "audience": "public",
       "method": "GET",

@@ -16,6 +16,7 @@ import (
 type collaborationDocument struct {
 	ActorID string              `firestore:"actorId"`
 	Role    auth.RepositoryRole `firestore:"role"`
+	Version string              `firestore:"version,omitempty"`
 }
 
 func (s *Store) collaborationRef(repositoryID, actor string) *firestore.DocumentRef {
@@ -43,19 +44,9 @@ func (s *Store) AllowsRepository(tx *firestore.Transaction, id, owner, actor str
 
 func (s *Store) repositoryRole(tx *firestore.Transaction, current repository.Repository, actor string) (string, auth.RepositoryRole, error) {
 	scope := auth.OwnerScope{Type: auth.OwnerType(current.OwnerType), OwnerID: current.OwnerID}
-	owner := current.OwnerID
-	if scope.Type == auth.Organization {
-		if s.FormalOwner == nil {
-			return "", "", repository.ErrUnavailable
-		}
-		var err error
-		owner, err = s.FormalOwner(tx, s.channel(), current.OwnerID)
-		if err != nil {
-			return "", "", err
-		}
-	}
-	if owner == "" {
-		return "", "", nil
+	owner, err := s.formalOwner(tx, current)
+	if err != nil || owner == "" {
+		return owner, "", err
 	}
 	if role := scope.RepositoryRoleFor(actor, owner, ""); role.Valid() {
 		return owner, role, nil
@@ -76,6 +67,16 @@ func (s *Store) repositoryRole(tx *firestore.Transaction, current repository.Rep
 		return "", "", repository.ErrUnavailable
 	}
 	return owner, role, nil
+}
+
+func (s *Store) formalOwner(tx *firestore.Transaction, current repository.Repository) (string, error) {
+	if current.OwnerType == repository.OwnerOrganization {
+		if s.FormalOwner == nil {
+			return "", repository.ErrUnavailable
+		}
+		return s.FormalOwner(tx, s.channel(), current.OwnerID)
+	}
+	return current.OwnerID, nil
 }
 
 // SetCollaboration creates or changes a grant, or revokes it when role is empty.

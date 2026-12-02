@@ -56,6 +56,10 @@ func NewLINEAccounts(client *firestore.Client, provider string) *Accounts {
 	return &Accounts{accounts: identityline.Accounts{Store: accountsdb.Accounts{Client: client}, Provider: provider}}
 }
 
+func ActiveAccountLookup(client *firestore.Client) func(*firestore.Transaction, string) (bool, error) {
+	return (accountsdb.Accounts{Client: client}).ActiveInTransaction
+}
+
 func NewSessions(client *firestore.Client, issuer, provider, channel string) *Sessions {
 	return &Sessions{service: session.New(&accountsdb.SessionStore{Client: client, Issuer: issuer, Provider: provider}, channel)}
 }
