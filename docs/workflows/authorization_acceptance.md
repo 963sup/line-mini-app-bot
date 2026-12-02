@@ -151,25 +151,25 @@
 
 ## LINE 分派與事件
 
-| 分派          | 操作                                              | 來源                                                                                                   | 應有行為                                                    | 驗收 |
-| ------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- | ---- |
-| earlyCommands | Organization invitations                          | [Handler](../../backend/internal/business/membership/adapter/line/invitations.go)（23/39）             | 本人私聊，邀請及撤銷限有效 Owner，接受核有效邀請與本人。    | 待驗 |
-| earlyCommands | Create organization or enterprise                 | [CreationHandler](../../backend/internal/business/organization/adapter/line/creation_line.go)（24/32） | 私聊建立；企業另需開通資格；事件重送不得重建資源。          | 待驗 |
-| earlyCommands | My Engineering                                    | [EngineeringHandler](../../backend/internal/business/repository/adapter/line/my_engineering.go)（2/2） | 只回覆本人可存取的工作入口。                                | 待驗 |
-| observers     | Observe LINE group for Team                       | [Observe](../../backend/internal/business/team/adapter/line/observer.go)（16/19）                      | 驗簽群組事件只能更新觀測；不得建立 Team 資格。              | 待驗 |
-| observers     | Observe LINE group for Repository                 | [Observe](../../backend/internal/business/repository/adapter/line/observer.go)（5/6）                  | 驗簽群組事件只能更新觀測；不得授予庫角色。                  | 待驗 |
-| commands      | Request summary                                   | [Handler](../../backend/internal/business/summary/adapter/line/commands.go)（1/1）                     | 核對所在群組與摘要設定，工作、來源與推送限該群。            | 待驗 |
-| commands      | Collect, edit or recall summary source messages   | [Collect](../../backend/internal/business/summary/adapter/line/collection.go)（14/26）                 | 來源異動必須與群組及訊息對應；收回後不得沿用失效來源。      | 待驗 |
-| commands      | Attendance commands and postbacks                 | [Handler](../../backend/internal/business/attendance/adapter/line/attendance.go)（1/1）                | 按指令區分個人歷史、群組彙總、一次性連結；群員權威為 LINE。 | 待驗 |
-| commands      | Forecast from LINE group location                 | [Handler](../../backend/internal/business/weather/adapter/line/forecast/forecast.go)（3/3）            | 當次群組位置只用於該請求與回覆。                            | 待驗 |
-| commands      | Open personal object templates                    | [Handler](../../backend/internal/business/object/adapter/line/webhook.go)（9/11）                      | 個人範本入口僅供本人，開啟連結後仍須登入。                  | 待驗 |
-| commands      | Menu, help and MINI App navigation                | [Handler](../../backend/internal/transport/line/navigation/events.go)（11/11）                         | 允許公開導覽；連結不帶入操作授權。                          | 待驗 |
-| events        | Board                                             | [replyGroupStatus](../../backend/internal/business/attendance/adapter/line/board.go)（9/9）            | 即時 LINE 群員資格；只允許該群彙總或本人未結束班次。        | 待驗 |
-| events        | Create organization or enterprise in private chat | [CreationHandler](../../backend/internal/business/organization/adapter/line/creation_line.go)（24/32） | 同建立指令；公開群組不能藉此開通企業。                      | 待驗 |
-| events        | Observe                                           | [Observe](../../backend/internal/business/repository/adapter/line/observer.go)（5/6）                  | 只保存該聊天室觀測，舊事件不得覆蓋新狀態。                  | 待驗 |
-| events        | Collect/Edit/Recall                               | [Collect](../../backend/internal/business/summary/adapter/line/collection.go)（14/26）                 | 依所在群組處理來源，按既有訊息識別核對修改及收回。          | 待驗 |
-| events        | Request summary                                   | [Reply](../../backend/internal/business/summary/adapter/line/commands.go)（19/27）                     | 核對群組與來源狀態，背景工作另外驗權。                      | 待驗 |
-| events        | Forecast                                          | [ReplyForEvent](../../backend/internal/business/weather/adapter/line/forecast/forecast.go)（20/21）    | 只以當次可回覆事件為範圍；不讀取其他群組位置。              | 待驗 |
+| 分派          | 操作                                              | 來源                                                                                                         | 應有行為                                                    | 驗收 |
+| ------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- | ---- |
+| earlyCommands | Organization invitations                          | [Handler](../../backend/internal/business/membership/adapter/line/invitations.go)（23/39）                   | 本人私聊，邀請及撤銷限有效 Owner，接受核有效邀請與本人。    | 待驗 |
+| earlyCommands | Create organization or enterprise                 | [CreationHandler](../../backend/internal/business/organization/adapter/line/creation_line.go)（24/32）       | 私聊建立；企業另需開通資格；事件重送不得重建資源。          | 待驗 |
+| earlyCommands | My Engineering                                    | [EngineeringHandler](../../backend/internal/business/repository/adapter/line/my_engineering.go)（2/2）       | 只回覆本人可存取的工作入口。                                | 待驗 |
+| observers     | Observe LINE group for Team                       | [Observe](../../backend/internal/business/team/adapter/line/observer.go)（16/19）                            | 驗簽群組事件只能更新觀測；不得建立 Team 資格。              | 待驗 |
+| observers     | Observe LINE group for Repository                 | [Observe](../../backend/internal/business/repository/adapter/line/observer.go)（5/6）                        | 驗簽群組事件只能更新觀測；不得授予庫角色。                  | 待驗 |
+| commands      | Request summary                                   | [Handler](../../backend/internal/business/summary/adapter/line/commands.go)（1/1）                           | 核對所在群組與摘要設定，工作、來源與推送限該群。            | 待驗 |
+| commands      | Collect, edit or recall summary source messages   | [Collect](../../backend/internal/business/summary/adapter/line/collection.go)（14/26）                       | 來源異動必須與群組及訊息對應；收回後不得沿用失效來源。      | 待驗 |
+| commands      | Attendance commands and postbacks                 | [Handler](../../backend/internal/business/attendance/adapter/line/attendance.go)（1/1）                      | 按指令區分個人歷史、群組彙總、一次性連結；群員權威為 LINE。 | 待驗 |
+| commands      | Forecast from LINE group location                 | [Handler](../../backend/internal/business/weather/weather.go)                                                | 當次群組位置只用於該請求與回覆。                            | 待驗 |
+| commands      | Open personal object templates                    | [Handler](../../backend/internal/business/object/adapter/line/webhook.go)（9/11）                            | 個人範本入口僅供本人，開啟連結後仍須登入。                  | 待驗 |
+| commands      | Menu, help and MINI App navigation                | [Handler](../../backend/internal/transport/line/navigation/events.go)（11/11）                               | 允許公開導覽；連結不帶入操作授權。                          | 待驗 |
+| events        | Board                                             | [replyGroupStatus](../../backend/internal/business/attendance/adapter/line/board.go)（9/9）                  | 即時 LINE 群員資格；只允許該群彙總或本人未結束班次。        | 待驗 |
+| events        | Create organization or enterprise in private chat | [CreationHandler](../../backend/internal/business/organization/adapter/line/creation_line.go)（24/32）       | 同建立指令；公開群組不能藉此開通企業。                      | 待驗 |
+| events        | Observe                                           | [Observe](../../backend/internal/business/repository/adapter/line/observer.go)（5/6）                        | 只保存該聊天室觀測，舊事件不得覆蓋新狀態。                  | 待驗 |
+| events        | Collect/Edit/Recall                               | [Collect](../../backend/internal/business/summary/adapter/line/collection.go)（14/26）                       | 依所在群組處理來源，按既有訊息識別核對修改及收回。          | 待驗 |
+| events        | Request summary                                   | [Reply](../../backend/internal/business/summary/adapter/line/commands.go)（19/27）                           | 核對群組與來源狀態，背景工作另外驗權。                      | 待驗 |
+| events        | Forecast                                          | [ReplyForEvent](../../backend/internal/business/weather/internal/adapter/line/forecast/forecast.go)（20/21） | 只以當次可回覆事件為範圍；不讀取其他群組位置。              | 待驗 |
 
 ## 全庫驗收
 
@@ -324,13 +324,13 @@ Wiki 的建立及修訂另計兩項。六級角色逐一執行兩個 HTTP 操作
 ### 共用與非儲存庫操作的盤點
 
 - Internal 目錄僅提供治理 HTTP 回應轉換及測試資料建構；沒有獨立執行入口或授權動作。[共用程式](../../backend/internal/business/internal)
-- Topic 定義單一可見主題查詢，要求已識別的 actor 並將正規化 slug 與 actor 交給來源。現有正式程式沒有接線；只有用例測試，故不計入可執行操作。[查詢](../../backend/internal/business/topic/application/query/topic.go)
+- Topic 定義單一可見主題查詢，要求已識別的 actor 並將正規化 slug 與 actor 交給來源。現有正式程式沒有接線；只有用例測試，故不計入可執行操作。[查詢](../../backend/internal/business/topic/topic.go)
 - Explore 與 Search 共用一次可曝光工作庫搜尋。Explore 提供 HTTP 入口，Search 處理查詢，Repository 提供候選；結果只投影 ID 與名稱。獨立計一項，仍待前端反例。[來源投影](../../backend/internal/business/search/adapter/repository/source.go)
-- Weather 的群組位置預報獨立計一項。權威為驗簽後的 LINE 群組位置事件，沒有站內庫資源或角色。已核對正式分派及群組、私訊、地圖網址、重送與上游失敗的案例；尚待同一案例從帶簽章的 Webhook 到供應端呼叫及回覆的串接證據。[接線](../../backend/internal/bootstrap/line.go) · [分派測試](../../backend/internal/business/weather/adapter/line/forecast/forecast_test.go)
+- Weather 的群組位置預報獨立計一項。權威為驗簽後的 LINE 群組位置事件，沒有站內庫資源或角色。已核對正式分派及群組、私訊、地圖網址、重送與上游失敗的案例；尚待同一案例從帶簽章的 Webhook 到供應端呼叫及回覆的串接證據。[接線](../../backend/internal/bootstrap/line.go) · [分派測試](../../backend/internal/business/weather/internal/adapter/line/forecast/forecast_test.go)
 
 合計已拆解 25 個可執行原子操作，完整驗收 12，待驗 13。其餘領域及背景工作仍需拆解，全庫總數待定。
 
-Weather 已補齊從已簽署位置事件到預報查詢與回覆的本機整合案例。同一本文使用其他渠道金鑰時，Webhook 回應 401，查詢與回覆呼叫次數均為零。有效簽章的事件查詢一次並以原事件的 reply token 回覆一次。結合既有的私訊、非位置與重送測試，該操作完成本機授權驗收；外部服務使用測試替身。[整合案例](../../backend/internal/business/weather/adapter/line/forecast/forecast_test.go)
+Weather 已補齊從已簽署位置事件到預報查詢與回覆的本機整合案例。同一本文使用其他渠道金鑰時，Webhook 回應 401，查詢與回覆呼叫次數均為零。有效簽章的事件查詢一次並以原事件的 reply token 回覆一次。結合既有的私訊、非位置與重送測試，該操作完成本機授權驗收；外部服務使用測試替身。[整合案例](../../backend/internal/business/weather/internal/adapter/line/forecast/forecast_test.go)
 
 Wiki 建立的拒絕反例已查證三個實際寫入位置皆無文件：頁面、第一版修訂、保留標題。建立收據由可重算的頁面識別與第一版修訂共同承擔。撤權後重送成功過的原建立請求仍遭拒絕。建立與編輯的跨庫寫入及狀態證據仍待核對。
 
@@ -411,3 +411,15 @@ Project 的 item 與 reference 都落在 items 子集合，但 item 入口限初
 個人專案依登入帳號、組織專案依當前組織資格讀取。組織成員的列表與詳情均可取得專案 ID，移除資格後同一請求均回傳 404 且不含該 ID。Firestore 測試另涵蓋撤權前的 scope、個人跨 owner 游標及來源失權時仍可讀取專案本身。前端涵蓋個人列表、組織切換、身分改變與來源失權。已識別 195 項，完整驗收 74 項，待驗 121 項。[HTTP 與交易測試](../../backend/internal/business/project/adapter/firestore/access_test.go) · [前端操作](../../frontend/miniapp/tests/projects.test.tsx) · [契約](../../api/contract/project/owner_projects.yaml)
 
 核對引用現況經 HTTP 與 Firestore 驗證。來源失權後，專案建立者仍可確認是否存在引用，成功回應只含 present 與 matches。一般成員遭拒，外部人及停用組織的建立者也無法查詢。前端涵蓋提交結果不明後來源失權的核對流程。[交易與 HTTP 測試](../../backend/internal/business/project/adapter/firestore/access_test.go) · [前端測試](../../frontend/miniapp/tests/project_references.test.tsx)
+
+### 公開套件與依賴基準
+
+以 `f82c6ead` 為起點，`business/internal` 包含治理 HTTP 共用程式與測試 fixture，其餘 21 個目錄各代表一個業務模組。在含既有未提交變更的工作樹上，以 `go list -json ./...` 的正式套件 Imports 加總，有 40 對不同業務模組依賴，折疊為模組後沒有靜態循環。對未修改的基準提交另行執行 go list，當時是 38 對模組依賴與 97 對跨模組子套件匯入。工作樹既有的 Project、Repository 對 Organization ID 套件各新增一對依賴。目前有 99 對相異的來源套件與目標套件仍跨模組匯入子套件。此統計不含 Bootstrap、測試或執行期回呼。Graphify 的 EXTRACTED 關係顯示 Authorization、Repository、Identity 分別被 10、9、7 個其他業務目錄引用。
+
+| 範圍           | 基準與結果                                                                     | 驗證與剩餘工作                                                                                                                                                                            |
+| -------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Weather        | Bootstrap 原本匯入兩個 adapter，現在只匯入模組根；三個實作套件均移至模組內部。 | [建構入口](../../backend/internal/business/weather/weather.go)、[簽章與群組事件驗證](../../backend/internal/business/weather/internal/adapter/line/forecast/forecast_test.go)。           |
+| Topic          | 兩個可匯入子套件合併為一個根套件。                                             | [已識別讀者、無效 slug 及來源呼叫次數](../../backend/internal/business/topic/topic_test.go)。仍無正式入口。                                                                               |
+| 其餘 19 個模組 | 公開套件、交易 port、資料所有權及執行期互動待逐項核對。                        | 先從授權、庫及身分的契約使用者核對。[架構依賴檢查](../../backend/tests/architecture/dependency_test.go)、[已遷移模組邊界檢查](../../backend/tests/architecture/module_boundary_test.go)。 |
+
+本輪對整個後端啟動 Firestore Emulator，使用 MINI App 匯出物執行全部 Go 測試；180 個套件完成，637 個測試及子測試通過，沒有跳過案例。另跑 `go vet`、`go build`、MINI App 型別檢查與 187 個前端測試、API 產物比對，以及對起點提交的 public／worker 相容性檢查。兩個模組的結構變更沒有增加逐操作驗收數。已拆解 195 項中的 121 項仍待驗，正式 IAM 與 Pub/Sub 訂閱端另需環境證據。

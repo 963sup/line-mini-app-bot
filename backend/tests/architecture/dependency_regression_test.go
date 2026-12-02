@@ -21,6 +21,8 @@ func TestUnregisteredBusinessContextBoundaries(t *testing.T) {
 	}{
 		{"HTTP entry cannot import foreign provider", "business/explore/adapter/http", "business/weather/adapter/cwa/forecast", true},
 		{"consumer cannot import source persistence", "business/journal/adapter/firestore", "business/object/adapter/firestore", true},
+		{"private HTTP entry follows adapter rules", "business/future/internal/adapter/http", "business/weather/internal/adapter/cwa/forecast", true},
+		{"private domain follows core rules", "business/future/internal/domain", "business/repository/domain/entity", true},
 		{"new domain cannot import another domain", "business/future/domain", "business/repository/domain/entity", true},
 		{"new application cannot import another use case", "business/future/application", "business/project/application", true},
 		{"existing unlisted domain cannot import another domain", "business/membership/domain", "business/organization/domain/entity", true},

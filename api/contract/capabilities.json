@@ -236,7 +236,7 @@
     "weather.forecast": {
       "kind": "event",
       "document": "docs/design/weather.md",
-      "core": "backend/internal/business/weather/domain/entity/forecast/forecast.go",
+      "core": "backend/internal/business/weather/internal/domain/entity/forecast/forecast.go",
       "specification": "docs/design/weather.md"
     }
   },
@@ -1911,7 +1911,7 @@
       "owner": "weather.forecast",
       "action": "Forecast",
       "contract": "docs/design/weather.md",
-      "adapter": "backend/internal/business/weather/adapter/line/forecast/forecast.go",
+      "adapter": "backend/internal/business/weather/internal/adapter/line/forecast/forecast.go",
       "handler": "ReplyForEvent",
       "note": "LINE location event; no public HTTP operation."
     }
@@ -2178,8 +2178,8 @@
       {
         "owner": "weather.forecast",
         "action": "Forecast from LINE group location",
-        "binding": "weather.Handler(client)",
-        "adapter": "backend/internal/business/weather/adapter/line/forecast/forecast.go",
+        "binding": "weather.Handler(os.Getenv(\"CWA_API_KEY\"))",
+        "adapter": "backend/internal/business/weather/weather.go",
         "handler": "Handler"
       },
       {

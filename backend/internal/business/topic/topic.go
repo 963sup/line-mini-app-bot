@@ -1,10 +1,8 @@
-package query
+package topic
 
 import (
 	"context"
 	"errors"
-
-	"github.com/963sup/line-mini-app-bot/internal/business/topic/domain"
 )
 
 var (
@@ -13,14 +11,14 @@ var (
 )
 
 type Topic struct {
-	Slug        domain.Slug
+	Slug        Slug
 	Name        string
 	Description string
 }
 
 // Source returns the topic only when it is visible to the current actor.
 type Source interface {
-	FindVisible(ctx context.Context, actor string, slug domain.Slug) (Topic, error)
+	FindVisible(ctx context.Context, actor string, slug Slug) (Topic, error)
 }
 
 type Service struct{ source Source }
@@ -31,7 +29,7 @@ func (s Service) Get(ctx context.Context, actor, name string) (Topic, error) {
 	if actor == "" {
 		return Topic{}, ErrUnauthenticated
 	}
-	slug, err := domain.ParseSlug(name)
+	slug, err := ParseSlug(name)
 	if err != nil {
 		return Topic{}, err
 	}

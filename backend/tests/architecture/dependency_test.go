@@ -81,6 +81,7 @@ func TestDependencyBoundaries(t *testing.T) {
 		}
 		rel, _ := filepath.Rel(root, path)
 		dir := strings.TrimPrefix(filepath.ToSlash(filepath.Dir(rel)), "internal/")
+		dir = moduleLayerPath(dir)
 		parts := strings.Split(dir, "/")
 		if parts[0] == "identity" {
 			t.Errorf("%s belongs in a platform, transport, bootstrap or business package", rel)
@@ -168,6 +169,9 @@ func TestDependencyBoundaries(t *testing.T) {
 			dependency, err := strconv.Unquote(spec.Path.Value)
 			if err != nil {
 				return err
+			}
+			if local, ok := strings.CutPrefix(dependency, module); ok {
+				dependency = module + moduleLayerPath(local)
 			}
 			if dependency == module+"business/repository/domain/entity" && len(parts) >= 2 && parts[0] == "business" && slices.Contains([]string{"label", "milestone", "wiki", "issue", "discussion", "object"}, parts[1]) {
 				alias := "entity"
@@ -292,4 +296,18 @@ func TestDependencyBoundaries(t *testing.T) {
 			}
 		}
 	})
+}
+
+// moduleLayerPath applies the same architecture checks on either side of a
+// module migration to Go's compiler-enforced internal directory.
+func moduleLayerPath(path string) string {
+	rest, ok := strings.CutPrefix(path, "business/")
+	if !ok {
+		return path
+	}
+	name, rest, _ := strings.Cut(rest, "/")
+	if layer, ok := strings.CutPrefix(rest, "internal/"); ok {
+		return "business/" + name + "/" + layer
+	}
+	return path
 }
