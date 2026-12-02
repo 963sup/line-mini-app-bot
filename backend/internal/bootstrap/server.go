@@ -9,6 +9,7 @@ import (
 
 	"context"
 	"errors"
+	"fmt"
 	projectcomposition "github.com/963sup/line-mini-app-bot/internal/business/project/composition"
 	"log/slog"
 	"net"
@@ -17,7 +18,6 @@ import (
 	"os/signal"
 	"regexp"
 	"strings"
-	"sync"
 	"syscall"
 	"time"
 
@@ -46,7 +46,11 @@ import (
 	"google.golang.org/api/pubsub/v1"
 )
 
-func Run() (resultErr error) {
+func Run() error {
+	return runServer(serve)
+}
+
+func runServer(listen func(*http.ServeMux) error) (resultErr error) {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
 	shutdownTelemetry := httptransport.NewTelemetry(slog.Default())
 	defer func() {
@@ -54,12 +58,8 @@ func Run() (resultErr error) {
 		defer cancel()
 		resultErr = errors.Join(resultErr, shutdownTelemetry(ctx))
 	}()
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8080"
-	}
 	mux := http.NewServeMux()
-	httptransport.RegisterGeolocationValidation(mux)
+
 	if err := browser.Register(mux); err != nil {
 		return err
 	}
@@ -67,6 +67,17 @@ func Run() (resultErr error) {
 	if err != nil {
 		return err
 	}
+	// Cloud Run revisions are immutable. Select the process role before creating
+	// credentials, stores, worker callbacks or business HTTP handlers.
+	switch role := os.Getenv("RUNTIME_EXECUTION_ROLE"); role {
+	case "candidate":
+		registerCandidate(mux, auth.LIFFID())
+		return listen(mux)
+	case "serving":
+	default:
+		return fmt.Errorf("unknown RUNTIME_EXECUTION_ROLE %q", role)
+	}
+	httptransport.RegisterGeolocationValidation(mux)
 	// Open Firestore only when an enabled module needs it. Run owns the
 	// client through startup and server shutdown.
 	project, database := os.Getenv("GOOGLE_CLOUD_PROJECT"), os.Getenv("FIRESTORE_DATABASE_ID")
@@ -227,27 +238,37 @@ func Run() (resultErr error) {
 	objectcomposition.Register(mux, newObjects(repositoryStore), auth)
 	discussioncomposition.Register(mux, newDiscussions(labelStore, repositoryStore), auth)
 	groupLookup = registerLINE(mux, lineConfig, messaging, appURL, endpointURL, punches, summaries, repositories, lineTeams, organizationEntry, invitations, accounts.Resolve)
-	server := &http.Server{
-		Addr: net.JoinHostPort("", port), Handler: httptransport.RequestDiagnostics(mux),
-		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second,
-		WriteTimeout: 100 * time.Second, IdleTimeout: 60 * time.Second,
-	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	var workers sync.WaitGroup
-	defer func() { stop(); workers.Wait() }()
-	if recoverSummaries != nil {
-		workers.Go(func() { runDeliveryLoop(ctx, "summary", 90*time.Second, recoverSummaries) })
-	}
+	var deliver func(context.Context) error
 	if topic := os.Getenv("OBJECT_QUANTITY_PUBSUB_TOPIC"); topic != "" {
 		if repositoryStore == nil || !regexp.MustCompile(`^projects/[a-zA-Z0-9-]+/topics/[A-Za-z][A-Za-z0-9._~%+-]{2,254}$`).MatchString(topic) {
 			return errors.New("invalid Object event configuration: repository storage and full Pub/Sub topic required")
 		}
-		client, err := pubsub.NewService(ctx)
+		client, err := pubsub.NewService(context.Background())
 		if err != nil {
 			return err
 		}
-		deliver := objectcomposition.QuantityDelivery(repositoryStore.client, repositoryStore.channel, client, topic)
-		workers.Go(func() { runDeliveryLoop(ctx, "object_quantity", 50*time.Second, deliver) })
+		deliver = objectcomposition.QuantityDelivery(repositoryStore.client, repositoryStore.channel, client, topic)
+	}
+	if recoverSummaries != nil || deliver != nil {
+		if err := registerDelivery(mux, recoverSummaries, deliver); err != nil {
+			return err
+		}
+	}
+	return listen(mux)
+}
+
+func serve(mux *http.ServeMux) error {
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8080"
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	server := &http.Server{
+		BaseContext: func(net.Listener) context.Context { return ctx },
+		Addr:        net.JoinHostPort("", port), Handler: httptransport.RequestDiagnostics(mux),
+		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second,
+		WriteTimeout: 100 * time.Second, IdleTimeout: 60 * time.Second,
 	}
 	result := make(chan error, 1)
 	slog.Info("server starting", "port", port)

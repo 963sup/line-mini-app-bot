@@ -435,9 +435,34 @@ func (s *Store) PendingQuantityEvents(ctx context.Context) ([]event.PendingRevis
 		} else if rev.OccurredAt == "" {
 			rev.OccurredAt = doc.CreateTime.UTC().Format(time.RFC3339Nano)
 		}
-		pending = append(pending, event.PendingRevision{ID: doc.Ref.ID, Revision: rev, StoredAt: doc.UpdateTime})
+		// Compare server timestamps. The write precondition below rejects this
+		// observation if another publisher renews the claim after the scan.
+		raw, _ := doc.DataAt("deliveryClaimedAt")
+		claimedAt, valid := raw.(time.Time)
+		claimed := raw != nil && (!valid || doc.ReadTime.Sub(claimedAt) < time.Minute)
+		pending = append(pending, event.PendingRevision{Claimed: claimed, ID: doc.Ref.ID, Revision: rev, StoredAt: doc.UpdateTime})
 	}
 	return pending, nil
+}
+
+// Claim the selected version before external publication. The commit timestamp
+// fences acknowledgement; a lost response can be retried with the same event ID.
+func (s *Store) ClaimQuantityEvent(ctx context.Context, item event.PendingRevision) (event.PendingRevision, bool, error) {
+	if item.Revision.ChannelID != s.ChannelID || item.ID != quantityEventID(item.Revision) || item.StoredAt.IsZero() {
+		return item, false, objectentity.ErrInput
+	}
+	if item.Claimed {
+		return item, false, nil
+	}
+	result, err := s.quantityOutbox().Doc(item.ID).Update(ctx, []firestore.Update{{Path: "deliveryClaimedAt", Value: firestore.ServerTimestamp}}, firestore.LastUpdateTime(item.StoredAt))
+	if status.Code(err) == codes.FailedPrecondition || status.Code(err) == codes.NotFound {
+		return item, false, nil
+	}
+	if err != nil {
+		return item, false, err
+	}
+	item.StoredAt = result.UpdateTime
+	return item, true, nil
 }
 
 func (s *Store) AcknowledgeQuantityEvent(ctx context.Context, item event.PendingRevision) error {

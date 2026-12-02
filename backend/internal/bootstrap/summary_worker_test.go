@@ -239,3 +239,56 @@ func TestSummaryMaintenanceAuthority(t *testing.T) {
 		})
 	}
 }
+
+func TestScheduledRecoveryAndTaskShareDelivery(t *testing.T) {
+	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
+		t.Skip("requires Firestore emulator")
+	}
+	ctx := t.Context()
+	db, err := firestore.NewClient(ctx, "scheduled-recovery-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	channel := uuid.NewString()
+	group := "C" + strings.Repeat("c", 32)
+	delivery := &workerDelivery{group: group}
+	service := summarycomposition.New(db, channel, summarycomposition.Dependencies{Model: delivery, Sender: delivery})
+	earlier := time.Now().Add(-5 * time.Minute)
+	if err := service.Collect(ctx, group, summarycontract.Message{ID: "source", UserID: "actor", Text: "本群來源", OccurredAt: earlier}); err != nil {
+		t.Fatal(err)
+	}
+	job, err := service.CreateOrGetJob(ctx, group, "command", "摘要", earlier.UnixMilli())
+	if err != nil {
+		t.Fatal(err)
+	}
+	delivery.retry = job.RetryKey
+	doc := db.Collection("channels").Doc(channel).Collection("summaryGroups").Doc(firestorekey.Encode(group)).Collection("summaryJobs").Doc(job.ID)
+	if _, err := doc.Update(ctx, []firestore.Update{{Path: "Cutoff", Value: earlier.Add(time.Second)}}); err != nil {
+		t.Fatal(err)
+	}
+	handler := scheduledDelivery(func(ctx context.Context, token string) (time.Time, error) {
+		return time.Now().Add(time.Minute), delivery.Verify(ctx, token)
+	}, func(ctx context.Context) error { return service.RecoverPending(ctx, service.Run) }, nil)
+	for _, token := range []string{"foreign", "worker", "worker"} {
+		r := httptest.NewRequest("POST", "/internal/delivery", nil)
+		r.Header.Set("Authorization", "Bearer "+token)
+		w := httptest.NewRecorder()
+		handler(w, r)
+		if token == "foreign" {
+			if w.Code != 401 || delivery.sends != 0 {
+				t.Fatal("unauthorized recovery")
+			}
+		} else if w.Code != 204 {
+			t.Fatalf("recovery status %d", w.Code)
+		}
+	}
+	// An old queue payload arriving after recovery reuses the same receipt.
+	r := httptest.NewRequest("POST", "/internal/summary", strings.NewReader(fmt.Sprintf(`{"group":%q,"id":%q}`, group, job.ID)))
+	r.Header.Set("Authorization", "Bearer worker")
+	w := httptest.NewRecorder()
+	service.Worker(delivery)(w, r)
+	if w.Code != 204 || delivery.sends != 1 || delivery.modelCalls != 1 {
+		t.Fatalf("status=%d sends=%d model=%d", w.Code, delivery.sends, delivery.modelCalls)
+	}
+}

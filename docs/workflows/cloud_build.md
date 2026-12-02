@@ -22,6 +22,8 @@ gcloud builds triggers run "$trigger" \
 
 只有 trigger 已定義的 substitution 可在執行時覆寫。LINE 選單更新與清理依[導航同步流程](../operations/troubleshooting.md#rich-menu-發布與重試)執行。
 
+手動 Published 候選的 trigger 應保留原 build identity、approvalRequired 及同服務鎖。以正式 Published 設定補上 `_MINI_APP_ENV=published`、`_MESSAGING_API_PROVIDER_ID=2005688045`、`_MINI_APP_PUBLISHED_PROVIDER_ID=2005688045` 並固定 `_PROMOTE=false`。執行前重讀實際值；此入口僅產生 candidate。只有後續經核准的晉升建置需要 Scheduler 與身分。每次建置驗收自己產出的不可變 digest；不同建置的候選證據不能互換。
+
 ## 驗收證據
 
 等待 build 到終態，記錄 build ID、project、region、trigger、完整來源 SHA、builder identity、實際 substitutions、映像完整 digest 與日誌連結。核對 build 使用的 `cloudbuild.yaml` 來自相同 SHA，產出 digest 與候選 revision 使用的 digest 一致。失敗、取消、來源不符或 main 已前進時停止發布決策，不以重新執行掩蓋原因。

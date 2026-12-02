@@ -49,7 +49,15 @@ func DeliverQuantityEvents(ctx context.Context, store objectport.QuantityEvents,
 		attempt, cancel := context.WithTimeout(ctx, 8*time.Second)
 		err := errors.New("invalid stored quantity revision")
 		if item.Revision.Version > 0 && item.Revision.RepositoryID != "" && item.Revision.ObjectID != "" {
-			err = publish(attempt, item.ID, item.Revision)
+			var claimed bool
+			item, claimed, err = store.ClaimQuantityEvent(attempt, item)
+			if err == nil && !claimed {
+				cancel()
+				continue
+			}
+			if err == nil {
+				err = publish(attempt, item.ID, item.Revision)
+			}
 		}
 		if err == nil {
 			err = store.AcknowledgeQuantityEvent(attempt, item)

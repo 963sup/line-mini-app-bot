@@ -83,3 +83,5 @@ Token、channel secret 與 API key 只透過 Secret Manager 或受控本機環�
 在 LINE Developers Console 核對所選 Mini App channel 與 Messaging API channel 的 provider ID。僅在兩者確實同屬一個 provider 時，設定所選環境的 `LINE_MINI_APP_DEVELOPING_PROVIDER_ID`、`LINE_MINI_APP_REVIEW_PROVIDER_ID` 或 `LINE_MINI_APP_PUBLISHED_PROVIDER_ID`，以及 `LINE_MESSAGING_API_PROVIDER_ID`。兩個值須為相同的數字識別，並須配置 Firestore。缺少任一值、Firestore 或兩項不符時，啟動會回報配置錯誤。
 
 Cloud Build 以相對應的 `_MESSAGING_API_PROVIDER_ID` 和選用環境的 `_MINI_APP_<環境>_PROVIDER_ID` 傳入設定。在 LINE Developers Console 的 channel 頁面點選上層 Provider，從 Provider 頁網址的 `/provider/<ID>` 取得數字，並核對兩個 channel 都列在該 Provider 下。[實作與切換條件](../design/identity.md#實作進度與切換條件)
+
+服務程序需要明確設定 `RUNTIME_EXECUTION_ROLE`。本機只測靜態 smoke 時選 candidate；在隔離資源上做完整驗收時選 serving 並指定排程身分。部署、復原與驗證步驟見[執行角色與排程](cloud_run.md#執行角色與排程)。

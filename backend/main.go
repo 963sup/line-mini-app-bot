@@ -11,6 +11,10 @@ import (
 
 func main() {
 	if len(os.Args) > 1 {
+		if os.Getenv("K_SERVICE") != "" || os.Getenv("RUNTIME_EXECUTION_ROLE") != "" {
+			fmt.Fprintln(os.Stderr, "maintenance commands require a separate job or CLI process")
+			os.Exit(2)
+		}
 		switch os.Args[1] {
 		case "sync-line-navigation":
 			if len(os.Args) != 2 {

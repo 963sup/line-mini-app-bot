@@ -24,7 +24,8 @@
 2. 建立不可變映像與候選 revision。
 3. 核對 runtime env、Secret references、service account 與資料相容。
 4. 在不影響正式流量的條件下做健康、API 與核心流程 smoke。
-5. 確認回退 revision。
+5. 確認回退 revision。核對 candidate 的已註冊入口、正式 tags 與原流量。
+6. 晉升前讀回可信排程、目標、rollback revision 及隔離交付證據。依[執行角色與排程](../operations/cloud_run.md#執行角色與排程)用相同 digest 驗證 serving，再切換。
 
 ## 切換與觀察
 

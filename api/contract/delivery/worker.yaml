@@ -1,0 +1,26 @@
+{
+  "paths": {
+    "/internal/delivery": {
+      "post": {
+        "operationId": "recoverDelivery",
+        "summary": "Recover pending deliveries on a scheduled authenticated request",
+        "security": [
+          {
+            "workerIdentity": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Recovery batch completed"
+          },
+          "401": {
+            "description": "Invalid scheduler identity"
+          },
+          "503": {
+            "description": "Retry recovery"
+          }
+        }
+      }
+    }
+  }
+}

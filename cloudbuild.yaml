@@ -128,19 +128,16 @@ steps:
         esac
         "$$python" scripts/release/verify_candidate.py .artifacts/release/service.json "$$(cat .artifacts/release/candidate-tag)" .artifacts/release/candidate-revision "$$expected_liff"
         revision=$$(cat .artifacts/release/candidate-revision)
-        actual=$$(gcloud run revisions describe "$$revision" --region="${_REGION}" --project="$PROJECT_ID" --format='value(status.imageDigest)')
-        test "$$actual" = "$$(cat .artifacts/release/release-image)"
+        gcloud run revisions describe "$$revision" --region="${_REGION}" --project="$PROJECT_ID" --format=json > .artifacts/release/candidate.json
+        "$$python" scripts/release/revision_gate.py .artifacts/release
         "$$python" scripts/release/check_release.py "$COMMIT_SHA" .artifacts/release/release-build.json
         if [[ "${_PROMOTE}" == true ]]; then
           "$$python" scripts/release/promote.py "$PROJECT_ID" "${_REGION}" "${_SERVICE}" "$$expected_liff"
         fi
-        # Retain the lock if final readback cannot establish the traffic state.
         retain_lock=true
         gcloud run services describe "${_SERVICE}" --region="${_REGION}" --project="$PROJECT_ID" --format=json > .artifacts/release/service.json
-        expected=0
-        if [[ "${_PROMOTE}" == true ]]; then expected=100; fi
-        "$$python" -c 'import json,pathlib,sys; revision=pathlib.Path(".artifacts/release/candidate-revision").read_text(); traffic=json.load(open(".artifacts/release/service.json"))["status"]["traffic"]; assert sum(t.get("percent",0) for t in traffic if t.get("revisionName")==revision)==int(sys.argv[1])' "$$expected"
-        printf 'Build and SHA: %s; image: %s; revision: %s\n' "$$(cat .artifacts/release/release-owner)" "$$(cat .artifacts/release/release-image)" "$$(cat .artifacts/release/candidate-revision)"
+        "$$python" scripts/release/revision_gate.py .artifacts/release --final "${_PROMOTE}"
+        printf 'Build and SHA: %s; image: %s; candidate: %s\n' "$$(cat .artifacts/release/release-owner)" "$$(cat .artifacts/release/release-image)" "$$revision"
         retain_lock=false
       - deploy-candidate
       - run
@@ -149,6 +146,8 @@ steps:
       - '--project=$PROJECT_ID'
       - '--region=${_REGION}'
       - '--service-account=${_RUNTIME_SERVICE_ACCOUNT}@$PROJECT_ID.iam.gserviceaccount.com'
+      - --command=/server
+      - --args=
       - --port=8080
       - --startup-probe=tcpSocket.port=8080
       - --cpu=1
@@ -159,7 +158,7 @@ steps:
       - --concurrency=20
       - --timeout=100s
       - --deploy-health-check
-      - '--update-env-vars=^|^GOOGLE_CLOUD_PROJECT=$PROJECT_ID|LINE_MESSAGING_API_CHANNEL_ID=${_MESSAGING_API_CHANNEL_ID}|LINE_MESSAGING_API_PROVIDER_ID=${_MESSAGING_API_PROVIDER_ID}|LINE_MINI_APP_ENV=${_MINI_APP_ENV}|LINE_MINI_APP_DEVELOPING_CHANNEL_ID=${_MINI_APP_DEVELOPING_CHANNEL_ID}|LINE_MINI_APP_DEVELOPING_PROVIDER_ID=${_MINI_APP_DEVELOPING_PROVIDER_ID}|LINE_MINI_APP_DEVELOPING_LIFF_ID=${_MINI_APP_DEVELOPING_LIFF_ID}|LINE_MINI_APP_DEVELOPING_ENDPOINT_URL=${_MINI_APP_DEVELOPING_ENDPOINT_URL}|LINE_MINI_APP_REVIEW_CHANNEL_ID=${_MINI_APP_REVIEW_CHANNEL_ID}|LINE_MINI_APP_REVIEW_PROVIDER_ID=${_MINI_APP_REVIEW_PROVIDER_ID}|LINE_MINI_APP_REVIEW_LIFF_ID=${_MINI_APP_REVIEW_LIFF_ID}|LINE_MINI_APP_REVIEW_ENDPOINT_URL=${_MINI_APP_REVIEW_ENDPOINT_URL}|LINE_MINI_APP_PUBLISHED_CHANNEL_ID=${_MINI_APP_PUBLISHED_CHANNEL_ID}|LINE_MINI_APP_PUBLISHED_PROVIDER_ID=${_MINI_APP_PUBLISHED_PROVIDER_ID}|LINE_MINI_APP_PUBLISHED_LIFF_ID=${_MINI_APP_PUBLISHED_LIFF_ID}|LINE_MINI_APP_PUBLISHED_ENDPOINT_URL=${_MINI_APP_PUBLISHED_ENDPOINT_URL}|OBJECT_QUANTITY_PUBSUB_TOPIC=${_OBJECT_QUANTITY_PUBSUB_TOPIC}|AI_DOCUMENT_MODEL=gpt-4.1-mini|SUMMARY_PROVIDER=${_SUMMARY_PROVIDER}|SUMMARY_MODEL=${_SUMMARY_MODEL}|SUMMARY_TASK_QUEUE=${_SUMMARY_TASK_QUEUE}|SUMMARY_TASK_URL=${_SUMMARY_TASK_URL}|SUMMARY_TASK_SERVICE_ACCOUNT=${_SUMMARY_TASK_SERVICE_ACCOUNT}|LINE_MENU_STICKER_PACKAGE_ID=${_MENU_STICKER_PACKAGE_ID}|LINE_MENU_STICKER_ID=${_MENU_STICKER_ID}'
+      - '--update-env-vars=^|^RUNTIME_EXECUTION_ROLE=candidate|DELIVERY_SCHEDULER_ACCOUNT=${_DELIVERY_SCHEDULER_ACCOUNT}|GOOGLE_CLOUD_PROJECT=$PROJECT_ID|LINE_MESSAGING_API_CHANNEL_ID=${_MESSAGING_API_CHANNEL_ID}|LINE_MESSAGING_API_PROVIDER_ID=${_MESSAGING_API_PROVIDER_ID}|LINE_MINI_APP_ENV=${_MINI_APP_ENV}|LINE_MINI_APP_DEVELOPING_CHANNEL_ID=${_MINI_APP_DEVELOPING_CHANNEL_ID}|LINE_MINI_APP_DEVELOPING_PROVIDER_ID=${_MINI_APP_DEVELOPING_PROVIDER_ID}|LINE_MINI_APP_DEVELOPING_LIFF_ID=${_MINI_APP_DEVELOPING_LIFF_ID}|LINE_MINI_APP_DEVELOPING_ENDPOINT_URL=${_MINI_APP_DEVELOPING_ENDPOINT_URL}|LINE_MINI_APP_REVIEW_CHANNEL_ID=${_MINI_APP_REVIEW_CHANNEL_ID}|LINE_MINI_APP_REVIEW_PROVIDER_ID=${_MINI_APP_REVIEW_PROVIDER_ID}|LINE_MINI_APP_REVIEW_LIFF_ID=${_MINI_APP_REVIEW_LIFF_ID}|LINE_MINI_APP_REVIEW_ENDPOINT_URL=${_MINI_APP_REVIEW_ENDPOINT_URL}|LINE_MINI_APP_PUBLISHED_CHANNEL_ID=${_MINI_APP_PUBLISHED_CHANNEL_ID}|LINE_MINI_APP_PUBLISHED_PROVIDER_ID=${_MINI_APP_PUBLISHED_PROVIDER_ID}|LINE_MINI_APP_PUBLISHED_LIFF_ID=${_MINI_APP_PUBLISHED_LIFF_ID}|LINE_MINI_APP_PUBLISHED_ENDPOINT_URL=${_MINI_APP_PUBLISHED_ENDPOINT_URL}|OBJECT_QUANTITY_PUBSUB_TOPIC=${_OBJECT_QUANTITY_PUBSUB_TOPIC}|AI_DOCUMENT_MODEL=gpt-4.1-mini|SUMMARY_PROVIDER=${_SUMMARY_PROVIDER}|SUMMARY_MODEL=${_SUMMARY_MODEL}|SUMMARY_TASK_QUEUE=${_SUMMARY_TASK_QUEUE}|SUMMARY_TASK_URL=${_SUMMARY_TASK_URL}|SUMMARY_TASK_SERVICE_ACCOUNT=${_SUMMARY_TASK_SERVICE_ACCOUNT}|LINE_MENU_STICKER_PACKAGE_ID=${_MENU_STICKER_PACKAGE_ID}|LINE_MENU_STICKER_ID=${_MENU_STICKER_ID}'
       - --quiet
 
 images:
@@ -202,6 +201,7 @@ substitutions:
   _CHANNEL_ACCESS_TOKEN_VERSION: '2'
   # Configure the provider, matching model and all three task settings together.
   _OBJECT_QUANTITY_PUBSUB_TOPIC: ''
+  _DELIVERY_SCHEDULER_ACCOUNT: ''  # Required for promotion, scoped to the canonical recovery URL.
   _SUMMARY_PROVIDER: 'openai'
   _SUMMARY_MODEL: 'gpt-4.1-mini'
   _SUMMARY_TASK_QUEUE: 'projects/bubbly-area-513305-s0/locations/asia-east1/queues/line-summary-tasks'

@@ -3,6 +3,7 @@ package composition
 import (
 	"context"
 	"fmt"
+	"github.com/963sup/line-mini-app-bot/internal/platform/googleoidc"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -58,6 +59,6 @@ func Configure(ctx context.Context, mux *http.ServeMux, bot *lineplatform.Messag
 	}
 	s := New(db, channel, Dependencies{Model: modelAdapter, Sender: summaryline.SummaryDelivery{Bot: bot},
 		Queue: &cloudtasks.Queue{Client: auth, Name: queue, URL: target, ServiceAccount: email}})
-	mux.HandleFunc("POST /internal/summary", s.Worker(&cloudtasks.TokenVerifier{Audience: target, Email: email}))
+	mux.HandleFunc("POST /internal/summary", s.Worker(&googleoidc.Verifier{Audience: target, Email: email}))
 	return s, func(ctx context.Context) error { return s.RecoverPending(ctx, s.Run) }, nil
 }

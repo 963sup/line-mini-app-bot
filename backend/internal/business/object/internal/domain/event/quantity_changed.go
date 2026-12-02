@@ -23,6 +23,7 @@ type Revision struct {
 }
 
 type PendingRevision struct {
+	Claimed  bool
 	StoredAt time.Time
 	ID       string
 	Revision Revision

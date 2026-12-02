@@ -238,6 +238,12 @@
       "document": "docs/design/weather.md",
       "core": "backend/internal/business/weather/internal/domain/entity/forecast/forecast.go",
       "specification": "docs/design/weather.md"
+    },
+    "delivery": {
+      "contract": "delivery/worker.yaml",
+      "adapter": "backend/internal/bootstrap/delivery.go",
+      "core": "backend/internal/bootstrap/delivery.go",
+      "specification": "docs/operations/cloud_run.md"
     }
   },
   "operations": [
@@ -1920,6 +1926,20 @@
         "backend/internal/business/summary/internal/adapter/messaging/cloudtasks/queue.go"
       ],
       "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+    },
+    {
+      "operationId": "recoverDelivery",
+      "audience": "internal",
+      "method": "POST",
+      "path": "/internal/delivery",
+      "owner": "delivery",
+      "adapter": "backend/internal/bootstrap/delivery.go",
+      "handler": "scheduledDelivery",
+      "core": "backend/internal/bootstrap/delivery.go",
+      "specification": "docs/operations/cloud_run.md",
+      "consumers": [
+        "scripts/release/promote.py"
+      ]
     }
   ],
   "events": [
@@ -2151,7 +2171,8 @@
     "/api/v1/session/refresh": "Existing session action.",
     "/api/v1/teams/{teamId}/line-binding": "Singleton LINE chat link for a Team.",
     "/api/v1/teams/{teamId}/management": "Singleton management scope of a LINE team.",
-    "/internal/summary": "Existing internal worker action; do not rename task URL."
+    "/internal/summary": "Existing internal worker action; do not rename task URL.",
+    "/internal/delivery": "Authenticated scheduled recovery"
   },
   "diagnostics": [
     {

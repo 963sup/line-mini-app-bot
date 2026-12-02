@@ -15,6 +15,7 @@
 !scripts/release/release_lock.py
 !scripts/release/verify_candidate.py
 !scripts/release/promote.py
+!scripts/release/revision_gate.py
 !scripts/db/
 !scripts/db/ensure_firestore.py
 !firestore.indexes.json

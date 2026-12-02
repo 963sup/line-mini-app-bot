@@ -561,3 +561,65 @@ func TestOutboxProgressesPastMalformedAndRejectedEvents(t *testing.T) {
 		t.Fatalf("restart scan: %+v %v", rows, err)
 	}
 }
+
+func TestConcurrentQuantityClaimFencesPublisher(t *testing.T) {
+	ctx, store, _ := emulatorStore(t)
+	rev := event.Revision{ChannelID: store.ChannelID, Version: 2, ObjectID: strings.Repeat("c", 32), RepositoryID: strings.Repeat("a", 32)}
+	if _, err := store.quantityOutbox().Doc(quantityEventID(rev)).Set(ctx, rev); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := store.PendingQuantityEvents(ctx)
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("pending %v %v", rows, err)
+	}
+	type result struct {
+		item event.PendingRevision
+		ok   bool
+		err  error
+	}
+	done := make(chan result, 2)
+	for range 2 {
+		go func() { item, ok, err := store.ClaimQuantityEvent(ctx, rows[0]); done <- result{item, ok, err} }()
+	}
+	var winner event.PendingRevision
+	n := 0
+	for range 2 {
+		r := <-done
+		if r.err != nil {
+			t.Fatal(r.err)
+		}
+		if r.ok {
+			n++
+			winner = r.item
+		}
+	}
+	if n != 1 {
+		t.Fatalf("publish grants = %d", n)
+	}
+	current, err := store.PendingQuantityEvents(ctx)
+	if err != nil || len(current) != 1 {
+		t.Fatal(current, err)
+	}
+	if _, ok, err := store.ClaimQuantityEvent(ctx, current[0]); ok || err != nil {
+		t.Fatalf("fresh overlapping claim %v %v", ok, err)
+	}
+	// A crashed publisher can be replaced after its claim expires. Its
+	// original acknowledgement cannot remove the replacement's event.
+	if _, err := store.quantityOutbox().Doc(winner.ID).Update(ctx, []firestore.Update{{Path: "deliveryClaimedAt", Value: time.Now().Add(-2 * time.Minute)}}); err != nil {
+		t.Fatal(err)
+	}
+	expired, err := store.PendingQuantityEvents(ctx)
+	if err != nil || len(expired) != 1 {
+		t.Fatal(expired, err)
+	}
+	replacement, ok, err := store.ClaimQuantityEvent(ctx, expired[0])
+	if err != nil || !ok {
+		t.Fatalf("expired claim %v %v", ok, err)
+	}
+	if err := store.AcknowledgeQuantityEvent(ctx, winner); err == nil {
+		t.Fatal("stale publisher removed new claim")
+	}
+	if err := store.AcknowledgeQuantityEvent(ctx, replacement); err != nil {
+		t.Fatal(err)
+	}
+}

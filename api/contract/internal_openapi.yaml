@@ -13,6 +13,9 @@
   "paths": {
     "/internal/summary": {
       "$ref": "./summary/worker.yaml#/paths/~1internal~1summary"
+    },
+    "/internal/delivery": {
+      "$ref": "./delivery/worker.yaml#/paths/~1internal~1delivery"
     }
   },
   "components": {
