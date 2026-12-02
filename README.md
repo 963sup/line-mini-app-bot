@@ -1,61 +1,61 @@
 # LINE MINI App Bot
 
-LINE MINI App Bot 是 Go 與 Next.js monorepo，整合 LINE Messaging API、MINI App、Firestore 與 Google Cloud。正式形態為單一 Go service，在 Cloud Run 同時提供 HTTP API、Webhook 與靜態輸出的前端。
+LINE MINI App Bot is a Go and Next.js monorepo that integrates the LINE Messaging API, LINE MINI App, Firestore, and Google Cloud. In production, a single Go service on Cloud Run serves the HTTP API, webhook, and statically exported frontend.
 
-## 專案結構
+## Project structure
 
-| 路徑                | 責任                                                    |
-| ------------------- | ------------------------------------------------------- |
-| `backend/`          | Go 業務模組、身分、平台 adapter、transport 與 bootstrap |
-| `api/`              | OpenAPI 契約、產生設定與 TypeScript client              |
-| `frontend/miniapp/` | Next.js Pages Router MINI App                           |
-| `assets/`           | Rich Menu 等應用資產                                    |
-| `scripts/db/`       | Firestore 設定工具                                      |
-| `docs/`             | 現行工程文件                                            |
+| Path                | Responsibility                                                          |
+| ------------------- | ----------------------------------------------------------------------- |
+| `backend/`          | Go business modules, identity, platform adapters, transport, and wiring |
+| `api/`              | OpenAPI contracts, code generation configuration, and TypeScript client |
+| `frontend/miniapp/` | Next.js Pages Router MINI App                                           |
+| `assets/`           | Application assets, including LINE Rich Menu assets                     |
+| `scripts/db/`       | Firestore configuration tools                                           |
+| `docs/`             | Current engineering documentation                                       |
 
-後端入口是 `backend/main.go`，依賴在 `backend/internal/bootstrap/` 組裝。HTTP 契約以 `api/contract/` 為權威來源。
+The backend entry point is `backend/main.go`. Dependencies are wired in `backend/internal/bootstrap/`. The authoritative HTTP contracts are in `api/contract/`.
 
-## 架構
+## Architecture
 
-- [文件索引](docs/README.md)
-- [架構總覽](docs/architecture/overview.md)
-- [架構邊界與依賴方向](docs/architecture/boundaries.md)
-- [整合架構](docs/architecture/integration.md)
-- [LINE 技術整合架構](docs/architecture/line.md)
-- [部署架構](docs/architecture/deployment.md)
-- [架構決策](docs/decisions/README.md)
+- [Documentation index](docs/README.md)
+- [Architecture overview](docs/architecture/overview.md)
+- [Architecture boundaries and dependency direction](docs/architecture/boundaries.md)
+- [Integration architecture](docs/architecture/integration.md)
+- [LINE integration architecture](docs/architecture/line.md)
+- [Deployment architecture](docs/architecture/deployment.md)
+- [Architecture decisions](docs/decisions/README.md)
 
-專案採模組化單體與輕量 Hexagonal Architecture。業務規則留在 Domain／Application；HTTP、LINE、Firestore 與雲端 SDK 由 Adapter 隔離；Bootstrap 只負責組裝。
+The project uses a modular monolith with a lightweight hexagonal architecture. The domain and application layers contain business rules. Adapters isolate HTTP, LINE, Firestore, and cloud SDKs. Bootstrap wires the components together.
 
-## 技術
+## Technology
 
-| 範圍       | 技術                                                              |
+| Area       | Technology                                                        |
 | ---------- | ----------------------------------------------------------------- |
-| Backend    | Go、`net/http`、Firestore、Cloud Storage、OpenTelemetry           |
-| Frontend   | Next.js、React、TypeScript、Tailwind CSS                          |
-| Contract   | OpenAPI、oapi-codegen、openapi-typescript                         |
-| Platform   | LINE Messaging API、LINE MINI App／LIFF                           |
-| Deployment | Docker、Cloud Build、Artifact Registry、Cloud Run、Secret Manager |
+| Backend    | Go, `net/http`, Firestore, Cloud Storage, OpenTelemetry           |
+| Frontend   | Next.js, React, TypeScript, Tailwind CSS                          |
+| Contract   | OpenAPI, oapi-codegen, openapi-typescript                         |
+| Platform   | LINE Messaging API, LINE MINI App with LIFF                       |
+| Deployment | Docker, Cloud Build, Artifact Registry, Cloud Run, Secret Manager |
 
-精確版本以 [Go module](backend/go.mod)、[frontend package](frontend/miniapp/package.json)、[API client package](api/client/package.json) 與 `pnpm-lock.yaml` 為準。
+See the [Go module](backend/go.mod), [frontend package](frontend/miniapp/package.json), [API client package](api/client/package.json), and `pnpm-lock.yaml` for exact versions.
 
-## 設定
+## Configuration
 
-服務不會自動載入 `.env`。環境變數名稱與範例見 [.env.example](.env.example)，解析與必填條件以 `backend/internal/bootstrap/` 為準。正式秘密必須透過受控環境或 Secret Manager 注入，不得提交 LINE token、channel secret、API key 或雲端憑證。
+The service does not load `.env` automatically. See the variable names and examples in [`.env.example`](.env.example). The parsing logic and requirements are defined in `backend/internal/bootstrap/`. Inject production secrets through a controlled environment or Secret Manager. Never commit LINE tokens, channel secrets, API keys, or cloud credentials.
 
-- [設定管理](docs/operations/configuration.md)
-- [安全規範](docs/standards/security.md)
-- [外部系統](docs/references/external_systems.md)
+- [Configuration management](docs/operations/configuration.md)
+- [Security standards](docs/standards/security.md)
+- [External systems](docs/references/external_systems.md)
 
-## 開發與驗證
+## Development and verification
 
-從儲存庫根目錄安裝 workspace 依賴：
+Install workspace dependencies from the repository root.
 
 ```bash
 scripts/tooling/node.sh pnpm install --frozen-lockfile
 ```
 
-依變更範圍執行：
+Select the checks that match the scope of your changes.
 
 ```bash
 scripts/tooling/go.sh -C backend test ./...
@@ -66,32 +66,32 @@ scripts/tooling/node.sh pnpm --filter @repo/miniapp test
 git diff --check
 ```
 
-完整儲存庫驗證使用 `scripts/tooling/node.sh pnpm verify`，執行前請依[驗證流程](docs/workflows/verification.md#完整儲存庫驗證)準備瀏覽器環境與契約基準。
+Run `scripts/tooling/node.sh pnpm verify` for full repository verification. Set up the browser environment and contract baselines first, as described in the [verification workflow](docs/workflows/verification.md#%E5%AE%8C%E6%95%B4%E5%84%B2%E5%AD%98%E5%BA%AB%E9%A9%97%E8%AD%89).
 
-實際任務與建置入口以目前 `package.json`、Go module 及 [CI workflow](.github/workflows/check.yml) 為準。工具成功不代表 LINE、Firestore、Cloud Run 或真實裝置已完成整合驗收。
+Use the current `package.json`, Go module, and [CI workflow](.github/workflows/check.yml) for task and build commands. Verify integrations with LINE, Firestore, Cloud Run, and physical devices separately.
 
-- [開發流程](docs/workflows/development.md)
-- [重構流程](docs/workflows/refactoring.md)
-- [驗證流程](docs/workflows/verification.md)
-- [發布流程](docs/workflows/release.md)
-- [貢獻指南](CONTRIBUTING.md)
-- [安全問題回報](SECURITY.md)
+- [Development workflow](docs/workflows/development.md)
+- [Refactoring workflow](docs/workflows/refactoring.md)
+- [Verification workflow](docs/workflows/verification.md)
+- [Release workflow](docs/workflows/release.md)
+- [Contributing guide](CONTRIBUTING.md)
+- [Security reporting](SECURITY.md)
 
-## 工程規範
+## Engineering standards
 
-- [共通工程決策](docs/standards/engineering.md)
-- [文件](docs/standards/documentation.md)
-- [架構](docs/standards/architecture.md)
-- [後端](docs/standards/backend.md)
-- [前端](docs/standards/frontend.md)
+- [Engineering decisions](docs/standards/engineering.md)
+- [Documentation](docs/standards/documentation.md)
+- [Architecture](docs/standards/architecture.md)
+- [Backend](docs/standards/backend.md)
+- [Frontend](docs/standards/frontend.md)
 - [API](docs/standards/api.md)
-- [安全](docs/standards/security.md)
-- [測試](docs/standards/testing.md)
+- [Security](docs/standards/security.md)
+- [Testing](docs/standards/testing.md)
 
-根 [AGENTS.md](AGENTS.md) 提供 Agent 執行入口；各模組指引只補充當地要求。
+The root [AGENTS.md](AGENTS.md) provides repository-wide agent guidance. Module guides add requirements specific to their directories.
 
-## 儲存庫分析
+## Repository analysis
 
-可按需使用 scoped Repomix bundle 或程式圖協助定位，但結果必須回到目前原始碼、契約與測試核對。聚合輸出放在儲存庫外或忽略路徑，不得把它當成正確性或整合證據。
+Use scoped Repomix bundles or code graphs to locate relevant code when needed. Verify the results against the current source, contracts, and tests. Store aggregated output outside the repository or in an ignored directory. Use source verification and integration tests as evidence of correctness.
 
-本專案尚未選擇開源授權；權利依 [LICENSE](LICENSE) 保留。
+The project has not adopted an open-source license. Rights are reserved under [LICENSE](LICENSE).

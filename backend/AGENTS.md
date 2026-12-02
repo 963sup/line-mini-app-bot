@@ -1,6 +1,6 @@
 # Backend guide
 
-- Use the [domain index](../docs/architecture/boundaries.md#業務目錄索引) to identify who owns each business decision and its data. For cross-domain operations, check the transaction contracts and bootstrap wiring on the same page.
+- Use the [domain index](../docs/architecture/boundaries.md#%E6%A5%AD%E5%8B%99%E7%9B%AE%E9%8C%84%E7%B4%A2%E5%BC%95) to identify who owns each business decision and its data. For cross-domain operations, check the transaction contracts and bootstrap wiring on the same page.
 - Place feature-specific HTTP, LINE, CLI, model, and database implementations in the owning domain's `internal/business/<domain>/adapter` directory. Identity owns the session lifecycle. Attendance owns the attendance rich menu. Look in transport for shared protocol parsing and in bootstrap for process startup, shutdown, and wiring.
 - Follow the [backend standards](../docs/standards/backend.md) and [architecture standards](../docs/standards/architecture.md). For LINE entry points and wiring, consult the [package responsibilities](../docs/architecture/line.md) and [interaction standards](../docs/standards/line_interactions.md).
-- Select [backend architecture tests](../docs/workflows/verification.md#後端架構測試) and [Firestore emulator tests](../docs/workflows/verification.md#firestore-emulator-整合測試) according to the scope of the change.
+- Select [backend architecture tests](../docs/workflows/verification.md#%E5%BE%8C%E7%AB%AF%E6%9E%B6%E6%A7%8B%E6%B8%AC%E8%A9%A6) and [Firestore emulator tests](../docs/workflows/verification.md#firestore-emulator-%E6%95%B4%E5%90%88%E6%B8%AC%E8%A9%A6) according to the scope of the change.

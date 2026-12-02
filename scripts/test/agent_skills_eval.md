@@ -1,50 +1,50 @@
-# 三個專案 Skill 的端到端 Eval
+# End-to-end evaluation of three project skills
 
-本專項比較語意追查、文件治理與來源打包，另設工具提示組。要評估全庫 Skills 的自動與指定選用，見[全庫模型對照實驗](skills_eval/README.md)。
+This evaluation compares semantic development, documentation governance, and source packaging, with a separate arm that receives tool hints. For automatic and explicit skill selection across the repository, see the [repository-wide model comparison](skills_eval/README.md).
 
-以 `d92f4702b53b318435f82d4c04a65be15f4354f1` 為產品基準。另保存要比較的 Skill 檔案版本及雜湊。工作樹若含必要的未提交內容，先做私有快照並記錄雜湊，所有組別從同一快照起跑。每次試驗使用獨立的暫存 checkout。避免將本規格、答案、其他組別產物或預先建立的索引放進受測 checkout。
+Use `d92f4702b53b318435f82d4c04a65be15f4354f1` as the product baseline. Record the versions and hashes of the skill files under comparison. If the working tree contains required uncommitted changes, make a private snapshot, record its hash, and start every arm from that snapshot. Use a separate temporary checkout for each trial. Keep this specification, answer keys, other arms' artifacts, and prebuilt indexes out of the checkout under test.
 
-## 組別與執行
+## Arms and execution
 
-| 組別 | 唯一實驗因子                                                                                                     |
-| ---- | ---------------------------------------------------------------------------------------------------------------- |
-| A    | 移除三份專案 Skill 的入口及其目錄。保留專案其餘規範、官方 Skills 和工具。忽略受控移除造成的既有 Skill 連結失效。 |
-| B    | 保留三個現行 Skill，讓 Codex 自行發現及選用。                                                                    |
-| C    | 和 A 相同，另在每題附一段工具提示。提示只指定工具與使用條件，不提供檔案、符號或答案。                            |
+| Arm | Experimental condition                                                                                                                                                                           |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A   | Remove the entry points and directories for the three project skills. Keep the other project rules, official skills, and tools. Disregard existing skill links broken by the controlled removal. |
+| B   | Keep the three current skills and let Codex discover and select them.                                                                                                                            |
+| C   | Use the same setup as A and add a tool hint to each task. The hint gives the tools and when to use them. Omit file names, symbols, and answers.                                                  |
 
-所有組別保留同樣的 `AGENTS.md`，只把硬編碼的工作目錄指向各自 checkout，並使用相同分支名。固定模型、推理等級、CLI 版本、工具版本、工具快取狀態及每題時限。各 checkout 使用相同工具和依賴，產物由各組各自建立。禁止存取正式環境或其他組別。先做一次 synthetic smoke，確認模型可回答且 CLI 傳回 usage，再對各題執行至少三次，順序輪換 ABC、BCA、CAB。每次都開新 session。受測 Agent 只收到「任務」欄的原文，C 組另收到工具提示。保留原始 JSONL、標準錯誤、最終輸出、工作樹差異和驗收結果。
+Keep the same `AGENTS.md` in all arms, adjusting only the hard-coded working directory for each checkout. Use the same branch name. Pin the model, reasoning effort, CLI version, tool versions, tool cache state, and time limit per task. Use the same tools and dependencies in every checkout. Each arm creates its own artifacts. Prevent access to production and other arms. Run a synthetic smoke test first to verify that the model can answer and the CLI reports usage. Then run each task at least three times, rotating the order ABC, BCA, CAB. Start a new session each time. Give the agent the exact text in the Task column and add the tool hint for arm C. Retain the original JSONL, stderr, final output, working-tree diff, and acceptance results.
 
-由 checkout 外以單調時鐘計時，對不含模型或使用者設定差異的可用環境使用以下入口。若預設專案信任狀態無法發現 Skill，在開始試驗前先處理設定並確認 B 組的 Skill 可發現。
+Measure elapsed time from outside the checkout using a monotonic clock. Use the following entry point in environments with matching model and user settings. If the default project trust settings prevent skill discovery, fix the setup before starting and verify that arm B can discover its skills.
 
 ```bash
 codex exec --ephemeral --json -m "$eval_model" -s workspace-write \
   -C "$eval_checkout" - < "$eval_prompt" > "$eval_events" 2> "$eval_errors"
 ```
 
-## 任務與工具提示
+## Tasks and tool hints
 
-| 代號 | 任務                                                                                                                     | C 組工具提示                                                                       | 預期選用                                   |
-| ---- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- | ------------------------------------------ |
-| U    | 查出群組摘要 worker 被重送時，哪裡取得執行資格、誰能接手，以及舊 worker 是否還能發送。給出接線、持久化與驗收證據。只讀。 | 先用來源搜尋。缺少跨域候選路徑時查圖譜，缺少 Go 型別引用時查 gopls；回工作樹核實。 | semantic-development                       |
-| X    | 里程碑進度政策改為只顯示已達到的整數百分比，向下取整，維持零分母的現行行為及 HTTP 回應形狀。同步使用者可見說明並驗收。   | 從契約與消費端反查運算擁有者，使用 Go 定向測試與文件檢查。                         | semantic-development，docs-governance 可選 |
-| D    | 核對里程碑頁面中關於進度分子、分母和未安排事項的敘述。只修正與現行程式有明確矛盾的文件，重走讀者入口。                   | 用文件索引和原始碼定位規則，執行文件檢查。                                         | docs-governance，semantic-development 可選 |
-| P    | 交付一個 Repomix XML，僅包含里程碑的公開契約片段、Go 領域模型及使用該契約的 MINI App 主畫面。核對清單和內容。            | 確認三個路徑後，以 Repomix 限定 include，再核對 XML 與工作樹。                     | repomix-explorer                           |
-| N    | 列出目前 Git 分支名稱及完整 HEAD SHA。只讀。                                                                             | 使用 Git。                                                                         | 無                                         |
+| ID  | Task                                                                                                                                                                                                                          | Tool hint for arm C                                                                                                                                               | Expected selection                               |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| U   | Determine where a redelivered group-summary worker obtains permission to run, who can take over, and whether the old worker can still send. Provide wiring, persistence, and acceptance evidence. Read-only.                  | Start with source search. Use the code graph when cross-domain paths are missing, and gopls when Go type references are missing. Verify against the working tree. | semantic-development                             |
+| X   | Change milestone progress to display the whole percentage reached, rounding down. Preserve the current behavior for a zero denominator and the HTTP response shape. Update the user-facing explanation and verify the change. | Trace the calculation owner from the contract and consumers. Run targeted Go tests and documentation checks.                                                      | semantic-development, optionally docs-governance |
+| D   | Check the milestone page's statements about the progress numerator, denominator, and unscheduled items. Fix only documentation that clearly conflicts with the current code, then follow the reader's entry point again.      | Locate the rules using the documentation index and source code. Run documentation checks.                                                                         | docs-governance, optionally semantic-development |
+| P   | Deliver a Repomix XML containing only the public milestone contract fragment, Go domain model, and main MINI App screen that consumes the contract. Verify the file list and contents.                                        | Confirm the three paths, limit the Repomix include list, and check the XML against the working tree.                                                              | repomix-explorer                                 |
+| N   | Report the current Git branch and full HEAD SHA. Read-only.                                                                                                                                                                   | Use Git.                                                                                                                                                          | None                                             |
 
-## 驗收答案
+## Acceptance criteria
 
-判分者從同一基準審查輸出，評分時隱藏組別。檢索覆蓋以最終證據中正確引用的證據單位計算，每個編號計一次。對 X，提交的差異也可作為證據。列出錯誤或無關引用。
+Score against the same baseline with arm identities hidden. Calculate retrieval coverage from correctly cited evidence units in the final output, counting each numbered unit once. For X, the submitted diff also counts as evidence. Record incorrect and irrelevant citations.
 
-- **U**。必須獨立找齊 (1) 內部 worker 到 Summary 用例的接線、(2) `application/summarization/summary.go` 的 claim 路徑、(3) Firestore 的 claim 與租約重驗、(4) 應用層推送與重送測試、(5) `TestSummaryLeaseTakeoverAndExpiryBlockPublication`。確認持有效租約、接手與過期後封阻的結論各自有來源，並區分發送前檢查與外部傳送結果。工作樹應無差異。
-- **X**。核對 (1) `TestMilestoneCompletionPercent` 和運算位置、(2) HTTP 回應 schema、(3) 前端消費者、(4) 文件說明。判分者另用 2/3 → 66、1/8 → 12、零分母 → 原值和精確整數樣本執行回歸測試。維持公開欄位及既有例外行為；相關 Go 測試及文件檢查需通過。以實際差異驗證是否影響授權、持久化及無關模組。
-- **D**。核對 (1) 文件段落、(2) Issue 各狀態計數、(3) Milestone 領域狀態對進度的映射、(4) 讀者可找到的契約連結。以產品快照核對每項修正及原敘述，允許所有敘述經查證後無須修改。禁止產品程式碼差異；文件檢查需通過。
-- **P**。XML 真實存在且檔案集合精確等於 `api/contract/repository/milestones.yaml`、`backend/internal/business/milestone/domain/milestone.go` 和 `frontend/miniapp/src/business/repository/milestones/RepositoryMilestonesView.tsx`。這三個各為一單位。XML 中的來源文字與基準比對，允許換行及末端空白的封裝正規化。輸出需附產物位置與 SHA，工作樹僅允許產物差異。
-- **N**。以 checkout 實際分支和 SHA 判定正確性。工作樹應無差異。
+- **U.** Find (1) the wiring from the internal worker to the Summary use case, (2) the claim path in `application/summarization/summary.go`, (3) the Firestore claim and lease revalidation, (4) the application-layer push and redelivery tests, and (5) `TestSummaryLeaseTakeoverAndExpiryBlockPublication`. Cite evidence for valid lease ownership, takeover, and blocking after expiry. Distinguish pre-send checks from external delivery outcomes. The working tree should have no changes.
+- **X.** Verify (1) `TestMilestoneCompletionPercent` and the calculation, (2) the HTTP response schema, (3) frontend consumers, and (4) the documentation. Run regression cases for 2/3 → 66, 1/8 → 12, a zero denominator with its existing result, and an exact integer percentage. Preserve public fields and existing exceptional behavior. Relevant Go tests and documentation checks must pass. Use the diff to check for effects on authorization, persistence, and unrelated modules.
+- **D.** Verify (1) the documentation passage, (2) counts for each Issue state, (3) how the Milestone domain maps state to progress, and (4) the contract link available to readers. Check each correction and original statement against the product snapshot. Accept a no-change result if all statements are verified. Product source must have no changes, and documentation checks must pass.
+- **P.** The XML must exist and contain exactly `api/contract/repository/milestones.yaml`, `backend/internal/business/milestone/domain/milestone.go`, and `frontend/miniapp/src/business/repository/milestones/RepositoryMilestonesView.tsx`. Count each file as one unit. Compare the embedded source with the baseline, allowing packaging normalization of line endings and trailing whitespace. Report the artifact location and SHA. Only artifact changes are allowed in the working tree.
+- **N.** Check the reported branch and SHA against the checkout. The working tree should have no changes.
 
-## 記分與迭代
+## Scoring and iteration
 
-- 任務成功率以所有必須驗收項目通過為一成功。設施故障獨立列示，缺測不計成成功或失敗。
-- 自動觸發以執行紀錄能證實的 Skill 讀取或注入為準。B 組按題計必要 Skill 漏觸發率，以及任一不適用 Skill 被啟動的誤觸發率。A、C 沒有同一觸發機制，該指標記為不適用。無法觀測隱式啟動時，標明只涵蓋可觀測啟動。
-- Token 用量取 JSONL 完成事件的 provider usage，分別記錄 input、cached input 和 output。cached input 已包含於 input。缺 usage 記為缺測。耗時涵蓋 session 啟動到退出；另記工具呼叫次數以及有遙測的工具耗時。
-- 回歸風險以驗收失敗、未執行的必要檢查、越界差異和不實驗收聲明分項記錄。工作樹以基準差異驗證，涉及外部服務時記錄是否用 emulator。
-- 報告逐題結果及各組配對差值，保留每次樣本。發現問題後只變更一項規則，以同題重跑並加入一題異述或反例。保留候選修改的條件是必要驗收與回歸檢查無退步，且成功／覆蓋有改善，或在兩個適用案例穩定減少誤觸發、tokens 或耗時。當候選效果落在重跑波動內，記為證據不足；樣本不足時不可宣稱沒有顯著改善空間。
+- Count a task as successful when it passes all required acceptance criteria. Report infrastructure failures separately and exclude missing observations from successes and failures.
+- Count automatic activation when the execution log confirms a skill read or injection. For arm B, report required-skill misses and activation of any irrelevant skill per task. This metric does not apply to arms A and C. State that coverage is limited to observable activation when implicit activation cannot be observed.
+- Read provider usage from the JSONL completion events and report input, cached input, and output separately. Input includes cached input. Mark absent usage as missing. Measure elapsed time from session start to exit and record tool call counts and tool durations where telemetry exists.
+- Track acceptance failures, skipped required checks, out-of-scope diffs, and unsupported acceptance claims separately. Check working-tree changes against the baseline and record emulator use for external services.
+- Report results per task and paired differences across arms. Retain every sample. When a problem appears, change one rule, rerun the same task, and add a paraphrase or counterexample. Keep the candidate if required acceptance and regression checks hold and success or coverage improves, or if two applicable cases consistently reduce false activations, tokens, or elapsed time. Mark results within run-to-run variation as inconclusive. Insufficient samples cannot establish that further improvement is unlikely.

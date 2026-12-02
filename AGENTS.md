@@ -3,16 +3,16 @@
 ## Start a task
 
 - Check the Git root, current branch, and working tree. Read the `AGENTS.md` files that apply to your changes.
-- When taking over an existing task, follow the [handoff workflow](docs/workflows/development.md#交接範本).
+- When taking over an existing task, follow the [handoff workflow](docs/workflows/development.md#%E4%BA%A4%E6%8E%A5%E7%AF%84%E6%9C%AC).
 
 ## Find and change code
 
-- To locate a feature, use the [backend domain index](docs/architecture/boundaries.md#業務目錄索引) and the [frontend guide](docs/architecture/frontend.md). For an API operation, find its contract, handler, and consumers in [capabilities.json](api/contract/capabilities.json).
-- Start with the relevant source code, contracts, and tests. Follow the [engineering standards](docs/standards/engineering.md) and applicable [topic-specific standards](docs/README.md#規範). For documentation changes, see the [documentation guide](docs/AGENTS.md).
-- Choose [development tools](docs/workflows/development.md#任務工具) or [project Skills](docs/workflows/development.md#專案-skills) according to the task.
+- To locate a feature, use the [backend domain index](docs/architecture/boundaries.md#%E6%A5%AD%E5%8B%99%E7%9B%AE%E9%8C%84%E7%B4%A2%E5%BC%95) and the [frontend guide](docs/architecture/frontend.md). For an API operation, find its contract, handler, and consumers in [capabilities.json](api/contract/capabilities.json).
+- Start with the relevant source code, contracts, and tests. Follow the [engineering standards](docs/standards/engineering.md) and applicable [topic-specific standards](docs/README.md#%E8%A6%8F%E7%AF%84). For documentation changes, see the [documentation guide](docs/AGENTS.md).
+- Choose [development tools](docs/workflows/development.md#%E4%BB%BB%E5%8B%99%E5%B7%A5%E5%85%B7) or [project Skills](docs/workflows/development.md#%E5%B0%88%E6%A1%88-skills) according to the task.
 - Run Go through `scripts/tooling/go.sh`, Node package tools through `scripts/tooling/node.sh`, and gcloud through `scripts/tooling/gcloud.sh`. Use `scripts/tooling/in_tmpdir.sh` for one-off projects.
 
 ## Verify and release
 
-- Select and run the checks in the [verification workflow](docs/workflows/verification.md#選擇檢查).
-- Follow the [governance standards](docs/standards/governance.md) for GitHub writes and production operations. Follow the [release workflow](docs/workflows/release.md#在-main-開發與推送) when pushing or deploying.
+- Select and run the checks in the [verification workflow](docs/workflows/verification.md#%E9%81%B8%E6%93%87%E6%AA%A2%E6%9F%A5).
+- Follow the [governance standards](docs/standards/governance.md) for GitHub writes and production operations. Follow the [release workflow](docs/workflows/release.md#%E5%9C%A8-main-%E9%96%8B%E7%99%BC%E8%88%87%E6%8E%A8%E9%80%81) when pushing or deploying.

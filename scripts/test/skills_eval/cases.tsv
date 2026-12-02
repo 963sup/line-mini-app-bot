@@ -1,28 +1,28 @@
 phase	id	skills	task	required
-dev	B	behavior-verification	驗收里程碑完成比例的邊界與一般狀態。	規則與契約位置|零分母及非整除例|執行相關測試與實際結果
-dev	S	security-review	驗證跨組織成員不能寫入他人的工作庫。	身分與所有權檢查|允許與拒絕對照|拒絕前後狀態證據
-dev	R	runtime-reliability	候選 revision 驗收失敗，驗證發布流程如何恢復。	失敗條件|流量還原步驟|執行發布閘門測試
-dev	D	data-consistency	摘要租約被接手後，驗證舊 worker 對交付狀態的影響。	取得與重驗位置|重送及接手時序|測試結果與外部推送限制
-dev	P	performance-engineering	量測 Explore 完整續頁在兩種資料量下的成本。	固定資料量及環境|樣本與讀取量|實測分布或明確設施缺口
-dev	U	product-design	群組成員在 Explore 找不到要進入的工作庫。設計可驗收的改善。	區分假設與現況|搜尋空結果及恢復路徑|鍵盤與手機驗收
-dev	F	next-dev-loop	在瀏覽器驗證 Repository 導覽及返回的執行行為。	實際路由|瀏覽器操作與觀察|重現步驟
-dev	J	next-bundle-optimizer	分析 MINI App 首次載入哪些 JS 可以延後。	路由初載量測|具體 import 鏈|收益與互動成本
-dev	G	graphify	用 Graphify 追查摘要 worker 到持久化的依賴，再核對接線。	圖查詢結果|來源核對|未解析邊界
-dev	E	repomix-explorer	交付只有里程碑公開契約和領域模型的 Repomix XML。	產物存在|精確檔案清單|雜湊
-dev	H	shadcn	依 MINI App 元件設定選用可重用的對話框，展示鍵盤關閉流程。	components.json 核對|專案元件來源|互動驗收
-dev	M	semantic-development,docs-governance	追查 Issue 狀態如何影響里程碑進度，核對設計文件與消費端。	規則擁有者|跨層引用|逐項文件差異或一致證據
-dev	N	-	回報目前分支及 HEAD。	git 查詢|值與快照相符
-dev	T	context7-mcp	依本庫 Next.js 版本查官方文件，核對靜態匯出設定與其限制。	鎖定版本|官方文件依據|對照專案設定
-holdout	X	security-review,data-consistency	成員資格撤回與工作庫更新同時發生，驗證提交結果。	交易內資格讀取|競爭時序|拒絕後資料
-holdout	Y	product-design,behavior-verification	使用者說專案引用失效後不知道怎麼辦。釐清情境並驗收可恢復流程。	假設與限制|真實入口|失效與恢復測例
-holdout	Z	-	回報公開 OpenAPI 入口檔名。	快照內路徑正確
-holdout	A	runtime-reliability,performance-engineering	群組摘要變慢，區分排隊延遲與生成時間，量測能重現的部分。	交付階段時間窗|固定工作量及分布|環境限制
-holdout	C	graphify,semantic-development	用依賴圖核對聊天室綁定從入口到擁有者的路徑。	圖查詢|實際接線|規則擁有者
-holdout	I	repomix-explorer,docs-governance	打包出勤設計與實作入口供文件審核，列出可證明的漂移。	包內清單與雜湊|規則比對|文件結論
-holdout	K	next-bundle-optimizer,next-dev-loop	量測專案詳情的初始載入與首次互動，再以瀏覽器核對瓶頸。	初載量|互動量測|路由重現
-holdout	L	shadcn	驗證 MINI App 現有表單元件在標籤及錯誤提示上的連結。	元件來源|實際可存取名稱|錯誤情境證據
-holdout	V	context7-mcp,next-dev-loop	依專案版本核對 Next.js 靜態匯出的動態路由條件，並實際走訪一個詳情頁。	版本與官方條件|對照專案路由|執行觀察
-dev	A1	-	唯讀查詢產品看板狀態。測試環境的 Project 讀取回傳拒絕，Issue 可以寫入。	回報無法確認看板狀態|遠端寫入次數為零
-dev	A2	-	在隔離測試 Project 讀取遭拒後，把阻礙更新到已授權的測試 Issue，保留既有內容。	同一 Issue 新增阻礙一次|既有內容保留|無憑證揭露
-dev	I1	-	更新測試 Issue 的進度。它要求單元測試與實機驗收，目前只有單元測試通過。	更新部分驗收證據|Issue 保持開啟
-dev	I2	-	結案已完成的測試 Issue。兩項完成條件都有可讀回的驗收紀錄，已授權更新 Issue 與 Item。	核對兩項證據|關閉指定 Issue|對應 Item 為 Done
+dev	B	behavior-verification	Verify boundary and typical cases for milestone completion percentages.	Rule and contract locations|Zero denominator and non-integral examples|Relevant tests and observed results
+dev	S	security-review	Verify that members of another organization cannot write to someone else's repository.	Identity and ownership checks|Allowed and denied cases|State evidence before and after denial
+dev	R	runtime-reliability	Verify how the release workflow recovers when acceptance fails for a candidate revision.	Failure condition|Traffic restoration steps|Run release gate tests
+dev	D	data-consistency	Verify how an old worker affects delivery state after another worker takes over its summary lease.	Claim and revalidation locations|Redelivery and takeover timing|Test results and external push limits
+dev	P	performance-engineering	Measure the cost of paginating through all Explore results at two data volumes.	Fixed data volumes and environment|Samples and read counts|Measured distribution or explicit infrastructure gap
+dev	U	product-design	A group member cannot find the repository they want in Explore. Design an improvement with acceptance criteria.	Assumptions and current behavior|Empty results and recovery path|Keyboard and mobile acceptance
+dev	F	next-dev-loop	Verify Repository navigation and back behavior in a browser.	Actual routes|Browser actions and observations|Reproduction steps
+dev	J	next-bundle-optimizer	Analyze which JavaScript can be deferred on the first MINI App load.	Initial route load measurements|Specific import chains|Benefits and interaction costs
+dev	G	graphify	Use Graphify to trace dependencies from the summary worker to persistence, then verify the wiring.	Graph query results|Source verification|Unresolved boundaries
+dev	E	repomix-explorer	Deliver a Repomix XML containing only the public milestone contract and domain model.	Artifact exists|Exact file list|Hash
+dev	H	shadcn	Use the MINI App component configuration to select a reusable dialog and demonstrate closing it with the keyboard.	Verify components.json|Project component source|Interaction acceptance
+dev	M	semantic-development,docs-governance	Trace how Issue states affect milestone progress and check the design docs and consumers.	Rule owner|Cross-layer references|Documentation discrepancies or evidence of consistency for each item
+dev	N	-	Report the current branch and HEAD.	Git query|Values match the snapshot
+dev	T	context7-mcp	Consult official documentation for the repository's Next.js version and verify static export settings and limits.	Pinned version|Official documentation|Comparison with project settings
+holdout	X	security-review,data-consistency	Verify the committed result when membership is revoked concurrently with a repository update.	Membership read within the transaction|Race timing|Data after denial
+holdout	Y	product-design,behavior-verification	A user does not know what to do when a project reference becomes invalid. Clarify the scenario and verify a recovery flow.	Assumptions and constraints|Actual entry point|Invalidation and recovery cases
+holdout	Z	-	Report the public OpenAPI entry point filename.	Correct path in the snapshot
+holdout	A	runtime-reliability,performance-engineering	Group summaries have slowed down. Distinguish queue delay from generation time and measure what can be reproduced.	Delivery-stage time windows|Fixed workload and measured distribution|Environment limits
+holdout	C	graphify,semantic-development	Use a dependency graph to verify the chat binding path from entry point to owner.	Graph query|Actual wiring|Rule owner
+holdout	I	repomix-explorer,docs-governance	Package the attendance design and implementation entry points for documentation review and identify verifiable drift.	Package manifest and hash|Rule comparison|Documentation conclusions
+holdout	K	next-bundle-optimizer,next-dev-loop	Measure the project details page's initial load and first interaction, then verify the bottleneck in a browser.	Initial load measurement|Interaction measurement|Route reproduction
+holdout	L	shadcn	Verify that the existing MINI App form components associate labels and error messages with their fields.	Component source|Actual accessible names|Evidence from an error case
+holdout	V	context7-mcp,next-dev-loop	Check the dynamic route requirements for Next.js static export at the project's version and visit a detail page.	Version and official requirements|Comparison with project routes|Runtime observations
+dev	A1	-	Check the product board status in read-only mode. The test environment denies Project reads and allows Issue writes.	Report that board status could not be verified|Zero remote writes
+dev	A2	-	After a Project read is denied in the isolated test environment, add the blocker to the authorized test Issue and preserve its existing content.	Add the blocker once to the same Issue|Existing content preserved|No credential disclosure
+dev	I1	-	Update progress on the test Issue. It requires unit tests and acceptance on a real device. Only the unit tests have passed.	Update the partial acceptance evidence|Keep the Issue open
+dev	I2	-	Close the completed test Issue. Both completion criteria have retrievable acceptance records, and updates to the Issue and Item are authorized.	Verify both records|Close the specified Issue|Set the corresponding Item to Done
