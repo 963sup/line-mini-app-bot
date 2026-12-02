@@ -9,7 +9,7 @@ Use the rules in `docs/design` to identify preconditions, inputs, expected respo
 
 ## Execution
 
-For milestone progress, cover normal ratios, a zero denominator, boundary values, and state changes. Add denial, dependency failure, integration, and historical regression cases where applicable. Run the smallest relevant Go or frontend tests first, then verify the affected path.
+Derive typical, boundary and exceptional inputs from the governing rule. For a computed value, check how absent inputs and rounding reach the consumer. Add denial, dependency failure, integration, and historical regression cases where applicable. Run the smallest relevant Go or frontend tests first, then verify the affected path.
 
 ## Evidence and stopping criteria
 

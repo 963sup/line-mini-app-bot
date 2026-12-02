@@ -34,6 +34,9 @@ else:
             name = element.attrib["path"]
             if name not in hashes or name in selected or digest(Path(name)) != hashes[name]:
                 raise SystemExit(f"Bundled source changed or is outside the snapshot: {name}")
+            source = Path(name).read_text(encoding="utf-8-sig").strip()
+            if (element.text or "") != source:
+                raise SystemExit(f"Bundled content differs from the working tree: {name}")
             selected[name] = hashes[name]
         element.clear()
     if not selected:

@@ -23,6 +23,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/963sup/line-mini-app-bot/internal/business/milestone"
 	milestonecomposition "github.com/963sup/line-mini-app-bot/internal/business/milestone/composition"
 
 	"cloud.google.com/go/firestore"
@@ -98,7 +99,8 @@ func (p *profileExternal) Send(context.Context, string, string, string) error {
 
 // Opt in explicitly: this measures a fresh, single-client loopback emulator.
 // It counts returned documents (not billed reads or index entries).
-func TestEmulatorPerformanceBaseline(t *testing.T) {
+func performanceClient(t *testing.T) (context.Context, *firestore.Client, *profileRPC) {
+	t.Helper()
 	if os.Getenv("LINE_PERF_BASELINE") != "1" {
 		t.Skip("set LINE_PERF_BASELINE=1 to measure emulator workloads")
 	}
@@ -113,12 +115,17 @@ func TestEmulatorPerformanceBaseline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer conn.Close()
+	t.Cleanup(func() { conn.Close() })
 	client, err := firestore.NewClient(ctx, "line-performance", option.WithGRPCConn(conn))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer client.Close()
+	t.Cleanup(func() { client.Close() })
+	return ctx, client, trace
+}
+
+func TestEmulatorPerformanceBaseline(t *testing.T) {
+	ctx, client, trace := performanceClient(t)
 	for _, size := range []int{10, 100} {
 		t.Run(fmt.Sprint(size), func(t *testing.T) {
 			channel := fmt.Sprintf("perf-%d-%d", size, time.Now().UnixNano())
@@ -210,6 +217,68 @@ func TestEmulatorPerformanceBaseline(t *testing.T) {
 				t.Fatalf("unexpected model/push counts: %+v", external)
 			}
 			t.Logf("Summary stub calls per job: model=1 push=1 input_bytes=%d (tokens not measured)", external.payload/21)
+		})
+	}
+}
+
+// Isolate the actual projection and also measure it through the authorized detail read.
+func TestMilestoneCountBaseline(t *testing.T) {
+	ctx, client, trace := performanceClient(t)
+	for _, size := range []int{0, 10, 100, 1000, 5000} {
+		t.Run(fmt.Sprint(size), func(t *testing.T) {
+			channel := client.Collection("channels").NewDoc()
+			rid := strings.Repeat("1", 32)
+			parent := channel.Collection("repositories").Doc(rid)
+			actor := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+			_, err := parent.Create(ctx, map[string]any{"id": rid, "ownerType": "USER", "ownerId": actor, "status": "ACTIVE", "version": 1})
+			if err != nil {
+				t.Fatal(err)
+			}
+			repos := repocomposition.New(client, channel.ID, repocomposition.Dependencies{})
+			service := milestonecomposition.New(client, channel.ID, milestonecomposition.Dependencies{
+				ResolveScope: repos.ContentScope, AllowsRepository: repos.AllowsRepository, CountIssues: issuecomposition.MilestoneIssueCounts,
+			})
+			m, err := service.Create(ctx, actor, rid, "milestone-baseline-key", milestone.Content{Title: "Baseline"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			// One additional completed issue belongs to a different milestone.
+			batch := client.Batch()
+			states := []string{"open", "in_progress", "completed"}
+			for i := 0; i <= size; i++ {
+				id := fmt.Sprintf("%032x", i+1)
+				target, state := m.ID, states[i%len(states)]
+				if i == size {
+					target, state = "other", "completed"
+				}
+				batch.Set(parent.Collection("issues").Doc(id), map[string]any{
+					"schemaVersion": 1, "id": id, "repositoryId": rid, "milestoneId": target, "state": state,
+				})
+				if (i+1)%400 == 0 || i == size {
+					if _, err := batch.Commit(ctx); err != nil {
+						t.Fatal(err)
+					}
+					batch = client.Batch()
+				}
+			}
+			measurePath(t, trace, "count", func(_ int) error {
+				return client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+					c, err := issuecomposition.MilestoneIssueCounts(tx, parent, m.ID)
+					if err == nil && (c.Open != int64((size+2)/3) || c.InProgress != int64((size+1)/3) || c.Completed != int64(size/3)) {
+						return fmt.Errorf("unexpected issue counts: %+v", c)
+					}
+					return err
+				}, firestore.ReadOnly)
+			})
+			measurePath(t, trace, "detail", func(_ int) error {
+				request, cancel := context.WithTimeout(ctx, 12*time.Second)
+				defer cancel()
+				item, err := service.Get(request, actor, rid, m.ID)
+				if err == nil && (item.IssueCount != int64(size) || item.CompletedIssueCount != int64(size/3)) {
+					return fmt.Errorf("unexpected milestone counts: %+v", item)
+				}
+				return err
+			})
 		})
 	}
 }

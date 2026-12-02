@@ -9,18 +9,7 @@ Keep secrets, tool caches, and generated analysis output out of Git. Report vuln
 
 ## Development and verification
 
-```bash
-scripts/tooling/node.sh pnpm install --frozen-lockfile
-scripts/tooling/go.sh -C backend test ./...
-scripts/tooling/go.sh -C backend vet ./...
-scripts/tooling/node.sh pnpm --filter @repo/miniapp check
-scripts/tooling/node.sh pnpm --filter @repo/miniapp test
-git diff --check
-```
-
-For documentation-only changes, run `scripts/tooling/node.sh pnpm docs:check` as described in the release workflow.
-
-Use the current manifests, Go module, and CI workflow for the actual commands. Limit formatting changes to the files in scope.
+Install dependencies using the [project setup](README.md#development-and-verification). Choose commands and prerequisites from the [verification workflow](docs/workflows/verification.md#選擇檢查). For documentation changes, run `scripts/tooling/node.sh pnpm docs:check`. Limit formatting changes to the files in scope.
 
 ## Analysis and commits
 

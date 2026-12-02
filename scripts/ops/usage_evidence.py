@@ -2,6 +2,7 @@
 import argparse
 import json
 import subprocess
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 from urllib.error import HTTPError
 from urllib.parse import urlencode
@@ -35,7 +36,8 @@ def main():
     for field in ("project", "region", "service", "queue"):
         parser.add_argument("--" + field, required=True)
     args = parser.parse_args()
-    token = subprocess.check_output(["gcloud", "auth", "print-access-token"], text=True).strip()
+    gcloud = Path(__file__).resolve().parents[1] / "tooling/gcloud.sh"
+    token = subprocess.check_output([gcloud, "auth", "print-access-token"], text=True).strip()
     end = datetime.now(timezone.utc) - timedelta(minutes=5)
     window = {"interval.startTime": (end - timedelta(days=1)).isoformat(), "interval.endTime": end.isoformat()}
     run = f' AND resource.labels.service_name="{args.service}" AND resource.labels.location="{args.region}"'

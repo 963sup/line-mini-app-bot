@@ -14,13 +14,20 @@ def verify(lines, packages):
             event = json.loads(line)
         except (ValueError, TypeError) as error:
             raise ValueError(f"Invalid go test JSON at line {number}") from error
+        if not isinstance(event, dict):
+            raise ValueError(f"Expected a go test object at line {number}")
         package, test, action = event.get("Package"), event.get("Test"), event.get("Action")
+        # go test -json interleaves BuildEvents (ImportPath) and TestEvents (Package).
+        if action in ("build-output", "build-fail") and event.get("ImportPath"):
+            if action == "build-fail":
+                failures.append(f"{event['ImportPath']}: build-fail")
+            continue
         if not package or not action:
             raise ValueError(f"Missing go test event identity at line {number}")
         if test:
             if action in ("skip", "fail"):
                 failures.append(f"{package}/{test}: {action}")
-            if action == "pass":
+            if action == "pass" and package in expected:
                 passed.add((package, test))
         elif action == "fail":
             failures.append(f"{package}: fail")

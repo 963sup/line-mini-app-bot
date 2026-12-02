@@ -17,15 +17,7 @@ The backend entry point is `backend/main.go`. Dependencies are wired in `backend
 
 ## Architecture
 
-- [Documentation index](docs/README.md)
-- [Architecture overview](docs/architecture/overview.md)
-- [Architecture boundaries and dependency direction](docs/architecture/boundaries.md)
-- [Integration architecture](docs/architecture/integration.md)
-- [LINE integration architecture](docs/architecture/line.md)
-- [Deployment architecture](docs/architecture/deployment.md)
-- [Architecture decisions](docs/decisions/README.md)
-
-The project uses a modular monolith with a lightweight hexagonal architecture. The domain and application layers contain business rules. Adapters isolate HTTP, LINE, Firestore, and cloud SDKs. Bootstrap wires the components together.
+The project uses a modular monolith with a lightweight hexagonal architecture. The domain and application layers contain business rules. Adapters isolate HTTP, LINE, Firestore, and cloud SDKs. Bootstrap wires the components together. See the [architecture overview](docs/architecture/overview.md) and [documentation index](docs/README.md).
 
 ## Technology
 
@@ -55,18 +47,7 @@ Install workspace dependencies from the repository root.
 scripts/tooling/node.sh pnpm install --frozen-lockfile
 ```
 
-Select the checks that match the scope of your changes.
-
-```bash
-scripts/tooling/go.sh -C backend test ./...
-scripts/tooling/go.sh -C backend vet ./...
-scripts/tooling/go.sh -C backend build ./...
-scripts/tooling/node.sh pnpm --filter @repo/miniapp check
-scripts/tooling/node.sh pnpm --filter @repo/miniapp test
-git diff --check
-```
-
-Run `scripts/tooling/node.sh pnpm verify` for full repository verification. Set up the browser environment and contract baselines first, as described in the [verification workflow](docs/workflows/verification.md#%E5%AE%8C%E6%95%B4%E5%84%B2%E5%AD%98%E5%BA%AB%E9%A9%97%E8%AD%89).
+Choose local checks from the [verification workflow](docs/workflows/verification.md#選擇檢查). Run `scripts/tooling/node.sh pnpm verify` for full repository verification. Set up the browser environment and contract baselines first, as described in the [verification workflow](docs/workflows/verification.md#%E5%AE%8C%E6%95%B4%E5%84%B2%E5%AD%98%E5%BA%AB%E9%A9%97%E8%AD%89).
 
 Use the current `package.json`, Go module, and [CI workflow](.github/workflows/check.yml) for task and build commands. Verify integrations with LINE, Firestore, Cloud Run, and physical devices separately.
 
@@ -79,16 +60,7 @@ Use the current `package.json`, Go module, and [CI workflow](.github/workflows/c
 
 ## Engineering standards
 
-- [Engineering decisions](docs/standards/engineering.md)
-- [Documentation](docs/standards/documentation.md)
-- [Architecture](docs/standards/architecture.md)
-- [Backend](docs/standards/backend.md)
-- [Frontend](docs/standards/frontend.md)
-- [API](docs/standards/api.md)
-- [Security](docs/standards/security.md)
-- [Testing](docs/standards/testing.md)
-
-The root [AGENTS.md](AGENTS.md) provides repository-wide agent guidance. Module guides add requirements specific to their directories.
+Find the applicable [engineering and domain standards](docs/README.md#規範) in the documentation index. The root [AGENTS.md](AGENTS.md) provides repository-wide agent guidance. Module guides add requirements specific to their directories.
 
 ## Repository analysis
 

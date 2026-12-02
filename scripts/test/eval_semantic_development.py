@@ -8,6 +8,7 @@ import re
 import subprocess
 import tempfile
 import time
+from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[2]
 CASES = {
@@ -15,9 +16,9 @@ CASES = {
         ("backend/internal/business/issue",),
         r"func .*ApplyAuthorizedUpdate|issueentity\.ApplyAuthorizedUpdate|func TestManagedIssueLifecycle",
         {
-            "backend/internal/business/issue/domain/entity/issue.go",
-            "backend/internal/business/issue/application/command/issue.go",
-            "backend/internal/business/issue/domain/entity/issue_test.go",
+            "backend/internal/business/issue/internal/domain/entity/issue.go",
+            "backend/internal/business/issue/internal/application/command/issue.go",
+            "backend/internal/business/issue/internal/domain/entity/issue_test.go",
         },
     ),
     "milestone_http_update": (
@@ -27,15 +28,16 @@ CASES = {
             "backend/internal/business/milestone",
             "frontend/miniapp/src/business/repository/milestones",
         ),
-        r'"operationId": "updateMilestone"|milestonehttp\.Register|func .* UpdateMilestone\(|func CheckUpdate|func TestRepositoryMilestoneLifecycle|'
+        r'"operationId": "updateMilestone"|milestone(?:http|composition)\.Register|func .* UpdateMilestone\(|func CheckUpdate|func TestRepositoryMilestoneLifecycle|'
         r'client\.PATCH\("/api/v1/repositories/\{repositoryId\}/milestones/\{id\}"',
         {
             "api/contract/repository/milestones.yaml",
             "backend/internal/bootstrap/server.go",
-            "backend/internal/business/milestone/adapter/firestore/milestones.go",
-            "backend/internal/business/milestone/adapter/firestore/milestones_test.go",
-            "backend/internal/business/milestone/adapter/http/routes.go",
-            "backend/internal/business/milestone/domain/milestone.go",
+            "backend/internal/business/milestone/composition/milestone.go",
+            "backend/internal/business/milestone/internal/adapter/firestore/milestones.go",
+            "backend/internal/business/milestone/internal/adapter/firestore/milestones_test.go",
+            "backend/internal/business/milestone/internal/adapter/http/routes.go",
+            "backend/internal/business/milestone/internal/domain/milestone.go",
             "frontend/miniapp/src/business/repository/milestones/RepositoryMilestonesView.tsx",
         },
     ),
@@ -44,14 +46,13 @@ CASES = {
         r'j, claimed, err := s\.Store\.Claim|func TestSummaryLeaseTakeoverAndExpiryBlockPublication|'
         r'func \(s \*Summary\) Claim|Claim\(context\.Context, string, string\) \(summaryentity\.Job, bool, error\)$',
         {
-            "backend/internal/business/summary/application/summarization/summary.go",
-            "backend/internal/business/summary/application/port/summarization/summary.go",
-            "backend/internal/business/summary/adapter/firestore/documents_test.go",
-            "backend/internal/business/summary/adapter/firestore/ports.go",
+            "backend/internal/business/summary/internal/application/summarization/summary.go",
+            "backend/internal/business/summary/internal/application/port/summarization/summary.go",
+            "backend/internal/business/summary/internal/adapter/firestore/documents_test.go",
+            "backend/internal/business/summary/internal/adapter/firestore/ports.go",
         },
     ),
 }
-PACK_FILE = re.compile(r'^<file path="([^"]+)">\n(.*?)^</file>$', re.MULTILINE | re.DOTALL)
 
 
 def run(*args, allowed=(0,), env=None):
@@ -101,8 +102,8 @@ def main():
                              env={**os.environ, "GO_INDEX_OUTPUT_PARENT": temporary})
                 index = Path(next(line.removeprefix("Go analysis directory: ") for line in
                                   output.splitlines() if line.startswith("Go analysis directory: ")))
-                xml = (index / "go.xml").read_text()
-                bundle = dict(PACK_FILE.findall(xml))
+                files = ElementTree.parse(index / "go.xml").findall(".//files/file")
+                bundle = {file.attrib["path"]: file.text or "" for file in files}
                 graph = index / "source/graphify-out/graph.json"
                 graph_paths = {node.get("source_file") for node in json.loads(graph.read_text())["nodes"]}
                 costs[variant] = {

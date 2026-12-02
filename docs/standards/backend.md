@@ -4,9 +4,10 @@
 
 ## 套件責任
 
-- `internal/business/<context>/domain`：實體、值、政策與純規則。
-- `internal/business/<context>/application`：用例協調與使用端 port。
-- `internal/business/<context>/adapter`：HTTP、LINE、Firestore 或其他技術轉譯。
+- `internal/business/<context>/internal/domain`：實體、值、政策與純規則。
+- `internal/business/<context>/internal/application`：用例協調與使用端 port。
+- `internal/business/<context>/internal/adapter`：HTTP、LINE、Firestore 或其他技術轉譯。
+- 跨領域使用對方公開的型別與能力。需要組裝該領域內部實作時，從該領域的 `composition` 套件接線。各領域實際提供的入口見[業務目錄索引](../architecture/boundaries.md#業務目錄索引)。
 - `internal/platform`：不擁有業務語意的共用技術能力。
 - `internal/transport`：共用傳輸入口。
 - `internal/bootstrap`：依賴組裝與程序生命週期。

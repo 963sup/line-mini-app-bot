@@ -10,7 +10,7 @@ Cloud Run 承載單一 Go service。部署由核准的 Cloud Build trigger 執�
 
 ## 候選與流量
 
-候選 revision 使用不可變映像 digest，先保持零正式流量。切流量前核對 runtime service account、環境變數、Secret 明確版本、CPU、最小實例、資料相容、背景工作與回退 revision。候選仍可能執行背景副作用，必須先確認 Pub/Sub、Cloud Tasks、去重鍵及舊版重試可共存。
+候選 revision 使用不可變映像 digest，先保持零正式流量。切流量前核對 runtime service account、環境變數、Secret 明確版本、CPU、最小實例、資料相容、背景工作與回退 revision。切換到 serving 前，確認 Pub/Sub、Cloud Tasks、去重鍵及舊版重試可共存。
 
 ### 執行角色與排程
 

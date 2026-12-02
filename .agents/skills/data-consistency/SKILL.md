@@ -13,4 +13,4 @@ For a Summary lease takeover, arrange two workers, a duplicate event, and a deli
 
 ## Evidence and stopping criteria
 
-Compare record counts, versions, pending events, and side-effect counts after each commit and retry. Pass only when all interleavings preserve the business invariants. If the emulator is unavailable, use a fake to verify application decisions and document which transaction isolation properties still need verification.
+Compare record counts, versions, pending events, and side-effect counts after each commit and retry. Identify the schedules exercised and the invariant checked after each one. Support broader concurrency claims with the transaction or version conditions in the implementation. If the emulator is unavailable, use a fake to verify application decisions and document which transaction isolation properties still need verification.

@@ -24,6 +24,7 @@ check worker "${WORKER_SHA:-$public_base}"
 
 python3 scripts/check/check_config.py --only build
 python3 scripts/test/test_release_gate.py
+python3 scripts/test/test_verification_evidence.py
 pnpm --filter @repo/miniapp check
 pnpm --filter @repo/miniapp test
 pnpm --filter @repo/miniapp build

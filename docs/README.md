@@ -66,6 +66,18 @@
 - [天氣預報](design/weather.md)
 - [Wiki](design/wiki.md)
 
+### 領域提案
+
+- [活動動態](design/activity_feed.md)
+- [稽核紀錄](design/audit_log.md)
+- [變更](design/change.md)
+- [協作](design/collaboration.md)
+- [整合](design/integration.md)
+- [通知](design/notification.md)
+- [規則集](design/ruleset.md)
+- [社交](design/social.md)
+- [業務流程](design/workflow.md)
+
 ### 共用模組設計
 
 - [業務共用模組](design/business_shared.md)
@@ -83,6 +95,7 @@
 - [重構流程](workflows/refactoring.md)
 - [shadcn MCP 元件實作](workflows/shadcn_mcp.md)
 - [Next.js MCP 診斷](workflows/nextjs_mcp.md)
+- [授權驗收清冊](workflows/authorization_acceptance.md)
 - [驗證流程](workflows/verification.md)
 - [全庫語意整合基線](workflows/verification.md#全庫語意整合基線)
 - [發布流程](workflows/release.md)
@@ -97,6 +110,7 @@
 ## 參考資料
 
 - [DDD 與 Hexagonal Architecture](references/ddd_hexagonal/README.md)
+- [GitHub 資源與授權對照](references/github_resources.md)
 - [外部系統](references/external_systems.md)
 
 分類與權威來源見[文件規範](standards/documentation.md#權威來源)。

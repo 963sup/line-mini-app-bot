@@ -45,7 +45,7 @@ Use only non-secret examples in `.env.example`. Inject real credentials securely
 
 Ignore rules control which files each tool includes. Revoke exposed secrets directly and handle already tracked files explicitly.
 
-Graphify and Repomix both exclude tools and installed copies under `.agents`, as well as `.claude`, `agent`, and `skills-lock.json`. Repomix explicitly includes `.agents/AGENTS.md` and `.agents/README.md` as exceptions. Inspect the actual output before sharing.
+Check the selected paths against the [Graphify exclusions](.graphifyignore) or [Repomix exclusions](.repomixignore), including any exceptions. Inspect the actual output before sharing.
 
 Keep existing security scans and exclusions in place when investigating coverage gaps.
 
