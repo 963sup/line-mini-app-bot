@@ -433,7 +433,7 @@ Firestore 所有權檢查新增出勤子集合、留言、物件收據及範本�
 
 ## 組織、聊天室授權及維運驗收
 
-本批完成 23 項，本機累計 191／195。四項 Repository 協作治理仍無正式入口，見下方缺口。
+本批完成 23 項，本機累計 191／195。當時四項 Repository 協作治理仍無正式入口，後續證據見下方驗收。
 
 | 操作                         | 個別證據                                                                                                                                                              |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -463,20 +463,31 @@ Firestore 所有權檢查新增出勤子集合、留言、物件收據及範本�
 
 [組織及團隊整合測試](../../backend/internal/business/organization/internal/adapter/http/routes_test.go) · [簽章邀請](../../backend/internal/business/membership/internal/adapter/firestore/invitations_test.go) · [兩類聊天室同意](../../backend/internal/bootstrap/room_approval_authorization_test.go) · [團隊群組觀察](../../backend/internal/bootstrap/line_extension_test.go) · [文件候選](../../backend/internal/business/object/internal/adapter/firestore/store_test.go) · [範本草稿](../../backend/internal/business/object/internal/adapter/http/drafts_test.go) · [PDF 後端](../../backend/internal/business/object/internal/adapter/http/document/pdf_text_extraction_test.go) · [PDF 前端](../../frontend/miniapp/tests/pdf_text_extraction.test.tsx) · [維運 CLI](../../backend/internal/business/authorization/internal/adapter/cli/operators_test.go) · [維運接線](../../backend/internal/bootstrap/maintenance_authorization_test.go) · [反查行為](../../backend/internal/bootstrap/identity_test.go)
 
-### Repository 協作治理缺口
+### Repository 協作治理驗收
 
-授予、查詢協作關係、變更角色及撤回都尚未取得正式產品入口和跨層契約。現有 `SetCollaboration` 根據當前庫與資格在交易內處理寫入，正式程式只有組裝方法的轉接，實際呼叫者是測試。既有庫內容與讀寫案例可驗證角色的生效和撤回結果；仍需定義可操作及可讀取的主體、正式回應與使用者流程，才能完成這四項驗收。[庫協作交易](../../backend/internal/business/repository/internal/adapter/firestore/collaboration.go) · [正式能力清冊](../../api/contract/capabilities.json)
+四項操作經正式 HTTP 路由、Identity 驗證、Bootstrap 接線與 Firestore Emulator 驗證。各操作有獨立子案例。完整的 MINI App 操作測試從儲存庫總覽進入，使用產生的 API client 觸發四項操作，核對版本、重試、CSRF 標頭及撤回結果。[HTTP 與 Firestore](../../backend/internal/bootstrap/repository_collaboration_test.go) · [前端流程](../../frontend/miniapp/tests/repository_editors.test.tsx)
 
-正式 LINE 渠道、正式 IAM 與訂閱端交付仍須環境證據。上述維運、渠道與發布案例只證明本機測試中的交易、呼叫順序及拒絕行為。
+| 操作         | 驗收案例                                              | 結果與狀態證據                                                                                                                                                       |
+| ------------ | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 授予         | `grant`                                               | 現任 Owner 可對有效帳號授予庫角色，授權、索引及稽核同交易生效。未登入、非 Owner、其他庫、對擁有者授權、無效帳號、個人庫越級及 Admin 提升均拒絕。相同請求只提交一次。 |
+| 查詢協作關係 | `query`、`query_pagination_and_insecure_cookie_write` | 現任 Owner 只取得該庫的直接授權及版本。非 Owner（含既有 Admin）無法讀名單。游標範圍隔離，分頁沒有重複帳號，唯讀查詢不改變資料。                                      |
+| 變更角色     | `change_role`、`parallel_role_changes`                | 現任 Owner 可用正確版本改角色，稽核保存前後角色。非 Owner、其他庫、Admin 提升與舊版本均拒絕。同一版本的並行變更只有一筆成功及一筆稽核。                              |
+| 撤回         | `revoke`                                              | 現任 Owner 撤回後，目標仍可讀取另外授權的庫，但無法再讀本庫。非 Owner、其他庫、舊版本均拒絕。撤回重送不改動稽核或之後重新授予的版本。                                |
+
+`inactive_and_transferred_owner` 比對四項入口在庫停用及 Owner 移交後的結果。拒絕後逐筆重讀授權、庫、索引與稽核版本，確認沒有變更。Cookie 無 CSRF 的寫入遭拒，使用有效 CSRF 則可提交。新 Admin 委派與邀請接受的政策留待單獨定義。[Repository 協作規則](../design/repository.md#協作治理) · [公開契約](../../api/contract/repository/repositories.yaml)
+
+本機逐操作由 191／195 增至 195／195，公開契約新增四項操作。21 個模組維持封裝，正式業務匯入圖仍有 40 條模組邊（含共用套件）、零跨模組私有匯入、零靜態模組循環。個人及組織 Owner 的授權決策在交易內完成，Identity 和 Organization 只提供交易讀取，Repository 提交自己的授權與稽核。正式 LINE、IAM 與 Pub/Sub 訂閱端交付仍須各自的環境證據。
 
 ## 全庫驗收
 
-- [ ] 核對未列入能力契約的背景工作、內部呼叫與入口。
-- [ ] 逐操作確定目標政策、關係、狀態限制及資料路徑。
-- [ ] 核對各入口與交易內政策並移除舊路徑。
-- [ ] 核對契約、設計、後端與前端授權語意。
-- [ ] 驗證允許、拒絕、撤權、隔離及拒絕後資料一致性。
-- [ ] 完成全庫建置、靜態檢查、單元、整合及端到端測試。
+- [x] 核對未列入能力契約的背景工作、內部呼叫與入口。
+- [x] 逐操作確定目標政策、關係、狀態限制及資料路徑。
+- [x] 核對正式入口、交易內政策與各資源的資料所有權。
+- [x] 核對契約、設計、後端與前端授權語意。
+- [x] 驗證允許、拒絕、撤權、隔離及拒絕後資料一致性。
+- [x] 完成全庫建置、靜態檢查、單元、整合及本機瀏覽器測試。
+- [ ] 取得正式 LINE 渠道及正式 IAM 的驗收證據。
+- [ ] 取得正式 Pub/Sub 訂閱端的交付證據。
 
 ## 背景工作與內部入口
 
@@ -542,7 +553,7 @@ TestRevocationAndExpiry 經 DELETE /api/v1/session 驗證跨來源與錯誤 CSRF
 | 瀏覽器靜態路由           |      19 |     0 |      19 | 16 個 MINI App 路由、診斷頁與 2 個資產前綴。公開取得頁面不能取得使用者業務資料。[路由清單](../../backend/internal/transport/http/browser/routes.go)                                                                                                                                                                                       |
 | **已識別入口與契約條目** | **160** | **3** | **157** | 每列須有業務依據、可達路徑及對應的反例證據。                                                                                                                                                                                                                                                                                              |
 
-本輪確認 3 項具體差異，修正 2 項文件衝突。Milestone 編輯由當前庫角色決定；Journal 發表由交易核對當前庫寫權。剩餘 1 項治理接線缺口：SetCollaboration 能建立、變更及撤回授權，但目前找不到測試以外的呼叫端，不能計為已交付的入口。[授權設計](../design/authorization.md) · [日誌設計](../design/journal.md) · [協作交易](../../backend/internal/business/repository/internal/adapter/firestore/collaboration.go)
+本輪確認 3 項具體差異，修正 2 項文件衝突。Milestone 編輯由當前庫角色決定；Journal 發表由交易核對當前庫寫權。當時只驗證到內部協作交易。後續新增的四項正式操作另見上方協作治理驗收。[授權設計](../design/authorization.md) · [日誌設計](../design/journal.md) · [協作交易](../../backend/internal/business/repository/internal/adapter/firestore/collaboration.go)
 
 仍待查核操作內不同欄位、命令與生命週期狀態的組合。正式 IAM 與 LINE 渠道身分不由本機測試背書。
 
@@ -556,7 +567,7 @@ TestRevocationAndExpiry 經 DELETE /api/v1/session 驗證跨來源與錯誤 CSRF
 | Issue 編輯             | 修改標題或內文、關閉、重開、更改關閉原因                                                                                                                                                   |       4 |        4 |     0 |
 | Issue 分工             | 初次指派、改派、解除指派                                                                                                                                                                   |       3 |        3 |     0 |
 | Issue 分類             | 加入標籤、移除標籤、設定或更換里程碑、解除里程碑                                                                                                                                           |       4 |        4 |     0 |
-| Repository 協作治理    | 授予、查詢協作關係、變更角色、撤回                                                                                                                                                         |       4 |        0 |     4 |
+| Repository 協作治理    | 授予、查詢協作關係、變更角色、撤回                                                                                                                                                         |       4 |        4 |     0 |
 | Wiki                   | 目錄、頁面、歷史、建立、修訂                                                                                                                                                               |       5 |        5 |     0 |
 | Weather                | 群組位置預報                                                                                                                                                                               |       1 |        1 |     0 |
 | Explore / Search       | 搜尋可曝光工作庫                                                                                                                                                                           |       1 |        1 |     0 |
@@ -564,7 +575,7 @@ TestRevocationAndExpiry 經 DELETE /api/v1/session 驗證跨來源與錯誤 CSRF
 | Milestone              | 列表、詳情、建立、修改內容、關閉、重開                                                                                                                                                     |       6 |        6 |     0 |
 | Repository Space       | 列表、詳情、建立                                                                                                                                                                           |       3 |        3 |     0 |
 | Object 讀取            | 物件列表、子物件列表、詳情、數量歷史、庫內範本列表與詳情                                                                                                                                   |       6 |        6 |     0 |
-| Journal 庫內讀取       | 列表、詳情                                                                                                                                                                                 |       2 |        1 |     0 |
+| Journal 庫內讀取       | 列表、詳情                                                                                                                                                                                 |       2 |        2 |     0 |
 | Project metadata       | 列表、詳情（含已連結庫識別）                                                                                                                                                               |       2 |        2 |     0 |
 | Identity               | 建立或輪換 Session、查詢本人、續期、撤銷                                                                                                                                                   |       4 |        4 |     0 |
 | Authorization 維運 CLI | 查詢群組指定、指定、撤銷                                                                                                                                                                   |       3 |        3 |     0 |
@@ -588,14 +599,14 @@ TestRevocationAndExpiry 經 DELETE /api/v1/session 驗證跨來源與錯誤 CSRF
 | Object 範本與文件      | 預備範本草稿、列出個人範本、建立個人範本、修訂個人範本、建立庫內範本、套用個人範本、套用庫內範本、抽取文件候選、內部 PDF 文字抽取                                                          |       9 |        9 |     0 |
 | Object 背景交付        | 發布已提交的數量事件、確認投遞後清除待送事件                                                                                                                                               |       2 |        2 |     0 |
 | 維運                   | 同步 LINE 導覽、執行 Firestore 連線檢查                                                                                                                                                    |       2 |        2 |     0 |
-| Journal 歷史群組       | 群組詳情、指定群組列表、跨可見群組列表                                                                                                                                                     |       3 |        1 |     0 |
+| Journal 歷史群組       | 群組詳情、指定群組列表、跨可見群組列表                                                                                                                                                     |       3 |        3 |     0 |
 | Identity 外部綁定      | 首次建立帳號與綁定、以有效綁定解析站內帳號、由站內帳號反查供應端 subject                                                                                                                   |       3 |        3 |     0 |
 | 出勤群組入口與狀態     | 核發打卡入口、核發請假入口、開始休息、結束休息、確認休息、查詢本人的漏下班狀態                                                                                                             |       6 |        6 |     0 |
-| **已拆解小計**         |                                                                                                                                                                                            | **195** |  **191** | **4** |
+| **已拆解小計**         |                                                                                                                                                                                            | **195** |  **195** | **0** |
 
 Issue 作者資格來自建立事實，須仍有本庫讀權。受指派人沒有取得作者權；改派後也不能憑舊指派取得管理權。關閉與重開可以由具讀權的作者或具 Triage 的協作者操作。指派須確認新受派人可讀；清空指派不要求已離開的前受派人仍可讀。標籤與里程碑變更均需 Triage，引用限同庫。複合更新必須以同一份現況判斷、驗版本再寫入。交易用例和領域實體現在共用同一個需 Triage 的欄位判定；原本領域函式單獨呼叫時可接受未授權分類，現已修正。[Issue 規格](../design/issue.md) · [交易用例](../../backend/internal/business/issue/internal/application/command/issue.go) · [領域反例](../../backend/internal/business/issue/internal/domain/entity/classification_test.go)
 
-協作者與擁有者有獨立生命週期。庫建立產生歸屬；個人庫協作只可授予 Write，組織庫按明確角色，管理者須具有該庫 Admin。受授者使用資源時每次重驗目前關係。角色變更影響下次操作，撤回後即使候選索引存在也不能讀取；庫停用時有效授權失效。授權治理有產品必要性，因為 Owner 必須能收回委派；保留 Firestore 交易，仍需核對治理流程由誰發起、受授人是否須接受，以及呼叫端可取得哪些關係資訊，才能設計入口。現有交易只證明持久化行為。[角色規格](../design/authorization.md) · [生命週期測試](../../backend/internal/business/repository/internal/adapter/firestore/collaboration_test.go)
+協作者與擁有者有獨立生命週期。受授者使用資源時，每次重新驗證目前角色與庫狀態。正式入口的角色限制、查詢規則及異動證據見上方協作治理驗收。[角色規格](../design/authorization.md) · [生命週期測試](../../backend/internal/business/repository/internal/adapter/firestore/collaboration_test.go)
 
 本輪新增拆解 15 個待驗原子操作，完整驗收淨增 0。前輪剩餘 1 個協作治理缺口，本輪新確認 1 個領域規則缺口並修正 1 個，已知未修正仍為 1 個。全庫原子操作總數及待驗總數尚未確定；18 僅涵蓋表中範圍。正式 LINE 渠道與 IAM 是外部驗證限制，其餘領域的拆解及本機反例仍可進行。
 
