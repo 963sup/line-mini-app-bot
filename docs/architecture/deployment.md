@@ -19,9 +19,11 @@ flowchart LR
 
 ## 部署路徑
 
-[建置設定](../../cloudbuild.yaml)在建立映像前核對完整 main SHA、trigger 的實際來源和該 SHA 的 push CI。候選部署使用不可變映像 digest、獨立 tag 與零正式流量。發布鎖以同一服務為範圍，涵蓋候選部署、LINE 選單與流量確認。[來源查驗](../../scripts/release/check_release.py)
+[建置設定](../../cloudbuild.yaml)在建立映像前核對完整 main SHA、trigger 的實際來源和該 SHA 的 push CI。候選部署使用不可變映像 digest、獨立 tag 與零正式流量。候選建置持有該服務的發布鎖，直到候選驗證及流量確認完成。[來源查驗](../../scripts/release/check_release.py)
 
-候選驗證會讀取 LIFF 設定、物件辨識靜態頁面與匿名本人查詢的 401 回應。建置參數 `_PROMOTE` 預設為 `false`，候選維持零流量。啟用晉升時，Published 候選驗證通過後切流量，再核對指定 revision 承接全部正式流量及正式網址。LINE 導航依[獨立同步流程](../operations/troubleshooting.md#rich-menu-發布與重試)發布。[候選驗證](../../scripts/release/verify_candidate.py) · [晉升與補償](../../scripts/release/promote.py)
+候選驗證會讀取 LIFF 設定、物件辨識靜態頁面與匿名本人查詢的 401 回應。候選建置要求 `_PROMOTE=false`，候選維持零流量。Published 候選由獨立核准的晉升建置以相同映像 digest 準備 serving revision，再由核准的啟用階段核對準備紀錄、切換並驗證正式流量。[晉升建置設定](../../cloudbuild-promote.yaml) · [Cloud Build 流程](../workflows/cloud_build.md)
+
+LINE 導航依[獨立同步流程](../operations/troubleshooting.md#rich-menu-發布與重試)發布。[候選驗證](../../scripts/release/verify_candidate.py) · [晉升與補償](../../scripts/release/promote.py)
 
 ## Runtime 設定
 
