@@ -133,5 +133,70 @@
     "operation": "GET /api/v1/owners/{ownerId}/projects/{id}/reference-state",
     "before": "6ec809ad942c3759f59dd16ff6bfb46f17cd5ff64eefa16901463e61d4684ca2",
     "after": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  {
+    "operation": "GET /api/v1/owners/{ownerType}/{ownerId}/projects",
+    "before": "3c5e24d138f606945869a1645a3d8821e96456f2c74bf9dc7f2de56be2a034e3",
+    "after": "5f35468e9db54f12f32b1624405597e3c5ea99ecdbb38f2c60d5051b199eb1f5"
+  },
+  {
+    "operation": "POST /api/v1/owners/{ownerType}/{ownerId}/projects",
+    "before": "f7c3fccfa7f576a89518a04f7e4919219c6de58c1f201082a8576ceddeb28cfb",
+    "after": "79c8802cfb44923915ab9ffad21a72da6304cf39137daca8e6c0ccc178b3a925"
+  },
+  {
+    "operation": "GET /api/v1/owners/{ownerType}/{ownerId}/projects/{id}",
+    "before": "98291ee80b15139f548afc2b7dd68a40bd4faa334f8e5cffa4c8ebe19650a5d5",
+    "after": "4482cf1c9ce9ad2bb40bbbef1a0c73cad3620abe4ddcc395465fb88bb0ba1e76"
+  },
+  {
+    "operation": "PATCH /api/v1/owners/{ownerType}/{ownerId}/projects/{id}",
+    "before": "202425601981171402bc205699267e378b84d8d329d70e9e7f79b4989a919355",
+    "after": "6c8f2e9defc67431ccf51ac274656785f551eedf1489fba51e4a8edbcd4546b4"
+  },
+  {
+    "operation": "GET /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items",
+    "before": "23749866fc54ac7d5a4448c70611e44c45e6ad1019e95229e60a7fb6c558edfb",
+    "after": "53903a263dc58692ef3bae752e5576b69b37b71c38098be41b52597d07c8fbd4"
+  },
+  {
+    "operation": "POST /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items",
+    "before": "a4160254d39b677222f0a2f868402e5e81dc44128df5aee24fcb03c1f3cc22d5",
+    "after": "8ae584ece3c51d97973e9cf6fa9b8ee7a117a5518f0ff0a1a9745ffa16ea7af6"
+  },
+  {
+    "operation": "DELETE /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items/{itemId}",
+    "before": "a8032b915c2dc15a3a1e4c92510f75a62218d422ac2b127f1eacae1fef99e1a5",
+    "after": "f72992b86f1bf950328e40db1d2f74bbd91198dce32df7ab920a51550536caf8"
+  },
+  {
+    "operation": "GET /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references",
+    "before": "b241230d280add1318355831fdd21825507e1105aad58a29478b00ec00110889",
+    "after": "aa02a3eb796d4faad8fde6055b1ea993c8f8f660fe38e4e10b8f762bb0c20d7f"
+  },
+  {
+    "operation": "POST /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references",
+    "before": "29c72c9a92a2c3172313a86eb00a208ffee6fc0b2499ab22f8ae1a254ca115bb",
+    "after": "b7ef961919b8553242c871260b7435098535af7409c166a15f080c94a695f075"
+  },
+  {
+    "operation": "DELETE /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId}",
+    "before": "b3bc5df295516be2132cf2c32ef577f8c7024f7428e5e1d1a7e0c71d2087a1aa",
+    "after": "f055d11fb79ac5b91434db8cc3a38a3596d77f838f5d306ae7f913770144ca41"
+  },
+  {
+    "operation": "GET /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId}/inspection-submissions",
+    "before": "529adc658765bbbb0b99a2f3ad405efe2c1f05e0f9aba1054c4ccc3c82f2263d",
+    "after": "9b3af6343b81c3cdb10808d832cd0855143e48c09edfbbb8778dcda3e364f593"
+  },
+  {
+    "operation": "POST /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId}/inspection-submissions",
+    "before": "1d8367bd4a921fb54d4d5d198e0a788ec05af8f4e413c2c059bad82b9e922832",
+    "after": "bdad811bbb753ed193dbe8ca613b5f54d314635c0a04ecea20e922dfcaea7cd9"
+  },
+  {
+    "operation": "GET /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/reference-state",
+    "before": "7a89106cd4818e6d3a45c83f70684cfb5efa2c3c95f6beb54dfe3ffb153781a0",
+    "after": "f2edd812e8bf35864f0a21e58af1849b0f458f9782c9ee992df6b442f96e1028"
   }
 ]
