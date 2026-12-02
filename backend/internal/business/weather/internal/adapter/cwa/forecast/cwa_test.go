@@ -1,7 +1,7 @@
 package cwa
 
 import (
-	weatherDomainEntityForecast "github.com/963sup/line-mini-app-bot/internal/business/weather/domain/entity/forecast"
+	weatherDomainEntityForecast "github.com/963sup/line-mini-app-bot/internal/business/weather/internal/domain/entity/forecast"
 )
 
 import (

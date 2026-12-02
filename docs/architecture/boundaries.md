@@ -106,8 +106,8 @@ HTTP 與 LINE 入口在啟動時接線。Group HTTP 與 Journal 的群組目錄�
 | [search](../../backend/internal/business/search/application/query/)          | 搜尋條件、名稱比對與查詢游標               | 從 Repository 讀取可曝光候選，向 Explore 回傳結果。                                     |
 | [summary](../../backend/internal/business/summary/application/)              | 訊息收集、摘要工作與交付進度               | LINE、工作佇列與模型透過各自 adapter 接入；Gemini 與 OpenAI 摘要在 adapter/summarizer。 |
 | [team](../../backend/internal/business/team/application/)                    | 團隊啟用、管理範圍、群組連結與指派         | Membership 管資格；交易中核對上層 Organization 或 Enterprise 狀態。                     |
-| [topic](../../backend/internal/business/topic/application/query/)            | 主題 slug 與可見主題查詢                   | 透過 Source.FindVisible 依操作者讀取；目前無本地 Firestore adapter。                    |
-| [weather](../../backend/internal/business/weather/domain/entity/forecast/)   | 天氣預報資料與呈現                         | CWA adapter 取得預報，LINE adapter 產生回應。                                           |
+| [topic](../../backend/internal/business/topic/)                              | 主題 slug 與可見主題查詢                   | 透過 Source.FindVisible 依操作者讀取；目前無本地 Firestore adapter。                    |
+| [weather](../../backend/internal/business/weather/)                          | 天氣預報資料與呈現                         | CWA adapter 取得預報，LINE adapter 產生回應。                                           |
 | [wiki](../../backend/internal/business/wiki/application/)                    | 知識庫頁面、標題、修訂與歷史               | Repository 提供存取範圍；Wiki 保存頁面與修訂。                                          |
 
 ## 業務套件的實際匯入

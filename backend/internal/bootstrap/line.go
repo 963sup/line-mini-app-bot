@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"os"
 	"strings"
-	"time"
 
 	attendanceline "github.com/963sup/line-mini-app-bot/internal/business/attendance/adapter/line"
 	membershipline "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/line"
@@ -19,8 +18,7 @@ import (
 	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
 	summaryline "github.com/963sup/line-mini-app-bot/internal/business/summary/adapter/line"
 	teamline "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/line"
-	"github.com/963sup/line-mini-app-bot/internal/business/weather/adapter/cwa/forecast"
-	weather "github.com/963sup/line-mini-app-bot/internal/business/weather/adapter/line/forecast"
+	"github.com/963sup/line-mini-app-bot/internal/business/weather"
 	lineplatform "github.com/963sup/line-mini-app-bot/internal/platform/line"
 	linetransport "github.com/963sup/line-mini-app-bot/internal/transport/line"
 	navigation "github.com/963sup/line-mini-app-bot/internal/transport/line/navigation"
@@ -32,10 +30,6 @@ func registerLINE(mux *http.ServeMux, config messagingConfig, bot *lineplatform.
 		return nil
 	}
 	lookup := bot.GroupName
-	var client weather.ForecastLookup
-	if key := os.Getenv("CWA_API_KEY"); key != "" {
-		client = &cwa.Client{APIKey: key, HTTP: &http.Client{Timeout: 3 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
-	}
 	var repositoryID func(context.Context, string) (string, error)
 	if repositories != nil {
 		repositoryID = repositories.Bindings.LinkedRepositoryID
@@ -55,7 +49,7 @@ func registerLINE(mux *http.ServeMux, config messagingConfig, bot *lineplatform.
 			summaries.Handler(),
 			{Handle: summaries.Collect, Failure: "summary temporarily unavailable"},
 			punches.Handler(),
-			weather.Handler(client),
+			weather.Handler(os.Getenv("CWA_API_KEY")),
 			objectline.Handler(appURL),
 			navigation.Menu{StickerPackageID: os.Getenv("LINE_MENU_STICKER_PACKAGE_ID"), StickerID: os.Getenv("LINE_MENU_STICKER_ID"), PrivateActions: attendanceline.NavigationActions()}.Handler(appURL, endpointURL, repositoryID),
 		},

@@ -9,8 +9,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
-
 	"github.com/963sup/line-mini-app-bot/internal/business/identity/application/session"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
@@ -198,10 +196,7 @@ func (a *Authenticator) refreshSession(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	accountID, _, ok := a.actor(w, r, authentication.Principal(current.User), true)
-	if !ok {
-		return
-	}
+	accountID := string(current.AccountID)
 	value, err := a.Sessions.Refresh(r.Context(), cookies[0].Value, tokens[0], accountID)
 	if err != nil {
 		a.sessionError(w, err)

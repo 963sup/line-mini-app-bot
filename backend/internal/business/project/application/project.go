@@ -26,7 +26,7 @@ func (s *Service) authorizeOwnerScope(ctx context.Context, actor, ownerType, id 
 		return projectApplicationPort.Scope{}, projectDomainEntity.ErrUnavailable
 	}
 	scope := projectApplicationPort.Scope{OwnerType: ownerType, OwnerID: id, Actor: actor}
-	if ownerType == "organization" && projectDomainEntity.ValidOrganizationID(scope.OwnerID) {
+	if ownerType == "organization" && projectDomainEntity.ValidTypedOwner("organization", scope.OwnerID) {
 		if s.AuthorizeOrganization == nil {
 			return scope, projectDomainEntity.ErrUnavailable
 		}

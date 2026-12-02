@@ -6,6 +6,7 @@ import (
 	organizationdto "github.com/963sup/line-mini-app-bot/internal/business/organization/application/dto"
 	organizationApplicationQuery "github.com/963sup/line-mini-app-bot/internal/business/organization/application/query"
 	organizationentity "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
+	"github.com/963sup/line-mini-app-bot/internal/business/organization/domain/organizationid"
 )
 
 import (
@@ -58,7 +59,7 @@ type Store struct {
 // CanAccessOrganization exposes only the organization membership decision required by
 // another bounded context; repository ownership rules remain in Repository.
 func (s Store) CanAccessOrganization(ctx context.Context, ownerID, actor string) (bool, error) {
-	if uuid.Validate(ownerID) != nil || actor == "" {
+	if !organizationid.Valid(ownerID) || actor == "" {
 		return false, nil
 	}
 	result, err := firestoretx.RunChannel(ctx, s.DB, s.Channel, organizationentity.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*bool, error) {
@@ -105,7 +106,7 @@ func (s Store) SelectedOrganization(tx *firestore.Transaction, root *firestore.D
 		return "", err
 	}
 	id, _ := value.(string)
-	if uuid.Validate(id) != nil {
+	if !organizationid.Valid(id) {
 		return "", organizationentity.ErrInvalid
 	}
 	visible, err := s.VisibleTo(tx, root, id, actor)
@@ -117,7 +118,7 @@ func (s Store) SelectedOrganization(tx *firestore.Transaction, root *firestore.D
 
 func (s Store) Context(ctx context.Context, user string, preference string, write bool) (*organizationdto.Context, error) {
 	return firestoretx.RunChannel(ctx, s.DB, s.Channel, organizationentity.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*organizationdto.Context, error) {
-		if write && uuid.Validate(preference) != nil {
+		if write && !organizationid.Valid(preference) {
 			return nil, organizationentity.ErrInvalid
 		}
 		orgs := root.Collection("organizations")
@@ -241,7 +242,7 @@ func (s Store) createOrganization(tx *firestore.Transaction, root *firestore.Doc
 
 func (s Store) RunOwnershipTransfer(ctx context.Context, organizationID string, transfer func(organizationapp.OwnershipWork) (*organizationentity.Organization, error)) (*organizationentity.Organization, error) {
 	return firestoretx.RunChannel(ctx, s.DB, s.Channel, organizationentity.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*organizationentity.Organization, error) {
-		if uuid.Validate(organizationID) != nil || len(organizationID) != 36 {
+		if !organizationid.Valid(organizationID) {
 			return nil, organizationentity.ErrInvalid
 		}
 		return transfer(&ownershipWork{store: s, tx: tx, ref: root.Collection("organizations").Doc(organizationID)})

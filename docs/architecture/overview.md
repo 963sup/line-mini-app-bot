@@ -44,7 +44,7 @@ Identity 解析使用者帳號，Authorization 裁決 Repository 的讀取、協
 
 ## 主要能力
 
-業務模組依[能力與契約索引](../design/business_capability_model.md)分工。Identity、LINE group、Firestore key、object storage 與 text generation 提供跨功能但有清楚邊界的能力。
+業務模組依[能力與契約索引](../design/model/business_capability_model.md)分工。Identity、LINE group、Firestore key、object storage 與 text generation 提供跨功能但有清楚邊界的能力。
 
 ## 權威文件
 

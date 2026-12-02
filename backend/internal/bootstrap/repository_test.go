@@ -1009,4 +1009,23 @@ func TestOrganizationOwnerRepositoryListAfterTransfer(t *testing.T) {
 	check(previous, "", nil)
 	check(successor, "", expected)
 	check(successor, org, expected)
+	mux := http.NewServeMux()
+	repohttp.Register(mux, catalog, repositoryTestActor(successor))
+	for _, tc := range []struct {
+		ownerID string
+		status  int
+	}{
+		{org, http.StatusOK},
+		{"U" + strings.Repeat("a", 32), http.StatusBadRequest},
+		{"C" + strings.Repeat("a", 32), http.StatusBadRequest},
+	} {
+		response := httptest.NewRecorder()
+		mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/repositories?ownerId="+tc.ownerID, nil))
+		if response.Code != tc.status {
+			t.Fatalf("HTTP owner filter %q: got %d, want %d (%s)", tc.ownerID, response.Code, tc.status, response.Body)
+		}
+		if tc.status == http.StatusOK && !strings.Contains(response.Body.String(), expected[0]) {
+			t.Fatalf("HTTP owner filter omitted an authorized repository: %s", response.Body)
+		}
+	}
 }

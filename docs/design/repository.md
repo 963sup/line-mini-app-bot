@@ -38,7 +38,7 @@ Repository 擁有工作庫身分、Owner、啟用狀態、聊天室綁定及庫�
 
 成員可讀取所屬儲存庫的事項狀態、討論、里程碑與相容專案數。此數量只計入以該庫為初始來源（`defaultRepositoryId`）的專案；後來才連結此庫的跨庫專案不計入。Project 由個人或組織擁有，這項統計不表示 Repository 擁有 Project。
 
-只有明確的建庫指令會建立 Repository，並依已驗證的管理資格設定指定的 User 或 Organization 為 Owner。LINE 群組事件只提供聊天室觀察；資源與聊天室的連結由獨立的綁定操作提交。[資源關係](resource_model.md#資源關係圖) · [建庫與綁定交易](../../backend/internal/business/repository/adapter/firestore/governance.go)
+只有明確的建庫指令會建立 Repository，並依已驗證的管理資格設定指定的 User 或 Organization 為 Owner。LINE 群組事件只提供聊天室觀察；資源與聊天室的連結由獨立的綁定操作提交。[資源關係](model/resource_model.md#資源關係圖) · [建庫與綁定交易](../../backend/internal/business/repository/adapter/firestore/governance.go)
 
 #### 地址
 

@@ -37,10 +37,9 @@
 
 ## 設計
 
-- [業務能力、Actor 與七要素用例索引](design/business_capability_model.md)
-- [LINE 使用者旅程](design/line_interaction_model.md)
-- [LINE Bot 聊天指令](design/line_commands.md)
-- [資源模型](design/resource_model.md)
+- [業務能力、Actor 與七要素用例索引](design/model/business_capability_model.md)
+- [LINE 使用者旅程與聊天指令](design/line_interaction_model.md)
+- [資源模型](design/model/resource_model.md)
 - [資料模型](design/data_model.md)
 
 ### 領域設計

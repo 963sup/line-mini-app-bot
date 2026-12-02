@@ -28,7 +28,7 @@
 
 ## 跨領域寫入的回歸驗收
 
-1. 從[七要素用例矩陣](../design/business_capability_model.md#七要素用例矩陣)選取受影響操作，指出哪個領域擁有資料、哪個入口傳入 Actor，以及哪些資格須在提交時仍成立。
+1. 從[七要素用例矩陣](../design/model/business_capability_model.md#七要素用例矩陣)選取受影響操作，指出哪個領域擁有資料、哪個入口傳入 Actor，以及哪些資格須在提交時仍成立。
 2. 若操作引用其他領域的資料，追到交易內實際呼叫的 Port 與 Bootstrap 接線。例如 Project 新增引用時以同一 Actor 重查來源庫，Journal 發表時透過注入的函式取得名稱快照。[來源資格](../../backend/internal/business/project/adapter/firestore/references.go) · [Journal 接線](../../backend/internal/bootstrap/journal.go)
 3. 以同一組資料比較正常提交、提交前撤權及相同請求重送。核對資源、版本、收據及副作用；若操作依賴外部平台，將本地提交與外部交付分開驗證。[交易邊界](../architecture/persistence.md) · [執行與交付](../architecture/execution.md)
 

@@ -15,8 +15,8 @@ import (
 
 type rejectedVerifier struct{ err error }
 
-func (v rejectedVerifier) Verify(context.Context, string) (authentication.Principal, error) {
-	return authentication.Principal{}, v.err
+func (v rejectedVerifier) Verify(context.Context, string) (authentication.VerifiedIdentity, error) {
+	return authentication.VerifiedIdentity{}, v.err
 }
 
 func TestRejectedTokenMessageDoesNotExposeProviderDetail(t *testing.T) {

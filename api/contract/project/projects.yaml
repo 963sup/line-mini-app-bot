@@ -11,6 +11,23 @@
           "pattern": "^[A-Za-z0-9_-]{16,128}$"
         },
         "description": "Project creation is deduplicated per verified actor, target owner and initial source repository (including no source). After an ambiguous result, retry the same key and normalized content in the same scope. The owner and legacy repository endpoints share the receipt for the same scope. Reusing the key there with different content returns 409 idempotency_conflict."
+      },
+      "ProjectOwnerTypePath": {
+        "name": "ownerType",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^(user|organization)$"
+        }
+      },
+      "ProjectOwnerIdPath": {
+        "in": "path",
+        "name": "ownerId",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/ProjectOwnerId"
+        }
       }
     },
     "schemas": {
@@ -75,8 +92,7 @@
             "maximum": 9007199254740991
           },
           "ownerId": {
-            "type": "string",
-            "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$"
+            "$ref": "#/components/schemas/ProjectOwnerId"
           },
           "sourceAvailable": {
             "type": "boolean",
@@ -207,6 +223,9 @@
             }
           }
         }
+      },
+      "ProjectOwnerId": {
+        "$ref": "../common/ownership.yaml#/components/schemas/OwnerId"
       }
     },
     "responses": {

@@ -111,16 +111,16 @@ func Run() (resultErr error) {
 			}
 		}
 	}()
-	sessions, err := newSessions(firestoreConfigured, getFirestore, auth.ChannelID)
-	if err != nil {
-		return err
-	}
 	profile := os.Getenv("LINE_MINI_APP_ENV")
 	if profile == "" {
 		profile = "developing"
 	}
 	miniProvider := os.Getenv("LINE_MINI_APP_" + strings.ToUpper(profile) + "_PROVIDER_ID")
 	accounts, err := newLineAccounts(miniProvider, os.Getenv("LINE_MESSAGING_API_PROVIDER_ID"), firestoreConfigured, getFirestore)
+	if err != nil {
+		return err
+	}
+	sessions, err := newSessions(firestoreConfigured, getFirestore, auth.ChannelID, miniProvider)
 	if err != nil {
 		return err
 	}

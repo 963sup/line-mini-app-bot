@@ -125,6 +125,7 @@ export function SessionProvider({
       }
       const token = liff.getIDToken();
       if (!token) throw new Error("無法取得 LINE 身分，請確認 openid scope 並重新登入。");
+      const profileSubject = liff.getDecodedIDToken?.()?.sub;
       setStatus("正在由伺服器驗證 LINE 身分……");
       const session = await untilAbort(
         createAPIClient(location.origin, token)
@@ -151,7 +152,7 @@ export function SessionProvider({
         .then((profile) => {
           if (
             current !== generation.current ||
-            profile.userId !== data.userId ||
+            profile.userId !== profileSubject ||
             !profile.pictureUrl
           )
             return;

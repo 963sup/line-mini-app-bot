@@ -1,22 +1,20 @@
-package query
+package topic
 
 import (
 	"context"
 	"errors"
 	"testing"
-
-	"github.com/963sup/line-mini-app-bot/internal/business/topic/domain"
 )
 
-type sourceFunc func(context.Context, string, domain.Slug) (Topic, error)
+type sourceFunc func(context.Context, string, Slug) (Topic, error)
 
-func (f sourceFunc) FindVisible(ctx context.Context, actor string, slug domain.Slug) (Topic, error) {
+func (f sourceFunc) FindVisible(ctx context.Context, actor string, slug Slug) (Topic, error) {
 	return f(ctx, actor, slug)
 }
 
 func TestGetScopesLookupAndNormalizesSlug(t *testing.T) {
 	calls := 0
-	service := New(sourceFunc(func(_ context.Context, actor string, slug domain.Slug) (Topic, error) {
+	service := New(sourceFunc(func(_ context.Context, actor string, slug Slug) (Topic, error) {
 		calls++
 		if actor != "reader" || slug.String() != "cloud-run" {
 			t.Fatalf("unexpected lookup: %q %q", actor, slug)
@@ -27,7 +25,7 @@ func TestGetScopesLookupAndNormalizesSlug(t *testing.T) {
 	if _, err := service.Get(ctx, "", "cloud-run"); !errors.Is(err, ErrUnauthenticated) {
 		t.Fatalf("unauthenticated error = %v", err)
 	}
-	if _, err := service.Get(ctx, "reader", "cloud/run"); !errors.Is(err, domain.ErrInvalidSlug) {
+	if _, err := service.Get(ctx, "reader", "cloud/run"); !errors.Is(err, ErrInvalidSlug) {
 		t.Fatalf("invalid slug error = %v", err)
 	}
 	got, err := service.Get(ctx, "reader", " Cloud-Run ")

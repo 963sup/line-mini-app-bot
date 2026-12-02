@@ -337,6 +337,19 @@ func TestOrganizationProjectStorageAndAuthorization(t *testing.T) {
 		t.Fatalf("HTTP shared version CAS: %d", code)
 	}
 	source.denied = true
+	statePath := canonicalPath + "/reference-state?itemId=" + page.Items[0].ID + "&desiredPresent=true"
+	for _, tc := range []struct {
+		actor string
+		want  int
+	}{{projectOwner, 200}, {projectMember, 403}, {"outsider", 404}} {
+		code, body := call(http.MethodGet, statePath, tc.actor, "")
+		if code != tc.want {
+			t.Fatalf("reference state after source denial: %d %+v", code, body)
+		}
+		if code == 200 && !reflect.DeepEqual(body, map[string]any{"present": true, "matches": true}) {
+			t.Fatalf("unexpected reference state projection: %+v", body)
+		}
+	}
 	metadata, err := svc.Get(ctx, projectOwner, "organization", gid, created.ID)
 	if err != nil || metadata.Title != content.Title || metadata.SourceAvailable {
 		t.Fatalf("own metadata must survive revoked source rights: %+v %v", metadata, err)
@@ -358,8 +371,28 @@ func TestOrganizationProjectStorageAndAuthorization(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(snapshot.Data(), sourceData) {
 		t.Fatalf("Project operation mutated source Issue: %+v %v", snapshot, err)
 	}
+	collectionPath := strings.TrimSuffix(canonicalPath, "/"+created.ID)
+	for _, path := range []string{collectionPath, canonicalPath} {
+		code, body := call(http.MethodGet, path, projectMember, "")
+		if code != http.StatusOK || !strings.Contains(fmt.Sprint(body), created.ID) {
+			t.Fatalf("member read %s: %d %+v", path, code, body)
+		}
+	}
+	memberRef := root.Collection("memberships").Doc(firestorekey.Encode("organization", gid, projectMember))
+	if _, err := memberRef.Delete(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{collectionPath, canonicalPath} {
+		code, body := call(http.MethodGet, path, projectMember, "")
+		if code != http.StatusNotFound || strings.Contains(fmt.Sprint(body), created.ID) {
+			t.Fatalf("revoked member read %s: %d %+v", path, code, body)
+		}
+	}
 	if _, err = root.Collection("organizations").Doc(gid).Update(ctx, []firestore.Update{{Path: "disabled", Value: true}}); err != nil {
 		t.Fatal(err)
+	}
+	if code, body := call(http.MethodGet, statePath, projectOwner, ""); code != http.StatusNotFound {
+		t.Fatalf("disabled organization reference state: %d %+v", code, body)
 	}
 	if _, err = store.RunUpdate(ctx, projectApplicationPort.Scope{OwnerType: "organization", OwnerID: gid, Actor: projectOwner}, created.ID, func(projectApplicationPort.UpdateWork) error {
 		t.Fatal("inactive project scope reached update")

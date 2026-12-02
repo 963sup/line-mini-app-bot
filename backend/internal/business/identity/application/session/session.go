@@ -10,6 +10,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"time"
+
+	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
 )
 
 var (
@@ -26,11 +28,12 @@ const (
 
 // User is the verified identity and credential expiry used to issue a session.
 type User struct {
-	ID, Name  string
-	ExpiresAt time.Time
+	Subject, Name string
+	ExpiresAt     time.Time
 }
 
 type Session struct {
+	AccountID                        identitydomain.UserID
 	User                             User
 	ChannelID                        string
 	CreatedAt, ExpiresAt             time.Time
@@ -40,8 +43,8 @@ type Session struct {
 }
 
 type Store interface {
-	Replace(ctx context.Context, previous, key, accountID string, value Session) error
-	Get(ctx context.Context, key string) (Session, error)
+	Replace(ctx context.Context, previous, key string, value Session) error
+	Get(ctx context.Context, key, channel string, now time.Time) (Session, error)
 	Revoke(ctx context.Context, key, channel, csrf string) error
 	Renew(ctx context.Context, key, channel, csrf, accountID string, now func() time.Time) (Session, error)
 }
@@ -88,16 +91,16 @@ func (s *Service) Create(ctx context.Context, user User, previous, accountID str
 		absolute = user.ExpiresAt
 	}
 	expires := minTime(now.Add(Lifetime), absolute)
-	if user.ID == "" || !expires.After(now) || s.ChannelID == "" {
+	if user.Subject == "" || !expires.After(now) || s.ChannelID == "" {
 		return Session{}, "", "", ErrInvalid
 	}
 	token, csrf := randomToken(), randomToken()
-	value := Session{User: user, ChannelID: s.ChannelID, CreatedAt: now, ExpiresAt: expires, CSRFHash: Key(csrf), AbsoluteExpiresAt: absolute, LastRenewedAt: now, Revision: 1}
+	value := Session{AccountID: identitydomain.UserID(accountID), User: user, ChannelID: s.ChannelID, CreatedAt: now, ExpiresAt: expires, CSRFHash: Key(csrf), AbsoluteExpiresAt: absolute, LastRenewedAt: now, Revision: 1}
 	oldKey := ""
 	if ValidToken(previous) {
 		oldKey = Key(previous)
 	}
-	if err := s.store.Replace(ctx, oldKey, Key(token), accountID, value); err != nil {
+	if err := s.store.Replace(ctx, oldKey, Key(token), value); err != nil {
 		return Session{}, "", "", err
 	}
 	return value, token, csrf, nil
@@ -107,11 +110,11 @@ func (s *Service) Load(ctx context.Context, token string) (Session, error) {
 	if !ValidToken(token) {
 		return Session{}, ErrInvalid
 	}
-	value, err := s.store.Get(ctx, Key(token))
+	value, err := s.store.Get(ctx, Key(token), s.ChannelID, s.now())
 	if err != nil {
 		return Session{}, err
 	}
-	if !value.ValidAt(s.now(), s.ChannelID) {
+	if !identitydomain.ValidUserID(string(value.AccountID)) {
 		return Session{}, ErrInvalid
 	}
 	return value, nil
@@ -144,8 +147,8 @@ func minTime(a, b time.Time) time.Time {
 }
 
 func (s Session) ValidAt(now time.Time, channel string) bool {
-	return s.User.ID != "" && s.ChannelID == channel && s.ExpiresAt.After(now) &&
-		(s.AbsoluteExpiresAt.IsZero() || s.AbsoluteExpiresAt.After(now))
+	return s.User.Subject != "" && s.ChannelID == channel && s.ExpiresAt.After(now) &&
+		s.AbsoluteExpiresAt.After(now)
 }
 
 // Renew is pure so transaction retries cannot trigger external side effects.
@@ -156,8 +159,7 @@ func (s Session) Renew(now time.Time, channel, csrf string) (Session, bool, erro
 	if !s.CheckCSRF(csrf) {
 		return Session{}, false, ErrCSRF
 	}
-	// Version 1 documents have no original provider expiry: never extend them.
-	if s.AbsoluteExpiresAt.IsZero() || s.LastRenewedAt.After(now) {
+	if s.LastRenewedAt.After(now) {
 		return s, false, nil
 	}
 	if s.ExpiresAt.Sub(now) > RenewalThreshold || now.Sub(s.LastRenewedAt) < RenewalInterval {

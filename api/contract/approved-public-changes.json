@@ -201,6 +201,11 @@
   },
   {
     "operation": "GET /api/v1/repositories",
+    "before": "1f24117426436da2feb6f28f4bc78f8b8a70755e0fa3a3ec985d46fc534c4d5b",
+    "after": "e66a3316cef91a3227e7bec80721c862d93d6499fe638af1d754db55a5d45f38"
+  },
+  {
+    "operation": "GET /api/v1/repositories",
     "before": "e55dc6d0a5cb97232a3a095a1a037143da413c4bf96d4b92ad8f607ab808a21c",
     "after": "1f24117426436da2feb6f28f4bc78f8b8a70755e0fa3a3ec985d46fc534c4d5b"
   },
@@ -233,5 +238,10 @@
     "operation": "PATCH /api/v1/repositories/{repositoryId}/issues/{id}",
     "before": "555a48fe5361d10543452e0b017a6de20c84f1916f626a8be42ad879df4965ac",
     "after": "68491caddca99059e02cae60bbe03bdd83ebbeaebab9654ed93bb1668f0e6862"
+  },
+  {
+    "operation": "GET /api/v1/repositories",
+    "before": "e55dc6d0a5cb97232a3a095a1a037143da413c4bf96d4b92ad8f607ab808a21c",
+    "after": "e66a3316cef91a3227e7bec80721c862d93d6499fe638af1d754db55a5d45f38"
   }
 ]

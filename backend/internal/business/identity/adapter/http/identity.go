@@ -28,19 +28,19 @@ func (a *Authenticator) Authenticate(w http.ResponseWriter, r *http.Request) (st
 	}
 	if _, err := r.Cookie(sessionCookie); err == nil || len(r.CookiesNamed(sessionCookie)) > 0 {
 		value, ok := a.authenticateSession(w, r)
-		return a.actor(w, r, authentication.Principal(value.User), ok)
+		return string(value.AccountID), value.User.Name, ok
 	}
 	user, ok := a.verifyBearer(w, r)
 	return a.actor(w, r, user, ok)
 }
 
 // actor converts a verified external principal at the transport boundary.
-func (a *Authenticator) actor(w http.ResponseWriter, r *http.Request, p authentication.Principal, verified bool) (string, string, bool) {
+func (a *Authenticator) actor(w http.ResponseWriter, r *http.Request, p authentication.VerifiedIdentity, verified bool) (string, string, bool) {
 	if !verified {
 		return "", "", false
 	}
 	if a.ResolveAccount != nil {
-		id, err := a.ResolveAccount(r.Context(), p.ID)
+		id, err := a.ResolveAccount(r.Context(), p.Subject)
 		if err == nil && id != "" {
 			return id, p.Name, true
 		}
@@ -53,19 +53,19 @@ func (a *Authenticator) actor(w http.ResponseWriter, r *http.Request, p authenti
 	return "", "", false
 }
 
-func (a *Authenticator) verifyBearer(w http.ResponseWriter, r *http.Request) (authentication.Principal, bool) {
+func (a *Authenticator) verifyBearer(w http.ResponseWriter, r *http.Request) (authentication.VerifiedIdentity, bool) {
 	if a.ChannelID == "" {
 		httptransport.WriteAPIError(w, 503, "not_configured", "MINI App 尚未設定。")
-		return authentication.Principal{}, false
+		return authentication.VerifiedIdentity{}, false
 	}
 	fields := strings.Fields(r.Header.Get("Authorization"))
 	if len(r.Header.Values("Authorization")) != 1 || len(fields) != 2 || !strings.EqualFold(fields[0], "Bearer") {
 		httptransport.WriteAPIError(w, 401, "unauthenticated", "請先登入 LINE。")
-		return authentication.Principal{}, false
+		return authentication.VerifiedIdentity{}, false
 	}
 	if len(fields[1]) > 16384 {
 		httptransport.WriteAPIError(w, 401, "unauthenticated", "無效的 LINE token。")
-		return authentication.Principal{}, false
+		return authentication.VerifiedIdentity{}, false
 	}
 	user, err := a.Verifier.Verify(r.Context(), fields[1])
 	if err != nil {
@@ -83,7 +83,7 @@ func (a *Authenticator) verifyBearer(w http.ResponseWriter, r *http.Request) (au
 			message = "LINE 驗證回應無效。"
 		}
 		httptransport.WriteAPIError(w, status, code, message)
-		return authentication.Principal{}, false
+		return authentication.VerifiedIdentity{}, false
 	}
 	return user, true
 }

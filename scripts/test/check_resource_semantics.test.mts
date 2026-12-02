@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync, readdirSync } from "node:fs";
 import {
   checkResourceSemantics,
   type ResourceEntry,
@@ -44,4 +45,50 @@ test("unknown representations and duplicate routes fail closed", () => {
     () => checkResourceSemantics([resource, resource], owners, operations),
     /Duplicate/,
   );
+});
+
+test("Project owner routes share the owner kind and ID used by the response and copy source", () => {
+  const directory = new URL("../../api/contract/project/", import.meta.url);
+  const read = (name: string) => JSON.parse(readFileSync(new URL(name, directory), "utf8"));
+  const { schemas, parameters } = read("projects.yaml").components;
+  const ownerIdRef = { $ref: "../common/ownership.yaml#/components/schemas/OwnerId" };
+  assert.deepEqual(schemas.ProjectOwnerId, ownerIdRef);
+  const ownership = read("../common/ownership.yaml");
+  const id = new RegExp(ownership.components.schemas.OwnerId.pattern);
+  const repository = read("../repository/repositories.yaml");
+  const list = repository.paths["/api/v1/repositories"].get;
+  const ownerFilter = list.parameters.find(
+    (parameter: { name?: string }) => parameter.name === "ownerId",
+  );
+  assert.deepEqual(ownerFilter.schema, ownerIdRef);
+  assert.ok(id.test("12345678-aaaa-4aaa-8aaa-aaaaaaaaaaaa"));
+  assert.ok(!id.test("U" + "a".repeat(32)));
+  assert.ok(!id.test("a".repeat(32)));
+  assert.deepEqual(schemas.Project.properties.ownerId, parameters.ProjectOwnerIdPath.schema);
+  const copy = read("owner_projects.yaml").components.schemas;
+  const copies = Object.values(copy) as {
+    properties?: { copyFrom?: { properties: { ownerId: unknown } } };
+  }[];
+  assert.deepEqual(
+    copies.flatMap((s) =>
+      s.properties?.copyFrom ? [s.properties.copyFrom.properties.ownerId] : [],
+    ),
+    [{ $ref: "./projects.yaml#/components/schemas/ProjectOwnerId" }],
+  );
+  for (const name of readdirSync(directory).filter((name) => name.endsWith(".yaml"))) {
+    const paths = read(name).paths ?? {};
+    for (const [path, methods] of Object.entries(paths)) {
+      if (!path.includes("/{ownerType}/{ownerId}/")) continue;
+      for (const op of Object.values(
+        methods as Record<string, { parameters: { $ref?: string }[] }>,
+      )) {
+        for (const param of ["ProjectOwnerTypePath", "ProjectOwnerIdPath"]) {
+          assert.ok(
+            op.parameters.some((p) => p.$ref === "./projects.yaml#/components/parameters/" + param),
+            path,
+          );
+        }
+      }
+    }
+  }
 });

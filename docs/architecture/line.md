@@ -1,12 +1,12 @@
 # LINE 技術整合架構
 
-Messaging API 將聊天室事件送入後端，也接受回覆與推送。LINE MINI App 是另一個輸入端：使用者從私聊 Rich Menu 或群組訊息的深層連結開啟頁面，透過同一套公開 HTTP API 操作資源。兩個入口各自驗證輸入，再由負責該能力的業務用例決定結果。[使用者旅程](../design/line_interaction_model.md) · [互動規範](../standards/line_interactions.md) · [使用者指令](../design/line_commands.md)
+Messaging API 將聊天室事件送入後端，也接受回覆與推送。LINE MINI App 是另一個輸入端：使用者從私聊 Rich Menu 或群組訊息的深層連結開啟頁面，透過同一套公開 HTTP API 操作資源。兩個入口各自驗證輸入，再由負責該能力的業務用例決定結果。[使用者旅程](../design/line_interaction_model.md) · [互動規範](../standards/line_interactions.md) · [使用者指令](../design/line_interaction_model.md#聊天指令)
 
 ## 入口與信任邊界
 
 - **Webhook。** `POST /webhooks/line/{channel}` 由 Bootstrap 按 Messaging channel 設定註冊。Transport 限制原始請求為 1 MiB，以該渠道的 secret 驗證簽章後才分派事件。簽章證明事件來源；需要操作者的指令另從事件的使用者來源取 ID。[Webhook](../../backend/internal/transport/line/webhook.go)
 - **MINI App。** LIFF 啟動前端；HTTP 入口將已驗證的本人交給資源用例。Token 驗證、渠道及 Session 生命週期見[身分與信任邊界](identity.md)。
-- **識別與資格。** Messaging Channel ID 界定渠道設定與聊天室資料範圍；LINE Group ID 定位外部聊天室及群員查詢。該查詢比對回傳的 LINE User ID，區分非成員與供應端不可用。Binding 將聊天室解析為獨立 Team ID 或 Repository ID。用例依正式 Membership、Ownership 與具名操作檢查資源資格，群員查詢只能回答指定使用者是否仍在聊天室。[群員查詢](../../backend/internal/platform/line/membership.go) · [資源關係](../design/resource_model.md) · [授權](../design/authorization.md)
+- **識別與資格。** Messaging Channel ID 界定渠道設定與聊天室資料範圍；LINE Group ID 定位外部聊天室及群員查詢。該查詢比對回傳的 LINE User ID，區分非成員與供應端不可用。Binding 將聊天室解析為獨立 Team ID 或 Repository ID。用例依正式 Membership、Ownership 與具名操作檢查資源資格，群員查詢只能回答指定使用者是否仍在聊天室。[群員查詢](../../backend/internal/platform/line/membership.go) · [資源關係](../design/model/resource_model.md) · [授權](../design/authorization.md)
 
 ## 依賴方向與用例接入
 

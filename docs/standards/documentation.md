@@ -22,7 +22,7 @@ README 負責導覽，AGENTS.md 指向適用規範並說明執行入口。規格
 ## 結構與命名
 
 - 完整文件必須只有一個 H1，標題逐級展開。
-- 文件檔名與目錄使用英文小寫 `snake_case`，例如 `line_commands.md`。ADR 的四位數前綴以底線連接主題，例如 `0002_application_baseline.md`。
+- 文件檔名與目錄使用英文小寫 `snake_case`，例如 `line_interaction_model.md`。ADR 的四位數前綴以底線連接主題，例如 `0002_application_baseline.md`。
 - 一頁聚焦一個可搜尋主題，先寫結論、限制與適用條件，再寫背景。
 - 命令、路徑與識別字必須核對目前工作樹。
 - 相同概念使用相同名稱；不要把技術元件名稱當作業務語言。

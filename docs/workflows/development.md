@@ -121,4 +121,4 @@ GitHub 需要環境中已有 `GITHUB_MCP_TOKEN`。註冊腳本只記錄變數名
 
 ### 更新 Rich Menu 圖片
 
-從根目錄執行 `scripts/tooling/node.sh pnpm rich-menu:generate /path/to/font.otf`，傳入實際繁中字型的 OTF 或 TTF 路徑。產圖腳本使用選單定義與 MINI App 主題 token，覆寫 `backend/assets/line_rich_menu/` 的四張 PNG。Go 讀取同一份 JSON 組裝點擊區域。核對[操作與點擊位置](../design/line_commands.md#聊天室選單)及[素材驗收條件](../standards/line_interactions.md#選單素材)。
+從根目錄執行 `scripts/tooling/node.sh pnpm rich-menu:generate /path/to/font.otf`，傳入實際繁中字型的 OTF 或 TTF 路徑。產圖腳本使用選單定義與 MINI App 主題 token，覆寫 `backend/assets/line_rich_menu/` 的四張 PNG。Go 讀取同一份 JSON 組裝點擊區域。核對[操作與點擊位置](../design/line_interaction_model.md#聊天室選單)及[素材驗收條件](../standards/line_interactions.md#選單素材)。

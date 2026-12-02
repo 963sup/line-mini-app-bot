@@ -2,7 +2,7 @@
 
 本標準是 LINE 一對一私聊、群組、Room 與 LINE MINI App 互動分配的唯一權威來源。業務領域擁有規則與資料；本標準擁有呈現方式、名稱、Action、路由與錯誤回覆的一致性。
 
-LINE Adapter 必須將互動情境轉譯成既有業務用例；用例的 Actor、Resource、Action 或 Query、Authorization、State、結果與 Event 遵循[用例設計概念](../design/business_capability_model.md#用例設計概念)。LINE 使用者、群組、Message、Postback、畫面可見性及客戶端輸入本身都不是業務授權證據。
+LINE Adapter 必須將互動情境轉譯成既有業務用例；用例的 Actor、Resource、Action 或 Query、Authorization、State、結果與 Event 遵循[用例設計概念](../design/model/business_capability_model.md#用例設計概念)。LINE 使用者、群組、Message、Postback、畫面可見性及客戶端輸入本身都不是業務授權證據。
 
 每個 Messaging API Webhook、Message、Template、Quick Reply、Rich Menu、Postback、LIFF 或 MINI App 入口都必須能追溯到其互動目的與用例結果：
 
@@ -82,7 +82,7 @@ LINE Adapter 必須將互動情境轉譯成既有業務用例；用例的 Actor�
 - `AltText` 必須描述訊息目的，不得只寫「選單」或「訊息」。
 - 群組與一對一的同名操作必須具有相同業務語意；不同語意必須使用不同名稱。
 
-各功能使用[已核准的操作名稱與 action](../design/line_commands.md#操作名稱與-action)。
+各功能使用[已核准的操作名稱與 action](../design/line_interaction_model.md#操作名稱與-action)。
 
 「定位」是上班、下班等打卡操作的驗證條件，不是功能名稱，也不得用來概括請假、支援、補卡或更正。支援只提供作業指引；不得命名為「轉場」，也不得暗示會自動轉移、結束或新增班次。「補卡」處理遺漏的打卡或班次，「更正」處理既有班次的錯誤時間；兩者可以共用補正與審核核心，但入口、標籤及引導不得合併。
 

@@ -18,8 +18,7 @@
             "name": "ownerId",
             "description": "Restrict the authorized discovery results to this owner. Continue with nextCursor even when a page is empty.",
             "schema": {
-              "type": "string",
-              "pattern": "^[UC][a-f0-9]{32}$"
+              "$ref": "../common/ownership.yaml#/components/schemas/OwnerId"
             }
           },
           {
@@ -747,7 +746,7 @@
           },
           "ownerId": {
             "type": "string",
-            "description": "User ID for USER owners or UUID for ORGANIZATION owners"
+            "description": "Canonical site User ID or Organization ID"
           },
           "ownerType": {
             "type": "string",

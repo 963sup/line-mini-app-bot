@@ -9,18 +9,12 @@ import (
 	"unicode/utf8"
 
 	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
+	"github.com/963sup/line-mini-app-bot/internal/business/organization/domain/organizationid"
 )
 
 func ValidTypedOwner(kind, id string) bool {
-	return kind == "user" && identitydomain.ValidUserID(id) || kind == "organization" && ValidOrganizationID(id)
+	return kind == "user" && identitydomain.ValidUserID(id) || kind == "organization" && organizationid.Valid(id)
 }
-
-func ValidOwnerID(id string) bool { return identitydomain.ValidUserID(id) || ValidOrganizationID(id) }
-
-// Organization owners use the canonical UUID stored by the organization domain.
-var organizationID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
-
-func ValidOrganizationID(id string) bool { return organizationID.MatchString(id) }
 
 var ErrInput = errors.New("invalid project input")
 

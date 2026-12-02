@@ -22,7 +22,7 @@
 
 OpenAI、Gemini、CWA 及文件處理能力由 adapter 封裝。輸入需最小化、設定 timeout，並將供應端錯誤轉成可判斷的暫時性或永久性結果。模型輸出是不可信候選，必須經 schema、來源與業務規則驗證後才能寫入。
 
-天氣 Adapter 每次分享查詢一次 CWA，期限 3 秒、回應上限 4 MiB，停用重新導向。重送的位置事件略過查詢；回覆失敗可由使用者重新分享。此路徑沒有快取或背景工作。[氣象署查詢](../../backend/internal/business/weather/adapter/cwa/forecast/cwa.go) · [LINE 接線](../../backend/internal/bootstrap/line.go)
+天氣 Adapter 每次分享查詢一次 CWA，期限 3 秒、回應上限 4 MiB，停用重新導向。重送的位置事件略過查詢；回覆失敗可由使用者重新分享。此路徑沒有快取或背景工作。[氣象署查詢](../../backend/internal/business/weather/internal/adapter/cwa/forecast/cwa.go) · [LINE 接線](../../backend/internal/bootstrap/line.go)
 
 整合設計依[後端整合契約](../standards/backend.md#整合契約)。各平台的能力與限制見[官方來源](../references/external_systems.md)。
 

@@ -46,7 +46,7 @@ func TestIdentityVerifierPreservesClaimChecks(t *testing.T) {
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("got %v want %v", err, tc.want)
 			}
-			if err == nil && user.ID != "actor" {
+			if err == nil && user.Subject != "actor" {
 				t.Fatal("verified actor lost")
 			}
 		})
