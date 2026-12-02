@@ -14,7 +14,7 @@
 4. 再核對遠端 `main`。涉及正式部署，或無法確認本次推送是否會觸發部署時，再用專案的 gcloud wrapper 查 Cloud Build trigger 的啟用狀態、分支與檔案條件，依[治理規範](../standards/governance.md#授權與決策)核對本次授權與實際副作用。尚待部署授權時，可完成本地驗證、審閱與提交準備；授權齊備後以一般快進推送。遠端已前進時，整合並重驗後再推。若 GitHub 拒絕直接推送，回報實際規則與錯誤，交由有權限者調整衝突的設定。
 5. 以 GitHub MCP 核對 `main` 的提交與內容，再依[驗證流程](verification.md#用-github-檢查-main-的-ci)追蹤該提交的 push CI。回報 SHA、CI 結果及連結。若推送同時觸發正式部署，依當次交付範圍核對同一 SHA 的 Cloud Build、映像 digest、Cloud Run revision 與流量。若只要求推送，回報推送結果與已觀察到的狀態。
 
-日常部署由符合檔案條件的 main 推送啟動。Cloud Build 等待同一 SHA 的 CI 成功後建置、部署並驗收。LINE 導航有變更時，另依[導航同步流程](../operations/troubleshooting.md#rich-menu-發布與重試)執行。
+符合檔案條件且已啟用的 main trigger 可啟動候選建置。Cloud Build 等待同一 SHA 的 CI 成功後建置與驗收候選。正式切流使用獨立核准的晉升入口。LINE 導航有變更時，另依[導航同步流程](../operations/troubleshooting.md#rich-menu-發布與重試)執行。
 
 ## 候選部署
 
@@ -29,7 +29,7 @@
 
 ## 切換與觀察
 
-經發布授權後切換流量，觀察錯誤率、延遲、授權拒絕、工作佇列與 LINE 核心流程。達停止條件時立即回復既有流量配置。部署後才做的資料清理必須等回退窗口結束並另有授權。
+依[只晉升既有候選](cloud_build.md#只晉升既有候選)持鎖切流、讀回，再啟用排程並核對應用回應。觀察錯誤率、延遲、授權拒絕、工作佇列與 LINE 核心流程。達停止條件時立即回復既有流量配置。部署後才做的資料清理必須等回退窗口結束並另有授權。
 
 持鎖建置中斷時，依[發布鎖中斷恢復](../operations/cloud_run.md#發布鎖中斷恢復)核對流量及鎖的實際狀態。
 

@@ -16,11 +16,13 @@ Cloud Run 承載單一 Go service。部署由核准的 Cloud Build trigger 執�
 
 建置將 tagged revision 的 RUNTIME_EXECUTION_ROLE 固定為 candidate。它只組裝靜態頁、LIFF 設定與拒絕登入的 me 入口；新的業務、Webhook 與 worker 路由須放在 serving 分支。兩個角色都沒有常駐復原輪詢。空白或未知角色會停止啟動。完整交付整合測試使用獨立測試 project 的 serving 部署、測試 LINE channel、Firestore、queue、topic、模型與限定身分；先確認這個身分無正式資源存取，測試環境的 task 或 scheduler URL 只能指向該服務。
 
-正式晉升需要一個與服務同 project、region 的 Cloud Scheduler HTTP job，名稱為服務名稱加上 `-delivery`，每分鐘執行一次。由維運另行核准建立並啟用。以 POST 呼叫 Cloud Run 預設服務 URL 加上 `/internal/delivery`，OIDC audience 等於完整 URL，email 等於 `_DELIVERY_SCHEDULER_ACCOUNT` 指定的排程服務帳戶。attemptDeadline 配置 95 至 180 秒。此身分只需呼叫權，建置身分需要讀回指定 job；驗證使用 Google 簽章、issuer、audience、已驗證 email 及期限。Cloud Tasks 的既有 /internal/summary URL、payload、專用身分與 audience 保持有效。隔離演練應記錄 Scheduler 發送、錯誤身分拒絕、兩種交付、去重及回退。缺少對應 job、身分、讀取權或驗收證據時停止正式晉升。告警追蹤 job 投遞與應用回應，排程停用期間待送工作持久保存。
+正式晉升使用同 project、region 的專用 Cloud Scheduler HTTP job，名稱為服務名稱加上 `-delivery`。每分鐘以 POST 呼叫 canonical URL 的 `/internal/delivery`，OIDC audience 等於完整 URL，已驗證 email 限專用 Scheduler 帳戶。每次請求核對 Google 簽章、issuer、audience 與期限。Cloud Tasks 使用原有的 `/internal/summary`、payload 及專用身分。排程採 UTC，額外 retry 次數與期間為零，失敗工作可由下一次掃描接手。attemptDeadline 為 95 至 180 秒，服務 timeout 100 秒時採 95 秒。
 
-在同服務鎖內，晉升為同一 digest 建立另一個未帶 tag、零流量、角色 serving 的 revision；核對兩者 Ready、commit、完整 runtime spec 與執行相關 annotations，容許的應用設定差異只有角色。Cloud Build 重新核對 main 與 CI 後才切至 serving，日誌列出兩個 revision、SHA、digest 與角色差異。成功後移除當次候選 tag。進行中的可信請求在原 revision 完成或逾時；重送沿用 job、LINE retry key 或 Pub/Sub eventId。新請求透過服務預設 URL 路由，候選 tag 永遠無法執行。日後切回前版前核對相同 queue、身分、資料庫、頻道及 topic，保留工作收據；確認中斷時以同一識別重試。
+取得建立授權後，先用無憑證、與正式資源隔離的空目標及遠於維運窗口的首次觸發時刻建立 job。確認該目標無法派送正式工作，再 pause 並讀回 PAUSED。只有在 PAUSED 才更新每分鐘頻率、正式 URI 與 OIDC，更新後重驗 PAUSED、目標、SA、audience、retry 與 deadline。若無法先證明初始目標隔離，須停止建立。正式排程啟用與切流須另有核准。
 
-第一次從既有 00365-qip 遷移時，以已驗 digest 識別舊程式。舊程式持續按原 lease 和 LINE retry key 處理現有摘要，直到實例退出；其 quantity topic 必須為空。切回時舊版恢復自己的輪詢，Scheduler 會收到 404，應依維運授權暫停並保留設定。舊版與 tagged serving 可能繼續接受直接請求，正式切換前應另行核准處理既有完整功能或未知角色的 tag，再讀回驗證。僅建立零流量 candidate 無須調整歷史 tag 或排程。
+依[只晉升既有候選](../workflows/cloud_build.md#只晉升既有候選)先準備同 digest、無 tag、零流量的 serving。兩個角色只容許 `RUNTIME_EXECUTION_ROLE` 和經驗證的 `DELIVERY_SCHEDULER_ACCOUNT` 差異。切流前再次驗兩個 revision、Ready、全部 runtime spec、執行 annotations、固定 secret、相容性、tags、main 與 CI。讀回 serving 100%、公開 smoke 與匿名 worker 拒絕後才 resume。兩分鐘內核對同 job 的成功完成紀錄與同 serving revision 的實際 POST 204，再移除本次候選 tag。可信請求在原 revision 完成或逾時，重送沿用 job、LINE retry key 或 Pub/Sub eventId。
+
+第一次遷移的回退點為 `00365-qip` 及其已驗 digest；其 quantity topic 必須為空。失敗先停止 Scheduler，再依核准範圍切回精確舊 revision，讀回 100%、候選 tag、LIFF、HTML、匿名 me、舊 delivery 路徑 404。舊程式沿用既有 lease 與 LINE retry key 復原。後續若回退到 serving 角色，匿名 delivery 應回 401，須另行核對 PAUSED 期間的積壓及恢復排程授權。遇到控制面寫入結果未知、第三方流量或回退未能復驗，保留發布鎖，先查 operation、job、在途請求與實際流量。歷史完整角色 tag 的移除須另批。
 
 首次建立服務需先有可回退且能承接流量的 revision。涉及背景處理時，核對 Cloud Tasks 佇列與 OIDC 身分、Pub/Sub 接收與去重、Firestore TTL／索引、積壓告警與實例閒置時的 CPU；常駐實例的閒置成本需先獲核准。Firestore 索引、TTL 與 IAM 變更依專項授權處理。
 

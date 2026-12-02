@@ -140,7 +140,7 @@ def check_cloud_build_sources(root):
     release acceptance check for SDK-specific behavior.
     """
     root = root.resolve()
-    configuration = (root / "cloudbuild.yaml").read_text()
+    configuration = "\n".join(path.read_text() for path in sorted(root.glob("cloudbuild*.yaml")))
     pending = [root / name for name in re.findall(r"\bscripts/[A-Za-z0-9_./-]+\.(?:py|sh|mts|ts)\b", configuration)]
     required = set()
     while pending:

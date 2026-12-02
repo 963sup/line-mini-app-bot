@@ -13,6 +13,8 @@ def env(revision):
 
 def check_revision(revision, name, image, sha, role):
     container, = revision["spec"]["containers"]
+    if len(env(revision)) != len(container["env"]):
+        raise ValueError("Duplicate environment variable")
     for entry in container["env"]:
         if "valueFrom" in entry:
             ref = entry["valueFrom"].get("secretKeyRef", {})
@@ -26,9 +28,15 @@ def check_revision(revision, name, image, sha, role):
         raise ValueError(f"Unexpected revision identity, readiness or execution role: {name}")
 
 
-def execution_config(revision):
+def execution_config(revision, scheduler_account=None):
     spec = deepcopy(revision["spec"])
     container, = spec["containers"]
+    if scheduler_account is not None:
+        bindings = [e for e in container["env"] if e["name"] == "DELIVERY_SCHEDULER_ACCOUNT"]
+        if (len(bindings) != 1 or "valueFrom" in bindings[0]
+                or bindings[0].get("value", "") not in ("", scheduler_account)):
+            raise ValueError("Unexpected scheduler identity binding")
+        bindings[0]["value"] = scheduler_account
     container["env"] = sorted((e for e in container["env"] if e["name"] != "RUNTIME_EXECUTION_ROLE"),
                               key=lambda e: e["name"])
     annotations = revision["metadata"].get("annotations", {})

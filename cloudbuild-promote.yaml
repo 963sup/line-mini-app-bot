@@ -1,0 +1,36 @@
+# Separate manual, approval-required trigger. All authorization inputs are read
+# back from this build, and the service/region/lock come from the candidate build.
+steps:
+  - id: promote-accepted-image
+    name: gcr.io/google.com/cloudsdktool/google-cloud-cli:592.0.0-slim
+    entrypoint: bash
+    env:
+      - 'PROJECT=$PROJECT_ID'
+      - 'BUILD_LOCATION=$LOCATION'
+      - 'OPERATION_BUILD=$BUILD_ID'
+      - 'TOOL_SHA=$COMMIT_SHA'
+    args:
+      - -ceu
+      - |
+        python=$$(bash scripts/tooling/gcloud.sh info --format='value(basic.python_location)')
+        exec "$$python" scripts/release/promotion_build.py
+
+serviceAccount: 'projects/$PROJECT_ID/serviceAccounts/${_BUILD_SERVICE_ACCOUNT}@$PROJECT_ID.iam.gserviceaccount.com'
+substitutions:
+  _BUILD_SERVICE_ACCOUNT: cloud-build-deployer
+  _STAGE: prepare
+  _LOG_VIEW: ''
+  _PREPARE_BUILD_ID: ''
+  _CANDIDATE_BUILD_ID: ''
+  _APP_SHA: ''
+  _IMAGE_DIGEST: ''
+  _CANDIDATE_REVISION: ''
+  _ROLLBACK_REVISION: ''
+  _SCHEDULER_ACCOUNT: ''
+  _ROLLBACK_DIGEST: ''
+  _ACCEPTANCE_RECORD: ''
+  _ACCEPTANCE_OBJECT: ''
+  _ACCEPTANCE_SHA256: ''
+options:
+  logging: CLOUD_LOGGING_ONLY
+timeout: 1200s

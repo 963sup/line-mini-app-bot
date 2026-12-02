@@ -30,10 +30,7 @@ steps:
     args:
       - -ceu
       - |
-        [[ '${_PROMOTE}' == true || '${_PROMOTE}' == false ]] || exit 2
-        if [[ '${_PROMOTE}' == true && "$$LINE_MINI_APP_ENV" != published ]]; then
-          echo 'Production promotion requires the published MINI App.' >&2; exit 2
-        fi
+        [[ '${_PROMOTE}' == false ]] || { echo 'Use the approved promotion-only trigger.' >&2; exit 2; }
         [[ "$$RELEASE_BUCKET" =~ ^[a-z0-9][a-z0-9._-]+[a-z0-9]$ ]] || { echo "Configure release lock bucket"; exit 2; }
         [[ "$${LINE_MESSAGING_API_CHANNEL_ID}" =~ ^[0-9]+$ ]] || {
           echo 'Set _MESSAGING_API_CHANNEL_ID to the Messaging API Channel ID.' >&2; exit 2;
@@ -131,9 +128,6 @@ steps:
         gcloud run revisions describe "$$revision" --region="${_REGION}" --project="$PROJECT_ID" --format=json > .artifacts/release/candidate.json
         "$$python" scripts/release/revision_gate.py .artifacts/release
         "$$python" scripts/release/check_release.py "$COMMIT_SHA" .artifacts/release/release-build.json
-        if [[ "${_PROMOTE}" == true ]]; then
-          "$$python" scripts/release/promote.py "$PROJECT_ID" "${_REGION}" "${_SERVICE}" "$$expected_liff"
-        fi
         retain_lock=true
         gcloud run services describe "${_SERVICE}" --region="${_REGION}" --project="$PROJECT_ID" --format=json > .artifacts/release/service.json
         "$$python" scripts/release/revision_gate.py .artifacts/release --final "${_PROMOTE}"
