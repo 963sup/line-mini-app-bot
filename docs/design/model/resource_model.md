@@ -14,6 +14,8 @@
 | Object                              | 文件候選、物件範本與 PDF 擷取       |
 | Summary／Weather                    | 衍生摘要與外部天氣資料              |
 
+現行 Explore 提供儲存庫搜尋入口，Search 負責名稱比對與分頁，Repository 決定哪些啟用的儲存庫可提供摘要。其他領域與擴充提案的進度見[業務能力模型](business_capability_model.md#設計中的領域與能力)。
+
 ## 識別與歸屬
 
 資源 ID 必須穩定且不可直接由未驗證輸入拼成資料庫路徑。每個資源明確記錄租戶、organization、team、group、repository 或其他作用域；跨作用域引用使用公開 ID 與契約，不共享可變 entity。
@@ -54,17 +56,17 @@
 
 建立 Object 時可指定同一 Repository 中已存在的 `parentId`。省略時建立根節點。父、子和葉是依階層推導的角色。父連結建立後固定，因此新節點可以接到現有節點，更新內容不會改寫階層或產生循環。每個節點各自保存數量、單位與進度。一般 Object 清單仍使用既有分頁，回傳包含各層的 Object。
 
-[物件契約](../../api/contract/object/objects.yaml) · [數量格式](../../backend/internal/business/object/domain/valueobject/quantity.go)
+[物件契約](../../../api/contract/object/objects.yaml) · [數量格式](../../../backend/internal/business/object/domain/valueobject/quantity.go)
 
 ## 儲存庫空間與物件分配
 
-| 操作                                                                                                                           | Result／重送                                                                                                       |
-| ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| 成員讀取列表／單筆Context／Authority／Policy：可信 actor、目前 repository 成員；容器 ACTIVE；不另設 Space 成員                 | [空間列表與單筆查詢](../../api/contract/repository/spaces.yaml)，列表每頁 20 筆，游標綁 actor/channel/repository。 |
-| 成員建立空間Context／Authority／Policy：同上；名稱 trim 後 1–120 字；寫入交易核 repository ID、Owner、actor 資格與 ACTIVE 狀態 | POST collection；Idempotency-Key 綁 actor/repository 與名稱。同鍵同內容回原空間，異內容衝突；不使用共用編號。      |
-| 物件建立／修改分配Context／Authority／Policy：沿物件既有權限與 expectedVersion；同交易核業務空間屬於目前 channel/repository    | 可選 spaceId：建立省略為未分配；PATCH 省略保留、空字串解除。失敗不寫物件或收據。                                   |
+| 操作                                                                                                                           | Result／重送                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| 成員讀取列表／單筆Context／Authority／Policy：可信 actor、目前 repository 成員；容器 ACTIVE；不另設 Space 成員                 | [空間列表與單筆查詢](../../../api/contract/repository/spaces.yaml)，列表每頁 20 筆，游標綁 actor/channel/repository。 |
+| 成員建立空間Context／Authority／Policy：同上；名稱 trim 後 1–120 字；寫入交易核 repository ID、Owner、actor 資格與 ACTIVE 狀態 | POST collection；Idempotency-Key 綁 actor/repository 與名稱。同鍵同內容回原空間，異內容衝突；不使用共用編號。         |
+| 物件建立／修改分配Context／Authority／Policy：沿物件既有權限與 expectedVersion；同交易核業務空間屬於目前 channel/repository    | 可選 spaceId：建立省略為未分配；PATCH 省略保留、空字串解除。失敗不寫物件或收據。                                      |
 
-[空間契約](../../api/contract/repository/spaces.yaml)
+[空間契約](../../../api/contract/repository/spaces.yaml)
 
 ## 物件進度與舊資料相容
 
@@ -76,7 +78,7 @@
 
 - 既有expectedVersion、建立者與當下成員資格不變；交易讀取目前總量／完成量／類型／版本後同時驗證與更新。舊建立鍵的v1內容指紋保持相容，缺完成量／新施作預設0可取回舊資源，不重設原紀錄。
 
-[進度轉換測試](../../backend/internal/business/object/domain/entity/conversion_test.go)
+[進度轉換測試](../../../backend/internal/business/object/domain/entity/conversion_test.go)
 
 ## 儲存庫、群組與工區識別
 
@@ -90,7 +92,7 @@ Space 是 Repository 內的業務分類空間，具有獨立的 32 位小寫十�
 | Owner        | Repository 的業務擁有者，只能是 User 或 Organization；授權由 Owner 所屬領域判定。                                                   |
 | SpaceID      | 本功能的 repository-owned 業務空間 ID；同一空間不能掛到其他 repository 或 channel。                                                 |
 
-[工區契約](../../api/contract/repository/spaces.yaml)
+[工區契約](../../../api/contract/repository/spaces.yaml)
 
 ## 儲存庫可見性與主題（提案）
 
@@ -98,11 +100,11 @@ Space 是 Repository 內的業務分類空間，具有獨立的 32 位小寫十�
 
 Repository 設定頁讓有權代表擁有者的人調整可見性。首版採私人與對已登入者開放，開放範圍為搜尋摘要及核准的唯讀總覽。現行 `discoverable` 設定只代表摘要曝光，遷移不得自動擴大至總覽。
 
-新增與移除主題由 Repository 驗權及保存關聯。Topic 管理 slug 與主題頁。主題清單、擁有者頁和搜尋結果都逐筆檢查 Repository 的可見性。 [Topic](topic.md) · [搜尋與總覽授權](authorization.md#搜尋與總覽授權提案)
+依提案，新增與移除主題由 Repository 驗權及保存關聯，Topic 管理主題詞彙、slug 與主題頁。主題清單、擁有者頁和搜尋結果都逐筆檢查 Repository 的可見性。目前已有主題 slug 值物件與查詢介面，資料儲存、API 和頁面仍待接線。 [Topic](../topic.md) · [搜尋與總覽授權](../authorization.md#搜尋與總覽授權提案)
 
 ## 組織、企業與團隊的探索（後續提案）
 
-參考 GitHub 的組織頁與團隊成員範圍，先區分可瀏覽的組織總覽、企業內部目錄及團隊名錄。首版 Explore 仍以儲存庫和使用者為範圍。
+現行 Explore 只支援儲存庫名稱搜尋，使用者搜尋仍為提案。組織、企業和團隊的探索參考 GitHub 的組織頁與團隊成員範圍，分為可瀏覽的組織總覽、企業內部目錄及團隊名錄。
 
 | 資源         | 建議入口及可見範圍                                                                                              | 維護權                                         |
 | ------------ | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
@@ -110,7 +112,7 @@ Repository 設定頁讓有權代表擁有者的人調整可見性。首版採私
 | Enterprise   | 在企業內部目錄查找所屬組織。每次確認當前企業資格與各組織的讀權。企業名稱和關聯預設不進全域 Explore。            | 由企業擁有者管理目錄政策。                     |
 | Team         | 在有權使用的組織或企業名錄內搜尋。團隊名稱、成員和 LINE 群組綁定各按自身權限讀取；團隊預設不進全域 Explore。    | 以現行管理範圍判定代表權，具體委派規則待確認。 |
 
-先接通名錄查詢、目標頁讀權與撤回行為，再開放分類搜尋。驗收涵蓋組織撤回後隱藏摘要、同名團隊不跨範圍混列，以及移除成員後舊游標與直接連結重新驗權。 [授權設計](authorization.md)
+先接通名錄查詢、目標頁讀權與撤回行為，再開放分類搜尋。驗收涵蓋組織撤回後隱藏摘要、同名團隊不跨範圍混列，以及移除成員後舊游標與直接連結重新驗權。 [授權設計](../authorization.md)
 
 ## 資源關係圖
 
@@ -161,16 +163,17 @@ flowchart TD
   LINEGroup -->|群聊範圍| Messages & SummaryJob
   SummaryJob -->|Reference 來源訊息| Messages
   Location["群組位置訊息"] -->|查外部預報| Weather
-  Explore -->|讀啟用且同意曝光的摘要| Repository
+  Explore -->|委派名稱搜尋與分頁| Search
+  Search -->|讀啟用且同意曝光的摘要| Repository
 ```
 
-| 關係的權威位置                                                  | 可驗證的判別                                                                                                                                                                                                                                                                                                                            |
-| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Identity 的 Session／LINE 驗證                                  | actor 是本人或服務身分。組織偏好、LINE 名字與前端選單均不能給予角色。[Session](../../backend/internal/business/identity/application/session/)                                                                                                                                                                                           |
-| Organization Owner 狀態與 Enterprise Owner 關係                 | 組織移轉保留 createdBy；企業可有多名 Owner。企業與組織連結須雙方資格，不授予雙方全部內容權。[組織連結](../../backend/internal/business/organization/adapter/firestore/enterprise_link.go)                                                                                                                                               |
-| Membership 關係                                                 | 以 memberships 判定成員資格，Organization 的唯一 Owner 另存於 resourceMembershipStates。Team 資格還須匹配管理上層的類型、ID 與世代，撤權不靠同步清空所有子資格。[資格讀取](../../backend/internal/business/membership/adapter/firestore/qualification.go)                                                                               |
-| Team 的 managementScope／managementId、組織下的 enterpriseTeams | 管理歸屬至多一個；對組織的指派可多筆。Group 目錄同時核對聊天室連線、Team 業務狀態與正式成員資格。LINE 事件只更新聊天室觀察。[Group 查詢](../../backend/internal/business/team/adapter/firestore/group_catalog.go) · [啟用測試](../../backend/internal/business/team/adapter/firestore/activation_test.go)                               |
-| Repository 的 ownerType／ownerId、repositoryLineBindings        | Owner 決定內容存取。Binding 的狀態與事件水位決定聊天室入口。建立指令明選 Owner；群組觀察更新連線狀態與水位，已連結且聊天室有效時可更新 repositoryUsers 候選索引。[讀寫判定](../../backend/internal/business/repository/application/repository.go) · [聊天室觀察](../../backend/internal/business/repository/adapter/firestore/store.go) |
-| Project 的 Owner 路徑、linkedRepositories、items                | 建立者編輯權與來源讀權分判。defaultRepositoryId 表示初始來源，專案操作一律使用個人或組織的 Owner 路徑。複製專案產生新 ID，來源移除權限時仍能顯示可見專案的基本資料。[所有權測試](../../backend/internal/business/project/adapter/firestore/ownership_test.go) · [前端專案測試](../../frontend/miniapp/tests/projects.test.tsx)          |
+| 關係的權威位置                                                  | 可驗證的判別                                                                                                                                                                                                                                                                                                                                  |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Identity 的 Session／LINE 驗證                                  | actor 是本人或服務身分。組織偏好、LINE 名字與前端選單均不能給予角色。[Session](../../../backend/internal/business/identity/application/session/)                                                                                                                                                                                              |
+| Organization Owner 狀態與 Enterprise Owner 關係                 | 組織移轉保留 createdBy；企業可有多名 Owner。企業與組織連結須雙方資格，不授予雙方全部內容權。[組織連結](../../../backend/internal/business/organization/adapter/firestore/enterprise_link.go)                                                                                                                                                  |
+| Membership 關係                                                 | 以 memberships 判定成員資格，Organization 的唯一 Owner 另存於 resourceMembershipStates。Team 資格還須匹配管理上層的類型、ID 與世代，撤權不靠同步清空所有子資格。[資格讀取](../../../backend/internal/business/membership/adapter/firestore/qualification.go)                                                                                  |
+| Team 的 managementScope／managementId、組織下的 enterpriseTeams | 管理歸屬至多一個；對組織的指派可多筆。Group 目錄同時核對聊天室連線、Team 業務狀態與正式成員資格。LINE 事件只更新聊天室觀察。[Group 查詢](../../../backend/internal/business/team/adapter/firestore/group_catalog.go) · [啟用測試](../../../backend/internal/business/team/adapter/firestore/activation_test.go)                               |
+| Repository 的 ownerType／ownerId、repositoryLineBindings        | Owner 決定內容存取。Binding 的狀態與事件水位決定聊天室入口。建立指令明選 Owner；群組觀察更新連線狀態與水位，已連結且聊天室有效時可更新 repositoryUsers 候選索引。[讀寫判定](../../../backend/internal/business/repository/application/repository.go) · [聊天室觀察](../../../backend/internal/business/repository/adapter/firestore/store.go) |
+| Project 的 Owner 路徑、linkedRepositories、items                | 建立者編輯權與來源讀權分判。defaultRepositoryId 表示初始來源，專案操作一律使用個人或組織的 Owner 路徑。複製專案產生新 ID，來源移除權限時仍能顯示可見專案的基本資料。[所有權測試](../../../backend/internal/business/project/adapter/firestore/ownership_test.go) · [前端專案測試](../../../frontend/miniapp/tests/projects.test.tsx)          |
 
-收據、唯一名稱索引、查詢游標、候選清單、稽核與 outbox 均服務於具體操作，其生命週期依[資料模型](data_model.md)與[事件模型](../architecture/execution.md#事件命令與收據)。逐項讀寫資格和提交結果見[七要素矩陣](business_capability_model.md#七要素用例矩陣)。
+收據、唯一名稱索引、查詢游標、候選清單、稽核與 outbox 均服務於具體操作，其生命週期依[資料模型](../data_model.md)與[事件模型](../../architecture/execution.md#事件命令與收據)。逐項讀寫資格和提交結果見[七要素矩陣](business_capability_model.md#七要素用例矩陣)。

@@ -2113,7 +2113,7 @@
   ],
   "lineDispatch": {
     "wiring": "backend/internal/bootstrap/line.go",
-    "specification": "docs/design/line_commands.md",
+    "specification": "docs/design/line_interaction_model.md",
     "earlyCommands": [
       {
         "owner": "membership",

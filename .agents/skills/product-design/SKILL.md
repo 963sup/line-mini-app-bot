@@ -5,7 +5,7 @@ description: Design user journeys, information architecture, interaction states,
 
 ## Task and scope
 
-Use `docs/design/business_capability_model.md` and the relevant domain designs to identify roles, goals, permissions, success signals, and feature scope.
+Use `docs/design/model/business_capability_model.md` and the relevant domain designs to identify roles, goals, permissions, success signals, and feature scope.
 
 ## Execution
 

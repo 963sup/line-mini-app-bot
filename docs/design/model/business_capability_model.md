@@ -9,37 +9,59 @@ owner: 各業務領域維護者
 
 本產品讓成員在 LINE 對話與 MINI App 中協作，從企業與組織管理、專案執行到現場出勤與日誌紀錄。產品目標是讓成員在所屬工作範圍完成任務，讓具管理權限的人員檢視成果、處理申請與驗收。
 
-介面入口與分人操作見[LINE 使用者旅程](line_interaction_model.md)，聊天文字見[指令參考](line_commands.md)。
+介面入口與分人操作見[LINE 使用者旅程](../line_interaction_model.md)，聊天文字見[指令參考](../line_interaction_model.md#聊天指令)。
 
-探索相關的後續能力見 [Explore](explore.md)、[Search](search.md) 與 [Topic](topic.md)。下方能力矩陣記錄已實作範圍。
+下方領域清單標示現行能力與設計進度。下方的七要素用例矩陣記錄已實作範圍。
 
 ## 2. 業務領域（Business Domain）
 
-每列以業務結果識別能力。契約鍵用於查閱[能力登錄檔](../../api/contract/capabilities.json)。
+### 已實作能力
 
-| 業務領域      | 業務能力                           | 代表契約鍵                                                                                                                |
-| ------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Identity      | 平台帳號解析與 Mini App 進入       | identity                                                                                                                  |
-| Authorization | 資源操作資格、聊天室連結同意       | team、repository                                                                                                          |
-| Enterprise    | 企業管理                           | enterprise                                                                                                                |
-| Organization  | 組織管理                           | organization                                                                                                              |
-| Team          | 團隊與群組管理                     | team                                                                                                                      |
-| Membership    | 成員資格管理                       | membership                                                                                                                |
-| Repository    | 庫歸屬、工作空間、聊天室連結       | repository、repository.spaces                                                                                             |
-| Label         | 庫內標籤定義                       | repository.labels                                                                                                         |
-| Milestone     | 庫內里程碑及 Issue 進度            | repository.milestones                                                                                                     |
-| Wiki          | 庫內頁面與修訂                     | repository.wiki                                                                                                           |
-| Project       | 專案、項目、欄位、檢視、驗收       | project、project.items、project.fields、project.views、project.inspections                                                |
-| Issue         | 問題管理                           | issue                                                                                                                     |
-| Discussion    | 討論與留言                         | discussion、discussion.comments                                                                                           |
-| Journal       | 日誌管理                           | journal                                                                                                                   |
-| Attendance    | 打卡、出勤、工時、請假、補正、審核 | attendance.punch、attendance.records、attendance.worktime、attendance.leave、attendance.corrections、attendance.approvals |
-| Object        | 物件、範本、文件擷取               | object、object.poppler                                                                                                    |
-| Explore       | 跨領域資源搜尋                     | explore                                                                                                                   |
-| Summary       | 訊息收集與摘要                     | summary.messagecollection、summary.summarization                                                                          |
-| Weather       | 天氣資訊                           | weather.forecast                                                                                                          |
+每列列出領域目前提供的能力。契約鍵用於查閱[能力登錄檔](../../../api/contract/capabilities.json)。
 
-HTTP 與 LINE 共用轉譯支援身分驗證、資源治理與操作結果。技術責任、查詢整合及資料所有權見[架構邊界](../architecture/boundaries.md)，LINE 入口及恢復流程見[LINE 使用者旅程](line_interaction_model.md)。
+| 業務領域                 | 業務能力                                | 代表契約鍵                                                                                                                |
+| ------------------------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Identity                 | 平台帳號解析與 Mini App 進入            | identity                                                                                                                  |
+| Authorization            | 資源操作資格、聊天室連結同意            | team、repository                                                                                                          |
+| Enterprise               | 企業管理                                | enterprise                                                                                                                |
+| Organization             | 組織管理                                | organization                                                                                                              |
+| Team                     | 團隊與群組管理                          | team                                                                                                                      |
+| Membership               | 成員資格管理                            | membership                                                                                                                |
+| Repository               | 庫歸屬、工作空間、聊天室連結            | repository、repository.spaces                                                                                             |
+| Label                    | 庫內標籤定義                            | repository.labels                                                                                                         |
+| Milestone                | 庫內里程碑及 Issue 進度                 | repository.milestones                                                                                                     |
+| Wiki                     | 庫內頁面與修訂                          | repository.wiki                                                                                                           |
+| Project                  | 專案、項目、欄位、檢視、驗收            | project、project.items、project.fields、project.views、project.inspections                                                |
+| Issue                    | 問題管理                                | issue                                                                                                                     |
+| Discussion               | 討論與留言                              | discussion、discussion.comments                                                                                           |
+| Journal                  | 日誌管理                                | journal                                                                                                                   |
+| Attendance               | 打卡、出勤、工時、請假、補正、審核      | attendance.punch、attendance.records、attendance.worktime、attendance.leave、attendance.corrections、attendance.approvals |
+| Object                   | 物件、範本、文件擷取                    | object、object.poppler                                                                                                    |
+| [Explore](../explore.md) | 依名稱探索可發現的儲存庫，支援續頁      | explore                                                                                                                   |
+| [Search](../search.md)   | 提供 Explore 的儲存庫名稱比對與分頁查詢 | explore（共用入口）                                                                                                       |
+| Summary                  | 訊息收集與摘要                          | summary.messagecollection、summary.summarization                                                                          |
+| Weather                  | 天氣資訊                                | weather.forecast                                                                                                          |
+
+HTTP 與 LINE 共用轉譯支援身分驗證、資源治理與操作結果。技術責任、查詢整合及資料所有權見[架構邊界](../../architecture/boundaries.md)，LINE 入口及恢復流程見[LINE 使用者旅程](../line_interaction_model.md)。
+
+### 設計中的領域與能力
+
+「設計中」表示文件已有提案或章節骨架。表中的名稱用於追蹤設計進度，領域責任與公開契約仍待確認。
+
+| 領域或能力                                    | 設計進度                                                               |
+| --------------------------------------------- | ---------------------------------------------------------------------- |
+| [Explore 資源探索](../explore.md)             | 擴充設計中。推薦、主題與趨勢導覽仍為提案。                             |
+| [Search 跨領域搜尋](../search.md)             | 擴充設計中。使用者、儲存庫內容與跨資源搜尋仍為提案。                   |
+| [Topic 主題](../topic.md)                     | 設計中。已有主題 slug 值物件與查詢介面，資料儲存、API 和頁面仍待接線。 |
+| [Activity Feed 活動動態](../activity_feed.md) | 設計中，目前為章節骨架。                                               |
+| [Audit Log 稽核日誌](../audit_log.md)         | 設計中，目前為章節骨架。                                               |
+| [變更](../change.md)                          | 設計中，目前為章節骨架。                                               |
+| [協作](../collaboration.md)                   | 設計中，目前為章節骨架。                                               |
+| [整合](../integration.md)                     | 設計中，目前為章節骨架。                                               |
+| [通知](../notification.md)                    | 設計中，目前為章節骨架。                                               |
+| [規則集](../ruleset.md)                       | 設計中，目前為章節骨架。                                               |
+| [社交](../social.md)                          | 設計中，目前為章節骨架。                                               |
+| [業務流程](../workflow.md)                    | 設計中，目前為章節骨架。                                               |
 
 ## 3. 業務能力（Business Capability）
 
@@ -54,7 +76,7 @@ HTTP 與 LINE 共用轉譯支援身分驗證、資源治理與操作結果。技
 | 管理者／審核者 | 在授權範圍管理資源或審核申請                 |
 | 系統工作程序   | 代表系統處理訊息收集與摘要工作               |
 
-User 識別本人，Identity 驗證入口憑據；Actor 是本次操作的歸因對象。排程服務以工作身分執行，原始請求人若需追溯應由工作紀錄保存。Membership、Role 與 Owner 決定特定資源的操作依據。身分解析見[信任邊界](../architecture/identity.md)。這些名稱描述參與流程的身分；實際權限依[授權模型](authorization.md)判定。
+User 識別本人，Identity 驗證入口憑據；Actor 是本次操作的歸因對象。排程服務以工作身分執行，原始請求人若需追溯應由工作紀錄保存。Membership、Role 與 Owner 決定特定資源的操作依據。身分解析見[信任邊界](../../architecture/identity.md)。這些名稱描述參與流程的身分；實際權限依[授權模型](../authorization.md)判定。
 
 ## 5. 業務資源（Resource）
 
@@ -66,31 +88,31 @@ Clock In 表示上班打卡，Create、Read、Update 分別表示建立、讀取
 
 ## 7. 跨領域業務流程（Workflow）
 
-| 使用者目標         | 領域如何協作                                                        | 結果                                                                             |
-| ------------------ | ------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| 搜尋並查看工作資源 | Explore 回傳搜尋結果，使用者開啟選定資源，由所屬領域依授權讀取      | 查看資源詳情                                                                     |
-| 查閱群組出勤       | 由 LINE 已驗簽事件定位聊天室，Attendance 依該群組的打卡紀錄彙總人數 | 取得[本群看板](../../backend/internal/business/attendance/adapter/line/board.go) |
+| 使用者目標         | 領域如何協作                                                        | 結果                                                                                |
+| ------------------ | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| 搜尋並查看工作資源 | Explore 回傳搜尋結果，使用者開啟選定資源，由所屬領域依授權讀取      | 查看資源詳情                                                                        |
+| 查閱群組出勤       | 由 LINE 已驗簽事件定位聊天室，Attendance 依該群組的打卡紀錄彙總人數 | 取得[本群看板](../../../backend/internal/business/attendance/adapter/line/board.go) |
 
-此處描述業務參與關係。各領域設計說明其狀態變更與事件。共用概念見[事件、命令與收據](../architecture/execution.md#事件命令與收據)及[狀態轉換契約](../standards/architecture.md#狀態轉換契約)。
+此處描述業務參與關係。各領域設計說明其狀態變更與事件。共用概念見[事件、命令與收據](../../architecture/execution.md#事件命令與收據)及[狀態轉換契約](../../standards/architecture.md#狀態轉換契約)。
 
 ## 8. 業務能力與契約索引
 
-依第 2 節的契約鍵查[能力登錄檔](../../api/contract/capabilities.json)。每筆的 `contract`、`adapter`、`core`、`specification` 分別指向 API 契約、轉接層、核心實作與規格。
+依第 2 節的契約鍵查[能力登錄檔](../../../api/contract/capabilities.json)。每筆的 `contract`、`adapter`、`core`、`specification` 分別指向 API 契約、轉接層、核心實作與規格。
 
-| 要回答的問題               | 權威來源                                                                                                |
-| -------------------------- | ------------------------------------------------------------------------------------------------------- |
-| 系統能完成哪些業務目標？   | 本業務能力模型                                                                                          |
-| 管理哪些資源？             | [Resource Model](resource_model.md)                                                                     |
-| 遵守哪些業務規則？         | [領域設計索引](../README.md#領域設計)                                                                   |
-| 誰可以操作？               | [Authorization](authorization.md)                                                                       |
-| 操作如何改變狀態？         | [狀態轉換契約](../standards/architecture.md#狀態轉換契約)                                               |
-| 發生哪些事件？             | [Event Model](../architecture/execution.md#事件命令與收據)                                              |
-| 資料如何組織？             | [Data Model](data_model.md)                                                                             |
-| 使用者如何操作並取得結果？ | [LINE Interaction Model](line_interaction_model.md) 與[互動分配標準](../standards/line_interactions.md) |
+| 要回答的問題               | 權威來源                                                                                                      |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| 系統能完成哪些業務目標？   | 本業務能力模型                                                                                                |
+| 管理哪些資源？             | [Resource Model](resource_model.md)                                                                           |
+| 遵守哪些業務規則？         | [領域設計索引](../../README.md#領域設計)                                                                      |
+| 誰可以操作？               | [Authorization](../authorization.md)                                                                          |
+| 操作如何改變狀態？         | [狀態轉換契約](../../standards/architecture.md#狀態轉換契約)                                                  |
+| 發生哪些事件？             | [Event Model](../../architecture/execution.md#事件命令與收據)                                                 |
+| 資料如何組織？             | [Data Model](../data_model.md)                                                                                |
+| 使用者如何操作並取得結果？ | [LINE Interaction Model](../line_interaction_model.md) 與[互動分配標準](../../standards/line_interactions.md) |
 
 ## 七要素用例矩陣
 
-下表依決策與提交邊界合併操作，以 operationId 回查 Handler、核心用例及消費端。操作範圍由根契約的 paths 決定；能力鍵另可表示型別、投影或事件。[操作清冊](../../api/contract/capabilities.json) · [公開契約](../../api/contract/openapi.yaml) · [內部契約](../../api/contract/internal_openapi.yaml) · [診斷契約](../../api/diagnostics/openapi.yaml)
+下表依決策與提交邊界合併操作，以 operationId 回查 Handler、核心用例及消費端。操作範圍由根契約的 paths 決定；能力鍵另可表示型別、投影或事件。[操作清冊](../../../api/contract/capabilities.json) · [公開契約](../../../api/contract/openapi.yaml) · [內部契約](../../../api/contract/internal_openapi.yaml) · [診斷契約](../../../api/diagnostics/openapi.yaml)
 
 「庫權」指啟用庫的個人 Owner 本人或目前符合組織資格者。「專案範圍」指 User 本人或可存取的 Organization；建立者另有編輯權。「無」表示沒有此操作的對外業務事件；收據、歷史及外部回覆另列。每列的 actor 來自後端已驗證的入口，欄位中的角色僅適用於該資源。
 
@@ -142,11 +164,11 @@ Clock In 表示上班打卡，Create、Read、Update 分別表示建立、讀取
 | 群聊使用者              | Weather                       | LINE 分享位置查預報                                                                                                                                | 已驗簽群組位置事件                                     | 取有效時段與可接受距離                           | 外部預報查詢，不保存位置                                      | 回覆預報                                   |
 | 瀏覽器訪客              | 定位樣本                      | validateLocation                                                                                                                                   | 公開診斷                                               | 格式、來源防護、大小限制                         | 單次驗證，不保存                                              | 無                                         |
 
-Team 成員異動的用例及交易工作介面可從實作追蹤。[成員異動](../../backend/internal/business/membership/application/team_members.go)
+Team 成員異動的用例及交易工作介面可從實作追蹤。[成員異動](../../../backend/internal/business/membership/application/team_members.go)
 
 同一意圖可由不同介面觸發。私聊建立企業／組織沿開通流程；「物件範本」及「我的工程」提供導覽。按鈕出現不代表伺服器已授權。登錄檔中的 issue.comments、issue.types、discussion.categories 等鍵須回查根契約才可認定有獨立操作。
 
-Identity、Enterprise、Organization、Membership 與 Team 的逐操作模式、狀態及結果見[資格治理矩陣](authorization.md#操作矩陣)。
+Identity、Enterprise、Organization、Membership 與 Team 的逐操作模式、狀態及結果見[資格治理矩陣](../authorization.md#操作矩陣)。
 
 ## 用例設計概念
 
