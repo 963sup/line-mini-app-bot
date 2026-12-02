@@ -131,3 +131,15 @@ flowchart LR
 | 從建立到重開   | 建立即可查閱，完成及重開遵守庫資格。進度由當前來源事項計算。   | [測試原始碼](../../backend/internal/business/milestone/internal/adapter/firestore/milestones_test.go)中的 `TestRepositoryMilestoneLifecycle`                                                                     |
 | 零分母及失敗   | 來源為零時進度不以無效比例呈現，儲存失敗依 HTTP 契約回應。     | [測試原始碼](../../backend/internal/business/milestone/internal/adapter/http/storage_error_test.go)中的 `TestStorageFailureResponse`、`TestMilestoneCompletionPercent`                                           |
 | 並行編輯及撤權 | 以同一版本併發更新時至多一次成功。撤權後以最近版本送出仍拒絕。 | [TestRepositoryMilestoneLifecycle](../../backend/internal/business/milestone/internal/adapter/firestore/milestones_test.go) 用 Firestore emulator 核對一次成功、一次衝突，以及失去庫資格後以最新版本更新被拒絕。 |
+
+## 第二階段目標：進度回歸
+
+現況、前置依賴與驗收條件見[開發清單](model/delivery_plan.md)。下列操作為第二階段目標。
+
+### D36
+
+**里程碑**　沿用同庫目標、當前 Issue 計數與零分母顯示，期限與達成比例不自動關閉。PR 工作量對此產品不適用。
+
+**等價轉譯。** GitHub 以同庫 Issue／PR 的開關狀態統計，本產品只計 Issue。保留已結束與進度百分比的獨立性，零分母不能顯示已全數完成。
+
+沿用 list/create/get/updateMilestone 與 Issue 分類操作，讀回當前進度。[GitHub 產品參照](https://docs.github.com/en/issues/using-labels-and-milestones-to-track-work/about-milestones)

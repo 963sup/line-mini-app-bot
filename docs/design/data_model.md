@@ -12,7 +12,7 @@ Label、Milestone、Wiki 各自保存庫文件之下的定義、目標與頁面�
 
 ## 儲存庫協作授權
 
-`channels/{channel}/repositories/{id}/collaborations/{actorHash}` 記錄 actorId 與 role。授予、改授、撤銷皆由同庫 Admin 提交，交易內核對目前授權。撤銷刪除協作文件，候選清單索引仍須經當前角色過濾。個人及組織所有權由各自的權威文件解析。[交易實作](../../backend/internal/business/repository/internal/adapter/firestore/collaboration.go)
+`channels/{channel}/repositories/{id}/collaborations/{actorHash}` 記錄 actorId 與 role。授予、改授、撤銷皆由個人庫擁有者或該組織的有效現任 Owner 提交，交易內核對目前授權。撤銷刪除協作文件，候選清單索引仍須經當前角色過濾。個人及組織所有權由各自的權威文件解析。[授權治理交易](../../backend/internal/business/repository/internal/adapter/firestore/collaboration_governance.go)
 
 ## 儲存庫共用資源編號
 
@@ -62,7 +62,7 @@ Label、Milestone、Wiki 各自保存庫文件之下的定義、目標與頁面�
 
 - Firestore：channels/{channel}/leaveLaunches/{tokenHash} 保存群組與到期；channels/{channel}/users/{userHash}/leaveRequests/{requestKeyHash} 保存伺服器以 google/uuid 產生的 UUID v4 申請編號、群組、token雜湊、假別、UTC起訖、理由及建立時間。原始 token 不寫入假單文件；交易再次確認連結有效，重試不建立第二筆。
 
-- 最近紀錄在本人子集合依 createdAt 排序，最多顯示 20 筆，沿用單欄索引，無須回填或新增環境變數。超出顯示範圍的登記仍保留。請假理由與去重紀錄的保存期限待定，首版不設定自動刪除（TTL）。
+- 最近紀錄在本人子集合依 createdAt 排序，最多顯示 20 筆，沿用單欄索引，無須回填或新增環境變數。超出顯示範圍的登記仍保留。現行未設定自動刪除。目標將請假理由歸入個資保存政策，依雇用地法源與用途核准上限；去重紀錄另按允許重送窗口決定。禁止沿用治理稽核的期限。[保存參數](model/delivery_plan.md#環境參數的放行條件)
 
 - 新申請的 API id 為 UUID v4；文件路徑保留 requestKeyHash 以維持原子防重複。舊資料沒有 id 時仍回傳原文件編號，不改寫歷史資料。UUID 產生失敗時交易不寫入。
 
@@ -98,3 +98,17 @@ Label、Milestone、Wiki 各自保存庫文件之下的定義、目標與頁面�
 - 資料位於既有 channels/{channelId}/repositories/{repositoryId} 下的 labels/{id}；labelNames/{hash} 保存名稱唯一綁定，labelCreationReceipts/{hash} 保存本空間、本人及建立鍵的收據。建立以同一交易保存標籤、名稱綁定與收據，所有讀取先於寫入。 Bot 離群停用互動綁定；標籤隨庫保存，寫入交易依庫權判定。錯誤只公開領域分類，SDK 原因保留在 adapter 私有值。
 
 [標籤交易](../../backend/internal/business/label/internal/adapter/firestore/labels.go)
+
+## 治理資料的相容切換
+
+下表是目標切換契約。前述 Firestore 欄位描述現行資料；讀取器應按 scope 的切換世代選擇權威來源，不能同時對新舊 grant 取聯集。
+
+| 舊表示                                               | 目標權威與映射                                                                                                         | 切換失敗時的行為                                                                                         |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| resourceMembershipStates.ownerUserId（組織治理狀態） | 固定 OrganizationID 與 memberId 核實有效關係，寫入有版本的 Owner 集合，保留 createdBy。全數比對現任 Owner 的治理能力。 | 缺少有效 Owner 列入治理復原；不以建立者或企業 Manager 補權。舊單人移轉遇多人集合回 409。                 |
+| Issue.assigneeId                                     | 未設定／空字串為空集合，有效舊 ID 映射單元素。曾離職者的歷史關係維持可辨識，停用身分不因此有任何讀權。                 | 無法解析的舊 ID 保留受限歷史並列異常，不配對同名人。集合寫入讀現行版本；舊全量更新若可能覆蓋多人則拒絕。 |
+| Repository.discoverable                              | 只表示舊查詢摘要同意。切換使 visibility=private；保留曾同意的證據，D04 的正式發布另記 actor、時點、版本與欄位範圍。    | 任何衝突維持受限讀取，不能以舊索引或快取授權。                                                           |
+| ACTIVE 與 LINE 綁定／觀察狀態                        | 原有效庫映 active；LINE 群中斷只影響外部連接。已封存、已刪除、移轉或還原需有明確的新生命週期事實。                     | 未知或損壞狀態不推測成 active 或 deleted，不清除資料，移入對帳清單。                                     |
+| Membership、Repository 稽核或現有收據                | 來源保有防重責任；Audit Log 接收明確 scope 與事件識別，回填時保留原始事件時間、原結果及未知欄位。                      | 無法證明的歷史事件不合成「成功」。校驗數量及事件鍵，重播不延長查詢期或還原舊權限。                       |
+
+只要任一支援版本仍會寫舊結構，切換前用同一交易同時維護可無損表示的欄位，或將該 scope 保持舊寫／新讀比對。具新集合、角色或可見性後不允許舊 writer 以空值覆寫權威狀態。[回填、回退及放行](model/delivery_plan.md#環境參數的放行條件)

@@ -69,3 +69,25 @@ flowchart LR
 ## 驗收案例與待決事項
 
 以相同輸入分別準備符合與不符合判定條件的案例，核對「回傳該操作的行為人、資源與結果」與「拒絕查詢並隱藏紀錄內容」兩個可觀察結果。
+
+## 第二階段目標：治理紀錄查詢
+
+現況、前置依賴與驗收條件見[開發清單](model/delivery_plan.md)。下列操作為第二階段目標。
+
+來源投遞失敗可依收據與水位補讀。以 (channel,source,eventId) 唯一，分頁綁 scope 與 (time,id)。歷史缺欄位標未知；舊事件重播按原提交時間計，不延長保存。
+
+### D15
+
+**稽核日誌**　來源交易寫成功事實與所屬 scope。Audit Log 投影 actor、action、resource、result、time、requestId。Owner 限本層查詢，企業聚合只含當時且現在均准看的治理事件。拒絕紀錄單列，隱去邀請秘密、正文。
+
+**等價轉譯。** 採可查詢、可歸因的治理事件。線上查詢、長期合規封存、業務收據與備份分開，使清除成本可控，並可獨立驗證刪除與稽核。
+
+`GET org/audit-log`、enterprise/audit-log。按時間、操作與 requestId 篩選。[GitHub 產品參照](https://docs.github.com/en/admin/concepts/security-and-compliance/audit-log-for-an-enterprise)
+
+### 保存、保全及匯出
+
+GitHub 組織 audit log 提供最近 180 日事件，組織 Owner 可調閱。本產品以此作為線上治理事件的預設查詢期，自事件提交時間按 UTC 計算。Git 操作事件的特殊期限不適用。組織級與企業級各在其權責範圍讀取；拒絕事件保留最小結果碼，禁止記錄憑證或業務正文。[GitHub 組織稽核](https://docs.github.com/en/organizations/keeping-your-organization-secure/managing-security-settings-for-your-organization/reviewing-the-audit-log-for-your-organization)
+
+稽核政策有版本、適用範圍、資料類別、查詢期、刪除期限、法源或契約依據與核准者。需要較長保存的事件透過受控匯出／封存，查詢權與保全權分離。匯出以時間、scope 與水位產生快照，產物加密、限時下載、記錄誰匯出，期限由同份政策指定。Legal hold 須限定事件範圍、理由、核准者及解除條件，阻擋清除但不延長一般查詢權。撤銷 hold 後按原始到期日補清。業務稽核、命令防重、備份及出勤原始資料分開計時；清除稽核不能使歷史請求再度取得寫權。
+
+由服務端套用已核准政策，租戶不能藉延長收據或改前端日期規避到期。缺依法必須的政策時阻止該租戶開放功能；遇到既有資料歸類不明，不執行破壞性清除，隔離並列入治理告警。驗收涵蓋邊界前後、到期後從舊游標／匯出不可再讀、保全中清除不生效、備份復原重套刪除清冊，以及跨組織匯出拒絕。實體清除服務水位與最長延遲依[環境參數驗收](model/delivery_plan.md#環境參數的放行條件)。

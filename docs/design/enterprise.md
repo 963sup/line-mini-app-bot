@@ -138,3 +138,25 @@ flowchart LR
 | 開通與重送       | 符合資格時可建立企業，重送重查目前資格及原操作的生命週期。 | [測試原始碼](../../backend/internal/business/enterprise/internal/adapter/firestore/provisioning_test.go)中的 `TestProvisioningReplayRevalidatesLifecycle`                                                             |
 | 最後一位 Owner   | 並行撤除 Owner 時至少保留一位有效 Owner。                  | [測試原始碼](../../backend/internal/business/enterprise/internal/adapter/firestore/provisioning_test.go)中的 `TestConcurrentOwnerDeparturesPreserveOneOwner`                                                          |
 | 企業旗下團隊指派 | 同企業可指派，跨企業請求拒絕。移除後依該指派的資格失效。   | [TestTeamWritesRequireActiveLifecycle](../../backend/internal/business/team/internal/adapter/firestore/assignment_lifecycle_test.go) 核對同企業指派、跨企業與停用拒絕，以及移除後不再出現在經指派取得的組織範圍目錄。 |
+
+## 第二階段目標：企業開通與治理
+
+現況、前置依賴與驗收條件見[開發清單](model/delivery_plan.md)。下列操作為第二階段目標。
+
+組織附屬關係由 Organization 提供。Enterprise 設定組織庫可用的 visibility 集合；private 必須可用。收緊政策時，既有不合規庫即按 private 提供服務，標記需 Owner 處理；其後即使放寬政策也不自動重開。企業資格查詢失敗時不回退到公開快取。企業管理職與同企業組織成員是不同事實，後者才可從 internal 取得內容讀權。
+
+### D17
+
+**企業建立**　沿用具資格者入口及一次性 entitlement，建立成功後顯示旗下組織入口。重試先驗現行資格及原企業，未具資格者不得用隱藏連結開通。
+
+**合理調整。** GitHub 企業開通受方案與供應條件限制，本產品以既有企業 entitlement 取代付費帳務。個人或組織 Owner 沒有自動開通權，避免任一經理自行建立治理邊界。
+
+沿用 createEnterprise、getEnterprise。從已驗證 entitlement 取得開通能力。[GitHub 產品參照](https://docs.github.com/en/admin/managing-your-enterprise-account/creating-an-enterprise-account)
+
+### D20
+
+**企業設定**　企業 Owner 管角色、連結與所屬組織可選的儲存庫可見性及治理操作上限。企業 Manager 僅沿用既有 Team 職責。讀取有效政策時讓較嚴格範圍生效。組織連結仍要求雙方治理資格。
+
+**等價轉譯。** 企業治理政策可限制旗下組織，企業管理能力與工作內容權分開。本產品收緊公開政策後立即限制既有讀取，避免沿用舊連結越過新上限。
+
+`PATCH enterprise/policy`。沿用組織連結及角色命令，不接受任意 policy 表達式。[GitHub 產品參照](https://docs.github.com/en/admin/concepts/security-and-compliance/enterprise-policies)

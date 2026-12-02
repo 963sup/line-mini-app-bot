@@ -71,7 +71,7 @@ Discussion 擁有工作庫內的討論主題與留言。
 ## 資料、事件與一致性
 
 - **Data**。Discussion 擁有主題及留言，串接 Repository 共用編號。
-- **Event**。本文件未定義外部通知，新增留言獨立於主題內容版本異動。
+- **Event**。現行新增留言獨立於主題內容版本異動；目標由 Discussion 發出已提交的主題、留言或互動事件，是否通知由 Notification 的收件政策判斷。
 - **Consistency**。建立用重送鍵，更新校驗版本。游標限定查詢範圍。
 
 ## 介面、依賴與時序
@@ -134,3 +134,29 @@ flowchart LR
 | Firestore 主題及留言的重送和併發 | 主題與留言各用原鍵重送，各只建立一筆。相同鍵更換本文及過期版本回 409。無符合項的主題頁仍可續查。 | [TestCrossRepositoryClassification](../../backend/internal/bootstrap/repository_test.go) 核對重送識別、HTTP 409、主題與留言舊版本及主題空頁續查。          |
 
 建立主題與新增留言依 GitHub 角色表允許 Read、Triage、Write、Maintain、Admin 參與。Moderate 不授予建立主題與新增留言的權限。Triage 以上可整理本產品的標籤分類。編輯主題與留言正文仍核對當前讀取資格與作者。[GitHub 組織庫角色表](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization)
+
+## 第二階段目標：分類與形式
+
+現況、前置依賴與驗收條件見[開發清單](model/delivery_plan.md)。下列操作為第二階段目標。
+
+具 Moderate 或以上角色者可建立與編輯分類，刪除或退役要求 Write 以上，既有正文、留言仍遵守作者規則。格式在有主題後不可原地更換。要改語意須建新分類。投票選項在首票後固定，唯一鍵為 (discussionId,voterId)，投票與計數同交易。問答只可選本題仍可讀的有效留言，撤回被選留言時同交易清除 answerId。討論權使用具名 ParticipateInDiscussions，角色比較不能繞過 Moderate 例外。
+
+舊討論無 categoryId 時讀為本庫「一般」，回填以庫及舊 ID 為鍵並可重跑。分類清單回各格式允許的發文動作；進入新討論頁先選分類，再顯示該格式的必填欄位。投票需要至少兩個不同選項與未來截止時間，使用伺服器時鐘。票數結果不公開個別投票人。GitHub 建立 Poll 的必要輸入為問題及至少兩個選項；本產品加上截止時間，使工程協調能以定稿結果決策，截止前可改票，過期重送不改結果。[GitHub 討論參與與答案](https://docs.github.com/en/discussions/collaborating-with-your-community-using-discussions/participating-in-a-discussion)
+
+未投票的舊客戶端仍可讀主文與回覆，不能用一般更新命令更動選項或答案。
+
+### D37
+
+**討論分類**　Discussion 擁有庫內 Category(id,name,format,active)。建立／編輯分類依具名角色表允許 Moderate、Write、Maintain、Admin；移動主題允許 Triage、Write、Maintain、Admin。預置「一般」接舊主題。有使用中的分類須先選同格式替代，完成搬移再退役。
+
+**直接對齊／合理調整。** 分類屬庫並定義格式，刪除前需指定替代。以相容格式搬移已有主題，避免把問答的答案或投票結果靜默丟失。
+
+`GET／POST R/discussion-categories`。PATCH 分類。退役需帶 replacementId。[GitHub 產品參照](https://docs.github.com/en/discussions/managing-discussions-for-your-community/managing-categories-for-discussions)
+
+### D38
+
+**討論形式**　依建立時分類固化 format。一般可回覆，公告限具維護公告權的 Maintain／Admin 發文，問答由主題作者或具 Triage 以上資格的操作者標一則有效答案。投票有截止時間，每人一票，截止前可改。
+
+**等價轉譯。** 保留一般討論、公告、問答及投票的不同操作。公告治理、可標答案的資格、匿名投票結果與截止後拒寫均由 Discussion 判定，不用普通留言模擬投票收據。
+
+`POST R/discussions` 傳 categoryId 與各格式內容。PUT answer 或 vote 子資源。[GitHub 產品參照](https://docs.github.com/en/discussions/collaborating-with-your-community-using-discussions/about-discussions)

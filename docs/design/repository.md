@@ -66,7 +66,7 @@ Repository 擁有工作庫身分、Owner、啟用狀態、聊天室綁定及庫�
 | 變更角色 | 目標帳號須仍有效，授權須存在，版本相符。角色限制與授予相同。                                               | 更新角色及版本並寫稽核。                                           |
 | 撤回     | 授權須存在且版本相符，停用的目標帳號也可撤回。                                                             | 刪除授權並寫稽核。各讀寫入口重新查驗庫權，舊候選索引無法恢復存取。 |
 
-擁有權由 User 或 Organization 持有。協作授權可以給任何符合上述條件的站內帳號，直接生效且只涵蓋該庫。成員資格與 Ownership 維持各自的生命週期。既有組織庫 Admin 仍按原角色處理聊天室綁定等既有操作，現任 Owner 可降級或撤回該筆授權。若要開放新的 Admin 委派或接受邀請流程，須另定義其治理政策。
+擁有權由 User 或 Organization 持有。協作授權可以給任何符合上述條件的站內帳號，直接生效且只涵蓋該庫。成員資格與 Ownership 維持各自的生命週期。既有組織庫 Admin 仍按原角色處理聊天室綁定等既有操作，現任 Owner 可降級或撤回該筆授權。上述是現行立即授權行為。目標的 Admin 治理與具名接受流程依 [D07](#d07) 和 [D08](#d08)。
 
 在 MINI App 的儲存庫總覽選擇「管理協作者」，取得授權名單後即可管理。授予時使用對方提供的站內帳號 ID，使用者可在「個人設定」查看自己的 ID。介面採用服務端回傳的授權版本，回應遺失時沿用原請求 ID，遇到版本衝突時重新整理名單。後端獨立重驗所有資格。[HTTP 契約](../../api/contract/repository/repositories.yaml) · [GitHub 協作者治理參考](https://docs.github.com/en/rest/collaborators/collaborators)
 
@@ -202,3 +202,84 @@ flowchart LR
 | 地址併發         | 有權者更新地址，過期版本拒絕。重送或拒絕後可核對持久化結果。 | [測試原始碼](../../backend/internal/business/repository/internal/adapter/firestore/store_test.go)中的 `TestUpdateAddressPersistsOnceAndRejectsStaleVersion`                                                              |
 | 觀察、綁定與撤權 | 群組觀察維持與 Owner 不同的生命週期。寫入重查目前組織資格。  | [測試原始碼](../../backend/internal/business/repository/internal/adapter/firestore/store_test.go)中的 `TestGroupObservationSeparatesOwnerAndBindingLifecycle`、`TestRepositoryWritesUseCurrentOrganizationQualification` |
 | 空間與範圍       | 建立收據與分頁受庫範圍約束。                                 | [測試原始碼](../../backend/internal/business/repository/internal/adapter/firestore/space/store_test.go)中的 `TestEmulatorSpaceReceiptsScopeAndPagination`                                                                |
+
+## 第二階段目標：儲存庫身分與治理
+
+現況、前置依賴與驗收條件見[開發清單](model/delivery_plan.md)。下列操作為第二階段目標。
+
+治理動作以伺服器時間、目前角色、企業政策及資源版本判定。移轉、封存、刪除與還原共用同一生命週期版本，任兩個互斥命令最多一個成功。內容領域在讀寫、事件重送與索引回應前均透過 Repository 查當前狀態。
+
+目標由具 ManageRepositoryAccess 的 Admin 管理組織庫個人或團隊角色，企業／組織政策可限制外部人員與高權委派；個人庫仍由本人管理。權限集合與正式 Owner 分離。角色治理可授 Admin，但不能用 grant 指定或移轉正式 Owner。Access 頁分列直接授予、父隊繼承及組織基礎權限；變更前持有的其他來源需在結果中可見。組織外部協作者清單只供該組織 Owner 查詢。統計舊欄位保留「以本庫為初始來源」的選擇條件，輸出時仍套用 Project 當下的可見範圍；不得為維持歷史數字而洩漏已撤權專案。
+
+### D01
+
+**儲存庫所有權**　Owner 在建立時選名，Repository 以 channel、typed owner、正規化 slug 保留唯一名稱（小寫 ASCII 英數及單一連字號分段，1–63 字元，別名亦占用名稱）。建庫交易同時寫 ID 對照與收據。既有庫先按 ID 讀，重名時保留 ID 路徑待 Owner 選名。
+
+**等價轉譯。** GitHub 以個人或組織命名空間定位庫。採相同歸屬，另加 channel 隔離和不可變 ID，避免同名工程或群組改名造成資料搬家。slug 限制屬本服務的可攜 URL 格式；Owner 名稱保留鍵與 ID 分開。
+
+POST repositories（既有）擴充 slug。GET 依 ownerType、ownerKey、slug 解析。[GitHub 產品參照](https://docs.github.com/en/repositories/creating-and-managing-repositories/transferring-a-repository)
+
+### D04
+
+**儲存庫可見性**　Owner 在設定頁預覽將開放的內容、受眾及受保護資料，再依版本選 private、internal 或 public。新庫預設 private。public 的庫名稱、簡介及啟用的 Issue、Discussion、Label、Milestone、Wiki 可由匿名訪客直接讀取；已驗證且在該庫可見受眾內的帳號可執行 Read 的參與動作；封存、停用功能與其他具名限制仍優先，訪客永遠只讀。internal 只供企業旗下組織庫選擇，向同一企業任一有效組織的有效成員提供相同的內容讀權。僅有企業管理職、外部協作者或 LINE 群員資格不構成這條讀權。private 僅接受有效的擁有權或資源授權。明示庫角色可獨立授予合格帳號，企業或組織政策可限制可選類型。
+
+**直接對齊／合理調整。** GitHub 的可見性決定讀者與庫內容，僅列目錄不能取代 public。三態用於協作內容；同庫的外勤位置、個資、綁定及其他受保護來源另驗。變更可見性限正式 Owner，因一次操作會改變整個工程內容的受眾。
+
+`PATCH R/visibility`。`GET R/overview` 與 GET R 分開投影。[GitHub 產品參照](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)
+
+可見性擴大的是協作內容的讀者集合。正文、留言與 Wiki 可能含人工輸入的現場資訊，發布確認須涵蓋既有內容與未來新增內容。出勤、日誌、工程物件、地址定位、群聊、邀請、成員名冊、操作者私有識別及專案驗收各有身分與目的限制，公開庫不得從詳情、引用、計數、差異或索引推導這些資料。對外作者只提供可公開的署名。產品須在一般瀏覽器提供公開唯讀入口，LINE 登入只用於需身分的動作。匿名訪客沒有 Read 角色的 OpenIssue 等寫入能力。
+
+把 public 改為 private 必須立即在直連、清單、搜尋、續頁與快取讀取時套用新範圍；已取得的外部副本無法追回，確認介面須說明。internal 庫的組織脫離企業時有效可見性即變 private，重新掛接不自動擴權。既有 discoverable 只曾授權登入者讀摘要，移轉不得自動升為 public 或 internal；新制切換時收束為 private，經 Owner 明示才能重新對外公開。驗收以匿名、同企業其他組織成員、跨企業成員、僅有外部單庫角色、已撤權者分別檢查同一 Issue 與同庫出勤紀錄。[GitHub Repository 可見性](https://docs.github.com/en/repositories/creating-and-managing-repositories/about-repositories#about-repository-visibility) · [企業角色範圍](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-accounts-and-repositories/managing-roles-in-your-enterprise/abilities-of-roles)
+
+### D07
+
+**團隊儲存庫**　具庫存取治理權者在 Access 對同組織有效 Team 設定或撤除具名角色。Repository 擁有 (repo,team) grant，Team 提供祖先鏈，Membership 提供有效團隊成員資格。團隊設定用反向查詢顯示庫與直接／繼承來源。
+
+**直接對齊／合理調整。** 以 repo/team 關係授權而非複製所有成員的 grant。維護者可移除本隊直接庫授權，不能從子隊撤掉祖先 grant；新增或提高權限仍由庫 Admin。每次退出都要列出剩餘有效來源。
+
+`PUT／DELETE R/team-grants/{teamId}`。`GET team/repositories`。[GitHub 產品參照](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/managing-team-access-to-an-organization-repository)
+
+### D08
+
+**外部協作者**　外部協作者是組織庫的有效直接授權者且非該組織成員。新授予先產生指定對象的庫邀請，沿用 Membership 的驗身與到期規則。接受交易重查庫、邀請人與目的政策，再由 Repository 建 grant；接受前沒有這筆 grant。個人庫同樣要求其他帳號接受具名邀請，僅可授 Write。組織成員的直接庫授予可直接生效。現有有效 grant 原樣讀取，不重寄邀請。撤銷、離職及重新入會均分別核對獨立關係。
+
+**直接對齊。** 外部協作者以組織為判別範圍，在另一組織有 membership 不影響本組織分類。採指定對象接受邀請，不以知道他人的 LINE 身分或帳號 ID 替對方加入。
+
+組織內成員沿用 R/collaborations。外部人的新增操作回 pending invitation，舊立即授權命令在新制範圍拒絕並指向邀請入口，不以 204 假稱已開權。`GET org/outside-collaborators` 按庫分頁。[GitHub 產品參照](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-outside-collaborators/adding-outside-collaborators-to-repositories-in-your-organization)
+
+### D12
+
+**儲存庫生命週期**　啟用與封存是可逆的工作狀態；刪除是獨立命令。正式 Owner 可在 Danger Zone 重新確認庫全名並提交讀到的版本。GitHub 可讓組織庫 Admin 依組織政策刪庫；本產品對改變資產所有權、對外揭露及刪除採固定 Owner 保留政策，避免可經基礎或團隊 grant 取得的 Admin 刪除整個工程。此限制不妨礙 Admin 管理協作者。下表為目標轉換。
+
+**直接對齊／合理調整。** 封存、刪除、還原、永久清除分流；只封存後才能刪除會多造一次無業務效果的狀態切換。還原不重新接通 LINE 或恢復人員 grant，因為資料復原不能代表人員仍服務於原工程。
+
+| 命令       | 條件及交易結果                                                                                                                             | 使用者可觀察結果                                                                                                                                                                                                              |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 改名       | active，庫 Admin，目的名稱可用；原子更新名稱及別名，ID 與號碼不變                                                                          | 舊連結重驗目前讀權後導至新位置。                                                                                                                                                                                              |
+| 移轉       | active、同一 channel，目的 Owner 可建庫且在到期前接受，提交時重驗雙方、名稱及政策。internal 只允許同企業內組織間移轉。                     | 保留庫 ID、內容、相容的直接庫授權及可見性。來源成員基礎與團隊 grant 失效，目的基礎權限立即套用；轉入個人庫僅保留有效且原具 Write 動作的直接人員為 Write；只有 Read／Triage／Moderate 者撤除，禁止隱式升權。預覽逐項列出變化。 |
+| 封存／解除 | active ↔ archived，Owner 及庫 Admin 在政策允許時可操作                                                                                     | 內容、設定、角色、背景寫入及新反應均唯讀；顯示封存原因與標記。有現行讀權仍可瀏覽歷史。                                                                                                                                        |
+| 刪除       | active 或 archived → deleted；Owner 確認。遞增世代，撤銷外部綁定與授權，保存 deletedAt、restoreUntil、刪除前狀態及來源 OwnerID             | 立即從全部讀寫與索引消失。原 Owner 的「已刪除」清單顯示還原期限，其他人不能列舉。                                                                                                                                             |
+| 還原       | 原個人 Owner 或原組織的現任 Owner。以伺服器時間判斷 now < restoreUntil，確認 ID、名稱可用及當前政策。                                      | 恢復同一 ID、內容、編號、先前 active／archived 狀態。以 private 恢復；個人、團隊 grant 與 LINE 綁定須重新授予，通知須由本人重新訂閱。新庫占名時要求新名稱，不能覆蓋。                                                         |
+| 到期清除   | now ≥ restoreUntil 即不可還原；清除工作以 (repoID,deletionGeneration) 為鍵，逐範圍清除內容、修訂、附件、投影與索引。保全令優先於實體清除。 | 逾期不因排程延遲重新可讀。部分清除可續作；保留最小防重識別與獨立稽核到各自期限，不保留可還原的業務正文。                                                                                                                      |
+
+刪除立即釋放當前名稱及別名，ID 與世代的刪除紀錄另存；舊路徑若已被重新占用，不可代替 ID 還原舊庫。還原時只重新註冊仍可使用的名稱，不覆蓋任何後來的名稱綁定。已封存或刪除的庫若有成員資格撤回或企業政策收緊，讀取限制立即生效；禁止一般設定寫入不得阻礙撤權。還原 private 後仍套用當下的有效組織基礎權，須在預覽列出讀者來源。
+
+產品還原窗口採 GitHub 文件的 **90 日**，由刪除當時固定的 UTC 截止時間決定。取消移轉、拒絕或逾期不改歸屬。目的為個人時採 GitHub 一日接受窗口，組織亦採同一窗口以處理兩端治理確認。原個人 Owner 只有在目的方確認其直接協作資格後取得相容角色，原組織的所有人不隨庫取得個人 grant。與 GitHub 相比，工程聊天室代表權與個資揭露同意須重新取得；若原可見性超出目的政策，移轉前須由來源方先縮小到合規範圍。還原不自動重放外部權限，以避免刪除期間已變更的人員／群組資格重新生效。本產品沒有 fork network、release attachments 或 Git refs。測試還原於截止前、恰好截止、重送、保全及清除與還原競爭，並驗證已還原的庫不會被舊工作刪除。[封存](https://docs.github.com/en/repositories/archiving-a-github-repository/archiving-repositories) · [刪除](https://docs.github.com/en/repositories/creating-and-managing-repositories/deleting-a-repository) · [還原](https://docs.github.com/en/repositories/creating-and-managing-repositories/restoring-a-deleted-repository) · [移轉](https://docs.github.com/en/repositories/creating-and-managing-repositories/transferring-a-repository)
+
+契約沿用名稱更新與 transfers 子資源，另給 archive、DELETE R、Owner 範圍內 deleted-repositories 清單及 restore 操作。清除由生命週期驅動，不向一般使用者公開 purge 命令。
+
+### D22
+
+**儲存庫設定**　依設定分區提交版本：地址沿用 Maintain，Maintain 或 Admin 可改簡介、主題與 Discussion／Wiki 開關，庫 Admin 可管理 Issues 開關與改名。正式 Owner 管可見性、歸屬及刪除。關閉功能保留資料，列表、直連、搜尋、通知及寫入一同停用；Issues 關閉亦隱藏其留言及關係，不改寫 Project 的來源參照。復開沿用原 ID。
+
+**合理調整。** 沿用功能開關與危險操作分區。工程地址為受保護的現場資料，沿用 Maintain 動作；公開不連帶公開地址。停用功能保留歷史以便原位重啟。
+
+`PATCH R/settings` 僅處理本庫一般資訊及功能旗標。危險操作走生命週期命令。[GitHub 產品參照](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization)
+
+### D50
+
+**洞察**　統計是庫的讀取組合。保留舊欄位口徑。新「所有開啟」為兩互斥桶和，「連結專案」按可見且已連結的專案 ID 去重。回應標觀察時間，各來源失敗顯示不可用。
+
+**合理調整。** GitHub Pulse 取自該庫的協作活動。本產品用工作事項、里程碑與專案計數，排除 commit／PR 與個人出勤。舊統計名稱的口徑保留到客戶端切換。
+
+擴充既有 R/statistics，保留 openIssues、inProgressIssues 與 projects。[GitHub 產品參照](https://docs.github.com/en/repositories/viewing-activity-and-data-for-your-repository/using-pulse-to-view-a-summary-of-repository-activity)

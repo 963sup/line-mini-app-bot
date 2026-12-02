@@ -25,16 +25,7 @@ flowchart TD
 
 ### 搜尋與總覽授權（提案）
 
-參考 GitHub 依資源可見性檢查搜尋與讀取的方式。MINI App 首版要求登入，並把開放範圍限於摘要與唯讀總覽。
-
-| 動作               | 授權依據                                                                        |
-| ------------------ | ------------------------------------------------------------------------------- |
-| 出現在搜尋或主題頁 | 來源領域逐筆確認資源啟用、對目前讀者開放，以及摘要欄位可揭露。                  |
-| 開啟總覽或個人檔案 | 目的路由用當下的資料重新判定讀權，涵蓋直接輸入網址及舊連結。                    |
-| 讀取受限資源       | 依各資源原有讀權及所屬 Repository 政策判定。                                    |
-| 變更可見性         | 個人檔案限本人。Repository 限擁有者或明確獲委派的管理者；寫入時重查資格及版本。 |
-
-Search 游標及索引只供定位查詢。撤回後，驗收須同時查新搜尋、舊游標續頁、主題清單和舊詳情連結。拒絕回應避免揭露私人資源是否存在。後續若納入 Issue、Discussion、Wiki，搜尋摘要和詳情都依父庫與資源自身的讀權。Organization、Enterprise、Team 需先訂出自身的可見性及代表權。
+Repository 提供 audience、resourceKind、action 及允許投影。匿名可取得 public 協作內容；寫入要求有效 Actor 與該動作的權限。internal 的讀者須以現行企業旗下組織資格判定。私人庫用有效角色判定。出勤、群聊與工程資料維持各領域政策。Search、Explore、Topic、URL 解析與目的頁皆重查同一來源，即使游標、快取或事件是在較寬權限下產生。個人檔案只能由本人改設定，庫的可見性與企業政策獨立檢查。[D04 可見性](repository.md#d04) · [組織與團隊名錄](model/resource_model.md)
 
 ### 目標模組契約
 
@@ -122,11 +113,11 @@ Authorization 保存一次性提名、異動稽核及綁定申請。營運 CLI �
 
 #### 現行操作授權
 
-- **Repository。** Read 可讀與建立 Issue；Triage 可處理指派與分類；Moderate 可建立與更新 Label、Milestone；Write 可寫入工程內容與 Wiki；Maintain 可修改地址；Admin 可依既有核准規則綁定聊天室。協作授予、查詢、變更與撤回由現任正式 Owner 執行。建立討論與新增留言遵循 GitHub 角色表的個別權限。[角色政策](../../backend/internal/business/authorization/roles.go) · [協作治理](repository.md#協作治理)
+- **Repository（現行）。** Read 可讀與建立 Issue；Triage 可處理指派與分類；Moderate 可建立與更新 Label、Milestone；Write 可寫入工程內容與 Wiki；Maintain 可修改地址；Admin 可依既有核准規則綁定聊天室。協作授予、查詢、變更與撤回由現任正式 Owner 執行。建立討論與新增留言遵循 GitHub 角色表的個別權限。[角色政策](../../backend/internal/business/authorization/roles.go) · [協作治理](repository.md#協作治理)
 - **聊天室綁定。** 依[聊天室連結授權](#聊天室連結授權)辦理。
 - **Project 引用。** 新增引用時，提交交易重查 Project 編輯資格，並以同一 Actor 核對來源 Repository 的當前存取權。已發表的 Journal 保留快照，顯示引用時仍依資格遮蔽。[引用交易](../../backend/internal/business/project/internal/adapter/firestore/references.go) · [日誌遮蔽測試](../../backend/internal/business/journal/internal/adapter/firestore/store_test.go)
 
-**未決政策：建立者退出後的維護權。** 是否允許現任組織 Owner 接手 Project 或 Object 的編輯，仍待決定。若採用交接，應保留 CreatorID，並驗證接手者與原建立者各自的操作結果。
+**建立者退出後的維護權。** 現行 Project 仍核對建立者。第二階段由現任組織 Owner 管理組織專案，保留 CreatorID，詳見[專案權限](project.md#d09)。Object 仍依 Object 資源的建立者／既有庫內動作授權。Project Owner 接手只適用專案；本契約不增加 Object 治理委派。
 
 ### 操作矩陣
 
@@ -291,3 +282,17 @@ flowchart LR
 | 核准範圍與撤權   | 過期、改換設定人或資源歸屬後，舊核准不能提交綁定。                | [測試原始碼](../../backend/internal/business/authorization/internal/adapter/firestore/approval_test.go)中的 `TestDelegatedConsentScopeExpiryAndResourceChanges` |
 | 讀取、貢獻及治理 | 以不同的 Owner 或成員資格執行相同資源操作，依各能力得到不同許可。 | [測試原始碼](../../backend/internal/business/authorization/ownership_test.go)中的 `TestOwnerQualification`                                                      |
 | 指定防重         | 同一操作重送維持一致，指定修訂後舊版本不再有效。                  | [測試原始碼](../../backend/internal/business/authorization/internal/adapter/firestore/operators_test.go)中的 `TestNominationReplayAndRevision`                  |
+
+## 第二階段目標：權限決策
+
+現況、前置依賴與驗收條件見[開發清單](model/delivery_plan.md)。下列操作為第二階段目標。
+
+授權輸入包含驗證後的 Actor、channel、目標真實 Owner、Action、當前治理及資源狀態。先排除跨租戶、不合生命週期及失效資格，再合併明確允許該 Action 的有效關係。最後套用企業上限或本庫啟用的限制。Owner 專屬動作查 Ownership，不能由角色集合拼出。各業務自行決定版本、作者、狀態轉換。對可存在性敏感的查詢統一遮蔽。能讀資源但不能執行的操作依該端點既有 403／404 契約處理。
+
+### D05
+
+**組織基礎權限**　Organization 保存 baseRole（none、read、write 或 admin，預設 none）。Repository 在目標組織庫彙合有效成員基礎、明示與團隊授權的具名 permission 聯集。依逐動作表判斷 Moderate，可分類與管理標籤，但單獨這個角色不包含參與 Discussion；正式 Owner 的專屬操作另查所有權。
+
+**等價轉譯。** 組織基礎角色只及有效成員，較高直接或團隊權保留，外部人不繼承。動作集合取聯集可保留細分角色的個別例外。設定 admin 前顯示影響所有現在及未來組織成員，不能由基礎角色成為組織 Owner。
+
+`PUT org/base-permission`。領域使用 Allows(actor,resource,action) 的交易讀取。[GitHub 產品參照](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/setting-base-permissions-for-an-organization)

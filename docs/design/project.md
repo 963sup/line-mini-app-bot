@@ -180,3 +180,43 @@ flowchart LR
 | 建立重送及跨 Owner 複製 | 中斷後重試可讀回原專案。複製後保有獨立欄位、選項及視圖。                                | [測試原始碼](../../backend/internal/business/project/internal/adapter/firestore/browser_test.go)中的 `TestProjectSettingsBrowserRoundTrip`                          |
 | 驗收能力                | 工程物件有驗收模式，問題與討論沒有；回應仍受來源可見性限制。                            | [測試原始碼](../../backend/internal/business/project/internal/adapter/http/references_test.go)中的 `TestReferenceInspectionModes`                                   |
 | 發布與既有資料          | 同一候選 revision 驗證兩類 Owner 與舊資料。明確保留初始來源和逐筆引用來源的相容性。     | **待正式驗收**。須查驗目標 Firestore 及 LINE 裝置。                                                                                                                 |
+
+## 第二階段目標：專案授權與來源
+
+現況、前置依賴與驗收條件見[開發清單](model/delivery_plan.md)。下列操作為第二階段目標。
+
+Admin 治理 grant，write 處理設定及項目，read 看專案基本資料。個人專案只允許個人協作者，組織專案可加同組織團隊。刪除 grant、子隊搬移、失去來源資格後，舊書籤、匯總數、引用詳情、匯出和送件都重新驗權。不能以建立者、快照或有效專案 grant 取代來源許可。保留個人與組織兩種 Owner 路徑。切換前將經核實的歷史成員讀權映為該組織專案的 base=read，將仍有資格的建立者映為可撤回的 write grant。完成切換後只讀新政策。
+
+### D09
+
+**專案權限**　Project 擁有 read／write／admin 的個人或同組織團隊 grant。個人 Owner 或現任組織 Owner 保有 admin。新組織專案預設 base=none，admin 可設 none／read／write，僅及有效組織成員。專案基本資訊依自身權限，來源讀取與送件另驗來源。不依 creatorId 永久授予編輯權。
+
+**直接對齊。** Project 基本權、角色與來源庫權各自判定。以 grant 交接維護，可撤回且保留真實 CreatorID；若只認建立者，組織無法接管工作。
+
+`PUT／DELETE P/grants/{subjectType}/{subjectId}`。P 回傳 canEdit、canManage。[GitHub 產品參照](https://docs.github.com/en/issues/planning-and-tracking-with-projects/managing-your-project/managing-access-to-your-projects)
+
+專案可見性由 Project admin 單獨設定（private／public，預設 private），public 允許匿名與已登入者唯讀瀏覽專案公開欄位、檢視與可見項目。來源不可讀時連項目身分、標題與統計分母均遮蔽；出勤、巡檢與送件一律走原身分政策。企業政策可禁止轉 public。本系統無 GitHub Enterprise Managed Users 帳號制度，Project 不採其專有 internal 模式，企業內部協作使用組織 base 與明示 team grant。測試公開專案內的私庫引用與同一使用者在撤權前後的來源投影。[GitHub Project visibility](https://docs.github.com/en/issues/planning-and-tracking-with-projects/managing-your-project/managing-visibility-of-your-projects)
+
+### D10
+
+**多儲存庫專案**　沿用 Owner 專案作聚合根，預設來源只做建立時預選。連結與移除走專案命令。歷史送件保留不可變引用，來源不可讀時遮蔽內容。複製只複製設定。
+
+**直接對齊。** Projects 可集中不同庫的工作，庫的連結只提供選取範圍。新增 link 不產生對 Issue、Object 或送件的讀寫權，避免在專案再維護一份來源 ACL。
+
+沿用 updateOwnerProject 的 link/unlink 與 reference 命令。來源參照包含 repositoryId、kind、id。[GitHub 產品參照](https://docs.github.com/en/issues/planning-and-tracking-with-projects/learning-about-projects/about-projects)
+
+### D23
+
+**專案設定**　write 編輯資料，admin 可關閉、重開或永久刪除。closed 從進行中清單移出，保留內容、查詢及重開；本產品將已結案工程凍結一般寫入，需重開才可更新。刪除會移除項目及設定，不刪來源 Issue、Discussion 或 Object。有巡檢送件／保全時拒絕刪除並顯示受限原因；無阻擋時二次確認後永久刪除，無還原入口。複製只取設定與重映欄位。
+
+**直接對齊／合理調整。** 關閉、重開與永久刪除是不同命令。工程驗收證據有獨立存續義務，因此已有送件或保全的 Project 不能永久刪除，關閉後凍結一般修改。刪專案不改原庫資料。
+
+沿用 updateOwnerProject／copyFrom。`PUT／DELETE P/closed`。DELETE P。[GitHub 產品參照](https://docs.github.com/en/issues/planning-and-tracking-with-projects/managing-your-project/closing-and-deleting-your-projects)
+
+### D54
+
+**專案自動化**　Project admin 綁定「引用 Issue 關閉→指定欄位值」。Workflow 傳入來源事件、欄位 ID 與預期版本，Project 核對連結、委派可讀來源與可寫專案。只更新專案項目。
+
+**直接對齊／合理調整。** 比照 Projects 內建自動化，以來源事實更新專案欄位；已人工更新的版本不被較舊事件覆寫，避免自動化回寫 Issue 形成循環。
+
+`PUT P/automations/{id}`。委派只可執行指定欄位的 Project 命令。[GitHub 產品參照](https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/using-the-built-in-automations)

@@ -23,7 +23,7 @@ flowchart TD
 
 ### 可探索個人檔案（提案）
 
-參考 GitHub 的帳號名稱與個人檔案，已登入者可用唯一的站內 `@handle` 或顯示名稱找到使用者。平台 UserID 維持身分與關聯的穩定鍵，handle 用於辨認與導覽。handle 更名、舊連結和保留字規則待定。LINE 識別與電子郵件不納入公開檔案。
+參考 GitHub 的帳號名稱與個人檔案，已登入者可用唯一的站內 `@handle` 或顯示名稱找到使用者。平台 UserID 維持身分與關聯的穩定鍵，handle 用於辨認與導覽。handle 更名、舊連結及保留字依[個人檔案目標](#d24)。LINE 識別與電子郵件不納入公開檔案。
 
 本人從個人設定開放或撤回檔案。Identity 保存可見性、版本與變更紀錄，並分別提供給 Search 的摘要和個人檔案頁的唯讀查詢。首版預設私人，開放範圍為已登入者。個人檔案若列出擁有的儲存庫，每一筆仍依 Repository 可見性判定。驗收涵蓋同名、handle 衝突、非本人寫入遭拒及撤回後舊結果與舊連結重新驗權。 [Search](search.md)
 
@@ -138,3 +138,25 @@ Emulator 案例已涵蓋同一外部身分並行首次登入、同 subject 不�
 | 跨入口帳號對應 | 以同一可信 LINE 身分走 HTTP 與已簽章 Webhook，取得同一站內 ID。停用後兩端拒絕。 | [測試原始碼](../../backend/internal/bootstrap/identity_test.go)中的 `TestMiniAppAndInvitationShareAccount`                            |
 | 外部綁定一致性 | 同一外部身分並行首次登入維持單一帳號，同 subject 的不同 provider 保持隔離。     | [測試原始碼](../../backend/internal/business/identity/internal/adapter/firestore/accounts_test.go)中的 `TestResolveOrCreate`          |
 | Session 失效   | 到期與撤銷後拒絕載入 Session。                                                  | [測試原始碼](../../backend/internal/business/identity/internal/adapter/firestore/session_store_test.go)中的 `TestRevocationAndExpiry` |
+
+## 第二階段目標：檔案與偏好
+
+現況、前置依賴與驗收條件見[開發清單](model/delivery_plan.md)。下列操作為第二階段目標。
+
+公開 handle 採小寫 ASCII 英數與單一連字號分段，1 至 39 字元。所有路由固定段、保留別名禁止註冊。交易同時寫唯一名稱索引與 profile revision。私人帳號的舊名也不得被另一人取得。無舊偏好時沿用目前 UI 語系與顯示時區，新增設定採允許清單。
+
+### D24
+
+**個人檔案**　本人以版本更新唯一 handle、介紹及公開同意。預設私人，對外只給已登入者看核准欄位。關聯資源逐筆驗權。handle 變更保留舊名為同帳號別名。
+
+**合理調整。** GitHub 的個人檔案與貢獻曝光有隱私設定。LINE 的工作身分可能連到真實姓名，因此公開檔案需本人同意，受眾限登入者；帳號別名保留是避免工作連結被新帳號接管的取捨。
+
+`PUT me/profile`。`GET profiles/{handle}`。公開 key 解析後重驗可見性。[GitHub 產品參照](https://docs.github.com/en/account-and-profile/how-tos/profile-customization/setting-your-profile-to-private)
+
+### D25
+
+**帳戶設定**　以 /me 取得或更新語言、時區與檔案展示設定。驗證支援語系與 IANA 時區。通知訂閱另由 Notification 持有。既有帳號未設定時依產品預設呈現。
+
+**等價轉譯。** 以本人身分管理偏好。語系與時區只影響呈現；出勤的業務時區與帳款計算維持來源規則。通知偏好由訂閱模型提供。
+
+`GET／PATCH me/preferences`。省略保留原值，無效值整次不提交。[GitHub 產品參照](https://docs.github.com/en/account-and-profile/tutorials/personalize-your-profile)

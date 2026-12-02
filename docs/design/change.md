@@ -69,3 +69,17 @@ flowchart LR
 ## 驗收案例與待決事項
 
 以相同輸入分別準備符合與不符合判定條件的案例，核對「顯示狀態與結案原因的前後值」與「隱藏歷史內容」兩個可觀察結果。
+
+## 第二階段目標：差異讀取
+
+現況、前置依賴與驗收條件見[開發清單](model/delivery_plan.md)。下列操作為第二階段目標。
+
+每筆投影帶 resourceRef、fromVersion、toVersion 與欄位差異；同欄位未變不輸出。讀者從資源歷史選兩版後，來源驗兩版本都屬該資源並可讀。輸入顛倒或跨資源回輸入錯誤，版本不可見與不存在共用遮蔽結果。歷史只從已保存的版本開始，不依現在內容反推舊值。
+
+### D44
+
+**變更紀錄**　Change 僅為查詢投影。來源提供同資源兩版本的允許欄位及作者、時間。畫面比較指定修訂，敏感或已撤回文字由來源過濾。缺歷史明示不可比較。
+
+**等價轉譯。** 以來源保留的修訂比較欄位。工作狀態與結案原因可版本化，無歷史版本則清楚顯示不可比較，不以目前狀態重建歷史。
+
+`GET resource/changes?from={fromVersion}&to={toVersion}`。同資源歷史版本差異。[GitHub 產品參照](https://docs.github.com/en/communities/documenting-your-project-with-wikis/editing-wiki-content)

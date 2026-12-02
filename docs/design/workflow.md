@@ -70,3 +70,17 @@ flowchart LR
 ## 驗收案例與待決事項
 
 以相同輸入分別準備符合與不符合判定條件的案例，核對「分別顯示問題狀態與專案驗收進度」與「依各自讀權隱藏受限內容」兩個可觀察結果。
+
+## 第二階段目標：受限自動化
+
+現況、前置依賴與驗收條件見[開發清單](model/delivery_plan.md)。下列操作為第二階段目標。
+
+流程定義屬於明確的庫或專案範圍。只提供內建觸發與命令白名單，禁止自訂腳本、任意目的網址或保存使用者 token。執行鍵為 scope、eventId、ruleVersion、stepId。pending→running→succeeded／skipped／failed，暫時錯誤退避後重試。來源提交、外部傳遞與目標命令分交易，目標交易以同一鍵去重。已停用的規則與失效委派得 skipped。
+
+### D53
+
+**工作流程**　Owner 建立明列觸發事件、條件與允許命令的版本。停用可阻止未執行工作。執行器以明確受限的委派身分呼叫來源命令，每次重試重驗規則、scope 與授權。
+
+**等價轉譯。** GitHub 自動化以事件與受限權限驅動。本產品只有允許的業務命令，不執行使用者腳本或索取任意外部憑證，以便重驗權限、重送及稽核。
+
+`POST R/workflows`。版本化啟停。GET 執行明細與略過原因。[GitHub 產品參照](https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/using-the-built-in-automations)

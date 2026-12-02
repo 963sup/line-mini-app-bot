@@ -58,7 +58,7 @@ Membership 保存資源範圍內的成員資格與邀請。各領域依當前資
 
 ### 領域規則
 
-組織頁預設開啟成員分頁，另有團隊與管理分頁。首版成員名單只對當前成員開放，使用組織範圍內的成員代碼供辨識。使用者可分享自己的代碼供 Owner 核對；原始 LINE 使用者 ID 不回傳。一般成員可退出，Owner 可移除他人，現任 Owner 必須先移轉才能退出。
+組織頁預設開啟成員分頁，另有團隊與管理分頁。現行管理名單只對當前成員開放，使用組織範圍內的成員代碼供辨識。使用者可分享自己的代碼供 Owner 核對；原始 LINE 使用者 ID 不回傳。一般成員可退出，Owner 可移除他人，現行單一 Owner 必須先移轉才能退出。多 Owner 的退出與最後一人保護依 [Organization 治理](organization.md#d02)。
 
 現行 HTTP 契約為 `GET /api/v1/organizations/{organizationId}/members`、`DELETE /api/v1/organizations/{organizationId}/membership`（本人退出）及 `DELETE /api/v1/organizations/{organizationId}/members/{memberId}`（Owner 移除）。兩個異動都要求 `Idempotency-Key`。交易中重新讀取組織、Owner 狀態與成員資格，原子更新 `memberships` 中的關係、記錄最近退出時間並保存稽核與重送收據。最近退出時間阻擋之前簽發、尚未兌換的邀請重新開權。退出後重載組織選單，移除後重載名單。
 
@@ -128,3 +128,17 @@ flowchart LR
 | 名單和操作能力         | 名單回應中的可操作能力依當前成員、Owner 及目標關係決定。         | [測試原始碼](../../backend/internal/business/membership/internal/application/members_test.go)中的 `TestRosterActions`                                                                                   |
 | 邀請重送與退出後再加入 | 相同邀請重送不重複建立資格或稽核。退出後只接受仍符合條件的邀請。 | [測試原始碼](../../backend/internal/business/membership/internal/adapter/firestore/invitations_test.go)中的 `TestAcceptRedeliveryPreservesMembershipAndAudit`、`TestFormalInvitationDepartureAndRejoin` |
 | 團隊成員名單與設定     | 有資格者可查閱及設定。撤權後相同請求拒絕，成員狀態保持原值。     | [TestTeamMemberHTTPRechecksRevokedParentQualification](../../backend/internal/bootstrap/team_members_test.go) 從公開路由核對名單、設定、撤權後 404 與成員狀態讀回。                                     |
+
+## 第二階段目標：邀請入口
+
+現況、前置依賴與驗收條件見[開發清單](model/delivery_plan.md)。下列操作為第二階段目標。
+
+新邀請有 targetUserId、issuerId、scope、role、issuedAt、expiresAt 與狀態。HTTP 接受者取自 Session，LINE 接受者取自已驗簽事件。新的人員邀請須綁定可解析帳號，採 GitHub 的七日接受期限；重送不延長，到期後重發建立新識別。切換前尚有效的舊 24 小時持碼邀請僅可在原範圍、原截止與舊世代下兌換，不續期；新客戶端不得簽發 bearer 入會碼。取消不影響已建立資格。
+
+### D11
+
+**成員邀請**　同一 Membership 用例供頁面及 LINE 使用。Owner 看待處理及取消，指定帳號以受驗身分兌換。延續邀請秘密摘要、發邀者資格和治理版本失效規則。組織邀請的接受交易一併寫狀態、成員及收據；庫協作邀請則只寫庫 grant、邀請終態及收據，不能順帶建立組織 membership。
+
+**等價轉譯。** GitHub 邀請指定帳號或信箱，接受才生效。LINE 由平台帳號取代電子郵件定位；新申請即使外流秘密也不能改變接收人。生效試算取當前資格，保留舊短效邀請的原截止。
+
+`POST org/invitations`、`POST invitation/accept`、`DELETE org/invitations/{id}`。明碼僅於發邀結果顯示。[GitHub 產品參照](https://docs.github.com/en/organizations/managing-membership-in-your-organization/inviting-users-to-join-your-organization)

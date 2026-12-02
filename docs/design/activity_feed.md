@@ -69,3 +69,17 @@ flowchart LR
 ## 驗收案例與待決事項
 
 以相同輸入分別準備符合與不符合判定條件的案例，核對「顯示標題、發生時間及來源連結」與「略過該項並繼續檢查其他項目」兩個可觀察結果。
+
+## 第二階段目標：個人工作動態
+
+現況、前置依賴與驗收條件見[開發清單](model/delivery_plan.md)。下列操作為第二階段目標。
+
+首批只納入 Issue 狀態轉換與 Discussion 的主題／留言。讀取以 (occurredAt,eventId) 倒序續頁；撤權後省略整筆，無須湊滿一頁。刪除來源時讀者看不到舊標題。來源短暫故障時標記無法載入或重試，禁止用上一次其他身分的結果代替。
+
+### D49
+
+**活動動態**　Activity Feed 按讀者參與或訂閱的可讀資源彙整時間序，保存引用與時間。與本人待辦、通知處理狀態分離。不需要社交追蹤資料。
+
+**等價轉譯。** 動態依參與、訂閱及使用者關係選候選。Follow 只增加候選來源，讀者最後仍須對每項事件有權，防止他人公開活動暴露私庫。
+
+`GET me/activity`(cursor)。與 journal feed 保留各自來源種類。[GitHub 產品參照](https://docs.github.com/en/organizations/collaborating-with-groups-in-organizations/about-your-organizations-news-feed)

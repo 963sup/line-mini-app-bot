@@ -96,9 +96,9 @@ Space 是 Repository 內的業務分類空間，具有獨立的 32 位小寫十�
 
 ## 儲存庫可見性與主題（提案）
 
-參考 GitHub 的 `owner/repository`，Explore 顯示擁有者與儲存庫名稱。現有 RepositoryID 維持資料關聯與路由的穩定鍵；名稱組合先用於顯示與搜尋，網址別名和更名規則另行設計。擁有者為 User 或 Organization，顯示時只使用允許揭露的標籤。
+參考 GitHub 的 `owner/repository`，Explore 顯示擁有者與儲存庫名稱。現有 RepositoryID 維持資料關聯與路由的穩定鍵；名稱組合先用於顯示與搜尋，網址別名與更名依 D13。擁有者為 User 或 Organization，顯示時只使用允許揭露的標籤。
 
-Repository 設定頁讓有權代表擁有者的人調整可見性。首版採私人與對已登入者開放，開放範圍為搜尋摘要及核准的唯讀總覽。現行 `discoverable` 設定只代表摘要曝光，遷移不得自動擴大至總覽。
+庫的 private、internal、public、匿名內容與敏感資料隔離依 [Repository D04](../repository.md#d04)；公開清單由 Explore 消費，已授權範圍由 Search 消費。
 
 依提案，新增與移除主題由 Repository 驗權及保存關聯，Topic 管理主題詞彙、slug 與主題頁。主題清單、擁有者頁和搜尋結果都逐筆檢查 Repository 的可見性。目前已有主題 slug 值物件與查詢介面，資料儲存、API 和頁面仍待接線。 [Topic](../topic.md) · [搜尋與總覽授權](../authorization.md#搜尋與總覽授權提案)
 
@@ -106,11 +106,11 @@ Repository 設定頁讓有權代表擁有者的人調整可見性。首版採私
 
 現行 Explore 只支援儲存庫名稱搜尋，使用者搜尋仍為提案。組織、企業和團隊的探索參考 GitHub 的組織頁與團隊成員範圍，分為可瀏覽的組織總覽、企業內部目錄及團隊名錄。
 
-| 資源         | 建議入口及可見範圍                                                                                              | 維護權                                         |
-| ------------ | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| Organization | 擁有者同意後，可在 Explore 搜尋組織名稱與代號，開啟唯讀總覽。列表只顯示訪客有權讀取的儲存庫；成員名單另行授權。 | 由組織擁有者或獲委派的管理者設定。             |
-| Enterprise   | 在企業內部目錄查找所屬組織。每次確認當前企業資格與各組織的讀權。企業名稱和關聯預設不進全域 Explore。            | 由企業擁有者管理目錄政策。                     |
-| Team         | 在有權使用的組織或企業名錄內搜尋。團隊名稱、成員和 LINE 群組綁定各按自身權限讀取；團隊預設不進全域 Explore。    | 以現行管理範圍判定代表權，具體委派規則待確認。 |
+| 資源         | 建議入口及可見範圍                                                                                                                   | 維護權                                                    |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| Organization | 擁有者同意後，已登入者可在全站 Search 的帳號分類搜尋組織名稱與代號，開啟唯讀總覽。列表只顯示訪客有權讀取的儲存庫；成員名單另行授權。 | 由組織 Owner 設定。                                       |
+| Enterprise   | 在企業內部目錄查找所屬組織。每次確認當前企業資格與各組織的讀權。企業名稱和關聯預設不進全域 Explore。                                 | 由企業擁有者管理目錄政策。                                |
+| Team         | 在有權使用的組織或企業名錄內搜尋。團隊名稱、成員和 LINE 群組綁定各按自身權限讀取；團隊預設不進全域 Explore。                         | 團隊維護者管理介紹；組織 Owner 管父隊，群組綁定另驗同意。 |
 
 先接通名錄查詢、目標頁讀權與撤回行為，再開放分類搜尋。驗收涵蓋組織撤回後隱藏摘要、同名團隊不跨範圍混列，以及移除成員後舊游標與直接連結重新驗權。 [授權設計](../authorization.md)
 
@@ -177,3 +177,41 @@ flowchart TD
 | Project 的 Owner 路徑、linkedRepositories、items                | 建立者編輯權與來源讀權分判。defaultRepositoryId 表示初始來源，專案操作一律使用個人或組織的 Owner 路徑。複製專案產生新 ID，來源移除權限時仍能顯示可見專案的基本資料。[所有權測試](../../../backend/internal/business/project/internal/adapter/firestore/ownership_test.go) · [前端專案測試](../../../frontend/miniapp/tests/projects.test.tsx)                   |
 
 收據、唯一名稱索引、查詢游標、候選清單、稽核與 outbox 均服務於具體操作，其生命週期依[資料模型](../data_model.md)與[事件模型](../../architecture/execution.md#事件命令與收據)。逐項讀寫資格和提交結果見[七要素矩陣](business_capability_model.md#七要素用例矩陣)。
+
+## 第二階段目標：資源定位與應用程式導覽
+
+現況、前置依賴與驗收條件見[開發清單](delivery_plan.md)。下列操作為第二階段目標。
+
+Shell 在同一個靜態入口承接 canonical 路由，例如 /u/{ownerKey}/{repoSlug}/issues/{number} 與 /o/{ownerKey}/{repoSlug}/discussions/{number}。u、o 區分個人與組織，穩定公開 key 可獨立於 profile handle。先驗證輸入與 Session，解析候選 ID，再以來源當前 scope 驗權，最後導向該來源畫面。瀏覽器重新整理、從 LINE 進入與站內點選遵循同一結果。資料載入依 Session epoch 和資源鍵隔離，返回清單保留該情境自己的查詢。靜態匯出與 Go 路由的直接 GET／重新載入皆納入第二階段驗收。
+
+### D13
+
+**資源網址**　Shell 採 Owner 命名空間、庫 slug、資源種類、庫內 number 定位。伺服器先解出目前 ID 並驗權，再回 canonical URL。含舊 ID 的連結永遠解析該 ID，已刪除時回不存在；無 ID 的名稱連結代表當前名稱占用者，刪除後重新占名須在確認頁說明。未被釋放的改名別名仍重驗現行讀權。靜態匯出用既有入口承接深連結。
+
+**等價轉譯。** GitHub 的 owner/repo 與庫內編號便於分享；保留型別和 ID，避免靜態入口、LINE 舊連結或跨庫同號指向錯人。沒有讀權時先遮蔽再決定是否揭露新網址。
+
+GET resolver 以 owner、slug、kind、number 回已授權 ID 與 canonicalUrl。[GitHub 產品參照](https://docs.github.com/en/repositories/archiving-a-github-repository/referencing-and-citing-content)
+
+### D14
+
+**全域導覽**　Shell 共用組織、庫、資源麵包屑及返回位置。建立、管理、編輯按後端允許動作顯示。切換組織清空舊選取、游標、草稿歸屬及晚回的讀取。
+
+**等價轉譯。** 全域導覽與資源內頁都顯示操作情境。手機與 LINE 的返回鍵保留原篩選，角色取自伺服器，避免由頁籤存在推論授權。
+
+Shell 使用定位結果及 allowedActions。無獨立導覽寫入端點。[GitHub 產品參照](https://docs.github.com/en/account-and-profile/get-started/personal-dashboard-quickstart)
+
+### D26
+
+**首頁**　首頁組合有權的最近資源、待處理事項與建立捷徑。來源各自分頁、獨立顯示錯誤。個人紀錄僅作候選，每次重開再驗權。
+
+**等價轉譯。** 個人首頁依可見工作聚合，不另存一套工作事項。使用者能直接返回當前庫；局部查詢失敗只影響該區，避免整頁無法導航。
+
+首頁依身份載入現行清單或本人待辦投影。錯誤只重試失敗區塊。[GitHub 產品參照](https://docs.github.com/en/account-and-profile/get-started/personal-dashboard-quickstart)
+
+### D27
+
+**儀表板**　保留唯讀工程概況，日誌撰寫入口導向 Journal 並保留目標庫。按日期、庫與取樣範圍標示統計，避免以單頁筆數當總量。
+
+**合理調整。** GitHub dashboard 提供工作總覽。本產品採工程／日期讀取，原始日誌由 Journal 建立；圖表需標明範圍，不以載入更多改變同一統計值的意義。
+
+沿用 Journal 日期、庫與進度讀取。compose 連結抵達可寫工作區。[GitHub 產品參照](https://docs.github.com/en/account-and-profile/reference/personal-dashboard)

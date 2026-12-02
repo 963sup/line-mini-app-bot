@@ -21,7 +21,7 @@ flowchart TD
   decision -->|否| reject["版本衝突回 409，前端保留草稿"]
 ```
 
-庫內 Wiki 搜尋是後續提案。先按當前頁面標題搜尋，以固定 PageID 開啟結果。若新增 slug，須先定義更名與舊連結的行為。搜尋及開啟結果時都重新核對目前庫讀權。搜尋摘要限當前頁面，歷史與正文沿用既有讀取流程。 [Search](search.md)
+庫內 Wiki 搜尋是後續提案。按當前頁面標題及正文搜尋，以固定 PageID 開啟結果。頁面永久連結使用 PageID，標題或顯示名稱變更不改網址。搜尋及開啟結果時都重新核對目前庫讀權。搜尋摘要限當前頁面，歷史與正文沿用既有讀取流程。 [Search](search.md)
 
 ## 主體、資源與所有權
 
@@ -114,3 +114,17 @@ flowchart LR
 | 存取、修訂與撤權 | 資料查詢先驗證當前庫權。版本更新保留歷史，撤權後舊連結不能取得正文或修訂。 | [測試原始碼](../../backend/internal/business/wiki/internal/adapter/http/routes_test.go)中的 `TestWikiMembershipAndRevisions`           |
 | 建立重送         | 建立後改版，再重送原建立鍵時回相同頁面，無新修訂。                         | [測試原始碼](../../backend/internal/business/wiki/internal/application/wiki_test.go)中的 `TestCreateReplayAfterEditDoesNotAddRevision` |
 | 前端編輯衝突     | 建立失敗沿用原請求重送，過期版本的回應保留原草稿。                         | [測試原始碼](../../frontend/miniapp/tests/repository_editors.test.tsx)中的 「Wiki creation retries the same request」                  |
+
+## 第二階段目標：修訂還原
+
+現況、前置依賴與驗收條件見[開發清單](model/delivery_plan.md)。下列操作為第二階段目標。
+
+資料先讀所選舊 Revision 的可還原標題與正文。若標題已被他頁占用、功能已停用或版本過期，整次拒絕。相同冪等鍵回同一還原修訂，惟回放前仍驗權。歷史頁並列來源、新版與執行者，原修訂保留原作者。
+
+### D51
+
+**知識庫**　具 Write 的人選歷史版本、預覽差異並以當前版本提交還原。Wiki 追加新修訂，留下還原來源與作者，固定 PageID。不提供 Git clone。
+
+**等價轉譯。** 以 PageID 與新增修訂實現 Wiki 還原。GitHub 可讓 public Wiki 開放具帳號者編輯，也支援限制編輯者。本產品固定使用受限編輯，工程作業文件與歷史還原均須 Write；公開只擴大讀者。頁面不提供 Git clone。
+
+`POST R/wiki/pages/{pageId}/restorations` 傳 revisionId、expectedVersion、requestKey。[GitHub 產品參照](https://docs.github.com/en/communities/documenting-your-project-with-wikis/viewing-a-wikis-history-of-changes)

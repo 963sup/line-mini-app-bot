@@ -47,14 +47,14 @@ Label 模組保存 Repository 範圍內的標籤定義，Issue 與 Discussion �
 
 - **Business Rules**。名稱按去除首尾空白後的小寫鍵在同庫唯一。
 - **State**。現行定義可建立與更名。退役是提案狀態。
-- **Lifecycle**。更名保留 ID 與既有引用。退役後的名稱保留依提案。
+- **Lifecycle**。更名保留 ID 與既有引用。刪除後舊 ID 僅供歷史辨識，名稱可由新 ID 使用。
 - **Exception**。同庫名稱衝突拒絕。跨庫同名允許。
 
 Label 擁有分類字典，Repository 是資源歸屬。渠道、RepositoryID 與穩定 LabelID 識別定義。名稱去除首尾空白後依現有小寫鍵在同庫唯一。目標支援可選六位十六進位 RGB 色碼與純文字描述；舊資料缺值採預設顯示。這兩欄與刪除屬後續契約擴充。
 
 Read 可讀取，Moderate 可建立與改名。Triage 可在 Issue 或 Discussion 套用或移除標籤。Issue 與 Discussion 各自擁有其 Label Assignment，於資源交易核驗同庫有效 LabelID、分類權與資源版本。改名只更新定義及唯一名稱鍵，既有引用繼續解析。建立收據支援重送。定義變更與分類變更是不同業務事實，各在自己的提交成功後成立。
 
-刪除限定庫管理者；目標採退役狀態，禁止新增引用，舊引用可解析為已退役並可解除。保留名稱鍵及 ID，避免舊連結重指。驗收包含同庫大小寫衝突、跨庫同名成功、改名後兩種資源仍可顯示，以及退役與指派競爭時依交易順序生效。[現行契約](../../api/contract/repository/labels.yaml)
+刪除需 Write 或以上角色；在同一交易退役舊 ID、釋放名稱鍵、阻止新指派。Issue 與 Discussion 的當前讀取立即排除退役 ID，背景依版本清理舊指派。歷史以當時名稱快照顯示；重建同名標籤取得新 ID，不重新套用舊關係。[GitHub 標籤](https://docs.github.com/en/issues/using-labels-and-milestones-to-track-work/managing-labels)
 
 ## 資料、事件與一致性
 
@@ -112,4 +112,18 @@ flowchart LR
 | -------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 改名與舊收據   | 改名保留 LabelID，使用原建立鍵重送仍解析到原標籤。           | [測試原始碼](../../backend/internal/business/label/internal/adapter/firestore/labels_test.go)中的 `TestRenameLabelPreservesIdentityAndCreationReplay`       |
 | 跨領域指派     | Issue 和 Discussion 仍可解析改名後的同一標籤，跨庫指派拒絕。 | [TestCrossRepositoryClassification](../../backend/internal/bootstrap/repository_test.go) 用 Firestore emulator 核對改名後可用原 ID 指派，且跨庫指派被拒絕。 |
-| 退役與指派競爭 | 退役後阻止新指派，既有引用仍可解析並解除。                   | **提案驗收**。待退役契約與資料變更。                                                                                                                        |
+| 退役與指派競爭 | 退役後當前指派消失；歷史快照可讀，重建同名不恢復舊關係。     | **提案驗收**。待退役契約與資料變更。                                                                                                                        |
+
+## 第二階段目標：組織預設與退役
+
+現況、前置依賴與驗收條件見[開發清單](model/delivery_plan.md)。下列操作為第二階段目標。
+
+套用樣板的穩定鍵為 repositoryId、templateVersion、templateLabelId，沿用本庫名稱唯一索引；碰到人工建立的同名標籤保留人工內容。建庫事件失敗可重跑，未完成時設定頁顯示初始化中，禁止用第二次建庫觸發重試。退役命令由具 Write 或以上角色者操作，既有具 ManageLabels 權限者仍可建立及改名。
+
+### D35
+
+**標籤**　LabelID 固定，啟用名稱在同庫唯一，刪除釋放名稱。組織 Owner 維護預設樣板，新組織庫按建立時版本複製本庫定義。後續修改範本不覆蓋既有庫或使用者修改。
+
+**直接對齊。** GitHub 刪除會讓該標籤從事項消失。內部可用退役 ID 處理歷史，但目前列表與新指派應立即反映刪除；重建同名不能恢復舊指派。
+
+`PATCH R/labels/{id}`，DELETE 轉 retired。org/default-labels 按版本維護樣板。[GitHub 產品參照](https://docs.github.com/en/issues/using-labels-and-milestones-to-track-work/managing-labels)

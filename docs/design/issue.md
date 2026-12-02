@@ -85,7 +85,7 @@ Repository 提供資源範圍，Issue 維護自己的開啟與關閉狀態。具
 ## 資料、事件與一致性
 
 - **Data**。Issue 內容與狀態歸 Issue，標籤或里程碑使用同庫參照。
-- **Event**。狀態異動保存於問題紀錄。本文件未定義外部事件。
+- **Event**。狀態異動保存於問題紀錄。現行未發行對外事件；目標於提交後用同一 eventId 發行 issue.closed、issue.reopened、issue.assigneesChanged 或 issue.transferred，依[交付契約](model/delivery_plan.md)消費。
 - **Consistency**。建立鍵限定範圍與內容，更新檢查版本。
 
 ## 介面、依賴與時序
@@ -150,3 +150,61 @@ flowchart LR
 | 問題生命週期     | 具 Read 的建立者與 Triage 以上協作者可關閉並重開，舊狀態仍可按公開規則轉換。                               | [測試原始碼](../../backend/internal/business/issue/internal/domain/entity/issue_test.go)中的 `TestCloseAndReopenExistingIssues`                                  |
 | 獨立分類權       | 合格成員的分類異動有效，同時修改內容的請求仍受作者權限限制。                                               | [測試原始碼](../../backend/internal/business/issue/internal/domain/entity/classification_test.go)中的 `TestMemberClassificationCannotEditContent`                |
 | 查詢、收據及版本 | 同庫同一操作者以相同鍵和內容重送回原 ID 與編號，改變內容回 409。空頁可續查，換查詢條件或庫後舊游標被拒絕。 | [TestCrossRepositoryClassification](../../backend/internal/bootstrap/repository_test.go) 核對重送 ID 與編號、公開 HTTP 409、空頁續查，以及跨庫或跨查詢游標拒絕。 |
+
+## 第二階段目標：問題協作
+
+現況、前置依賴與驗收條件見[開發清單](model/delivery_plan.md)。下列操作為第二階段目標。
+
+移轉預覽綁定來源 Issue 版本、目的庫、兩端存取世代及分類字典版本。目的權限、編號與唯一目標位置在提交時核對。任一條件改變回 409，前端列出要重看的差異。同一型別 ID 只可有一個有效位置。大量留言與歷史採不可見的暫存副本，移轉期間凍結此 Issue 寫入。驗證完整後以單筆位置切換交易公開目的並封住舊路徑。中斷依收據續作或在切換前放棄，切換後只可向前清理。Project 保存的舊引用透過位置解析重查目的庫，避免私庫內容經舊參照曝光。
+
+關係修改使用同一 channel 內的圖修訂。跨庫端點一起查權與驗環。新增父子或阻塞邊時在交易內驗可達性並遞增修訂，讀取超過操作預算則整筆拒絕。兩種邊各自驗環。多人指派採 GitHub 每項最多十位。舊讀取只顯示第一人，未授權的讀者無法取得任何指派名單，省略 assigneeId 不動指派。回收單值寫入前需確認消費端都能讀取集合。留言權採 Read 且可執行 OpenIssue、庫可寫。只有仍合資格的作者可編輯或撤回自己的內容。
+
+來源儲存仍以庫分區。移轉切換須經 Repository 的位置與編號配置埠、Label 與 Milestone 的同庫查詢埠；由 Issue 保存配對後的指派。目的庫無讀權的負責人從新名單移除。關聯中的問題類型只在目的 Owner 仍啟用該型別時保留。Project 來源連結還須涵蓋新庫才可顯示預覽；目標未連結時保留內部引用，由具管理權且能讀目的庫者重新連結；一般讀者的公共投影不顯示該項。舊網址即使保有來源庫讀權也不得自行轉址。
+
+### D29
+
+**問題留言**　Issue 擁有 Comment(id,issueId,authorId,body,version)。可讀且准參與者在詳情新增，作者有現行權限可編輯／撤回，撤回留占位。列表依建立時間與 ID 續頁。
+
+**直接對齊／合理調整。** Issue 下有作者、時間及可編輯留言。GitHub 亦提供具權管理者處置他人留言。本產品允許 Write 依審核原因撤下他人留言並記錄操作者，但修改正文限原作者，避免主管改寫工程人員陳述。撤回或撤下後留下不含正文的占位讓工作對話順序可追溯；搜尋與歷史不可藉舊版取回已撤內容。
+
+`GET／POST I/comments`。`PATCH／DELETE I/comments/{id}` 帶版本。正文沿用現有留言長度限制。[GitHub 產品參照](https://docs.github.com/en/rest/issues/comments)
+
+### D30
+
+**多人指派**　Issue 保存不重複的 assigneeIds；輸出按穩定 UserID 排序，無主負責人語意。操作人須具 TriageIssues。候選限目前可讀且有效的本人、該 Issue 留言者、具 Write 的協作者或具 Read 的組織成員；公開瀏覽者不能任指。逾十人、重複 ID、任一新增對象已失權均拒絕整次命令。撤回一人的讀權立即遮蔽不可顯示的資料，歷史指派不授權；既有無資格人員可解除。新增或移除使用集合與 expectedVersion，衝突時顯示差異再提交。單值舊資料映為空集或單元素，舊標量只供讀取投影，多人時禁止任何舊格式指派寫入。
+
+**直接對齊。** GitHub 操作文件列最多十位與候選類別，細分庫角色表允許 Triage 指派。使用集合避免將排序首人當成主要負責人；保留單值寫入只能作相容路徑。
+
+PATCH I 傳 assigneeIds 與 expectedVersion。不接受同時傳新舊欄位。[GitHub 產品參照](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/assigning-issues-and-pull-requests-to-other-github-users)
+
+### D31
+
+**問題類型**　IssueType 字典按 typed Owner（個人或組織）隔離，個人由本人、組織由有效 Owner 治理。Identity／Organization 提供 Owner 資格，Issue 持有各 Owner 的字典、唯一名稱與 Issue.typeId。提供 task、bug、feature 預設值，每個 Owner 最多 25 類（含停用），各有名稱、描述、色彩與版本；清單、專案篩選及庫內查詢只顯示可讀 Issue 上的有效類型。Triage 可對同 Owner 的 Issue 指定一個啟用類型。停用隱藏指派但保留 ID，重新啟用恢復；永久刪除後舊指派失效且不自動映射新同名類型。
+
+**直接對齊。** 類型是 Owner 範圍的分類字典，可停用、復啟或永久刪除。官方已涵蓋個人帳號，僅支援組織會讓個人庫複製同一套標籤語意。
+
+`POST owner/issue-types` 建立，`PATCH／DELETE owner/issue-types/{typeId}` 帶當前版本更新或永久刪除。PATCH I 傳 typeId 或 null 清除。[GitHub 產品參照](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/managing-issue-types)
+
+### D32
+
+**子問題**　Issue 擁有單親關係，可在同一 channel 跨庫；每父項最多 100 個直接子項、最多八層，移動整棵子樹時驗證新深度。Triage 在雙端可管理時加、移或改父。交易檢查祖先與修訂，進度按可見直接子項的關閉數／總數計算。
+
+**直接對齊／合理調整。** 保留跨庫父子、單親與可見進度。本產品限制同 channel 且雙端都可管理，免在其他租戶建立隱形關係。祖先鏈與子樹深度均需檢查，部分隱藏時不能顯示全域分母。
+
+`PUT I/parent` 帶父項的 repositoryId、issueId 及圖修訂；`DELETE I/parent` 依修訂解除。`GET I/children` 依雙端讀權分頁，父子定位使用 (channel,repositoryId,issueId)。[GitHub 產品參照](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/adding-sub-issues)
+
+### D33
+
+**問題依賴**　在同一 channel 的兩項間保存唯一有向 blocking 邊，可跨庫，反向 blocked-by 由同邊查出。Triage 驗雙端與無環後寫入。阻塞是規劃提示，結案無隱式連鎖。
+
+**直接對齊／合理調整。** 阻塞與被阻塞為同一條有向關係。允許具權雙端跨庫連結；產品禁止循環以免工作規劃出現互為前置的閉環，不把阻塞當排程引擎。
+
+`PUT／DELETE I/blocking/{targetRepositoryId}/{targetIssueId}` 帶圖修訂；伺服器由來源解析雙端 channel。`GET I/dependencies` 分入邊與出邊。[GitHub 產品參照](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/creating-issue-dependencies)
+
+### D34
+
+**跨庫移轉**　同一 Owner 兩啟用庫均具 Write 才可移轉。禁止 private→public、private→internal、internal→public 的 Issue 移轉，以免跨讀者邊界公開原文。新庫分配新號，保留 Issue 身分、留言及仍可讀的指派人。依名稱對應標籤、依名稱與期限對應里程碑，無對應者清除並列出預覽。穩定 ID 上的父子／阻塞邊保留，顯示時重驗兩端。移轉期間不得透過另一端看見受限名稱或數量。
+
+**直接對齊／合理調整。** GitHub 的移轉操作說明要求來源與目的庫均有 write，逐動作表亦列 Moderate 可發起移轉；本產品依跨庫操作說明，在兩端都驗 Write，避免單靠分類權搬遷整個協作內容。GitHub 保留留言並比對標籤與里程碑，禁止 private Issue 轉 public。本產品把避免擴大受眾的原則也用於 internal，舊連結對無權者遮蔽目的地。
+
+`POST I/transfer-preview`，`POST I/transfers` 帶目標庫、雙端版本與冪等鍵。[GitHub 產品參照](https://docs.github.com/en/issues/tracking-your-work-with-issues/administering-issues/transferring-an-issue-to-another-repository)

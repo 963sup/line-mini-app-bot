@@ -54,15 +54,15 @@ flowchart TD
 ### 責任與授權
 
 - Topic 管理標準名稱、唯一 slug 和主題頁。Repository 管理自己與 Topic 的關聯，沿用 Repository 管理權限。
-- 重複加入同一主題應得到相同結果。移除關聯只影響該儲存庫。slug 的命名、更名和合併規則待確認。
-- 主題頁透過 Repository 可見性政策取得清單。私人或停用的儲存庫不得出現在主題清單，清單如顯示數量也採相同範圍。
+- 重複加入同一主題應得到相同結果。移除關聯只影響該儲存庫。命名沿用現有 slug 驗證，首版保留原 slug。
+- 主題頁透過 Repository 可見性政策取得清單。私人、內部或停用的儲存庫不得出現在匿名主題清單，清單如顯示數量也採相同範圍。
 - Repository 記錄主題關聯異動，包含行為人、儲存庫、主題、動作與時間。
 
 ## 業務規則、狀態與例外
 
 - **Business Rules**。slug 僅允許小寫英數及單一連字號分段，長度上限 50。
 - **State**。主題與關聯的正式儲存狀態仍待實作。
-- **Lifecycle**。主題可被加入或移除的行為見提案。slug 更名與合併待決策。
+- **Lifecycle**。主題可被加入或移除的行為見提案。首版不提供更名與合併。
 - **Exception**。無效 slug 由現有用例拒絕。重名、撤權、私人化應納入整合驗收。
 
 ## 資料、事件與一致性
@@ -126,3 +126,15 @@ Topic 目前是提案，清冊沒有獨立的 Topic 操作。`explore` 登錄的
 | -------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
 | 現有查詢邊界   | 依 slug 規則解析輸入，將讀者身分連同 slug 傳給來源。               | [測試原始碼](../../backend/internal/business/topic/topic_test.go)中的 `TestGetScopesLookupAndNormalizesSlug` |
 | 重複關聯及撤回 | 同一主題重複加入不新增第二筆關聯，私人化或移除後相同瀏覽不再回傳。 | **提案驗收**。待主題儲存、API 及頁面接線。                                                                   |
+
+## 第二階段目標：主題設定
+
+現況、前置依賴與驗收條件見[開發清單](model/delivery_plan.md)。下列操作為第二階段目標。
+
+### D41
+
+**主題**　Topic 擁有唯一正規 slug，每庫最多 20 個主題、每詞最多 50 字元；詞彙識別不可更名或合併，改用另一詞時對該庫替換關聯。具 Maintain 或 Admin 的操作者透過 Repository 增刪 Topic 關聯，對合法的新 slug，先驗管理資格，再由 Topic 的交易埠確保詞彙存在並由 Repository 提交關係。公開頁只列 public 庫，private／internal 的主題關係可在具權的庫頁查閱。無可見關聯時清單為空，主題頁與計數均不暴露私人庫。相同組合唯一。
+
+**合理調整。** GitHub 的主題名稱可公開，讀者可在搜尋看到其有權的私人庫。本產品公眾 Topic 頁只列 public 庫，登入後可在授權範圍搜尋該主題。私庫專用詞不供匿名聯想，避免透露工程代號。庫端角色以 GitHub 的逐動作表 Manage topics 為準。
+
+`PUT／DELETE R/topics/{slug}`。`GET topics/{slug}/repositories`。[GitHub 產品參照](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/classifying-your-repository-with-topics)

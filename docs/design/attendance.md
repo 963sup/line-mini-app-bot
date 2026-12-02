@@ -281,3 +281,15 @@ flowchart LR
 | 補正與核准           | 提交後原紀錄維持不變，核准後才形成有效版本。                                                 | [測試原始碼](../../backend/internal/business/attendance/internal/adapter/firestore/attendance_integration_test.go)中的 `TestAttendanceCorrectionRoundTrip`                                                 |
 | HTTP 請求與舊版資料  | 無效請求在寫入前遭拒，DTO 維持既有線上值。                                                   | [測試原始碼](../../backend/internal/business/attendance/internal/adapter/http/contract_validation_test.go)中的 `TestContractRejectsInvalidRequestsBeforeStore`、`TestContractDTOPreservesLegacyWireValues` |
 | 正式 LINE 打卡與請假 | 從群組入口開啟 MINI App。越權時無有效出勤寫入，重送相同登記不增加第二筆。                    | **待正式驗收**。需測試群組及正式渠道。                                                                                                                                                                     |
+
+## 第二階段目標：補正審核入口
+
+現況、前置依賴與驗收條件見[開發清單](model/delivery_plan.md)。下列操作為第二階段目標。
+
+### D28
+
+**出勤補正審核**　入口標示「出勤補正審核」，pending 才能做相符決定。沿用 Attendance 檢核群組、獨立審核者與原班次。請假線下確認與 Project 驗收分屬原流程。
+
+**不適用／等價轉譯。** GitHub 的 PR review 涉及程式合併；出勤補正決定會改變有效班次，只允許該群獨立審核者，不能改採任一庫管理者核准。
+
+沿用 getAttendanceCorrectionReview、approveAttendanceCorrection、rejectAttendanceCorrection。此處採本產品的群組出勤規則。

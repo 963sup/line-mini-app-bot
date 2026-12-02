@@ -141,3 +141,33 @@ flowchart LR
 | 觀察與啟用     | 觀察不等同啟用。啟用須有 LINE 與上層資格。             | [測試原始碼](../../backend/internal/business/team/internal/adapter/firestore/activation_test.go)中的 `TestObservedTeamCanOpenWithLINEAndParentAuthority` |
 | 群組與成員資格 | 外部群組可觀察，但目錄只回傳符合正式團隊資格的項目。   | [測試原始碼](../../backend/internal/business/team/internal/adapter/firestore/group_catalog_test.go)中的 `TestGroupCatalogUsesFormalTeamQualification`    |
 | 有效生命週期   | 非啟用狀態的寫入拒絕，結束或撤權後依現行團隊資格判定。 | [測試原始碼](../../backend/internal/business/team/internal/adapter/firestore/assignment_lifecycle_test.go)中的 `TestTeamWritesRequireActiveLifecycle`    |
+
+## 第二階段目標：團隊階層與治理
+
+現況、前置依賴與驗收條件見[開發清單](model/delivery_plan.md)。下列操作為第二階段目標。
+
+Team 擁有父子隊關係，庫與 Team 的授權由 [Repository](repository.md#d07) 保存。每個組織保存一個拓撲版本。搬移時同交易讀寫拓撲版本、Team 及父鏈，避免兩個相反搬移各自通過檢查。不將 GitHub 子問題的八層限制套用到團隊。父鏈檢查必須完整；若超出已量測的交易讀取預算，原子拒絕並保留原結構，不截斷權限鏈。世代改變時 Repository 查詢 Team 有效祖先、Membership 查有效成員，只傳資格與修訂。不展開複製每個人的庫角色。企業管理且僅被指派到組織的 Team 仍可沿現行用途使用，需有正式同組織歸屬才可設定父隊與庫授權。
+
+### D06
+
+**團隊階層**　Organization Owner 在 Team 設定指定同組織的單一 parentTeamId。Team 驗活動世代及祖先鏈，禁止自連、跨組織、成環。子隊成員可用祖先隊的庫授權。團隊管理權及聊天室資格不繼承。
+
+**直接對齊。** 子團隊繼承父隊庫權，父隊不能反向繼承。採單親與無環，避免菱形多重繼承使撤權原因難以解釋。企業跨組織指派保留原有管理用途。
+
+`PUT／DELETE team/parent`。`GET team/ancestors`。[GitHub 產品參照](https://docs.github.com/en/organizations/organizing-members-into-teams/about-teams)
+
+### D18
+
+**團隊建立**　可管理組織者自 Teams 建立穩定 TeamID、名稱及首位有效 Maintainer。聊天室連結在建立後單獨辦理。既有已啟用團隊沿用 ID，不用 LINE ID 當新團隊命名依據。
+
+**等價轉譯。** 團隊是在組織內建立的治理資源。LINE 聊天室是外部連接，失敗須可獨立重試，避免「有群就有隊」及重複增加成員資格。
+
+`POST org/teams` 附 initialMaintainer 與冪等鍵。沿用原綁定命令。[GitHub 產品參照](https://docs.github.com/en/organizations/organizing-members-into-teams/creating-a-team)
+
+### D21
+
+**團隊設定**　拆為一般資料、成員、父隊、庫存取與聊天室。維護者可管本隊一般成員，並從此頁透過 Repository 撤除本隊直接 grant。父隊由組織 Owner 改；設定、更換或提高庫角色須有庫 Admin，繼承來源導向祖先隊。
+
+**等價轉譯。** 用直接／繼承描述成員與存取。團隊設定可檢視關聯並轉到權責來源；聊天室設定額外要求該群證明。
+
+PATCH team 的名稱、介紹。組合 members、parent、repositories、line-binding 讀取。[GitHub 產品參照](https://docs.github.com/en/organizations/organizing-members-into-teams/about-teams)

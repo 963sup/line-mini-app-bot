@@ -70,3 +70,17 @@ flowchart LR
 ## 驗收案例與待決事項
 
 以相同輸入分別準備符合與不符合判定條件的案例，核對「將允許決策交給 Issue 核對版本與狀態」與「拒絕操作」兩個可觀察結果。
+
+## 第二階段目標：政策版本
+
+現況、前置依賴與驗收條件見[開發清單](model/delivery_plan.md)。下列操作為第二階段目標。
+
+Scope、action、允許的角色條件及 expectedVersion 組成一版規則。在草稿頁以指定資源和代表性角色預覽命中原因，不模擬授權或寫入。多個啟用規則以全部滿足為準，無法解析生效版本時拒絕受保護操作並回可重試的錯誤。既有庫無規則使用原政策，停用保留版本與治理稽核。
+
+### D52
+
+**規則集**　正式 Owner 建立限於本庫的具名動作條件，先以 Issue 關閉所需資格為白名單。draft→active→disabled，每版經預覽。強制規則只可收緊既有許可，來源交易讀政策修訂。
+
+**等價轉譯。** GitHub rulesets 限制指定目標上的操作。本產品以工作資源與 action 取代分支及標籤，規則只能收緊，不能替人取得來源寫權。
+
+`POST R/rulesets`。PATCH 規則。POST preview。PUT active-version。[GitHub 產品參照](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)
