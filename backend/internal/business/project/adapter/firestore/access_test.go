@@ -631,6 +631,13 @@ func TestCopyPersonalProjectToOrganization(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	stale := projectApplicationPort.Scope{OwnerType: "organization", OwnerID: org, Actor: actor}
+	if p, err := store.Get(ctx, stale, copy.ID); !errors.Is(err, projectDomainEntity.ErrNotFound) || p.ID != "" {
+		t.Fatalf("revoked organization metadata: %+v %v", p, err)
+	}
+	if page, err := store.List(ctx, stale, actor, ""); !errors.Is(err, projectDomainEntity.ErrNotFound) || len(page.Items) != 0 {
+		t.Fatalf("revoked project listing: %+v %v", page, err)
+	}
 	again, err = svc.Create(ctx, actor, "user", actor, "project-copy-org-0001", orgSource)
 	if err != nil || again.ID != personalCopy.ID {
 		t.Fatal("replay must recover from the destination after source access is revoked", again.ID, err)

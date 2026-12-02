@@ -1,46 +1,42 @@
 # Changelog
 
-下列項目保留變更當時的入口與限制。現行入口見[專案導覽](README.md)，已發布版本見 [Releases](https://github.com/963sup/line-mini-app-bot/releases)。
+These entries describe the entry points and limitations at the time of each change. See the [project overview](README.md) for current entry points and [Releases](https://github.com/963sup/line-mini-app-bot/releases) for published versions.
 
 ## Unreleased
 
-- Repository checks 在推送至 `main` 或對 `main` 發出 PR 時執行，與本機共用 `pnpm verify`，並比對公開 API 與內部 worker 契約基準。
+- Repository checks run on pushes and pull requests targeting `main`. CI and local checks share `pnpm verify` and compare the public API and internal worker contracts against their baselines.
+- Resume engineering handoffs from the original issue. Routine documentation checks validate links.
 
-- 工程交接改由原 Issue 恢復，日常文件檢查驗證連結。
+## 2026-11-11 Missed punches and review
 
-## 2026-11-11 補卡與審核閉環
+- Reused the correction logic to support making up missed punches when no shift exists and correcting existing shifts. Both take effect after manual approval.
+- Added request lists for users and authorized groups, rejection reasons, and requester withdrawals. Preserved the allowlist, the ban on self-approval, and the original punch evidence.
+- Changed the group shortcut to missed punches. The existing missed clock-out action still finds open shifts, and the immediate clock-out action still records the actual current time.
+- The initial missed-punch workflow submits a complete, ended shift. The overlap check is limited to 1,000 records for the same employee and group. Full permission management and recording a missed clock-in for an ongoing shift were deferred.
 
-- 沿用更正核心，支援無班次「補卡」與既有班次「更正」；一律人工核准後才生效。
-- 新增本人／授權群組申請清單、駁回理由及本人撤回，保留白名單、禁止自審與原始打卡證據。
-- 群組快捷入口改為「補卡」；既有「漏下班」仍可查未結束班次，「現在下班」維持真實目前時間。
-- 首版補卡申報完整已結束班次，同員工／群組重疊檢查上限1000筆；完整權限管理與仍在工作的上班補登另行擴充。
-
-## 歷史未發布變更
+## Historical unreleased changes
 
 ### Added
 
-- MINI App Cookie Session、滑動續期與伺服器登出撤銷。
-- 群組請假、出勤人數看板與本人漏下班檢查。
-- 出勤月紀錄、更正與審核的 React 操作流程。
-
-- Go LINE 平台的個人／群組架構、實作契約、命名與驗收文件。
-- Web Geolocation API 權限、資料驗證與實機測試規範。
-- 專案 skills、來源紀錄、Samber skills lockfile 與 skills CLI 工具管理。
-- Graphify／Repomix 專用排除規則、Git attributes 與安全通報政策。
+- MINI App cookie sessions, sliding renewal, and server-side revocation at sign-out.
+- Group leave requests, a group attendance headcount board, and a personal missed clock-out check.
+- React workflows for monthly attendance records, corrections, and review.
+- Architecture, implementation contracts, naming, and acceptance documentation for personal and group workflows on the Go LINE platform.
+- Web Geolocation API standards for permissions, data validation, and physical-device testing.
+- Project skills, source records, the Samber skills lockfile, and skills CLI tool management.
+- Dedicated Graphify and Repomix exclusions, Git attributes, and a security reporting policy.
 
 ### Changed
 
-- Codex Cloud 初始化入口改為 `scripts/bootstrap.sh`；自動化腳本依職責歸檔，API 能力清單與 Redocly 設定分別移至 `api/contract/` 與 `api/codegen/`。
+- Moved the Codex Cloud bootstrap entry point to `scripts/bootstrap.sh`. Organized automation scripts by responsibility and moved the API capability inventory and Redocly configuration to `api/contract/` and `api/codegen/`, respectively.
+- Added attendance, leave, and missed clock-out entry points to the LINE group menu. Simplified the attendance menu and removed the connection status.
+- Consolidated container Rich Menu assets under `/assets/line/richmenu` and updated read permissions for the non-root user.
+- Updated documentation for sessions, React, and deployment settings. Added troubleshooting guidance, historical snapshot labels, and cleanup rules for older versions.
+- Standardized application deployment on Cloud Run. Implemented the Cloud Tasks entry point for summaries and deferred an always-on worker. ADC, IAM, and live integration acceptance were left to target-environment verification.
+- Explicitly excluded `.agents`, `.claude`, `agent`, and `skills-lock.json` from Graphify, Repomix, and deployment inputs. Analysis continued to include `.codex`.
+- Expanded root documentation to cover Codex Cloud tool entry points, analysis limits, and artifact handling. Set an explicit Go tab width in EditorConfig.
 
-- LINE 群組選單加入出勤、請假與漏下班入口，簡化出勤選單與移除連線狀態。
-- Rich Menu 容器素材統一至 `/assets/line/richmenu`，並整理 nonroot 讀取權限。
-- 文件同步 Session、React 與部署設定，補齊故障排查、歷史快照標示及舊版本清理規則。
+### Implementation status at the time
 
-- 應用部署目標統一為 Cloud Run；Cloud Tasks 摘要入口已有實作，常駐 Worker 不在目前範圍。ADC／IAM 與真實整合驗收依目標環境另行確認。
-- Graphify／Repomix 與部署 ignore 明確排除 `.agents`、`.claude`、`agent` 及 `skills-lock.json`；分析保留 `.codex`。
-- 根目錄文件補齊 Codex Cloud 工具入口、分析限制及產物處理；Go EditorConfig 明確設定 tab 寬度。
-
-### 當時的實作狀態
-
-- 現有 HTTP 服務已組裝 LINE Webhook、MINI App、出勤及摘要模組，沒有健康檢查路由；真實服務、裝置及部署驗收仍須另行確認。
-- 使用者層 Codex plugins 不包含在 Git；當時的安裝紀錄位於舊路徑 `docs/development/tooling/agents/skills.md`。
+- The HTTP service wired together the LINE webhook, MINI App, attendance, and summary modules. It had no health-check route. Live services, devices, and deployment still required separate acceptance checks.
+- User-level Codex plugins were kept outside Git. Installation was documented at the former path `docs/development/tooling/agents/skills.md`.

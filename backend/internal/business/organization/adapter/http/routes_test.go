@@ -272,7 +272,10 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	call("GET", "groups/"+gid+"/team", "", 404)
 	verified = true
 	if out := os.Getenv("MINIAPP_BROWSER_EXPORT"); out != "" {
-		t.Run("browser team opening and attendance selection", func(t *testing.T) { runTeamBrowser(t, out, mux, teams, store, string(owner), id, gid, auth, repos) })
+		t.Run("browser team opening and attendance selection", func(t *testing.T) {
+			save(db.Collection("users").Doc(string(owner)), map[string]any{"state": "active"})
+			runTeamBrowser(t, out, mux, teams, store, string(owner), id, gid, auth, repos)
+		})
 	}
 	link := "organizations/" + id + "/enterprise-teams/" + teamID
 	foreignID := uuid.NewString()

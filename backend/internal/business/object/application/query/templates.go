@@ -20,14 +20,14 @@ func ListTemplates(ctx context.Context, store objectport.TemplateStore, r reposi
 	return store.ListTemplates(ctx, r, actor, cursor)
 }
 
-func GetTemplate(ctx context.Context, store objectport.TemplateStore, r repositorydto.ContentScope, id string) (objectdto.Template, error) {
+func GetTemplate(ctx context.Context, store objectport.TemplateStore, r repositorydto.ContentScope, actor, id string) (objectdto.Template, error) {
 	if store == nil {
 		return objectdto.Template{}, objectentity.ErrUnavailable
 	}
 	if !repositoryentity.ValidID(id) {
 		return objectdto.Template{}, objectentity.ErrNotFound
 	}
-	return store.GetTemplate(ctx, r, id)
+	return store.GetTemplate(ctx, r, actor, id)
 }
 
 func ListPersonalTemplates(ctx context.Context, store objectport.PersonalTemplateStore, actor string, cursor string) (objectdto.TemplatePage, error) {

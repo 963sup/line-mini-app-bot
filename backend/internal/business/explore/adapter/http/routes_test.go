@@ -54,3 +54,20 @@ func TestExploreCursorHTTPBaseline(t *testing.T) {
 		})
 	}
 }
+
+type unauthenticatedActor struct{}
+
+func (unauthenticatedActor) Authenticate(w http.ResponseWriter, _ *http.Request) (string, string, bool) {
+	w.WriteHeader(http.StatusUnauthorized)
+	return "", "", false
+}
+
+func TestAnonymousExploreStopsBeforeSearch(t *testing.T) {
+	mux := http.NewServeMux()
+	Register(mux, nil, unauthenticatedActor{})
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/explore?type=repository&q=alpha", nil))
+	if response.Code != http.StatusUnauthorized || response.Body.Len() != 0 || response.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("anonymous search: %d %s %v", response.Code, response.Body, response.Header())
+	}
+}

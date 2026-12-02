@@ -3,7 +3,7 @@
     "/api/v1/repositories/{repositoryId}/objects": {
       "get": {
         "operationId": "listObjects",
-        "summary": "List objects for a current repository member in ascending document-ID order",
+        "summary": "List objects with repository Read access in ascending document-ID order",
         "security": [
           {
             "bearerAuth": []
@@ -162,7 +162,7 @@
     "/api/v1/repositories/{repositoryId}/objects/{id}": {
       "get": {
         "operationId": "getObject",
-        "summary": "Read an object as a current repository member",
+        "summary": "Read an object with repository Read access",
         "security": [
           {
             "bearerAuth": []
@@ -932,7 +932,7 @@
     "/api/v1/repositories/{repositoryId}/object-quantity-changes": {
       "get": {
         "operationId": "listObjectQuantityChanges",
-        "summary": "List quantity changes for a current repository member, newest first",
+        "summary": "List quantity changes with repository Read access, newest first",
         "security": [
           {
             "bearerAuth": []

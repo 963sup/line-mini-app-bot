@@ -18,7 +18,7 @@ type Repositories interface {
 
 type Store interface {
 	List(context.Context, repositorydto.ContentScope, string, string, ...string) (objectdto.Page, error)
-	Get(context.Context, repositorydto.ContentScope, string) (objectentity.Object, error)
+	Get(context.Context, repositorydto.ContentScope, string, string) (objectentity.Object, error)
 	Create(context.Context, repositorydto.ContentScope, string, string, objectentity.Content) (objectentity.Object, error)
 	Update(context.Context, repositorydto.ContentScope, string, string, objectentity.Update) (objectentity.Object, error)
 }
@@ -31,5 +31,5 @@ type QuantityHistory interface {
 type QuantityEvents interface {
 	PendingQuantityEvents(context.Context) ([]event.PendingRevision, error)
 	MarkQuantityEventAttempt(context.Context, string) error
-	AcknowledgeQuantityEvent(context.Context, string) error
+	AcknowledgeQuantityEvent(context.Context, event.PendingRevision) error
 }

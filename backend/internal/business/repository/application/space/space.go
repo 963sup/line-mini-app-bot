@@ -57,7 +57,7 @@ func (s *Service) Get(ctx context.Context, actor, rid, id string) (spaceentity.S
 	if !repositoryentity.ValidID(id) {
 		return spaceentity.Space{}, spaceentity.ErrNotFound
 	}
-	return s.Store.Get(ctx, r, id)
+	return s.Store.Get(ctx, r, actor, id)
 }
 
 func (s *Service) Create(ctx context.Context, actor, rid, key, name string) (spaceentity.Space, error) {

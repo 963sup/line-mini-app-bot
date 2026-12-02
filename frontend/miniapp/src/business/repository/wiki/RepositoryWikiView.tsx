@@ -232,7 +232,9 @@ export function RepositoryWikiView({
                   <FileTextIcon />
                 </EmptyMedia>
                 <EmptyTitle>目前沒有 Wiki 頁面。</EmptyTitle>
-                <EmptyDescription>選擇「建立頁面」，開始整理共用知識。</EmptyDescription>
+                {canWriteContent && (
+                  <EmptyDescription>選擇「建立頁面」，開始整理共用知識。</EmptyDescription>
+                )}
               </EmptyHeader>
             </Empty>
           )}

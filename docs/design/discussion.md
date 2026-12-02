@@ -78,4 +78,4 @@ Discussion 擁有工作庫內的討論主題與留言。
 | 留言分頁與編輯                   | 續頁失敗保留已載入資料與編輯狀態，同一頁重試不覆蓋已提交的編輯。                                 | [測試原始碼](../../frontend/miniapp/tests/repository_editors.test.tsx)中的 「comment pagination preserves an edit」、「a comments page already in flight」 |
 | Firestore 主題及留言的重送和併發 | 主題與留言各用原鍵重送，各只建立一筆。相同鍵更換本文及過期版本回 409。無符合項的主題頁仍可續查。 | [TestCrossRepositoryClassification](../../backend/internal/bootstrap/repository_test.go) 核對重送識別、HTTP 409、主題與留言舊版本及主題空頁續查。          |
 
-建立主題與新增留言依 GitHub 角色表允許 Read、Triage、Write、Maintain、Admin。Moderate 可整理分類。編輯主題與留言正文仍核對當前讀取資格與作者。
+建立主題與新增留言依 GitHub 角色表允許 Read、Triage、Write、Maintain、Admin 參與。Moderate 不授予建立主題與新增留言的權限。Triage 以上可整理本產品的標籤分類。編輯主題與留言正文仍核對當前讀取資格與作者。[GitHub 組織庫角色表](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization)

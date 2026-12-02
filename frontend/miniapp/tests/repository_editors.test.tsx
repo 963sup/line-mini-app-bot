@@ -33,9 +33,12 @@ async function fixture(
   handle: (request: Request) => Promise<Response | undefined> = async () => undefined,
   canEditAddress = true,
   canTriageIssues = true,
+  canWriteContent = true,
+  initialURL = `/miniapp/repositories?selected=${rid}`,
+  canModerate = true,
 ) {
   document.body.innerHTML = '<div id="root"></div>';
-  window.history.replaceState(null, "", `/miniapp/repositories?selected=${rid}`);
+  window.history.replaceState(null, "", initialURL);
   const oldFetch = globalThis.fetch,
     oldSDK = window.liff;
   window.liff = {
@@ -69,11 +72,11 @@ async function fixture(
         name: "測試儲存庫",
         canEditAddress,
         canManageBinding: canEditAddress,
-        canManageLabels: true,
+        canManageLabels: canModerate,
         canParticipateInDiscussions: true,
         canTriageIssues,
-        canManageMilestones: true,
-        canWriteContent: true,
+        canManageMilestones: canModerate,
+        canWriteContent,
         status: "ACTIVE",
         version: 1,
       });
@@ -794,6 +797,8 @@ test("issue assignment controls follow triage independently of authorship", asyn
         const editor = document.querySelector('[aria-label="問題編輯"]')!;
         assert.equal(!!editor.querySelector('input[placeholder*="解除指派"]'), canTriage);
         if (!canTriage) {
+          assert.equal(editor.querySelector('[aria-label="分類標籤"]'), null);
+          assert.doesNotMatch(editor.textContent!, /所屬里程碑/);
           assert.doesNotMatch(editor.textContent!, /儲存變更/);
           break;
         }
@@ -848,6 +853,146 @@ test("issue lifecycle follows current author or triage authority", async () => {
         }
         await f.click(action);
         assert.deepEqual([state, reason], [expectedState, expectedReason]);
+      }
+    } finally {
+      await f.dispose();
+    }
+  }
+});
+
+test("Wiki readers can open a listed page and its history without edit controls", async () => {
+  const page = item({ title: "讀取測試", body: "可見正文" });
+  const handle = async (req: Request) => {
+    const path = new URL(req.url).pathname;
+    if (!path.includes("/wiki-pages")) return;
+    assert.equal(req.method, "GET");
+    if (path.endsWith("/revisions")) return Response.json({ items: [page], nextCursor: "" });
+    if (path.endsWith(id)) return Response.json(page);
+    return Response.json({ items: [page], nextCursor: "" });
+  };
+  const list = await fixture(handle, false, false, false);
+  let href: string;
+  try {
+    await list.click("Wiki");
+    const link = [...document.querySelectorAll("a")].find((a) => a.textContent === page.title);
+    assert.ok(link);
+    href = link.href;
+    assert.doesNotMatch(document.body.textContent!, /建立頁面/);
+  } finally {
+    await list.dispose();
+  }
+  const detail = await fixture(handle, false, false, false, href);
+  try {
+    assert.match(document.body.textContent!, /可見正文/);
+    assert.ok(![...document.querySelectorAll("button")].some((b) => b.textContent === "編輯"));
+    await detail.click("版本歷史");
+    assert.match(document.body.textContent!, /第 2 版 · 讀取測試/);
+  } finally {
+    await detail.dispose();
+  }
+});
+
+test("issue classifications follow triage across add, replace and remove", async () => {
+  const label = "c".repeat(32),
+    first = "d".repeat(32),
+    second = "e".repeat(32);
+  let labelIds: string[] = [],
+    milestoneId: string | null = null,
+    version = 1;
+  const f = await fixture(
+    async (request) => {
+      const path = new URL(request.url).pathname;
+      if (path.endsWith("/labels"))
+        return Response.json({ items: [{ id: label, name: "驗收" }], nextCursor: "" });
+      if (path.endsWith("/milestones"))
+        return Response.json({
+          items: [
+            { id: first, title: "一期" },
+            { id: second, title: "二期" },
+          ],
+          nextCursor: "",
+        });
+      if (!path.endsWith("/issues/" + id)) return;
+      if (request.method === "PATCH") {
+        const body = await request.json();
+        assert.equal(body.expectedVersion, version++);
+        labelIds = body.labelIds;
+        milestoneId = body.milestoneId;
+      }
+      return Response.json(item({ canEdit: false, labelIds, milestoneId, version }));
+    },
+    false,
+    true,
+  );
+  try {
+    await f.click("問題");
+    for (const [index, target] of [first, second, ""].entries()) {
+      await f.click("#1 測試項目");
+      await act(async () => {
+        const editor = document.querySelector('[aria-label="問題編輯"]')!;
+        const select = [...editor.querySelectorAll("select")].find((s) =>
+          s.querySelector('option[value="' + first + '"]'),
+        )!;
+        select.value = target;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+        if (index !== 1) editor.querySelector<HTMLElement>('[role="checkbox"]')!.click();
+        await flush();
+      });
+      await f.click("儲存變更");
+      assert.equal(milestoneId, target || null);
+      assert.deepEqual(labelIds, index === 2 ? [] : [label]);
+    }
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("label and milestone controls follow repository moderation access", async () => {
+  for (const moderate of [false, true]) {
+    let state = "open",
+      version = 1;
+    const f = await fixture(
+      async (req) => {
+        const path = new URL(req.url).pathname;
+        if (path.endsWith("/labels"))
+          return Response.json({ items: [{ id, name: "風險" }], nextCursor: "" });
+        const row = () => item({ canEdit: moderate, state, version });
+        if (path.endsWith("/milestones")) return Response.json({ items: [row()], nextCursor: "" });
+        if (path.endsWith("/milestones/" + id)) {
+          if (req.method === "PATCH") {
+            assert.ok(moderate);
+            const change = await req.json();
+            assert.equal(change.expectedVersion, version++);
+            state = change.state;
+          }
+          return Response.json(row());
+        }
+      },
+      false,
+      false,
+      false,
+      undefined,
+      moderate,
+    );
+    try {
+      await f.click("標籤");
+      assert.match(document.body.textContent!, /風險/);
+      const button = (text: string) =>
+        [...document.querySelectorAll("button")].find((b) => b.textContent === text);
+      assert.equal(Boolean(button("建立標籤")), moderate);
+      assert.equal(button("改名")?.disabled, !moderate);
+      await f.click("里程碑");
+      assert.equal(Boolean(button("新增里程碑")), moderate);
+      for (const [label, next] of [
+        ["標記完成", "completed"],
+        ["重新開啟", "open"],
+      ]) {
+        await f.click("測試項目");
+        assert.equal(Boolean(button("儲存內容")), moderate);
+        assert.equal(Boolean(button(label)), moderate);
+        if (!moderate) break;
+        await f.click(label);
+        assert.equal(state, next);
       }
     } finally {
       await f.dispose();

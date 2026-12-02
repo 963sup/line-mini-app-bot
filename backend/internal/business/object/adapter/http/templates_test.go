@@ -34,7 +34,7 @@ func (s *templateStore) ListTemplates(context.Context, repositorydto.ContentScop
 	return objectdto.TemplatePage{Items: []objectdto.Template{s.snapshot}}, nil
 }
 
-func (s *templateStore) GetTemplate(context.Context, repositorydto.ContentScope, string) (objectdto.Template, error) {
+func (s *templateStore) GetTemplate(context.Context, repositorydto.ContentScope, string, string) (objectdto.Template, error) {
 	s.calls++
 	return s.snapshot, nil
 }

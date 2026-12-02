@@ -30,7 +30,7 @@ func (s *templateStoreStub) ListTemplates(context.Context, repositorydto.Content
 	return objectdto.TemplatePage{}, nil
 }
 
-func (s *templateStoreStub) GetTemplate(context.Context, repositorydto.ContentScope, string) (objectdto.Template, error) {
+func (s *templateStoreStub) GetTemplate(context.Context, repositorydto.ContentScope, string, string) (objectdto.Template, error) {
 	s.calls++
 	return s.snapshot, nil
 }

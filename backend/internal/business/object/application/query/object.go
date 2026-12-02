@@ -17,11 +17,11 @@ func List(ctx context.Context, store objectport.Store, r repositorydto.ContentSc
 	return store.List(ctx, r, actor, cursor, parent...)
 }
 
-func Get(ctx context.Context, store objectport.Store, r repositorydto.ContentScope, id string) (objectentity.Object, error) {
+func Get(ctx context.Context, store objectport.Store, r repositorydto.ContentScope, actor, id string) (objectentity.Object, error) {
 	if !repositoryentity.ValidID(id) {
 		return objectentity.Object{}, objectentity.ErrNotFound
 	}
-	return store.Get(ctx, r, id)
+	return store.Get(ctx, r, actor, id)
 }
 
 func ListQuantityChanges(ctx context.Context, history objectport.QuantityHistory, r repositorydto.ContentScope, actor string, cursor string) (objectdto.QuantityChangePage, error) {

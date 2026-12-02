@@ -67,7 +67,7 @@ func (s *Service) Get(ctx context.Context, actor, rid, id string) (objectentity.
 	if e != nil {
 		return objectentity.Object{}, e
 	}
-	return query.Get(ctx, s.Store, r, id)
+	return query.Get(ctx, s.Store, r, actor, id)
 }
 
 func (s *Service) Create(ctx context.Context, actor, rid, key string, c objectentity.Content) (objectentity.Object, error) {

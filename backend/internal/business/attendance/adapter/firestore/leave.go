@@ -81,7 +81,21 @@ func (s *Attendance) SubmitLeave(ctx context.Context, launchToken, userID, reque
 	ref := s.user(userID).Collection("leaveRequests").Doc(firestorekey.Encode(requestKey))
 	var result attendanceentity.Leave
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		snap, err := tx.Get(ref)
+		snap, err := tx.Get(s.leaveLaunches().Doc(firestorekey.Encode(launchToken)))
+		if status.Code(err) == codes.NotFound {
+			return attendanceport.ErrExpiredLaunch
+		}
+		if err != nil {
+			return err
+		}
+		var l launch
+		if err = snap.DataTo(&l); err != nil {
+			return err
+		}
+		if !time.Now().Before(l.ExpiresAt) || l.GroupID != proposal.GroupID {
+			return attendanceport.ErrExpiredLaunch
+		}
+		snap, err = tx.Get(ref)
 		if err == nil {
 			var old leaveDocument
 			if err = snap.DataTo(&old); err != nil {
@@ -95,20 +109,6 @@ func (s *Attendance) SubmitLeave(ctx context.Context, launchToken, userID, reque
 		}
 		if status.Code(err) != codes.NotFound {
 			return err
-		}
-		snap, err = tx.Get(s.leaveLaunches().Doc(firestorekey.Encode(launchToken)))
-		if status.Code(err) == codes.NotFound {
-			return attendanceport.ErrExpiredLaunch
-		}
-		if err != nil {
-			return err
-		}
-		var l launch
-		if err = snap.DataTo(&l); err != nil {
-			return err
-		}
-		if !time.Now().Before(l.ExpiresAt) || l.GroupID != proposal.GroupID {
-			return attendanceport.ErrExpiredLaunch
 		}
 		id, err := uuid.NewRandom()
 		if err != nil {

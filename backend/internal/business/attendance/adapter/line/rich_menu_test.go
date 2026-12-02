@@ -66,7 +66,7 @@ func TestPublishedArtworkAndSwitchEvents(t *testing.T) {
 	menus := AttendanceRichMenus("https://miniapp.line.me/example")
 	handler := navigation.Menu{}.Handler("", "", nil)
 	for alias, menu := range menus {
-		artwork, err := os.ReadFile(filepath.Join("../../../../../../assets/line/richmenu", strings.ReplaceAll(alias, "-", "_")+".png"))
+		artwork, err := os.ReadFile(filepath.Join("../../../../../assets/line_rich_menu", strings.ReplaceAll(alias, "-", "_")+".png"))
 		if err != nil {
 			t.Fatal(err)
 		}

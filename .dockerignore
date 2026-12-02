@@ -12,10 +12,6 @@
 !scripts/
 !scripts/generate/
 !scripts/generate/prepare_miniapp_assets.mts
-!assets/
-!assets/line/
-!assets/line/richmenu/
-!assets/line/richmenu/**
 **/node_modules/**
 **/.next/**
 **/out/**

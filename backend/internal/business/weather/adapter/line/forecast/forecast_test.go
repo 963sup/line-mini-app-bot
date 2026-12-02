@@ -6,7 +6,14 @@ import (
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
 	"errors"
+	linetransport "github.com/963sup/line-mini-app-bot/internal/transport/line"
+	"github.com/line/line-bot-sdk-go/v8/linebot/messaging_api"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -61,6 +68,33 @@ func TestWeatherFailureReplies(t *testing.T) {
 		r, handled := ReplyForEvent(context.Background(), e, client)
 		if !handled || r.Message == nil {
 			t.Fatal("configuration and upstream failure must get a short reply")
+		}
+	}
+}
+
+func TestWeatherWebhookAuthority(t *testing.T) {
+	const body = `{"events":[{"type":"message","mode":"active","replyToken":"location-reply","source":{"type":"group","groupId":"Caaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"message":{"type":"location","latitude":25,"longitude":121}}]}`
+	for _, tc := range []struct {
+		secret        string
+		status, calls int
+	}{{"channel", 200, 1}, {"other-channel", 401, 0}} {
+		lookup := &weatherStub{}
+		replies := 0
+		handler := linetransport.WebhookHandler("channel", func(_ context.Context, token string, message messaging_api.MessageInterface) error {
+			if token != "location-reply" || message == nil {
+				t.Fatalf("unexpected reply: %q %T", token, message)
+			}
+			replies++
+			return nil
+		}, linetransport.Dispatch{Commands: []linetransport.Handler{Handler(lookup)}})
+		mac := hmac.New(sha256.New, []byte(tc.secret))
+		mac.Write([]byte(body))
+		req := httptest.NewRequest("POST", "/", strings.NewReader(body))
+		req.Header.Set("X-Line-Signature", base64.StdEncoding.EncodeToString(mac.Sum(nil)))
+		response := httptest.NewRecorder()
+		handler(response, req)
+		if response.Code != tc.status || lookup.calls != tc.calls || replies != tc.calls {
+			t.Errorf("secret %q: status=%d lookups=%d replies=%d", tc.secret, response.Code, lookup.calls, replies)
 		}
 	}
 }

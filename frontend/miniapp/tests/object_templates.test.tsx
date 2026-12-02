@@ -167,7 +167,10 @@ test("template creation and application preserve original retries and return the
     const path = new URL(r.url).pathname;
     if (r.method === "GET")
       return Response.json({
-        items: path === "/api/v1/repositories" ? [{ id: rid, name: "目標庫" }] : [],
+        items:
+          path === "/api/v1/repositories"
+            ? [{ id: rid, canWriteContent: true, name: "目標庫" }]
+            : [],
         nextCursor: "",
       });
     const log = path.endsWith("/instances") ? applies : creates;
@@ -274,7 +277,10 @@ test("personal library uses the existing editor and submits only after confirmat
   const f = await fixture(async (request) => {
     const url = new URL(request.url);
     if (url.pathname === "/api/v1/repositories")
-      return Response.json({ items: [{ id: rid, name: "目標庫" }], nextCursor: "" });
+      return Response.json({
+        items: [{ id: rid, canWriteContent: true, name: "目標庫" }],
+        nextCursor: "",
+      });
     if (url.pathname.endsWith("/instances"))
       assert.equal(url.searchParams.get("scope"), "personal");
     if (request.method === "GET") return Response.json({ items: [], nextCursor: "" });
@@ -419,7 +425,7 @@ test("standalone templates create without repositories and select a target only 
     if (path === "/api/v1/repositories") {
       repositoryReads++;
       return Response.json({
-        items: [{ id: rid, name: "目標庫", status: "ACTIVE" }],
+        items: [{ id: rid, canWriteContent: true, name: "目標庫", status: "ACTIVE" }],
         nextCursor: "",
       });
     }
@@ -580,7 +586,10 @@ test("edit a saved personal template and apply its next version", async () => {
   const f = await fixture(async (request) => {
     const path = new URL(request.url).pathname;
     if (path === "/api/v1/repositories")
-      return Response.json({ items: [{ id: rid, name: "目標庫" }], nextCursor: "" });
+      return Response.json({
+        items: [{ id: rid, canWriteContent: true, name: "目標庫" }],
+        nextCursor: "",
+      });
     if (request.method === "GET") return Response.json({ items: [revision], nextCursor: "" });
     const body = await request.json();
     if (path === "/api/v1/object-templates") {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -63,4 +64,70 @@ func TestRenameLabelPreservesIdentityAndCreationReplay(t *testing.T) {
 	if replay.ID != first.ID || replay.Name != "new" {
 		t.Fatal(replay)
 	}
+	const writer = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	if err := repos.SetCollaboration(ctx, r.ID, r.OwnerID, writer, "write"); err != nil {
+		t.Fatal(err)
+	}
+	label, err := s.CreateLabel(ctx, r, writer, "delegated-key", "delegated")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := repositorydto.ContentScope{ID: strings.Repeat("2", 32), OwnerID: writer}
+	if err := repos.CreateRepository(ctx, writer, other.ID, "other", "USER", writer); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.RenameLabel(ctx, other, writer, label.ID, "delegated", "changed"); !errors.Is(err, labeldomain.ErrNotFound) {
+		t.Fatalf("foreign label: %v", err)
+	}
+	foreign, err := s.ListLabels(ctx, other, writer, "")
+	if err != nil || len(foreign.Items) != 0 {
+		t.Fatalf("foreign list: %+v %v", foreign, err)
+	}
+	independent, err := s.CreateLabel(ctx, other, writer, "delegated-key", "delegated")
+	if err != nil || independent.ID == label.ID || independent.RepositoryID != other.ID {
+		t.Fatalf("cross-repository creation: %+v %v", independent, err)
+	}
+	snapshot := func() map[string]map[string]any {
+		t.Helper()
+		result := map[string]map[string]any{}
+		for _, collection := range []string{"labels", "labelNames", "labelCreationReceipts"} {
+			docs, err := s.repositoryRef(r.ID).Collection(collection).Documents(ctx).GetAll()
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, doc := range docs {
+				result[doc.Ref.Path] = doc.Data()
+			}
+		}
+		return result
+	}
+	before := snapshot()
+	if err := repos.SetCollaboration(ctx, r.ID, r.OwnerID, writer, ""); err != nil {
+		t.Fatal(err)
+	}
+	if page, err := s.ListLabels(ctx, r, writer, ""); !errors.Is(err, labeldomain.ErrNotFound) || len(page.Items) != 0 {
+		t.Fatalf("revoked list: %+v %v", page, err)
+	}
+	for key, name := range map[string]string{"delegated-key": "delegated", "new-key": "new label"} {
+		if _, err := s.CreateLabel(ctx, r, writer, key, name); !errors.Is(err, labeldomain.ErrNotFound) {
+			t.Fatalf("revoked create: %v", err)
+		}
+	}
+	if _, err := s.RenameLabel(ctx, r, writer, label.ID, "delegated", "changed"); !errors.Is(err, labeldomain.ErrNotFound) {
+		t.Fatalf("revoked rename: %v", err)
+	}
+	if !reflect.DeepEqual(snapshot(), before) {
+		t.Fatal("denied writes changed labels, names or receipts")
+	}
+	if err := repos.SetCollaboration(ctx, r.ID, r.OwnerID, writer, "write"); err != nil {
+		t.Fatal(err)
+	}
+	replay, err = s.CreateLabel(ctx, r, writer, "delegated-key", "delegated")
+	if err != nil || replay.ID != label.ID {
+		t.Fatalf("restored replay: %+v %v", replay, err)
+	}
+	if _, err := s.RenameLabel(ctx, r, writer, label.ID, "delegated", "changed"); err != nil {
+		t.Fatal(err)
+	}
+
 }

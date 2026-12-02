@@ -25,6 +25,7 @@ import (
 	"net"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -74,9 +75,9 @@ func emulatorStore(t *testing.T) (context.Context, *Store, repositorydto.Content
 	if _, err := membershiptest.Organization(ctx, root.Collection("organizations").Doc(r.OwnerID), objectOwner, objectContributor, objectOperator, templateAuthor, templateReader); err != nil {
 		t.Fatal(err)
 	}
-	repositories := &repodb.Store{Client: client, ChannelID: store.ChannelID, FormalOwner: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.MembershipScope}).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).FormalOwner}
+	repositories := repositoryPermissions(store)
 	store.CheckSpaceAssignment = spacestore.CheckAssignment
-	store.RepositoryWritable = repositories.CanContribute
+	store.AllowsRepository = repositories.AllowsRepository
 	if _, err := store.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "ownerType": repositoryentity.OwnerOrganization, "ownerId": r.OwnerID, "version": 1, "status": "ACTIVE"}); err != nil {
 		t.Fatal(err)
 	}
@@ -86,6 +87,52 @@ func emulatorStore(t *testing.T) (context.Context, *Store, repositorydto.Content
 		}
 	}
 	return ctx, store, r
+}
+
+func repositoryPermissions(store *Store) *repodb.Store {
+	return &repodb.Store{Client: store.Client, ChannelID: store.ChannelID, FormalOwner: (orgdb.Store{OrganizationMember: (membershipdb.Store{OrganizationScope: orgdb.MembershipScope}).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).FormalOwner}
+}
+
+func TestRevokedObjectReadsRejectPriorScope(t *testing.T) {
+	ctx, store, scope := emulatorStore(t)
+	object, err := store.Create(ctx, scope, objectOperator, "revocation-read-key", testContent())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Get(ctx, scope, objectOperator, object.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := repositoryPermissions(store).SetCollaboration(ctx, scope.ID, objectOwner, objectOperator, "read"); err != nil {
+		t.Fatal(err)
+	}
+	detail, err := store.Get(ctx, scope, objectOperator, object.ID)
+	if err != nil || detail.ViewerCanEdit {
+		t.Fatalf("downgraded creator detail: %+v %v", detail, err)
+	}
+	page, err := store.List(ctx, scope, objectOperator, "")
+	if err != nil || len(page.Items) != 1 || page.Items[0].ViewerCanEdit {
+		t.Fatalf("downgraded creator list: %+v %v", page, err)
+	}
+	if err := repositoryPermissions(store).SetCollaboration(ctx, scope.ID, objectOwner, objectOperator, ""); err != nil {
+		t.Fatal(err)
+	}
+	if item, err := store.Get(ctx, scope, objectOperator, object.ID); !errors.Is(err, objectentity.ErrNotFound) || item.ID != "" {
+		t.Fatalf("object: %+v %v", item, err)
+	}
+	for _, parent := range []string{"", object.ID} {
+		if page, err := store.List(ctx, scope, objectOperator, "", parent); !errors.Is(err, objectentity.ErrNotFound) || len(page.Items) != 0 {
+			t.Fatalf("list: %+v %v", page, err)
+		}
+	}
+	if page, err := store.ListQuantityChanges(ctx, scope, objectOperator, ""); !errors.Is(err, objectentity.ErrNotFound) || len(page.Items) != 0 {
+		t.Fatalf("history: %+v %v", page, err)
+	}
+	if page, err := store.ListTemplates(ctx, scope, objectOperator, ""); !errors.Is(err, objectentity.ErrNotFound) || len(page.Items) != 0 {
+		t.Fatalf("templates: %+v %v", page, err)
+	}
+	if page, err := store.GetTemplate(ctx, scope, objectOperator, object.ID); !errors.Is(err, objectentity.ErrNotFound) || page.ID != "" {
+		t.Fatalf("template: %+v %v", page, err)
+	}
 }
 
 func testContent() objectentity.Content {
@@ -230,7 +277,7 @@ func TestEmulatorUpdateChecksAuthorVersionAndPreservesNoOp(t *testing.T) {
 	if _, err := store.Update(ctx, r, objectOwner, original.ID, input); !errors.Is(err, objectentity.ErrConflict) {
 		t.Fatalf("stale update error=%v", err)
 	}
-	stored, err := store.Get(ctx, r, original.ID)
+	stored, err := store.Get(ctx, r, objectOwner, original.ID)
 	if err != nil || stored.Status != "in_progress" || stored.Version != 2 {
 		t.Fatalf("failed update changed state: %#v %v", stored, err)
 	}
@@ -273,7 +320,7 @@ func TestEmulatorListPaginatesWithoutMissingOrDuplicateObjects(t *testing.T) {
 			t.Fatalf("position %d: got %#v, want id %s", i, item, want)
 		}
 	}
-	got, err := store.Get(ctx, r, all[0].ID)
+	got, err := store.Get(ctx, r, objectOwner, all[0].ID)
 	if err != nil || got.ID != all[0].ID || got.Content != all[0].Content {
 		t.Fatalf("get: %#v, error %v", got, err)
 	}
@@ -285,7 +332,7 @@ func TestEmulatorListPaginatesWithoutMissingOrDuplicateObjects(t *testing.T) {
 	if _, err := store.List(ctx, other, objectOwner, first.NextCursor); !errors.Is(err, objectentity.ErrInput) {
 		t.Fatalf("cursor must reject another repository: %v", err)
 	}
-	if _, err := store.Get(ctx, other, got.ID); !errors.Is(err, objectentity.ErrNotFound) {
+	if _, err := store.Get(ctx, other, objectOwner, got.ID); !errors.Is(err, objectentity.ErrNotFound) {
 		t.Fatalf("get must not leak another repository: %v", err)
 	}
 }
@@ -328,12 +375,18 @@ func TestQuantityHistoryReadsCommittedVersions(t *testing.T) {
 	if err != nil || len(next.Items) != 2 || next.Items[1].BeforeQuantity != "11" || next.NextCursor != "" {
 		t.Fatalf("unexpected next page: %+v %v", next, err)
 	}
-	if _, err = s.ListQuantityChanges(ctx, r, "other", page.NextCursor); !errors.Is(err, objectentity.ErrInput) {
+	if _, err = s.ListQuantityChanges(ctx, r, objectContributor, page.NextCursor); !errors.Is(err, objectentity.ErrInput) {
 		t.Fatalf("cursor reused by different actor: %v", err)
 	}
 	other := *s
 	other.ChannelID = "different-channel"
-	foreign, err := other.ListQuantityChanges(ctx, r, objectOwner, "")
+	other.AllowsRepository = repositoryPermissions(&other).AllowsRepository
+	if _, err := other.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "ownerType": "USER", "ownerId": objectOwner, "version": 1, "status": "ACTIVE"}); err != nil {
+		t.Fatal(err)
+	}
+	otherScope := r
+	otherScope.OwnerID = objectOwner
+	foreign, err := other.ListQuantityChanges(ctx, otherScope, objectOwner, "")
 	if err != nil || len(foreign.Items) != 0 {
 		t.Fatalf("channel isolation: %+v %v", foreign, err)
 	}
@@ -362,6 +415,26 @@ func TestQuantityOutboxRetriesCommittedRevision(t *testing.T) {
 	if err != context.Canceled || first == "" {
 		t.Fatal(first, err)
 	}
+	rows, err := store.PendingQuantityEvents(ctx)
+	if err != nil || len(rows) != 1 {
+		t.Fatal("missing pending revision", err)
+	}
+	row := rows[0]
+	ref := store.quantityOutbox().Doc(row.ID)
+	// A confirmation cannot remove a record replaced after selection.
+	replacement := row.Revision
+	replacement.Change.AfterQuantity = "14"
+	if _, err := ref.Set(ctx, replacement); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AcknowledgeQuantityEvent(ctx, row); err == nil {
+		t.Fatal("stale acknowledgement deleted replacement")
+	}
+	foreign := *store
+	foreign.ChannelID = store.ChannelID + "-other"
+	if err := foreign.AcknowledgeQuantityEvent(ctx, row); !errors.Is(err, objectentity.ErrInput) {
+		t.Fatal("wrong-channel acknowledgement", err)
+	}
 	count := 0
 	for i := 0; i < 2; i++ {
 		err = objectcommand.DeliverQuantityEvents(ctx, store, func(_ context.Context, id string, rev event.Revision) error {
@@ -382,14 +455,19 @@ func TestQuantityOutboxRetriesCommittedRevision(t *testing.T) {
 
 func TestOutboxProgressesPastMalformedAndRejectedEvents(t *testing.T) {
 	ctx, s, _ := emulatorStore(t)
-	for id, rev := range map[string]any{"a": map[string]any{"Version": "wrong"}, "b": event.Revision{ChannelID: s.ChannelID, Version: 1, ObjectID: "b", RepositoryID: "r"}, "c": map[string]any{"ChannelID": s.ChannelID, "Version": 1, "ObjectID": "c", "RepositoryID": "r"}} {
+	revision := event.Revision{ChannelID: s.ChannelID, Version: 2, ObjectID: strings.Repeat("b", 32), RepositoryID: strings.Repeat("a", 32)}
+	rejected := quantityEventID(revision)
+	next := revision
+	next.Version++
+	accepted := quantityEventID(next)
+	for id, rev := range map[string]any{"a": map[string]any{"Version": "wrong"}, rejected: revision, accepted: next, "incorrect-path": next} {
 		if _, err := s.quantityOutbox().Doc(id).Set(ctx, rev); err != nil {
 			t.Fatal(err)
 		}
 	}
 	delivered := ""
 	err := objectcommand.DeliverQuantityEvents(ctx, s, func(ctx context.Context, id string, rev event.Revision) error {
-		if id == "b" {
+		if id == rejected {
 			return context.DeadlineExceeded
 		}
 		doc, err := s.quantityOutbox().Doc(id).Get(ctx)
@@ -399,11 +477,11 @@ func TestOutboxProgressesPastMalformedAndRejectedEvents(t *testing.T) {
 		delivered = id
 		return nil
 	})
-	if err == nil || delivered != "c" {
+	if err == nil || delivered != accepted {
 		t.Fatalf("failure isolation: delivered=%q err=%v", delivered, err)
 	}
 	rows, err := s.PendingQuantityEvents(ctx)
-	if err != nil || len(rows) != 2 {
+	if err != nil || len(rows) != 3 {
 		t.Fatalf("restart scan: %+v %v", rows, err)
 	}
 }

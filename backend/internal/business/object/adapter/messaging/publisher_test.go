@@ -15,6 +15,8 @@ import (
 
 func TestPublishQuantityRevision(t *testing.T) {
 	revision := event.Revision{OccurredAt: "2026-11-24T00:00:00Z", ChannelID: "channel", ObjectID: "object", Version: 2}
+	confirmations := make(chan string, 1)
+	confirmations <- `{"messageIds":["1"]}`
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "POST" || r.URL.Path != "/v1/projects/example/topics/events:publish" {
 			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
@@ -32,7 +34,7 @@ func TestPublishQuantityRevision(t *testing.T) {
 			t.Error("incorrect revision", got)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"messageIds":["1"]}`))
+		_, _ = w.Write([]byte(<-confirmations))
 	}))
 	defer server.Close()
 	ctx := context.Background()
@@ -43,4 +45,11 @@ func TestPublishQuantityRevision(t *testing.T) {
 	if err := (Publisher{Client: client, Topic: "projects/example/topics/events"}).Publish(ctx, "revision-id", revision); err != nil {
 		t.Fatal(err)
 	}
+	for _, incomplete := range []string{`{}`, `{"messageIds":[]}`, `{"messageIds":[""]}`, `{"messageIds":["1","2"]}`} {
+		confirmations <- incomplete
+		if err := (Publisher{Client: client, Topic: "projects/example/topics/events"}).Publish(ctx, "revision-id", revision); err == nil {
+			t.Fatal("incomplete confirmation accepted", incomplete)
+		}
+	}
+
 }

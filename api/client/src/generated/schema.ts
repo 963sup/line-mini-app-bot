@@ -741,7 +741,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List objects for a current repository member in ascending document-ID order */
+        /** List objects with repository Read access in ascending document-ID order */
         get: operations["listObjects"];
         put?: never;
         /** Create an object with exact progress; server derives managed work status, no shared number */
@@ -759,7 +759,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read an object as a current repository member */
+        /** Read an object with repository Read access */
         get: operations["getObject"];
         put?: never;
         post?: never;
@@ -812,10 +812,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read repository-owned business spaces as a current repository member */
+        /** Read repository-owned business spaces with repository Read access */
         get: operations["listRepositorySpaces"];
         put?: never;
-        /** Create a repository-owned business space using a scoped idempotency key */
+        /** Create a repository-owned business space with Write access and a scoped idempotency key */
         post: operations["createRepositorySpace"];
         delete?: never;
         options?: never;
@@ -830,7 +830,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read repository-owned business spaces as a current repository member */
+        /** Read repository-owned business spaces with repository Read access */
         get: operations["getRepositorySpace"];
         put?: never;
         post?: never;
@@ -917,10 +917,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Repository member operation: listWikiPages */
+        /** List wiki pages with repository Read access */
         get: operations["listWikiPages"];
         put?: never;
-        /** Repository member operation: createWikiPage */
+        /** Create a wiki page with repository Write access */
         post: operations["createWikiPage"];
         delete?: never;
         options?: never;
@@ -935,14 +935,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Repository member operation: getWikiPage */
+        /** Read a wiki page with repository Read access */
         get: operations["getWikiPage"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /** Repository member operation: updateWikiPage */
+        /** Revise a wiki page with repository Write access */
         patch: operations["updateWikiPage"];
         trace?: never;
     };
@@ -953,7 +953,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Repository member operation: listWikiRevisions */
+        /** Read wiki history with repository Read access */
         get: operations["listWikiRevisions"];
         put?: never;
         post?: never;
@@ -1320,7 +1320,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List quantity changes for a current repository member, newest first */
+        /** List quantity changes with repository Read access, newest first */
         get: operations["listObjectQuantityChanges"];
         put?: never;
         post?: never;

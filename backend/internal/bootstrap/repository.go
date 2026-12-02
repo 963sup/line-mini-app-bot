@@ -68,7 +68,7 @@ func newRepositories(firestoreConfigured bool, getFirestore func() (*firestore.C
 		return nil, nil, fmt.Errorf("cannot initialize repository database")
 	}
 	projects := &projectdb.Store{Client: client, ChannelID: channel}
-	store := &repodb.Store{ConsumeBinding: authorizationdb.ConsumeBinding, FormalOwner: ownerAccess.FormalOwner, OrganizationVisible: ownerAccess.VisibleTo, Client: client, ChannelID: channel, CountIssues: issuedb.RepositoryIssueCounts, CountDiscussions: discussiondb.CountRepositoryDiscussions, CountMilestones: milestonedb.CountRepositoryMilestones, CountProjects: projects.CountRepositoryProjects}
+	store := &repodb.Store{ConsumeBinding: authorizationdb.ConsumeBinding, FormalOwner: ownerAccess.FormalOwner, OwnedOrganizations: ownerAccess.OwnedOrganizations, OrganizationVisible: ownerAccess.VisibleTo, Client: client, ChannelID: channel, CountIssues: issuedb.RepositoryIssueCounts, CountDiscussions: discussiondb.CountRepositoryDiscussions, CountMilestones: milestonedb.CountRepositoryMilestones, CountProjects: projects.CountRepositoryProjects}
 	return &repoapp.Service{Store: store, Governance: store, AddressWriter: store}, store, nil
 }
 
@@ -90,7 +90,7 @@ func newObjects(r *repoapp.Service, store *repodb.Store) *objectapp.Service {
 	if store == nil {
 		return nil
 	}
-	objects := &objectdb.Store{CheckSpaceAssignment: spacestore.CheckAssignment, RepositoryWritable: store.CanContribute, QueueQuantityEvents: os.Getenv("OBJECT_QUANTITY_PUBSUB_TOPIC") != "", Client: store.Client, ChannelID: store.ChannelID}
+	objects := &objectdb.Store{CheckSpaceAssignment: spacestore.CheckAssignment, AllowsRepository: store.AllowsRepository, QueueQuantityEvents: os.Getenv("OBJECT_QUANTITY_PUBSUB_TOPIC") != "", Client: store.Client, ChannelID: store.ChannelID}
 	service := &objectapp.Service{QuantityHistory: objects, Templates: objects, PersonalTemplates: objects, Repositories: r, Store: objects}
 	if key, model := os.Getenv("OPENAI_API_KEY"), os.Getenv("AI_DOCUMENT_MODEL"); key != "" && model != "" {
 		client := openai.NewClient(option.WithAPIKey(key), option.WithBaseURL("https://api.openai.com/v1/"), option.WithMaxRetries(0), option.WithHTTPClient(&http.Client{Transport: httptransport.TraceTransport{}, Timeout: 2 * time.Minute, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}))
@@ -106,7 +106,7 @@ func newRepositorySpaces(r *repoapp.Service, store *repodb.Store) *spaceapp.Serv
 	if store == nil {
 		return nil
 	}
-	return &spaceapp.Service{Repositories: r, Store: &spacestore.Store{RepositoryWritable: store.CanContribute, Client: store.Client, ChannelID: store.ChannelID}}
+	return &spaceapp.Service{Repositories: r, Store: &spacestore.Store{AllowsRepository: store.AllowsRepository, Client: store.Client, ChannelID: store.ChannelID}}
 }
 
 func newWiki(repositories *repoapp.Service, store *wikidb.Store) *wikiapp.Service {

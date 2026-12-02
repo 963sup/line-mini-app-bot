@@ -13,8 +13,9 @@ var (
 )
 
 type Topic struct {
-	Slug domain.Slug
-	Name string
+	Slug        domain.Slug
+	Name        string
+	Description string
 }
 
 // Source returns the topic only when it is visible to the current actor.

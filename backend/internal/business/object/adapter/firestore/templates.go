@@ -188,21 +188,39 @@ func (s *Store) createTemplate(ctx context.Context, r repositorydto.ContentScope
 	return result, nil
 }
 
-func (s *Store) GetTemplate(ctx context.Context, r repositorydto.ContentScope, id string) (result objectdto.Template, err error) {
+func (s *Store) GetTemplate(ctx context.Context, r repositorydto.ContentScope, actor, id string) (result objectdto.Template, err error) {
 	defer func() { err = normalizeStoreError(err) }()
 	if !s.ready() {
 		return result, objectentity.ErrUnavailable
 	}
-	snap, e := s.repositoryRef(r.ID).Collection("objectTemplates").Doc(id).Get(ctx)
-	return templateDecode(snap, e, r.ID)
+	err = s.readRepository(ctx, r, actor, func(tx *firestore.Transaction) error {
+		snap, e := tx.Get(s.repositoryRef(r.ID).Collection("objectTemplates").Doc(id))
+		result, e = templateDecode(snap, e, r.ID)
+		return e
+	})
+	if err != nil {
+		return objectdto.Template{}, err
+	}
+	return result, nil
 }
 
 func (s *Store) ListTemplates(ctx context.Context, r repositorydto.ContentScope, actor, token string) (result objectdto.TemplatePage, err error) {
-	return s.listTemplates(ctx, r.ID, actor, token)
+	if !s.ready() {
+		return result, objectentity.ErrUnavailable
+	}
+	err = s.readRepository(ctx, r, actor, func(tx *firestore.Transaction) error {
+		var err error
+		result, err = s.listTemplates(r.ID, actor, token, func(q firestore.Query) *firestore.DocumentIterator { return tx.Documents(q) })
+		return err
+	})
+	if err != nil {
+		return objectdto.TemplatePage{}, err
+	}
+	return result, nil
 }
 
 func (s *Store) ListPersonalTemplates(ctx context.Context, actor, token string) (objectdto.TemplatePage, error) {
-	return s.listTemplates(ctx, "", actor, token)
+	return s.listTemplates("", actor, token, func(q firestore.Query) *firestore.DocumentIterator { return q.Documents(ctx) })
 }
 
 func (s *Store) GetPersonalTemplate(ctx context.Context, actor, id string) (result objectdto.Template, err error) {
@@ -218,7 +236,7 @@ func (s *Store) GetPersonalTemplate(ctx context.Context, actor, id string) (resu
 	return t, err
 }
 
-func (s *Store) listTemplates(ctx context.Context, rid, actor, token string) (result objectdto.TemplatePage, err error) {
+func (s *Store) listTemplates(rid, actor, token string, documents func(firestore.Query) *firestore.DocumentIterator) (result objectdto.TemplatePage, err error) {
 	defer func() { err = normalizeStoreError(err) }()
 	result.Items = []objectdto.Template{}
 	if !s.ready() {
@@ -236,7 +254,7 @@ func (s *Store) listTemplates(ctx context.Context, rid, actor, token string) (re
 	if c.ID != "" {
 		q = q.StartAfter(c.ID)
 	}
-	docs, e := q.Limit(21).Documents(ctx).GetAll()
+	docs, e := documents(q.Limit(21)).GetAll()
 	if e != nil {
 		return result, e
 	}

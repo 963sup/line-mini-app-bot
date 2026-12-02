@@ -14,7 +14,7 @@ type Repositories interface {
 
 type Store interface {
 	ListMilestones(context.Context, repositorydto.ContentScope, string, string) (milestonedto.Page, error)
-	GetMilestone(context.Context, repositorydto.ContentScope, string) (milestonedomain.Milestone, error)
+	GetMilestone(context.Context, repositorydto.ContentScope, string, string) (milestonedomain.Milestone, error)
 	CreateMilestone(context.Context, repositorydto.ContentScope, string, string, milestonedomain.Content) (milestonedomain.Milestone, error)
 	UpdateMilestone(context.Context, repositorydto.ContentScope, string, string, milestonedomain.Update) (milestonedomain.Milestone, error)
 }

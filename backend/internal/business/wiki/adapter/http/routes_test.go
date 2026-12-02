@@ -1,8 +1,11 @@
 package wikihttp_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -12,16 +15,21 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore"
+	authdomain "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
 	membershiptest "github.com/963sup/line-mini-app-bot/internal/business/internal/testfixture"
 	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
 	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	wikidb "github.com/963sup/line-mini-app-bot/internal/business/wiki/adapter/firestore"
 	wikihttp "github.com/963sup/line-mini-app-bot/internal/business/wiki/adapter/http"
 	wikiapp "github.com/963sup/line-mini-app-bot/internal/business/wiki/application"
+	wikimodel "github.com/963sup/line-mini-app-bot/internal/business/wiki/domain"
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 type actorAuth struct{ actor string }
@@ -69,7 +77,8 @@ func TestWikiMembershipAndRevisions(t *testing.T) {
 	}
 	auth := &actorAuth{wikiWriter}
 	mux := http.NewServeMux()
-	wikihttp.Register(mux, &wikiapp.Service{Repositories: &repoapp.Service{Store: store}, Store: &wikidb.Store{Client: store.Client, ChannelID: store.ChannelID, AllowsRepository: store.AllowsRepository}}, auth)
+	wikiStore := &wikidb.Store{Client: store.Client, ChannelID: store.ChannelID, AllowsRepository: store.AllowsRepository}
+	wikihttp.Register(mux, &wikiapp.Service{Repositories: &repoapp.Service{Store: store}, Store: wikiStore}, auth)
 	request := func(method, path, body, key string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, "/api/v1/repositories/"+rid+"/wiki-pages"+path, strings.NewReader(body))
 		if body != "" {
@@ -180,6 +189,8 @@ func TestWikiMembershipAndRevisions(t *testing.T) {
 	})
 
 	// The same title in a different repository is independent.
+	beforePage := call("GET", path, "", "", 200)
+	beforeHistory := call("GET", path+"/revisions", "", "", 200)
 	original := rid
 	rid = strings.Repeat("b", 32)
 	_, err = channel.Collection("repositories").Doc(rid).Set(ctx, map[string]any{"id": rid, "ownerType": "ORGANIZATION", "ownerId": "11111111-1111-4111-8111-111111111111", "version": 1, "status": "ACTIVE"})
@@ -192,11 +203,90 @@ func TestWikiMembershipAndRevisions(t *testing.T) {
 	}
 	call("POST", "", `{"title":"Pump SOP","body":"second repository"}`, "other-repository-key", 200)
 	call("GET", path, "", "", 404)
+	call("GET", path+"/revisions", "", "", 404)
+	var other struct{ Items []publicapi.WikiPage }
+	if err := json.Unmarshal(call("GET", "", "", "", 200), &other); err != nil || len(other.Items) != 1 || other.Items[0].Id == p.Id {
+		t.Fatalf("other repository listing = %+v, %v", other, err)
+	}
+	call("PATCH", path, `{"title":"Cross repository","body":"attempt","expectedVersion":2}`, "", 404)
 	rid = original
+	if !bytes.Equal(beforePage, call("GET", path, "", "", 200)) || !bytes.Equal(beforeHistory, call("GET", path+"/revisions", "", "", 200)) {
+		t.Fatal("other repository writes changed the original page or revisions")
+	}
+	for _, role := range []authdomain.RepositoryRole{authdomain.RoleRead, authdomain.RoleTriage, authdomain.RoleModerate, authdomain.RoleWrite, authdomain.RoleMaintain, authdomain.RoleAdmin} {
+		t.Run(string(role), func(t *testing.T) {
+			if err := store.SetCollaboration(ctx, rid, wikiOwner, wikiWriter, role); err != nil {
+				t.Fatal(err)
+			}
+			for _, resource := range []string{"", path, path + "/revisions"} {
+				call("GET", resource, "", "", 200)
+			}
+			want := http.StatusNotFound
+			if role == authdomain.RoleWrite || role == authdomain.RoleMaintain || role == authdomain.RoleAdmin {
+				want = http.StatusOK
+			}
+			body := fmt.Sprintf(`{"title":"Role %s","body":"seed"}`, role)
+			call("POST", "", body, "wiki-role-create-"+string(role), want)
+			if want == http.StatusNotFound {
+				deniedPage := scope.Collection("wikiPages").Doc(firestorekey.Encode("wiki", wikiWriter, "wiki-role-create-"+string(role))[:32])
+				for _, ref := range []*firestore.DocumentRef{deniedPage, deniedPage.Collection("revisions").Doc("0000000000000001"), scope.Collection("wikiTitles").Doc(firestorekey.Encode("role " + string(role)))} {
+					if _, err := ref.Get(ctx); status.Code(err) != codes.NotFound {
+						t.Fatalf("denied creation left %s: %v", ref.Path, err)
+					}
+				}
+			}
+
+			var before publicapi.WikiPage
+			if err := json.Unmarshal(call("GET", path, "", "", 200), &before); err != nil {
+				t.Fatal(err)
+			}
+			patch := fmt.Sprintf(`{"title":"Pump SOP","body":"%s","expectedVersion":%d}`, role, before.Version)
+			call("PATCH", path, patch, "", want)
+			var after publicapi.WikiPage
+			if err := json.Unmarshal(call("GET", path, "", "", 200), &after); err != nil {
+				t.Fatal(err)
+			}
+			if want == http.StatusNotFound && after != before {
+				t.Fatal("denied update changed page")
+			}
+			if want == http.StatusOK && (after.Version != before.Version+1 || after.Body != string(role)) {
+				t.Fatal("authorized revision missing")
+			}
+
+		})
+	}
+
+	beforePage = call("GET", path, "", "", 200)
+	beforeHistory = call("GET", path+"/revisions", "", "", 200)
+	var latest publicapi.WikiPage
+	if err := json.Unmarshal(beforePage, &latest); err != nil {
+		t.Fatal(err)
+	}
+	pendingEdit := fmt.Sprintf(`{"title":"Pending edit","body":"pending","expectedVersion":%d}`, latest.Version)
 	if err := store.SetCollaboration(ctx, rid, wikiOwner, wikiWriter, ""); err != nil {
 		t.Fatal(err)
 	}
+	call("GET", "", "", "", 404)
+	stale := repositorydto.ContentScope{ID: rid, OwnerID: org.ID, ViewerRole: "write"}
+	if _, err := wikiStore.GetWiki(ctx, stale, wikiWriter, p.Id); !errors.Is(err, wikimodel.ErrNotFound) {
+		t.Fatalf("page read with revoked scope: %v", err)
+	}
+	for _, pageID := range []string{"", p.Id} {
+		if _, _, err := wikiStore.ListWiki(ctx, stale, wikiWriter, pageID, ""); !errors.Is(err, wikimodel.ErrNotFound) {
+			t.Fatalf("list with revoked scope and page %q: %v", pageID, err)
+		}
+	}
 	call("GET", path, "", "", 404)
 	call("GET", path+"/revisions", "", "", 404)
-	call("PATCH", path, edit, "", 404)
+	call("POST", "", first, key, 404)
+	call("PATCH", path, pendingEdit, "", 404)
+	auth.actor = wikiOwner
+	if !bytes.Equal(beforePage, call("GET", path, "", "", 200)) || !bytes.Equal(beforeHistory, call("GET", path+"/revisions", "", "", 200)) {
+		t.Fatal("revoked writes changed page or revisions")
+	}
+	if err := store.SetCollaboration(ctx, rid, wikiOwner, wikiWriter, "write"); err != nil {
+		t.Fatal(err)
+	}
+	auth.actor = wikiWriter
+	call("PATCH", path, pendingEdit, "", 200)
 }

@@ -53,6 +53,7 @@ type ReferenceSnapshot struct {
 }
 
 type Object struct {
+	ViewerCanEdit              bool
 	TemplateID, TemplateNodeID string
 	TemplateVersion            int64
 	Content

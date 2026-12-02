@@ -48,7 +48,7 @@ func (s *Service) GetTemplate(ctx context.Context, actor, rid, id string) (objec
 	if e != nil {
 		return objectdto.Template{}, e
 	}
-	return query.GetTemplate(ctx, s.Templates, r, id)
+	return query.GetTemplate(ctx, s.Templates, r, actor, id)
 }
 
 func (s *Service) InstantiateTemplate(ctx context.Context, actor, rid, id, key, parentID string, edits ...[]template.Node) (objectdto.TemplateInstance, error) {

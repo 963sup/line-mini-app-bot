@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"fmt"
+	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -39,9 +40,13 @@ func TestAttendanceLeaveAuthorityHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	var member bool
+	var onLookup func()
 	bot := attendancehttp.NewAttendance(store, time.UTC, attendanceMembership(func(_ context.Context, g, u string) (bool, error) {
 		if g != group || u != actor {
 			t.Fatalf("wrong lookup %q %q", g, u)
+		}
+		if onLookup != nil {
+			onLookup()
 		}
 		return member, nil
 	}), nil)
@@ -75,5 +80,29 @@ func TestAttendanceLeaveAuthorityHTTP(t *testing.T) {
 	if rows, err := store.RecentLeaves(ctx, actor); err != nil || len(rows) != 1 {
 		t.Fatalf("revoked replay modified leave count: %+v %v", rows, err)
 	}
+	// The external lookup succeeds, then the launch expires before the Firestore replay.
+	member = true
+	onLookup = func() {
+		ref := db.Collection("channels").Doc(store.ChannelID).Collection("leaveLaunches").Doc(firestorekey.Encode(token))
+		if _, err := ref.Update(ctx, []firestore.Update{{Path: "expiresAt", Value: time.Now().Add(-time.Minute)}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if response := call("POST", "leaves", body, 403); !strings.Contains(response, "expired_launch") {
+		t.Fatal(response)
+	}
+	onLookup = nil
+	const outsider = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	other := http.NewServeMux()
+	attendancehttp.RegisterAttendanceAPI(other, bot, repositoryTestActor(outsider))
+	w := httptest.NewRecorder()
+	other.ServeHTTP(w, httptest.NewRequest("GET", "/api/v1/attendance/leaves", nil))
+	if w.Code != 200 || strings.TrimSpace(w.Body.String()) != "[]" {
+		t.Fatal("another account saw leave records", w.Code, w.Body.String())
+	}
+	if rows, err := store.RecentLeaves(ctx, actor); err != nil || len(rows) != 1 || rows[0].Reason != "appointment" {
+		t.Fatal("expired replay changed record", rows, err)
+	}
+	member = false
 	call("GET", "corrections/reviewer-groups", "", 403)
 }

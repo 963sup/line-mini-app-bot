@@ -1,5 +1,7 @@
 package event
 
+import "time"
+
 // QuantityChanged describes the quantity fields of a committed object revision.
 type QuantityChanged struct{ BeforeQuantity, BeforeUnit, AfterQuantity, AfterUnit string }
 
@@ -21,6 +23,7 @@ type Revision struct {
 }
 
 type PendingRevision struct {
+	StoredAt time.Time
 	ID       string
 	Revision Revision
 }

@@ -45,6 +45,14 @@ for (const dashboard of [false, true])
           items: ["a", "b"].map((id) => ({ id, name: id, status: "ACTIVE" })),
           nextCursor: "",
         });
+      if (url.pathname.endsWith("/journals/journal-1"))
+        return Response.json({
+          id: "journal-1",
+          workDate: "2026-11-25",
+          personnel: { management: [], workers: [], control: [] },
+          todayItems: [],
+          tomorrowItems: [],
+        });
       return Response.json({
         items: [
           {
@@ -92,6 +100,17 @@ for (const dashboard of [false, true])
       if (dashboard) {
         assert.match(document.body.textContent!, /工程概況/);
         assert.doesNotMatch(document.body.textContent!, /日誌明細|查看原文/);
+      } else {
+        await act(async () => {
+          root.render(
+            <SessionProvider sdkLoader={async () => sdk}>
+              <JournalWorkspace dashboard={false} journalId="journal-1" />
+            </SessionProvider>,
+          );
+          await flush();
+        });
+        assert.equal(paths.at(-1)?.pathname, "/api/v1/journals/journal-1");
+        assert.match(document.body.textContent!, /2026-11-25/);
       }
     } finally {
       await act(async () => root.unmount());

@@ -43,6 +43,7 @@ import (
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 	orghttp "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/http"
 	organizationline "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/line"
+	projectdb "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/firestore"
 	"github.com/963sup/line-mini-app-bot/internal/business/project/adapter/http"
 	projectapp "github.com/963sup/line-mini-app-bot/internal/business/project/application"
 	repohttp "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/http"
@@ -171,7 +172,7 @@ func Run() (resultErr error) {
 	memberships := newMembershipStore(db, lineConfig.channel)
 	var repositoryOwners *orgdb.Store
 	if sessions != nil && lineConfig.channel != "" {
-		ownerContext := &orgdb.Store{DB: db, Channel: lineConfig.channel, OrganizationMember: memberships.OrganizationMember}
+		ownerContext := &orgdb.Store{ParentIDs: membershipdb.ParentIDs, DB: db, Channel: lineConfig.channel, OrganizationMember: memberships.OrganizationMember}
 		repositoryOwners = ownerContext
 	}
 	repositories, repositoryStore, err := newRepositories(firestoreConfigured, getFirestore, lineConfig.channel, repositoryOwners)
@@ -238,18 +239,19 @@ func Run() (resultErr error) {
 	httpapi.RegisterMembership(mux, membershipHandler)
 	httpapi.RegisterEnterprises(mux, enterpriseHandler)
 	httpapi.RegisterTeams(mux, teamHandler)
-	var groupCatalog grouphttp.Catalog
+	var groupCatalog journalGroupCatalog
 	if lineTeams != nil {
 		teamStore := teamdb.Store{
 			DB: lineTeams.DB, Channel: lineTeams.Channel, TeamMember: memberships.TeamMember,
 		}
 		groupCatalog = teamdb.GroupCatalog{Candidates: membershipdb.TeamCandidates, Store: teamStore}
 	}
+	var projectStore *projectdb.Store
 	var projects *projectapp.Service
 	if sessions != nil {
-		projects = newProjects(db, lineConfig.channel, repositories, repositoryStore, repositoryOwners)
+		projects, projectStore = newProjects(db, lineConfig.channel, repositories, repositoryStore, repositoryOwners)
 	}
-	journalhttp.Register(mux, newJournals(groupCatalog, repositoryStore, repositories, projects), auth)
+	journalhttp.Register(mux, newJournals(groupCatalog, repositoryStore, repositories, projects, projectStore), auth)
 	grouphttp.Register(mux, groupCatalog, auth)
 	var approvals *authorizationapp.RoomApprovals
 	if lineTeams != nil {

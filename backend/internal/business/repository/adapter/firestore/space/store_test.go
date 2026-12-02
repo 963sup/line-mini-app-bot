@@ -47,7 +47,8 @@ func TestEmulatorSpaceReceiptsScopeAndPagination(t *testing.T) {
 	})
 	s := &Store{Client: c, ChannelID: "isolated-space-test"}
 	r := repositoryentity.Repository{ID: strings.Repeat("a", 32), OwnerType: repositoryentity.OwnerUser, OwnerID: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", Status: "ACTIVE"}
-	s.RepositoryWritable = (&repodb.Store{Client: c, ChannelID: s.ChannelID}).CanContribute
+	repos := &repodb.Store{Client: c, ChannelID: s.ChannelID}
+	s.AllowsRepository = repos.AllowsRepository
 	if _, e = s.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "ownerId": r.OwnerID, "ownerType": r.OwnerType, "version": 1, "status": "ACTIVE"}); e != nil {
 		t.Fatal(e)
 	}
@@ -69,13 +70,29 @@ func TestEmulatorSpaceReceiptsScopeAndPagination(t *testing.T) {
 	if _, e = s.Create(ctx, r, r.OwnerID, "same-space-key-12345", "different"); !errors.Is(e, spaceentity.ErrCreationConflict) {
 		t.Fatalf("conflict=%v", e)
 	}
-	if _, e = s.Get(ctx, r, results[0].ID); e != nil {
+	if _, e = s.Get(ctx, r, r.OwnerID, results[0].ID); e != nil {
 		t.Fatal(e)
 	}
 	other := r
 	other.ID = strings.Repeat("c", 32)
-	if _, e = s.Get(ctx, other, results[0].ID); !errors.Is(e, spaceentity.ErrNotFound) {
+	if _, e = s.Get(ctx, other, r.OwnerID, results[0].ID); !errors.Is(e, spaceentity.ErrNotFound) {
 		t.Fatalf("cross-repo=%v", e)
+	}
+	const reader = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	if err := repos.SetCollaboration(ctx, r.ID, r.OwnerID, reader, "write"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Get(ctx, r, reader, results[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := repos.SetCollaboration(ctx, r.ID, r.OwnerID, reader, ""); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := s.Get(ctx, r, reader, results[0].ID); !errors.Is(err, spaceentity.ErrNotFound) || v.ID != "" {
+		t.Fatalf("revoked detail: %+v %v", v, err)
+	}
+	if page, err := s.List(ctx, r, reader, ""); !errors.Is(err, spaceentity.ErrNotFound) || len(page.Items) != 0 {
+		t.Fatalf("revoked list: %+v %v", page, err)
 	}
 	fixtures := make([]spaceentity.Space, 0, 20)
 	for i := 0; i < 20; i++ {
@@ -97,11 +114,11 @@ func TestEmulatorSpaceReceiptsScopeAndPagination(t *testing.T) {
 	}); e != nil {
 		t.Fatal(e)
 	}
-	p, e := s.List(ctx, r, "actor", "")
+	p, e := s.List(ctx, r, r.OwnerID, "")
 	if e != nil || len(p.Items) != 20 || p.NextCursor == "" {
 		t.Fatalf("page1=%+v err=%v", p, e)
 	}
-	second, e := s.List(ctx, r, "actor", p.NextCursor)
+	second, e := s.List(ctx, r, r.OwnerID, p.NextCursor)
 	if e != nil || len(second.Items) != 1 || second.NextCursor != "" {
 		t.Fatalf("page2=%+v err=%v", second, e)
 	}
@@ -117,6 +134,40 @@ func TestEmulatorSpaceReceiptsScopeAndPagination(t *testing.T) {
 	}
 	if _, e = s.List(ctx, other, "actor", p.NextCursor); !errors.Is(e, spaceentity.ErrInput) {
 		t.Fatalf("repo cursor=%v", e)
+	}
+	if err := repos.SetCollaboration(ctx, r.ID, r.OwnerID, reader, "write"); err != nil {
+		t.Fatal(err)
+	}
+	key := "collaborator-space-key"
+	created, err := s.Create(ctx, r, reader, key, "二樓")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repos.SetCollaboration(ctx, r.ID, r.OwnerID, reader, ""); err != nil {
+		t.Fatal(err)
+	}
+	for _, col := range []string{"spaces", "spaceCreationReceipts"} {
+		before, err := s.repositoryRef(r.ID).Collection(col).Documents(ctx).GetAll()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, deniedKey := range []string{key, "fresh-denied-space-key"} {
+			if got, err := s.Create(ctx, r, reader, deniedKey, "二樓"); !errors.Is(err, spaceentity.ErrNotFound) || got.ID != "" {
+				t.Fatalf("revoked create: %+v %v", got, err)
+			}
+		}
+		after, err := s.repositoryRef(r.ID).Collection(col).Documents(ctx).GetAll()
+		if err != nil || len(before) != len(after) {
+			t.Fatalf("denial changed %s", col)
+		}
+		for i, row := range before {
+			if row.Ref.Path != after[i].Ref.Path || !row.UpdateTime.Equal(after[i].UpdateTime) {
+				t.Fatalf("denial mutated %s", row.Ref.Path)
+			}
+		}
+	}
+	if got, err := s.Get(ctx, r, r.OwnerID, created.ID); err != nil || got != created {
+		t.Fatalf("denial changed created space: %+v %v", got, err)
 	}
 	if _, e = s.repositoryRef(r.ID).Update(ctx, []firestore.Update{{Path: "status", Value: "INACTIVE"}}); e != nil {
 		t.Fatal(e)

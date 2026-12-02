@@ -15,6 +15,8 @@ Milestone 模組透過 Repository 的讀取契約取得庫範圍，寫入時在�
 
 ## 操作、流程與授權
 
+里程碑詳情與列表在同一筆 Firestore 唯讀交易內核對目前庫的 Read、讀取里程碑及 Issue 狀態計數，並依該交易內的 Moderate 權限回傳編輯能力。建立及更新後回傳詳情時亦重驗讀權。
+
 - **Behavior**。建立、完成、重開、更新及讀取當前進度。
 - **Workflow**。先選庫再管理里程碑，Issue 的分類用例可加入或移出引用。
 - **Authorization**。列出與讀取需 Read，建立與更新需 Moderate。

@@ -14,6 +14,6 @@ type Repositories interface {
 
 type Store interface {
 	List(context.Context, repositoryentity.Repository, string, string) (spacedto.Page, error)
-	Get(context.Context, repositoryentity.Repository, string) (spaceentity.Space, error)
+	Get(context.Context, repositoryentity.Repository, string, string) (spaceentity.Space, error)
 	Create(context.Context, repositoryentity.Repository, string, string, string) (spaceentity.Space, error)
 }

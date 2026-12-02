@@ -49,7 +49,7 @@ func (a Accounts) ResolveOrCreate(ctx context.Context, external identitydomain.E
 		if err := snapshot.DataTo(&b); err != nil {
 			return err
 		}
-		if uuid.Validate(b.UserID) != nil || b.Issuer != external.Issuer || b.Provider != external.Provider || b.Subject != external.Subject {
+		if !identitydomain.ValidUserID(b.UserID) || b.Issuer != external.Issuer || b.Provider != external.Provider || b.Subject != external.Subject {
 			return errors.New("inconsistent identity binding")
 		}
 		user, err := tx.Get(users.Doc(b.UserID))
@@ -74,7 +74,7 @@ func (a Accounts) ResolveOrCreate(ctx context.Context, external identitydomain.E
 
 // ExternalSubject returns the active account's bound identifier in the requested provider.
 func (a Accounts) ExternalSubject(ctx context.Context, id identitydomain.UserID, issuer, provider string) (string, error) {
-	if uuid.Validate(string(id)) != nil {
+	if !identitydomain.ValidUserID(string(id)) {
 		return "", identitydomain.ErrInvalidIdentity
 	}
 	var subject string

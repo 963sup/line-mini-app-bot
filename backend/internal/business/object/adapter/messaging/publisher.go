@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 
 	"github.com/963sup/line-mini-app-bot/internal/business/object/domain/event"
 	"google.golang.org/api/pubsub/v1"
@@ -20,6 +21,12 @@ func (p Publisher) Publish(ctx context.Context, id string, change event.Revision
 	if err != nil {
 		return err
 	}
-	_, err = p.Client.Projects.Topics.Publish(p.Topic, &pubsub.PublishRequest{Messages: []*pubsub.PubsubMessage{{Data: base64.StdEncoding.EncodeToString(data), Attributes: map[string]string{"schemaVersion": "1", "eventId": id, "type": "object.quantity_changed"}}}}).Context(ctx).Do()
-	return err
+	result, err := p.Client.Projects.Topics.Publish(p.Topic, &pubsub.PublishRequest{Messages: []*pubsub.PubsubMessage{{Data: base64.StdEncoding.EncodeToString(data), Attributes: map[string]string{"schemaVersion": "1", "eventId": id, "type": "object.quantity_changed"}}}}).Context(ctx).Do()
+	if err != nil {
+		return err
+	}
+	if result == nil || len(result.MessageIds) != 1 || result.MessageIds[0] == "" {
+		return errors.New("quantity event publication not confirmed")
+	}
+	return nil
 }

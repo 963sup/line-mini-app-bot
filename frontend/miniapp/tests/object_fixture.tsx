@@ -79,6 +79,7 @@ export async function fixture(
         id: rid,
         ownerId: "C" + rid,
         name: "測試儲存庫",
+        canWriteContent: true,
         status: "ACTIVE",
         version: 1,
         createdAt: "2026-11-01T00:00:00Z",

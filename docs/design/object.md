@@ -1,5 +1,7 @@
 # 工程物件
 
+庫內物件詳情、列表（含子物件）、數量歷史及庫內範本列表與詳情均以讀取資料的 Firestore 交易重新驗證該庫 Read。物件列表及詳情回傳的編輯能力同時要求建立者身分與目前庫 Write。個人範本依使用者身分定界。
+
 ## 目標、需求與範圍
 
 - **Objective**。管理同庫工程物件、階層、數量及可套用範本。
@@ -102,6 +104,8 @@ Object 的 `object.quantity_changed` 以 Pub/Sub 屬性傳遞 `eventId`、`type`
 啟用外部投遞時，物件、版本歷史與待送事件在同一筆交易提交。[設定](../operations/configuration.md#物件數量事件) · [投遞與恢復](../architecture/execution.md#數量事件投遞) · [整合事件規範](../standards/backend.md#事件契約)
 
 ### 物件數量異動的 Pub/Sub 投遞
+
+待送文件的識別須符合渠道、工作庫、物件及修訂版本。單筆發布須取得一個有效的訊息 ID。清除時以原讀取版本作為 Firestore 刪除條件，發布期間被替換的文件保留待送。
 
 發布端將一筆事件序列化為 UTF-8 JSON，再以標準 Base64 編碼，放入 Pub/Sub REST 發布請求的 `messages[].data`。同一則訊息的 `attributes.type` 固定為 `object.quantity_changed`，`attributes.eventId` 是該次異動的穩定防重鍵。直接處理 REST 資料時先解 Base64；若訂閱端 SDK 已提供訊息本文的 bytes，直接解析 JSON 即可。[發布實作](../../backend/internal/business/object/adapter/messaging/publisher.go)
 

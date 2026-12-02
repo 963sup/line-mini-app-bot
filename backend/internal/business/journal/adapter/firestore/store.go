@@ -2,6 +2,7 @@
 package firestore
 
 import (
+	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
 	journalquery "github.com/963sup/line-mini-app-bot/internal/business/journal/application/query"
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
@@ -31,8 +32,10 @@ import (
 )
 
 type Store struct {
+	CheckProject          func(*firestore.Transaction, string, string, string, string) error
+	AllowsGroup           func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
 	ObjectName, SpaceName func(*firestore.Transaction, *firestore.DocumentRef, string, string) (string, error)
-	RepositoryWritable    func(*firestore.Transaction, string, string, string) (bool, error)
+	AllowsRepository      func(*firestore.Transaction, string, string, string, auth.RepositoryPermission) (bool, error)
 	Client                *firestore.Client
 	Channel               string
 	journalquery.ReferenceCatalog
@@ -161,7 +164,7 @@ func (s *Store) Create(ctx context.Context, actorID, idempotencyKey string, d jo
 	if d.GroupID != "" || !repositoryentity.ValidID(d.RepositoryID) {
 		return journalentity.Entry{}, journalentity.ErrInput
 	}
-	if s.RepositoryWritable == nil {
+	if s.AllowsRepository == nil {
 		return journalentity.Entry{}, repositoryentity.ErrUnavailable
 	}
 	kind, owner, e := s.LookupVisibleRepositoryOwner(ctx, actorID, d.RepositoryID)
@@ -182,12 +185,29 @@ func (s *Store) Create(ctx context.Context, actorID, idempotencyKey string, d jo
 	target := s.repositoryEntries(d.RepositoryID).Doc(entryID)
 	locator := s.root().Collection("journalReceipts").Doc(entryID)
 	e = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		active, err := s.RepositoryWritable(tx, d.RepositoryID, owner, actorID)
+		active, err := s.AllowsRepository(tx, d.RepositoryID, owner, actorID, auth.WriteRepositoryContent)
 		if err != nil {
 			return missing(err)
 		}
 		if !active {
 			return journalentity.ErrNotFound
+		}
+		// A receipt replay must pass the same current reference checks as a new publication.
+		checked := map[string]bool{}
+		for _, rows := range [][]journalentity.Work{d.Today, d.Tomorrow} {
+			for _, work := range rows {
+				ref := work.Reference
+				if ref == nil || ref.Kind != "project" || checked[ref.ID] {
+					continue
+				}
+				if s.CheckProject == nil {
+					return repositoryentity.ErrUnavailable
+				}
+				if err := s.CheckProject(tx, actorID, kind, owner, ref.ID); err != nil {
+					return missing(err)
+				}
+				checked[ref.ID] = true
+			}
 		}
 		prev, e := tx.Get(locator)
 		if e == nil {
@@ -240,8 +260,58 @@ func decode(snap *firestore.DocumentSnapshot) (journalentity.Entry, string, erro
 		return item, "", e
 	}
 	var payload entryPayload
-	e := json.Unmarshal([]byte(row.Payload), &payload)
-	return payload.model(), row.Order, e
+	if err := json.Unmarshal([]byte(row.Payload), &payload); err != nil {
+		return item, "", err
+	}
+	parent := snap.Ref.Parent.Parent
+	if parent == nil || payload.ID != snap.Ref.ID {
+		return item, "", journalentity.ErrNotFound
+	}
+	switch parent.Parent.ID {
+	case "journalGroups":
+		if payload.GroupID != parent.ID || payload.RepositoryID != "" {
+			return item, "", journalentity.ErrNotFound
+		}
+	case "journalRepositories":
+		if payload.RepositoryID != parent.ID || payload.GroupID != "" {
+			return item, "", journalentity.ErrNotFound
+		}
+	default:
+		return item, "", journalentity.ErrNotFound
+	}
+	return payload.model(), row.Order, nil
+}
+
+func (s *Store) readRepository(ctx context.Context, id, owner, actor string, read func(*firestore.Transaction) error) error {
+	if s.AllowsRepository == nil {
+		return repositoryentity.ErrUnavailable
+	}
+	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		allowed, err := s.AllowsRepository(tx, id, owner, actor, auth.ViewRepository)
+		if err != nil {
+			return missing(err)
+		}
+		if !allowed {
+			return journalentity.ErrNotFound
+		}
+		return read(tx)
+	}, firestore.ReadOnly)
+}
+
+func (s *Store) readGroup(ctx context.Context, actor, id string, read func(*firestore.Transaction) error) error {
+	if s.AllowsGroup == nil {
+		return repositoryentity.ErrUnavailable
+	}
+	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		allowed, err := s.AllowsGroup(tx, s.root(), actor, id)
+		if err != nil {
+			return missing(err)
+		}
+		if !allowed {
+			return journalentity.ErrNotFound
+		}
+		return read(tx)
+	}, firestore.ReadOnly)
 }
 
 func (s *Store) Get(ctx context.Context, actor, id string) (journalentity.Entry, error) {
@@ -268,7 +338,20 @@ func (s *Store) Get(ctx context.Context, actor, id string) (journalentity.Entry,
 		}
 		entries = s.entries(r.Group)
 	}
-	snap, e := entries.Doc(id).Get(ctx)
+	var snap *firestore.DocumentSnapshot
+	if r.Repository != "" {
+		e = s.readRepository(ctx, r.Repository, owner, actor, func(tx *firestore.Transaction) error {
+			var err error
+			snap, err = tx.Get(entries.Doc(id))
+			return err
+		})
+	} else {
+		e = s.readGroup(ctx, actor, r.Group, func(tx *firestore.Transaction) error {
+			var err error
+			snap, err = tx.Get(entries.Doc(id))
+			return err
+		})
+	}
 	if e != nil {
 		return journalentity.Entry{}, missing(e)
 	}
@@ -340,7 +423,24 @@ func (s *Store) List(ctx context.Context, actor string, f journaldto.Filter) (jo
 		if after != "" {
 			q = q.StartAfter(after)
 		}
-		snaps, e := q.Documents(ctx).GetAll()
+		var snaps []*firestore.DocumentSnapshot
+		var e error
+		if f.RepositoryID != "" {
+			e = s.readRepository(ctx, f.RepositoryID, owner, actor, func(tx *firestore.Transaction) error {
+				var err error
+				snaps, err = tx.Documents(q).GetAll()
+				return err
+			})
+		} else {
+			e = s.readGroup(ctx, actor, entries.Parent.ID, func(tx *firestore.Transaction) error {
+				var err error
+				snaps, err = tx.Documents(q).GetAll()
+				return err
+			})
+			if f.GroupID == "" && errors.Is(e, journalentity.ErrNotFound) {
+				continue
+			}
+		}
 		if e != nil {
 			return journaldto.Page{}, e
 		}

@@ -139,7 +139,7 @@ function NavigationSidebar({
       icon: FolderOpen,
     },
     {
-      title: "探索儲存庫",
+      title: "探索",
       icon: Search,
       url: "/miniapp/explore",
       isActive: workflow === "explore",

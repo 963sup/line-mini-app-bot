@@ -1,6 +1,7 @@
 package firestore
 
 import (
+	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
 	spacedto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto/space"
 	spaceport "github.com/963sup/line-mini-app-bot/internal/business/repository/application/port/space"
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
@@ -25,9 +26,9 @@ import (
 )
 
 type Store struct {
-	RepositoryWritable func(*firestore.Transaction, string, string, string) (bool, error)
-	Client             *firestore.Client
-	ChannelID          string
+	AllowsRepository func(*firestore.Transaction, string, string, string, auth.RepositoryPermission) (bool, error)
+	Client           *firestore.Client
+	ChannelID        string
 }
 
 var _ spaceport.Store = (*Store)(nil)
@@ -69,13 +70,23 @@ func (s *Store) repositoryRef(rid string) *firestore.DocumentRef {
 	return s.Client.Collection("channels").Doc(s.ChannelID).Collection("repositories").Doc(rid)
 }
 
-func (s *Store) Get(ctx context.Context, r repositoryentity.Repository, id string) (result spaceentity.Space, err error) {
+func (s *Store) Get(ctx context.Context, r repositoryentity.Repository, actor, id string) (result spaceentity.Space, err error) {
 	defer func() { err = firestoreutil.NormalizeContextError(err) }()
 	if !s.ready() {
 		return result, spaceentity.ErrUnavailable
 	}
-	snap, e := s.repositoryRef(r.ID).Collection("spaces").Doc(id).Get(ctx)
-	return decode(snap, e, r.ID)
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		if err := s.requirePermission(tx, r, actor, auth.ViewRepository); err != nil {
+			return err
+		}
+		snap, e := tx.Get(s.repositoryRef(r.ID).Collection("spaces").Doc(id))
+		result, e = decode(snap, e, r.ID)
+		return e
+	}, firestore.ReadOnly)
+	if err != nil {
+		return spaceentity.Space{}, err
+	}
+	return result, nil
 }
 
 type cursor struct{ Scope, ID string }
@@ -98,7 +109,15 @@ func (s *Store) List(ctx context.Context, r repositoryentity.Repository, actor, 
 	if c.ID != "" {
 		q = q.StartAfter(c.ID)
 	}
-	docs, e := q.Limit(21).Documents(ctx).GetAll()
+	var docs []*firestore.DocumentSnapshot
+	e := s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		if err := s.requirePermission(tx, r, actor, auth.ViewRepository); err != nil {
+			return err
+		}
+		var err error
+		docs, err = tx.Documents(q.Limit(21)).GetAll()
+		return err
+	}, firestore.ReadOnly)
 	if e != nil {
 		return result, e
 	}
@@ -121,11 +140,11 @@ func (s *Store) List(ctx context.Context, r repositoryentity.Repository, actor, 
 	return result, nil
 }
 
-func (s *Store) requireRepositoryWriteAccess(tx *firestore.Transaction, r repositoryentity.Repository, actor string) error {
-	if s.RepositoryWritable == nil {
+func (s *Store) requirePermission(tx *firestore.Transaction, r repositoryentity.Repository, actor string, permission auth.RepositoryPermission) error {
+	if s.AllowsRepository == nil {
 		return spaceentity.ErrUnavailable
 	}
-	allowed, err := s.RepositoryWritable(tx, r.ID, r.OwnerID, actor)
+	allowed, err := s.AllowsRepository(tx, r.ID, r.OwnerID, actor, permission)
 	if err != nil {
 		return err
 	}
@@ -159,7 +178,7 @@ func (s *Store) Create(ctx context.Context, r repositoryentity.Repository, actor
 	payload := firestorekey.JSONDigest(struct{ Name string }{name})
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		result = spaceentity.Space{}
-		if e := s.requireRepositoryWriteAccess(tx, r, actor); e != nil {
+		if e := s.requirePermission(tx, r, actor, auth.WriteRepositoryContent); e != nil {
 			return e
 		}
 		prior, e := tx.Get(rec)

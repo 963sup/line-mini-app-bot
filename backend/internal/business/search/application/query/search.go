@@ -30,11 +30,28 @@ type RepositorySource interface {
 	ListDiscoverable(context.Context, string, string) (Page, error)
 }
 
-type Service struct{ Repositories RepositorySource }
+// Source searches a single category using the owning domain's current read policy.
+type Source interface {
+	SearchVisible(ctx context.Context, actor, text, position string) (Page, error)
+}
+
+type Service struct {
+	Repositories RepositorySource
+	Sources      map[string]Source
+}
+
+func supportedKind(kind string) bool {
+	switch kind {
+	case "repository", "issue", "discussion", "user", "topic", "wiki":
+		return true
+	default:
+		return false
+	}
+}
 
 func (s Service) Search(ctx context.Context, actor, kind, name, cursor string) (Page, error) {
 	query := strings.ToLower(strings.TrimSpace(name))
-	if actor == "" || kind != "repository" || query == "" || utf8.RuneCountInString(name) > 128 || len(cursor) > 1024 {
+	if actor == "" || !supportedKind(kind) || query == "" || utf8.RuneCountInString(name) > 128 || len(cursor) > 1024 {
 		return Page{}, ErrInput
 	}
 	scopeBytes, _ := json.Marshal([]string{"explore-v1", actor, kind, query})
@@ -48,21 +65,33 @@ func (s Service) Search(ctx context.Context, actor, kind, name, cursor string) (
 			return Page{}, ErrInput
 		}
 	}
-	if s.Repositories == nil {
+	page, err := s.searchPage(ctx, actor, kind, query, position)
+	if err != nil {
+		return Page{}, err
+	}
+	result := Page{Items: page.Items}
+	if page.NextCursor != "" {
+		result.NextCursor = prefix + page.NextCursor
+	}
+	return result, nil
+}
+
+func (s Service) searchPage(ctx context.Context, actor, kind, query, position string) (Page, error) {
+	if source := s.Sources[kind]; source != nil {
+		return source.SearchVisible(ctx, actor, query, position)
+	}
+	if kind != "repository" || s.Repositories == nil {
 		return Page{}, ErrUnavailable
 	}
 	page, err := s.Repositories.ListDiscoverable(ctx, actor, position)
 	if err != nil {
 		return Page{}, err
 	}
-	result := Page{Items: make([]Item, 0, len(page.Items))}
+	items := make([]Item, 0, len(page.Items))
 	for _, item := range page.Items {
 		if strings.Contains(strings.ToLower(item.DisplayName), query) {
-			result.Items = append(result.Items, item)
+			items = append(items, item)
 		}
 	}
-	if page.NextCursor != "" {
-		result.NextCursor = prefix + page.NextCursor
-	}
-	return result, nil
+	return Page{Items: items, NextCursor: page.NextCursor}, nil
 }

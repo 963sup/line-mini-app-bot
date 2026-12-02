@@ -49,7 +49,7 @@ func (s *store) List(context.Context, repositorydto.ContentScope, string, string
 	return objectdto.Page{Items: []objectentity.Object{}}, nil
 }
 
-func (s *store) Get(context.Context, repositorydto.ContentScope, string) (objectentity.Object, error) {
+func (s *store) Get(context.Context, repositorydto.ContentScope, string, string) (objectentity.Object, error) {
 	s.calls++
 	return objectentity.Object{}, objectentity.ErrNotFound
 }

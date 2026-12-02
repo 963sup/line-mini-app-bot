@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore"
+	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
 
 	"github.com/963sup/line-mini-app-bot/internal/business/identity/application/session"
 	"google.golang.org/grpc/codes"
@@ -29,10 +30,29 @@ type sessionDocument struct {
 	SchemaVersion     int       `firestore:"schemaVersion"`
 }
 
-func (s *SessionStore) Replace(ctx context.Context, previous, key string, value session.Session) error {
+func (s *SessionStore) Replace(ctx context.Context, previous, key, accountID string, value session.Session) error {
 	// Atomic replacement prevents issuing a new cookie while the old session remains active.
 	// A retry only repeats database operations; credentials are generated before the transaction.
 	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		if err := s.requireActiveAccount(tx, accountID); err != nil {
+			return err
+		}
+		var replaced *firestore.DocumentRef
+		if previous != "" {
+			ref := s.Client.Collection("sessions").Doc(previous)
+			snapshot, err := tx.Get(ref)
+			if err == nil {
+				channel, err := snapshot.DataAt("channelID")
+				if err != nil {
+					return err
+				}
+				if channel == value.ChannelID {
+					replaced = ref
+				}
+			} else if status.Code(err) != codes.NotFound {
+				return err
+			}
+		}
 		if err := tx.Create(s.Client.Collection("sessions").Doc(key), sessionDocument{
 			UserID: value.User.ID, DisplayName: value.User.Name, ChannelID: value.ChannelID,
 			CreatedAt: value.CreatedAt, ExpiresAt: value.ExpiresAt, CSRFHash: value.CSRFHash, SchemaVersion: 2,
@@ -40,11 +60,32 @@ func (s *SessionStore) Replace(ctx context.Context, previous, key string, value 
 		}); err != nil {
 			return err
 		}
-		if previous != "" {
-			return tx.Delete(s.Client.Collection("sessions").Doc(previous))
+		if replaced != nil {
+			return tx.Delete(replaced)
 		}
 		return nil
 	})
+}
+
+func (s *SessionStore) requireActiveAccount(tx *firestore.Transaction, accountID string) error {
+	if !identitydomain.ValidUserID(accountID) {
+		return session.ErrInvalid
+	}
+	doc, err := tx.Get(s.Client.Collection("users").Doc(accountID))
+	if status.Code(err) == codes.NotFound {
+		return session.ErrInvalid
+	}
+	if err != nil {
+		return err
+	}
+	state, err := doc.DataAt("state")
+	if err != nil {
+		return err
+	}
+	if state != "active" {
+		return identitydomain.ErrInactiveAccount
+	}
+	return nil
 }
 
 func (s *SessionStore) Get(ctx context.Context, key string) (session.Session, error) {
@@ -80,7 +121,7 @@ func decodeSession(snapshot *firestore.DocumentSnapshot) (session.Session, error
 }
 
 // Renew reads before updating and never upserts, so a deleted session cannot be resurrected.
-func (s *SessionStore) Renew(ctx context.Context, key, channel, csrf string, now func() time.Time) (session.Session, error) {
+func (s *SessionStore) Renew(ctx context.Context, key, channel, csrf, accountID string, now func() time.Time) (session.Session, error) {
 	var result session.Session
 	ref := s.Client.Collection("sessions").Doc(key)
 	err := s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
@@ -93,6 +134,9 @@ func (s *SessionStore) Renew(ctx context.Context, key, channel, csrf string, now
 		}
 		value, err := decodeSession(snapshot)
 		if err != nil {
+			return err
+		}
+		if err := s.requireActiveAccount(tx, accountID); err != nil {
 			return err
 		}
 		value, changed, err := value.Renew(now(), channel, csrf)

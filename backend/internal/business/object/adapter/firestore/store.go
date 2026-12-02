@@ -1,6 +1,7 @@
 package firestore
 
 import (
+	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 )
@@ -31,7 +32,7 @@ import (
 
 type Store struct {
 	CheckSpaceAssignment func(*firestore.Transaction, *firestore.DocumentRef, string) error
-	RepositoryWritable   func(*firestore.Transaction, string, string, string) (bool, error)
+	AllowsRepository     func(*firestore.Transaction, string, string, string, auth.RepositoryPermission) (bool, error)
 	QueueQuantityEvents  bool
 	Client               *firestore.Client
 	ChannelID            string
@@ -108,13 +109,24 @@ func normalizeStoreError(e error) error {
 	return firestoreutil.NormalizeContextError(e)
 }
 
-func (s *Store) Get(ctx context.Context, r repositorydto.ContentScope, id string) (result objectentity.Object, err error) {
+func (s *Store) Get(ctx context.Context, r repositorydto.ContentScope, actor, id string) (result objectentity.Object, err error) {
 	defer func() { err = normalizeStoreError(err) }()
 	if !s.ready() {
 		return result, objectentity.ErrUnavailable
 	}
-	snap, e := s.repositoryRef(r.ID).Collection("objects").Doc(id).Get(ctx)
-	return decode(snap, e, r.ID)
+	err = s.readRepository(ctx, r, actor, func(tx *firestore.Transaction) error {
+		snap, e := tx.Get(s.repositoryRef(r.ID).Collection("objects").Doc(id))
+		result, e = decode(snap, e, r.ID)
+		if e != nil || !result.CanEdit(actor) {
+			return e
+		}
+		result.ViewerCanEdit, e = s.AllowsRepository(tx, r.ID, r.OwnerID, actor, auth.WriteRepositoryContent)
+		return e
+	})
+	if err != nil {
+		return objectentity.Object{}, err
+	}
+	return result, nil
 }
 
 type cursor struct{ Scope, ID string }
@@ -144,7 +156,17 @@ func (s *Store) List(ctx context.Context, r repositorydto.ContentScope, actor, t
 	if c.ID != "" {
 		q = q.StartAfter(c.ID)
 	}
-	docs, e := q.Limit(21).Documents(ctx).GetAll()
+	var docs []*firestore.DocumentSnapshot
+	var writable bool
+	e := s.readRepository(ctx, r, actor, func(tx *firestore.Transaction) error {
+		var err error
+		writable, err = s.AllowsRepository(tx, r.ID, r.OwnerID, actor, auth.WriteRepositoryContent)
+		if err != nil {
+			return err
+		}
+		docs, err = tx.Documents(q.Limit(21)).GetAll()
+		return err
+	})
 	if e != nil {
 		return result, e
 	}
@@ -157,6 +179,7 @@ func (s *Store) List(ctx context.Context, r repositorydto.ContentScope, actor, t
 		if e != nil {
 			return objectdto.Page{}, e
 		}
+		i.ViewerCanEdit = writable && i.CanEdit(actor)
 		result.Items = append(result.Items, i)
 		c = cursor{scope, i.ID}
 	}
@@ -168,10 +191,23 @@ func (s *Store) List(ctx context.Context, r repositorydto.ContentScope, actor, t
 }
 
 func (s *Store) requireRepositoryWriteAccess(tx *firestore.Transaction, r repositorydto.ContentScope, actor string) error {
-	if s.RepositoryWritable == nil {
+	return s.requirePermission(tx, r, actor, auth.WriteRepositoryContent)
+}
+
+func (s *Store) readRepository(ctx context.Context, r repositorydto.ContentScope, actor string, read func(*firestore.Transaction) error) error {
+	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		if err := s.requirePermission(tx, r, actor, auth.ViewRepository); err != nil {
+			return err
+		}
+		return read(tx)
+	}, firestore.ReadOnly)
+}
+
+func (s *Store) requirePermission(tx *firestore.Transaction, r repositorydto.ContentScope, actor string, permission auth.RepositoryPermission) error {
+	if s.AllowsRepository == nil {
 		return objectentity.ErrUnavailable
 	}
-	allowed, err := s.RepositoryWritable(tx, r.ID, r.OwnerID, actor)
+	allowed, err := s.AllowsRepository(tx, r.ID, r.OwnerID, actor, permission)
 	if err != nil {
 		return err
 	}
@@ -292,7 +328,7 @@ func (s *Store) Update(ctx context.Context, r repositorydto.ContentScope, actor,
 		}
 		if change, changed := event.QuantityChange(current.Quantity, current.Unit, result.Quantity, result.Unit); changed && s.QueueQuantityEvents {
 			revision := event.Revision{OccurredAt: result.UpdatedAt.UTC().Format(time.RFC3339Nano), ChannelID: s.ChannelID, RepositoryID: r.ID, ObjectID: id, Version: result.Version, Change: change}
-			if err := tx.Create(s.quantityOutbox().Doc(firestorekey.JSONDigest([]string{s.ChannelID, r.ID, id, strconv.FormatInt(result.Version, 10)})), revision); err != nil {
+			if err := tx.Create(s.quantityOutbox().Doc(quantityEventID(revision)), revision); err != nil {
 				return err
 			}
 		}
@@ -362,6 +398,10 @@ func creationHash(c objectentity.Content) string {
 	}{2, old, c.CompletedQuantity})
 }
 
+func quantityEventID(rev event.Revision) string {
+	return firestorekey.JSONDigest([]string{rev.ChannelID, rev.RepositoryID, rev.ObjectID, strconv.FormatInt(rev.Version, 10)})
+}
+
 func (s *Store) quantityOutbox() *firestore.CollectionRef {
 	return s.Client.Collection("channels").Doc(s.ChannelID).Collection("objectQuantityOutbox")
 }
@@ -390,19 +430,25 @@ func (s *Store) PendingQuantityEvents(ctx context.Context) ([]event.PendingRevis
 	pending := make([]event.PendingRevision, 0, len(docs))
 	for _, doc := range docs {
 		var rev event.Revision
-		if err := doc.DataTo(&rev); err != nil || rev.ChannelID != s.ChannelID {
+		if err := doc.DataTo(&rev); err != nil || rev.ChannelID != s.ChannelID || doc.Ref.ID != quantityEventID(rev) || rev.Version < 2 || !repositoryentity.ValidID(rev.RepositoryID) || !repositoryentity.ValidID(rev.ObjectID) {
 			// Keep malformed records pending and continue the scan past their IDs.
 			rev = event.Revision{}
 		} else if rev.OccurredAt == "" {
 			rev.OccurredAt = doc.CreateTime.UTC().Format(time.RFC3339Nano)
 		}
-		pending = append(pending, event.PendingRevision{ID: doc.Ref.ID, Revision: rev})
+		pending = append(pending, event.PendingRevision{ID: doc.Ref.ID, Revision: rev, StoredAt: doc.UpdateTime})
 	}
 	return pending, nil
 }
 
-func (s *Store) AcknowledgeQuantityEvent(ctx context.Context, id string) error {
-	_, err := s.quantityOutbox().Doc(id).Delete(ctx)
+func (s *Store) AcknowledgeQuantityEvent(ctx context.Context, item event.PendingRevision) error {
+	if item.Revision.ChannelID != s.ChannelID || item.ID != quantityEventID(item.Revision) || item.StoredAt.IsZero() {
+		return objectentity.ErrInput
+	}
+	_, err := s.quantityOutbox().Doc(item.ID).Delete(ctx, firestore.LastUpdateTime(item.StoredAt))
+	if status.Code(err) == codes.NotFound {
+		return nil
+	}
 	return err
 }
 

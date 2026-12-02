@@ -21,6 +21,18 @@ func (s *Store) ListQuantityChanges(ctx context.Context, r repositorydto.Content
 	if !s.ready() {
 		return page, objectentity.ErrUnavailable
 	}
+	err = s.readRepository(ctx, r, actor, func(tx *firestore.Transaction) error {
+		var err error
+		page, err = s.quantityChanges(tx, r, actor, token)
+		return err
+	})
+	if err != nil {
+		return objectdto.QuantityChangePage{}, err
+	}
+	return page, nil
+}
+
+func (s *Store) quantityChanges(tx *firestore.Transaction, r repositorydto.ContentScope, actor, token string) (page objectdto.QuantityChangePage, err error) {
 	repo := s.repositoryRef(r.ID)
 	q := s.Client.CollectionGroup("changes").Where("after.repositoryId", "==", r.ID).OrderBy("at", firestore.Desc).OrderBy(firestore.DocumentID, firestore.Desc)
 	scope := []string{"quantity-history", s.ChannelID, r.ID, actor}
@@ -31,14 +43,14 @@ func (s *Store) ListQuantityChanges(ctx context.Context, r repositorydto.Content
 		if !ok || !found || !repositoryentity.ValidID(id) || e != nil || version < 2 || strconv.FormatInt(version, 10) != v {
 			return page, objectentity.ErrInput
 		}
-		snapshot, e := repo.Collection("objects").Doc(id).Collection("changes").Doc(v).Get(ctx)
+		snapshot, e := tx.Get(repo.Collection("objects").Doc(id).Collection("changes").Doc(v))
 		if e != nil {
 			return page, e
 		}
 		q = q.StartAfter(snapshot)
 	}
 	const limit = 25
-	iter := q.Documents(ctx)
+	iter := tx.Documents(q)
 	defer iter.Stop()
 	var last string
 	scanned := 0

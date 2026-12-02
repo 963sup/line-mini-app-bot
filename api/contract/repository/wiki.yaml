@@ -3,7 +3,7 @@
     "/api/v1/repositories/{repositoryId}/wiki-pages": {
       "get": {
         "operationId": "listWikiPages",
-        "summary": "Repository member operation: listWikiPages",
+        "summary": "List wiki pages with repository Read access",
         "security": [
           {
             "bearerAuth": []
@@ -67,7 +67,7 @@
       },
       "post": {
         "operationId": "createWikiPage",
-        "summary": "Repository member operation: createWikiPage",
+        "summary": "Create a wiki page with repository Write access",
         "security": [
           {
             "bearerAuth": []
@@ -144,7 +144,7 @@
     "/api/v1/repositories/{repositoryId}/wiki-pages/{id}": {
       "get": {
         "operationId": "getWikiPage",
-        "summary": "Repository member operation: getWikiPage",
+        "summary": "Read a wiki page with repository Read access",
         "security": [
           {
             "bearerAuth": []
@@ -209,7 +209,7 @@
       },
       "patch": {
         "operationId": "updateWikiPage",
-        "summary": "Repository member operation: updateWikiPage",
+        "summary": "Revise a wiki page with repository Write access",
         "security": [
           {
             "bearerAuth": []
@@ -286,7 +286,7 @@
     "/api/v1/repositories/{repositoryId}/wiki-pages/{id}/revisions": {
       "get": {
         "operationId": "listWikiRevisions",
-        "summary": "Repository member operation: listWikiRevisions",
+        "summary": "Read wiki history with repository Read access",
         "security": [
           {
             "bearerAuth": []

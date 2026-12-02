@@ -40,10 +40,10 @@ type Session struct {
 }
 
 type Store interface {
-	Replace(ctx context.Context, previous, key string, value Session) error
+	Replace(ctx context.Context, previous, key, accountID string, value Session) error
 	Get(ctx context.Context, key string) (Session, error)
 	Revoke(ctx context.Context, key, channel, csrf string) error
-	Renew(ctx context.Context, key, channel, csrf string, now func() time.Time) (Session, error)
+	Renew(ctx context.Context, key, channel, csrf, accountID string, now func() time.Time) (Session, error)
 }
 
 type Service struct {
@@ -81,7 +81,7 @@ func randomToken() string {
 	return base64.RawURLEncoding.EncodeToString(raw[:])
 }
 
-func (s *Service) Create(ctx context.Context, user User, previous string) (Session, string, string, error) {
+func (s *Service) Create(ctx context.Context, user User, previous, accountID string) (Session, string, string, error) {
 	now := s.now()
 	absolute := now.Add(AbsoluteLifetime)
 	if user.ExpiresAt.Before(absolute) {
@@ -97,7 +97,7 @@ func (s *Service) Create(ctx context.Context, user User, previous string) (Sessi
 	if ValidToken(previous) {
 		oldKey = Key(previous)
 	}
-	if err := s.store.Replace(ctx, oldKey, Key(token), value); err != nil {
+	if err := s.store.Replace(ctx, oldKey, Key(token), accountID, value); err != nil {
 		return Session{}, "", "", err
 	}
 	return value, token, csrf, nil
@@ -173,7 +173,7 @@ func (s Session) Renew(now time.Time, channel, csrf string) (Session, bool, erro
 	return s, true, nil
 }
 
-func (s *Service) Refresh(ctx context.Context, token, csrf string) (Session, error) {
+func (s *Service) Refresh(ctx context.Context, token, csrf, accountID string) (Session, error) {
 	if !ValidToken(token) {
 		return Session{}, ErrInvalid
 	}
@@ -181,5 +181,5 @@ func (s *Service) Refresh(ctx context.Context, token, csrf string) (Session, err
 		return Session{}, ErrCSRF
 	}
 	// Evaluate the clock inside every transaction attempt, rather than before a lock wait.
-	return s.store.Renew(ctx, Key(token), s.ChannelID, csrf, s.now)
+	return s.store.Renew(ctx, Key(token), s.ChannelID, csrf, accountID, s.now)
 }

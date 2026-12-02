@@ -63,7 +63,7 @@ func TestSummaryCollectsGroupTextSilentlyWithActor(t *testing.T) {
 }
 
 func TestSummaryEnqueuesWithoutCallingModel(t *testing.T) {
-	s := &chatStub{job: summaryentity.Job{Status: "pending"}}
+	s := &chatStub{job: summaryentity.Job{Kind: "summary", Status: "pending"}}
 	q := &queueStub{}
 	b := &Summary{Store: s, Queue: q}
 	e := webhook.MessageEvent{Mode: "active", Timestamp: time.Now().UnixMilli(), ReplyToken: "reply", WebhookEventId: "event", Source: webhook.GroupSource{GroupId: "g", UserId: "u"}, Message: webhook.TextMessageContent{Text: "摘要"}, DeliveryContext: &webhook.DeliveryContext{IsRedelivery: true}}
@@ -71,10 +71,14 @@ func TestSummaryEnqueuesWithoutCallingModel(t *testing.T) {
 	if err != nil || !handled || r.Message == nil || q.calls != 1 || s.commands != 1 {
 		t.Fatal("must persist and enqueue a command, including redelivery")
 	}
-	s.job.Status = "done"
-	_, _, _ = b.Handler().Handle(context.Background(), e)
-	if q.calls != 1 {
-		t.Fatal("completed job must not be requeued")
+	for _, job := range []summaryentity.Job{
+		{Kind: "summary", Status: "disabled"}, {Kind: "summary", Status: "done"}, {Kind: "summary", Status: "expired"}, {Kind: "summary", Status: "unknown"}, {Kind: "purge", Status: "pending"},
+	} {
+		s.job = job
+		reply, handled, err := b.Handler().Handle(context.Background(), e)
+		if err != nil || !handled || reply.Message != nil || q.calls != 1 {
+			t.Fatalf("unexpected dispatch for %+v", job)
+		}
 	}
 }
 

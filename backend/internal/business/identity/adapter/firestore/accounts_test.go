@@ -2,6 +2,7 @@ package firestore
 
 import (
 	"errors"
+	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"os"
 	"testing"
 
@@ -58,4 +59,19 @@ func TestResolveOrCreate(t *testing.T) {
 	if _, err := accounts.ResolveOrCreate(ctx, external); !errors.Is(err, identitydomain.ErrInactiveAccount) {
 		t.Fatalf("inactive account: %v", err)
 	}
+	nonAccount := "00000000-0000-0000-0000-000000000000"
+	if _, err := accounts.ExternalSubject(ctx, identitydomain.UserID(nonAccount), external.Issuer, external.Provider); !errors.Is(err, identitydomain.ErrInvalidIdentity) {
+		t.Fatalf("invalid platform account: %v", err)
+	}
+	ref := client.Collection("externalIdentities").Doc(firestorekey.Encode(other.Issuer, other.Provider, other.Subject))
+	if _, err := client.Collection("users").Doc(nonAccount).Set(ctx, map[string]string{"state": "active"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ref.Update(ctx, []firestore.Update{{Path: "userId", Value: nonAccount}}); err != nil {
+		t.Fatal(err)
+	}
+	if id, err := accounts.ResolveOrCreate(ctx, other); err == nil || id != "" {
+		t.Fatalf("malformed binding authenticated: %q %v", id, err)
+	}
+
 }

@@ -105,7 +105,7 @@ func (s *Store) checkProjectOwner(tx *firestore.Transaction, r projectApplicatio
 	scope := authorizationapp.OwnerScope{OwnerID: r.OwnerID}
 	denied := projectDomainEntity.ErrNotFound
 	switch {
-	case r.OwnerType == "user" && projectDomainEntity.ValidOwnerID(r.OwnerID):
+	case r.OwnerType == "user" && projectDomainEntity.ValidTypedOwner(r.OwnerType, r.OwnerID):
 		scope.Type = authorizationapp.Personal
 		denied = projectDomainEntity.ErrForbidden
 	case r.OwnerType == "organization" && projectDomainEntity.ValidOrganizationID(r.OwnerID):
@@ -136,26 +136,50 @@ func applyListCursor(q firestore.Query, token string, scope any) (firestore.Quer
 	return q.Limit(21), nil
 }
 
+// CheckReference validates project visibility in the transaction that records its use.
+func (s *Store) CheckReference(tx *firestore.Transaction, actor, ownerType, ownerID, id string) error {
+	if !projectDomainEntity.ValidTypedOwner(ownerType, ownerID) || !projectDomainEntity.ValidID(id) {
+		return projectDomainEntity.ErrNotFound
+	}
+	scope := projectApplicationPort.Scope{OwnerType: ownerType, OwnerID: ownerID, Actor: actor}
+	parent := s.ownerDoc(ownerType, ownerID)
+	if err := s.checkProjectOwner(tx, scope, parent); err != nil {
+		return err
+	}
+	snap, err := tx.Get(parent.Collection("projects").Doc(id))
+	_, err = decodeProject(snap, err, scope)
+	return err
+}
+
 func (s *Store) Get(ctx context.Context, r projectApplicationPort.Scope, id string) (result projectDomainEntity.Project, err error) {
 	defer func() { err = firestoreutil.NormalizeContextError(err) }()
 	if !s.ready() {
 		return result, projectDomainEntity.ErrUnavailable
 	}
 	parent := s.ownerDoc(r.OwnerType, r.OwnerID)
-	snap, e := parent.Collection("projects").Doc(id).Get(ctx)
-	result, err = decodeProject(snap, e, r)
-	if err == nil {
-		links, e := snap.Ref.Collection("linkedRepositories").DocumentRefs(ctx).GetAll()
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		if err := s.checkProjectOwner(tx, r, parent); err != nil {
+			return err
+		}
+		snap, e := tx.Get(parent.Collection("projects").Doc(id))
+		result, e = decodeProject(snap, e, r)
 		if e != nil {
-			return result, e
+			return e
+		}
+		links, e := tx.Documents(snap.Ref.Collection("linkedRepositories").Select()).GetAll()
+		if e != nil {
+			return e
 		}
 		result.LinkedRepositoryIDs = make([]string, 0, len(links))
 		for _, link := range links {
-			result.LinkedRepositoryIDs = append(result.LinkedRepositoryIDs, link.ID)
+			result.LinkedRepositoryIDs = append(result.LinkedRepositoryIDs, link.Ref.ID)
 		}
+		return nil
+	}, firestore.ReadOnly)
+	if err != nil {
+		return projectDomainEntity.Project{}, err
 	}
-
-	return
+	return result, nil
 }
 
 func (s *Store) List(ctx context.Context, r projectApplicationPort.Scope, actor, token string) (result projectApplicationDto.Page, err error) {
@@ -170,7 +194,18 @@ func (s *Store) List(ctx context.Context, r projectApplicationPort.Scope, actor,
 	if e != nil {
 		return result, e
 	}
-	snaps, e := q.Documents(ctx).GetAll()
+	var snaps []*firestore.DocumentSnapshot
+	e = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		if actor != r.Actor {
+			return projectDomainEntity.ErrForbidden
+		}
+		if err := s.checkProjectOwner(tx, r, parent); err != nil {
+			return err
+		}
+		var err error
+		snaps, err = tx.Documents(q).GetAll()
+		return err
+	}, firestore.ReadOnly)
 	if e != nil {
 		return result, e
 	}

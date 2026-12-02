@@ -76,7 +76,7 @@
           },
           "ownerId": {
             "type": "string",
-            "pattern": "^(U[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$"
+            "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$"
           },
           "sourceAvailable": {
             "type": "boolean",

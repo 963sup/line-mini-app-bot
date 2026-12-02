@@ -40,7 +40,7 @@ func InstantiateTemplate(ctx context.Context, store objectport.TemplateStore, r 
 	if store == nil {
 		return objectdto.TemplateInstance{}, objectentity.ErrUnavailable
 	}
-	snapshot, err := store.GetTemplate(ctx, r, id)
+	snapshot, err := store.GetTemplate(ctx, r, actor, id)
 	if err != nil {
 		return objectdto.TemplateInstance{}, err
 	}

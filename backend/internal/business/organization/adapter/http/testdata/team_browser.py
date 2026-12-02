@@ -16,7 +16,7 @@ with sync_playwright() as playwright:
     page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base + "/") else route.abort())
     page.goto(base + "/miniapp?menu=account")
     expect(page.get_by_role("heading",name="個人設定")).to_be_visible()
-    page.get_by_role("link", name="探索儲存庫", exact=True).click()
+    page.get_by_role("link", name="探索", exact=True).click()
     expect(page.get_by_role("search")).to_be_visible()
     expect(page.get_by_role("button", name="搜尋", exact=True)).to_be_enabled()
     page.get_by_role("textbox", name="儲存庫名稱").fill("不存在的儲存庫")

@@ -19,7 +19,7 @@ async function main() {
   if (!fontPath || process.argv.length !== 3) {
     throw new Error("Usage: pnpm rich-menu:generate TC_FONT_OTF_OR_TTF");
   }
-  const output = new URL("../../../assets/line/richmenu/", import.meta.url);
+  const output = new URL("../../../backend/assets/line_rich_menu/", import.meta.url);
   const [font, css] = await Promise.all([
     readFile(fontPath),
     readFile(new URL("../src/styles/globals.css", import.meta.url), "utf8"),

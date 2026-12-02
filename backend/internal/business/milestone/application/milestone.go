@@ -49,7 +49,7 @@ func (s *Service) Get(ctx context.Context, actor, rid, id string) (milestonedoma
 	if !repositoryentity.ValidID(id) {
 		return milestonedomain.Milestone{}, milestonedomain.ErrNotFound
 	}
-	return s.Store.GetMilestone(ctx, r, id)
+	return s.Store.GetMilestone(ctx, r, actor, id)
 }
 
 func (s *Service) Create(ctx context.Context, actor, rid, key string, c milestonedomain.Content) (milestonedomain.Milestone, error) {

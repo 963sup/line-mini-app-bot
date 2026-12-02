@@ -83,18 +83,24 @@ func applyMilestoneCursor(q firestore.Query, token string, scope any) (firestore
 	return q.Limit(21), nil
 }
 
-func (s *Store) GetMilestone(ctx context.Context, r repositorydto.ContentScope, id string) (result milestonedomain.Milestone, err error) {
+func (s *Store) GetMilestone(ctx context.Context, r repositorydto.ContentScope, actor, id string) (result milestonedomain.Milestone, err error) {
 	defer func() { err = firestoreutil.NormalizeContextError(err) }()
 	if !s.ready() {
 		return result, milestonedomain.ErrUnavailable
 	}
-	snap, e := s.repositoryRef(r.ID).Collection("milestones").Doc(id).Get(ctx)
-	result, err = decodeMilestone(snap, e, r.ID)
-	result.CanEdit = r.ViewerRole.Allows(auth.ManageMilestones)
-	if err == nil {
-		err = s.loadMilestoneIssueCounts(ctx, r, &result)
+	err = s.readMilestones(ctx, r, actor, func(tx *firestore.Transaction, canEdit bool) error {
+		snap, e := tx.Get(s.repositoryRef(r.ID).Collection("milestones").Doc(id))
+		result, e = decodeMilestone(snap, e, r.ID)
+		if e != nil {
+			return e
+		}
+		result.CanEdit = canEdit
+		return s.loadMilestoneIssueCounts(tx, r, &result)
+	})
+	if err != nil {
+		return milestonedomain.Milestone{}, err
 	}
-	return
+	return result, nil
 }
 
 func (s *Store) ListMilestones(ctx context.Context, r repositorydto.ContentScope, actor, token string) (result milestonedto.Page, err error) {
@@ -108,27 +114,34 @@ func (s *Store) ListMilestones(ctx context.Context, r repositorydto.ContentScope
 	if e != nil {
 		return result, e
 	}
-	snaps, e := q.Documents(ctx).GetAll()
-	if e != nil {
-		return result, e
-	}
-	more := len(snaps) > 20
-	if more {
-		snaps = snaps[:20]
-	}
-	for _, snap := range snaps {
-		i, e := decodeMilestone(snap, nil, r.ID)
+	err = s.readMilestones(ctx, r, actor, func(tx *firestore.Transaction, canEdit bool) error {
+		result = milestonedto.Page{Items: []milestonedomain.Milestone{}}
+		snaps, e := tx.Documents(q).GetAll()
 		if e != nil {
-			return milestonedto.Page{}, e
+			return e
 		}
-		if e := s.loadMilestoneIssueCounts(ctx, r, &i); e != nil {
-			return milestonedto.Page{}, e
+		more := len(snaps) > 20
+		if more {
+			snaps = snaps[:20]
 		}
-		i.CanEdit = r.ViewerRole.Allows(auth.ManageMilestones)
-		result.Items = append(result.Items, i)
-	}
-	if more {
-		result.NextCursor = firestorekey.EncodeCursor(scope, snaps[len(snaps)-1].Ref.ID)
+		for _, snap := range snaps {
+			i, e := decodeMilestone(snap, nil, r.ID)
+			if e != nil {
+				return e
+			}
+			if e := s.loadMilestoneIssueCounts(tx, r, &i); e != nil {
+				return e
+			}
+			i.CanEdit = canEdit
+			result.Items = append(result.Items, i)
+		}
+		if more {
+			result.NextCursor = firestorekey.EncodeCursor(scope, snaps[len(snaps)-1].Ref.ID)
+		}
+		return nil
+	})
+	if err != nil {
+		return milestonedto.Page{}, err
 	}
 	return result, nil
 }
@@ -193,7 +206,7 @@ func (s *Store) CreateMilestone(ctx context.Context, r repositorydto.ContentScop
 	if err != nil {
 		return result, err
 	}
-	return s.GetMilestone(ctx, r, id)
+	return s.GetMilestone(ctx, r, actor, id)
 }
 
 type milestoneChange struct {
@@ -245,14 +258,31 @@ func (s *Store) UpdateMilestone(ctx context.Context, r repositorydto.ContentScop
 	if err != nil {
 		return result, err
 	}
-	return s.GetMilestone(ctx, r, id)
+	return s.GetMilestone(ctx, r, actor, id)
 }
 
-func (s *Store) loadMilestoneIssueCounts(ctx context.Context, r repositorydto.ContentScope, result *milestonedomain.Milestone) error {
+func (s *Store) readMilestones(ctx context.Context, r repositorydto.ContentScope, actor string, read func(*firestore.Transaction, bool) error) error {
+	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		allowed, err := s.AllowsRepository(tx, r.ID, r.OwnerID, actor, auth.ViewRepository)
+		if err != nil {
+			return err
+		}
+		if !allowed {
+			return milestonedomain.ErrNotFound
+		}
+		canEdit, err := s.AllowsRepository(tx, r.ID, r.OwnerID, actor, auth.ManageMilestones)
+		if err != nil {
+			return err
+		}
+		return read(tx, canEdit)
+	}, firestore.ReadOnly)
+}
+
+func (s *Store) loadMilestoneIssueCounts(tx *firestore.Transaction, r repositorydto.ContentScope, result *milestonedomain.Milestone) error {
 	if s.CountIssues == nil {
 		return milestonedomain.ErrUnavailable
 	}
-	counts, err := s.CountIssues(func(q firestore.Query) *firestore.DocumentIterator { return q.Documents(ctx) }, s.repositoryRef(r.ID), result.ID)
+	counts, err := s.CountIssues(func(q firestore.Query) *firestore.DocumentIterator { return tx.Documents(q) }, s.repositoryRef(r.ID), result.ID)
 	if err != nil {
 		return err
 	}

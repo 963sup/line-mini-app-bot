@@ -13,6 +13,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"slices"
 	"strings"
 	"time"
 
@@ -28,6 +29,7 @@ import (
 type Store struct {
 	ConsumeBinding func(*firestore.Transaction, *firestore.DocumentRef, authorizationdomain.Binding, time.Time, string) error
 
+	OwnedOrganizations  func(context.Context, string) ([]string, error)
 	FormalOwner         func(*firestore.Transaction, *firestore.DocumentRef, string) (string, error)
 	OrganizationVisible func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
 	CountIssues         func(*firestore.Transaction, *firestore.DocumentRef) (repostats.IssueCounts, error)
@@ -159,7 +161,11 @@ func (s *Store) GetByID(ctx context.Context, id string) (repositoryentity.Reposi
 }
 
 // GetVisible reads repository data and its effective role from one snapshot.
-func (s *Store) GetVisible(ctx context.Context, actor, id string) (result repositoryentity.Repository, err error) {
+func (s *Store) GetVisible(ctx context.Context, actor, id string) (repositoryentity.Repository, error) {
+	return s.visible(ctx, actor, id, false)
+}
+
+func (s *Store) visible(ctx context.Context, actor, id string, includeGroup bool) (result repositoryentity.Repository, err error) {
 	if !repositoryentity.ValidID(id) || !identitydomain.ValidUserID(actor) {
 		return result, repositoryentity.ErrNotFound
 	}
@@ -177,6 +183,12 @@ func (s *Store) GetVisible(ctx context.Context, actor, id string) (result reposi
 		}
 		if !role.Allows(authorizationdomain.ViewRepository) {
 			return repositoryentity.ErrNotFound
+		}
+		if includeGroup {
+			current.InteractionGroupID, err = s.interactionGroupID(tx, id)
+			if err != nil {
+				return err
+			}
 		}
 		current.ViewerRole = role
 		result = current
@@ -269,8 +281,8 @@ func (s *Store) GetByGroupID(ctx context.Context, group string) (repositoryentit
 	return repository, nil
 }
 
-func (s *Store) interactionGroupID(ctx context.Context, repositoryID string) (string, error) {
-	docs, err := s.channel().Collection("repositoryLineBindings").Where("repositoryId", "==", repositoryID).Limit(2).Documents(ctx).GetAll()
+func (s *Store) interactionGroupID(tx *firestore.Transaction, repositoryID string) (string, error) {
+	docs, err := tx.Documents(s.channel().Collection("repositoryLineBindings").Where("repositoryId", "==", repositoryID).Where("status", "==", "ACTIVE").Limit(2)).GetAll()
 	if err != nil {
 		return "", err
 	}
@@ -306,31 +318,47 @@ func (s *Store) ListVisible(ctx context.Context, user, value, ownerID string) (r
 			return page, repositoryentity.ErrCursor
 		}
 	}
-	q := s.channel().Collection("repositoryUsers").Doc(firestorekey.Digest([]byte(user))).Collection("repositories").OrderBy(firestore.DocumentID, firestore.Asc)
-	if c.ID != "" {
-		q = q.StartAfter(c.ID)
+	queries := []firestore.Query{s.channel().Collection("repositoryUsers").Doc(firestorekey.Digest([]byte(user))).Collection("repositories").Query}
+	if s.OwnedOrganizations != nil {
+		organizations, err := s.OwnedOrganizations(ctx, user)
+		if err != nil {
+			return page, err
+		}
+		for _, org := range organizations {
+			if ownerID == "" || ownerID == org {
+				queries = append(queries, s.channel().Collection("repositories").Where("ownerId", "==", org))
+			}
+		}
 	}
-	docs, err := q.Limit(11).Documents(ctx).GetAll()
-	if err != nil {
-		return page, err
+	var ids []string
+	for _, query := range queries {
+		q := query.OrderBy(firestore.DocumentID, firestore.Asc)
+		if c.ID != "" {
+			q = q.StartAfter(c.ID)
+		}
+		docs, err := q.Limit(11).Documents(ctx).GetAll()
+		if err != nil {
+			return page, err
+		}
+		for _, doc := range docs {
+			ids = append(ids, doc.Ref.ID)
+		}
 	}
-	if len(docs) > 10 {
-		b, err := json.Marshal(cursor{Scope: scope, ID: docs[9].Ref.ID})
+	slices.Sort(ids)
+	ids = slices.Compact(ids)
+	if len(ids) > 10 {
+		b, err := json.Marshal(cursor{Scope: scope, ID: ids[9]})
 		if err != nil {
 			return page, err
 		}
 		page.NextCursor = base64.RawURLEncoding.EncodeToString(b)
-		docs = docs[:10]
+		ids = ids[:10]
 	}
-	for _, doc := range docs {
-		r, err := s.GetVisible(ctx, user, doc.Ref.ID)
+	for _, id := range ids {
+		r, err := s.visible(ctx, user, id, true)
 		if err == repositoryentity.ErrNotFound || err == nil && ownerID != "" && r.OwnerID != ownerID {
 			continue
 		}
-		if err != nil {
-			return page, err
-		}
-		r.InteractionGroupID, err = s.interactionGroupID(ctx, r.ID)
 		if err != nil {
 			return page, err
 		}

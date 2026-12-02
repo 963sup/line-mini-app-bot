@@ -106,7 +106,7 @@ func (s *stubStore) List(_ context.Context, r repositorydto.ContentScope, _, _ s
 	return objectdto.Page{}, nil
 }
 
-func (s *stubStore) Get(_ context.Context, r repositorydto.ContentScope, _ string) (objectentity.Object, error) {
+func (s *stubStore) Get(_ context.Context, r repositorydto.ContentScope, _, _ string) (objectentity.Object, error) {
 	s.calls++
 	s.scope = r.ID
 	return objectentity.Object{}, nil

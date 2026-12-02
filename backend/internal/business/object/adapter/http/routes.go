@@ -96,7 +96,7 @@ func Register(mux *http.ServeMux, service *objectapp.Service, auth Authenticator
 	})
 }
 
-func view(i objectentity.Object, actor string) publicapi.Object {
+func view(i objectentity.Object, canEdit bool) publicapi.Object {
 	var completed, spaceID *string
 	if i.SpaceID != "" {
 		spaceID = &i.SpaceID
@@ -113,7 +113,7 @@ func view(i objectentity.Object, actor string) publicapi.Object {
 		mode := publicapi.ObjectWorkConversionDefault(value)
 		preset = &mode
 	}
-	return publicapi.Object{WorkConversionDefault: preset, TemplateId: optional(i.TemplateID), TemplateVersion: templateVersion(i.TemplateVersion), TemplateNodeId: optional(i.TemplateNodeID), ParentId: parentID, RequiresProgressReset: i.RequiresProgressReset(), CanEdit: i.CanEdit(actor), SpaceId: spaceID, CompletedQuantity: completed, Id: i.ID, RepositoryId: i.RepositoryID, Name: i.Name, Description: i.Description, Type: i.Type, Quantity: i.Quantity, Unit: i.Unit, Status: publicapi.ObjectStatus(i.Status), SourceDocument: i.SourceDocument, SourceRevision: i.SourceRevision, SourceItemNo: i.SourceItemNo, SourcePages: i.SourcePages, MaterialCode: i.MaterialCode, CreatorId: i.CreatorID, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt}
+	return publicapi.Object{WorkConversionDefault: preset, TemplateId: optional(i.TemplateID), TemplateVersion: templateVersion(i.TemplateVersion), TemplateNodeId: optional(i.TemplateNodeID), ParentId: parentID, RequiresProgressReset: i.RequiresProgressReset(), CanEdit: canEdit, SpaceId: spaceID, CompletedQuantity: completed, Id: i.ID, RepositoryId: i.RepositoryID, Name: i.Name, Description: i.Description, Type: i.Type, Quantity: i.Quantity, Unit: i.Unit, Status: publicapi.ObjectStatus(i.Status), SourceDocument: i.SourceDocument, SourceRevision: i.SourceRevision, SourceItemNo: i.SourceItemNo, SourcePages: i.SourcePages, MaterialCode: i.MaterialCode, CreatorId: i.CreatorID, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt}
 }
 
 func writeError(w http.ResponseWriter, e error) bool {
@@ -150,7 +150,7 @@ func (s *objectServer) ListObjects(w http.ResponseWriter, r *http.Request, rid s
 	}
 	items := make([]publicapi.Object, 0, len(page.Items))
 	for _, i := range page.Items {
-		items = append(items, view(i, authentication.UserID(r.Context())))
+		items = append(items, view(i, i.ViewerCanEdit))
 	}
 	httptransport.WriteJSON(w, 200, publicapi.ObjectPage{Items: items, NextCursor: page.NextCursor})
 }
@@ -158,7 +158,7 @@ func (s *objectServer) ListObjects(w http.ResponseWriter, r *http.Request, rid s
 func (s *objectServer) GetObject(w http.ResponseWriter, r *http.Request, rid, id string) {
 	i, e := s.service.Get(r.Context(), authentication.UserID(r.Context()), rid, id)
 	if !writeError(w, e) {
-		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
+		httptransport.WriteJSON(w, 200, view(i, i.ViewerCanEdit))
 	}
 }
 
@@ -177,7 +177,7 @@ func (s *objectServer) CreateObject(w http.ResponseWriter, r *http.Request, rid 
 	c := objectentity.Content{ParentID: value(in.ParentId), SpaceID: value(in.SpaceId), CompletedQuantity: value(in.CompletedQuantity), Name: in.Name, Description: value(in.Description), Type: value(in.Type), Quantity: value(in.Quantity), Unit: value(in.Unit), SourceDocument: value(in.SourceDocument), SourceRevision: value(in.SourceRevision), SourceItemNo: value(in.SourceItemNo), SourcePages: value(in.SourcePages), MaterialCode: value(in.MaterialCode)}
 	i, e := s.service.Create(r.Context(), authentication.UserID(r.Context()), rid, p.IdempotencyKey, c)
 	if !writeError(w, e) {
-		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
+		httptransport.WriteJSON(w, 200, view(i, i.CanEdit(authentication.UserID(r.Context()))))
 	}
 }
 
@@ -191,7 +191,7 @@ func (s *objectServer) UpdateObject(w http.ResponseWriter, r *http.Request, rid,
 	u.ActorDisplayName = actor.Name
 	i, e := s.service.Update(r.Context(), actor.ID, rid, id, u)
 	if !writeError(w, e) {
-		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
+		httptransport.WriteJSON(w, 200, view(i, i.CanEdit(authentication.UserID(r.Context()))))
 	}
 }
 

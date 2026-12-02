@@ -30,7 +30,7 @@ func (f *storeFake) List(context.Context, repositoryentity.Repository, string, s
 	return spacedto.Page{}, nil
 }
 
-func (f *storeFake) Get(context.Context, repositoryentity.Repository, string) (spaceentity.Space, error) {
+func (f *storeFake) Get(context.Context, repositoryentity.Repository, string, string) (spaceentity.Space, error) {
 	f.calls++
 	return spaceentity.Space{}, nil
 }

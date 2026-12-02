@@ -9,8 +9,12 @@ import (
 	projectdb "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/firestore"
 	projectsource "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/repository"
 	projectapp "github.com/963sup/line-mini-app-bot/internal/business/project/application"
+	projectentity "github.com/963sup/line-mini-app-bot/internal/business/project/domain/entity"
 	spacestore "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore/space"
 	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
+	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 import (
@@ -78,7 +82,7 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 	}
 	repoStore := &repodb.Store{Client: client, ChannelID: channel, FormalOwner: organizations.FormalOwner}
 	repositories := &repoapp.Service{Store: repoStore}
-	store.RepositoryWritable = repoStore.CanContribute
+	store.AllowsRepository = repoStore.AllowsRepository
 	store.LookupVisibleRepositoryOwner = repositories.LookupVisibleOwner
 	draft := journalentity.Draft{RepositoryID: rid, WorkDate: time.Date(2026, 11, 18, 0, 0, 0, 0, time.UTC), Today: []journalentity.Work{{Name: "鋪設", Percent: 40}}}
 	entry, e := store.Create(ctx, journalWriter, "key", draft)
@@ -120,8 +124,46 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 	}
 
 	// A linked repository can become unavailable while the publishing group remains readable.
-	projects := &projectapp.Service{Store: &projectdb.Store{Client: client, ChannelID: channel}, Sources: projectsource.Sources{Repositories: repositories}}
+	projectStore := &projectdb.Store{Client: client, ChannelID: channel, OrganizationVisible: organizations.VisibleTo}
+	projects := &projectapp.Service{Store: projectStore, AuthorizeOrganization: projectStore.AuthorizeOrganization, Sources: projectsource.Sources{Repositories: repositories}}
 	store.LookupVisibleProjectOwnerID = projects.LookupVisibleOwnerID
+	store.CheckProject = projectStore.CheckReference
+	t.Run("project reference must remain visible at commit and replay", func(t *testing.T) {
+		project, err := projects.Create(ctx, journalWriter, "organization", owner, "journal-project-reference", projectentity.Content{Title: "工地"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		publisher := store
+		projectDraft := draft
+		projectDraft.Today = []journalentity.Work{{Name: "現場", Reference: &journalentity.Reference{Kind: "project", ID: project.ID}}}
+		published, err := publisher.Create(ctx, journalWriter, "visible-project", projectDraft)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Preserve the successful lookup but remove the source before either commit.
+		publisher.LookupVisibleProjectOwnerID = func(context.Context, string, string, string, string) (string, error) { return owner, nil }
+		if _, err := store.root().Collection("organizations").Doc(owner).Collection("projects").Doc(project.ID).Delete(ctx); err != nil {
+			t.Fatal(err)
+		}
+		entries := store.repositoryEntries(rid)
+		receipts := store.root().Collection("journalReceipts")
+		for _, key := range []string{"visible-project", "missing-project"} {
+			id := firestorekey.Digest([]byte(journalWriter + "\x00" + key))[:32]
+			if _, err := publisher.Create(ctx, journalWriter, key, projectDraft); !errors.Is(err, journalentity.ErrNotFound) {
+				t.Fatal("reference outlived project", err)
+			}
+			for _, ref := range []*firestore.DocumentRef{entries.Doc(id), receipts.Doc(id)} {
+				row, err := ref.Get(ctx)
+				if id == published.ID {
+					if err != nil || !row.UpdateTime.Equal(row.CreateTime) {
+						t.Fatal("replay changed document", err)
+					}
+				} else if status.Code(err) != codes.NotFound {
+					t.Fatal("denial left document", err)
+				}
+			}
+		}
+	})
 	draft.Today[0].Reference = &journalentity.Reference{Kind: "repository", ID: rid}
 	objectID, childID, spaceID := strings.Repeat("c", 32), strings.Repeat("d", 32), strings.Repeat("e", 32)
 	object := repo.Collection("objects").Doc(objectID)
@@ -226,9 +268,46 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 	if _, err := store.Create(ctx, journalWriter, "legacy-rejected", legacy.Draft); !errors.Is(err, journalentity.ErrInput) {
 		t.Fatalf("legacy write accepted: %v", err)
 	}
+	store.AllowsGroup = func(_ *firestore.Transaction, _ *firestore.DocumentRef, actor, group string) (bool, error) {
+		return actor == journalWriter && group == g, nil
+	}
 	page, err := store.List(ctx, journalWriter, journaldto.Filter{GroupID: g, WorkDate: "2026-11-18"})
 	if err != nil || len(page.Items) != 1 || page.Items[0].ID != legacy.ID {
 		t.Fatalf("legacy list failed: %+v %v", page, err)
+	}
+	const reader = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+	if err := repoStore.SetCollaboration(ctx, rid, journalWriter, reader, "read"); err != nil {
+		t.Fatal(err)
+	}
+	if value, err := store.Get(ctx, reader, entry.ID); err != nil || value.ID != entry.ID {
+		t.Fatalf("read collaborator detail: %+v %v", value, err)
+	}
+	readerFilter := journaldto.Filter{RepositoryID: rid, WorkDate: "2026-11-18"}
+	readerPage, err := store.List(ctx, reader, readerFilter)
+	if err != nil || len(readerPage.Items) != 20 || readerPage.NextCursor == "" {
+		t.Fatalf("read collaborator first page: %d %v", len(readerPage.Items), err)
+	}
+	readerFilter.Cursor = readerPage.NextCursor
+	if page, err := store.List(ctx, reader, readerFilter); err != nil || len(page.Items) == 0 || page.Items[len(page.Items)-1].ID != entry.ID || page.NextCursor != "" {
+		t.Fatalf("read collaborator continuation: %+v %v", page, err)
+	}
+	kind, visibleOwner, err := repositories.LookupVisibleOwner(ctx, reader, rid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale := store
+	stale.LookupVisibleRepositoryOwner = func(context.Context, string, string) (string, string, error) { return kind, visibleOwner, nil }
+	if err := repoStore.SetCollaboration(ctx, rid, journalWriter, reader, ""); err != nil {
+		t.Fatal(err)
+	}
+	if value, err := stale.Get(ctx, reader, entry.ID); !errors.Is(err, journalentity.ErrNotFound) || value.ID != "" {
+		t.Fatalf("stale detail: %+v %v", value, err)
+	}
+	if page, err := stale.List(ctx, reader, journaldto.Filter{RepositoryID: rid}); !errors.Is(err, journalentity.ErrNotFound) || len(page.Items) != 0 {
+		t.Fatalf("stale repository listing: %+v %v", page, err)
+	}
+	if page, err := stale.List(ctx, reader, readerFilter); !errors.Is(err, journalentity.ErrNotFound) || len(page.Items) != 0 || page.NextCursor != "" {
+		t.Fatalf("stale repository continuation: %+v %v", page, err)
 	}
 	_, e = repo.Update(ctx, []firestore.Update{{Path: "status", Value: "INACTIVE"}})
 	if e != nil {

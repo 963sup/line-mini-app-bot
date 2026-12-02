@@ -15,7 +15,7 @@ import (
 type TemplateStore interface {
 	CreateTemplate(context.Context, repositorydto.ContentScope, string, string, objectdto.TemplateCreation) (objectdto.Template, error)
 	ListTemplates(context.Context, repositorydto.ContentScope, string, string) (objectdto.TemplatePage, error)
-	GetTemplate(context.Context, repositorydto.ContentScope, string) (objectdto.Template, error)
+	GetTemplate(context.Context, repositorydto.ContentScope, string, string) (objectdto.Template, error)
 	InstantiateTemplate(context.Context, repositorydto.ContentScope, string, string, objectdto.Template, string, []objectentity.Content, ...[]template.Node) (objectdto.TemplateInstance, error)
 }
 

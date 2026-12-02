@@ -37,6 +37,10 @@ func (s *server) SearchExplore(w http.ResponseWriter, r *http.Request, params pu
 	if !ok {
 		return
 	}
+	if string(params.Type) != string(publicapi.ExploreItemTypeRepository) {
+		httptransport.WriteServiceError(w, http.StatusBadRequest, "invalid_request", "搜尋類型無效。", searchquery.ErrInput)
+		return
+	}
 	cursor := ""
 	if params.Cursor != nil {
 		cursor = *params.Cursor

@@ -138,7 +138,7 @@ func (s *Summary) unsendOperation(ctx context.Context, g, id string) error {
 	}
 	// Saving a result checks the tombstone in its own transaction.
 	query := root.Collection("summaryJobs").Where("Sources", "array-contains", id).Limit(100)
-	return s.cleanPages(ctx, query, func(tx *firestore.Transaction, ref *firestore.DocumentRef) error {
+	return s.cleanPages(ctx, query, nil, func(tx *firestore.Transaction, ref *firestore.DocumentRef) error {
 		return tx.Update(ref, []firestore.Update{
 			{Path: "Result", Value: ""},
 			{Path: "Sources", Value: []string{}},
@@ -195,7 +195,7 @@ func (s *Summary) claimOperation(ctx context.Context, g, id string) (summaryenti
 		if e = decodeJob(d, &j); e != nil {
 			return e
 		}
-		if j.Status == "done" || j.Status == "disabled" || j.Status == "expired" {
+		if j.Status != "pending" || (j.Kind != "summary" && j.Kind != "purge") {
 			return nil
 		}
 		now := time.Now()
@@ -214,21 +214,40 @@ func (s *Summary) claimOperation(ctx context.Context, g, id string) (summaryenti
 }
 
 func (s *Summary) messagesOperation(ctx context.Context, j summaryentity.Job) ([]messagecollection.Message, error) {
-	// One range/order field: no composite index required. Filter epochs and TTL in code.
-	docs, e := s.group(j.GroupID).Collection("summaryMessages").Where("OccurredAt", ">=", j.Cutoff.Add(-24*time.Hour)).Where("OccurredAt", "<=", j.Cutoff).OrderBy("OccurredAt", firestore.Desc).Limit(100).Documents(ctx).GetAll()
-	if e != nil {
-		return nil, e
-	}
-	result := make([]messagecollection.Message, 0, len(docs))
-	now := time.Now()
-	for i := len(docs) - 1; i >= 0; i-- {
-		var m messagecollection.Message
-		if e := decodeMessage(docs[i], &m); e != nil {
-			return nil, e
+	root := s.group(j.GroupID)
+	var result []messagecollection.Message
+	err := s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		job, err := transactionJob(tx, root.Collection("summaryJobs").Doc(j.ID))
+		if err != nil {
+			return err
 		}
-		if m.Epoch == j.Epoch && !m.Deleted && m.ExpireAt.After(now) {
-			result = append(result, m)
+		st, err := existingState(tx, root)
+		if err != nil {
+			return err
 		}
+		now := time.Now()
+		if !holdsLease(job, j.Lease, now) || !publishable(job, st, now) {
+			return errors.New("summary source read no longer authorized")
+		}
+		query := root.Collection("summaryMessages").Where("OccurredAt", ">=", job.Cutoff.Add(-24*time.Hour)).Where("OccurredAt", "<=", job.Cutoff).OrderBy("OccurredAt", firestore.Desc).Limit(100)
+		docs, err := tx.Documents(query).GetAll()
+		if err != nil {
+			return err
+		}
+		result = make([]messagecollection.Message, 0, len(docs))
+		for i := len(docs) - 1; i >= 0; i-- {
+			var m messagecollection.Message
+			if err := decodeMessage(docs[i], &m); err != nil {
+				return err
+			}
+			if m.Epoch == job.Epoch && !m.Deleted && m.ExpireAt.After(now) {
+				result = append(result, m)
+			}
+		}
+		return nil
+	}, firestore.ReadOnly)
+	if err != nil {
+		return nil, err
 	}
 	return result, nil
 }
@@ -285,8 +304,11 @@ func (s *Summary) saveResultOperation(ctx context.Context, j summaryentity.Job) 
 		if err != nil {
 			return err
 		}
+		if stored.Status != "pending" {
+			return nil
+		}
 		now := time.Now()
-		if stored.Lease != j.Lease || !stored.LeaseUntil.After(now) {
+		if !holdsLease(stored, j.Lease, now) {
 			return errors.New("summary lease changed")
 		}
 		if !publishable(stored, st, now) || !j.ExpireAt.After(now) {
@@ -313,7 +335,11 @@ func transactionJob(tx *firestore.Transaction, ref *firestore.DocumentRef) (summ
 }
 
 func publishable(j summaryentity.Job, st chatState, now time.Time) bool {
-	return j.Status == "pending" && j.Epoch == st.Epoch && j.ExpireAt.After(now)
+	return j.Kind == "summary" && j.Status == "pending" && j.Epoch == st.Epoch && j.ExpireAt.After(now)
+}
+
+func holdsLease(stored summaryentity.Job, lease string, now time.Time) bool {
+	return stored.Status == "pending" && lease != "" && stored.Lease == lease && stored.LeaseUntil.After(now)
 }
 
 func (s *Summary) markDoneOperation(ctx context.Context, j summaryentity.Job) error {
@@ -323,7 +349,10 @@ func (s *Summary) markDoneOperation(ctx context.Context, j summaryentity.Job) er
 		if err != nil {
 			return err
 		}
-		if stored.Lease != j.Lease {
+		if stored.Status != "pending" {
+			return nil
+		}
+		if !holdsLease(stored, j.Lease, time.Now()) {
 			return errors.New("summary lease changed")
 		}
 		return tx.Update(ref, []firestore.Update{{Path: "Status", Value: "done"}, {Path: "Result", Value: ""}, {Path: "LeaseUntil", Value: time.Time{}}})
@@ -344,11 +373,14 @@ func (s *Summary) canPublishOperation(ctx context.Context, j summaryentity.Job) 
 		if err != nil {
 			return err
 		}
-		now := time.Now()
-		if stored.Status == "pending" && stored.Lease != "" && !stored.LeaseUntil.After(now) {
-			return errors.New("summary lease expired")
+		if stored.Status != "pending" {
+			return nil
 		}
-		if !publishable(stored, st, now) || stored.Lease != j.Lease || stored.Result != j.Result {
+		now := time.Now()
+		if !holdsLease(stored, j.Lease, now) {
+			return errors.New("summary lease not held")
+		}
+		if !publishable(stored, st, now) || stored.Result != j.Result {
 			return nil
 		}
 		// Unstarted jobs have no sources yet. The revision is a fast path for
@@ -365,9 +397,27 @@ func (s *Summary) canPublishOperation(ctx context.Context, j summaryentity.Job) 
 
 func (s *Summary) purgePriorEpochsOperation(ctx context.Context, j summaryentity.Job) error {
 	root := s.group(j.GroupID)
+	if j.ID == "" || j.Lease == "" {
+		return errors.New("missing purge authority")
+	}
+	authorize := func(tx *firestore.Transaction) error {
+		stored, err := transactionJob(tx, root.Collection("summaryJobs").Doc(j.ID))
+		if err != nil {
+			return err
+		}
+		st, err := existingState(tx, root)
+		if err != nil {
+			return err
+		}
+		now := time.Now()
+		if stored.Epoch > st.Epoch || stored.Kind != "purge" || stored.Epoch != j.Epoch || !holdsLease(stored, j.Lease, now) || !stored.ExpireAt.After(now) {
+			return errors.New("purge job no longer authorized")
+		}
+		return nil
+	}
 	for _, collection := range []string{"summaryMessages", "summaryJobs"} {
 		query := root.Collection(collection).Where("Epoch", "<", j.Epoch).Limit(200)
-		if err := s.cleanPages(ctx, query, func(tx *firestore.Transaction, ref *firestore.DocumentRef) error {
+		if err := s.cleanPages(ctx, query, authorize, func(tx *firestore.Transaction, ref *firestore.DocumentRef) error {
 			return tx.Delete(ref)
 		}); err != nil {
 			return err
@@ -377,10 +427,15 @@ func (s *Summary) purgePriorEpochsOperation(ctx context.Context, j summaryentity
 }
 
 // cleanPages retries selection and mutation together when a matching document changes.
-func (s *Summary) cleanPages(ctx context.Context, query firestore.Query, apply func(*firestore.Transaction, *firestore.DocumentRef) error) error {
+func (s *Summary) cleanPages(ctx context.Context, query firestore.Query, authorize func(*firestore.Transaction) error, apply func(*firestore.Transaction, *firestore.DocumentRef) error) error {
 	for {
 		var empty bool
 		err := s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+			if authorize != nil {
+				if err := authorize(tx); err != nil {
+					return err
+				}
+			}
 			docs, err := tx.Documents(query).GetAll()
 			if err != nil {
 				return err

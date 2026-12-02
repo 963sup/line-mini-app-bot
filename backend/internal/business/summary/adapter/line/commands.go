@@ -44,7 +44,7 @@ func (b *Summary) Reply(ctx context.Context, event webhook.EventInterface) (line
 		if err != nil {
 			return linetransport.Reply{}, true, err
 		}
-		if j.Status == "expired" || j.Status == "done" {
+		if j.Kind != "summary" || j.Status != "pending" {
 			return linetransport.Reply{}, true, nil
 		}
 		if err := b.Queue.Enqueue(ctx, j); err != nil {

@@ -3,8 +3,8 @@ package firestore
 import (
 	"context"
 	"errors"
+	summaryentity "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/summarization"
 	"log/slog"
-	"strings"
 	"time"
 
 	"cloud.google.com/go/firestore"
@@ -53,8 +53,8 @@ func (s *Summary) RecoverPending(ctx context.Context, run func(context.Context, 
 		if group == nil || group.Parent.Path != groups.Path {
 			return errors.New("summary recovery outside configured channel")
 		}
-		var job jobDocument
-		if err := doc.DataTo(&job); err != nil || job.ID != doc.Ref.ID || job.GroupID == "" || strings.Contains(job.GroupID, "/") || s.group(job.GroupID).Path != group.Path {
+		var job summaryentity.Job
+		if err := decodeJob(doc, &job); err != nil {
 			failures = append(failures, errors.New("invalid summary recovery document"))
 			continue
 		}

@@ -9,7 +9,7 @@ LINE MINI App Bot is a Go and Next.js monorepo that integrates the LINE Messagin
 | `backend/`          | Go business modules, identity, platform adapters, transport, and wiring |
 | `api/`              | OpenAPI contracts, code generation configuration, and TypeScript client |
 | `frontend/miniapp/` | Next.js Pages Router MINI App                                           |
-| `assets/`           | Application assets, including LINE Rich Menu assets                     |
+| `backend/assets/`   | Application assets, including LINE Rich Menu assets                     |
 | `scripts/db/`       | Firestore configuration tools                                           |
 | `docs/`             | Current engineering documentation                                       |
 

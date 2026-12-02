@@ -53,7 +53,7 @@ func DeliverQuantityEvents(ctx context.Context, store objectport.QuantityEvents,
 			err = publish(attempt, item.ID, item.Revision)
 		}
 		if err == nil {
-			err = store.AcknowledgeQuantityEvent(attempt, item.ID)
+			err = store.AcknowledgeQuantityEvent(attempt, item)
 		}
 		cancel()
 		if err != nil {

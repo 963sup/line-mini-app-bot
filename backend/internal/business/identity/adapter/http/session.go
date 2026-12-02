@@ -3,6 +3,7 @@ package identityhttp
 import (
 	"encoding/json"
 	"errors"
+	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
 	"io"
 	"mime"
 	"net/http"
@@ -28,7 +29,7 @@ func (a *Authenticator) sessionReady(w http.ResponseWriter) bool {
 
 func sessionOrigin(w http.ResponseWriter, r *http.Request) bool {
 	// Cloud Run terminates TLS before Go. Never trust X-Forwarded-Host or arbitrary origins.
-	if r.Header.Get("Origin") != "https://"+r.Host || http.NewCrossOriginProtection().Check(r) != nil {
+	if len(r.Header.Values("Origin")) != 1 || r.Header.Get("Origin") != "https://"+r.Host || http.NewCrossOriginProtection().Check(r) != nil {
 		httptransport.WriteAPIError(w, 403, "forbidden", "請從原網站操作。")
 		return false
 	}
@@ -36,7 +37,7 @@ func sessionOrigin(w http.ResponseWriter, r *http.Request) bool {
 }
 
 func (a *Authenticator) sessionError(w http.ResponseWriter, err error) {
-	if errors.Is(err, session.ErrCSRF) {
+	if errors.Is(err, session.ErrCSRF) || errors.Is(err, identitydomain.ErrInactiveAccount) {
 		httptransport.WriteAPIError(w, 403, "forbidden", "請重新驗證後再操作。")
 		return
 	}
@@ -105,7 +106,7 @@ func (a *Authenticator) createSession(w http.ResponseWriter, r *http.Request) {
 	if len(cookies) == 1 {
 		previous = cookies[0].Value
 	}
-	value, token, csrf, err := a.Sessions.Create(r.Context(), session.User(user), previous)
+	value, token, csrf, err := a.Sessions.Create(r.Context(), session.User(user), previous, accountID)
 	if err != nil {
 		a.sessionError(w, err)
 		return
@@ -150,7 +151,12 @@ func (a *Authenticator) deleteSession(w http.ResponseWriter, r *http.Request) {
 		a.sessionError(w, session.ErrInvalid)
 		return
 	}
-	if err := a.Sessions.Revoke(r.Context(), cookies[0].Value, r.Header.Get("X-CSRF-Token")); err != nil {
+	tokens := r.Header.Values("X-CSRF-Token")
+	if len(tokens) != 1 {
+		a.sessionError(w, session.ErrCSRF)
+		return
+	}
+	if err := a.Sessions.Revoke(r.Context(), cookies[0].Value, tokens[0]); err != nil {
 		a.sessionError(w, err)
 		return
 	}
@@ -196,7 +202,7 @@ func (a *Authenticator) refreshSession(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	value, err := a.Sessions.Refresh(r.Context(), cookies[0].Value, tokens[0])
+	value, err := a.Sessions.Refresh(r.Context(), cookies[0].Value, tokens[0], accountID)
 	if err != nil {
 		a.sessionError(w, err)
 		return

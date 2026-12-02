@@ -3,7 +3,7 @@
     "/api/v1/repositories/{repositoryId}/spaces": {
       "get": {
         "operationId": "listRepositorySpaces",
-        "summary": "Read repository-owned business spaces as a current repository member",
+        "summary": "Read repository-owned business spaces with repository Read access",
         "security": [
           {
             "bearerAuth": []
@@ -67,7 +67,7 @@
       },
       "post": {
         "operationId": "createRepositorySpace",
-        "summary": "Create a repository-owned business space using a scoped idempotency key",
+        "summary": "Create a repository-owned business space with Write access and a scoped idempotency key",
         "security": [
           {
             "bearerAuth": []
@@ -153,7 +153,7 @@
     "/api/v1/repositories/{repositoryId}/spaces/{id}": {
       "get": {
         "operationId": "getRepositorySpace",
-        "summary": "Read repository-owned business spaces as a current repository member",
+        "summary": "Read repository-owned business spaces with repository Read access",
         "security": [
           {
             "bearerAuth": []

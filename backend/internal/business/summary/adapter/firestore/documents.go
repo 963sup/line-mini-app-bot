@@ -6,6 +6,9 @@ import (
 )
 
 import (
+	"errors"
+	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
+	"strings"
 	"time"
 
 	"cloud.google.com/go/firestore"
@@ -23,6 +26,9 @@ func decodeMessage(snap *firestore.DocumentSnapshot, target *messagecollection.M
 	var value messageDocument
 	if err := snap.DataTo(&value); err != nil {
 		return err
+	}
+	if value.ID == "" || snap.Ref.ID != firestorekey.Encode(value.ID) {
+		return errors.New("summary message identity mismatch")
 	}
 	*target = messagecollection.Message(value)
 	return nil
@@ -42,6 +48,10 @@ func decodeJob(snap *firestore.DocumentSnapshot, target *summaryentity.Job) erro
 	var value jobDocument
 	if err := snap.DataTo(&value); err != nil {
 		return err
+	}
+	group := snap.Ref.Parent.Parent
+	if group == nil || value.ID != snap.Ref.ID || value.GroupID == "" || strings.Contains(value.GroupID, "/") || group.ID != firestorekey.Encode(value.GroupID) {
+		return errors.New("summary job identity mismatch")
 	}
 	*target = summaryentity.Job(value)
 	return nil

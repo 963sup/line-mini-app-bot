@@ -48,9 +48,9 @@ func (s *store) List(context.Context, repositoryentity.Repository, string, strin
 	return spacedto.Page{Items: []spaceentity.Space{}}, nil
 }
 
-func (s *store) Get(context.Context, repositoryentity.Repository, string) (spaceentity.Space, error) {
+func (s *store) Get(_ context.Context, r repositoryentity.Repository, actor, id string) (spaceentity.Space, error) {
 	s.calls++
-	return spaceentity.Space{}, spaceentity.ErrNotFound
+	return spaceentity.Space{ID: id, RepositoryID: r.ID, Name: "一樓", CreatorID: actor, Version: 1}, nil
 }
 
 func (s *store) Create(ctx context.Context, r repositoryentity.Repository, actor, key, name string) (spaceentity.Space, error) {
@@ -68,6 +68,9 @@ func TestHTTPAuthorityAndIDBoundary(t *testing.T) {
 	}{
 		{"unauthenticated", "GET", path, "", 401, true, false},
 		{"current membership denied", "GET", path, "", 404, false, true},
+		{"detail", "GET", path + "/" + strings.Repeat("c", 32), "", 200, false, false},
+		{"denied detail", "GET", path + "/" + strings.Repeat("c", 32), "", 404, false, true},
+		{"denied create", "POST", path, `{"name":"一樓"}`, 404, false, true},
 		{"list", "GET", path, "", 200, false, false},
 		{"create", "POST", path, `{"name":" 一樓 "}`, 200, false, false},
 		{"client actor not trusted", "POST", path, `{"name":"x","userId":"attacker"}`, 400, false, false},

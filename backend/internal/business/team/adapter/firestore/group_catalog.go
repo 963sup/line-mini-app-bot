@@ -29,17 +29,7 @@ func (s GroupCatalog) Get(ctx context.Context, actor, id string) (teamentity.Gro
 		return teamentity.Group{}, teamentity.ErrNotFound
 	}
 	result, err := firestoretx.RunChannel(ctx, s.DB, s.Channel, organizationentity.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*teamentity.Group, error) {
-		room, err := firestoretx.Read[roomDocument](tx, root.Collection("teamLineGroups").Doc(id))
-		if status.Code(err) == codes.NotFound {
-			return nil, nil
-		}
-		if err != nil {
-			return nil, err
-		}
-		if !validTeamID(room.TeamID) || room.LineDisconnected {
-			return nil, nil
-		}
-		return s.readGroup(tx, root, actor, room.TeamID, id)
+		return s.groupByRoom(tx, root, actor, id)
 	})
 	if err != nil {
 		return teamentity.Group{}, err
@@ -48,6 +38,29 @@ func (s GroupCatalog) Get(ctx context.Context, actor, id string) (teamentity.Gro
 		return teamentity.Group{}, teamentity.ErrNotFound
 	}
 	return *result, nil
+}
+
+// AllowsGroup checks the current room binding and formal membership in the caller's snapshot.
+func (s GroupCatalog) AllowsGroup(tx *firestore.Transaction, root *firestore.DocumentRef, actor, id string) (bool, error) {
+	if actor == "" || !lineid.ValidGroup(id) || root.Path != s.DB.Collection("channels").Doc(s.Channel).Path {
+		return false, nil
+	}
+	group, err := s.groupByRoom(tx, root, actor, id)
+	return group != nil, err
+}
+
+func (s GroupCatalog) groupByRoom(tx *firestore.Transaction, root *firestore.DocumentRef, actor, id string) (*teamentity.Group, error) {
+	room, err := firestoretx.Read[roomDocument](tx, root.Collection("teamLineGroups").Doc(id))
+	if status.Code(err) == codes.NotFound {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !validTeamID(room.TeamID) || room.LineDisconnected {
+		return nil, nil
+	}
+	return s.readGroup(tx, root, actor, room.TeamID, id)
 }
 
 func (s GroupCatalog) readGroup(tx *firestore.Transaction, root *firestore.DocumentRef, actor, id, groupID string) (*teamentity.Group, error) {

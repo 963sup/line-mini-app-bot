@@ -315,3 +315,27 @@ func (s Store) FormalOwner(tx *firestore.Transaction, root *firestore.DocumentRe
 	}
 	return owner, err
 }
+
+// OwnedOrganizations returns candidate owners for repository discovery.
+func (s Store) OwnedOrganizations(ctx context.Context, actor string) ([]string, error) {
+	var owned []string
+	err := s.DB.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		root := s.DB.Collection("channels").Doc(s.Channel)
+		ids, err := s.ParentIDs(tx, root, "organization", actor)
+		if err != nil {
+			return err
+		}
+		owned = nil
+		for _, id := range ids {
+			owner, err := s.FormalOwner(tx, root, id)
+			if err != nil {
+				return err
+			}
+			if owner == actor {
+				owned = append(owned, id)
+			}
+		}
+		return nil
+	}, firestore.ReadOnly)
+	return owned, err
+}
