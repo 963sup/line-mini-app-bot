@@ -4,11 +4,35 @@
 
 - **Objective**。在同庫維護具穩定連結及可追溯修訂的知識頁。
 - **Requirements**。提供目錄、頁面建立、閱讀、修改及版本歷史。
-- **Boundary**。Wiki 擁有 Page 與 Revision，Repository 提供庫範圍。Wiki 搜尋屬後續提案。
+
+### Bounded Context — 單一界限上下文
+
+| 責任面向 | 本領域的界定                                                             |
+| -------- | ------------------------------------------------------------------------ |
+| 業務目的 | 在同庫維護具穩定連結及可追溯修訂的知識頁。                               |
+| 責任分界 | Wiki 擁有 Page 與 Revision，Repository 提供庫範圍。Wiki 搜尋屬後續提案。 |
+
+用例流程：提交頁面修訂。
+
+```mermaid
+flowchart TD
+  input["庫、PageID、目前版本與 Markdown 內容"] --> decision{"具庫寫權且版本仍相符？"}
+  decision -->|是| accept["同一交易保存頁面與 Revision"]
+  decision -->|否| reject["版本衝突回 409，前端保留草稿"]
+```
 
 庫內 Wiki 搜尋是後續提案。先按當前頁面標題搜尋，以固定 PageID 開啟結果。若新增 slug，須先定義更名與舊連結的行為。搜尋及開啟結果時都重新核對目前庫讀權。搜尋摘要限當前頁面，歷史與正文沿用既有讀取流程。 [Search](search.md)
 
 ## 主體、資源與所有權
+
+### Ubiquitous Language — 通用語言
+
+| 領域用語 | 在本頁的意思                 |
+| -------- | ---------------------------- |
+| Page     | 庫內可編輯的頁面             |
+| Revision | 以版本識別的一次頁面修訂     |
+| PageID   | 頁面在庫內的穩定識別         |
+| 草稿     | 使用者尚未成功提交的編輯內容 |
 
 - **Actor**。有效庫讀者、協作者及修訂作者。
 - **Resource**。庫內 PageID、標題、Markdown 內容與以版本識別的 Revision。
@@ -26,7 +50,7 @@
 - **Lifecycle**。頁面建立後可更名及修訂，舊 ID 繼續指向該頁且歷史仍可讀。
 - **Exception**。版本衝突回 409，前端保留草稿以比對。撤權後不能讀舊修訂。
 
-Wiki 模組的用例在同一交易保存頁面與修訂，Repository 提供庫存取資格。頁面沿用 PageID、修訂版本及已保存的作者識別。讀取舊修訂仍須核對讀者當下的庫權。[現行 Wiki 交易](../../backend/internal/business/wiki/adapter/firestore/wiki.go)
+Wiki 模組的用例在同一交易保存頁面與修訂，Repository 提供庫存取資格。頁面沿用 PageID、修訂版本及已保存的作者識別。讀取舊修訂仍須核對讀者當下的庫權。[現行 Wiki 交易](../../backend/internal/business/wiki/internal/adapter/firestore/wiki.go)
 
 Wiki 以渠道與 RepositoryID 定位，是庫內共同維護的知識頁集合。Issue 追蹤工作，Discussion 保存對話，Object 保存工程資料；三者都不擁有 Page。庫讀者可讀頁與歷史，庫協作者可建立及編輯他人頁面，每次操作核對當前庫權。Revision 以 PageID 及遞增版本定位，提交後不可改寫。頁面建立與修訂提交是可從歷史重建的業務事件。持久化採現有交易能力，無 Git 分支或合併要求。
 
@@ -45,8 +69,27 @@ Wiki 以渠道與 RepositoryID 定位，是庫內共同維護的知識頁集合�
 ## 介面、依賴與時序
 
 - **Interface**。repository.wiki 供目錄、頁面及歷史操作，前端呼叫端見清冊。
-- **Dependency**。Repository 提供庫資格，Go 核對狀態與版本，前端呈現及編輯。
 - **Sequence**。驗證庫權 → 讀取或交易核對版本 → 保存頁面及修訂 → 回傳結果。
+
+### Context Mapping — 上下文映射
+
+箭頭由資料或決策的提供方指向使用方。
+
+```mermaid
+flowchart LR
+  n0["Repository"]
+  n1["Wiki"]
+  n2["MINI App"]
+  n0 -->|"庫資格"| n1
+  n1 -->|"頁面內容與修訂資料"| n2
+```
+
+| 提供方     | 使用方   | 交換的資料或決策   |
+| ---------- | -------- | ------------------ |
+| Repository | Wiki     | 庫資格             |
+| Wiki       | MINI App | 頁面內容與修訂資料 |
+
+[領域實作](../../backend/internal/business/wiki/) · [消費端介面](../../backend/internal/business/wiki/internal/application/port/) · [服務接線](../../backend/internal/bootstrap/repository.go)
 
 ### 操作與呼叫端清冊
 
@@ -54,14 +97,20 @@ Wiki 以渠道與 RepositoryID 定位，是庫內共同維護的知識頁集合�
 
 能力鍵為 `repository.wiki`。[契約清冊](../../api/contract/capabilities.json)
 
+### 從公開契約追到業務實作
+
+| 能力              | 契約                                                  | 傳輸介面                                                                     | 業務規則或用例                                                       |
+| ----------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `repository.wiki` | [請求與回應](../../api/contract/repository/wiki.yaml) | [入口](../../backend/internal/business/wiki/internal/adapter/http/routes.go) | [核心](../../backend/internal/business/wiki/internal/domain/wiki.go) |
+
 ## 驗收案例與待決事項
 
-核對存取順序，以及建立請求在頁面改版後重送時不新增修訂。[Wiki 用例測試](../../backend/internal/business/wiki/application/wiki_test.go)
+核對存取順序，以及建立請求在頁面改版後重送時不新增修訂。[Wiki 用例測試](../../backend/internal/business/wiki/internal/application/wiki_test.go)
 
 ### 規則驗收對照
 
-| 情境             | 預期結果                                                                   | 證據或完成條件                                                                                                                |
-| ---------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| 存取、修訂與撤權 | 資料查詢先驗證當前庫權。版本更新保留歷史，撤權後舊連結不能取得正文或修訂。 | [測試原始碼](../../backend/internal/business/wiki/adapter/http/routes_test.go)中的 `TestWikiMembershipAndRevisions`           |
-| 建立重送         | 建立後改版，再重送原建立鍵時回相同頁面，無新修訂。                         | [測試原始碼](../../backend/internal/business/wiki/application/wiki_test.go)中的 `TestCreateReplayAfterEditDoesNotAddRevision` |
-| 前端編輯衝突     | 建立失敗沿用原請求重送，過期版本的回應保留原草稿。                         | [測試原始碼](../../frontend/miniapp/tests/repository_editors.test.tsx)中的 「Wiki creation retries the same request」         |
+| 情境             | 預期結果                                                                   | 證據或完成條件                                                                                                                         |
+| ---------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| 存取、修訂與撤權 | 資料查詢先驗證當前庫權。版本更新保留歷史，撤權後舊連結不能取得正文或修訂。 | [測試原始碼](../../backend/internal/business/wiki/internal/adapter/http/routes_test.go)中的 `TestWikiMembershipAndRevisions`           |
+| 建立重送         | 建立後改版，再重送原建立鍵時回相同頁面，無新修訂。                         | [測試原始碼](../../backend/internal/business/wiki/internal/application/wiki_test.go)中的 `TestCreateReplayAfterEditDoesNotAddRevision` |
+| 前端編輯衝突     | 建立失敗沿用原請求重送，過期版本的回應保留原草稿。                         | [測試原始碼](../../frontend/miniapp/tests/repository_editors.test.tsx)中的 「Wiki creation retries the same request」                  |

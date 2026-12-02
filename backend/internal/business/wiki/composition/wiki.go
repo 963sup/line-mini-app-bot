@@ -1,0 +1,34 @@
+// Package composition exposes Wiki's HTTP registration to bootstrap.
+package composition
+
+import (
+	"context"
+	"net/http"
+
+	"cloud.google.com/go/firestore"
+	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization"
+	"github.com/963sup/line-mini-app-bot/internal/business/repository"
+	wikidb "github.com/963sup/line-mini-app-bot/internal/business/wiki/internal/adapter/firestore"
+	wikihttp "github.com/963sup/line-mini-app-bot/internal/business/wiki/internal/adapter/http"
+	wikiapp "github.com/963sup/line-mini-app-bot/internal/business/wiki/internal/application"
+)
+
+type Dependencies struct {
+	Repositories interface {
+		ContentScope(context.Context, string, string) (repository.ContentScope, error)
+	}
+	AllowsRepository func(*firestore.Transaction, string, string, string, auth.RepositoryPermission) (bool, error)
+}
+
+func Register(mux *http.ServeMux, auth interface {
+	Authenticate(http.ResponseWriter, *http.Request) (string, string, bool)
+}, client *firestore.Client, channel string, deps Dependencies) {
+	var service *wikiapp.Service
+	if client != nil && deps.Repositories != nil {
+		service = &wikiapp.Service{
+			Repositories: deps.Repositories,
+			Store:        &wikidb.Store{Client: client, ChannelID: channel, AllowsRepository: deps.AllowsRepository},
+		}
+	}
+	wikihttp.Register(mux, service, auth)
+}

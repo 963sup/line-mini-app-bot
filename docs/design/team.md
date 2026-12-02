@@ -4,11 +4,36 @@
 
 - **Objective**。維護團隊治理及與外部聊天室的連結。
 - **Requirements**。支援啟用、調整管理歸屬、群組查詢及團隊指派相關流程。
-- **Boundary**。Team 擁有團隊狀態，Membership 持有成員資格，LINE Group 只是外部聊天室。
+
+### Bounded Context — 單一界限上下文
+
+| 責任面向 | 本領域的界定                                                            |
+| -------- | ----------------------------------------------------------------------- |
+| 業務目的 | 維護團隊治理及與外部聊天室的連結。                                      |
+| 責任分界 | Team 擁有團隊狀態，Membership 持有成員資格，LINE Group 只是外部聊天室。 |
+
+用例流程：連結團隊與聊天室。
+
+```mermaid
+flowchart TD
+  input["團隊、操作者、群組觀察及綁定同意"] --> decision{"上層資格、指定設定人及群組條件符合？"}
+  decision -->|是| accept["交易提交團隊綁定"]
+  decision -->|否| reject["拒絕並保留既有綁定"]
+```
 
 Team 擁有團隊識別、管理歸屬與聊天室連結。外部 LINE Group 提供聊天情境。
 
 ## 主體、資源與所有權
+
+### Ubiquitous Language — 通用語言
+
+| 領域用語 | 在本頁的意思                 |
+| -------- | ---------------------------- |
+| 團隊     | 站內治理資源                 |
+| 群組     | 外部 LINE 聊天室             |
+| 綁定     | 團隊與聊天室的明確關聯       |
+| 群組觀察 | 從 LINE 事件取得的聊天室事實 |
+| 管理範圍 | 有權治理團隊的上層資源       |
 
 - **Actor**。具上層管理權的操作者、有效 Maintainer、組織讀者及 LINE 觀察者。
 - **Resource**。團隊、管理範圍、初始 Maintainer、群組觀測及綁定。
@@ -55,12 +80,42 @@ Team 的業務狀態由 Team 擁有。聊天室離線是外部連線狀態，上
 ## 介面、依賴與時序
 
 - **Interface**。team、group 的 HTTP 操作及 LINE 觀察見清冊。
-- **Dependency**。依賴 LINE 群組事實、Membership 資格及 Organization、Enterprise 治理範圍。
 - **Sequence**。觀察聊天室 → 保存觀測 → 驗證操作者及上層權限 → 提交啟用或連結。
+
+### Context Mapping — 上下文映射
+
+箭頭由資料或決策的提供方指向使用方。
+
+```mermaid
+flowchart LR
+  n0["LINE"]
+  n1["Team"]
+  n2["Membership"]
+  n3["Authorization"]
+  n4["Enterprise"]
+  n5["Organization"]
+  n0 -->|"群組觀測"| n1
+  n2 -->|"成員資格"| n1
+  n3 -->|"聊天室連結的授權決策"| n1
+  n1 -->|"MembershipParent 團隊啟用狀態與上層治理範圍"| n2
+  n4 -->|"上層企業狀態"| n1
+  n5 -->|"上層組織狀態"| n1
+```
+
+| 提供方        | 使用方     | 交換的資料或決策                            |
+| ------------- | ---------- | ------------------------------------------- |
+| LINE          | Team       | 群組觀測                                    |
+| Membership    | Team       | 成員資格                                    |
+| Authorization | Team       | 聊天室連結的授權決策                        |
+| Team          | Membership | MembershipParent 團隊啟用狀態與上層治理範圍 |
+| Enterprise    | Team       | 上層企業狀態                                |
+| Organization  | Team       | 上層組織狀態                                |
+
+[領域實作](../../backend/internal/business/team/) · [消費端介面](../../backend/internal/business/team/internal/application/port/)
 
 ### 契約與驗證入口
 
-[HTTP 契約](../../api/contract/team/teams.yaml) · [實作與測試](../../backend/internal/business/team/adapter/firestore/)
+[HTTP 契約](../../api/contract/team/teams.yaml) · [實作與測試](../../backend/internal/business/team/internal/adapter/firestore/)
 
 ### 操作與呼叫端清冊
 
@@ -68,14 +123,21 @@ Team 的業務狀態由 Team 擁有。聊天室離線是外部連線狀態，上
 
 能力鍵為 `team`、`group`。[契約清冊](../../api/contract/capabilities.json)
 
+### 從公開契約追到業務實作
+
+| 能力    | 契約                                               | 傳輸介面                                                                           | 業務規則或用例                                                                           |
+| ------- | -------------------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `group` | [請求與回應](../../api/contract/group/groups.yaml) | [入口](../../backend/internal/business/team/internal/adapter/http/group/routes.go) | [核心](../../backend/internal/business/team/internal/adapter/firestore/group_catalog.go) |
+| `team`  | [請求與回應](../../api/contract/team/teams.yaml)   | [入口](../../backend/internal/business/team/internal/adapter/http/routes.go)       | [核心](../../backend/internal/business/team/internal/adapter/firestore/store.go)         |
+
 ## 驗收案例與待決事項
 
-核對觀察與啟用的權限差異、指派與撤權後的可見性。[團隊啟用測試](../../backend/internal/business/team/adapter/firestore/activation_test.go)
+核對觀察與啟用的權限差異、指派與撤權後的可見性。[團隊啟用測試](../../backend/internal/business/team/internal/adapter/firestore/activation_test.go)
 
 ### 規則驗收對照
 
-| 情境           | 預期結果                                               | 證據或完成條件                                                                                                                                  |
-| -------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| 觀察與啟用     | 觀察不等同啟用。啟用須有 LINE 與上層資格。             | [測試原始碼](../../backend/internal/business/team/adapter/firestore/activation_test.go)中的 `TestObservedTeamCanOpenWithLINEAndParentAuthority` |
-| 群組與成員資格 | 外部群組可觀察，但目錄只回傳符合正式團隊資格的項目。   | [測試原始碼](../../backend/internal/business/team/adapter/firestore/group_catalog_test.go)中的 `TestGroupCatalogUsesFormalTeamQualification`    |
-| 有效生命週期   | 非啟用狀態的寫入拒絕，結束或撤權後依現行團隊資格判定。 | [測試原始碼](../../backend/internal/business/team/adapter/firestore/assignment_lifecycle_test.go)中的 `TestTeamWritesRequireActiveLifecycle`    |
+| 情境           | 預期結果                                               | 證據或完成條件                                                                                                                                           |
+| -------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 觀察與啟用     | 觀察不等同啟用。啟用須有 LINE 與上層資格。             | [測試原始碼](../../backend/internal/business/team/internal/adapter/firestore/activation_test.go)中的 `TestObservedTeamCanOpenWithLINEAndParentAuthority` |
+| 群組與成員資格 | 外部群組可觀察，但目錄只回傳符合正式團隊資格的項目。   | [測試原始碼](../../backend/internal/business/team/internal/adapter/firestore/group_catalog_test.go)中的 `TestGroupCatalogUsesFormalTeamQualification`    |
+| 有效生命週期   | 非啟用狀態的寫入拒絕，結束或撤權後依現行團隊資格判定。 | [測試原始碼](../../backend/internal/business/team/internal/adapter/firestore/assignment_lifecycle_test.go)中的 `TestTeamWritesRequireActiveLifecycle`    |

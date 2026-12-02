@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -17,12 +16,9 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore"
-	identityhttp "github.com/963sup/line-mini-app-bot/internal/business/identity/adapter/http"
-	"github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
-	"github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/line"
-	membershipapp "github.com/963sup/line-mini-app-bot/internal/business/membership/application"
-	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
-	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
+	"github.com/963sup/line-mini-app-bot/internal/business/identity/composition"
+	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/composition"
+	orgcomposition "github.com/963sup/line-mini-app-bot/internal/business/organization/composition"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	lineplatform "github.com/963sup/line-mini-app-bot/internal/platform/line"
 	linetransport "github.com/963sup/line-mini-app-bot/internal/transport/line"
@@ -65,14 +61,15 @@ func TestMiniAppAndInvitationShareAccount(t *testing.T) {
 	}
 	subject := "U" + strings.ReplaceAll(uuid.NewString(), "-", "")
 	mux := http.NewServeMux()
-	auth := identityhttp.Authenticator{ChannelID: "11", ResolveAccount: check.Resolve, Verifier: &lineplatform.Verifier{ChannelID: "11", Client: &http.Client{Transport: miniAppRoundTrip(func(*http.Request) (*http.Response, error) {
+	auth := composition.NewAuthenticator("11", "", &lineplatform.Verifier{ChannelID: "11", Client: &http.Client{Transport: miniAppRoundTrip(func(*http.Request) (*http.Response, error) {
 		body := fmt.Sprintf(`{"iss":"https://access.line.me","aud":"11","sub":%q,"exp":%d}`, subject, time.Now().Add(time.Hour).Unix())
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
-	})}}}
-	auth.Sessions, err = newSessions(true, func() (*firestore.Client, error) { return client, nil }, "11", check.Provider)
+	})}})
+	sessions, err := newSessions(true, func() (*firestore.Client, error) { return client, nil }, "11", "123")
 	if err != nil {
 		t.Fatal(err)
 	}
+	auth.BindAccounts(check.Resolve, sessions)
 	auth.Register(mux)
 	me := func() *httptest.ResponseRecorder {
 		r := httptest.NewRequest("GET", "/api/v1/me", nil)
@@ -101,15 +98,16 @@ func TestMiniAppAndInvitationShareAccount(t *testing.T) {
 	if !ok || accountID != user.UserID {
 		t.Fatalf("invalid platform ID %v", id)
 	}
-	store := newMembershipStore(client, uuid.NewString())
-	root := client.Collection("channels").Doc(store.Channel)
-	orgStore := orgdb.Store{DB: store.DB, Channel: store.Channel, OpenOrganization: membershipdb.OpenOrganization}
+	channel := uuid.NewString()
+	store := newMembershipStore(client, channel)
+	root := client.Collection("channels").Doc(channel)
+	orgStore := orgcomposition.New(client, channel, orgcomposition.Dependencies{OpenOrganization: membershipdb.OpenOrganization})
 	resource, err := orgStore.Create(ctx, "owner", "Org")
 	if err != nil {
 		t.Fatal(err)
 	}
-	org := root.Collection("organizations").Doc(resource.ID)
-	service := membershipapp.Service{Store: store, Code: func(string, string) string { return base64.RawURLEncoding.EncodeToString(make([]byte, 32)) }}
+	org := root.Collection("organizations").Doc(resource)
+	service := store.InvitationsWithCode(func(string, string) string { return base64.RawURLEncoding.EncodeToString(make([]byte, 32)) })
 	code, err := service.Invite(ctx, "owner", "invite", org.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -118,7 +116,7 @@ func TestMiniAppAndInvitationShareAccount(t *testing.T) {
 	if _, err := rel.Get(ctx); status.Code(err) != codes.NotFound {
 		t.Fatalf("membership before acceptance: %v", err)
 	}
-	handler := linetransport.WebhookHandler("test-secret", func(context.Context, string, messaging_api.MessageInterface) error { return nil }, linetransport.Dispatch{ResolveAccount: check.Resolve, EarlyCommands: []linetransport.Handler{membershipline.Handler(&service)}})
+	handler := linetransport.WebhookHandler("test-secret", func(context.Context, string, messaging_api.MessageInterface) error { return nil }, linetransport.Dispatch{ResolveAccount: check.Resolve, EarlyCommands: []linetransport.Handler{membershipdb.LINEHandler(service)}})
 	body := fmt.Sprintf(`{"events":[{"type":"message","mode":"active","source":{"type":"user","userId":%q},"webhookEventId":"accept","replyToken":"reply","message":{"type":"text","text":%q}}]}`, subject, "接受邀請 "+code)
 	send := func() *httptest.ResponseRecorder {
 		mac := hmac.New(sha256.New, []byte("test-secret"))
@@ -221,16 +219,18 @@ func TestMiniAppProfiles(t *testing.T) {
 			t.Setenv(prefix+"LIFF_ID", test.liffID)
 			endpoint := "https://app.example/miniapp?view=desktop"
 			t.Setenv(prefix+"ENDPOINT_URL", endpoint)
-			auth, endpointURL, err := newMiniAppAuthenticator(test.environment)
+			client := &http.Client{}
+			auth, endpointURL, err := miniAppAuthenticator(test.environment, client)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if auth.ChannelID != test.channelID || auth.LIFFID != test.liffID {
-				t.Fatalf("mixed profile: channel=%s LIFF=%s", auth.ChannelID, auth.LIFFID)
+			auth.BindAccounts(func(_ context.Context, subject string) (string, error) { return subject, nil }, nil)
+			if auth.ChannelID() != test.channelID || auth.LIFFID() != test.liffID {
+				t.Fatalf("mixed profile: channel=%s LIFF=%s", auth.ChannelID(), auth.LIFFID())
 			}
 			mux := http.NewServeMux()
 			auth.Register(mux)
-			link := miniAppURL(auth.LIFFID)
+			link := miniAppURL(auth.LIFFID())
 			if link != "https://miniapp.line.me/"+test.liffID {
 				t.Fatalf("unexpected permanent link %q", link)
 			}
@@ -252,25 +252,28 @@ func TestMiniAppProfiles(t *testing.T) {
 			if err := json.Unmarshal(response.Body.Bytes(), &config); err != nil || response.Code != http.StatusOK || config.LIFFID != test.liffID {
 				t.Fatalf("unexpected config: %s (%v)", response.Body, err)
 			}
-			verifier := auth.Verifier.(*lineplatform.Verifier)
 			otherChannel := "2012412009"
 			if test.channelID == otherChannel {
 				otherChannel = "2012412007"
 			}
 			for _, audience := range []string{test.channelID, otherChannel} {
-				verifier.Client.Transport = miniAppRoundTrip(func(r *http.Request) (*http.Response, error) {
+				client.Transport = miniAppRoundTrip(func(r *http.Request) (*http.Response, error) {
 					if err := r.ParseForm(); err != nil || r.Form.Get("client_id") != test.channelID {
 						t.Fatalf("verification must use only selected channel: %v", err)
 					}
 					body := fmt.Sprintf(`{"iss":"https://access.line.me","sub":"user","aud":%q,"exp":%d}`, audience, time.Now().Add(time.Hour).Unix())
 					return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body))}, nil
 				})
-				_, err := verifier.Verify(context.Background(), "test-token")
-				if audience == test.channelID && err != nil {
-					t.Fatal(err)
+				req := httptest.NewRequest(http.MethodGet, "/api/v1/me", nil)
+				req.Header.Set("Authorization", "Bearer test-token")
+				response := httptest.NewRecorder()
+				mux.ServeHTTP(response, req)
+				want := http.StatusUnauthorized
+				if audience == test.channelID {
+					want = http.StatusOK
 				}
-				if audience != test.channelID && !errors.Is(err, authentication.ErrInvalidClaims) {
-					t.Fatalf("accepted another audience: %v", err)
+				if response.Code != want {
+					t.Fatalf("audience %s: got %d, want %d: %s", audience, response.Code, want, response.Body)
 				}
 			}
 		})
@@ -368,12 +371,17 @@ func TestGroupMembershipResolvesOnlyActiveProviderBinding(t *testing.T) {
 		return snap.UpdateTime
 	}
 	for _, tc := range []struct {
-		name, provider    string
-		disabled, allowed bool
+		name, provider, profile string
+		externalStatus          int
+		disabled, allowed       bool
+		wantErr                 bool
 	}{
-		{"active binding", "123", false, true},
-		{"other provider", "456", false, false},
-		{"account deactivated", "123", true, false},
+		{"active binding", "123", subject, http.StatusOK, false, true, false},
+		{"lost group membership", "123", "", http.StatusNotFound, false, false, false},
+		{"different provider profile", "123", "U" + strings.Repeat("b", 32), http.StatusOK, false, false, true},
+		{"provider unavailable", "123", "", http.StatusServiceUnavailable, false, false, true},
+		{"other provider", "456", "", 0, false, false, true},
+		{"account deactivated", "123", "", 0, true, false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			lookupAccounts, err := newLineAccounts(tc.provider, tc.provider, true, connect)
@@ -386,22 +394,24 @@ func TestGroupMembershipResolvesOnlyActiveProviderBinding(t *testing.T) {
 				}
 			}
 			beforeAccount, beforeBinding := updated(account), updated(binding)
-			lookup := lineMembership(lookupAccounts, "fixture", time.Second)
 			calls := 0
-			lookup.Remote.Client.Transport = miniAppRoundTrip(func(r *http.Request) (*http.Response, error) {
+			lookup := lineMembership(lookupAccounts, "fixture", time.Second, miniAppRoundTrip(func(r *http.Request) (*http.Response, error) {
 				calls++
 				if r.Method != http.MethodGet || r.URL.Path != "/v2/bot/group/"+group+"/member/"+subject {
 					t.Fatalf("unexpected membership request: %s %s", r.Method, r.URL.Path)
 				}
-				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(fmt.Sprintf(`{"userId":%q}`, subject)))}, nil
-			})
-			member, err := lookup.IsMember(ctx, group, actor)
-			if tc.allowed {
-				if !member || err != nil || calls != 1 {
-					t.Fatalf("active lookup: member=%v calls=%d err=%v", member, calls, err)
+				if tc.externalStatus == 0 {
+					t.Fatal("unqualified local account reached the provider")
 				}
-			} else if member || err == nil || calls != 0 {
-				t.Fatalf("denied lookup: member=%v calls=%d err=%v", member, calls, err)
+				return &http.Response{StatusCode: tc.externalStatus, Body: io.NopCloser(strings.NewReader(fmt.Sprintf(`{"userId":%q}`, tc.profile)))}, nil
+			}))
+			member, err := lookup.IsMember(ctx, group, actor)
+			wantCalls := 0
+			if tc.externalStatus != 0 {
+				wantCalls = 1
+			}
+			if member != tc.allowed || (err != nil) != tc.wantErr || calls != wantCalls {
+				t.Fatalf("membership=%v calls=%d error=%v", member, calls, err)
 			}
 			if !beforeAccount.Equal(updated(account)) || !beforeBinding.Equal(updated(binding)) {
 				t.Fatal("lookup changed account or binding")

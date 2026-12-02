@@ -1,0 +1,62 @@
+// Package composition assembles Project while keeping its implementation private.
+package composition
+
+import (
+	"context"
+	"net/http"
+
+	"cloud.google.com/go/firestore"
+	projectcontract "github.com/963sup/line-mini-app-bot/internal/business/project"
+	projectdb "github.com/963sup/line-mini-app-bot/internal/business/project/internal/adapter/firestore"
+	projecthttp "github.com/963sup/line-mini-app-bot/internal/business/project/internal/adapter/http"
+	projectsource "github.com/963sup/line-mini-app-bot/internal/business/project/internal/adapter/repository"
+	projectapp "github.com/963sup/line-mini-app-bot/internal/business/project/internal/application"
+	projectentity "github.com/963sup/line-mini-app-bot/internal/business/project/internal/domain/entity"
+)
+
+type Dependencies struct {
+	OrganizationVisible func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
+	RepositoryAccess    func(*firestore.Transaction, string, string, string, string) (bool, error)
+	Issue               func(*firestore.Transaction, *firestore.DocumentRef, string, string) (string, string, error)
+	Discussion          func(*firestore.Transaction, *firestore.DocumentRef, string, string) (string, error)
+	Object              func(*firestore.Transaction, *firestore.DocumentRef, string, string) (projectcontract.ObjectProgress, error)
+	LookupRepository    func(ctx context.Context, actor, id string) (referenceID, ownerType, ownerID string, found bool, err error)
+}
+
+type Projects struct {
+	store   projectdb.Store
+	service projectapp.Service
+}
+
+func New(db *firestore.Client, channel string, d Dependencies) *Projects {
+	p := &Projects{store: projectdb.Store{Client: db, ChannelID: channel, OrganizationVisible: d.OrganizationVisible,
+		Sources: projectdb.SourceReaders{RepositoryAccess: d.RepositoryAccess, Issue: d.Issue, Discussion: d.Discussion, Object: d.Object}}}
+	p.service = projectapp.Service{Store: &p.store, AuthorizeOrganization: p.store.AuthorizeOrganization, Sources: projectsource.Sources{Lookup: d.LookupRepository}}
+	return p
+}
+
+func Register(mux *http.ServeMux, p *Projects, auth interface {
+	Authenticate(http.ResponseWriter, *http.Request) (string, string, bool)
+}) {
+	var svc *projectapp.Service
+	if p != nil {
+		svc = &p.service
+	}
+	projecthttp.Register(mux, svc, auth)
+}
+
+func (p *Projects) LookupVisibleOwnerID(ctx context.Context, actor, ownerType, ownerID, id string) (string, error) {
+	return p.service.LookupVisibleOwnerID(ctx, actor, ownerType, ownerID, id)
+}
+func (p *Projects) CheckReference(tx *firestore.Transaction, actor, ownerType, ownerID, id string) error {
+	return p.store.CheckReference(tx, actor, ownerType, ownerID, id)
+}
+
+func (p *Projects) CountRepositoryProjects(tx *firestore.Transaction, ownerType, ownerID, repositoryID string) (int64, error) {
+	return p.store.CountRepositoryProjects(tx, ownerType, ownerID, repositoryID)
+}
+
+func (p *Projects) Create(ctx context.Context, actor, ownerType, ownerID, key, title string) (string, error) {
+	item, err := p.service.Create(ctx, actor, ownerType, ownerID, key, projectentity.Content{Title: title})
+	return item.ID, err
+}

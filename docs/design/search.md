@@ -4,7 +4,22 @@
 
 - **Objective**。提供可跨來源擴充的可見資源查詢。
 - **Requirements**。現行只查 Repository 名稱，使用者與跨資源內容搜尋仍是提案。
-- **Boundary**。Search 負責正規化、比對與游標，來源決定可見性與可公開欄位，Explore 提供 HTTP 入口。
+
+### Bounded Context — 單一界限上下文
+
+| 責任面向 | 本領域的界定                                                                        |
+| -------- | ----------------------------------------------------------------------------------- |
+| 業務目的 | 提供可跨來源擴充的可見資源查詢。                                                    |
+| 責任分界 | Search 負責正規化、比對與游標，來源決定可見性與可公開欄位，Explore 提供 HTTP 入口。 |
+
+用例流程：搜尋可曝光工作庫。
+
+```mermaid
+flowchart TD
+  input["讀者、資源類型、文字與游標"] --> decision{"游標與讀者、類型及正規化文字一致？"}
+  decision -->|是| accept["比對候選並回傳分頁結果"]
+  decision -->|否| reject["拒絕跨條件續查"]
+```
 
 現行 Search 查詢用例透過 [Explore](explore.md) 的 HTTP 入口提供，僅支援 Repository。Search 負責關鍵字比對與游標，Repository 決定候選可見性。以下擴充範圍為提案，各來源領域仍負責決定資源是否可讀和哪些欄位能回傳。
 
@@ -31,6 +46,15 @@ Users 下的組織帳號對應 Organization。個人與組織各自依來源的�
 
 ## 主體、資源與所有權
 
+### Ubiquitous Language — 通用語言
+
+| 領域用語   | 在本頁的意思                     |
+| ---------- | -------------------------------- |
+| 候選       | 來源允許參與比對的摘要           |
+| 游標       | 同一查詢範圍內的續查位置         |
+| 正規化文字 | 用於一致比對及驗證游標的查詢文字 |
+| 來源       | 決定哪些候選可交付搜尋的領域     |
+
 - **Actor**。已登入且由 Explore 傳入的查詢者。
 - **Resource**。查詢詞、資源類型、候選摘要以及範圍綁定游標。
 
@@ -56,8 +80,27 @@ Users 下的組織帳號對應 Organization。個人與組織各自依來源的�
 ## 介面、依賴與時序
 
 - **Interface**。搜尋由 explore 的 searchExplore 操作對外提供。
-- **Dependency**。Explore 依賴 Search，Search 透過 Repository 來源介面取得候選。
 - **Sequence**。Explore 傳入查詢 → 驗證條件及游標 → 讀候選 → 正規化比對 → 回傳頁面。
+
+### Context Mapping — 上下文映射
+
+箭頭由資料或決策的提供方指向使用方。
+
+```mermaid
+flowchart LR
+  n0["Repository"]
+  n1["Search"]
+  n2["Explore"]
+  n0 -->|"已篩選可見性的候選"| n1
+  n1 -->|"匹配結果與游標"| n2
+```
+
+| 提供方     | 使用方  | 交換的資料或決策   |
+| ---------- | ------- | ------------------ |
+| Repository | Search  | 已篩選可見性的候選 |
+| Search     | Explore | 匹配結果與游標     |
+
+[領域實作](../../backend/internal/business/search/)
 
 ### 操作與呼叫端清冊
 
@@ -67,7 +110,7 @@ Users 下的組織帳號對應 Organization。個人與組織各自依來源的�
 
 ## 驗收案例與待決事項
 
-核對名稱比對、游標範圍、無效輸入及來源不可用。[Search 用例測試](../../backend/internal/business/search/application/query/search_test.go)
+核對名稱比對、游標範圍、無效輸入及來源不可用。[Search 用例測試](../../backend/internal/business/search/search_test.go)
 
 ### 契約與驗收
 
@@ -81,8 +124,8 @@ Users 下的組織帳號對應 Organization。個人與組織各自依來源的�
 
 ### 規則驗收對照
 
-| 情境             | 預期結果                                                               | 證據或完成條件                                                                                                                                |
-| ---------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| 名稱比對與續頁   | 每頁只掃描來源提供的候選。正規化後的同一查詢可續查，跨查詢的游標拒絕。 | [測試原始碼](../../backend/internal/business/search/application/query/search_test.go)中的 `TestSearchFiltersOneVisiblePageAndScopesCursor`    |
-| 例外與來源不可用 | 空白名稱、錯誤種類、無效游標及不可用來源有各自結果。                   | [測試原始碼](../../backend/internal/business/search/application/query/search_test.go)中的 `TestSearchRejectsInvalidInputAndUnavailableSource` |
-| 擴充搜尋來源     | 加入人員或庫內內容時，沿用來源領域的讀權與各自頁面投影。               | **提案驗收**。新增來源前須確定欄位、游標及撤權條件。                                                                                          |
+| 情境             | 預期結果                                                               | 證據或完成條件                                                                                                              |
+| ---------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| 名稱比對與續頁   | 每頁只掃描來源提供的候選。正規化後的同一查詢可續查，跨查詢的游標拒絕。 | [測試原始碼](../../backend/internal/business/search/search_test.go)中的 `TestSearchFiltersOneVisiblePageAndScopesCursor`    |
+| 例外與來源不可用 | 空白名稱、錯誤種類、無效游標及不可用來源有各自結果。                   | [測試原始碼](../../backend/internal/business/search/search_test.go)中的 `TestSearchRejectsInvalidInputAndUnavailableSource` |
+| 擴充搜尋來源     | 加入人員或庫內內容時，沿用來源領域的讀權與各自頁面投影。               | **提案驗收**。新增來源前須確定欄位、游標及撤權條件。                                                                        |

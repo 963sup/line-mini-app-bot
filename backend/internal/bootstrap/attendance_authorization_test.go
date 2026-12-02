@@ -2,7 +2,9 @@ package bootstrap
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	attendancecomposition "github.com/963sup/line-mini-app-bot/internal/business/attendance/composition"
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"net/http"
 	"net/http/httptest"
@@ -12,8 +14,6 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore"
-	attendancedb "github.com/963sup/line-mini-app-bot/internal/business/attendance/adapter/firestore"
-	attendancehttp "github.com/963sup/line-mini-app-bot/internal/business/attendance/adapter/http"
 )
 
 type attendanceMembership func(context.Context, string, string) (bool, error)
@@ -32,7 +32,11 @@ func TestAttendanceLeaveAuthorityHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	store := &attendancedb.Attendance{Client: db, ChannelID: db.Collection("channels").NewDoc().ID}
+	channel := db.Collection("channels").NewDoc().ID
+	store, err := attendancecomposition.New(db, channel, time.UTC)
+	if err != nil {
+		t.Fatal(err)
+	}
 	const actor = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	const group = "Cbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	token, err := store.CreateLeaveLaunch(ctx, group)
@@ -41,7 +45,7 @@ func TestAttendanceLeaveAuthorityHTTP(t *testing.T) {
 	}
 	var member bool
 	var onLookup func()
-	bot := attendancehttp.NewAttendance(store, time.UTC, attendanceMembership(func(_ context.Context, g, u string) (bool, error) {
+	membership := attendanceMembership(func(_ context.Context, g, u string) (bool, error) {
 		if g != group || u != actor {
 			t.Fatalf("wrong lookup %q %q", g, u)
 		}
@@ -49,9 +53,9 @@ func TestAttendanceLeaveAuthorityHTTP(t *testing.T) {
 			onLookup()
 		}
 		return member, nil
-	}), nil)
+	})
 	mux := http.NewServeMux()
-	attendancehttp.RegisterAttendanceAPI(mux, bot, repositoryTestActor(actor))
+	store.RegisterHTTP(mux, repositoryTestActor(actor), membership, nil)
 	call := func(method, path, body string, want int) string {
 		t.Helper()
 		req := httptest.NewRequest(method, "/api/v1/attendance/"+path, strings.NewReader(body))
@@ -65,10 +69,18 @@ func TestAttendanceLeaveAuthorityHTTP(t *testing.T) {
 		}
 		return w.Body.String()
 	}
+	recentLeaves := func() []struct{ Reason string } {
+		t.Helper()
+		var rows []struct{ Reason string }
+		if err := json.Unmarshal([]byte(call(http.MethodGet, "leaves", "", http.StatusOK)), &rows); err != nil {
+			t.Fatal(err)
+		}
+		return rows
+	}
 	body := fmt.Sprintf(`{"launch":%q,"requestKey":"11111111-1111-4111-8111-111111111111","kind":"personal","start":"2026-12-01T08:00:00Z","end":"2026-12-01T09:00:00Z","reason":"appointment"}`, token)
 	call("POST", "leaves", body, 403)
-	if rows, err := store.RecentLeaves(ctx, actor); err != nil || len(rows) != 0 {
-		t.Fatalf("denial persisted leave: %+v %v", rows, err)
+	if rows := recentLeaves(); len(rows) != 0 {
+		t.Fatalf("denial persisted leave: %+v", rows)
 	}
 	member = true
 	call("POST", "leaves", body, 200)
@@ -77,13 +89,13 @@ func TestAttendanceLeaveAuthorityHTTP(t *testing.T) {
 	if got := call("GET", "leaves", "", 200); !strings.Contains(got, "appointment") {
 		t.Fatal("actor lost own history after leaving")
 	}
-	if rows, err := store.RecentLeaves(ctx, actor); err != nil || len(rows) != 1 {
-		t.Fatalf("revoked replay modified leave count: %+v %v", rows, err)
+	if rows := recentLeaves(); len(rows) != 1 {
+		t.Fatalf("revoked replay modified leave count: %+v", rows)
 	}
 	// The external lookup succeeds, then the launch expires before the Firestore replay.
 	member = true
 	onLookup = func() {
-		ref := db.Collection("channels").Doc(store.ChannelID).Collection("leaveLaunches").Doc(firestorekey.Encode(token))
+		ref := db.Collection("channels").Doc(channel).Collection("leaveLaunches").Doc(firestorekey.Encode(token))
 		if _, err := ref.Update(ctx, []firestore.Update{{Path: "expiresAt", Value: time.Now().Add(-time.Minute)}}); err != nil {
 			t.Fatal(err)
 		}
@@ -94,14 +106,14 @@ func TestAttendanceLeaveAuthorityHTTP(t *testing.T) {
 	onLookup = nil
 	const outsider = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	other := http.NewServeMux()
-	attendancehttp.RegisterAttendanceAPI(other, bot, repositoryTestActor(outsider))
+	store.RegisterHTTP(other, repositoryTestActor(outsider), membership, nil)
 	w := httptest.NewRecorder()
 	other.ServeHTTP(w, httptest.NewRequest("GET", "/api/v1/attendance/leaves", nil))
 	if w.Code != 200 || strings.TrimSpace(w.Body.String()) != "[]" {
 		t.Fatal("another account saw leave records", w.Code, w.Body.String())
 	}
-	if rows, err := store.RecentLeaves(ctx, actor); err != nil || len(rows) != 1 || rows[0].Reason != "appointment" {
-		t.Fatal("expired replay changed record", rows, err)
+	if rows := recentLeaves(); len(rows) != 1 || rows[0].Reason != "appointment" {
+		t.Fatal("expired replay changed record", rows)
 	}
 	member = false
 	call("GET", "corrections/reviewer-groups", "", 403)

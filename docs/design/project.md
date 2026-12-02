@@ -4,11 +4,35 @@
 
 - **Objective**。組織跨資源工作的進度、視圖及驗收。
 - **Requirements**。支援按 Owner 建立、查閱、編輯、複製、引用及驗收。
-- **Boundary**。Project 擁有自身進度與引用，來源領域仍擁有來源內容和讀權。
+
+### Bounded Context — 單一界限上下文
+
+| 責任面向 | 本領域的界定                                               |
+| -------- | ---------------------------------------------------------- |
+| 業務目的 | 組織跨資源工作的進度、視圖及驗收。                         |
+| 責任分界 | Project 擁有自身進度與引用，來源領域仍擁有來源內容和讀權。 |
+
+用例流程：新增來源引用。
+
+```mermaid
+flowchart TD
+  input["專案、來源庫、資源識別與版本"] --> decision{"可編輯專案且已連結來源庫並能讀取來源？"}
+  decision -->|是| accept["以專案版本保存引用"]
+  decision -->|否| reject["拒絕引用並保留來源資料"]
+```
 
 Project 擁有個人或組織範圍內的專案、欄位、檢視與項目進度。初始來源工作庫與單筆引用的實際來源各自保存。
 
 ## 主體、資源與所有權
+
+### Ubiquitous Language — 通用語言
+
+| 領域用語   | 在本頁的意思             |
+| ---------- | ------------------------ |
+| 來源引用   | 連結至來源領域資源的關係 |
+| 項目進度   | 項目在本專案內的工作狀態 |
+| 連結工作庫 | 允許挑選來源的專案關聯庫 |
+| 驗收提交   | 專案項目的送驗紀錄       |
 
 - **Actor**。個人或組織範圍內的建立者、具有讀權的成員及驗收操作者。
 - **Resource**。Project、欄位、視圖、工作項目、連結工作庫和驗收提交。
@@ -33,7 +57,7 @@ Project 擁有個人或組織範圍內的專案、欄位、檢視與項目進度
 
 這是唯讀操作，不新增業務事件、不寫入資料；回應禁止快取。前端在符合預期後解除待確認狀態並重新讀取專案，不再逐頁掃描引用推斷原操作結果。未符合或查詢失敗時保留原請求供重試。
 
-契約見 [references.yaml](../../api/contract/project/references.yaml)，核心見 [references.go](../../backend/internal/business/project/domain/entity/references.go)。引用授權與交易已有用例、HTTP、前端及 Firestore emulator 測試。正式 Firestore 既有資料及 LINE 裝置流程另行驗收。
+契約見 [references.yaml](../../api/contract/project/references.yaml)，核心見 [references.go](../../backend/internal/business/project/internal/domain/entity/references.go)。引用授權與交易已有用例、HTTP、前端及 Firestore emulator 測試。正式 Firestore 既有資料及 LINE 裝置流程另行驗收。
 
 ## 業務規則、狀態與例外
 
@@ -81,12 +105,48 @@ GET／POST /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId
 ## 介面、依賴與時序
 
 - **Interface**。公開分組使用 project.group、project.references、project.inspections，其他 schema 能力見清冊。
-- **Dependency**。Identity 與 Organization 提供 Owner 事實，Repository 及來源領域提供引用讀取。
 - **Sequence**。解析 Owner → 檢查專案與來源資格 → 在交易中核對版本與引用 → 回傳專案或引用結果。
+
+### Context Mapping — 上下文映射
+
+箭頭由資料或決策的提供方指向使用方。
+
+```mermaid
+flowchart LR
+  n0["Identity"]
+  n1["Project"]
+  n2["Repository"]
+  n3["Issue"]
+  n4["Object"]
+  n5["Discussion"]
+  n6["Organization"]
+  n7["Journal"]
+  n0 -->|"個人 Owner 的站內識別"| n1
+  n1 -->|"CountRepositoryProjects 關聯專案數"| n2
+  n3 -->|"ProjectReference 問題來源引用"| n1
+  n4 -->|"ProjectReference 工程物件來源引用"| n1
+  n5 -->|"ProjectReference 討論來源引用"| n1
+  n2 -->|"CanReadOwned 來源庫讀取資格"| n1
+  n6 -->|"VisibleTo 組織可見性"| n1
+  n1 -->|"CheckReference 專案引用查驗"| n7
+```
+
+| 提供方       | 使用方     | 交換的資料或決策                   |
+| ------------ | ---------- | ---------------------------------- |
+| Identity     | Project    | 個人 Owner 的站內識別              |
+| Project      | Repository | CountRepositoryProjects 關聯專案數 |
+| Issue        | Project    | ProjectReference 問題來源引用      |
+| Object       | Project    | ProjectReference 工程物件來源引用  |
+| Discussion   | Project    | ProjectReference 討論來源引用      |
+| Repository   | Project    | CanReadOwned 來源庫讀取資格        |
+| Organization | Project    | VisibleTo 組織可見性               |
+| Project      | Journal    | CheckReference 專案引用查驗        |
+
+[領域實作](../../backend/internal/business/project/) · [消費端介面](../../backend/internal/business/project/internal/application/port/) · [服務接線](../../backend/internal/bootstrap/project.go)
 
 ### 契約與驗證入口
 
-[HTTP 契約](../../api/contract/project/owner_projects.yaml) · [實作與測試](../../backend/internal/business/project/adapter/firestore/)
+[HTTP 契約](../../api/contract/project/owner_projects.yaml) · [實作與測試](../../backend/internal/business/project/internal/adapter/firestore/)
 
 ### 操作與呼叫端清冊
 
@@ -94,17 +154,29 @@ GET／POST /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId
 
 能力鍵為 `project`、`project.fields`、`project.group`、`project.inspections`、`project.items`、`project.references`、`project.views`。[契約清冊](../../api/contract/capabilities.json)
 
+### 從公開契約追到業務實作
+
+| 能力                  | 契約                                                                 | 傳輸介面                                                                             | 業務規則或用例                                                                        |
+| --------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| `project`             | [請求與回應](../../api/contract/project/projects.yaml)               | [入口](../../backend/internal/business/project/internal/adapter/http/routes.go)      | [核心](../../backend/internal/business/project/internal/domain/entity/project.go)     |
+| `project.fields`      | [請求與回應](../../api/contract/project/fields.yaml)                 | [入口](../../backend/internal/business/project/internal/adapter/http/routes.go)      | [核心](../../backend/internal/business/project/internal/domain/entity/project.go)     |
+| `project.group`       | [請求與回應](../../api/contract/project/owner_projects.yaml)         | [入口](../../backend/internal/business/project/internal/adapter/http/routes.go)      | [核心](../../backend/internal/business/project/internal/domain/entity/project.go)     |
+| `project.inspections` | [請求與回應](../../api/contract/project/inspection_submissions.yaml) | [入口](../../backend/internal/business/project/internal/adapter/http/inspections.go) | [核心](../../backend/internal/business/project/internal/domain/entity/inspections.go) |
+| `project.items`       | [請求與回應](../../api/contract/project/items.yaml)                  | [入口](../../backend/internal/business/project/internal/adapter/http/routes.go)      | [核心](../../backend/internal/business/project/internal/domain/entity/project.go)     |
+| `project.references`  | [請求與回應](../../api/contract/project/references.yaml)             | [入口](../../backend/internal/business/project/internal/adapter/http/references.go)  | [核心](../../backend/internal/business/project/internal/domain/entity/references.go)  |
+| `project.views`       | [請求與回應](../../api/contract/project/views.yaml)                  | [入口](../../backend/internal/business/project/internal/adapter/http/routes.go)      | [核心](../../backend/internal/business/project/internal/domain/entity/project.go)     |
+
 ## 驗收案例與待決事項
 
-核對跨庫同名識別、來源撤權、複製與送件，區分快照和現在狀態。[引用與獨立授權測試](../../backend/internal/business/project/application/references_test.go)
+核對跨庫同名識別、來源撤權、複製與送件，區分快照和現在狀態。[引用與獨立授權測試](../../backend/internal/business/project/internal/application/references_test.go)
 
-整合時可將 Go 內部 `Scope.SourceRepositoryID` 更名為 `DefaultRepositoryID`。公開 JSON 與 Firestore 的專案欄位維持 `defaultRepositoryId`，逐筆引用欄位維持 `sourceRepositoryId`。既有空初始來源仍可表示未選來源，既有引用的實際來源及撤權行為須保留。驗收以個人與組織專案、不同來源的引用及撤權讀回為基準。[初始來源賦值](../../backend/internal/business/project/application/references.go) · [Project 資料模型](data_model.md#專案歸屬與引用位置)
+整合時可將 Go 內部 `Scope.SourceRepositoryID` 更名為 `DefaultRepositoryID`。公開 JSON 與 Firestore 的專案欄位維持 `defaultRepositoryId`，逐筆引用欄位維持 `sourceRepositoryId`。既有空初始來源仍可表示未選來源，既有引用的實際來源及撤權行為須保留。驗收以個人與組織專案、不同來源的引用及撤權讀回為基準。[初始來源賦值](../../backend/internal/business/project/internal/application/references.go) · [Project 資料模型](data_model.md#專案歸屬與引用位置)
 
 ### 規則驗收對照
 
-| 情境                    | 預期結果                                                                                | 證據或完成條件                                                                                                                                             |
-| ----------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 引用來源與撤權          | 跨庫引用可保持各自 ID。撤銷來源權限後限制預覽及驗收讀取，符合資格的建立者仍可解除引用。 | [測試原始碼](../../backend/internal/business/project/adapter/firestore/references_test.go)中的 `TestEmulatorProjectTypedReferencesLatestAndRevokedSources` |
-| 建立重送及跨 Owner 複製 | 中斷後重試可讀回原專案。複製後保有獨立欄位、選項及視圖。                                | [測試原始碼](../../backend/internal/business/project/adapter/firestore/browser_test.go)中的 `TestProjectSettingsBrowserRoundTrip`                          |
-| 驗收能力                | 工程物件有驗收模式，問題與討論沒有；回應仍受來源可見性限制。                            | [測試原始碼](../../backend/internal/business/project/adapter/http/references_test.go)中的 `TestReferenceInspectionModes`                                   |
-| 發布與既有資料          | 同一候選 revision 驗證兩類 Owner 與舊資料。明確保留初始來源和逐筆引用來源的相容性。     | **待正式驗收**。須查驗目標 Firestore 及 LINE 裝置。                                                                                                        |
+| 情境                    | 預期結果                                                                                | 證據或完成條件                                                                                                                                                      |
+| ----------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 引用來源與撤權          | 跨庫引用可保持各自 ID。撤銷來源權限後限制預覽及驗收讀取，符合資格的建立者仍可解除引用。 | [測試原始碼](../../backend/internal/business/project/internal/adapter/firestore/references_test.go)中的 `TestEmulatorProjectTypedReferencesLatestAndRevokedSources` |
+| 建立重送及跨 Owner 複製 | 中斷後重試可讀回原專案。複製後保有獨立欄位、選項及視圖。                                | [測試原始碼](../../backend/internal/business/project/internal/adapter/firestore/browser_test.go)中的 `TestProjectSettingsBrowserRoundTrip`                          |
+| 驗收能力                | 工程物件有驗收模式，問題與討論沒有；回應仍受來源可見性限制。                            | [測試原始碼](../../backend/internal/business/project/internal/adapter/http/references_test.go)中的 `TestReferenceInspectionModes`                                   |
+| 發布與既有資料          | 同一候選 revision 驗證兩類 Owner 與舊資料。明確保留初始來源和逐筆引用來源的相容性。     | **待正式驗收**。須查驗目標 Firestore 及 LINE 裝置。                                                                                                                 |

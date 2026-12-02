@@ -1,6 +1,8 @@
 package bootstrap
 
 import (
+	repocomposition "github.com/963sup/line-mini-app-bot/internal/business/repository/composition"
+
 	"context"
 	"errors"
 	"fmt"
@@ -9,22 +11,20 @@ import (
 	"os"
 	"strings"
 
-	attendanceline "github.com/963sup/line-mini-app-bot/internal/business/attendance/adapter/line"
-	membershipline "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/line"
-	membershipapp "github.com/963sup/line-mini-app-bot/internal/business/membership/application"
-	objectline "github.com/963sup/line-mini-app-bot/internal/business/object/adapter/line"
-	organizationline "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/line"
-	repoline "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/line"
-	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
-	summaryline "github.com/963sup/line-mini-app-bot/internal/business/summary/adapter/line"
-	teamline "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/line"
+	attendancecomposition "github.com/963sup/line-mini-app-bot/internal/business/attendance/composition"
+	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/composition"
+	objectcomposition "github.com/963sup/line-mini-app-bot/internal/business/object/composition"
+	orgcomposition "github.com/963sup/line-mini-app-bot/internal/business/organization/composition"
+
+	summarycomposition "github.com/963sup/line-mini-app-bot/internal/business/summary/composition"
+	teamcomposition "github.com/963sup/line-mini-app-bot/internal/business/team/composition"
 	"github.com/963sup/line-mini-app-bot/internal/business/weather"
 	lineplatform "github.com/963sup/line-mini-app-bot/internal/platform/line"
 	linetransport "github.com/963sup/line-mini-app-bot/internal/transport/line"
 	navigation "github.com/963sup/line-mini-app-bot/internal/transport/line/navigation"
 )
 
-func registerLINE(mux *http.ServeMux, config messagingConfig, bot *lineplatform.Messaging, appURL, endpointURL string, punches *attendanceline.Attendance, summaries *summaryline.Summary, repositories *repoline.Observer, groups *teamline.Observer, catalog *repoapp.Service, creation organizationline.Conversation, invitations *membershipapp.Service, resolveAccount func(context.Context, string) (string, error)) func(context.Context, string) string {
+func registerLINE(mux *http.ServeMux, config messagingConfig, bot *lineplatform.Messaging, appURL, endpointURL string, punches linetransport.Handler, summaries *summarycomposition.Summary, repositories *repocomposition.Repositories, groups *teamcomposition.Observations, creation *orgcomposition.Organization, invitations *membershipdb.Invitations, resolveAccount func(context.Context, string) (string, error)) func(context.Context, string) string {
 	if bot == nil {
 		slog.Info("LINE webhook disabled: Messaging API configuration is absent")
 		return nil
@@ -32,30 +32,27 @@ func registerLINE(mux *http.ServeMux, config messagingConfig, bot *lineplatform.
 	lookup := bot.GroupName
 	var repositoryID func(context.Context, string) (string, error)
 	if repositories != nil {
-		repositoryID = repositories.Bindings.LinkedRepositoryID
+		repositoryID = repositories.LinkedRepositoryID
 	}
 	dispatch := linetransport.Dispatch{
 		ResolveAccount: resolveAccount,
 		EarlyCommands: []linetransport.Handler{
-			membershipline.Handler(invitations),
-			organizationline.CreationHandler(creation, appURL),
-			repoline.EngineeringHandler(appURL, catalog),
+			membershipdb.LINEHandler(invitations),
+			orgcomposition.CreationHandler(creation, appURL),
+			repositories.EngineeringHandler(appURL),
 		},
 		Observers: []linetransport.Observer{
-			{Observe: groups.Observe, Failure: "space temporarily unavailable"},
-			{Observe: repositories.Observe, Failure: "repository temporarily unavailable"},
+			groups.LINEObserver(lookup),
+			repositories.LINEObserver(),
 		},
 		Commands: []linetransport.Handler{
 			summaries.Handler(),
-			{Handle: summaries.Collect, Failure: "summary temporarily unavailable"},
-			punches.Handler(),
+			summaries.Collector(),
+			punches,
 			weather.Handler(os.Getenv("CWA_API_KEY")),
-			objectline.Handler(appURL),
-			navigation.Menu{StickerPackageID: os.Getenv("LINE_MENU_STICKER_PACKAGE_ID"), StickerID: os.Getenv("LINE_MENU_STICKER_ID"), PrivateActions: attendanceline.NavigationActions()}.Handler(appURL, endpointURL, repositoryID),
+			objectcomposition.LINEHandler(appURL),
+			navigation.Menu{StickerPackageID: os.Getenv("LINE_MENU_STICKER_PACKAGE_ID"), StickerID: os.Getenv("LINE_MENU_STICKER_ID"), PrivateActions: attendancecomposition.NavigationActions()}.Handler(appURL, endpointURL, repositoryID),
 		},
-	}
-	if groups != nil {
-		groups.GroupName = lookup
 	}
 	linetransport.RegisterWebhook(mux, config.channel, config.secret, bot.Reply, dispatch)
 	return lookup

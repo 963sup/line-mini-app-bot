@@ -10,17 +10,12 @@ import (
 	"strings"
 	"time"
 
-	httptransport "github.com/963sup/line-mini-app-bot/internal/transport/http"
-
 	"cloud.google.com/go/firestore"
-	accountsdb "github.com/963sup/line-mini-app-bot/internal/business/identity/adapter/firestore"
-	identityhttp "github.com/963sup/line-mini-app-bot/internal/business/identity/adapter/http"
-	identityline "github.com/963sup/line-mini-app-bot/internal/business/identity/adapter/line"
-	"github.com/963sup/line-mini-app-bot/internal/business/identity/application/session"
+	"github.com/963sup/line-mini-app-bot/internal/business/identity/composition"
 	lineplatform "github.com/963sup/line-mini-app-bot/internal/platform/line"
 )
 
-func newLineAccounts(miniProvider, botProvider string, configured bool, getClient func() (*firestore.Client, error)) (*identityline.Accounts, error) {
+func newLineAccounts(miniProvider, botProvider string, configured bool, getClient func() (*firestore.Client, error)) (*composition.Accounts, error) {
 	if !configured || !validChannelID(miniProvider) || miniProvider != botProvider {
 		return nil, errors.New("LINE account resolution requires Firestore and matching LINE provider IDs")
 	}
@@ -28,10 +23,10 @@ func newLineAccounts(miniProvider, botProvider string, configured bool, getClien
 	if err != nil {
 		return nil, err
 	}
-	return &identityline.Accounts{Store: accountsdb.Accounts{Client: client}, Provider: miniProvider}, nil
+	return composition.NewLINEAccounts(client, miniProvider), nil
 }
 
-func newSessions(firestoreConfigured bool, getFirestore func() (*firestore.Client, error), channel, provider string) (*session.Service, error) {
+func newSessions(firestoreConfigured bool, getFirestore func() (*firestore.Client, error), channel, provider string) (*composition.Sessions, error) {
 	if !firestoreConfigured || channel == "" {
 		return nil, nil
 	}
@@ -39,12 +34,15 @@ func newSessions(firestoreConfigured bool, getFirestore func() (*firestore.Clien
 	if err != nil {
 		return nil, err
 	}
-	store := &accountsdb.SessionStore{Client: client, Issuer: lineplatform.Issuer, Provider: provider}
-	return session.New(store, channel), nil
+	return composition.NewSessions(client, lineplatform.Issuer, provider, channel), nil
 }
 
 // Only the selected environment supplies the public configuration and audience.
-func newMiniAppAuthenticator(environment string) (*identityhttp.Authenticator, string, error) {
+func newMiniAppAuthenticator(environment string) (*composition.Authenticator, string, error) {
+	return miniAppAuthenticator(environment, &http.Client{Timeout: 5 * time.Second})
+}
+
+func miniAppAuthenticator(environment string, client *http.Client) (*composition.Authenticator, string, error) {
 	if environment == "" {
 		environment = "developing"
 	}
@@ -65,14 +63,7 @@ func newMiniAppAuthenticator(environment string) (*identityhttp.Authenticator, s
 	if err != nil || parsed.Scheme != "https" || parsed.Hostname() == "" || parsed.User != nil || parsed.Fragment != "" {
 		return nil, "", fmt.Errorf("%sENDPOINT_URL must be an absolute HTTPS URL without credentials or fragment", prefix)
 	}
-	return &identityhttp.Authenticator{
-		ChannelID: channelID,
-		LIFFID:    liffID,
-		Verifier: &lineplatform.Verifier{
-			ChannelID: channelID,
-			Client:    &http.Client{Timeout: 5 * time.Second},
-		},
-	}, endpoint, nil
+	return composition.NewAuthenticator(channelID, liffID, &lineplatform.Verifier{ChannelID: channelID, Client: client}), endpoint, nil
 }
 
 // miniAppURL returns the permanent LINE entry point for a configured LIFF app.
@@ -83,12 +74,12 @@ func miniAppURL(liffID string) string {
 	return "https://miniapp.line.me/" + liffID
 }
 
-func lineMembership(accounts *identityline.Accounts, token string, timeout time.Duration) *identityline.GroupMembership {
+func lineMembership(accounts *composition.Accounts, token string, timeout time.Duration, transport http.RoundTripper) *composition.GroupMembership {
 	if token == "" {
 		return nil
 	}
-	return &identityline.GroupMembership{Accounts: accounts, Remote: &lineplatform.Membership{
+	return composition.NewLINEGroupMembership(accounts, &lineplatform.Membership{
 		Token: token, Timeout: timeout,
-		Client: &http.Client{Transport: httptransport.TraceTransport{}, Timeout: timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
-	}}
+		Client: &http.Client{Transport: transport, Timeout: timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+	})
 }

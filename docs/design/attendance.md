@@ -4,11 +4,36 @@
 
 - **Objective**。提供可追溯的出勤、工時與個人查詢。
 - **Requirements**。支援打卡、補正、請假登記及月報。
-- **Boundary**。群組提供操作情境，請假登記的主管確認在線下處理。
+
+### Bounded Context — 單一界限上下文
+
+| 責任面向 | 本領域的界定                                     |
+| -------- | ------------------------------------------------ |
+| 業務目的 | 提供可追溯的出勤、工時與個人查詢。               |
+| 責任分界 | 群組提供操作情境，請假登記的主管確認在線下處理。 |
+
+用例流程：提交出勤補正。
+
+```mermaid
+flowchart TD
+  input["本人識別、原紀錄與更正內容"] --> decision{"補正已通過具資格者審核？"}
+  decision -->|是| accept["更新有效出勤紀錄並保留審核結果"]
+  decision -->|否| reject["保留原有效紀錄"]
+```
 
 Attendance 管理打卡嘗試、出勤紀錄、補正與請假登記。群組提供操作情境，工時由個人的有效出勤紀錄計算。
 
 ## 主體、資源與所有權
+
+### Ubiquitous Language — 通用語言
+
+| 領域用語 | 在本頁的意思             |
+| -------- | ------------------------ |
+| 打卡嘗試 | 使用者送出的一次出勤操作 |
+| 補正     | 更正出勤紀錄的申請       |
+| 有效紀錄 | 核算出勤時採用的資料     |
+| 補正申請 | 要求調整有效紀錄的提案   |
+| 核准     | 使本次更正生效的審核結果 |
 
 - **Actor**。本人、具資格的補正審核者及群組查詢者。
 - **Resource**。打卡嘗試、出勤紀錄、補正及請假登記。
@@ -53,7 +78,7 @@ Attendance 管理打卡嘗試、出勤紀錄、補正與請假登記。群組提
 
 - Preflight/submit share transactions and state machine; preserve code/message.accepted identifies current/original successful punches.needs_position reserves nothing, creates no event/receipt/shift and guarantees no later success.Persisted rejections replay forever for requestId; changed state needs a new group card.All successful actions, including breaks/confirmation, retain location evidence requirements.
 
-[預檢入口](../../backend/internal/business/attendance/adapter/http/attendance_preflight.go) · [判定與收據](../../backend/internal/business/attendance/adapter/firestore/attendance.go)
+[預檢入口](../../backend/internal/business/attendance/internal/adapter/http/attendance_preflight.go) · [判定與收據](../../backend/internal/business/attendance/internal/adapter/firestore/attendance.go)
 
 #### 定位失敗與送出後重試
 
@@ -69,7 +94,7 @@ Attendance 管理打卡嘗試、出勤紀錄、補正與請假登記。群組提
 
 #### 本人查詢與月報範圍
 
-打卡日期、查詢區間與月報使用出勤領域的臺北時區（`Asia/Taipei`）。[出勤時區定義](../../backend/internal/business/attendance/domain/policy/calendar.go)
+打卡日期、查詢區間與月報使用出勤領域的臺北時區（`Asia/Taipei`）。[出勤時區定義](../../backend/internal/business/attendance/internal/domain/policy/calendar.go)
 
 打卡連結交換、預檢、提交及重試各自確認當前 LINE 群員資格。預檢與提交先由站內請求解析群組與本人，再查 LINE；交易再次核對請求綁定、收據與狀態。
 
@@ -102,7 +127,7 @@ Attendance 管理打卡嘗試、出勤紀錄、補正與請假登記。群組提
 
 - 提交回應 status=accepted 只表示申請已接收，不宣稱仍待審；目前狀態使用既有狀態查詢取得。申請本人與審核權限仍由後端決定，禁止自己核准；核准保留 expectedRevision／expectedEventSequence 與不可變audit驗證。回執不保存token，未確定保存政策前不擅自設定TTL。
 
-[補正 HTTP 處理](../../backend/internal/business/attendance/adapter/http/attendance_correction.go)
+[補正 HTTP 處理](../../backend/internal/business/attendance/internal/adapter/http/attendance_correction.go)
 
 #### 補卡核准與班次重疊
 
@@ -122,7 +147,7 @@ Attendance 管理打卡嘗試、出勤紀錄、補正與請假登記。群組提
 
 - 重疊檢查沿用月份出勤的時段索引。候選需在補正結束前開始，並在補正開始後結束或仍未結束。檢查不受員工歷史總筆數限制。
 
-[核准交易](../../backend/internal/business/attendance/adapter/firestore/attendance_correction.go)
+[核准交易](../../backend/internal/business/attendance/internal/adapter/firestore/attendance_correction.go)
 
 ## 業務規則、狀態與例外
 
@@ -199,12 +224,31 @@ Attendance 管理打卡嘗試、出勤紀錄、補正與請假登記。群組提
 ## 介面、依賴與時序
 
 - **Interface**。HTTP、LINE 與公開定位診斷的入口分別見清冊。
-- **Dependency**。Identity 提供本人資訊，LINE 提供群組情境，Firestore 保存交易資料。
 - **Sequence**。驗證入口與本人資格 → 檢查定位及打卡內容 → 提交或核對既有結果。
+
+### Context Mapping — 上下文映射
+
+箭頭由資料或決策的提供方指向使用方。
+
+```mermaid
+flowchart LR
+  n0["Identity"]
+  n1["Attendance"]
+  n2["LINE"]
+  n0 -->|"本人識別"| n1
+  n2 -->|"群組與操作情境"| n1
+```
+
+| 提供方   | 使用方     | 交換的資料或決策 |
+| -------- | ---------- | ---------------- |
+| Identity | Attendance | 本人識別         |
+| LINE     | Attendance | 群組與操作情境   |
+
+[領域實作](../../backend/internal/business/attendance/) · [消費端介面](../../backend/internal/business/attendance/internal/application/port/) · [服務接線](../../backend/internal/bootstrap/attendance.go)
 
 ### 契約與驗證入口
 
-[HTTP 契約](../../api/contract/attendance/punch.yaml) · [實作與測試](../../backend/internal/business/attendance/adapter/http/)
+[HTTP 契約](../../api/contract/attendance/punch.yaml) · [實作與測試](../../backend/internal/business/attendance/internal/adapter/http/)
 
 ### 操作與呼叫端清冊
 
@@ -214,15 +258,26 @@ Attendance 管理打卡嘗試、出勤紀錄、補正與請假登記。群組提
 
 能力鍵為 `attendance.punch`、`attendance.records`、`attendance.corrections`、`attendance.approvals`、`attendance.leave`、`attendance.worktime`、`attendance.board`。[契約清冊](../../api/contract/capabilities.json)
 
+### 從公開契約追到業務實作
+
+| 能力                     | 契約                                                         | 傳輸介面                                                                                          | 業務規則或用例                                                                           |
+| ------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `attendance.approvals`   | [請求與回應](../../api/contract/attendance/approvals.yaml)   | [入口](../../backend/internal/business/attendance/internal/adapter/http/attendance_correction.go) | [核心](../../backend/internal/business/attendance/internal/domain/policy/review.go)      |
+| `attendance.corrections` | [請求與回應](../../api/contract/attendance/corrections.yaml) | [入口](../../backend/internal/business/attendance/internal/adapter/http/attendance_correction.go) | [核心](../../backend/internal/business/attendance/internal/domain/service/correction.go) |
+| `attendance.leave`       | [請求與回應](../../api/contract/attendance/leave.yaml)       | [入口](../../backend/internal/business/attendance/internal/adapter/http/leave.go)                 | [核心](../../backend/internal/business/attendance/internal/domain/entity/leave.go)       |
+| `attendance.punch`       | [請求與回應](../../api/contract/attendance/punch.yaml)       | [入口](../../backend/internal/business/attendance/internal/adapter/http/attendance_launch.go)     | [核心](../../backend/internal/business/attendance/internal/application/port/punch.go)    |
+| `attendance.records`     | [請求與回應](../../api/contract/attendance/records.yaml)     | [入口](../../backend/internal/business/attendance/internal/adapter/http/records.go)               | [核心](../../backend/internal/business/attendance/internal/application/port/store.go)    |
+| `attendance.worktime`    | [請求與回應](../../api/contract/attendance/worktime.yaml)    | [入口](../../backend/internal/business/attendance/internal/adapter/http/records.go)               | [核心](../../backend/internal/business/attendance/internal/domain/service/worktime.go)   |
+
 ## 驗收案例與待決事項
 
-以工時計算測試核對跨午夜班次與休息規則，再依本頁的預檢及補正規則檢查 HTTP 結果。[工時計算測試](../../backend/internal/business/attendance/domain/service/worktime_test.go)
+以工時計算測試核對跨午夜班次與休息規則，再依本頁的預檢及補正規則檢查 HTTP 結果。[工時計算測試](../../backend/internal/business/attendance/internal/domain/service/worktime_test.go)
 
 ### 規則驗收對照
 
-| 情境                 | 預期結果                                                                                     | 證據或完成條件                                                                                                                                                                                    |
-| -------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 打卡憑證與請求範圍   | 入口綁定原群組。同一使用者交換同一入口取得相同 request ID，不同使用者取得各自的 request ID。 | [測試原始碼](../../backend/internal/business/attendance/adapter/firestore/attendance_integration_test.go)中的 `TestLaunchExchangeIsStableAndScoped`                                               |
-| 補正與核准           | 提交後原紀錄維持不變，核准後才形成有效版本。                                                 | [測試原始碼](../../backend/internal/business/attendance/adapter/firestore/attendance_integration_test.go)中的 `TestAttendanceCorrectionRoundTrip`                                                 |
-| HTTP 請求與舊版資料  | 無效請求在寫入前遭拒，DTO 維持既有線上值。                                                   | [測試原始碼](../../backend/internal/business/attendance/adapter/http/contract_validation_test.go)中的 `TestContractRejectsInvalidRequestsBeforeStore`、`TestContractDTOPreservesLegacyWireValues` |
-| 正式 LINE 打卡與請假 | 從群組入口開啟 MINI App。越權時無有效出勤寫入，重送相同登記不增加第二筆。                    | **待正式驗收**。需測試群組及正式渠道。                                                                                                                                                            |
+| 情境                 | 預期結果                                                                                     | 證據或完成條件                                                                                                                                                                                             |
+| -------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 打卡憑證與請求範圍   | 入口綁定原群組。同一使用者交換同一入口取得相同 request ID，不同使用者取得各自的 request ID。 | [測試原始碼](../../backend/internal/business/attendance/internal/adapter/firestore/attendance_integration_test.go)中的 `TestLaunchExchangeIsStableAndScoped`                                               |
+| 補正與核准           | 提交後原紀錄維持不變，核准後才形成有效版本。                                                 | [測試原始碼](../../backend/internal/business/attendance/internal/adapter/firestore/attendance_integration_test.go)中的 `TestAttendanceCorrectionRoundTrip`                                                 |
+| HTTP 請求與舊版資料  | 無效請求在寫入前遭拒，DTO 維持既有線上值。                                                   | [測試原始碼](../../backend/internal/business/attendance/internal/adapter/http/contract_validation_test.go)中的 `TestContractRejectsInvalidRequestsBeforeStore`、`TestContractDTOPreservesLegacyWireValues` |
+| 正式 LINE 打卡與請假 | 從群組入口開啟 MINI App。越權時無有效出勤寫入，重送相同登記不增加第二筆。                    | **待正式驗收**。需測試群組及正式渠道。                                                                                                                                                                     |

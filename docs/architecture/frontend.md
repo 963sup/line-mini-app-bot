@@ -4,7 +4,7 @@ Next.js Pages Router 在建置時靜態匯出頁面，由 Go 服務提供檔案�
 
 ## Shell 與資源範圍
 
-MiniAppLayout 為首頁與 MINI App 路徑掛載 SessionProvider，再掛載 OrganizationSelectionProvider。Shell 組合側欄、切換器與 RouteContent。個人首頁是獨立入口；企業、組織、團隊與儲存庫頁由對應業務模組載入。組織選取影響導覽候選，深層連結仍以路由中的具體資源識別向後端查詢。聊天室入口帶外部 Group ID，再解析本人可見的連結。[組裝](../../frontend/miniapp/src/shell/MiniAppProviders.tsx) · [組織選擇](../../frontend/miniapp/src/business/organization/OrganizationSelection.tsx) · [LINE 旅程](../design/line_interaction_model.md)
+MiniAppLayout 為首頁與 MINI App 路徑掛載 SessionProvider，再掛載 OrganizationSelectionProvider。Shell 組合側欄、切換器與 RouteContent。個人首頁是獨立入口；企業、組織、團隊與儲存庫頁由對應業務模組載入。組織選取影響導覽候選，深層連結仍以路由中的具體資源識別向後端查詢。聊天室入口帶外部 Group ID，再解析本人可見的連結。[組裝](../../frontend/miniapp/src/shell/MiniAppProviders.tsx) · [組織選擇](../../frontend/miniapp/src/business/organization/OrganizationSelection.tsx) · [LINE 旅程](../design/model/line_interaction_model.md)
 
 ## 身分、查詢與寫入
 

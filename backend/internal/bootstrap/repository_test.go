@@ -2,21 +2,30 @@ package bootstrap
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
-	authorizationdomain "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
-	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
-	objecthttp "github.com/963sup/line-mini-app-bot/internal/business/object/adapter/http"
-	objectdto "github.com/963sup/line-mini-app-bot/internal/business/object/application/dto"
-	objectentity "github.com/963sup/line-mini-app-bot/internal/business/object/domain/entity"
-	objecttemplate "github.com/963sup/line-mini-app-bot/internal/business/object/domain/template"
-	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
-	spacehttp "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/http/space"
-	statisticshttp "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/http/statistics"
+	authorizationdomain "github.com/963sup/line-mini-app-bot/internal/business/authorization"
+	authorizationdb "github.com/963sup/line-mini-app-bot/internal/business/authorization/composition"
+	"github.com/963sup/line-mini-app-bot/internal/business/discussion"
+	discussioncomposition "github.com/963sup/line-mini-app-bot/internal/business/discussion/composition"
+	issuecontract "github.com/963sup/line-mini-app-bot/internal/business/issue"
+	issuecomposition "github.com/963sup/line-mini-app-bot/internal/business/issue/composition"
+	objectcontract "github.com/963sup/line-mini-app-bot/internal/business/object"
+	objectcomposition "github.com/963sup/line-mini-app-bot/internal/business/object/composition"
+	repocomposition "github.com/963sup/line-mini-app-bot/internal/business/repository/composition"
+
+	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/composition"
+
+	orgcomposition "github.com/963sup/line-mini-app-bot/internal/business/organization/composition"
+
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"reflect"
 	"slices"
@@ -25,22 +34,21 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore"
-	discussionhttp "github.com/963sup/line-mini-app-bot/internal/business/discussion/adapter/http"
-	discussiondto "github.com/963sup/line-mini-app-bot/internal/business/discussion/application/dto"
-	discussionentity "github.com/963sup/line-mini-app-bot/internal/business/discussion/domain/entity"
-	explorehttp "github.com/963sup/line-mini-app-bot/internal/business/explore/adapter/http"
-	issuehttp "github.com/963sup/line-mini-app-bot/internal/business/issue/adapter/http"
-	issuedto "github.com/963sup/line-mini-app-bot/internal/business/issue/application/dto"
-	issueentity "github.com/963sup/line-mini-app-bot/internal/business/issue/domain/entity"
-	labelhttp "github.com/963sup/line-mini-app-bot/internal/business/label/adapter/http"
-	milestonehttp "github.com/963sup/line-mini-app-bot/internal/business/milestone/adapter/http"
-	milestonedomain "github.com/963sup/line-mini-app-bot/internal/business/milestone/domain"
-	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
-	repohttp "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/http"
-	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
-	searchrepository "github.com/963sup/line-mini-app-bot/internal/business/search/adapter/repository"
-	searchquery "github.com/963sup/line-mini-app-bot/internal/business/search/application/query"
+
+	explorecomposition "github.com/963sup/line-mini-app-bot/internal/business/explore/composition"
+
+	labelcomposition "github.com/963sup/line-mini-app-bot/internal/business/label/composition"
+	"github.com/963sup/line-mini-app-bot/internal/business/milestone"
+	milestonecomposition "github.com/963sup/line-mini-app-bot/internal/business/milestone/composition"
+	"github.com/963sup/line-mini-app-bot/internal/business/repository"
+
+	searchcomposition "github.com/963sup/line-mini-app-bot/internal/business/search/composition"
+
 	publicapi "github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
+	linetransport "github.com/963sup/line-mini-app-bot/internal/transport/line"
+	"github.com/line/line-bot-sdk-go/v8/linebot/webhook"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 // Exercise the composed validators with real source documents in a different repository.
@@ -61,24 +69,23 @@ func TestCrossRepositoryClassification(t *testing.T) {
 	root := client.Collection("channels").NewDoc()
 	actor := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	local, other := strings.Repeat("1", 32), strings.Repeat("2", 32)
-	repos := &repodb.Store{Client: client, ChannelID: root.ID}
-	catalog := &repoapp.Service{Store: repos}
+	repos := newRepositoryRuntime(client, root.ID, repocomposition.Dependencies{})
 	for _, id := range []string{local, other} {
 		if err := repos.CreateRepository(ctx, actor, id, "test", "USER", actor); err != nil {
 			t.Fatal(err)
 		}
 	}
-	labels, goals, _ := newRepositoryContentStores(repos)
-	label, err := newLabels(catalog, labels).Create(ctx, actor, other, "create-label-0001", "urgent")
+	labels, goals := newRepositoryContentStores(repos)
+	label, err := labels.Create(ctx, actor, other, "create-label-0001", "urgent")
 	if err != nil {
 		t.Fatal(err)
 	}
-	goal, err := newMilestones(catalog, goals).Create(ctx, actor, other, "create-goal-00001", milestonedomain.Content{Title: "delivery"})
+	goal, err := goals.Create(ctx, actor, other, "create-goal-00001", milestone.Content{Title: "delivery"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	issues := newIssues(labels, goals, catalog, repos)
-	content := issueentity.Content{Title: "inspection"}
+	issues := newIssues(labels, goals, repos)
+	content := issuecontract.Content{Title: "inspection"}
 	work, err := issues.Create(ctx, actor, local, "create-issue-0001", content)
 	if err != nil {
 		t.Fatal(err)
@@ -87,16 +94,16 @@ func TestCrossRepositoryClassification(t *testing.T) {
 	if err != nil || replayedIssue.ID != work.ID || replayedIssue.Number != work.Number {
 		t.Fatalf("issue replay: %+v, %v", replayedIssue, err)
 	}
-	if _, err := issues.Create(ctx, actor, local, "create-issue-0001", issueentity.Content{Title: "different"}); !errors.Is(err, issueentity.ErrCreationConflict) {
+	if _, err := issues.Create(ctx, actor, local, "create-issue-0001", issuecontract.Content{Title: "different"}); !errors.Is(err, issuecontract.ErrCreationConflict) {
 		t.Fatalf("issue replay with changed content: %v", err)
 	}
 
 	ids := []string{label.ID}
-	for _, in := range []issueentity.Update{
+	for _, in := range []issuecontract.Update{
 		{Content: content, State: work.State, ExpectedVersion: work.Version, LabelIDs: &ids},
 		{Content: content, State: work.State, ExpectedVersion: work.Version, MilestoneID: &goal.ID},
 	} {
-		if _, err := issues.Update(ctx, actor, local, work.ID, in); !errors.Is(err, issueentity.ErrInput) {
+		if _, err := issues.Update(ctx, actor, local, work.ID, in); !errors.Is(err, issuecontract.ErrInput) {
 			t.Fatalf("invalid issue classification: %v", err)
 		}
 	}
@@ -104,13 +111,13 @@ func TestCrossRepositoryClassification(t *testing.T) {
 	if err != nil || persisted.Version != work.Version || len(persisted.LabelIDs) != 0 || persisted.MilestoneID != "" {
 		t.Fatalf("issue after rejection: %+v, %v", persisted, err)
 	}
-	discussions := newDiscussions(labels, catalog, repos)
-	topic := discussionentity.Content{Title: "proposal"}
+	discussions := newDiscussions(labels, repos)
+	topic := discussion.Content{Title: "proposal"}
 	thread, err := discussions.Create(ctx, actor, local, "create-topic-0001", topic)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := discussions.Update(ctx, actor, local, thread.ID, discussionentity.Update{Content: topic, ExpectedVersion: thread.Version, LabelIDs: &ids}); !errors.Is(err, discussionentity.ErrInput) {
+	if _, err := discussions.Update(ctx, actor, local, thread.ID, discussion.Update{Content: topic, ExpectedVersion: thread.Version, LabelIDs: &ids}); !errors.Is(err, discussion.ErrInput) {
 		t.Fatalf("invalid discussion classification: %v", err)
 	}
 	current, err := discussions.Get(ctx, actor, local, thread.ID)
@@ -122,7 +129,7 @@ func TestCrossRepositoryClassification(t *testing.T) {
 	if err != nil || replayedDiscussion.ID != thread.ID {
 		t.Fatalf("discussion replay: %+v, %v", replayedDiscussion, err)
 	}
-	if _, err := discussions.Create(ctx, actor, local, "create-topic-0001", discussionentity.Content{Title: "different"}); !errors.Is(err, discussionentity.ErrCreationConflict) {
+	if _, err := discussions.Create(ctx, actor, local, "create-topic-0001", discussion.Content{Title: "different"}); !errors.Is(err, discussion.ErrCreationConflict) {
 		t.Fatalf("discussion replay with changed content: %v", err)
 	}
 	comment, err := discussions.CreateComment(ctx, actor, local, thread.ID, "create-comment-0001", "original")
@@ -133,47 +140,45 @@ func TestCrossRepositoryClassification(t *testing.T) {
 	if err != nil || replayedComment.ID != comment.ID {
 		t.Fatalf("comment replay: %+v, %v", replayedComment, err)
 	}
-	if _, err := discussions.CreateComment(ctx, actor, local, thread.ID, "create-comment-0001", "different"); !errors.Is(err, discussionentity.ErrCreationConflict) {
+	if _, err := discussions.CreateComment(ctx, actor, local, thread.ID, "create-comment-0001", "different"); !errors.Is(err, discussion.ErrCreationConflict) {
 		t.Fatalf("comment replay with changed content: %v", err)
 	}
 	if _, err := discussions.UpdateComment(ctx, actor, local, thread.ID, comment.ID, "edited", comment.Version); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := discussions.UpdateComment(ctx, actor, local, thread.ID, comment.ID, "stale", comment.Version); !errors.Is(err, discussionentity.ErrConflict) {
+	if _, err := discussions.UpdateComment(ctx, actor, local, thread.ID, comment.ID, "stale", comment.Version); !errors.Is(err, discussion.ErrConflict) {
 		t.Fatalf("stale comment update: %v", err)
 	}
-
-	labelService := newLabels(catalog, labels)
-	localLabel, err := labelService.Create(ctx, actor, local, "local-label-00001", "before")
+	localLabel, err := labels.Create(ctx, actor, local, "local-label-00001", "before")
 	if err != nil {
 		t.Fatal(err)
 	}
-	renamed, err := labelService.Rename(ctx, actor, local, localLabel.ID, "before", "after")
+	renamed, err := labels.Rename(ctx, actor, local, localLabel.ID, "before", "after")
 	if err != nil || renamed.ID != localLabel.ID || renamed.Name != "after" {
 		t.Fatalf("rename: %+v, %v", renamed, err)
 	}
 	localIDs := []string{localLabel.ID}
-	classifiedIssue, err := issues.Update(ctx, actor, local, work.ID, issueentity.Update{
+	classifiedIssue, err := issues.Update(ctx, actor, local, work.ID, issuecontract.Update{
 		Content: content, State: work.State, ExpectedVersion: work.Version, LabelIDs: &localIDs,
 	})
 	if err != nil || !slices.Equal(classifiedIssue.LabelIDs, localIDs) {
 		t.Fatalf("issue with renamed label: %+v, %v", classifiedIssue, err)
 	}
-	classifiedDiscussion, err := discussions.Update(ctx, actor, local, thread.ID, discussionentity.Update{
+	classifiedDiscussion, err := discussions.Update(ctx, actor, local, thread.ID, discussion.Update{
 		Content: topic, ExpectedVersion: thread.Version, LabelIDs: &localIDs,
 	})
 	if err != nil || !slices.Equal(classifiedDiscussion.LabelIDs, localIDs) {
 		t.Fatalf("discussion with renamed label: %+v, %v", classifiedDiscussion, err)
 	}
-	if _, err := discussions.Update(ctx, actor, local, thread.ID, discussionentity.Update{
-		Content: discussionentity.Content{Title: "stale"}, ExpectedVersion: thread.Version,
-	}); !errors.Is(err, discussionentity.ErrConflict) {
+	if _, err := discussions.Update(ctx, actor, local, thread.ID, discussion.Update{
+		Content: discussion.Content{Title: "stale"}, ExpectedVersion: thread.Version,
+	}); !errors.Is(err, discussion.ErrConflict) {
 		t.Fatalf("stale discussion update: %v", err)
 	}
 
 	mux := http.NewServeMux()
-	issuehttp.Register(mux, issues, repositoryTestActor(actor))
-	discussionhttp.Register(mux, discussions, repositoryTestActor(actor))
+	issuecomposition.Register(mux, issues, repositoryTestActor(actor))
+	discussioncomposition.Register(mux, discussions, repositoryTestActor(actor))
 	base := "/api/v1/repositories/" + local
 	for _, tc := range []struct{ method, path, key, body string }{
 		{http.MethodPost, base + "/issues", "create-issue-0001", `{"title":"different","body":""}`},
@@ -197,15 +202,15 @@ func TestCrossRepositoryClassification(t *testing.T) {
 
 	for n := range 20 {
 		issueKey := fmt.Sprintf("unmatched-issue-%02d", n)
-		if _, err := issues.Create(ctx, actor, local, issueKey, issueentity.Content{Title: "unmatched"}); err != nil {
+		if _, err := issues.Create(ctx, actor, local, issueKey, issuecontract.Content{Title: "unmatched"}); err != nil {
 			t.Fatal(err)
 		}
 		discussionKey := fmt.Sprintf("unmatched-discussion-%02d", n)
-		if _, err := discussions.Create(ctx, actor, local, discussionKey, discussionentity.Content{Title: "unmatched"}); err != nil {
+		if _, err := discussions.Create(ctx, actor, local, discussionKey, discussion.Content{Title: "unmatched"}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	issueFilter := issuedto.Filter{Query: content.Title}
+	issueFilter := issuecontract.Filter{Query: content.Title}
 	issuePage, err := issues.List(ctx, actor, local, issueFilter)
 	if err != nil || len(issuePage.Items) != 0 || issuePage.NextCursor == "" {
 		t.Fatalf("filtered issue page: %+v, %v", issuePage, err)
@@ -215,15 +220,15 @@ func TestCrossRepositoryClassification(t *testing.T) {
 	if err != nil || len(issuePage.Items) != 1 || issuePage.Items[0].ID != work.ID {
 		t.Fatalf("continued issue page: %+v, %v", issuePage, err)
 	}
-	if _, err := issues.List(ctx, actor, other, issueFilter); !errors.Is(err, issueentity.ErrInput) {
+	if _, err := issues.List(ctx, actor, other, issueFilter); !errors.Is(err, issuecontract.ErrInput) {
 		t.Fatalf("issue cursor from another repository: %v", err)
 	}
 	issueFilter.Query = "unmatched"
-	if _, err := issues.List(ctx, actor, local, issueFilter); !errors.Is(err, issueentity.ErrInput) {
+	if _, err := issues.List(ctx, actor, local, issueFilter); !errors.Is(err, issuecontract.ErrInput) {
 		t.Fatalf("issue cursor from another query: %v", err)
 	}
 
-	discussionFilter := discussiondto.Filter{Query: topic.Title}
+	discussionFilter := discussion.Filter{Query: topic.Title}
 	discussionPage, err := discussions.List(ctx, actor, local, discussionFilter)
 	if err != nil || len(discussionPage.Items) != 0 || discussionPage.NextCursor == "" {
 		t.Fatalf("filtered discussion page: %+v, %v", discussionPage, err)
@@ -236,10 +241,10 @@ func TestCrossRepositoryClassification(t *testing.T) {
 
 	t.Run("assignment and close reason survive reload and reopen", func(t *testing.T) {
 		reason := "not_planned"
-		update := issueentity.Update{Content: content, State: "completed", ExpectedVersion: classifiedIssue.Version, CloseReason: &reason, AssigneeID: &actor}
+		update := issuecontract.Update{Content: content, State: "completed", ExpectedVersion: classifiedIssue.Version, CloseReason: &reason, AssigneeID: &actor}
 		outsider := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 		update.AssigneeID = &outsider
-		if _, err := issues.Update(ctx, actor, local, work.ID, update); !errors.Is(err, issueentity.ErrNotFound) {
+		if _, err := issues.Update(ctx, actor, local, work.ID, update); !errors.Is(err, issuecontract.ErrNotFound) {
 			t.Fatalf("ineligible assignment: %v", err)
 		}
 		update.AssigneeID = &actor
@@ -284,7 +289,7 @@ func TestExploreDiscoveryDoesNotGrantRepositoryAccess(t *testing.T) {
 		}
 	})
 	root := db.Collection("channels").NewDoc()
-	store := &repodb.Store{Client: db, ChannelID: root.ID}
+	store := newRepositoryRuntime(db, root.ID, repocomposition.Dependencies{})
 	const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	const reader = repositoryTestActor("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")
 	visible, private, inactive := strings.Repeat("1", 32), strings.Repeat("2", 32), strings.Repeat("3", 32)
@@ -304,8 +309,8 @@ func TestExploreDiscoveryDoesNotGrantRepositoryAccess(t *testing.T) {
 	}
 
 	mux := http.NewServeMux()
-	explorehttp.Register(mux, searchquery.Service{Repositories: searchrepository.Source{Discovery: repoapp.Discovery{Store: store}}}, reader)
-	repohttp.Register(mux, &repoapp.Service{Store: store}, reader)
+	explorecomposition.Register(mux, searchcomposition.Repositories(store.Repositories), reader)
+	repocomposition.Register(mux, store.Repositories, reader)
 	results := httptest.NewRecorder()
 	mux.ServeHTTP(results, httptest.NewRequest(http.MethodGet, "/api/v1/explore?type=repository&q=alpha", nil))
 	var page publicapi.ExplorePage
@@ -343,25 +348,24 @@ func TestIssueAndMilestoneRoleRevocation(t *testing.T) {
 	actor := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	const org = "11111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	rid := strings.Repeat("1", 32)
-	store := &repodb.Store{Client: client, ChannelID: client.Collection("channels").NewDoc().ID, FormalOwner: func(_ *firestore.Transaction, _ *firestore.DocumentRef, id string) (string, error) {
+	store := newRepositoryRuntime(client, client.Collection("channels").NewDoc().ID, repocomposition.Dependencies{FormalOwner: func(_ *firestore.Transaction, _ *firestore.DocumentRef, id string) (string, error) {
 		if id == org {
 			return owner, nil
 		}
 		return "", nil
-	}}
+	}})
 	if err := store.CreateRepository(ctx, owner, rid, "roles", "ORGANIZATION", org); err != nil {
 		t.Fatal(err)
 	}
-	catalog := &repoapp.Service{Store: store}
-	labels, goals, _ := newRepositoryContentStores(store)
-	issues := newIssues(labels, goals, catalog, store)
-	milestones := newMilestones(catalog, goals)
-	content := issueentity.Content{Title: "Inspect"}
+	labels, goals := newRepositoryContentStores(store)
+	issues := newIssues(labels, goals, store)
+	milestones := goals
+	content := issuecontract.Content{Title: "Inspect"}
 	item, err := issues.Create(ctx, owner, rid, "create-issue-role", content)
 	if err != nil {
 		t.Fatal(err)
 	}
-	goalContent := milestonedomain.Content{Title: "Release"}
+	goalContent := milestone.Content{Title: "Release"}
 	goal, err := milestones.Create(ctx, owner, rid, "create-goal-role", goalContent)
 	if err != nil {
 		t.Fatal(err)
@@ -378,7 +382,7 @@ func TestIssueAndMilestoneRoleRevocation(t *testing.T) {
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	issuehttp.Register(mux, issues, repositoryTestActor(actor))
+	issuecomposition.Register(mux, issues, repositoryTestActor(actor))
 	editBody := func(repositoryID, id string, version int64, want int) {
 		t.Helper()
 		req := httptest.NewRequest(http.MethodPatch, "/api/v1/repositories/"+repositoryID+"/issues/"+id, strings.NewReader(fmt.Sprintf(`{"title":"new title","body":"new body","state":"open","expectedVersion":%d}`, version)))
@@ -418,12 +422,12 @@ func TestIssueAndMilestoneRoleRevocation(t *testing.T) {
 	for _, transition := range []struct{ state, reason string }{
 		{"completed", "completed"}, {"completed", "not_planned"}, {"open", ""},
 	} {
-		change := issueentity.Update{Content: content, ExpectedVersion: authored.Version, State: transition.state}
+		change := issuecontract.Update{Content: content, ExpectedVersion: authored.Version, State: transition.state}
 		if transition.reason != "" {
 			change.CloseReason = &transition.reason
 		}
 		setRole("")
-		if _, err := issues.Update(ctx, actor, rid, authored.ID, change); !errors.Is(err, issueentity.ErrNotFound) {
+		if _, err := issues.Update(ctx, actor, rid, authored.ID, change); !errors.Is(err, issuecontract.ErrNotFound) {
 			t.Fatalf("revoked author: %v", err)
 		}
 		persisted, err := issues.Get(ctx, owner, rid, authored.ID)
@@ -436,8 +440,8 @@ func TestIssueAndMilestoneRoleRevocation(t *testing.T) {
 			t.Fatalf("current author: %+v %v", authored, err)
 		}
 	}
-	update := issueentity.Update{Content: content, ExpectedVersion: item.Version, State: item.State, AssigneeID: &actor}
-	if _, err := issues.Update(ctx, actor, rid, item.ID, update); !errors.Is(err, issueentity.ErrNotFound) {
+	update := issuecontract.Update{Content: content, ExpectedVersion: item.Version, State: item.State, AssigneeID: &actor}
+	if _, err := issues.Update(ctx, actor, rid, item.ID, update); !errors.Is(err, issuecontract.ErrNotFound) {
 		t.Fatalf("reader assigned issue: %v", err)
 	}
 	setRole("triage")
@@ -445,11 +449,11 @@ func TestIssueAndMilestoneRoleRevocation(t *testing.T) {
 	if err != nil || assigned.AssigneeID != actor || assigned.Version != item.Version+1 {
 		t.Fatalf("triage assignment: %+v %v", assigned, err)
 	}
-	change := milestonedomain.Update{Content: goalContent, State: "completed", ExpectedVersion: goal.Version}
-	if _, err := milestones.Update(ctx, actor, rid, goal.ID, change); !errors.Is(err, milestonedomain.ErrNotFound) {
+	change := milestone.Update{Content: goalContent, State: "completed", ExpectedVersion: goal.Version}
+	if _, err := milestones.Update(ctx, actor, rid, goal.ID, change); !errors.Is(err, milestone.ErrNotFound) {
 		t.Fatalf("triage edited milestone: %v", err)
 	}
-	if _, err := milestones.Create(ctx, actor, rid, "denied-create-goal", goalContent); !errors.Is(err, milestonedomain.ErrNotFound) {
+	if _, err := milestones.Create(ctx, actor, rid, "denied-create-goal", goalContent); !errors.Is(err, milestone.ErrNotFound) {
 		t.Fatalf("triage created milestone: %v", err)
 	}
 	setRole("moderate")
@@ -457,32 +461,35 @@ func TestIssueAndMilestoneRoleRevocation(t *testing.T) {
 	if err != nil || updated.Version != goal.Version+1 || !updated.CanEdit {
 		t.Fatalf("non-author edit: %+v %v", updated, err)
 	}
-	stale, err := catalog.ContentScope(ctx, actor, rid)
+	stale, err := store.ContentScope(ctx, actor, rid)
 	if err != nil {
 		t.Fatal(err)
 	}
+	staleMilestones := newRepositoryMilestones(store, func(context.Context, string, string) (repository.ContentScope, error) {
+		return stale, nil
+	})
 	setRole("read")
-	downgraded, err := goals.GetMilestone(ctx, stale, actor, goal.ID)
+	downgraded, err := staleMilestones.Get(ctx, actor, rid, goal.ID)
 	if err != nil || downgraded.CanEdit {
 		t.Fatalf("downgraded role: %+v %v", downgraded, err)
 	}
-	page, err := goals.ListMilestones(ctx, stale, actor, "")
+	page, err := staleMilestones.List(ctx, actor, rid, "")
 	if err != nil || len(page.Items) != 1 || page.Items[0].CanEdit {
 		t.Fatalf("downgraded listing: %+v %v", page, err)
 	}
 	setRole("")
-	if _, err := goals.GetMilestone(ctx, stale, actor, goal.ID); !errors.Is(err, milestonedomain.ErrNotFound) {
+	if _, err := staleMilestones.Get(ctx, actor, rid, goal.ID); !errors.Is(err, milestone.ErrNotFound) {
 		t.Fatalf("stale detail: %v", err)
 	}
-	if page, err := goals.ListMilestones(ctx, stale, actor, ""); !errors.Is(err, milestonedomain.ErrNotFound) || len(page.Items) != 0 {
+	if page, err := staleMilestones.List(ctx, actor, rid, ""); !errors.Is(err, milestone.ErrNotFound) || len(page.Items) != 0 {
 		t.Fatalf("stale list: %+v %v", page, err)
 	}
-	if _, err := issues.Get(ctx, actor, rid, item.ID); !errors.Is(err, issueentity.ErrNotFound) {
+	if _, err := issues.Get(ctx, actor, rid, item.ID); !errors.Is(err, issuecontract.ErrNotFound) {
 		t.Fatalf("revoked read: %v", err)
 	}
 	change.State = "open"
 	change.ExpectedVersion = updated.Version
-	if _, err := milestones.Update(ctx, actor, rid, goal.ID, change); !errors.Is(err, milestonedomain.ErrNotFound) {
+	if _, err := milestones.Update(ctx, actor, rid, goal.ID, change); !errors.Is(err, milestone.ErrNotFound) {
 		t.Fatalf("revoked update: %v", err)
 	}
 	current, err := milestones.Get(ctx, owner, rid, goal.ID)
@@ -492,10 +499,10 @@ func TestIssueAndMilestoneRoleRevocation(t *testing.T) {
 	if foreign, err := milestones.List(ctx, actor, otherRepository, ""); err != nil || len(foreign.Items) != 0 {
 		t.Fatalf("foreign milestone list: %+v %v", foreign, err)
 	}
-	if _, err := milestones.Get(ctx, actor, otherRepository, goal.ID); !errors.Is(err, milestonedomain.ErrNotFound) {
+	if _, err := milestones.Get(ctx, actor, otherRepository, goal.ID); !errors.Is(err, milestone.ErrNotFound) {
 		t.Fatalf("foreign milestone detail: %v", err)
 	}
-	if _, err := milestones.Update(ctx, actor, otherRepository, goal.ID, change); !errors.Is(err, milestonedomain.ErrNotFound) {
+	if _, err := milestones.Update(ctx, actor, otherRepository, goal.ID, change); !errors.Is(err, milestone.ErrNotFound) {
 		t.Fatalf("foreign milestone update: %v", err)
 	}
 	const createKey = "actor-milestone-create"
@@ -509,10 +516,10 @@ func TestIssueAndMilestoneRoleRevocation(t *testing.T) {
 		t.Fatalf("cross-repository milestone creation: %+v %v", independent, err)
 	}
 	setRole("")
-	if _, err := goals.CreateMilestone(ctx, stale, actor, createKey, goalContent); !errors.Is(err, milestonedomain.ErrNotFound) {
+	if _, err := staleMilestones.Create(ctx, actor, rid, createKey, goalContent); !errors.Is(err, milestone.ErrNotFound) {
 		t.Fatalf("revoked replay: %v", err)
 	}
-	parent := client.Collection("channels").Doc(store.ChannelID).Collection("repositories").Doc(rid)
+	parent := client.Collection("channels").Doc(store.channel).Collection("repositories").Doc(rid)
 	snapshot := func() map[string]map[string]any {
 		t.Helper()
 		result := map[string]map[string]any{}
@@ -530,10 +537,10 @@ func TestIssueAndMilestoneRoleRevocation(t *testing.T) {
 	for _, step := range []struct{ state, title string }{{"open", "Release"}, {"open", "Edited release"}, {"completed", "Edited release"}} {
 		before := snapshot()
 		change.State, change.Title, change.ExpectedVersion = step.state, step.title, current.Version
-		if _, err := goals.UpdateMilestone(ctx, stale, actor, goal.ID, change); !errors.Is(err, milestonedomain.ErrNotFound) {
+		if _, err := staleMilestones.Update(ctx, actor, rid, goal.ID, change); !errors.Is(err, milestone.ErrNotFound) {
 			t.Fatalf("stale milestone update: %v", err)
 		}
-		if _, err := goals.CreateMilestone(ctx, stale, actor, "new-denied-create", goalContent); !errors.Is(err, milestonedomain.ErrNotFound) {
+		if _, err := staleMilestones.Create(ctx, actor, rid, "new-denied-create", goalContent); !errors.Is(err, milestone.ErrNotFound) {
 			t.Fatalf("stale milestone create: %v", err)
 		}
 		if !reflect.DeepEqual(before, snapshot()) {
@@ -559,6 +566,7 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
 		t.Skip("requires Firestore emulator")
 	}
+	t.Setenv("OBJECT_QUANTITY_PUBSUB_TOPIC", "matrix-fixture")
 	ctx := t.Context()
 	client, err := firestore.NewClient(ctx, "demo-role-matrix")
 	if err != nil {
@@ -569,42 +577,67 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 	const actor = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	const org = "11111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	channel := client.Collection("channels").NewDoc().ID
-	catalog, store, err := newRepositories(true, func() (*firestore.Client, error) { return client, nil }, channel, &orgdb.Store{DB: client, Channel: channel, ParentIDs: membershipdb.ParentIDs})
-	if err != nil {
-		t.Fatal(err)
-	}
-	store.FormalOwner = func(_ *firestore.Transaction, _ *firestore.DocumentRef, id string) (string, error) {
+	deps := repositoryDependencies(client, channel, orgcomposition.New(client, channel, orgcomposition.Dependencies{ParentIDs: membershipdb.ParentIDs}))
+	deps.FormalOwner = func(_ *firestore.Transaction, _ *firestore.DocumentRef, id string) (string, error) {
 		if id == org {
 			return owner, nil
 		}
 		return "", nil
 	}
-	labels, goals, _ := newRepositoryContentStores(store)
-	issues := newIssues(labels, goals, catalog, store)
-	miles := newMilestones(catalog, goals)
-	labelService := newLabels(catalog, labels)
+	store := newRepositoryRuntime(client, channel, deps)
+	labels, goals := newRepositoryContentStores(store)
+	issues := newIssues(labels, goals, store)
+	miles := goals
 	mux := http.NewServeMux()
 	auth := repositoryTestActor(actor)
-	repohttp.Register(mux, catalog, auth)
-	issuehttp.Register(mux, issues, auth)
-	labelhttp.Register(mux, labelService, auth)
-	milestonehttp.Register(mux, miles, auth)
-	topics := newDiscussions(labels, catalog, store)
-	objects := newObjects(catalog, store)
-	spaces := newRepositorySpaces(catalog, store)
-	discussionhttp.Register(mux, topics, auth)
-	objecthttp.Register(mux, objects, auth)
-	spacehttp.Register(mux, spaces, auth)
-	statisticshttp.Register(mux, newStatistics(store), auth)
+	repocomposition.Register(mux, store.Repositories, auth)
+	issuecomposition.Register(mux, issues, auth)
+	labelcomposition.Register(mux, labels, auth)
+	milestonecomposition.Register(mux, miles, auth)
+	topics := newDiscussions(labels, store)
+	objects := newObjects(store)
+	ownerMux := http.NewServeMux()
+	repocomposition.Register(ownerMux, store.Repositories, repositoryTestActor(owner))
+	createSpace := func(repositoryID, key, name string) (publicapi.RepositorySpace, error) {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/repositories/"+repositoryID+"/spaces", strings.NewReader(fmt.Sprintf(`{"name":%q}`, name)))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Idempotency-Key", key)
+		rec := httptest.NewRecorder()
+		ownerMux.ServeHTTP(rec, req)
+		var item publicapi.RepositorySpace
+		if rec.Code != http.StatusOK {
+			return item, fmt.Errorf("create space: %d %s", rec.Code, rec.Body)
+		}
+		err := json.Unmarshal(rec.Body.Bytes(), &item)
+		return item, err
+	}
+	discussioncomposition.Register(mux, topics, auth)
+	objectcomposition.Register(mux, objects, auth)
 	const otherRepo = "ffffffffffffffffffffffffffffffff"
 	if err := store.CreateRepository(ctx, owner, otherRepo, "private", "USER", owner); err != nil {
 		t.Fatal(err)
 	}
-	foreignObject, err := objects.Create(ctx, owner, otherRepo, "foreign-object-key", objectentity.Content{Name: "private object", Type: "Work"})
+	foreignObject, err := objects.Create(ctx, owner, otherRepo, "foreign-object-key", objectcontract.Content{Name: "private object", Type: "Work"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	foreignTemplate, err := objects.CreateTemplate(ctx, owner, otherRepo, "foreign-template-key", objectdto.TemplateCreation{Name: "private kit", Nodes: []objecttemplate.Node{{ID: "root", Name: "private root"}}})
+	foreignTemplate, err := objects.CreateTemplate(ctx, owner, otherRepo, "foreign-template-key", objectcontract.TemplateCreation{Name: "private kit", Nodes: []objectcontract.TemplateNode{{ID: "root", Name: "private root"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreignSpace, err := createSpace(otherRepo, "foreign-space-seed", "Private")
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreignTopic, err := topics.Create(ctx, owner, otherRepo, "foreign-topic-key", discussion.Content{Title: "foreign"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreignComment, err := topics.CreateComment(ctx, owner, otherRepo, foreignTopic.ID, "foreign-comment-key", "foreign")
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreignLabel, err := labels.Create(ctx, owner, otherRepo, "foreign-label-key", "private")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -624,37 +657,37 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			issue, err := issues.Create(ctx, owner, rid, "create-issue-seed", issueentity.Content{Title: "original"})
+			issue, err := issues.Create(ctx, owner, rid, "create-issue-seed", issuecontract.Content{Title: "original"})
 			if err != nil {
 				t.Fatal(err)
 			}
-			mile, err := miles.Create(ctx, owner, rid, "create-milestone-seed", milestonedomain.Content{Title: "original"})
+			mile, err := miles.Create(ctx, owner, rid, "create-milestone-seed", milestone.Content{Title: "original"})
 			if err != nil {
 				t.Fatal(err)
 			}
-			label, err := labelService.Create(ctx, owner, rid, "create-label-seed", "original")
+			label, err := labels.Create(ctx, owner, rid, "create-label-seed", "original")
 			if err != nil {
 				t.Fatal(err)
 			}
-			topic, err := topics.Create(ctx, owner, rid, "create-topic-seed", discussionentity.Content{Title: "original"})
+			topic, err := topics.Create(ctx, owner, rid, "create-topic-seed", discussion.Content{Title: "original"})
 			if err != nil {
 				t.Fatal(err)
 			}
-			object, err := objects.Create(ctx, owner, rid, "create-object-seed", objectentity.Content{Name: "Pump", Type: "Work", Quantity: "1", Unit: "SET"})
+			object, err := objects.Create(ctx, owner, rid, "create-object-seed", objectcontract.Content{Name: "Pump", Type: "Work", Quantity: "1", Unit: "SET"})
 			if err != nil {
 				t.Fatal(err)
 			}
-			tmpl, err := objects.CreateTemplate(ctx, owner, rid, "matrix-template-create", objectdto.TemplateCreation{Name: "kit", Nodes: []objecttemplate.Node{{ID: "root", Name: "Main"}}})
+			tmpl, err := objects.CreateTemplate(ctx, owner, rid, "matrix-template-create", objectcontract.TemplateCreation{Name: "kit", Nodes: []objectcontract.TemplateNode{{ID: "root", Name: "Main"}}})
 			if err != nil {
 				t.Fatal(err)
 			}
-			space, err := spaces.Create(ctx, owner, rid, "create-space-seed", "Main")
+			space, err := createSpace(rid, "create-space-seed", "Main")
 			if err != nil {
 				t.Fatal(err)
 			}
-			call := func(method, path, body string, allowed bool) string {
+			callFor := func(repositoryID, method, path, body string, want int) string {
 				t.Helper()
-				req := httptest.NewRequest(method, strings.TrimSuffix("/api/v1/repositories/"+rid+"/"+path, "/"), strings.NewReader(body))
+				req := httptest.NewRequest(method, strings.TrimSuffix("/api/v1/repositories/"+repositoryID+"/"+path, "/"), strings.NewReader(body))
 				if body != "" {
 					req.Header.Set("Content-Type", "application/json")
 				}
@@ -663,26 +696,59 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 				}
 				w := httptest.NewRecorder()
 				mux.ServeHTTP(w, req)
-				want := http.StatusNotFound
-				if allowed {
-					want = http.StatusOK
-				}
 				if w.Code != want {
 					t.Fatalf("%s %s: got %d, want %d: %s", method, path, w.Code, want, w.Body.String())
 				}
 				return w.Body.String()
 			}
-			for _, path := range []string{"", "objects", "objects?parentId=" + object.ID, "object-templates", "object-templates/" + tmpl.ID, "statistics", "discussions", "discussions/" + topic.ID, "discussions/" + topic.ID + "/comments", "objects/" + object.ID, "object-quantity-changes", "spaces/" + space.ID, "issues", "issues/" + issue.ID, "milestones", "milestones/" + mile.ID, "labels"} {
+			call := func(method, path, body string, allowed bool) string {
+				t.Helper()
+				want := http.StatusNotFound
+				if allowed {
+					want = http.StatusOK
+				}
+				return callFor(rid, method, path, body, want)
+			}
+			checkRepositoryReads := func(wantVisible bool) {
+				t.Helper()
+				body := call("GET", "", "", wantVisible)
+				if wantVisible {
+					var item publicapi.Repository
+					if err := json.Unmarshal([]byte(body), &item); err != nil || item.Id != rid {
+						t.Fatalf("invalid repository detail: %s (%v)", body, err)
+					}
+				} else if strings.Contains(body, rid) {
+					t.Fatal("denied detail exposed the repository ID")
+				}
+				callFor(otherRepo, "GET", "", "", http.StatusNotFound)
+				listed := httptest.NewRecorder()
+				mux.ServeHTTP(listed, httptest.NewRequest("GET", "/api/v1/repositories", nil))
+				var page publicapi.RepositoryPage
+				if err := json.Unmarshal(listed.Body.Bytes(), &page); listed.Code != http.StatusOK || err != nil {
+					t.Fatalf("repository list: %d %s (%v)", listed.Code, listed.Body, err)
+				}
+				found := false
+				for _, item := range page.Items {
+					if item.Id == otherRepo {
+						t.Fatal("list exposed a private repository")
+					}
+					found = found || item.Id == rid
+				}
+				if found != wantVisible {
+					t.Fatalf("repository list contains %s: %t, want %t", rid, found, wantVisible)
+				}
+			}
+			for _, path := range []string{"", "objects", "objects?parentId=" + object.ID, "object-templates", "object-templates/" + tmpl.ID, "statistics", "discussions", "discussions/" + topic.ID, "discussions/" + topic.ID + "/comments", "objects/" + object.ID, "object-quantity-changes", "spaces/" + space.Id, "issues", "issues/" + issue.ID, "milestones", "milestones/" + mile.ID, "labels"} {
 				call("GET", path, "", tc.read)
 			}
 			call("GET", "objects/"+foreignObject.ID, "", false)
 			call("GET", "object-templates/"+foreignTemplate.ID, "", false)
 			if tc.read {
-				child, err := objects.Create(ctx, owner, rid, "child-object-key", objectentity.Content{Name: "child", ParentID: object.ID, Type: "Work"})
+				child, err := objects.Create(ctx, owner, rid, "child-object-key", objectcontract.Content{Name: "child", ParentID: object.ID, Type: "Work"})
 				if err != nil {
 					t.Fatal(err)
 				}
-				update := objectentity.Update{Content: object.Content, ExpectedVersion: object.Version}
+				update := objectcontract.Update{Content: object.Content, ExpectedVersion: object.Version}
 				update.Quantity = "2"
 				if _, err := objects.Update(ctx, owner, rid, object.ID, update); err != nil {
 					t.Fatal(err)
@@ -705,7 +771,234 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 				{"discussions", `{"title":"actor discussion","body":""}`},
 				{"discussions/" + topic.ID + "/comments", `{"body":"actor comment"}`},
 			}
-			repositoryRef := client.Collection("channels").Doc(store.ChannelID).Collection("repositories").Doc(rid)
+			repositoryRef := client.Collection("channels").Doc(store.channel).Collection("repositories").Doc(rid)
+			t.Run("object_template_mutations", func(t *testing.T) {
+				const templateBody = `{"name":"matrix template","nodes":[{"id":"root","name":"Main"}]}`
+				seedPersonal := func(actorID, key string) publicapi.ObjectTemplate {
+					t.Helper()
+					personal := http.NewServeMux()
+					objectcomposition.Register(personal, objects, repositoryTestActor(actorID))
+					r := httptest.NewRequest(http.MethodPost, "/api/v1/object-templates", strings.NewReader(templateBody))
+					r.Header.Set("Idempotency-Key", key)
+					r.Header.Set("Content-Type", "application/json")
+					w := httptest.NewRecorder()
+					personal.ServeHTTP(w, r)
+					var item publicapi.ObjectTemplate
+					if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &item) != nil || item.Id == "" {
+						t.Fatalf("seed personal template: %d %s", w.Code, w.Body)
+					}
+					return item
+				}
+				owned := seedPersonal(actor, "personal-matrix-"+rid)
+				foreign := seedPersonal(owner, "foreign-matrix-"+rid)
+				snapshot := func() map[string]time.Time {
+					out := map[string]time.Time{}
+					for _, ref := range []*firestore.DocumentRef{repositoryRef, repositoryRef.Parent.Doc(otherRepo)} {
+						for _, name := range []string{"objectTemplates", "objectTemplateCreationReceipts", "objectTemplateInstanceReceipts", "objects", "objectCreationReceipts", "counters", "resourceNumbers"} {
+							docs, err := ref.Collection(name).Documents(ctx).GetAll()
+							if err != nil {
+								t.Fatal(err)
+							}
+							for _, doc := range docs {
+								out[doc.Ref.Path] = doc.UpdateTime
+							}
+						}
+					}
+					libraries := repositoryRef.Parent.Parent.Collection("personalObjectTemplateLibraries")
+					for _, personal := range []publicapi.ObjectTemplate{owned, foreign} {
+						ref := libraries.Doc(firestorekey.JSONDigest(personal.CreatorId)).Collection("objectTemplates").Doc(personal.Id)
+						doc, err := ref.Get(ctx)
+						if err != nil {
+							t.Fatal(err)
+						}
+						out[ref.Path] = doc.UpdateTime
+					}
+					return out
+				}
+				for _, op := range []struct{ name, path, body, foreignPath, templateID string }{
+					{"create", "object-templates", templateBody, "", ""},
+					{"instantiate_repository", "object-templates/" + tmpl.ID + "/instances", `{}`, "object-templates/" + foreignTemplate.ID + "/instances", tmpl.ID},
+					{"instantiate_personal", "object-templates/" + owned.Id + "/instances?scope=personal", `{"nodes":[{"id":"root","name":"Main"}],"templateVersion":1}`, "object-templates/" + foreign.Id + "/instances?scope=personal", owned.Id},
+				} {
+					t.Run(op.name, func(t *testing.T) {
+						before := snapshot()
+						canWrite := tc.role == "write" || tc.role == "maintain" || tc.role == "admin"
+						callFor(otherRepo, http.MethodPost, op.path, op.body, http.StatusNotFound)
+						if op.foreignPath != "" {
+							callFor(rid, http.MethodPost, op.foreignPath, op.body, http.StatusNotFound)
+							foreignParent := strings.TrimSuffix(op.body, "}")
+							if foreignParent != "{" {
+								foreignParent += ","
+							}
+							foreignParent += fmt.Sprintf(`"parentId":%q}`, foreignObject.ID)
+							callFor(rid, http.MethodPost, op.path, foreignParent, http.StatusNotFound)
+						}
+						if canWrite && op.name == "instantiate_personal" {
+							callFor(rid, http.MethodPost, op.path, strings.Replace(op.body, `"templateVersion":1`, `"templateVersion":2`, 1), http.StatusConflict)
+						}
+						if !reflect.DeepEqual(before, snapshot()) {
+							t.Fatal("foreign scope or source changed objects, templates or receipts")
+						}
+						if canWrite {
+							first := callFor(rid, http.MethodPost, op.path, op.body, http.StatusOK)
+							if op.templateID == "" {
+								var template publicapi.ObjectTemplate
+								if json.Unmarshal([]byte(first), &template) != nil || template.Id == "" || template.RepositoryId != rid || template.CreatorId != actor {
+									t.Fatalf("incorrect template scope: %s", first)
+								}
+							} else {
+								var instance publicapi.ObjectTemplateInstance
+								if json.Unmarshal([]byte(first), &instance) != nil || len(instance.ObjectIds) != 1 || instance.RootObjectId != instance.ObjectIds[0] || instance.TemplateId != op.templateID || instance.TemplateVersion != 1 {
+									t.Fatalf("incorrect template provenance: %s", first)
+								}
+								object, err := repositoryRef.Collection("objects").Doc(instance.RootObjectId).Get(ctx)
+								if err != nil || object.Data()["creatorId"] != actor || object.Data()["templateId"] != op.templateID {
+									t.Fatalf("object did not retain creator and template provenance: %v", err)
+								}
+							}
+							stable := snapshot()
+							if len(stable) != len(before)+2 {
+								t.Fatalf("expected only one new resource and receipt: %s", first)
+							}
+							for ref, previous := range before {
+								if !stable[ref].Equal(previous) {
+									t.Fatalf("template operation changed existing resource: %s", ref)
+								}
+							}
+							if replay := callFor(rid, http.MethodPost, op.path, op.body, http.StatusOK); replay != first || !reflect.DeepEqual(stable, snapshot()) {
+								t.Fatal("replay did not recover existing result without writing")
+							}
+						} else {
+							callFor(rid, http.MethodPost, op.path, op.body, http.StatusNotFound)
+							if !reflect.DeepEqual(before, snapshot()) {
+								t.Fatal("read-only role changed objects, templates or receipts")
+							}
+						}
+						stable := snapshot()
+						if err := store.SetCollaboration(ctx, rid, owner, actor, ""); err != nil {
+							t.Fatal(err)
+						}
+						callFor(rid, http.MethodPost, op.path, op.body, http.StatusNotFound)
+						if err := store.SetCollaboration(ctx, rid, owner, actor, tc.role); err != nil {
+							t.Fatal(err)
+						}
+						if _, err := repositoryRef.Update(ctx, []firestore.Update{{Path: "status", Value: "INACTIVE"}}); err != nil {
+							t.Fatal(err)
+						}
+						callFor(rid, http.MethodPost, op.path, op.body, http.StatusNotFound)
+						if _, err := repositoryRef.Update(ctx, []firestore.Update{{Path: "status", Value: "ACTIVE"}}); err != nil {
+							t.Fatal(err)
+						}
+						if !reflect.DeepEqual(stable, snapshot()) {
+							t.Fatal("revoked or inactive repository changed template data")
+						}
+					})
+				}
+			})
+			t.Run("object_creation", func(t *testing.T) {
+				foreignRef := repositoryRef.Parent.Doc(otherRepo)
+				snapshot := func() map[string]time.Time {
+					t.Helper()
+					rows := map[string]time.Time{}
+					for _, ref := range []*firestore.DocumentRef{repositoryRef, foreignRef} {
+						for _, name := range []string{"objects", "objectCreationReceipts", "counters", "resourceNumbers"} {
+							docs, err := ref.Collection(name).Documents(ctx).GetAll()
+							if err != nil {
+								t.Fatal(err)
+							}
+							for _, doc := range docs {
+								rows[doc.Ref.Path] = doc.UpdateTime
+							}
+						}
+					}
+					return rows
+				}
+				canCreate := tc.role == "write" || tc.role == "maintain" || tc.role == "admin"
+				for _, test := range []struct{ name, parent string }{{"root", ""}, {"child", object.ID}} {
+					t.Run(test.name, func(t *testing.T) {
+						call := func(id, parent, key, name string, want int) publicapi.Object {
+							t.Helper()
+							fields := map[string]string{"name": name, "type": objectcontract.TypeNonWork}
+							if parent != "" {
+								fields["parentId"] = parent
+							}
+							data, err := json.Marshal(fields)
+							if err != nil {
+								t.Fatal(err)
+							}
+							req := httptest.NewRequest(http.MethodPost, "/api/v1/repositories/"+id+"/objects", strings.NewReader(string(data)))
+							req.Header.Set("Content-Type", "application/json")
+							req.Header.Set("Idempotency-Key", key)
+							rec := httptest.NewRecorder()
+							mux.ServeHTTP(rec, req)
+							if rec.Code != want {
+								t.Fatalf("create %s: got %d want %d: %s", test.name, rec.Code, want, rec.Body)
+							}
+							var created publicapi.Object
+							if want == http.StatusOK && json.Unmarshal(rec.Body.Bytes(), &created) != nil {
+								t.Fatalf("invalid creation response: %s", rec.Body)
+							}
+							return created
+						}
+						key := "creation-matrix-" + test.name
+						before := snapshot()
+						call(otherRepo, test.parent, key, test.name, http.StatusNotFound)
+						if test.parent != "" {
+							call(rid, foreignObject.ID, key, test.name, http.StatusNotFound)
+						}
+						if !reflect.DeepEqual(before, snapshot()) {
+							t.Fatal("cross-repository create wrote data")
+						}
+						if canCreate {
+							created := call(rid, test.parent, key, test.name, http.StatusOK)
+							if created.Id == "" || created.CreatorId != actor || created.RepositoryId != rid ||
+								(test.parent == "" && created.ParentId != nil) || (test.parent != "" && (created.ParentId == nil || *created.ParentId != test.parent)) {
+								t.Fatalf("incorrect created scope: %+v", created)
+							}
+							stable := snapshot()
+							if len(stable) != len(before)+2 {
+								t.Fatal("create should add only the new object and receipt")
+							}
+							for path, version := range before {
+								if !stable[path].Equal(version) {
+									t.Fatalf("create modified an existing object, receipt or number: %s", path)
+								}
+							}
+							if replay := call(rid, test.parent, key, test.name, http.StatusOK); replay.Id != created.Id {
+								t.Fatal("replay produced a different object")
+							}
+							call(rid, test.parent, key, "different", http.StatusConflict)
+							if !reflect.DeepEqual(stable, snapshot()) {
+								t.Fatal("retry changed data")
+							}
+						} else {
+							call(rid, test.parent, key, test.name, http.StatusNotFound)
+							if !reflect.DeepEqual(before, snapshot()) {
+								t.Fatal("unprivileged create wrote data")
+							}
+						}
+						stable := snapshot()
+						if _, err := repositoryRef.Update(ctx, []firestore.Update{{Path: "status", Value: "INACTIVE"}}); err != nil {
+							t.Fatal(err)
+						}
+						call(rid, test.parent, key, test.name, http.StatusNotFound)
+						if _, err := repositoryRef.Update(ctx, []firestore.Update{{Path: "status", Value: "ACTIVE"}}); err != nil {
+							t.Fatal(err)
+						}
+						if err := store.SetCollaboration(ctx, rid, owner, actor, ""); err != nil {
+							t.Fatal(err)
+						}
+						call(rid, test.parent, key, test.name, http.StatusNotFound)
+						call(rid, test.parent, key+"-new", test.name, http.StatusNotFound)
+						if !reflect.DeepEqual(stable, snapshot()) {
+							t.Fatal("inactive or revoked create wrote data")
+						}
+						if err := store.SetCollaboration(ctx, rid, owner, actor, tc.role); err != nil {
+							t.Fatal(err)
+						}
+					})
+				}
+			})
 			commentParent := repositoryRef.Collection("discussions").Doc(topic.ID)
 			contentSnapshot := func() map[string]time.Time {
 				t.Helper()
@@ -741,7 +1034,353 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 					t.Fatal("role capability disagrees with discussion operations")
 				}
 			}
-			call("PATCH", "", `{"address":{"countryCode":"TW","postalCode":"100","addressLine":"Test"},"expectedVersion":1}`, tc.role == "maintain" || tc.role == "admin")
+			t.Run("discussion_mutations", func(t *testing.T) {
+				if err := store.SetCollaboration(ctx, rid, owner, actor, "write"); err != nil {
+					t.Fatal(err)
+				}
+				post, err := topics.Create(ctx, actor, rid, "matrix-authored-discussion", discussion.Content{Title: "authored"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				authored, err := topics.CreateComment(ctx, actor, rid, topic.ID, "matrix-authored-comment", "original")
+				if err != nil {
+					t.Fatal(err)
+				}
+				peer, err := topics.CreateComment(ctx, owner, rid, topic.ID, "matrix-peer-comment", "original")
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := store.SetCollaboration(ctx, rid, owner, actor, tc.role); err != nil {
+					t.Fatal(err)
+				}
+
+				postPath := "discussions/" + post.ID
+				topicPath := "discussions/" + topic.ID
+				commentPath := topicPath + "/comments/" + authored.ID
+				peerPath := topicPath + "/comments/" + peer.ID
+				foreignPath := "discussions/" + foreignTopic.ID
+				foreignCommentPath := foreignPath + "/comments/" + foreignComment.ID
+				beforeWrites := func() map[string]time.Time {
+					t.Helper()
+					state := map[string]time.Time{}
+					foreignRepository := repositoryRef.Parent.Doc(otherRepo)
+					for _, ref := range []*firestore.DocumentRef{
+						repositoryRef.Collection("discussions").Doc(post.ID), commentParent,
+						commentParent.Collection("comments").Doc(authored.ID), commentParent.Collection("comments").Doc(peer.ID),
+						foreignRepository.Collection("discussions").Doc(foreignTopic.ID),
+						foreignRepository.Collection("discussions").Doc(foreignTopic.ID).Collection("comments").Doc(foreignComment.ID),
+					} {
+						doc, err := ref.Get(ctx)
+						if err != nil {
+							t.Fatal(err)
+						}
+						state[ref.Path] = doc.UpdateTime
+						revisions, err := ref.Collection("changes").Documents(ctx).GetAll()
+						if err != nil {
+							t.Fatal(err)
+						}
+						for _, row := range revisions {
+							state[row.Ref.Path] = row.UpdateTime
+						}
+					}
+					return state
+				}
+				text := func(title, body string, version int) string {
+					return fmt.Sprintf(`{"title":%q,"body":%q,"expectedVersion":%d}`, title, body, version)
+				}
+				classify := func(labelID string, version int) string {
+					return fmt.Sprintf(`{"title":"original","body":"","labelIds":[%q],"expectedVersion":%d}`, labelID, version)
+				}
+				comment := func(version int) string {
+					return fmt.Sprintf(`{"body":"edited","expectedVersion":%d}`, version)
+				}
+				for _, action := range []struct {
+					name, path, foreignPath, foreignPayload, otherPath, otherPayload string
+					allowed                                                          bool
+					payload                                                          func(int) string
+					verify                                                           func(*testing.T)
+				}{
+					{"body", postPath, foreignPath, text("foreign", "edited", 1), topicPath, text("original", "unauthorized", 1), tc.read,
+						func(v int) string { return text("authored", "edited", v) }, func(t *testing.T) {
+							row, err := topics.Get(ctx, owner, rid, post.ID)
+							if err != nil || row.Body != "edited" || row.Version != 2 {
+								t.Fatalf("edited topic: %+v %v", row, err)
+							}
+						}},
+					{"classification", topicPath, foreignPath, text("foreign", "edited", 1), "", "", tc.triage,
+						func(v int) string { return classify(label.ID, v) }, func(t *testing.T) {
+							row, err := topics.Get(ctx, owner, rid, topic.ID)
+							if err != nil || row.Body != "" || row.Version != 2 || !slices.Equal(row.LabelIDs, []string{label.ID}) {
+								t.Fatalf("classified topic: %+v %v", row, err)
+							}
+						}},
+					{"comment", commentPath, foreignCommentPath, comment(1), peerPath, comment(1), tc.read, comment, func(t *testing.T) {
+						rows, err := topics.ListComments(ctx, owner, rid, topic.ID, "")
+						if err != nil || !slices.ContainsFunc(rows.Items, func(row discussion.Comment) bool {
+							return row.ID == authored.ID && row.Body == "edited" && row.Version == 2
+						}) {
+							t.Fatalf("edited comment: %+v %v", rows, err)
+						}
+					}},
+				} {
+					t.Run(action.name, func(t *testing.T) {
+						before := beforeWrites()
+						callFor(otherRepo, "PATCH", action.foreignPath, action.foreignPayload, 404)
+						callFor(rid, "PATCH", action.foreignPath, action.foreignPayload, 404)
+						if action.otherPath != "" {
+							want := 404
+							if tc.read {
+								want = 403
+							}
+							callFor(rid, "PATCH", action.otherPath, action.otherPayload, want)
+						}
+						if action.name == "classification" && action.allowed {
+							callFor(rid, "PATCH", action.path, classify(foreignLabel.ID, 1), 400)
+							callFor(rid, "PATCH", action.path, fmt.Sprintf(`{"title":"changed","body":"","expectedVersion":1,"labelIds":[%q]}`, label.ID), 403)
+						}
+						if !reflect.DeepEqual(before, beforeWrites()) {
+							t.Fatal("rejected discussion mutation changed content or revision")
+						}
+						call("PATCH", action.path, action.payload(1), action.allowed)
+						stable := beforeWrites()
+						version := 1
+						if action.allowed {
+							action.verify(t)
+							if len(stable) != len(before)+1 {
+								t.Fatal("expected exactly one revision")
+							}
+							callFor(rid, "PATCH", action.path, action.payload(1), 409)
+							version++
+						} else if !reflect.DeepEqual(before, stable) {
+							t.Fatal("denied mutation wrote data")
+						}
+						if _, err := repositoryRef.Update(ctx, []firestore.Update{{Path: "status", Value: "INACTIVE"}}); err != nil {
+							t.Fatal(err)
+						}
+						callFor(rid, "PATCH", action.path, action.payload(version), 404)
+						if _, err := repositoryRef.Update(ctx, []firestore.Update{{Path: "status", Value: "ACTIVE"}}); err != nil {
+							t.Fatal(err)
+						}
+						if err := store.SetCollaboration(ctx, rid, owner, actor, ""); err != nil {
+							t.Fatal(err)
+						}
+						callFor(rid, "PATCH", action.path, action.payload(version), 404)
+						if !reflect.DeepEqual(stable, beforeWrites()) {
+							t.Fatal("stale, inactive or revoked change wrote discussion data")
+						}
+						if err := store.SetCollaboration(ctx, rid, owner, actor, tc.role); err != nil {
+							t.Fatal(err)
+						}
+					})
+				}
+			})
+			t.Run("repository_address_and_statistics", func(t *testing.T) {
+				address := func(v int64) string {
+					return fmt.Sprintf(`{"address":{"countryCode":"TW","postalCode":"100","addressLine":"Test"},"expectedVersion":%d}`, v)
+				}
+				repositoryVersion := func(id string) time.Time {
+					t.Helper()
+					data, err := client.Collection("channels").Doc(channel).Collection("repositories").Doc(id).Get(ctx)
+					if err != nil {
+						t.Fatal(err)
+					}
+					return data.UpdateTime
+				}
+				foreignVersion := repositoryVersion(otherRepo)
+				callFor(otherRepo, "GET", "statistics", "", http.StatusNotFound)
+				callFor(otherRepo, "PATCH", "", address(1), http.StatusNotFound)
+				if !foreignVersion.Equal(repositoryVersion(otherRepo)) {
+					t.Fatal("foreign statistics or address request changed the repository")
+				}
+				beforeRead := repositoryVersion(rid)
+				checkRepositoryReads(tc.read)
+				body := call("GET", "statistics", "", tc.read)
+				if tc.read {
+					var stats publicapi.RepositoryStatistics
+					if err := json.Unmarshal([]byte(body), &stats); err != nil ||
+						stats.OpenIssues < 1 || stats.Discussions < 1 || stats.Milestones < 1 || stats.ObservedAt.IsZero() {
+						t.Fatalf("invalid authorized statistics: %s (%v)", body, err)
+					}
+				}
+				if !beforeRead.Equal(repositoryVersion(rid)) {
+					t.Fatal("statistics request changed the repository")
+				}
+				canWrite := tc.role == "maintain" || tc.role == "admin"
+				call("PATCH", "", address(1), canWrite)
+				if canWrite {
+					var state publicapi.Repository
+					if err := json.Unmarshal([]byte(call("GET", "", "", true)), &state); err != nil || state.Version != 2 || state.Address == nil || state.Address.AddressLine != "Test" {
+						t.Fatalf("authorized address state: %+v (%v)", state, err)
+					}
+					beforeStale := repositoryVersion(rid)
+					callFor(rid, "PATCH", "", address(1), http.StatusConflict)
+					if !beforeStale.Equal(repositoryVersion(rid)) {
+						t.Fatal("stale address request changed the repository")
+					}
+				} else if !beforeRead.Equal(repositoryVersion(rid)) {
+					t.Fatal("denied address request changed the repository")
+				}
+				if _, err := repositoryRef.Update(ctx, []firestore.Update{{Path: "status", Value: "INACTIVE"}}); err != nil {
+					t.Fatal(err)
+				}
+				inactiveVersion := repositoryVersion(rid)
+				checkRepositoryReads(false)
+				call("GET", "statistics", "", false)
+				call("PATCH", "", address(1), false)
+				if !inactiveVersion.Equal(repositoryVersion(rid)) {
+					t.Fatal("rejected inactive repository requests changed the repository")
+				}
+				if _, err := repositoryRef.Update(ctx, []firestore.Update{{Path: "status", Value: "ACTIVE"}}); err != nil {
+					t.Fatal(err)
+				}
+			})
+
+			t.Run("object_mutation_matrix", func(t *testing.T) {
+				if err := store.SetCollaboration(ctx, rid, owner, actor, authorizationdomain.RoleWrite); err != nil {
+					t.Fatal(err)
+				}
+				type change struct {
+					action, field, value string
+					initialSpace         string
+					item                 objectcontract.Object
+				}
+				cases := []change{
+					{action: "description", field: "description", value: "updated"},
+					{action: "quantity", field: "quantity", value: "2"},
+					{action: "unit", field: "unit", value: "BOX"},
+					{action: "progress", field: "completedQuantity", value: "0.5"},
+					{action: "assign_space", field: "spaceId", value: space.Id},
+					{action: "clear_space", field: "spaceId", initialSpace: space.Id},
+				}
+				for i := range cases {
+					item, err := objects.Create(ctx, actor, rid, "matrix-object-"+cases[i].action, objectcontract.Content{Name: "Pump", Type: objectcontract.TypeWork, Quantity: "1", Unit: "SET", SpaceID: cases[i].initialSpace})
+					if err != nil {
+						t.Fatal(err)
+					}
+					cases[i].item = item
+				}
+				if err := store.SetCollaboration(ctx, rid, owner, actor, tc.role); err != nil {
+					t.Fatal(err)
+				}
+				canWrite := tc.role == "write" || tc.role == "maintain" || tc.role == "admin"
+				for _, operation := range cases {
+					t.Run(operation.action, func(t *testing.T) {
+						ref := repositoryRef.Collection("objects").Doc(operation.item.ID)
+						foreign := client.Collection("channels").Doc(channel).Collection("repositories").Doc(otherRepo).Collection("objects").Doc(foreignObject.ID)
+						nonAuthor := repositoryRef.Collection("objects").Doc(object.ID)
+						payload := func(version int64, value string) string {
+							fields := map[string]any{"name": "Pump", "type": objectcontract.TypeWork, "quantity": "1", "unit": "SET", "description": "", "expectedVersion": version}
+							fields[operation.field] = value
+							data, err := json.Marshal(fields)
+							if err != nil {
+								t.Fatal(err)
+							}
+							return string(data)
+						}
+						body := func(version int64) string { return payload(version, operation.value) }
+						snapshot := func() map[string]time.Time {
+							t.Helper()
+							result := map[string]time.Time{}
+							for _, doc := range []*firestore.DocumentRef{ref, foreign, nonAuthor} {
+								value, err := doc.Get(ctx)
+								if err != nil {
+									t.Fatal(err)
+								}
+								result[doc.Path] = value.UpdateTime
+								rows, err := doc.Collection("changes").Documents(ctx).GetAll()
+								if err != nil {
+									t.Fatal(err)
+								}
+								for _, row := range rows {
+									result[row.Ref.Path] = row.UpdateTime
+								}
+							}
+							if operation.field == "spaceId" {
+								for _, spaceRef := range []*firestore.DocumentRef{repositoryRef.Collection("spaces").Doc(space.Id), foreign.Parent.Parent.Collection("spaces").Doc(foreignSpace.Id)} {
+									doc, err := spaceRef.Get(ctx)
+									if err != nil {
+										t.Fatal(err)
+									}
+									result[doc.Ref.Path] = doc.UpdateTime
+								}
+							}
+							rows, err := client.Collection("channels").Doc(channel).Collection("objectQuantityOutbox").Documents(ctx).GetAll()
+							if err != nil {
+								t.Fatal(err)
+							}
+							for _, row := range rows {
+								result[row.Ref.Path] = row.UpdateTime
+							}
+							return result
+						}
+						before := snapshot()
+						callFor(otherRepo, "PATCH", "objects/"+foreignObject.ID, body(1), http.StatusNotFound)
+						callFor(rid, "PATCH", "objects/"+foreignObject.ID, body(1), http.StatusNotFound)
+						nonAuthorCode := http.StatusNotFound
+						if canWrite {
+							nonAuthorCode = http.StatusForbidden
+						}
+						callFor(rid, "PATCH", "objects/"+object.ID, body(1), nonAuthorCode)
+						if !reflect.DeepEqual(before, snapshot()) {
+							t.Fatal("foreign or non-creator request changed object data, revisions or outbox")
+						}
+						path := "objects/" + operation.item.ID
+						call("PATCH", path, body(1), canWrite)
+						version := int64(1)
+						if canWrite {
+							version++
+							doc, err := ref.Get(ctx)
+							if err != nil {
+								t.Fatalf("authorized update failed: %v", err)
+							}
+							value, _ := doc.Data()[operation.field].(string)
+							if value != operation.value || doc.Data()["version"] != version {
+								t.Fatalf("authorized %s saved %q with version %v", operation.action, value, doc.Data()["version"])
+							}
+							if _, err := ref.Collection("changes").Doc("2").Get(ctx); err != nil {
+								t.Fatal(err)
+							}
+							added := 1
+							if operation.action == "quantity" {
+								added++
+							}
+							if len(snapshot()) != len(before)+added {
+								t.Fatal("edit wrote an unexpected revision or quantity event")
+							}
+						} else if !reflect.DeepEqual(before, snapshot()) {
+							t.Fatal("denied creator request changed object data, revisions or outbox")
+						}
+						afterUpdate := snapshot()
+						if canWrite {
+							callFor(rid, "PATCH", path, body(1), http.StatusConflict)
+							if operation.action == "progress" {
+								callFor(rid, "PATCH", path, payload(version, "2"), http.StatusBadRequest)
+							}
+							if operation.field == "spaceId" {
+								callFor(rid, "PATCH", path, payload(version, foreignSpace.Id), http.StatusBadRequest)
+							}
+						}
+						if _, err := repositoryRef.Update(ctx, []firestore.Update{{Path: "status", Value: "INACTIVE"}}); err != nil {
+							t.Fatal(err)
+						}
+						call("PATCH", path, body(version), false)
+						if _, err := repositoryRef.Update(ctx, []firestore.Update{{Path: "status", Value: "ACTIVE"}}); err != nil {
+							t.Fatal(err)
+						}
+						if err := store.SetCollaboration(ctx, rid, owner, actor, ""); err != nil {
+							t.Fatal(err)
+						}
+						call("PATCH", path, body(1), false)
+						call("PATCH", path, body(version), false)
+						if err := store.SetCollaboration(ctx, rid, owner, actor, tc.role); err != nil {
+							t.Fatal(err)
+						}
+						if !reflect.DeepEqual(afterUpdate, snapshot()) {
+							t.Fatal("stale, inactive or revoked request changed object data, revisions or outbox")
+						}
+					})
+				}
+			})
 			call("POST", "labels", `{"name":"new"}`, tc.moderate)
 			call("PATCH", "labels/"+label.ID, `{"name":"changed","expectedName":"original"}`, tc.moderate)
 			call("POST", "milestones", `{"title":"new","body":"","dueDate":""}`, tc.moderate)
@@ -765,7 +1404,7 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 					if !reflect.DeepEqual(before, after) {
 						t.Fatal("denial changed milestone")
 					}
-					_, err = miles.Update(ctx, owner, rid, mile.ID, milestonedomain.Update{Content: milestonedomain.Content{Title: before.Title}, State: state, ExpectedVersion: before.Version})
+					_, err = miles.Update(ctx, owner, rid, mile.ID, milestone.Update{Content: milestone.Content{Title: before.Title}, State: state, ExpectedVersion: before.Version})
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -778,7 +1417,7 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 			assignmentBody := func(target string, version int64) string {
 				return fmt.Sprintf(`{"title":"original","body":"","state":"open","expectedVersion":%d,"assigneeId":%q}`, version, target)
 			}
-			getIssue := func() issueentity.Issue {
+			getIssue := func() issuecontract.Issue {
 				t.Helper()
 				value, err := issues.Get(ctx, owner, rid, issue.ID)
 				if err != nil {
@@ -800,7 +1439,7 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 						t.Fatal("denied assignment changed issue")
 					}
 					// Exercise the next transition from the same starting state for every role.
-					_, err := issues.Update(ctx, owner, rid, issue.ID, issueentity.Update{Content: issueentity.Content{Title: "original"}, State: "open", ExpectedVersion: before.Version, AssigneeID: &target})
+					_, err := issues.Update(ctx, owner, rid, issue.ID, issuecontract.Update{Content: issuecontract.Content{Title: "original"}, State: "open", ExpectedVersion: before.Version, AssigneeID: &target})
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -809,7 +1448,7 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 			// Exercise independent classification and lifecycle transitions against the same actor.
 			reasonDone, reasonDeclined, empty := "completed", "not_planned", ""
 			labelsOn, labelsOff := []string{label.ID}, []string{}
-			nextMilestone, err := miles.Create(ctx, owner, rid, "create-next-milestone", milestonedomain.Content{Title: "second"})
+			nextMilestone, err := miles.Create(ctx, owner, rid, "create-next-milestone", milestone.Content{Title: "second"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -859,7 +1498,7 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 					if !reflect.DeepEqual(before, after) {
 						t.Fatal("denied classification or lifecycle change modified issue")
 					}
-					_, err := issues.Update(ctx, owner, rid, issue.ID, issueentity.Update{Content: issueentity.Content{Title: "original"}, State: change.state, CloseReason: change.reason, MilestoneID: change.milestone, LabelIDs: change.labels, ExpectedVersion: before.Version})
+					_, err := issues.Update(ctx, owner, rid, issue.ID, issuecontract.Update{Content: issuecontract.Content{Title: "original"}, State: change.state, CloseReason: change.reason, MilestoneID: change.milestone, LabelIDs: change.labels, ExpectedVersion: before.Version})
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -875,41 +1514,53 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 			if err := store.SetCollaboration(ctx, rid, owner, actor, ""); err != nil {
 				t.Fatal(err)
 			}
-			scope, err := catalog.ContentScope(ctx, owner, rid)
+			scope, err := store.ContentScope(ctx, owner, rid)
 			if err != nil {
 				t.Fatal(err)
 			}
-			issueStore, topicStore := issues.Queries.Store, topics.Queries.Store
-			if page, err := objects.Templates.GetTemplate(ctx, scope, actor, tmpl.ID); !errors.Is(err, objectentity.ErrNotFound) || page.ID != "" {
+			staleScope := func(context.Context, string, string) (repository.ContentScope, error) { return scope, nil }
+			issueStore := newIssuesForScope(labels, goals, store, staleScope)
+			topicStore := newDiscussionsForScope(labels, store, staleScope)
+			if page, err := newObjectsForScope(store, staleScope).GetTemplate(ctx, actor, rid, tmpl.ID); !errors.Is(err, objectcontract.ErrNotFound) || page.ID != "" {
 				t.Fatal("revoked template detail", err)
 			}
+			repositoryBeforeRevokedRead, err := repositoryRef.Get(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkRepositoryReads(false)
+			call("PATCH", "", `{"address":{"countryCode":"TW","postalCode":"100","addressLine":"Revoked"},"expectedVersion":2}`, false)
 			for _, path := range []string{"", "statistics", "objects", "objects?parentId=" + object.ID, "objects/" + object.ID, "object-templates", "object-templates/" + tmpl.ID, "object-quantity-changes"} {
 				call("GET", path, "", false)
 			}
+			repositoryAfterRevokedRead, err := repositoryRef.Get(ctx)
+			if err != nil || !repositoryBeforeRevokedRead.UpdateTime.Equal(repositoryAfterRevokedRead.UpdateTime) {
+				t.Fatalf("revoked repository requests rewrote state: %v", err)
+			}
 			beforeReplay := contentSnapshot()
-			if row, err := issueStore.Get(ctx, scope, actor, issue.ID); !errors.Is(err, issueentity.ErrNotFound) || row.ID != "" {
+			if row, err := issueStore.Get(ctx, actor, rid, issue.ID); !errors.Is(err, issuecontract.ErrNotFound) || row.ID != "" {
 				t.Fatal("revoked issue detail", err)
 			}
-			if page, err := issueStore.List(ctx, scope, actor, issuedto.Filter{}); !errors.Is(err, issueentity.ErrNotFound) || len(page.Items) != 0 {
+			if page, err := issueStore.List(ctx, actor, rid, issuecontract.Filter{}); !errors.Is(err, issuecontract.ErrNotFound) || len(page.Items) != 0 {
 				t.Fatal("revoked issue list", err)
 			}
-			if row, err := topicStore.Get(ctx, scope, actor, topic.ID); !errors.Is(err, discussionentity.ErrNotFound) || row.ID != "" {
+			if row, err := topicStore.Get(ctx, actor, rid, topic.ID); !errors.Is(err, discussion.ErrNotFound) || row.ID != "" {
 				t.Fatal("revoked discussion detail", err)
 			}
-			if page, err := topicStore.List(ctx, scope, actor, discussiondto.Filter{}); !errors.Is(err, discussionentity.ErrNotFound) || len(page.Items) != 0 {
+			if page, err := topicStore.List(ctx, actor, rid, discussion.Filter{}); !errors.Is(err, discussion.ErrNotFound) || len(page.Items) != 0 {
 				t.Fatal("revoked discussion list", err)
 			}
-			if page, err := topicStore.ListComments(ctx, scope, actor, topic.ID, ""); !errors.Is(err, discussionentity.ErrNotFound) || len(page.Items) != 0 {
+			if page, err := topicStore.ListComments(ctx, actor, rid, topic.ID, ""); !errors.Is(err, discussion.ErrNotFound) || len(page.Items) != 0 {
 				t.Fatal("revoked comments list", err)
 			}
 			keyFor := func(path string) string { return "role-matrix-create-" + firestorekey.Digest([]byte(path))[:16] }
-			if _, err := issueStore.Create(ctx, scope, actor, keyFor("issues"), issueentity.Content{Title: "actor issue"}); !errors.Is(err, issueentity.ErrNotFound) {
+			if _, err := issueStore.Create(ctx, actor, rid, keyFor("issues"), issuecontract.Content{Title: "actor issue"}); !errors.Is(err, issuecontract.ErrNotFound) {
 				t.Fatal("revoked issue creation", err)
 			}
-			if _, err := topicStore.Create(ctx, scope, actor, keyFor("discussions"), discussionentity.Content{Title: "actor discussion"}); !errors.Is(err, discussionentity.ErrNotFound) {
+			if _, err := topicStore.Create(ctx, actor, rid, keyFor("discussions"), discussion.Content{Title: "actor discussion"}); !errors.Is(err, discussion.ErrNotFound) {
 				t.Fatal("revoked discussion creation", err)
 			}
-			if _, err := topicStore.CreateComment(ctx, scope, actor, topic.ID, keyFor("discussions/"+topic.ID+"/comments"), "actor comment"); !errors.Is(err, discussionentity.ErrNotFound) {
+			if _, err := topicStore.CreateComment(ctx, actor, rid, topic.ID, keyFor("discussions/"+topic.ID+"/comments"), "actor comment"); !errors.Is(err, discussion.ErrNotFound) {
 				t.Fatal("revoked comment creation", err)
 			}
 			for _, create := range creates {
@@ -964,8 +1615,8 @@ func TestOrganizationOwnerRepositoryListAfterTransfer(t *testing.T) {
 		t.Fatal(err)
 	}
 	members := newMembershipStore(client, root.ID)
-	owners := &orgdb.Store{DB: client, Channel: root.ID, ParentIDs: membershipdb.ParentIDs, OrganizationMember: members.OrganizationMember}
-	catalog, store, err := newRepositories(true, func() (*firestore.Client, error) { return client, nil }, root.ID, owners)
+	owners := orgcomposition.New(client, root.ID, orgcomposition.Dependencies{ParentIDs: membershipdb.ParentIDs, OrganizationMember: members.OrganizationMember})
+	store, err := newRepositories(true, func() (*firestore.Client, error) { return client, nil }, root.ID, owners, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -981,16 +1632,25 @@ func TestOrganizationOwnerRepositoryListAfterTransfer(t *testing.T) {
 		t.Helper()
 		var got []string
 		cursor := ""
+		mux := http.NewServeMux()
+		repocomposition.Register(mux, store.Repositories, repositoryTestActor(user))
 		for pages := 0; ; pages++ {
 			if pages > 2 {
 				t.Fatal("cursor did not advance")
 			}
-			page, err := catalog.List(ctx, user, cursor, filter)
-			if err != nil {
-				t.Fatal(err)
+			values := url.Values{"cursor": {cursor}}
+			if filter != "" {
+				values.Set("ownerId", filter)
+			}
+			req := httptest.NewRequest(http.MethodGet, "/api/v1/repositories?"+values.Encode(), nil)
+			response := httptest.NewRecorder()
+			mux.ServeHTTP(response, req)
+			var page publicapi.RepositoryPage
+			if err := json.Unmarshal(response.Body.Bytes(), &page); response.Code != http.StatusOK || err != nil {
+				t.Fatalf("list: %d %s (%v)", response.Code, response.Body, err)
 			}
 			for _, r := range page.Items {
-				got = append(got, r.ID)
+				got = append(got, r.Id)
 			}
 			cursor = page.NextCursor
 			if cursor == "" {
@@ -1010,7 +1670,7 @@ func TestOrganizationOwnerRepositoryListAfterTransfer(t *testing.T) {
 	check(successor, "", expected)
 	check(successor, org, expected)
 	mux := http.NewServeMux()
-	repohttp.Register(mux, catalog, repositoryTestActor(successor))
+	repocomposition.Register(mux, store.Repositories, repositoryTestActor(successor))
 	for _, tc := range []struct {
 		ownerID string
 		status  int
@@ -1028,4 +1688,366 @@ func TestOrganizationOwnerRepositoryListAfterTransfer(t *testing.T) {
 			t.Fatalf("HTTP owner filter omitted an authorized repository: %s", response.Body)
 		}
 	}
+}
+
+func TestRepositoryCreationOwnershipMatrix(t *testing.T) {
+	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
+		t.Skip("requires Firestore emulator")
+	}
+	ctx := t.Context()
+	client, err := firestore.NewClient(ctx, "demo-repository-creation")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = client.Close() })
+	root := client.Collection("channels").NewDoc()
+	const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	const successor = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+	const foreign = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+	members := newMembershipStore(client, root.ID)
+	owners := orgcomposition.New(client, root.ID, orgcomposition.Dependencies{
+		ParentIDs: membershipdb.ParentIDs, OrganizationMember: members.OrganizationMember, OpenOrganization: membershipdb.OpenOrganization,
+	})
+	org, err := owners.Create(ctx, owner, "Primary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := owners.Create(ctx, foreign, "Foreign")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		return membershipdb.OpenOrganization(tx, root, org, successor)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	store, err := newRepositories(true, func() (*firestore.Client, error) { return client, nil }, root.ID, owners, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reqMuxes := map[string]*http.ServeMux{}
+	for _, user := range []string{owner, successor, foreign} {
+		mux := http.NewServeMux()
+		repocomposition.Register(mux, store.Repositories, repositoryTestActor(user))
+		reqMuxes[user] = mux
+	}
+	put := func(t *testing.T, actor, id, name, ownerType, ownerID string, want int) {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodPut, "/api/v1/repositories/"+id, strings.NewReader(
+			fmt.Sprintf(`{"name":%q,"ownerType":%q,"ownerId":%q}`, name, ownerType, ownerID),
+		))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		reqMuxes[actor].ServeHTTP(rec, req)
+		if rec.Code != want {
+			t.Fatalf("create as %s: got %d want %d: %s", actor, rec.Code, want, rec.Body)
+		}
+	}
+	snapshot := func(t *testing.T) map[string]time.Time {
+		t.Helper()
+		state := map[string]time.Time{}
+		collections := []*firestore.CollectionRef{root.Collection("repositories")}
+		for _, actor := range []string{owner, successor, foreign} {
+			candidate := root.Collection("repositoryUsers").Doc(firestorekey.Digest([]byte(actor))).Collection("repositories")
+			collections = append(collections, candidate)
+		}
+		for _, coll := range collections {
+			docs, err := coll.Documents(ctx).GetAll()
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, doc := range docs {
+				state[doc.Ref.Path] = doc.UpdateTime
+				if coll.ID == "repositories" && coll.Path == collections[0].Path {
+					changes, err := doc.Ref.Collection("changes").Documents(ctx).GetAll()
+					if err != nil {
+						t.Fatal(err)
+					}
+					for _, change := range changes {
+						state[change.Ref.Path] = change.UpdateTime
+					}
+				}
+			}
+		}
+		return state
+	}
+	rejectOrReplay := func(t *testing.T, actor, id, name, kind, ownerID string, want int) {
+		t.Helper()
+		before := snapshot(t)
+		put(t, actor, id, name, kind, ownerID, want)
+		if !reflect.DeepEqual(before, snapshot(t)) {
+			t.Fatal("replayed or rejected request changed repositories, audit records or owner candidates")
+		}
+	}
+	const label = "new repository"
+	for i, tc := range []struct {
+		name, kind, ownerID, foreignOwnerID string
+		nonOwner                            string
+	}{
+		{"personal", "USER", owner, foreign, foreign},
+		{"organization", "ORGANIZATION", org, other, successor},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			id := fmt.Sprintf("%032x", 100+i)
+			foreignID := fmt.Sprintf("%032x", 300+i)
+			rejectOrReplay(t, owner, foreignID, label, tc.kind, tc.foreignOwnerID, http.StatusNotFound)
+			rejectOrReplay(t, tc.nonOwner, id, label, tc.kind, tc.ownerID, http.StatusNotFound)
+			before := snapshot(t)
+			put(t, owner, id, label, tc.kind, tc.ownerID, http.StatusNoContent)
+			doc, err := root.Collection("repositories").Doc(id).Get(ctx)
+			if err != nil || doc.Data()["ownerId"] != tc.ownerID || doc.Data()["ownerType"] != tc.kind || doc.Data()["status"] != "ACTIVE" || len(snapshot(t)) != len(before)+3 {
+				t.Fatalf("successful creation did not commit the owned repository, audit record and index: %v", err)
+			}
+			rejectOrReplay(t, owner, id, label, tc.kind, tc.ownerID, http.StatusNoContent)
+			rejectOrReplay(t, owner, id, "another name", tc.kind, tc.ownerID, http.StatusConflict)
+			rejectOrReplay(t, tc.nonOwner, id, label, tc.kind, tc.ownerID, http.StatusNotFound)
+		})
+	}
+	orgRef := root.Collection("organizations").Doc(org)
+	if _, err := orgRef.Update(ctx, []firestore.Update{{Path: "disabled", Value: true}}); err != nil {
+		t.Fatal(err)
+	}
+	rejectOrReplay(t, owner, fmt.Sprintf("%032x", 201), label, "ORGANIZATION", org, http.StatusNotFound)
+	rejectOrReplay(t, owner, fmt.Sprintf("%032x", 101), label, "ORGANIZATION", org, http.StatusNotFound)
+	if _, err := orgRef.Update(ctx, []firestore.Update{{Path: "disabled", Value: false}}); err != nil {
+		t.Fatal(err)
+	}
+	state := root.Collection("resourceMembershipStates").Doc(firestorekey.Encode("organization", org))
+	if _, err := state.Update(ctx, []firestore.Update{{Path: "ownerUserId", Value: successor}, {Path: "membershipOwnerVersion", Value: 2}}); err != nil {
+		t.Fatal(err)
+	}
+	rejectOrReplay(t, owner, fmt.Sprintf("%032x", 201), label, "ORGANIZATION", org, http.StatusNotFound)
+	rejectOrReplay(t, owner, fmt.Sprintf("%032x", 101), label, "ORGANIZATION", org, http.StatusNotFound)
+	put(t, successor, fmt.Sprintf("%032x", 201), label, "ORGANIZATION", org, http.StatusNoContent)
+}
+
+func TestRepositoryBindingHTTPAuthorizationMatrix(t *testing.T) {
+	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
+		t.Skip("requires Firestore emulator")
+	}
+	ctx := t.Context()
+	client, err := firestore.NewClient(ctx, "demo-repository-binding-matrix")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = client.Close() })
+	root := client.Collection("channels").NewDoc()
+	const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	const delegate = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+	const outsider = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+	const org = "11111111-1111-4111-8111-111111111111"
+	repoID, foreignID := strings.Repeat("a", 32), strings.Repeat("b", 32)
+	group, foreignGroup := "C"+strings.Repeat("c", 32), "C"+strings.Repeat("d", 32)
+	isMember := true
+	repos := repocomposition.New(client, root.ID, repocomposition.Dependencies{
+		ConsumeBinding: authorizationdb.ConsumeBinding,
+		FormalOwner: func(_ *firestore.Transaction, _ *firestore.DocumentRef, id string) (string, error) {
+			if id == org {
+				return owner, nil
+			}
+			return "", nil
+		},
+		VerifyGroupMember: func(_ context.Context, groupID, _ string) (bool, error) {
+			return isMember && (groupID == group || groupID == foreignGroup), nil
+		},
+	})
+	if err := repos.CreateRepository(ctx, owner, repoID, "Primary", "ORGANIZATION", org); err != nil {
+		t.Fatal(err)
+	}
+	if err := repos.CreateRepository(ctx, outsider, foreignID, "Private", "USER", outsider); err != nil {
+		t.Fatal(err)
+	}
+	for g, actor := range map[string]string{group: owner, foreignGroup: outsider} {
+		event := webhook.JoinEvent{Source: webhook.GroupSource{GroupId: g}, Mode: "active", Timestamp: time.Now().UnixMilli(), WebhookEventId: "join-" + g}
+		fact, ok := linetransport.DecodeGroupEvent(event)
+		if !ok {
+			t.Fatal("expected a group observation")
+		}
+		if err := repos.LINEObserver().Observe(ctx, event, &fact); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := root.Collection("lineGroupSetupOperators").Doc(g).Set(ctx, map[string]any{"userId": actor}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	handlers := map[string]*http.ServeMux{}
+	for _, actor := range []string{owner, delegate, outsider} {
+		mux := http.NewServeMux()
+		repocomposition.Register(mux, repos, repositoryTestActor(actor))
+		handlers[actor] = mux
+	}
+	call := func(t *testing.T, actor, method, path, body string, want int) string {
+		t.Helper()
+		req := httptest.NewRequest(method, "/api/v1/"+path, strings.NewReader(body))
+		if body != "" {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		rec := httptest.NewRecorder()
+		handlers[actor].ServeHTTP(rec, req)
+		if rec.Code != want {
+			t.Fatalf("%s %s: got %d want %d: %s", method, path, rec.Code, want, rec.Body)
+		}
+		return rec.Body.String()
+	}
+	change := func(t *testing.T, actor, id, groupID, action, key string, want int) {
+		t.Helper()
+		call(t, actor, http.MethodPut, "repositories/"+id+"/line-binding",
+			fmt.Sprintf(`{"action":%q,"groupId":%q,"requestId":%q}`, action, groupID, key), want)
+	}
+	repoRoot := root.Collection("repositories")
+	snapshot := func(t *testing.T) map[string]time.Time {
+		t.Helper()
+		result := map[string]time.Time{}
+		for _, collection := range []*firestore.CollectionRef{
+			repoRoot, root.Collection("repositoryLineBindings"), root.Collection("bindingRequests"),
+			repoRoot.Doc(repoID).Collection("lineBindingChanges"), repoRoot.Doc(foreignID).Collection("lineBindingChanges"),
+		} {
+			docs, err := collection.Documents(ctx).GetAll()
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, doc := range docs {
+				result[doc.Ref.Path] = doc.UpdateTime
+			}
+		}
+		return result
+	}
+	unchanged := func(t *testing.T, run func()) {
+		t.Helper()
+		before := snapshot(t)
+		run()
+		if !reflect.DeepEqual(before, snapshot(t)) {
+			t.Fatal("rejected/read/replayed request changed repositories, bindings or receipts")
+		}
+	}
+	const link = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	const unlink = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+	change(t, outsider, foreignID, foreignGroup, "link", link, http.StatusNoContent)
+	t.Run("commit", func(t *testing.T) {
+		unchanged(t, func() {
+			change(t, owner, foreignID, group, "link", link, http.StatusNotFound)
+			change(t, delegate, repoID, group, "link", link, http.StatusNotFound)
+			isMember = false
+			change(t, owner, repoID, group, "link", link, http.StatusNotFound)
+			isMember = true
+		})
+		if _, err := repoRoot.Doc(repoID).Update(ctx, []firestore.Update{{Path: "status", Value: "INACTIVE"}}); err != nil {
+			t.Fatal(err)
+		}
+		unchanged(t, func() { change(t, owner, repoID, group, "link", link, http.StatusNotFound) })
+		if _, err := repoRoot.Doc(repoID).Update(ctx, []firestore.Update{{Path: "status", Value: "ACTIVE"}}); err != nil {
+			t.Fatal(err)
+		}
+		before := snapshot(t)
+		change(t, owner, repoID, group, "link", link, http.StatusNoContent)
+		if len(snapshot(t)) != len(before)+1 {
+			t.Fatal("expected one binding receipt")
+		}
+		unchanged(t, func() { change(t, owner, repoID, group, "link", link, http.StatusNoContent) })
+	})
+	t.Run("observe", func(t *testing.T) {
+		const secret = "local-webhook-fixture"
+		const external = "Ueeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+		webhookMux := http.NewServeMux()
+		linetransport.RegisterWebhook(webhookMux, root.ID, secret, nil, linetransport.Dispatch{
+			Observers: []linetransport.Observer{repos.LINEObserver()},
+			ResolveAccount: func(_ context.Context, user string) (string, error) {
+				if user != external {
+					return "", fmt.Errorf("unexpected fixture user %q", user)
+				}
+				return delegate, nil
+			},
+		})
+		at := time.Now().Add(time.Second).UnixMilli()
+		deliver := func(kind, eventID, signingKey string, timestamp int64, want int) {
+			t.Helper()
+			body := fmt.Sprintf(`{"events":[{"type":%q,"mode":"active","timestamp":%d,"webhookEventId":%q,"source":{"type":"group","groupId":%q,"userId":%q},"joined":{"members":[]}}]}`,
+				kind, timestamp, eventID, group, external)
+			mac := hmac.New(sha256.New, []byte(signingKey))
+			mac.Write([]byte(body))
+			req := httptest.NewRequest(http.MethodPost, "/webhooks/line/"+root.ID, strings.NewReader(body))
+			req.Header.Set("X-Line-Signature", base64.StdEncoding.EncodeToString(mac.Sum(nil)))
+			rec := httptest.NewRecorder()
+			webhookMux.ServeHTTP(rec, req)
+			if rec.Code != want {
+				t.Fatalf("event %s: got %d want %d: %s", eventID, rec.Code, want, rec.Body)
+			}
+		}
+		ref := root.Collection("repositoryUsers").Doc(firestorekey.Digest([]byte(delegate))).Collection("repositories").Doc(repoID)
+		unchanged(t, func() { deliver("memberJoined", "join-rejected", "invalid", at, http.StatusUnauthorized) })
+		if _, err := ref.Get(ctx); status.Code(err) != codes.NotFound {
+			t.Fatal("an unauthenticated event created a candidate")
+		}
+		deliver("memberJoined", "join-verified", secret, at, http.StatusOK)
+		candidate, err := ref.Get(ctx)
+		if err != nil || candidate.Data()["repositoryId"] != repoID {
+			t.Fatalf("signed join did not record the candidate: %v", err)
+		}
+		unchanged(t, func() {
+			deliver("memberJoined", "join-verified", secret, at, http.StatusOK)
+			deliver("leave", "out-of-order", secret, at-1, http.StatusOK)
+			call(t, delegate, http.MethodGet, "repositories/"+repoID, "", http.StatusNotFound)
+			call(t, delegate, http.MethodGet, "groups/"+group+"/repository", "", http.StatusNotFound)
+			call(t, owner, http.MethodGet, "groups/"+group+"/repository", "", http.StatusOK)
+		})
+		if doc, err := ref.Get(ctx); err != nil || !doc.UpdateTime.Equal(candidate.UpdateTime) {
+			t.Fatal("duplicate or older event rewrote the candidate", err)
+		}
+	})
+	for _, role := range []authorizationdomain.RepositoryRole{"read", "triage", "moderate", "write", "maintain", "admin", ""} {
+		t.Run("read-"+string(role), func(t *testing.T) {
+			if err := repos.SetCollaboration(ctx, repoID, owner, delegate, role); err != nil {
+				t.Fatal(err)
+			}
+			unchanged(t, func() {
+				bindingStatus, groupStatus := http.StatusNotFound, http.StatusNotFound
+				if role == authorizationdomain.RoleAdmin {
+					bindingStatus = http.StatusOK
+				}
+				if role != "" {
+					groupStatus = http.StatusOK
+				}
+				binding := call(t, delegate, http.MethodGet, "repositories/"+repoID+"/line-binding", "", bindingStatus)
+				if strings.Contains(binding, group) != (bindingStatus == http.StatusOK) {
+					t.Fatal("binding disclosure did not match repository management rights")
+				}
+				resolved := call(t, delegate, http.MethodGet, "groups/"+group+"/repository", "", groupStatus)
+				if strings.Contains(resolved, repoID) != (groupStatus == http.StatusOK) {
+					t.Fatal("group resolution did not match repository read rights")
+				}
+				call(t, delegate, http.MethodGet, "repositories/"+foreignID+"/line-binding", "", http.StatusNotFound)
+				call(t, delegate, http.MethodGet, "groups/"+foreignGroup+"/repository", "", http.StatusNotFound)
+			})
+		})
+	}
+	t.Run("unlink", func(t *testing.T) {
+		unchanged(t, func() {
+			change(t, owner, foreignID, foreignGroup, "unlink", unlink, http.StatusNotFound)
+			change(t, delegate, repoID, group, "unlink", unlink, http.StatusNotFound)
+			change(t, delegate, repoID, group, "link", link, http.StatusNotFound)
+			isMember = false
+			call(t, owner, http.MethodGet, "groups/"+group+"/repository", "", http.StatusNotFound)
+			isMember = true
+		})
+		if _, err := repoRoot.Doc(repoID).Update(ctx, []firestore.Update{{Path: "status", Value: "INACTIVE"}}); err != nil {
+			t.Fatal(err)
+		}
+		unchanged(t, func() {
+			call(t, owner, http.MethodGet, "repositories/"+repoID+"/line-binding", "", http.StatusNotFound)
+			call(t, owner, http.MethodGet, "groups/"+group+"/repository", "", http.StatusNotFound)
+			change(t, owner, repoID, group, "unlink", unlink, http.StatusNotFound)
+		})
+		if _, err := repoRoot.Doc(repoID).Update(ctx, []firestore.Update{{Path: "status", Value: "ACTIVE"}}); err != nil {
+			t.Fatal(err)
+		}
+		isMember = false
+		change(t, owner, repoID, group, "unlink", unlink, http.StatusNoContent)
+		unchanged(t, func() {
+			change(t, owner, repoID, group, "unlink", unlink, http.StatusNoContent)
+			body := call(t, owner, http.MethodGet, "repositories/"+repoID+"/line-binding", "", http.StatusOK)
+			if strings.Contains(body, group) {
+				t.Fatal("binding remains visible after unlink")
+			}
+		})
+	})
 }

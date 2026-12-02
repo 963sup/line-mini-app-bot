@@ -4,9 +4,24 @@
 
 - **Objective**。讓已登入使用者探索允許發現的儲存庫。
 - **Requirements**。現行支援按名稱搜尋與續頁，推薦、主題與趨勢導覽屬提案。
-- **Boundary**。Explore 擁有瀏覽與 HTTP 入口，Search 和 Repository 分掌查詢與曝光候選。
 
-已登入者可從 MINI App 側欄的「探索」進入搜尋，按名稱查詢啟用且開放探索的 Repository 摘要。Explore 的 HTTP 入口委派給 Search 用例。服務只接受 repository 類型，正規化關鍵字後在每頁候選中比對名稱，回傳 ID 與顯示名稱。進入資源詳情另行驗權。[公開查詢契約](../../api/contract/explore/draft.yaml) · [用例與測試](../../backend/internal/business/search/application/query/)
+### Bounded Context — 單一界限上下文
+
+| 責任面向 | 本領域的界定                                                            |
+| -------- | ----------------------------------------------------------------------- |
+| 業務目的 | 讓已登入使用者探索允許發現的儲存庫。                                    |
+| 責任分界 | Explore 擁有瀏覽與 HTTP 入口，Search 和 Repository 分掌查詢與曝光候選。 |
+
+用例流程：探索工作庫。
+
+```mermaid
+flowchart TD
+  input["已登入使用者、查詢文字與續頁游標"] --> decision{"身分有效且游標符合本次查詢？"}
+  decision -->|是| accept["回傳可曝光的庫摘要與下一頁游標"]
+  decision -->|否| reject["拒絕無效身分或錯用游標"]
+```
+
+已登入者可從 MINI App 側欄的「探索」進入搜尋，按名稱查詢啟用且開放探索的 Repository 摘要。Explore 的 HTTP 入口委派給 Search 用例。服務只接受 repository 類型，正規化關鍵字後在每頁候選中比對名稱，回傳 ID 與顯示名稱。進入資源詳情另行驗權。[公開查詢契約](../../api/contract/explore/draft.yaml) · [用例與測試](../../backend/internal/business/search/)
 
 ### 實作計畫（提案）
 
@@ -72,6 +87,15 @@ Explore 負責 MINI App 的發現入口與導覽。雛型參考 GitHub 的 Explo
 
 ## 主體、資源與所有權
 
+### Ubiquitous Language — 通用語言
+
+| 領域用語 | 在本頁的意思               |
+| -------- | -------------------------- |
+| 曝光候選 | 來源允許用於探索的資源摘要 |
+| 游標     | 延續同一探索查詢的位置     |
+| 庫摘要   | 探索清單可公開呈現的庫資料 |
+| 詳情讀權 | 開啟庫詳情時重新檢查的權限 |
+
 - **Actor**。已登入的 MINI App 使用者。
 - **Resource**。可探索 Repository 摘要及查詢的分頁游標。
 
@@ -83,7 +107,7 @@ Explore 負責 MINI App 的發現入口與導覽。雛型參考 GitHub 的 Explo
 
 ### 來源與續頁
 
-Repository 擁有曝光欄位與候選查詢；缺少曝光設定的資料不列出。Search Adapter 將來源項目轉為搜尋投影，游標綁定本人、類型與查詢。使用者可在沒有符合項目但仍有游標時繼續載入；來源失敗顯示錯誤。新搜尋以最新請求為準，續頁以 ID 去重。[來源](../../backend/internal/business/search/adapter/repository/source.go) · [查詢](../../backend/internal/business/repository/adapter/firestore/discovery.go) · [畫面](../../frontend/miniapp/src/business/explore/ExploreView.tsx)
+Repository 擁有曝光欄位與候選查詢；缺少曝光設定的資料不列出。Search Adapter 將來源項目轉為搜尋投影，游標綁定本人、類型與查詢。使用者可在沒有符合項目但仍有游標時繼續載入；來源失敗顯示錯誤。新搜尋以最新請求為準，續頁以 ID 去重。[來源](../../backend/internal/business/search/internal/adapter/repository/source.go) · [查詢](../../backend/internal/business/repository/internal/adapter/firestore/discovery.go) · [畫面](../../frontend/miniapp/src/business/explore/ExploreView.tsx)
 
 ## 業務規則、狀態與例外
 
@@ -113,8 +137,27 @@ Identity 記錄個人檔案可見性異動，Repository 記錄儲存庫可見性
 ## 介面、依賴與時序
 
 - **Interface**。公用操作為 searchExplore，入口與呼叫端見清冊。
-- **Dependency**。依賴 Identity、Search 與 Repository 曝光候選。
 - **Sequence**。頁面 → HTTP 驗證 → Search 比對候選 → 回傳摘要與游標 → 詳情另行驗證。
+
+### Context Mapping — 上下文映射
+
+箭頭由資料或決策的提供方指向使用方。
+
+```mermaid
+flowchart LR
+  n0["Repository"]
+  n1["Search"]
+  n2["Explore"]
+  n0 -->|"可曝光的庫摘要"| n1
+  n1 -->|"搜尋結果與續頁游標"| n2
+```
+
+| 提供方     | 使用方  | 交換的資料或決策   |
+| ---------- | ------- | ------------------ |
+| Repository | Search  | 可曝光的庫摘要     |
+| Search     | Explore | 搜尋結果與續頁游標 |
+
+[領域實作](../../backend/internal/business/explore/)
 
 ### 操作與呼叫端清冊
 
@@ -122,14 +165,20 @@ Identity 記錄個人檔案可見性異動，Repository 記錄儲存庫可見性
 
 能力鍵為 `explore`。[契約清冊](../../api/contract/capabilities.json)
 
+### 從公開契約追到業務實作
+
+| 能力      | 契約                                                | 傳輸介面                                                                        | 業務規則或用例                                           |
+| --------- | --------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `explore` | [請求與回應](../../api/contract/explore/draft.yaml) | [入口](../../backend/internal/business/explore/internal/adapter/http/routes.go) | [核心](../../backend/internal/business/search/search.go) |
+
 ## 驗收案例與待決事項
 
-測試核對查詢正規化、可見資料及跨查詢游標拒絕。整合變更須裁決空字串的契約語意。相容性方案是沿用現行 HTTP 將空字串視同省略，並同步 OpenAPI 與 HTTP 驗收。若要拒絕空字串，須先確認既有使用端及發布相容性。[查詢測試](../../backend/internal/business/search/application/query/search_test.go)
+測試核對查詢正規化、可見資料及跨查詢游標拒絕。整合變更須裁決空字串的契約語意。相容性方案是沿用現行 HTTP 將空字串視同省略，並同步 OpenAPI 與 HTTP 驗收。若要拒絕空字串，須先確認既有使用端及發布相容性。[查詢測試](../../backend/internal/business/search/search_test.go)
 
 ### 規則驗收對照
 
-| 情境             | 預期結果                                                                   | 證據或完成條件                                                                                                                                                                                  |
-| ---------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 搜尋與續頁       | 每頁依名稱過濾，以目前查詢範圍核驗游標，來源失敗傳遞為錯誤。               | [測試原始碼](../../backend/internal/business/search/application/query/search_test.go)中的 `TestSearchFiltersOneVisiblePageAndScopesCursor`、`TestSearchRejectsInvalidInputAndUnavailableSource` |
-| 已曝光摘要與詳情 | 只回傳啟用且允許曝光的庫。點擊後依詳情操作重查庫權。                       | [TestExploreDiscoveryDoesNotGrantRepositoryAccess](../../backend/internal/bootstrap/repository_test.go) 從 HTTP 到 Firestore 核對曝光、停用與詳情權限。                                         |
-| 省略與空游標     | 現行兩者均讀首頁並回 200，無效非空游標回 400。決策後以三種輸入鎖定相容性。 | [TestExploreCursorHTTPBaseline](../../backend/internal/business/explore/adapter/http/routes_test.go) 固定現行 HTTP 結果。OpenAPI 仍待裁決。                                                     |
+| 情境             | 預期結果                                                                   | 證據或完成條件                                                                                                                                                                |
+| ---------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 搜尋與續頁       | 每頁依名稱過濾，以目前查詢範圍核驗游標，來源失敗傳遞為錯誤。               | [測試原始碼](../../backend/internal/business/search/search_test.go)中的 `TestSearchFiltersOneVisiblePageAndScopesCursor`、`TestSearchRejectsInvalidInputAndUnavailableSource` |
+| 已曝光摘要與詳情 | 只回傳啟用且允許曝光的庫。點擊後依詳情操作重查庫權。                       | [TestExploreDiscoveryDoesNotGrantRepositoryAccess](../../backend/internal/bootstrap/repository_test.go) 從 HTTP 到 Firestore 核對曝光、停用與詳情權限。                       |
+| 省略與空游標     | 現行兩者均讀首頁並回 200，無效非空游標回 400。決策後以三種輸入鎖定相容性。 | [TestExploreCursorHTTPBaseline](../../backend/internal/business/explore/internal/adapter/http/routes_test.go) 固定現行 HTTP 結果。OpenAPI 仍待裁決。                          |

@@ -32,13 +32,13 @@ OpenAI、Gemini、CWA 及文件處理能力由 adapter 封裝。輸入需最小�
 
 ## Object 文件擷取與引文補查
 
-Object 的文件辨識與範本草稿共用[文件準備用例](../../backend/internal/business/object/application/document/preparation.go)。OpenAI 轉接器擷取候選。PDF 候選缺少位置時，Object 透過文字擷取埠讀取原文，最多核對 32 筆引文，只為唯一匹配的頁面補上位置。
+Object 的文件辨識與範本草稿共用[文件準備用例](../../backend/internal/business/object/internal/application/document/preparation.go)。OpenAI 轉接器擷取候選。PDF 候選缺少位置時，Object 透過文字擷取埠讀取原文，最多核對 32 筆引文，只為唯一匹配的頁面補上位置。
 
 ### 文件辨識回應與重送
 
 適配器透過 Responses API 在同一個請求中使用 `input_file` 傳送原檔，並以 `text.format` 指定嚴格的 JSON Schema。候選包含名稱、十進位數量字串、單位、來源位置與引文；數量、單位及位置允許 null。完成、拒答、截斷和無效輸出各有對應的結果，呼叫端可檢視模型回應。每次重送都會重新辨識且可能計費。[File inputs](https://developers.openai.com/api/docs/guides/file-inputs?api-mode=responses) · [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs#supported-schemas)
 
-[候選擷取實作](../../backend/internal/business/object/adapter/openai/candidates.go)
+[候選擷取實作](../../backend/internal/business/object/internal/adapter/openai/candidates.go)
 
 ## 公開定位診斷端點
 

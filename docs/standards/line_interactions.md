@@ -55,7 +55,7 @@ LINE Adapter 必須將互動情境轉譯成既有業務用例；用例的 Actor�
 
 ## 初始開發階段的 Rich Menu 資源管理
 
-- 現行[選單定義](../../backend/internal/business/attendance/adapter/line/rich_menu.json)與[圖片](../../backend/assets/line_rich_menu/)是內容的唯一權威來源。內容與遠端圖片一致時重用既有選單，不重建或重傳。
+- 現行[選單定義](../../backend/internal/business/attendance/internal/adapter/line/rich_menu.json)與[圖片](../../backend/assets/line_rich_menu/)是內容的唯一權威來源。內容與遠端圖片一致時重用既有選單，不重建或重傳。
 - 僅刪除 `managed-rich-menu-*` 命名空間內的過時選單，以及指向本系統選單但已不在現行定義中的 Alias。現行 Alias 若指向非本系統選單，必須停止，不得接管。
 - 重置不保留舊選單的個別使用者連結。開發或測試 Messaging channel 可在確認無保留需求後重置；`LINE_MINI_APP_ENV` 僅選擇 MINI App 設定，不代表 Messaging channel 的環境。
 - 同步前以 LINE 官方 token 驗證端點核對 access token 所屬 channel ID 與 `LINE_MESSAGING_API_CHANNEL_ID` 一致；不一致時不得寫入。現行使用的長效 token 支援此核對，變更 token 類型前須重驗官方端點。
@@ -82,7 +82,7 @@ LINE Adapter 必須將互動情境轉譯成既有業務用例；用例的 Actor�
 - `AltText` 必須描述訊息目的，不得只寫「選單」或「訊息」。
 - 群組與一對一的同名操作必須具有相同業務語意；不同語意必須使用不同名稱。
 
-各功能使用[已核准的操作名稱與 action](../design/line_interaction_model.md#操作名稱與-action)。
+各功能使用[已核准的操作名稱與 action](../design/model/line_interaction_model.md#操作名稱與-action)。
 
 「定位」是上班、下班等打卡操作的驗證條件，不是功能名稱，也不得用來概括請假、支援、補卡或更正。支援只提供作業指引；不得命名為「轉場」，也不得暗示會自動轉移、結束或新增班次。「補卡」處理遺漏的打卡或班次，「更正」處理既有班次的錯誤時間；兩者可以共用補正與審核核心，但入口、標籤及引導不得合併。
 
@@ -105,11 +105,11 @@ LINE Adapter 必須將互動情境轉譯成既有業務用例；用例的 Actor�
 
 Flex 只允許下列已證明無法由原生 Template 完整表達的案例。新增例外必須先更新本表，記錄具體限制與替代方案。
 
-| 實作                                                          | 原因                                                 | 原生 Template 的限制                                           |
-| ------------------------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------- |
-| `transport/line/navigation.groupWelcome` 群組加入             | 同時呈現聊天室協作狀態、可用入口與重新取得選單的方式 | 本卡將公開情境說明與登入後操作分區呈現，按目前連結狀態配置動作 |
-| `business/attendance/adapter/line.historyResultCard` 月度結果 | 同時呈現多項統計、逐日明細、狀態說明與月份／分頁操作 | Buttons 與 Carousel 無法在單一訊息內保持統計層級與可讀明細     |
-| `business/attendance/adapter/line.groupStatus` 群組出勤統計   | 同時呈現上班、休息、已下班人數與資料時間、計算範圍   | Text 缺少結構層級；Template 無法清楚呈現統計看板               |
+| 實作                                                                   | 原因                                                 | 原生 Template 的限制                                           |
+| ---------------------------------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------- |
+| `transport/line/navigation.groupWelcome` 群組加入                      | 同時呈現聊天室協作狀態、可用入口與重新取得選單的方式 | 本卡將公開情境說明與登入後操作分區呈現，按目前連結狀態配置動作 |
+| `business/attendance/internal/adapter/line.historyResultCard` 月度結果 | 同時呈現多項統計、逐日明細、狀態說明與月份／分頁操作 | Buttons 與 Carousel 無法在單一訊息內保持統計層級與可讀明細     |
+| `business/attendance/internal/adapter/line.groupStatus` 群組出勤統計   | 同時呈現上班、休息、已下班人數與資料時間、計算範圍   | Text 缺少結構層級；Template 無法清楚呈現統計看板               |
 
 ## 禁止事項
 

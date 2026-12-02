@@ -7,11 +7,11 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/authorization/adapter/cli"
+	"github.com/963sup/line-mini-app-bot/internal/business/authorization/composition"
 )
 
 func main() {
-	if err := cli.RunGroupBindingAdmin(flag.CommandLine, os.Args[1:], os.Stdout); err != nil {
+	if err := composition.RunGroupBindingAdmin(flag.CommandLine, os.Args[1:], os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

@@ -4,7 +4,22 @@
 
 - **Objective**。讓同一人的可信外部身分解析為穩定的站內帳號。
 - **Requirements**。跨 MINI App、HTTP 及 LINE 維持站內 ID，並維護瀏覽器 Session。
-- **Boundary**。Identity 擁有帳號、外部綁定和 Session。Membership 管理參與資格。
+
+### Bounded Context — 單一界限上下文
+
+| 責任面向 | 本領域的界定                                                     |
+| -------- | ---------------------------------------------------------------- |
+| 業務目的 | 讓同一人的可信外部身分解析為穩定的站內帳號。                     |
+| 責任分界 | Identity 擁有帳號、外部綁定和 Session。Membership 管理參與資格。 |
+
+用例流程：建立瀏覽器工作階段。
+
+```mermaid
+flowchart TD
+  input["LINE 憑證與可信供應者設定"] --> decision{"憑證有效且站內帳號可用？"}
+  decision -->|是| accept["解析站內 UserID 並發行 Session"]
+  decision -->|否| reject["拒絕建立工作階段"]
+```
 
 ### 可探索個人檔案（提案）
 
@@ -15,6 +30,16 @@
 探索相關的狀態轉換與事件見 [Explore 可見性提案](explore.md#探索可見性提案)及[主題與可見性異動提案](explore.md#探索可見性與主題異動提案)。
 
 ## 主體、資源與所有權
+
+### Ubiquitous Language — 通用語言
+
+| 領域用語    | 在本頁的意思               |
+| ----------- | -------------------------- |
+| 站內 UserID | 平台帳號的穩定識別         |
+| 外部綁定    | 供應者身分與站內帳號的對應 |
+| Session     | 已驗證帳號的工作階段       |
+| issuer      | 簽發外部憑證的來源         |
+| subject     | 供應者用來識別帳號的主體值 |
 
 - **Actor**。已驗證的 LINE 使用者、瀏覽器使用者及具名服務主體。
 - **Resource**。站內 UserID、外部 issuer/provider/subject 綁定與 Session。
@@ -50,15 +75,37 @@ Adapter 驗證 LINE token 或 Webhook，以可信的 issuer、provider 與 subje
 
 ### 契約、事件與一致性
 
-HTTP 與 LINE 分派皆接線至 `ResolveAccount`，再由 LINE 帳號 adapter 的 `Resolve` 呼叫 `ResolveOrCreate`。帳號與首次唯一綁定在同一交易建立，競爭建立只產生一個帳號。Membership 管理成員資格及角色。Identity 的 Session 服務透過自己的持久化介面建立、續期及撤銷瀏覽器 Session。[HTTP 帳號解析](../../backend/internal/business/identity/adapter/http/identity.go) · [LINE 帳號解析](../../backend/internal/business/identity/adapter/line/accounts.go) · [Session 實作](../../backend/internal/business/identity/application/session/session.go)
+HTTP 與 LINE 分派皆接線至 `ResolveAccount`，再由 LINE 帳號 adapter 的 `Resolve` 呼叫 `ResolveOrCreate`。帳號與首次唯一綁定在同一交易建立，競爭建立只產生一個帳號。Membership 管理成員資格及角色。Identity 的 Session 服務透過自己的持久化介面建立、續期及撤銷瀏覽器 Session。[HTTP 帳號解析](../../backend/internal/business/identity/internal/adapter/http/identity.go) · [LINE 帳號解析](../../backend/internal/business/identity/internal/adapter/line/accounts.go) · [Session 實作](../../backend/internal/business/identity/internal/application/session/session.go)
 
 後續的身分綁定、解除與停用操作，如對外提供，須在提交後留下時間及操作者紀錄，憑證不得寫入稽核。
 
 ## 介面、依賴與時序
 
 - **Interface**。本人、設定及 Session HTTP 操作和 LINE 身分接線見清冊與架構。
-- **Dependency**。LINE 驗證器與可信 provider 設定提供外部事實，Firestore 保存帳號與 Session。
 - **Sequence**。驗證外部憑證 → 解析站內帳號 → 發行 Session 或轉交已解析主體。
+
+### Context Mapping — 上下文映射
+
+箭頭由資料或決策的提供方指向使用方。
+
+```mermaid
+flowchart LR
+  n0["LINE"]
+  n1["Identity"]
+  n2["Membership"]
+  n3["Enterprise"]
+  n0 -->|"供驗證的外部身分憑證"| n1
+  n1 -->|"成員關係使用的站內 UserID"| n2
+  n1 -->|"治理操作者的站內識別"| n3
+```
+
+| 提供方   | 使用方     | 交換的資料或決策          |
+| -------- | ---------- | ------------------------- |
+| LINE     | Identity   | 供驗證的外部身分憑證      |
+| Identity | Membership | 成員關係使用的站內 UserID |
+| Identity | Enterprise | 治理操作者的站內識別      |
+
+[領域實作](../../backend/internal/business/identity/) · [服務接線](../../backend/internal/bootstrap/identity.go)
 
 ### 實作進度與切換條件
 
@@ -66,7 +113,7 @@ HTTP 與 LINE 分派皆接線至 `ResolveAccount`，再由 LINE 帳號 adapter �
 
 登入 channel audience 用於驗 token；LINE provider 是不同欄位，需由可信的部署配置對應。相同 provider 下的 Mini App 與 Messaging API 可解析同一人。[LINE user ID 語意](https://developers.line.biz/en/docs/messaging-api/getting-user-ids/)
 
-Emulator 案例已涵蓋同一外部身分並行首次登入、同 subject 不同 provider，以及解析已停用帳號時拒絕。跨入口案例以測試 token 驗證回應與已簽章的 webhook 核對同一帳號；停用後兩端拒絕，恢復後接受邀請才建立成員資格。[跨入口驗收](../../backend/internal/bootstrap/identity_test.go) · [帳號解析測試](../../backend/internal/business/identity/adapter/firestore/accounts_test.go)
+Emulator 案例已涵蓋同一外部身分並行首次登入、同 subject 不同 provider，以及解析已停用帳號時拒絕。跨入口案例以測試 token 驗證回應與已簽章的 webhook 核對同一帳號；停用後兩端拒絕，恢復後接受邀請才建立成員資格。[跨入口驗收](../../backend/internal/bootstrap/identity_test.go) · [帳號解析測試](../../backend/internal/business/identity/internal/adapter/firestore/accounts_test.go)
 
 開發期以新建資料驗收平台 UserID。業務端以平台 UUID 識別本人、會員、Owner 與 Creator；LINE 群員查詢與推播使用對應 provider 的 LINE user ID。舊開發資料的搬遷、回填及還原均不在交付範圍。
 
@@ -78,7 +125,7 @@ Emulator 案例已涵蓋同一外部身分並行首次登入、同 subject 不�
 
 ## 驗收案例與待決事項
 
-核對同一外部身分跨入口一致、停用後拒絕及 Session 到期和撤銷。[Session 測試](../../backend/internal/business/identity/adapter/firestore/session_store_test.go)
+核對同一外部身分跨入口一致、停用後拒絕及 Session 到期和撤銷。[Session 測試](../../backend/internal/business/identity/internal/adapter/firestore/session_store_test.go)
 
 ### 驗收
 
@@ -86,8 +133,8 @@ Emulator 案例已涵蓋同一外部身分並行首次登入、同 subject 不�
 
 ### 規則驗收對照
 
-| 情境           | 預期結果                                                                        | 證據或完成條件                                                                                                               |
-| -------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| 跨入口帳號對應 | 以同一可信 LINE 身分走 HTTP 與已簽章 Webhook，取得同一站內 ID。停用後兩端拒絕。 | [測試原始碼](../../backend/internal/bootstrap/identity_test.go)中的 `TestMiniAppAndInvitationShareAccount`                   |
-| 外部綁定一致性 | 同一外部身分並行首次登入維持單一帳號，同 subject 的不同 provider 保持隔離。     | [測試原始碼](../../backend/internal/business/identity/adapter/firestore/accounts_test.go)中的 `TestResolveOrCreate`          |
-| Session 失效   | 到期與撤銷後拒絕載入 Session。                                                  | [測試原始碼](../../backend/internal/business/identity/adapter/firestore/session_store_test.go)中的 `TestRevocationAndExpiry` |
+| 情境           | 預期結果                                                                        | 證據或完成條件                                                                                                                        |
+| -------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| 跨入口帳號對應 | 以同一可信 LINE 身分走 HTTP 與已簽章 Webhook，取得同一站內 ID。停用後兩端拒絕。 | [測試原始碼](../../backend/internal/bootstrap/identity_test.go)中的 `TestMiniAppAndInvitationShareAccount`                            |
+| 外部綁定一致性 | 同一外部身分並行首次登入維持單一帳號，同 subject 的不同 provider 保持隔離。     | [測試原始碼](../../backend/internal/business/identity/internal/adapter/firestore/accounts_test.go)中的 `TestResolveOrCreate`          |
+| Session 失效   | 到期與撤銷後拒絕載入 Session。                                                  | [測試原始碼](../../backend/internal/business/identity/internal/adapter/firestore/session_store_test.go)中的 `TestRevocationAndExpiry` |

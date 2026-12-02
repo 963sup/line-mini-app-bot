@@ -4,11 +4,35 @@
 
 - **Objective**。管理企業、旗下組織及企業團隊治理。
 - **Requirements**。支援開通、直接成員角色及旗下關係操作。
-- **Boundary**。Organization 可獨立存在，Team 保有其識別及團隊生命週期。
+
+### Bounded Context — 單一界限上下文
+
+| 責任面向 | 本領域的界定                                             |
+| -------- | -------------------------------------------------------- |
+| 業務目的 | 管理企業、旗下組織及企業團隊治理。                       |
+| 責任分界 | Organization 可獨立存在，Team 保有其識別及團隊生命週期。 |
+
+用例流程：指派企業團隊。
+
+```mermaid
+flowchart TD
+  input["企業、目標組織、Team 及操作者"] --> decision{"角色與目標歸屬均符合企業範圍？"}
+  decision -->|是| accept["保存組織與團隊的指派關係"]
+  decision -->|否| reject["拒絕跨企業指派"]
+```
 
 Enterprise 管理企業治理範圍及旗下組織。Organization 可獨立存在，也可加入一個企業。
 
 ## 主體、資源與所有權
+
+### Ubiquitous Language — 通用語言
+
+| 領域用語 | 在本頁的意思                 |
+| -------- | ---------------------------- |
+| 企業     | 旗下組織與企業團隊的治理範圍 |
+| 指派關係 | 企業對旗下資源的關聯         |
+| 企業角色 | 直接作用於企業範圍的成員角色 |
+| 旗下組織 | 具有本企業歸屬的組織         |
 
 - **Actor**。具開通資格的帳號、企業管理者及有效成員。
 - **Resource**。Enterprise、角色與旗下組織、企業團隊的指派關係。
@@ -53,12 +77,43 @@ Enterprise 管理企業治理範圍及旗下組織。Organization 可獨立存�
 ## 介面、依賴與時序
 
 - **Interface**。治理 HTTP 與私聊開通入口見清冊。
-- **Dependency**。Identity、Membership、Organization 與 Team 提供相關事實。
 - **Sequence**。驗證操作者 → 載入企業與目標 → 重查資格及歸屬 → 提交或回傳拒絕。
+
+### Context Mapping — 上下文映射
+
+箭頭由資料或決策的提供方指向使用方。
+
+```mermaid
+flowchart LR
+  n0["Organization"]
+  n1["Enterprise"]
+  n2["Team"]
+  n3["Membership"]
+  n4["Identity"]
+  n0 -->|"被指派的組織識別"| n1
+  n2 -->|"被指派的企業團隊識別"| n1
+  n1 -->|"ResourceScope 企業存在與停用狀態"| n3
+  n1 -->|"上層企業狀態"| n2
+  n1 -->|"企業開通與歸屬範圍"| n0
+  n3 -->|"企業範圍內的角色"| n1
+  n4 -->|"治理操作者的站內識別"| n1
+```
+
+| 提供方       | 使用方       | 交換的資料或決策                 |
+| ------------ | ------------ | -------------------------------- |
+| Organization | Enterprise   | 被指派的組織識別                 |
+| Team         | Enterprise   | 被指派的企業團隊識別             |
+| Enterprise   | Membership   | ResourceScope 企業存在與停用狀態 |
+| Enterprise   | Team         | 上層企業狀態                     |
+| Enterprise   | Organization | 企業開通與歸屬範圍               |
+| Membership   | Enterprise   | 企業範圍內的角色                 |
+| Identity     | Enterprise   | 治理操作者的站內識別             |
+
+[領域實作](../../backend/internal/business/enterprise/) · [消費端介面](../../backend/internal/business/enterprise/internal/application/port/) · [服務接線](../../backend/internal/bootstrap/membership.go)
 
 ### 契約與驗證入口
 
-[HTTP 契約](../../api/contract/enterprise/enterprises.yaml) · [實作與測試](../../backend/internal/business/enterprise/adapter/firestore/)
+[HTTP 契約](../../api/contract/enterprise/enterprises.yaml) · [實作與測試](../../backend/internal/business/enterprise/internal/adapter/firestore/)
 
 ### 操作與呼叫端清冊
 
@@ -66,14 +121,20 @@ Enterprise 管理企業治理範圍及旗下組織。Organization 可獨立存�
 
 能力鍵為 `enterprise`、`enterprise.types`。[契約清冊](../../api/contract/capabilities.json)
 
+### 從公開契約追到業務實作
+
+| 能力         | 契約                                                         | 傳輸介面                                                                           | 業務規則或用例                                                                         |
+| ------------ | ------------------------------------------------------------ | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `enterprise` | [請求與回應](../../api/contract/enterprise/enterprises.yaml) | [入口](../../backend/internal/business/enterprise/internal/adapter/http/routes.go) | [核心](../../backend/internal/business/enterprise/internal/adapter/firestore/store.go) |
+
 ## 驗收案例與待決事項
 
-核對首次開通、重複開通及無開通資格的結果。[開通測試](../../backend/internal/business/enterprise/adapter/firestore/provisioning_test.go)
+核對首次開通、重複開通及無開通資格的結果。[開通測試](../../backend/internal/business/enterprise/internal/adapter/firestore/provisioning_test.go)
 
 ### 規則驗收對照
 
-| 情境             | 預期結果                                                   | 證據或完成條件                                                                                                                                                                                               |
-| ---------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 開通與重送       | 符合資格時可建立企業，重送重查目前資格及原操作的生命週期。 | [測試原始碼](../../backend/internal/business/enterprise/adapter/firestore/provisioning_test.go)中的 `TestProvisioningReplayRevalidatesLifecycle`                                                             |
-| 最後一位 Owner   | 並行撤除 Owner 時至少保留一位有效 Owner。                  | [測試原始碼](../../backend/internal/business/enterprise/adapter/firestore/provisioning_test.go)中的 `TestConcurrentOwnerDeparturesPreserveOneOwner`                                                          |
-| 企業旗下團隊指派 | 同企業可指派，跨企業請求拒絕。移除後依該指派的資格失效。   | [TestTeamWritesRequireActiveLifecycle](../../backend/internal/business/team/adapter/firestore/assignment_lifecycle_test.go) 核對同企業指派、跨企業與停用拒絕，以及移除後不再出現在經指派取得的組織範圍目錄。 |
+| 情境             | 預期結果                                                   | 證據或完成條件                                                                                                                                                                                                        |
+| ---------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 開通與重送       | 符合資格時可建立企業，重送重查目前資格及原操作的生命週期。 | [測試原始碼](../../backend/internal/business/enterprise/internal/adapter/firestore/provisioning_test.go)中的 `TestProvisioningReplayRevalidatesLifecycle`                                                             |
+| 最後一位 Owner   | 並行撤除 Owner 時至少保留一位有效 Owner。                  | [測試原始碼](../../backend/internal/business/enterprise/internal/adapter/firestore/provisioning_test.go)中的 `TestConcurrentOwnerDeparturesPreserveOneOwner`                                                          |
+| 企業旗下團隊指派 | 同企業可指派，跨企業請求拒絕。移除後依該指派的資格失效。   | [TestTeamWritesRequireActiveLifecycle](../../backend/internal/business/team/internal/adapter/firestore/assignment_lifecycle_test.go) 核對同企業指派、跨企業與停用拒絕，以及移除後不再出現在經指派取得的組織範圍目錄。 |

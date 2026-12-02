@@ -6,11 +6,35 @@
 
 - **Objective**。管理同庫工程物件、階層、數量及可套用範本。
 - **Requirements**。提供物件建立與更新、範本套用、文件覆核與數量異動投遞。
-- **Boundary**。Object 擁有物件及範本。Project 和 Journal 僅引用，Space 歸 Repository。
+
+### Bounded Context — 單一界限上下文
+
+| 責任面向 | 本領域的界定                                                            |
+| -------- | ----------------------------------------------------------------------- |
+| 業務目的 | 管理同庫工程物件、階層、數量及可套用範本。                              |
+| 責任分界 | Object 擁有物件及範本。Project 和 Journal 僅引用，Space 歸 Repository。 |
+
+用例流程：調整物件數量。
+
+```mermaid
+flowchart TD
+  input["庫、物件、版本及數量異動"] --> decision{"資格與目前版本符合？"}
+  decision -->|是| accept["提交數量與歷史，啟用發布時同存待送事件"]
+  decision -->|否| reject["拒絕更新並保留原數量"]
+```
 
 Object 擁有儲存庫內的物件及子物件，也管理個人與庫內範本。父子物件各自維護識別、數量、完成數及版本。
 
 ## 主體、資源與所有權
+
+### Ubiquitous Language — 通用語言
+
+| 領域用語 | 在本頁的意思                 |
+| -------- | ---------------------------- |
+| 工程物件 | 庫內可記錄數量並被引用的項目 |
+| 範本     | 用於建立物件結構的定義       |
+| 數量歷史 | 物件歷次已提交的數量異動     |
+| eventId  | 同一數量事件重送時沿用的識別 |
 
 - **Actor**。庫協作者、具資格的物件操作者、個人範本持有人及整合訂閱者。
 - **Resource**。物件樹、數量、版本、範本及套用收據。
@@ -50,7 +74,7 @@ Object 擁有儲存庫內的物件及子物件，也管理個人與庫內範本�
 - 選填的父 Object 必須屬於目標儲存庫。套用時重新配置所有 ID 與父連結，根連至選填父節點；未提供即建立新根。
 - 每個 Object 保存不可修改的 `templateId`、`templateVersion`、`templateNodeId`。後續修改進度或內容保留來源，不會改動範本或另一棵實例樹。
 
-[範本驗證](../../backend/internal/business/object/domain/service/template.go)
+[範本驗證](../../backend/internal/business/object/internal/domain/service/template.go)
 
 #### 選取工序與確認建立
 
@@ -107,9 +131,9 @@ Object 的 `object.quantity_changed` 以 Pub/Sub 屬性傳遞 `eventId`、`type`
 
 待送文件的識別須符合渠道、工作庫、物件及修訂版本。單筆發布須取得一個有效的訊息 ID。清除時以原讀取版本作為 Firestore 刪除條件，發布期間被替換的文件保留待送。
 
-發布端將一筆事件序列化為 UTF-8 JSON，再以標準 Base64 編碼，放入 Pub/Sub REST 發布請求的 `messages[].data`。同一則訊息的 `attributes.type` 固定為 `object.quantity_changed`，`attributes.eventId` 是該次異動的穩定防重鍵。直接處理 REST 資料時先解 Base64；若訂閱端 SDK 已提供訊息本文的 bytes，直接解析 JSON 即可。[發布實作](../../backend/internal/business/object/adapter/messaging/publisher.go)
+發布端將一筆事件序列化為 UTF-8 JSON，再以標準 Base64 編碼，放入 Pub/Sub REST 發布請求的 `messages[].data`。同一則訊息的 `attributes.type` 固定為 `object.quantity_changed`，`attributes.eventId` 是該次異動的穩定防重鍵。直接處理 REST 資料時先解 Base64；若訂閱端 SDK 已提供訊息本文的 bytes，直接解析 JSON 即可。[發布實作](../../backend/internal/business/object/internal/adapter/messaging/publisher.go)
 
-以下是解碼後的完整本文範例。欄位名稱大小寫須與範例一致；`Version` 是物件修訂版號，型別為整數，異動前後數量則為字串。[事件型別](../../backend/internal/business/object/domain/event/quantity_changed.go)
+以下是解碼後的完整本文範例。欄位名稱大小寫須與範例一致；`Version` 是物件修訂版號，型別為整數，異動前後數量則為字串。[事件型別](../../backend/internal/business/object/internal/domain/event/quantity_changed.go)
 
 ```json
 {
@@ -130,12 +154,37 @@ Object 的 `object.quantity_changed` 以 Pub/Sub 屬性傳遞 `eventId`、`type`
 ## 介面、依賴與時序
 
 - **Interface**。物件、範本、PDF 擷取及 LINE 範本入口見清冊，Pub/Sub 本文規格見下方。
-- **Dependency**。Repository 提供庫權與空間範圍，Pub/Sub 接收已提交的數量事件。
 - **Sequence**。核對資格及輸入 → 交易提交物件、歷史與待送資料 → 背景投遞 → 成功後清除待送項。
+
+### Context Mapping — 上下文映射
+
+箭頭由資料或決策的提供方指向使用方。
+
+```mermaid
+flowchart LR
+  n0["Repository"]
+  n1["Object"]
+  n2["Pub/Sub"]
+  n3["Project"]
+  n4["Journal"]
+  n0 -->|"庫權與空間範圍"| n1
+  n1 -->|"已提交的數量事件"| n2
+  n1 -->|"ProjectReference 工程物件來源引用"| n3
+  n1 -->|"ReferenceName 物件名稱"| n4
+```
+
+| 提供方     | 使用方  | 交換的資料或決策                  |
+| ---------- | ------- | --------------------------------- |
+| Repository | Object  | 庫權與空間範圍                    |
+| Object     | Pub/Sub | 已提交的數量事件                  |
+| Object     | Project | ProjectReference 工程物件來源引用 |
+| Object     | Journal | ReferenceName 物件名稱            |
+
+[領域實作](../../backend/internal/business/object/) · [消費端介面](../../backend/internal/business/object/internal/application/port/) · [服務接線](../../backend/internal/bootstrap/repository.go)
 
 ### 契約與驗證入口
 
-[HTTP 契約](../../api/contract/object/objects.yaml) · [實作與測試](../../backend/internal/business/object/adapter/firestore/)
+[HTTP 契約](../../api/contract/object/objects.yaml) · [實作與測試](../../backend/internal/business/object/internal/adapter/firestore/)
 
 ### 操作與呼叫端清冊
 
@@ -143,9 +192,15 @@ Object 的 `object.quantity_changed` 以 Pub/Sub 屬性傳遞 `eventId`、`type`
 
 能力鍵為 `object`、`object.poppler`。[契約清冊](../../api/contract/capabilities.json)
 
+### 從公開契約追到業務實作
+
+| 能力     | 契約                                                 | 傳輸介面                                                                       | 業務規則或用例                                                                  |
+| -------- | ---------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| `object` | [請求與回應](../../api/contract/object/objects.yaml) | [入口](../../backend/internal/business/object/internal/adapter/http/routes.go) | [核心](../../backend/internal/business/object/internal/domain/entity/object.go) |
+
 ## 驗收案例與待決事項
 
-驗收驗證有效套用、失敗回滾與獨立範本版本。[範本整合測試](../../backend/internal/business/object/adapter/firestore/templates_test.go)
+驗收驗證有效套用、失敗回滾與獨立範本版本。[範本整合測試](../../backend/internal/business/object/internal/adapter/firestore/templates_test.go)
 
 ### 驗收案例
 
@@ -153,13 +208,13 @@ Object 的 `object.quantity_changed` 以 Pub/Sub 屬性傳遞 `eventId`、`type`
 - 從文件建立時，核對跨行工項與不同分類下的同名工項。名稱裡的「6組」不能取代同列的「12 式」。儲存後確認數量留空。取消或辨識失敗時不得建立範本或物件。
 - 其他使用者不得讀取或使用該個人範本。持有人無權在目標庫建立時不得寫入。確認前零物件寫入，成功請求重試不得建立第二棵樹。
 
-[套用與交易測試](../../backend/internal/business/object/adapter/firestore/templates_test.go)
+[套用與交易測試](../../backend/internal/business/object/internal/adapter/firestore/templates_test.go)
 
 ### 規則驗收對照
 
-| 情境               | 預期結果                                                                       | 證據或完成條件                                                                                                                                                                   |
-| ------------------ | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 範本成功與失敗回滾 | 有效套用建立獨立物件樹。緩衝寫入後失敗時無部分物件提交。                       | [測試原始碼](../../backend/internal/business/object/adapter/firestore/templates_test.go)中的 `TestEmulatorTemplateClosedLoop`、`TestEmulatorTemplateRollbackAfterBufferedWrites` |
-| 文件覆核邊界       | 候選查詢核對 scope，且成功取得候選時不建立物件。後續建立是獨立操作。           | [測試原始碼](../../backend/internal/business/object/adapter/http/routes_test.go)中的 `TestCandidateRouteChecksScopeAndDoesNotCreate`                                             |
-| 數量異動重送       | 已提交修訂的待送事件發布失敗時保留，再用相同事件 ID 重送。                     | [測試原始碼](../../backend/internal/business/object/adapter/firestore/store_test.go)中的 `TestQuantityOutboxRetriesCommittedRevision`                                            |
-| 正式事件訂閱       | 以相同事件 ID 重送時，訂閱端只處理一次。舊版資料缺少時間或版本屬性時仍可讀取。 | **待正式驗收**。使用實際 Pub/Sub 及訂閱端。                                                                                                                                      |
+| 情境               | 預期結果                                                                       | 證據或完成條件                                                                                                                                                                            |
+| ------------------ | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 範本成功與失敗回滾 | 有效套用建立獨立物件樹。緩衝寫入後失敗時無部分物件提交。                       | [測試原始碼](../../backend/internal/business/object/internal/adapter/firestore/templates_test.go)中的 `TestEmulatorTemplateClosedLoop`、`TestEmulatorTemplateRollbackAfterBufferedWrites` |
+| 文件覆核邊界       | 候選查詢核對 scope，且成功取得候選時不建立物件。後續建立是獨立操作。           | [測試原始碼](../../backend/internal/business/object/internal/adapter/http/routes_test.go)中的 `TestCandidateRouteChecksScopeAndDoesNotCreate`                                             |
+| 數量異動重送       | 已提交修訂的待送事件發布失敗時保留，再用相同事件 ID 重送。                     | [測試原始碼](../../backend/internal/business/object/internal/adapter/firestore/store_test.go)中的 `TestQuantityOutboxRetriesCommittedRevision`                                            |
+| 正式事件訂閱       | 以相同事件 ID 重送時，訂閱端只處理一次。舊版資料缺少時間或版本屬性時仍可讀取。 | **待正式驗收**。使用實際 Pub/Sub 及訂閱端。                                                                                                                                               |

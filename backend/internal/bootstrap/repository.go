@@ -1,126 +1,126 @@
 package bootstrap
 
 import (
+	"context"
+	"github.com/963sup/line-mini-app-bot/internal/business/discussion"
+	discussioncomposition "github.com/963sup/line-mini-app-bot/internal/business/discussion/composition"
+	"github.com/963sup/line-mini-app-bot/internal/business/issue"
+	issuecomposition "github.com/963sup/line-mini-app-bot/internal/business/issue/composition"
+	objectcomposition "github.com/963sup/line-mini-app-bot/internal/business/object/composition"
+	repocomposition "github.com/963sup/line-mini-app-bot/internal/business/repository/composition"
+
 	"fmt"
+	projectcomposition "github.com/963sup/line-mini-app-bot/internal/business/project/composition"
 	"net/http"
 	"os"
-	"time"
 
-	authorizationdb "github.com/963sup/line-mini-app-bot/internal/business/authorization/adapter/firestore"
-	labeldb "github.com/963sup/line-mini-app-bot/internal/business/label/adapter/firestore"
-	milestonedb "github.com/963sup/line-mini-app-bot/internal/business/milestone/adapter/firestore"
-	wikidb "github.com/963sup/line-mini-app-bot/internal/business/wiki/adapter/firestore"
-
-	documentapp "github.com/963sup/line-mini-app-bot/internal/business/object/application/document"
-
-	httptransport "github.com/963sup/line-mini-app-bot/internal/transport/http"
+	authorizationdb "github.com/963sup/line-mini-app-bot/internal/business/authorization/composition"
+	labelcomposition "github.com/963sup/line-mini-app-bot/internal/business/label/composition"
+	milestonecomposition "github.com/963sup/line-mini-app-bot/internal/business/milestone/composition"
+	"github.com/963sup/line-mini-app-bot/internal/business/repository"
+	wikicomposition "github.com/963sup/line-mini-app-bot/internal/business/wiki/composition"
 
 	"cloud.google.com/go/firestore"
-	discussiondb "github.com/963sup/line-mini-app-bot/internal/business/discussion/adapter/firestore"
-	discussionapp "github.com/963sup/line-mini-app-bot/internal/business/discussion/application"
-	issuedb "github.com/963sup/line-mini-app-bot/internal/business/issue/adapter/firestore"
-	issueapplication "github.com/963sup/line-mini-app-bot/internal/business/issue/application"
-	labelapp "github.com/963sup/line-mini-app-bot/internal/business/label/application"
-	milestoneapp "github.com/963sup/line-mini-app-bot/internal/business/milestone/application"
-	objectdb "github.com/963sup/line-mini-app-bot/internal/business/object/adapter/firestore"
-	candidateai "github.com/963sup/line-mini-app-bot/internal/business/object/adapter/openai"
-	"github.com/963sup/line-mini-app-bot/internal/business/object/adapter/poppler"
-	objectapp "github.com/963sup/line-mini-app-bot/internal/business/object/application"
-	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
-	projectdb "github.com/963sup/line-mini-app-bot/internal/business/project/adapter/firestore"
-	repodb "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore"
-	spacestore "github.com/963sup/line-mini-app-bot/internal/business/repository/adapter/firestore/space"
-	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application"
-	spaceapp "github.com/963sup/line-mini-app-bot/internal/business/repository/application/space"
-	repostats "github.com/963sup/line-mini-app-bot/internal/business/repository/application/statistics"
-	wikiapp "github.com/963sup/line-mini-app-bot/internal/business/wiki/application"
-	"github.com/openai/openai-go/v3"
-	"github.com/openai/openai-go/v3/option"
+
+	orgcomposition "github.com/963sup/line-mini-app-bot/internal/business/organization/composition"
 )
 
-func newIssues(labels *labeldb.Store, milestones *milestonedb.Store, repositories *repoapp.Service, store *repodb.Store) *issueapplication.Service {
+func newIssues(labels *labelcomposition.Labels, milestones *milestonecomposition.Milestones, store *repositoryRuntime) issue.Operations {
 	if store == nil {
 		return nil
 	}
-	return issueapplication.New(repositories, &issuedb.Store{AllowsRepository: store.AllowsRepository, Client: store.Client, ChannelID: store.ChannelID, Numbers: store, Labels: labels, Milestones: milestones})
+	return newIssuesForScope(labels, milestones, store, store.ContentScope)
 }
 
-func newLabels(repositories *repoapp.Service, store *labeldb.Store) *labelapp.Service {
+func newIssuesForScope(labels *labelcomposition.Labels, milestones *milestonecomposition.Milestones, store *repositoryRuntime, scope func(context.Context, string, string) (repository.ContentScope, error)) issue.Operations {
+	return issuecomposition.New(store.client, store.channel, issuecomposition.Dependencies{
+		ResolveScope: scope, AllowsRepository: store.AllowsRepository, Numbering: store, Labels: labels, Milestones: milestones,
+	})
+}
+
+func newDiscussions(labels *labelcomposition.Labels, store *repositoryRuntime) discussion.Operations {
 	if store == nil {
 		return nil
 	}
-	return &labelapp.Service{Repositories: repositories, Store: store}
+	return newDiscussionsForScope(labels, store, store.ContentScope)
 }
 
-func newDiscussions(labels *labeldb.Store, repositories *repoapp.Service, store *repodb.Store) *discussionapp.Service {
-	if store == nil {
-		return nil
+func newDiscussionsForScope(labels *labelcomposition.Labels, store *repositoryRuntime, scope func(context.Context, string, string) (repository.ContentScope, error)) discussion.Operations {
+	return discussioncomposition.New(store.client, store.channel, discussioncomposition.Dependencies{
+		ResolveScope: scope, AllowsRepository: store.AllowsRepository, Numbering: store, Labels: labels,
+	})
+}
+
+type repositoryRuntime struct {
+	*repocomposition.Repositories
+	client  *firestore.Client
+	channel string
+}
+
+func newRepositoryRuntime(client *firestore.Client, channel string, deps repocomposition.Dependencies) *repositoryRuntime {
+	return &repositoryRuntime{Repositories: repocomposition.New(client, channel, deps), client: client, channel: channel}
+}
+
+func repositoryDependencies(client *firestore.Client, channel string, owners *orgcomposition.Organization) repocomposition.Dependencies {
+	projects := projectcomposition.New(client, channel, projectcomposition.Dependencies{})
+	return repocomposition.Dependencies{
+		ConsumeBinding: authorizationdb.ConsumeBinding, FormalOwner: owners.FormalOwner,
+		OwnedOrganizations: owners.OwnedOrganizations, OrganizationVisible: owners.VisibleTo,
+		CountIssues: issuecomposition.RepositoryIssueCounts, CountDiscussions: discussioncomposition.CountRepositoryDiscussions,
+		CountMilestones: milestonecomposition.CountRepositoryMilestones, CountProjects: projects.CountRepositoryProjects,
 	}
-	return discussionapp.New(repositories, &discussiondb.Store{AllowsRepository: store.AllowsRepository, Client: store.Client, ChannelID: store.ChannelID, Numbers: store, Labels: labels})
 }
 
-func newRepositories(firestoreConfigured bool, getFirestore func() (*firestore.Client, error), channel string, ownerAccess *orgdb.Store) (*repoapp.Service, *repodb.Store, error) {
-	if !firestoreConfigured || channel == "" || ownerAccess == nil {
-		return nil, nil, nil
+func newRepositories(firestoreConfigured bool, getFirestore func() (*firestore.Client, error), channel string, owners *orgcomposition.Organization, verifyGroupMember func(context.Context, string, string) (bool, error)) (*repositoryRuntime, error) {
+	if !firestoreConfigured || channel == "" || owners == nil {
+		return nil, nil
 	}
 	client, err := getFirestore()
 	if err != nil {
-		return nil, nil, fmt.Errorf("cannot initialize repository database")
+		return nil, fmt.Errorf("cannot initialize repository database")
 	}
-	projects := &projectdb.Store{Client: client, ChannelID: channel}
-	store := &repodb.Store{ConsumeBinding: authorizationdb.ConsumeBinding, FormalOwner: ownerAccess.FormalOwner, OwnedOrganizations: ownerAccess.OwnedOrganizations, OrganizationVisible: ownerAccess.VisibleTo, Client: client, ChannelID: channel, CountIssues: issuedb.RepositoryIssueCounts, CountDiscussions: discussiondb.CountRepositoryDiscussions, CountMilestones: milestonedb.CountRepositoryMilestones, CountProjects: projects.CountRepositoryProjects}
-	return &repoapp.Service{Store: store, Governance: store, AddressWriter: store}, store, nil
+	deps := repositoryDependencies(client, channel, owners)
+	deps.VerifyGroupMember = verifyGroupMember
+	return newRepositoryRuntime(client, channel, deps), nil
 }
 
-func newMilestones(r *repoapp.Service, store *milestonedb.Store) *milestoneapp.Service {
+func newObjects(store *repositoryRuntime) *objectcomposition.Objects {
 	if store == nil {
 		return nil
 	}
-	return &milestoneapp.Service{Repositories: r, Store: store}
+	return newObjectsForScope(store, store.ContentScope)
 }
 
-func newStatistics(store *repodb.Store) *repostats.Service {
-	if store == nil {
-		return nil
-	}
-	return &repostats.Service{Store: store}
+func newObjectsForScope(store *repositoryRuntime, scope func(context.Context, string, string) (repository.ContentScope, error)) *objectcomposition.Objects {
+	return objectcomposition.New(store.client, store.channel, objectcomposition.Dependencies{
+		ResolveScope: scope, AllowsRepository: store.AllowsRepository, CheckSpaceAssignment: repocomposition.CheckSpaceAssignment,
+		QueueQuantityEvents: os.Getenv("OBJECT_QUANTITY_PUBSUB_TOPIC") != "",
+		DocumentAPIKey:      os.Getenv("OPENAI_API_KEY"), DocumentModel: os.Getenv("AI_DOCUMENT_MODEL"),
+	})
 }
 
-func newObjects(r *repoapp.Service, store *repodb.Store) *objectapp.Service {
+func registerWiki(mux *http.ServeMux, auth interface {
+	Authenticate(http.ResponseWriter, *http.Request) (string, string, bool)
+}, store *repositoryRuntime) {
 	if store == nil {
-		return nil
+		wikicomposition.Register(mux, auth, nil, "", wikicomposition.Dependencies{})
+		return
 	}
-	objects := &objectdb.Store{CheckSpaceAssignment: spacestore.CheckAssignment, AllowsRepository: store.AllowsRepository, QueueQuantityEvents: os.Getenv("OBJECT_QUANTITY_PUBSUB_TOPIC") != "", Client: store.Client, ChannelID: store.ChannelID}
-	service := &objectapp.Service{QuantityHistory: objects, Templates: objects, PersonalTemplates: objects, Repositories: r, Store: objects}
-	if key, model := os.Getenv("OPENAI_API_KEY"), os.Getenv("AI_DOCUMENT_MODEL"); key != "" && model != "" {
-		client := openai.NewClient(option.WithAPIKey(key), option.WithBaseURL("https://api.openai.com/v1/"), option.WithMaxRetries(0), option.WithHTTPClient(&http.Client{Transport: httptransport.TraceTransport{}, Timeout: 2 * time.Minute, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}))
-		extractor := &candidateai.Extractor{Responses: client.Responses, Model: model}
-		bridge := &documentapp.Preparation{Extract: extractor, Text: &poppler.Extractor{}, Procedures: extractor}
-		service.CandidatePreparer = bridge
-		service.TemplatePreparer = bridge
-	}
-	return service
+	wikicomposition.Register(mux, auth, store.client, store.channel, wikicomposition.Dependencies{
+		Repositories: store.Repositories, AllowsRepository: store.AllowsRepository,
+	})
 }
 
-func newRepositorySpaces(r *repoapp.Service, store *repodb.Store) *spaceapp.Service {
+func newRepositoryContentStores(store *repositoryRuntime) (*labelcomposition.Labels, *milestonecomposition.Milestones) {
 	if store == nil {
-		return nil
+		return nil, nil
 	}
-	return &spaceapp.Service{Repositories: r, Store: &spacestore.Store{AllowsRepository: store.AllowsRepository, Client: store.Client, ChannelID: store.ChannelID}}
+	return labelcomposition.New(store.client, store.channel, labelcomposition.Dependencies{ResolveScope: store.ContentScope, AllowsRepository: store.AllowsRepository}),
+		newRepositoryMilestones(store, store.ContentScope)
 }
 
-func newWiki(repositories *repoapp.Service, store *wikidb.Store) *wikiapp.Service {
-	if store == nil {
-		return nil
-	}
-	return &wikiapp.Service{Repositories: repositories, Store: store}
-}
-
-func newRepositoryContentStores(store *repodb.Store) (*labeldb.Store, *milestonedb.Store, *wikidb.Store) {
-	if store == nil {
-		return nil, nil, nil
-	}
-	return &labeldb.Store{Client: store.Client, ChannelID: store.ChannelID, AllowsRepository: store.AllowsRepository},
-		&milestonedb.Store{Client: store.Client, ChannelID: store.ChannelID, AllowsRepository: store.AllowsRepository, CountIssues: issuedb.CountRepositoryIssues},
-		&wikidb.Store{Client: store.Client, ChannelID: store.ChannelID, AllowsRepository: store.AllowsRepository}
+func newRepositoryMilestones(store *repositoryRuntime, scope func(context.Context, string, string) (repository.ContentScope, error)) *milestonecomposition.Milestones {
+	return milestonecomposition.New(store.client, store.channel, milestonecomposition.Dependencies{
+		ResolveScope: scope, AllowsRepository: store.AllowsRepository, CountIssues: issuecomposition.MilestoneIssueCounts,
+	})
 }

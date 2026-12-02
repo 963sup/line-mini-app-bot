@@ -12,11 +12,13 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore"
-	summarydb "github.com/963sup/line-mini-app-bot/internal/business/summary/adapter/firestore"
-	summaryhttp "github.com/963sup/line-mini-app-bot/internal/business/summary/adapter/http/summarization"
-	summaryapp "github.com/963sup/line-mini-app-bot/internal/business/summary/application/summarization"
-	"github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/messagecollection"
+
+	summarycontract "github.com/963sup/line-mini-app-bot/internal/business/summary"
+	summarycomposition "github.com/963sup/line-mini-app-bot/internal/business/summary/composition"
+	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"github.com/google/uuid"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 type workerDelivery struct {
@@ -67,9 +69,11 @@ func TestSummaryWorkerDeliveryAuthority(t *testing.T) {
 	g, other := "C"+strings.Repeat("a", 32), "C"+strings.Repeat("b", 32)
 	for _, withdraw := range []bool{false, true} {
 		t.Run(fmt.Sprintf("withdraw_%t", withdraw), func(t *testing.T) {
-			store := &summarydb.Summary{Client: db, ChannelID: uuid.NewString()}
+			d := &workerDelivery{}
+			channel := uuid.NewString()
+			store := summarycomposition.New(db, channel, summarycomposition.Dependencies{Model: d, Sender: d})
 			for group, body := range map[string]string{g: "本群來源", other: "其他群來源"} {
-				if err := store.Collect(ctx, group, messagecollection.Message{ID: "source", UserID: "actor", Text: body, OccurredAt: time.Now().Add(-time.Second)}); err != nil {
+				if err := store.Collect(ctx, group, summarycontract.Message{ID: "source", UserID: "actor", Text: body, OccurredAt: time.Now().Add(-time.Second)}); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -77,11 +81,11 @@ func TestSummaryWorkerDeliveryAuthority(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			d := &workerDelivery{group: g, retry: job.RetryKey}
+			d.group, d.retry = g, job.RetryKey
 			if withdraw {
 				d.withdraw = func() error { return store.Unsend(ctx, g, "source") }
 			}
-			h := summaryhttp.SummaryWorker(&summaryapp.Service{Store: store, Model: d, Sender: d}, d)
+			h := store.Worker(d)
 			call := func(group, token string, want int) {
 				t.Helper()
 				req := httptest.NewRequest(http.MethodPost, "/internal/summary", strings.NewReader(fmt.Sprintf(`{"group":%q,"id":%q}`, group, job.ID)))
@@ -106,9 +110,131 @@ func TestSummaryWorkerDeliveryAuthority(t *testing.T) {
 			if d.modelCalls != 1 || d.sends != expectedSends {
 				t.Fatalf("model calls=%d sends=%d", d.modelCalls, d.sends)
 			}
-			stored, err := store.CreateOrGetJob(ctx, g, "command", "摘要", time.Now().UnixMilli())
-			if err != nil || stored.Status != "done" || stored.Result != "" {
-				t.Fatalf("unfinished job: %s %v", stored.Status, err)
+			stored, err := db.Collection("channels").Doc(channel).Collection("summaryGroups").Doc(firestorekey.Encode(g)).Collection("summaryJobs").Doc(job.ID).Get(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			data := stored.Data()
+			if data["Status"] != "done" || data["Result"] != "" {
+				t.Fatalf("unfinished job: status=%v, result=%q", data["Status"], data["Result"])
+			}
+		})
+	}
+}
+
+func TestSummaryMaintenanceAuthority(t *testing.T) {
+	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
+		t.Skip("requires Firestore emulator")
+	}
+	ctx := t.Context()
+	db, err := firestore.NewClient(ctx, "summary-maintenance-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := db.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	group := "C" + strings.Repeat("c", 32)
+	other := "C" + strings.Repeat("d", 32)
+	for _, operation := range []string{"purge_prior_epochs", "recover_pending"} {
+		t.Run(operation, func(t *testing.T) {
+			channel, foreign := uuid.NewString(), uuid.NewString()
+			delivery := &workerDelivery{}
+			store := summarycomposition.New(db, channel, summarycomposition.Dependencies{Model: delivery, Sender: delivery})
+			root := func(channel, group string) *firestore.DocumentRef {
+				return db.Collection("channels").Doc(channel).Collection("summaryGroups").Doc(firestorekey.Encode(group))
+			}
+			target := root(channel, group)
+			old := target.Collection("summaryMessages").Doc("old")
+			current := target.Collection("summaryMessages").Doc("current")
+			otherGroup := root(channel, other).Collection("summaryMessages").Doc("old")
+			foreignGroup := root(foreign, group).Collection("summaryMessages").Doc("old")
+			save := func(ref *firestore.DocumentRef, payload map[string]any) {
+				t.Helper()
+				if _, err := ref.Set(ctx, payload); err != nil {
+					t.Fatal(err)
+				}
+			}
+			save(target, map[string]any{"Epoch": 2})
+			for _, ref := range []*firestore.DocumentRef{old, otherGroup, foreignGroup} {
+				save(ref, map[string]any{"Epoch": 1})
+			}
+			save(current, map[string]any{"Epoch": 2})
+			job := target.Collection("summaryJobs").Doc(firestorekey.Encode("cleanup"))
+			fresh := target.Collection("summaryJobs").Doc(firestorekey.Encode("fresh"))
+			foreignJob := root(foreign, group).Collection("summaryJobs").Doc(job.ID)
+			seed := func(ref *firestore.DocumentRef, cutoff time.Time) {
+				save(ref, map[string]any{"ID": ref.ID, "GroupID": group, "Kind": "purge", "Status": "pending",
+					"Epoch": 2, "Cutoff": cutoff, "ExpireAt": time.Now().Add(time.Hour)})
+			}
+			seed(job, time.Now().Add(-time.Hour))
+			seed(fresh, time.Now())
+			seed(foreignJob, time.Now().Add(-time.Hour))
+			version := func(ref *firestore.DocumentRef) time.Time {
+				t.Helper()
+				value, err := ref.Get(ctx)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return value.UpdateTime
+			}
+			protected := []*firestore.DocumentRef{current, otherGroup, foreignGroup, fresh, foreignJob}
+			versions := make([]time.Time, len(protected))
+			for i, ref := range protected {
+				versions[i] = version(ref)
+			}
+			originalJob, originalMessage := version(job), version(old)
+			switch operation {
+			case "purge_prior_epochs":
+				handler := store.Worker(delivery)
+				call := func(room, token string, want int) {
+					t.Helper()
+					request := httptest.NewRequest(http.MethodPost, "/internal/summary", strings.NewReader(fmt.Sprintf(`{"group":%q,"id":%q}`, room, job.ID)))
+					request.Header.Set("Authorization", "Bearer "+token)
+					response := httptest.NewRecorder()
+					handler(response, request)
+					if response.Code != want {
+						t.Fatalf("status %d, want %d: %s", response.Code, want, response.Body)
+					}
+				}
+				call(group, "foreign", 401)
+				call(other, "worker", 204)
+				if !originalJob.Equal(version(job)) || !originalMessage.Equal(version(old)) {
+					t.Fatal("denied cleanup changed its job or target")
+				}
+				call(group, "worker", 204)
+				call(group, "worker", 204)
+			case "recover_pending":
+				var dispatched []string
+				for range 3 {
+					err := store.RecoverPending(ctx, func(ctx context.Context, room, id string) error {
+						dispatched = append(dispatched, room+"/"+id)
+						return store.Run(ctx, room, id)
+					})
+					if err != nil {
+						t.Fatal(err)
+					}
+				}
+				if len(dispatched) != 1 || dispatched[0] != group+"/"+job.ID {
+					t.Fatalf("unexpected recovery dispatch: %v", dispatched)
+				}
+			}
+			if _, err := old.Get(ctx); status.Code(err) != codes.NotFound {
+				t.Fatalf("old generation still exists: %v", err)
+			}
+			done, err := job.Get(ctx)
+			if err != nil || done.Data()["Status"] != "done" {
+				t.Fatalf("unfinished job: %v", err)
+			}
+			for i, ref := range protected {
+				if !version(ref).Equal(versions[i]) {
+					t.Fatalf("maintenance changed %s", ref.Path)
+				}
+			}
+			if delivery.modelCalls != 0 || delivery.sends != 0 {
+				t.Fatal("cleanup published a summary")
 			}
 		})
 	}

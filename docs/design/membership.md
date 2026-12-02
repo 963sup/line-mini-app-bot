@@ -4,11 +4,35 @@
 
 - **Objective**。為各資源提供現行成員資格及邀請管理。
 - **Requirements**。支援名單、退出、移除、團隊成員設定與組織邀請。
-- **Boundary**。資源領域擁有資源政策，Identity 提供可信站內 ID。
+
+### Bounded Context — 單一界限上下文
+
+| 責任面向 | 本領域的界定                                     |
+| -------- | ------------------------------------------------ |
+| 業務目的 | 為各資源提供現行成員資格及邀請管理。             |
+| 責任分界 | 資源領域擁有資源政策，Identity 提供可信站內 ID。 |
+
+用例流程：接受資源邀請。
+
+```mermaid
+flowchart TD
+  input["本人、邀請及目標資源"] --> decision{"邀請與身分符合且資源仍有效？"}
+  decision -->|是| accept["在交易中更新邀請與資格"]
+  decision -->|否| reject["拒絕失效或不符的邀請"]
+```
 
 Membership 保存資源範圍內的成員資格與邀請。各領域依當前資格執行自己的授權政策。
 
 ## 主體、資源與所有權
+
+### Ubiquitous Language — 通用語言
+
+| 領域用語 | 在本頁的意思                   |
+| -------- | ------------------------------ |
+| 資格     | 使用者在指定資源內的關係與角色 |
+| 邀請     | 接受後可建立資格的業務資源     |
+| 世代     | 區分不同時期成員關係的識別     |
+| 角色     | 資格在指定範圍允許的治理層級   |
 
 - **Actor**。有效成員、Owner、具管理資格者與邀請受領人。
 - **Resource**。具型別資源範圍內的關係、角色、邀請和變更收據。
@@ -49,12 +73,43 @@ Membership 保存資源範圍內的成員資格與邀請。各領域依當前資
 ## 介面、依賴與時序
 
 - **Interface**。HTTP 成員操作及 LINE 邀請見清冊。
-- **Dependency**。Identity、Organization、Team 與資源治理介面提供必要事實。
 - **Sequence**。解析操作者和資源 → 核對資格、邀請或重送鍵 → 提交 → 重載對應清單。
+
+### Context Mapping — 上下文映射
+
+箭頭由資料或決策的提供方指向使用方。
+
+```mermaid
+flowchart LR
+  n0["Identity"]
+  n1["Membership"]
+  n2["Organization"]
+  n3["Team"]
+  n4["Enterprise"]
+  n0 -->|"參與者的站內 ID"| n1
+  n1 -->|"治理操作所需角色"| n2
+  n1 -->|"治理操作所需角色"| n3
+  n4 -->|"ResourceScope 企業存在與停用狀態"| n1
+  n2 -->|"ResourceScope、OwnerRevision 組織狀態及 Owner 版本"| n1
+  n3 -->|"MembershipParent 團隊啟用狀態與上層治理範圍"| n1
+  n1 -->|"企業範圍內的角色"| n4
+```
+
+| 提供方       | 使用方       | 交換的資料或決策                                   |
+| ------------ | ------------ | -------------------------------------------------- |
+| Identity     | Membership   | 參與者的站內 ID                                    |
+| Membership   | Organization | 治理操作所需角色                                   |
+| Membership   | Team         | 治理操作所需角色                                   |
+| Enterprise   | Membership   | ResourceScope 企業存在與停用狀態                   |
+| Organization | Membership   | ResourceScope、OwnerRevision 組織狀態及 Owner 版本 |
+| Team         | Membership   | MembershipParent 團隊啟用狀態與上層治理範圍        |
+| Membership   | Enterprise   | 企業範圍內的角色                                   |
+
+[領域實作](../../backend/internal/business/membership/) · [服務接線](../../backend/internal/bootstrap/membership.go)
 
 ### 契約與驗證入口
 
-[HTTP 契約](../../api/contract/organization/membership.yaml) · [實作與測試](../../backend/internal/business/membership/adapter/firestore/)
+[HTTP 契約](../../api/contract/organization/membership.yaml) · [實作與測試](../../backend/internal/business/membership/internal/adapter/firestore/)
 
 ### 操作與呼叫端清冊
 
@@ -64,12 +119,12 @@ Membership 保存資源範圍內的成員資格與邀請。各領域依當前資
 
 ## 驗收案例與待決事項
 
-核對接受、重送及撤銷，再查退出及移除前後的資格。[邀請交易測試](../../backend/internal/business/membership/adapter/firestore/invitations_test.go)
+核對接受、重送及撤銷，再查退出及移除前後的資格。[邀請交易測試](../../backend/internal/business/membership/internal/adapter/firestore/invitations_test.go)
 
 ### 規則驗收對照
 
-| 情境                   | 預期結果                                                         | 證據或完成條件                                                                                                                                                                                 |
-| ---------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 名單和操作能力         | 名單回應中的可操作能力依當前成員、Owner 及目標關係決定。         | [測試原始碼](../../backend/internal/business/membership/application/members_test.go)中的 `TestRosterActions`                                                                                   |
-| 邀請重送與退出後再加入 | 相同邀請重送不重複建立資格或稽核。退出後只接受仍符合條件的邀請。 | [測試原始碼](../../backend/internal/business/membership/adapter/firestore/invitations_test.go)中的 `TestAcceptRedeliveryPreservesMembershipAndAudit`、`TestFormalInvitationDepartureAndRejoin` |
-| 團隊成員名單與設定     | 有資格者可查閱及設定。撤權後相同請求拒絕，成員狀態保持原值。     | [TestTeamMemberHTTPRechecksRevokedParentQualification](../../backend/internal/bootstrap/team_members_test.go) 從公開路由核對名單、設定、撤權後 404 與成員狀態讀回。                            |
+| 情境                   | 預期結果                                                         | 證據或完成條件                                                                                                                                                                                          |
+| ---------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 名單和操作能力         | 名單回應中的可操作能力依當前成員、Owner 及目標關係決定。         | [測試原始碼](../../backend/internal/business/membership/internal/application/members_test.go)中的 `TestRosterActions`                                                                                   |
+| 邀請重送與退出後再加入 | 相同邀請重送不重複建立資格或稽核。退出後只接受仍符合條件的邀請。 | [測試原始碼](../../backend/internal/business/membership/internal/adapter/firestore/invitations_test.go)中的 `TestAcceptRedeliveryPreservesMembershipAndAudit`、`TestFormalInvitationDepartureAndRejoin` |
+| 團隊成員名單與設定     | 有資格者可查閱及設定。撤權後相同請求拒絕，成員狀態保持原值。     | [TestTeamMemberHTTPRechecksRevokedParentQualification](../../backend/internal/bootstrap/team_members_test.go) 從公開路由核對名單、設定、撤權後 404 與成員狀態讀回。                                     |

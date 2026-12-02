@@ -4,11 +4,35 @@
 
 - **Objective**。讓同庫問題與討論引用一致的分類定義。
 - **Requirements**。現行提供列出、建立與改名。色碼、描述與退役屬後續設計。
-- **Boundary**。Label 保存定義，Issue 與 Discussion 各自保存自己的指派。
 
-Label 模組保存 Repository 範圍內的標籤定義，Issue 與 Discussion 各自保存標籤引用。標籤交易沿用原 LabelID、名稱鍵及建立收據；以下色碼、描述與退役規則屬後續設計。[現行標籤交易](../../backend/internal/business/label/adapter/firestore/labels.go)
+### Bounded Context — 單一界限上下文
+
+| 責任面向 | 本領域的界定                                             |
+| -------- | -------------------------------------------------------- |
+| 業務目的 | 讓同庫問題與討論引用一致的分類定義。                     |
+| 責任分界 | Label 保存定義，Issue 與 Discussion 各自保存自己的指派。 |
+
+用例流程：改名標籤。
+
+```mermaid
+flowchart TD
+  input["庫、標籤識別與新名稱"] --> decision{"操作者可管理且新名稱鍵可用？"}
+  decision -->|是| accept["保留標籤識別並更新名稱鍵"]
+  decision -->|否| reject["拒絕衝突並保留原定義"]
+```
+
+Label 模組保存 Repository 範圍內的標籤定義，Issue 與 Discussion 各自保存標籤引用。標籤交易沿用原 LabelID、名稱鍵及建立收據；以下色碼、描述與退役規則屬後續設計。[現行標籤交易](../../backend/internal/business/label/internal/adapter/firestore/labels.go)
 
 ## 主體、資源與所有權
+
+### Ubiquitous Language — 通用語言
+
+| 領域用語 | 在本頁的意思               |
+| -------- | -------------------------- |
+| 標籤定義 | 庫內可供分類的名稱與識別   |
+| 標籤指派 | 內容資源與標籤的關係       |
+| 名稱鍵   | 用來檢查同庫名稱唯一性的值 |
+| LabelID  | 改名後沿用的穩定識別       |
 
 - **Actor**。有效庫協作者與分類操作的呼叫領域。
 - **Resource**。同庫 LabelID、顯示名稱、唯一名稱鍵及指派參照。
@@ -41,8 +65,30 @@ Read 可讀取，Moderate 可建立與改名。Triage 可在 Issue 或 Discussio
 ## 介面、依賴與時序
 
 - **Interface**。HTTP 查詢與寫入使用 repository.labels，指派由 Issue 及 Discussion 契約公開。
-- **Dependency**。Repository 提供庫範圍，Issue 和 Discussion 依賴標籤查驗。
 - **Sequence**。庫驗權 → 檢查名稱鍵與收據 → 提交定義 → 消費端用原 ID 重新解析。
+
+### Context Mapping — 上下文映射
+
+箭頭由資料或決策的提供方指向使用方。
+
+```mermaid
+flowchart LR
+  n0["Repository"]
+  n1["Label"]
+  n2["Discussion"]
+  n3["Issue"]
+  n0 -->|"標籤所屬庫"| n1
+  n1 -->|"分類時查驗的同庫定義"| n2
+  n1 -->|"同庫標籤識別與有效性"| n3
+```
+
+| 提供方     | 使用方     | 交換的資料或決策     |
+| ---------- | ---------- | -------------------- |
+| Repository | Label      | 標籤所屬庫           |
+| Label      | Discussion | 分類時查驗的同庫定義 |
+| Label      | Issue      | 同庫標籤識別與有效性 |
+
+[領域實作](../../backend/internal/business/label/) · [消費端介面](../../backend/internal/business/label/internal/application/port/) · [服務接線](../../backend/internal/bootstrap/repository.go)
 
 ### 操作與呼叫端清冊
 
@@ -50,14 +96,20 @@ Read 可讀取，Moderate 可建立與改名。Triage 可在 Issue 或 Discussio
 
 能力鍵為 `repository.labels`。[契約清冊](../../api/contract/capabilities.json)
 
+### 從公開契約追到業務實作
+
+| 能力                | 契約                                                    | 傳輸介面                                                                      | 業務規則或用例                                                          |
+| ------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `repository.labels` | [請求與回應](../../api/contract/repository/labels.yaml) | [入口](../../backend/internal/business/label/internal/adapter/http/routes.go) | [核心](../../backend/internal/business/label/internal/domain/labels.go) |
+
 ## 驗收案例與待決事項
 
-核對改名後原 ID 及建立重送、大小寫衝突。退役併發為提案驗收。[標籤交易測試](../../backend/internal/business/label/adapter/firestore/labels_test.go)
+核對改名後原 ID 及建立重送、大小寫衝突。退役併發為提案驗收。[標籤交易測試](../../backend/internal/business/label/internal/adapter/firestore/labels_test.go)
 
 ### 規則驗收對照
 
 | 情境           | 預期結果                                                     | 證據或完成條件                                                                                                                                              |
 | -------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 改名與舊收據   | 改名保留 LabelID，使用原建立鍵重送仍解析到原標籤。           | [測試原始碼](../../backend/internal/business/label/adapter/firestore/labels_test.go)中的 `TestRenameLabelPreservesIdentityAndCreationReplay`                |
+| 改名與舊收據   | 改名保留 LabelID，使用原建立鍵重送仍解析到原標籤。           | [測試原始碼](../../backend/internal/business/label/internal/adapter/firestore/labels_test.go)中的 `TestRenameLabelPreservesIdentityAndCreationReplay`       |
 | 跨領域指派     | Issue 和 Discussion 仍可解析改名後的同一標籤，跨庫指派拒絕。 | [TestCrossRepositoryClassification](../../backend/internal/bootstrap/repository_test.go) 用 Firestore emulator 核對改名後可用原 ID 指派，且跨庫指派被拒絕。 |
 | 退役與指派競爭 | 退役後阻止新指派，既有引用仍可解析並解除。                   | **提案驗收**。待退役契約與資料變更。                                                                                                                        |

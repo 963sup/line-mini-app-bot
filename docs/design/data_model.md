@@ -6,13 +6,13 @@
 
 ## 帳號與庫內內容的資料所有權
 
-Identity 在同一交易建立 `users/{userId}` 與 `externalIdentities/{bindingKey}`。帳號使用平台 UUID，綁定鍵由 issuer、provider 與 subject 編碼。Membership 與 Repository 以平台 UserID 參照帳號。[帳號交易](../../backend/internal/business/identity/adapter/firestore/accounts.go)
+Identity 在同一交易建立 `users/{userId}` 與 `externalIdentities/{bindingKey}`。帳號使用平台 UUID，綁定鍵由 issuer、provider 與 subject 編碼。Membership 與 Repository 以平台 UserID 參照帳號。[帳號交易](../../backend/internal/business/identity/internal/adapter/firestore/accounts.go)
 
 Label、Milestone、Wiki 各自保存庫文件之下的定義、目標與頁面。Issue 與 Discussion 持有分類指派，寫入時由對應模組參與同一交易查驗。里程碑從 Issue 統計推導進度。Wiki 在同一交易保存目前頁面與修訂。[Label](label.md) · [Milestone](milestone.md) · [Wiki](wiki.md)
 
 ## 儲存庫協作授權
 
-`channels/{channel}/repositories/{id}/collaborations/{actorHash}` 記錄 actorId 與 role。授予、改授、撤銷皆由同庫 Admin 提交，交易內核對目前授權。撤銷刪除協作文件，候選清單索引仍須經當前角色過濾。個人及組織所有權由各自的權威文件解析。[交易實作](../../backend/internal/business/repository/adapter/firestore/collaboration.go)
+`channels/{channel}/repositories/{id}/collaborations/{actorHash}` 記錄 actorId 與 role。授予、改授、撤銷皆由同庫 Admin 提交，交易內核對目前授權。撤銷刪除協作文件，候選清單索引仍須經當前角色過濾。個人及組織所有權由各自的權威文件解析。[交易實作](../../backend/internal/business/repository/internal/adapter/firestore/collaboration.go)
 
 ## 儲存庫共用資源編號
 
@@ -32,19 +32,19 @@ Label、Milestone、Wiki 各自保存庫文件之下的定義、目標與頁面�
 
 - 初次成功寫入時才建立計數器。不回收、不重設、不因 Bot 離開或再加入而清零；不因刪除業務資料而刪除編號對照。上限為 JavaScript 可精確表示的最大整數 2^53−1。既有損壞計數器與下一號已存在時拒絕寫入，不覆蓋舊對照；不自動修復手動刪改的資料。
 
-[編號交易](../../backend/internal/business/repository/adapter/firestore/numbering.go)
+[編號交易](../../backend/internal/business/repository/internal/adapter/firestore/numbering.go)
 
 ## 物件範本與套用收據
 
 建立或改版的收據屬於範本所在的個人或本庫範圍，套用收據屬於目標儲存庫。各自以操作者及 `Idempotency-Key` 識別請求。相同鍵與正規化內容重送回原結果，內容不同回409 `idempotency_conflict`。套用收據包含原始節點 ID、名稱與父連結；結果回放代表建立時狀態，目前內容由既有 Object 讀取 API 取得。
 
-套用範本時，Firestore adapter 在同一交易內由 Repository 的 CanContribute 重查操作者資格，核對容器、範本快照及選填父節點，再一併寫入 Object 與套用收據。[資格接線](../../backend/internal/bootstrap/repository.go) · [寫入交易](../../backend/internal/business/object/adapter/firestore/store.go)
+套用範本時，Firestore adapter 在同一交易內由 Repository 的 CanContribute 重查操作者資格，核對容器、範本快照及選填父節點，再一併寫入 Object 與套用收據。[資格接線](../../backend/internal/bootstrap/repository.go) · [寫入交易](../../backend/internal/business/object/internal/adapter/firestore/store.go)
 
 本庫範本位於 `channels/{channelId}/repositories/{repositoryId}`，個人範本位於同一 channel 的 `personalObjectTemplateLibraries/{ownerKey}`。`objectTemplates` 保存目前快照，個人範本改版時將上一版封存至該範本之下。`objectTemplateCreationReceipts` 與來源範本同庫，`objectTemplateInstanceReceipts` 和實際建立的 `objects` 位於目標儲存庫。未提供來源欄位的既有 Object 維持可讀，不搬移舊 `subobjects`。
 
 錯誤包括400 `invalid_input`、404 `not_found`、409 `idempotency_conflict`／`version_conflict`，以及結果未確認時的503 `unavailable`。拒絕發生在寫入前或交易中；未知結果須保留原鍵與原內容重送，不能依掃描物件列表猜測成功與否。
 
-[範本交易](../../backend/internal/business/object/adapter/firestore/templates.go)
+[範本交易](../../backend/internal/business/object/internal/adapter/firestore/templates.go)
 
 ## 群組出勤統計的讀取範圍
 
@@ -56,7 +56,7 @@ Label、Milestone、Wiki 各自保存庫文件之下的定義、目標與頁面�
 
 - 既有使用者的狀態與班次在同一唯讀交易讀取；使用者列舉在交易之前，不保證同時新增的使用者會納入該次看板。更新時間代表查詢完成時間，不是自動更新或持續即時訂閱。輸入指令才重新讀取。
 
-[Firestore 看板查詢](../../backend/internal/business/attendance/adapter/firestore/board.go)
+[Firestore 看板查詢](../../backend/internal/business/attendance/internal/adapter/firestore/board.go)
 
 ## 請假紀錄與歷史編號
 
@@ -66,7 +66,7 @@ Label、Milestone、Wiki 各自保存庫文件之下的定義、目標與頁面�
 
 - 新申請的 API id 為 UUID v4；文件路徑保留 requestKeyHash 以維持原子防重複。舊資料沒有 id 時仍回傳原文件編號，不改寫歷史資料。UUID 產生失敗時交易不寫入。
 
-[請假保存與查詢](../../backend/internal/business/attendance/adapter/firestore/leave.go)
+[請假保存與查詢](../../backend/internal/business/attendance/internal/adapter/firestore/leave.go)
 
 ## 專案歸屬與引用位置
 
@@ -82,11 +82,11 @@ Label、Milestone、Wiki 各自保存庫文件之下的定義、目標與頁面�
 
 - Project 文件保存 ownerId；沒有初始來源時，對外回應省略 defaultRepositoryId。同一擁有者底下的 projectCreationScopes 保存建立收據，Project 底下的 linkedRepositories 保存庫連結；每筆引用以 sourceRepositoryId 定位來源。
 
-[專案儲存實作](../../backend/internal/business/project/adapter/firestore/store.go)
+[專案儲存實作](../../backend/internal/business/project/internal/adapter/firestore/store.go)
 
 ## 資格與聊天室文件
 
-以下文件皆位於同一 channel。Organization 的現任 Owner 存於 `resourceMembershipStates/{encode("organization", organizationId)}.ownerUserId`。成員資格另存在 `memberships/{encode(kind, id, user)}`，欄位包含有效狀態、角色、版本與世代。Team 文件鍵是業務 Team ID；`teamLineGroups/{groupId}` 保存外部聊天室觀測與團隊連結。資格判定與撤權行為見[成員治理](authorization.md#權威與狀態)。[資格保存](../../backend/internal/business/membership/adapter/firestore/qualification.go) · [Team 觀測](../../backend/internal/business/team/adapter/firestore/line_observation.go)
+以下文件皆位於同一 channel。Organization 的現任 Owner 存於 `resourceMembershipStates/{encode("organization", organizationId)}.ownerUserId`。成員資格另存在 `memberships/{encode(kind, id, user)}`，欄位包含有效狀態、角色、版本與世代。Team 文件鍵是業務 Team ID；`teamLineGroups/{groupId}` 保存外部聊天室觀測與團隊連結。資格判定與撤權行為見[成員治理](authorization.md#權威與狀態)。[資格保存](../../backend/internal/business/membership/internal/adapter/firestore/qualification.go) · [Team 觀測](../../backend/internal/business/team/internal/adapter/firestore/line_observation.go)
 
 | 用途                 | 文件與欄位                                                                                                                                                                                                                                                               |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -97,4 +97,4 @@ Label、Milestone、Wiki 各自保存庫文件之下的定義、目標與頁面�
 
 - 資料位於既有 channels/{channelId}/repositories/{repositoryId} 下的 labels/{id}；labelNames/{hash} 保存名稱唯一綁定，labelCreationReceipts/{hash} 保存本空間、本人及建立鍵的收據。建立以同一交易保存標籤、名稱綁定與收據，所有讀取先於寫入。 Bot 離群停用互動綁定；標籤隨庫保存，寫入交易依庫權判定。錯誤只公開領域分類，SDK 原因保留在 adapter 私有值。
 
-[標籤交易](../../backend/internal/business/label/adapter/firestore/labels.go)
+[標籤交易](../../backend/internal/business/label/internal/adapter/firestore/labels.go)

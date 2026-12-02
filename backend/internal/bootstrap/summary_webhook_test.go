@@ -6,6 +6,8 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"fmt"
+	summarycontract "github.com/963sup/line-mini-app-bot/internal/business/summary"
+	summarycomposition "github.com/963sup/line-mini-app-bot/internal/business/summary/composition"
 	"net/http/httptest"
 	"os"
 	"strings"
@@ -13,19 +15,16 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore"
-	summarydb "github.com/963sup/line-mini-app-bot/internal/business/summary/adapter/firestore"
-	summaryline "github.com/963sup/line-mini-app-bot/internal/business/summary/adapter/line"
-	"github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/messagecollection"
-	summaryentity "github.com/963sup/line-mini-app-bot/internal/business/summary/domain/entity/summarization"
+
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	linetransport "github.com/963sup/line-mini-app-bot/internal/transport/line"
 	"github.com/google/uuid"
 	"github.com/line/line-bot-sdk-go/v8/linebot/messaging_api"
 )
 
-type capturedQueue []summaryentity.Job
+type capturedQueue []summarycontract.JobReference
 
-func (q *capturedQueue) Enqueue(_ context.Context, job summaryentity.Job) error {
+func (q *capturedQueue) Enqueue(_ context.Context, job summarycontract.JobReference) error {
 	*q = append(*q, job)
 	return nil
 }
@@ -40,9 +39,9 @@ func TestSignedSummarySourceLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	store := &summarydb.Summary{Client: db, ChannelID: uuid.NewString()}
+	channel := uuid.NewString()
 	var queue capturedQueue
-	app := &summaryline.Summary{Store: store, Queue: &queue}
+	app := summarycomposition.New(db, channel, summarycomposition.Dependencies{Queue: &queue})
 	actor := uuid.NewString()
 	replies := 0
 	h := linetransport.WebhookHandler("channel", func(_ context.Context, token string, _ messaging_api.MessageInterface) error {
@@ -56,9 +55,9 @@ func TestSignedSummarySourceLifecycle(t *testing.T) {
 			return "", fmt.Errorf("unexpected actor")
 		}
 		return actor, nil
-	}, Commands: []linetransport.Handler{app.Handler(), {Handle: app.Collect}}})
+	}, Commands: []linetransport.Handler{app.Handler(), app.Collector()}})
 	group, other := "C"+strings.Repeat("a", 32), "C"+strings.Repeat("c", 32)
-	root := db.Collection("channels").Doc(store.ChannelID).Collection("summaryGroups")
+	root := db.Collection("channels").Doc(channel).Collection("summaryGroups")
 	stamp := time.Now().Add(-time.Second).UnixMilli()
 	post := func(secret, room, kind, body string, offset int64, want int) {
 		t.Helper()
@@ -76,13 +75,13 @@ func TestSignedSummarySourceLifecycle(t *testing.T) {
 	message := func(text string) string {
 		return fmt.Sprintf(`"message":{"type":"text","id":"source","text":%q}`, text)
 	}
-	read := func(room string) messagecollection.Message {
+	read := func(room string) summarycontract.Message {
 		t.Helper()
 		snap, err := root.Doc(firestorekey.Encode(room)).Collection("summaryMessages").Doc(firestorekey.Encode("source")).Get(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
-		var m messagecollection.Message
+		var m summarycontract.Message
 		if err := snap.DataTo(&m); err != nil {
 			t.Fatal(err)
 		}

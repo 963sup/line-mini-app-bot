@@ -1,0 +1,53 @@
+// Package composition assembles discussion commands and queries and exposes owner-controlled transaction reads.
+package composition
+
+import (
+	"context"
+	"net/http"
+
+	"cloud.google.com/go/firestore"
+	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization"
+	"github.com/963sup/line-mini-app-bot/internal/business/discussion"
+	storage "github.com/963sup/line-mini-app-bot/internal/business/discussion/internal/adapter/firestore"
+	routes "github.com/963sup/line-mini-app-bot/internal/business/discussion/internal/adapter/http"
+	app "github.com/963sup/line-mini-app-bot/internal/business/discussion/internal/application"
+	"github.com/963sup/line-mini-app-bot/internal/business/repository"
+)
+
+type Dependencies struct {
+	ResolveScope     func(context.Context, string, string) (repository.ContentScope, error)
+	AllowsRepository func(*firestore.Transaction, string, string, string, auth.RepositoryPermission) (bool, error)
+	Numbering        interface {
+		CreateNumberedResource(context.Context, repository.NumberedCreation, func(context.Context, *firestore.Transaction, repository.NumberedResource) error) (repository.NumberedResource, error)
+	}
+	Labels interface {
+		LabelsExist(*firestore.Transaction, string, []string) (bool, error)
+	}
+}
+
+type scopeResolver func(context.Context, string, string) (repository.ContentScope, error)
+
+func (r scopeResolver) ContentScope(ctx context.Context, actor, id string) (repository.ContentScope, error) {
+	return r(ctx, actor, id)
+}
+
+func New(client *firestore.Client, channel string, d Dependencies) discussion.Operations {
+	return app.New(scopeResolver(d.ResolveScope), &storage.Store{
+		Client: client, ChannelID: channel, AllowsRepository: d.AllowsRepository,
+		Numbers: d.Numbering, Labels: d.Labels,
+	})
+}
+
+func Register(mux *http.ServeMux, service discussion.Operations, auth interface {
+	Authenticate(http.ResponseWriter, *http.Request) (string, string, bool)
+}) {
+	routes.Register(mux, service, auth)
+}
+
+func ProjectReference(tx *firestore.Transaction, parent *firestore.DocumentRef, repositoryID, id string) (string, error) {
+	return storage.ProjectReference(tx, parent, repositoryID, id)
+}
+
+func CountRepositoryDiscussions(tx *firestore.Transaction, parent *firestore.DocumentRef) (int64, error) {
+	return storage.CountRepositoryDiscussions(tx, parent)
+}

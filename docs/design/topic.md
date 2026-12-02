@@ -4,13 +4,38 @@
 
 - **Objective**。以標準主題分類跨庫資源，供可見儲存庫瀏覽。
 - **Requirements**。目前有 slug 驗證及查詢介面，主題設定與頁面屬提案。
-- **Boundary**。Topic 擁有主題語彙，Repository 擁有庫與主題關聯，Label 持續負責庫內分類。
+
+### Bounded Context — 單一界限上下文
+
+| 責任面向 | 本領域的界定                                                              |
+| -------- | ------------------------------------------------------------------------- |
+| 業務目的 | 以標準主題分類跨庫資源，供可見儲存庫瀏覽。                                |
+| 責任分界 | Topic 擁有主題語彙，Repository 擁有庫與主題關聯，Label 持續負責庫內分類。 |
+
+用例流程：依 slug 查詢主題（現有用例）。
+
+```mermaid
+flowchart TD
+  input["actor 與主題名稱"] --> decision{"actor 存在、slug 合法且已注入來源？"}
+  decision -->|是| accept["以 FindVisible 取得該讀者可見的 Topic"]
+  decision -->|否| reject["回傳身分、slug 或來源不可用錯誤"]
+```
 
 本文為實作提案。Topic 提供跨儲存庫的主題分類與瀏覽，例如 `firestore`。[Label](label.md) 負責儲存庫內的工作分類。
 
 目前已有 slug 值物件及依讀者查詢的應用介面，尚未接上資料儲存、API 或頁面。骨架使用小寫英數及單一連字號分段，長度上限 50。 [Topic 讀取用例](../../backend/internal/business/topic/topic.go)
 
 ## 主體、資源與所有權
+
+### Ubiquitous Language — 通用語言
+
+| 領域用語    | 在本頁的意思                     |
+| ----------- | -------------------------------- |
+| Topic       | 跨工作庫的主題語彙               |
+| slug        | 主題的識別字串                   |
+| Label       | 單一庫內的分類                   |
+| Source      | 依讀者與 slug 查主題的消費端介面 |
+| FindVisible | 來源實作必須遵守讀者可見性的查詢 |
 
 - **Actor**。提案中的主題讀者及有 Repository 管理資格的操作者。
 - **Resource**。主題名稱、slug、描述、主題頁及庫與主題的關聯。
@@ -49,8 +74,33 @@
 ## 介面、依賴與時序
 
 - **Interface**。現有應用查詢介面尚未對外掛載，清冊無獨立 Topic 操作。
-- **Dependency**。未來接入 Repository 可見性來源與 Explore、Search 瀏覽入口。
 - **Sequence**。目前驗證 slug → 呼叫來源查詢。提案才增加管理寫入與 HTTP 到頁面的流程。
+
+### Context Mapping — 上下文映射
+
+箭頭由資料或決策的提供方指向使用方。
+
+```mermaid
+flowchart LR
+  n0["Topic"]
+  n1["Repository"]
+  n2["Explore"]
+  n3["Search"]
+  n4["Source"]
+  n0 -->|"主題識別（提案）"| n1
+  n1 -->|"依可見性篩選的主題關聯庫（提案）"| n2
+  n1 -->|"依可見性篩選的主題關聯庫（提案）"| n3
+  n4 -->|"FindVisible 依 actor 與 slug 回傳可見主題（現有介面）"| n0
+```
+
+| 提供方     | 使用方     | 交換的資料或決策                                      |
+| ---------- | ---------- | ----------------------------------------------------- |
+| Topic      | Repository | 主題識別（提案）                                      |
+| Repository | Explore    | 依可見性篩選的主題關聯庫（提案）                      |
+| Repository | Search     | 依可見性篩選的主題關聯庫（提案）                      |
+| Source     | Topic      | FindVisible 依 actor 與 slug 回傳可見主題（現有介面） |
+
+[領域實作](../../backend/internal/business/topic/)
 
 ### 操作與呼叫端清冊
 

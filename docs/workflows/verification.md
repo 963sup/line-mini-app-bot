@@ -87,14 +87,14 @@ scripts/tooling/go.sh -C backend test -count=1 ./tests/architecture
 
 修改保存格式時先盤點仍可能讀寫的 revision、佇列與回退版本。用隔離資料驗證競爭寫入、撤權、同鍵重放與失敗零部分提交。正式索引、TTL 與 IAM 另從目標環境查驗。
 
-在 Linux x86_64 的新環境，從專案根目錄執行 `scripts/test/firestore_emulator.sh`。腳本需要專案指定版本的 Go、Bash、curl、tar、sha256sum 與 flock。首次執行會下載並驗證固定版本的 Java 25 JRE 與 Firestore emulator JAR，之後重用本機快取。腳本啟動獨立模擬器，預設執行 Team 與群組整合測試，回傳測試退出碼並關閉模擬器。自動化可傳入其他 Go 測試，例如 `scripts/test/firestore_emulator.sh -run '^TestWikiMembershipAndRevisions$' ./internal/business/wiki/adapter/http`。預設埠 18080 被占用時，可用 `FIRESTORE_TEST_PORT` 指定空閒埠。唯讀環境可將 `FIRESTORE_TOOL_CACHE` 指向可寫目錄。
+在 Linux x86_64 的新環境，從專案根目錄執行 `scripts/test/firestore_emulator.sh`。腳本需要專案指定版本的 Go、Bash、curl、tar、sha256sum 與 flock。首次執行會下載並驗證固定版本的 Java 25 JRE 與 Firestore emulator JAR，之後重用本機快取。腳本啟動獨立模擬器，預設執行 Team 與群組整合測試，回傳測試退出碼並關閉模擬器。自動化可傳入其他 Go 測試，例如 `scripts/test/firestore_emulator.sh -run '^TestWikiMembershipAndRevisions$' ./internal/business/wiki/internal/adapter/http`。預設埠 18080 被占用時，可用 `FIRESTORE_TEST_PORT` 指定空閒埠。唯讀環境可將 `FIRESTORE_TOOL_CACHE` 指向可寫目錄。
 
 等本機端點可達後，在另一個終端機指定 `FIRESTORE_EMULATOR_HOST`，用受影響的案例驗證。例如：
 
 ```bash
 FIRESTORE_EMULATOR_HOST=127.0.0.1:18080 \
   scripts/tooling/go.sh -C backend test \
-  ./internal/business/wiki/adapter/http \
+  ./internal/business/wiki/internal/adapter/http \
   -run '^TestWikiMembershipAndRevisions$' -count=1 -v
 ```
 
@@ -105,12 +105,12 @@ FIRESTORE_EMULATOR_HOST=127.0.0.1:18080 \
 ```bash
 MINIAPP_BROWSER_EXPORT="$(cd ../frontend/miniapp/out && pwd)" \
 FIRESTORE_EMULATOR_HOST=127.0.0.1:18080 \
-../scripts/tooling/go.sh test -count=1 -run '^TestProjectSettingsBrowserRoundTrip$' ./internal/business/project/adapter/firestore
+../scripts/tooling/go.sh test -count=1 -run '^TestProjectSettingsBrowserRoundTrip$' ./internal/business/project/internal/adapter/firestore
 ```
 
 瀏覽器送出建立個人專案後，測試等後端成功寫入才中斷回應。從畫面重試原請求後，核對開啟的專案 ID 與第一次寫入一致，並透過清單 API 確認個人範圍只有該筆專案。接著儲存欄位與檢視、複製到組織，再重新開啟兩份專案核對欄位名稱、選項及檢視引用。組織與專案資料經 Go HTTP 處理器讀寫 emulator；LINE 登入與 session 使用測試身分。
 
-[瀏覽器驗收案例](../../backend/internal/business/project/adapter/firestore/browser_test.go)
+[瀏覽器驗收案例](../../backend/internal/business/project/internal/adapter/firestore/browser_test.go)
 
 ## 文件候選覆核與寫入
 
@@ -131,7 +131,7 @@ FIRESTORE_EMULATOR_HOST=127.0.0.1:18080 \
 ```bash
 LINE_PERF_BASELINE=1 bash scripts/test/firestore_emulator.sh \
   -tags perfbaseline -run '^TestEmulatorPerformanceBaseline$' \
-  ./internal/business/project/adapter/firestore
+  ./internal/business/project/internal/adapter/firestore
 ```
 
 Project 走應用層授權與進度讀取；Repository 走擁有者授權與同一快照的統計；Explore 讀至游標耗盡，命中在最後一頁；Summary 走工作建立、租約、來源驗證、保存與交付，模型與 LINE 使用替身。RPC 統計記錄回傳文件、送出的寫入、交易開始及帶重試 ID 的交易開始。回傳文件數不等於計費讀取或掃描的索引項目數；記憶體數字是量測期間測試程序的配置量，不是尖峰常駐記憶體。模型輸入位元組數不是 Token 數。這組結果不代表外部供應端延遲、正式環境負載或費用。

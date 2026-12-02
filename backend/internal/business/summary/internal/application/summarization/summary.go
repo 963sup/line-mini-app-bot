@@ -1,0 +1,121 @@
+package summarization
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	summarycontract "github.com/963sup/line-mini-app-bot/internal/business/summary"
+	"strings"
+	"time"
+
+	summarizationport "github.com/963sup/line-mini-app-bot/internal/business/summary/internal/application/port/summarization"
+)
+
+type Service struct {
+	Store  summarizationport.Store
+	Model  summarizationport.Model
+	Sender summarizationport.Sender
+}
+
+func (s *Service) Run(ctx context.Context, group, id string) error {
+	j, claimed, err := s.Store.Claim(ctx, group, id)
+	if err != nil || !claimed {
+		return err
+	}
+	if j.Kind == "purge" {
+		if err := s.Store.PurgePriorEpochs(ctx, j); err != nil {
+			return err
+		}
+		return s.Store.MarkDone(ctx, j)
+	}
+	current, err := s.Store.CanPublish(ctx, j)
+	if err != nil {
+		return err
+	}
+	if !current {
+		return s.Store.MarkDone(ctx, j)
+	}
+	if j.Result == "" {
+		messages, err := s.Store.Messages(ctx, j)
+		if err != nil {
+			return err
+		}
+		input, sources, overBudget := modelInput(messages)
+		j.Sources = sources
+		j.SourceEdits = make([]int64, 0, len(sources))
+		if input == "" && overBudget {
+			j.Result = "最近 24 小時的群組文字超出摘要處理限制。"
+		} else if input == "" {
+			j.Result = "最近 24 小時沒有可摘要的群組文字。"
+		} else {
+			byID := map[string]summarycontract.Message{}
+			for _, m := range messages {
+				byID[m.ID] = m
+			}
+			for _, id := range sources {
+				m := byID[id]
+				j.SourceEdits = append(j.SourceEdits, m.EditedAt)
+				if m.ExpireAt.Before(j.ExpireAt) {
+					j.ExpireAt = m.ExpireAt
+				}
+			}
+			j.Result, err = s.Model.Summarize(ctx, input)
+			if err != nil {
+				return err
+			}
+			j.Result, err = validateSummary(j.Result, len(sources))
+			if err != nil {
+				return err
+			}
+			j.Result = fmt.Sprintf("摘要｜最近24小時，採用%d則（最多100則）\n%s\n\n僅整理群聊說法，未做事實查核。", len(sources), j.Result)
+		}
+		if err := s.Store.SaveResult(ctx, j); err != nil {
+			return err
+		}
+	}
+	current, err = s.Store.CanPublish(ctx, j)
+	if err != nil {
+		return err
+	}
+	if !current {
+		return s.Store.MarkDone(ctx, j)
+	}
+	if err := s.Sender.Send(ctx, j.GroupID, j.Result, j.RetryKey); err != nil {
+		return err
+	}
+	return s.Store.MarkDone(ctx, j)
+}
+
+// modelInput aliases users without losing the source-message association held by the job.
+// The byte budget also bounds the maximum possible input token count.
+func modelInput(messages []summarycontract.Message) (string, []string, bool) {
+	people := map[string]int{}
+	lines := make([]string, 0, len(messages))
+	sources := make([]string, 0, len(messages))
+	budget := 24000
+	overBudget := false
+	for _, m := range messages {
+		if len(sources) == 100 {
+			break
+		}
+		if m.Deleted || m.Text == "" {
+			continue
+		}
+		if _, ok := people[m.UserID]; !ok {
+			people[m.UserID] = len(people) + 1
+		}
+		b, _ := json.Marshal(struct{ Source, Speaker, Time, Text string }{fmt.Sprintf("S%d", len(sources)+1), fmt.Sprintf("成員%d", people[m.UserID]), m.OccurredAt.UTC().Format(time.RFC3339), m.Text})
+		size := len(b)
+		if len(lines) > 0 {
+			size++ // newline between serialized messages
+		}
+		if size > budget {
+			overBudget = true
+			continue
+		}
+		budget -= size
+		lines = append(lines, string(b))
+		sources = append(sources, m.ID)
+	}
+	return strings.Join(lines, "\n"), sources, overBudget
+}

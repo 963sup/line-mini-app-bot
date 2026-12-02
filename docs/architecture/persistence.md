@@ -4,7 +4,7 @@ Bootstrap 建立 Firestore client。各業務的出站 Adapter 實作讀寫 Port
 
 ## 提交邊界
 
-以要保護的不變條件選擇同一次 transaction 的讀寫集合。例如成員異動讀取目前資源、操作者資格、目標版本與收據；符合條件後一併提交關係與收據。一個 aggregate 可以使用多份文件，同一次交易也可透過擁有者提供的讀取函式核對其他領域的事實。Firestore 重跑 callback 時會重新讀取；外部群員查詢、推送與模型呼叫在快照之外。[資格交易](../../backend/internal/business/membership/adapter/firestore/) · [跨域接線](boundaries.md)
+以要保護的不變條件選擇同一次 transaction 的讀寫集合。例如成員異動讀取目前資源、操作者資格、目標版本與收據；符合條件後一併提交關係與收據。一個 aggregate 可以使用多份文件，同一次交易也可透過擁有者提供的讀取函式核對其他領域的事實。Firestore 重跑 callback 時會重新讀取；外部群員查詢、推送與模型呼叫在快照之外。[資格交易](../../backend/internal/business/membership/internal/adapter/firestore/) · [跨域接線](boundaries.md)
 
 ## 讀取與保存期限
 

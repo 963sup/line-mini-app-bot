@@ -3,21 +3,21 @@ package bootstrap
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"cloud.google.com/go/firestore"
-	enterprisedb "github.com/963sup/line-mini-app-bot/internal/business/enterprise/adapter/firestore"
-	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/firestore"
-	membershiphttp "github.com/963sup/line-mini-app-bot/internal/business/membership/adapter/http"
-	membershipapp "github.com/963sup/line-mini-app-bot/internal/business/membership/application"
-	teamdb "github.com/963sup/line-mini-app-bot/internal/business/team/adapter/firestore"
-	teamdomain "github.com/963sup/line-mini-app-bot/internal/business/team/domain"
+	enterprisecomposition "github.com/963sup/line-mini-app-bot/internal/business/enterprise/composition"
+	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/composition"
+	teampolicy "github.com/963sup/line-mini-app-bot/internal/business/team"
+	teamcomposition "github.com/963sup/line-mini-app-bot/internal/business/team/composition"
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
-	httpapi "github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	publicapi "github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 )
 
@@ -70,7 +70,7 @@ func TestTeamMemberHTTPRechecksRevokedParentQualification(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	store := membershipdb.Store{DB: db, Channel: root.ID, EnterpriseScope: enterprisedb.MembershipScope, TeamParent: teamdb.MembershipParent}
+	store := membershipdb.New(db, root.ID, membershipdb.ResourceReaders{EnterpriseScope: enterprisecomposition.MembershipScope, TeamParent: teamcomposition.MembershipParent})
 	if err := db.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		return store.OpenTeamMembership(tx, root, team, "enterprise", enterprise, owner, maintainer)
 	}); err != nil {
@@ -78,14 +78,11 @@ func TestTeamMemberHTTPRechecksRevokedParentQualification(t *testing.T) {
 	}
 	muxFor := func(actor string) *http.ServeMux {
 		mux := http.NewServeMux()
-		httpapi.RegisterMembership(mux, membershiphttp.Handler{
-			Auth: repositoryTestActor(actor), TeamRoster: store.TeamRoster,
-			TeamMembers: &membershipapp.TeamMembers{Store: store, CanManage: teamdomain.CanManageMember},
-		})
+		membershipdb.RegisterHTTP(mux, repositoryTestActor(actor), store, nil, teampolicy.CanManageMember)
 		return mux
 	}
 	path := "/api/v1/teams/" + team + "/members"
-	request := func(mux *http.ServeMux, method, path, body string, want int) *httptest.ResponseRecorder {
+	request := func(t *testing.T, mux *http.ServeMux, method, path, body string, want int) *httptest.ResponseRecorder {
 		t.Helper()
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
@@ -97,25 +94,118 @@ func TestTeamMemberHTTPRechecksRevokedParentQualification(t *testing.T) {
 		return res
 	}
 	maintainerMux := muxFor(maintainer)
-	request(maintainerMux, http.MethodGet, path, "", http.StatusOK)
+	request(t, maintainerMux, http.MethodGet, path, "", http.StatusOK)
 	grant := `{"role":"member","expectedVersion":0,"requestId":"33333333-3333-4333-8333-333333333333"}`
-	request(maintainerMux, http.MethodPut, path+"/"+target, grant, http.StatusNoContent)
+	request(t, maintainerMux, http.MethodPut, path+"/"+target, grant, http.StatusNoContent)
+	ownerMux := muxFor(owner)
+	testRole := func(role string, version int, suffix int) string {
+		return fmt.Sprintf(`{"role":%q,"expectedVersion":%d,"requestId":"44444444-4444-4444-8444-%012d"}`, role, version, suffix)
+	}
+	snapshot := func(t *testing.T) map[string]time.Time {
+		t.Helper()
+		versions := make(map[string]time.Time)
+		for _, name := range []string{"memberships", "membershipAudits"} {
+			docs, err := root.Collection(name).Documents(ctx).GetAll()
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, doc := range docs {
+				versions[doc.Ref.Path] = doc.UpdateTime
+			}
+		}
+		return versions
+	}
+	t.Run("revoked_capability_before_receipt", func(t *testing.T) {
+		changed := strings.Replace(grant, `"expectedVersion":0`, `"expectedVersion":1`, 1)
+		request(t, maintainerMux, http.MethodPut, path+"/"+target, changed, http.StatusConflict)
+		request(t, ownerMux, http.MethodPut, path+"/"+maintainer, testRole("member", 1, 1), http.StatusNoContent)
+		before := snapshot(t)
+		request(t, maintainerMux, http.MethodPut, path+"/"+target, grant, http.StatusNotFound)
+		request(t, maintainerMux, http.MethodPut, path+"/"+target, changed, http.StatusNotFound)
+		if !maps.Equal(before, snapshot(t)) {
+			t.Fatal("denied replay changed commitments or membership")
+		}
+		request(t, ownerMux, http.MethodPut, path+"/"+maintainer, testRole("maintainer", 2, 2), http.StatusNoContent)
+	})
 	if _, err := parentRef(maintainer).Update(ctx, []firestore.Update{{Path: "status", Value: "removed"}}); err != nil {
 		t.Fatal(err)
 	}
-	request(maintainerMux, http.MethodGet, path, "", http.StatusNotFound)
-	request(maintainerMux, http.MethodPut, path+"/"+target, grant, http.StatusNotFound)
+	request(t, maintainerMux, http.MethodGet, path, "", http.StatusNotFound)
+	request(t, maintainerMux, http.MethodPut, path+"/"+target, grant, http.StatusNotFound)
 	remove := `{"role":"removed","expectedVersion":1,"requestId":"44444444-4444-4444-8444-444444444444"}`
-	request(maintainerMux, http.MethodPut, path+"/"+target, remove, http.StatusNotFound)
-	rosterResponse := request(muxFor(owner), http.MethodGet, path, "", http.StatusOK)
-	var roster publicapi.TeamRoster
-	if err := json.Unmarshal(rosterResponse.Body.Bytes(), &roster); err != nil {
-		t.Fatal(err)
-	}
-	for _, member := range roster.Members {
-		if member.UserId != nil && *member.UserId == target && member.Active && member.Role == "member" && member.Version == 1 {
-			return
+	request(t, maintainerMux, http.MethodPut, path+"/"+target, remove, http.StatusNotFound)
+	const foreign = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+	t.Run("list", func(t *testing.T) {
+		before := snapshot(t)
+		rosterResponse := request(t, ownerMux, http.MethodGet, path, "", http.StatusOK)
+		var roster publicapi.TeamRoster
+		if err := json.Unmarshal(rosterResponse.Body.Bytes(), &roster); err != nil {
+			t.Fatal(err)
 		}
+		found := false
+		for _, member := range roster.Members {
+			if member.UserId != nil && *member.UserId == target && member.Active && member.Role == "member" && member.Version == 1 {
+				found = true
+			}
+		}
+		if !found || !roster.CanManageMembers || !roster.CanManageMaintainers {
+			t.Fatalf("owner lost management or target changed after denial: %s", rosterResponse.Body)
+		}
+		memberResponse := request(t, muxFor(target), http.MethodGet, path, "", http.StatusOK)
+		roster = publicapi.TeamRoster{}
+		if err := json.Unmarshal(memberResponse.Body.Bytes(), &roster); err != nil || roster.CanManageMaintainers || roster.CanManageMembers || len(roster.Members) == 0 {
+			t.Fatalf("invalid member roster: %s (%v)", memberResponse.Body, err)
+		}
+		for _, person := range roster.Members {
+			if person.UserId != nil || !person.Active {
+				t.Fatalf("non-manager received a private or inactive roster entry: %+v", person)
+			}
+		}
+		request(t, muxFor(foreign), http.MethodGet, path, "", http.StatusNotFound)
+		request(t, maintainerMux, http.MethodGet, path, "", http.StatusNotFound)
+		if !maps.Equal(before, snapshot(t)) {
+			t.Fatal("roster read wrote to the membership or receipt collections")
+		}
+	})
+	for index, role := range []string{"member", "maintainer", "removed"} {
+		t.Run(role, func(t *testing.T) {
+			user := fmt.Sprintf("eeeeeeee-eeee-4eee-8eee-%012d", index)
+			if _, err := parentRef(user).Set(ctx, map[string]any{"userId": user, "resourceType": "enterprise", "resourceId": enterprise, "role": "member", "status": "active", "version": 1, "generation": 1}); err != nil {
+				t.Fatal(err)
+			}
+			initial := "member"
+			if role == "member" {
+				initial = "maintainer"
+			}
+			endpoint := path + "/" + user
+			request(t, ownerMux, http.MethodPut, endpoint, testRole(initial, 0, 10+index), http.StatusNoContent)
+			body := testRole(role, 1, 20+index)
+			before := snapshot(t)
+			request(t, muxFor(foreign), http.MethodPut, endpoint, body, http.StatusNotFound)
+			request(t, muxFor(target), http.MethodPut, endpoint, body, http.StatusNotFound)
+			request(t, maintainerMux, http.MethodPut, endpoint, body, http.StatusNotFound)
+			if !maps.Equal(before, snapshot(t)) {
+				t.Fatal("denied role change wrote a membership or receipt")
+			}
+			request(t, ownerMux, http.MethodPut, endpoint, body, http.StatusNoContent)
+			stable := snapshot(t)
+			ref := root.Collection("memberships").Doc(firestorekey.Encode("team", team, user))
+			doc, err := ref.Get(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantRole, state := role, "active"
+			if role == "removed" {
+				wantRole, state = initial, "removed"
+			}
+			if data := doc.Data(); data["role"] != wantRole || data["status"] != state || data["version"] != int64(2) || len(stable) != len(before)+1 {
+				t.Fatalf("unexpected committed membership or audit: %v", data)
+			}
+			request(t, ownerMux, http.MethodPut, endpoint, body, http.StatusNoContent)
+			request(t, ownerMux, http.MethodPut, endpoint, testRole(role, 1, 30+index), http.StatusConflict)
+			if !maps.Equal(stable, snapshot(t)) {
+				t.Fatal("replay or stale version changed membership or audit")
+			}
+		})
 	}
-	t.Fatalf("target membership changed after denied request: %s", rosterResponse.Body)
 }

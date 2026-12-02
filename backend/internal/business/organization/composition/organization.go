@@ -1,0 +1,97 @@
+// Package composition assembles Organization and its transaction operations.
+package composition
+
+import (
+	"context"
+	"net/http"
+
+	"cloud.google.com/go/firestore"
+	"github.com/963sup/line-mini-app-bot/internal/business/enterprise"
+	"github.com/963sup/line-mini-app-bot/internal/business/internal/adapter/governancehttp"
+	"github.com/963sup/line-mini-app-bot/internal/business/organization"
+	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/internal/adapter/firestore"
+	orghttp "github.com/963sup/line-mini-app-bot/internal/business/organization/internal/adapter/http"
+	orgline "github.com/963sup/line-mini-app-bot/internal/business/organization/internal/adapter/line"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
+	linetransport "github.com/963sup/line-mini-app-bot/internal/transport/line"
+)
+
+type Dependencies struct {
+	EnterpriseScope      func(*firestore.Transaction, *firestore.DocumentRef, string) (enterprise.Scope, error)
+	OpenOrganization     func(*firestore.Transaction, *firestore.DocumentRef, string, string) error
+	FormalRoster         func(*firestore.Transaction, *firestore.DocumentRef, string) ([]string, error)
+	ParentIDs            func(*firestore.Transaction, *firestore.DocumentRef, string, string) ([]string, error)
+	OrganizationMember   func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
+	EnterpriseNavigation func(*firestore.Transaction, *firestore.DocumentRef, string) (map[string]string, bool, error)
+	CanCreateEnterprise  func(*firestore.Transaction, *firestore.DocumentRef, string) (bool, error)
+	CreateEnterprise     func(*firestore.Transaction, *firestore.DocumentRef, string, string, string) error
+}
+
+type Organization struct{ store orgdb.Store }
+
+func New(db *firestore.Client, channel string, deps Dependencies) *Organization {
+	return &Organization{store: orgdb.Store{
+		DB: db, Channel: channel,
+		EnterpriseScope: deps.EnterpriseScope, OpenOrganization: deps.OpenOrganization,
+		FormalRoster: deps.FormalRoster, ParentIDs: deps.ParentIDs, OrganizationMember: deps.OrganizationMember,
+		EnterpriseNavigation: deps.EnterpriseNavigation, CanCreateEnterprise: deps.CanCreateEnterprise, CreateEnterprise: deps.CreateEnterprise,
+	}}
+}
+
+func Register(mux *http.ServeMux, auth governancehttp.Authenticator, responses governancehttp.ErrorResponses, entry *Organization) {
+	handler := orghttp.Handler{ErrorResponses: responses, Auth: auth}
+	if entry != nil {
+		handler.Store = entry.store
+	}
+	httpapi.RegisterOrganizations(mux, handler)
+}
+
+func ErrorResponses() governancehttp.ErrorResponses { return orghttp.ErrorResponses() }
+
+func CreationHandler(entry *Organization, appURL string) linetransport.Handler {
+	if entry == nil {
+		return orgline.CreationHandler(nil, appURL)
+	}
+	return orgline.CreationHandler(entry.store, appURL)
+}
+
+// Create returns the identifier of the newly opened organization.
+func (o *Organization) Create(ctx context.Context, actor, name string) (string, error) {
+	created, err := o.store.Create(ctx, actor, name)
+	if err != nil {
+		return "", err
+	}
+	return created.ID, nil
+}
+
+func (o *Organization) OwnedOrganizations(ctx context.Context, actor string) ([]string, error) {
+	return o.store.OwnedOrganizations(ctx, actor)
+}
+
+func (o *Organization) FormalOwner(tx *firestore.Transaction, root *firestore.DocumentRef, id string) (string, error) {
+	return o.store.FormalOwner(tx, root, id)
+}
+
+func (o *Organization) VisibleTo(tx *firestore.Transaction, root *firestore.DocumentRef, id, actor string) (bool, error) {
+	return o.store.VisibleTo(tx, root, id, actor)
+}
+
+func (o *Organization) AttachEnterprise(tx *firestore.Transaction, root *firestore.DocumentRef, actor, organizationID, enterpriseID string) error {
+	return o.store.AttachEnterprise(tx, root, actor, organizationID, enterpriseID)
+}
+
+func (o *Organization) EnterpriseOrganizations(tx *firestore.Transaction, root *firestore.DocumentRef, actor, enterpriseID string, admin bool) ([]enterprise.Link, []enterprise.Link, error) {
+	return o.store.EnterpriseOrganizations(tx, root, actor, enterpriseID, admin)
+}
+
+func MembershipScope(tx *firestore.Transaction, root *firestore.DocumentRef, id string) (string, bool, error) {
+	return orgdb.MembershipScope(tx, root, id)
+}
+
+func ResourceScope(tx *firestore.Transaction, root *firestore.DocumentRef, id string) (organization.Scope, error) {
+	return orgdb.ResourceScope(tx, root, id)
+}
+
+func OwnerRevision(tx *firestore.Transaction, root *firestore.DocumentRef, id string) (string, int64, error) {
+	return orgdb.OwnerRevision(tx, root, id)
+}
