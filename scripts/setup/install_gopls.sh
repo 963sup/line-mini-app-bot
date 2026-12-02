@@ -13,7 +13,9 @@ if (( $# > 1 )) || [[ $# == 1 && $1 != --update && $1 != --sdk-only ]]; then
   exit 2
 fi
 
-tmp=$(mktemp -d)
+temp_root="$root/.cache/tmp"
+mkdir -p "$temp_root"
+tmp=$(mktemp -d "$temp_root/gopls.XXXXXXXX")
 cleanup() {
   chmod -R u+w "$tmp"
   rm -rf -- "$tmp"

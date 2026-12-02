@@ -167,7 +167,9 @@ def check_cloud_build_sources(root):
     ignore = (root / ".gcloudignore").read_text()
     if re.search(r"(?m)^#!include:", ignore):
         raise ValueError("Cloud Build source check requires explicit .gcloudignore rules; include directives need supported expansion")
-    with tempfile.TemporaryDirectory(prefix="cloud-build-sources-") as directory:
+    temp_root = ROOT / ".cache" / "tmp"
+    temp_root.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="cloud-build-sources-", dir=temp_root) as directory:
         temporary = Path(directory)
         (temporary / ".gitignore").write_text(ignore)
         subprocess.run(["git", "init", "-q", directory], check=True)

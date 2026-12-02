@@ -53,6 +53,7 @@ __pycache__/
 /.claude/
 /agent/
 /server
+# Includes .cache/tmp/ for disposable script workspaces.
 .cache
 .npm-cache/
 node_modules/

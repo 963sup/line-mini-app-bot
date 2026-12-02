@@ -13,7 +13,9 @@ port=${FIRESTORE_TEST_PORT:-18080}
 for tool in curl tar sha256sum flock; do command -v "$tool" >/dev/null || { echo "Missing dependency: $tool" >&2; exit 1; }; done
 mkdir -p "$cache"
 cache=$(cd "$cache" && pwd)
-run=$(mktemp -d)
+temp_root="$root/.cache/tmp"
+mkdir -p "$temp_root"
+run=$(mktemp -d "$temp_root/firestore.XXXXXXXX")
 pid=
 cleanup() {
   if [[ -n $pid ]]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi

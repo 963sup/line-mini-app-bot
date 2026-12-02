@@ -28,7 +28,9 @@ pnpm --filter @repo/miniapp check
 pnpm --filter @repo/miniapp test
 pnpm --filter @repo/miniapp build
 
-results=$(mktemp -d)
+temp_root="$PWD/.cache/tmp"
+mkdir -p "$temp_root"
+results=$(mktemp -d "$temp_root/verify.XXXXXXXX")
 trap 'rm -rf -- "$results"' EXIT
 export MINIAPP_BROWSER_EXPORT="$PWD/frontend/miniapp/out"
 scripts/tooling/go.sh -C backend list ./... > "$results/packages"

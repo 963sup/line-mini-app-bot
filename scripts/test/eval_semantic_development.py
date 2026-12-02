@@ -89,14 +89,16 @@ def main():
     head = run("git", "rev-parse", "HEAD").strip()
     cases = {case: {} for case in CASES}
     costs = {}
-    with tempfile.TemporaryDirectory(prefix="semantic-eval-") as temporary:
+    temp_root = ROOT / ".cache" / "tmp"
+    temp_root.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="semantic-eval-", dir=temp_root) as temporary:
         for variant in args.order:
             start = time.perf_counter()
             bundle = {}
             graph_paths = set()
             if variant == "A":
                 output = run("bash", "scripts/tooling/rebuild_go_index.sh", "all",
-                             env={**os.environ, "TMPDIR": temporary})
+                             env={**os.environ, "GO_INDEX_OUTPUT_PARENT": temporary})
                 index = Path(next(line.removeprefix("Go analysis directory: ") for line in
                                   output.splitlines() if line.startswith("Go analysis directory: ")))
                 xml = (index / "go.xml").read_text()

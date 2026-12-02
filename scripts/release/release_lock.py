@@ -35,4 +35,4 @@ def change_lock(action, bucket, name, workspace, token, send=urlopen):
 
 if __name__ == "__main__":
     token = subprocess.check_output(["gcloud", "auth", "print-access-token"], text=True).strip()
-    change_lock(*sys.argv[1:], Path("/workspace"), token)
+    change_lock(*sys.argv[1:], Path(__file__).resolve().parents[2] / ".artifacts" / "release", token)

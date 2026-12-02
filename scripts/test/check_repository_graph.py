@@ -6,6 +6,8 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
+TEMP_ROOT = ROOT / ".cache" / "tmp"
+TEMP_ROOT.mkdir(parents=True, exist_ok=True)
 TOOLS = ROOT / "scripts/tooling"
 spec = importlib.util.spec_from_file_location("repository_graph", TOOLS / "build_repository_graph.py")
 graph = importlib.util.module_from_spec(spec)
@@ -20,7 +22,7 @@ def write(root, name, content):
 
 class RepositoryGraphTest(unittest.TestCase):
     def test_new_turbo_workspace_inherits_root(self):
-        with tempfile.TemporaryDirectory() as directory, patch.object(graph, "ROOT", Path(directory)):
+        with tempfile.TemporaryDirectory(dir=TEMP_ROOT) as directory, patch.object(graph, "ROOT", Path(directory)):
             write(graph.ROOT, "turbo.json", '{"tasks":{"build":{},"check":{"dependsOn":["build"]}}}')
             write(graph.ROOT, "new/workspace/turbo.json", '{"extends":["//"],"tasks":{"check":{"dependsOn":["build","^check"]}}}')
             result = graph.Supplement([])
@@ -33,7 +35,7 @@ class RepositoryGraphTest(unittest.TestCase):
                 graph.Supplement([]).turbo(["new/workspace/turbo.json"])
 
     def test_new_go_declarations_and_qualified_reference(self):
-        with tempfile.TemporaryDirectory() as directory:
+        with tempfile.TemporaryDirectory(dir=TEMP_ROOT) as directory:
             root = Path(directory)
             write(root, "go.mod", "module example.test/graphfixture\n\ngo 1.24.0\n")
             write(root, "example/values.go", 'package example\nimport "errors"\nconst Version = 2\nvar ErrExample = errors.New("example")\n')
@@ -50,7 +52,7 @@ class RepositoryGraphTest(unittest.TestCase):
                           result["references"])
 
     def test_new_route_and_postcss_configuration(self):
-        with tempfile.TemporaryDirectory() as directory:
+        with tempfile.TemporaryDirectory(dir=TEMP_ROOT) as directory:
             root = Path(directory)
             write(root, "pages/new.tsx", 'export { default } from "../features/new";\n')
             write(root, "features/new.tsx", "export default function Feature() { return null; }\n")
@@ -65,7 +67,7 @@ class RepositoryGraphTest(unittest.TestCase):
                            "kind": "PostCSS plugin"}, records)
 
     def test_failed_extraction_aborts_before_writing_graph(self):
-        with tempfile.TemporaryDirectory() as directory:
+        with tempfile.TemporaryDirectory(dir=TEMP_ROOT) as directory:
             root = Path(directory)
             write(root, "broken.ts", "export const broken = 1;")
             with (

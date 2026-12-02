@@ -52,7 +52,9 @@ class ReleaseGate(unittest.TestCase):
                     return io.BytesIO()
             raise HTTPError(request.full_url, 412, "Precondition Failed", {}, None)
 
-        with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
+        temp_root = Path(__file__).resolve().parents[2] / ".cache" / "tmp"
+        temp_root.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=temp_root) as first, tempfile.TemporaryDirectory(dir=temp_root) as second:
             a, b = Path(first), Path(second)
             for directory in (a, b):
                 (directory / "release-owner").write_text(directory.name)

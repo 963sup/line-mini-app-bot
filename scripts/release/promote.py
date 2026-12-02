@@ -28,7 +28,7 @@ def publish(switch, check):
 
 def main(project, region, service, expected_liff):
     scope = [f"--project={project}", f"--region={region}"]
-    workspace = Path("/workspace")
+    workspace = Path(__file__).resolve().parents[2] / ".artifacts" / "release"
 
     def run(*args):
         return subprocess.check_output(["gcloud", *args, *scope], text=True).strip()

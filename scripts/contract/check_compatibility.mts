@@ -1,7 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -144,7 +143,9 @@ function main() {
   const sha = run("git", ["rev-parse", "--verify", `${base}^{commit}`])
     .toString()
     .trim();
-  const temporary = mkdtempSync(join(tmpdir(), "api-compatibility-"));
+  const tempRoot = resolve(root, ".cache/tmp");
+  mkdirSync(tempRoot, { recursive: true });
+  const temporary = mkdtempSync(join(tempRoot, "api-compatibility-"));
   try {
     run("tar", ["-x", "-C", temporary], root, run("git", ["archive", sha, "api/contract"]));
     for (const entry of contracts) {

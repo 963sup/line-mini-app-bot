@@ -1,10 +1,11 @@
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, copyFileSync, mkdirSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const temporary = mkdtempSync(join(tmpdir(), "line-api-generate-"));
+const tempRoot = resolve(root, ".cache/tmp");
+mkdirSync(tempRoot, { recursive: true });
+const temporary = mkdtempSync(join(tempRoot, "line-api-generate-"));
 const check = process.argv.includes("--check");
 function run(command: string, args: string[], cwd = root) {
   const result = spawnSync(command, args, { cwd, stdio: "inherit" });

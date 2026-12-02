@@ -9,7 +9,9 @@ esac
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
-output=$(mktemp -d)
+temp_root="${GO_INDEX_OUTPUT_PARENT:-$root/.cache/tmp}"
+mkdir -p "$temp_root"
+output=$(mktemp -d "$temp_root/go-index.XXXXXXXX")
 printf 'Go analysis directory: %s\n' "$output"
 
 source_files() {

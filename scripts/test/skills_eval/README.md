@@ -8,10 +8,10 @@
 2. 每次從同一映像建立全新 worker，使用相同路徑、資源配額與快取初態。none 組移出整個專案 Skill 目錄，auto 與 specified 組僅放回名冊中 14 個完整目錄。比較檔案清單確認其餘輸入一致。先在試驗外做一次模型與 usage 冒煙測試。
 3. 控制器逐題輪換 none/auto/specified 順序，至少三輪，逐次銷毀 worker。控制器負責建立隔離邊界，讓受測 Codex 只能看到當次 checkout 與題目。控制器另行保存工作樹 diff、產物與雜湊。
 
-從控制器的 Eval 目錄（含 `run.py` 與 `cases.tsv`）執行下例。腳本在本機檢查 `--repo` 的 Skill 名冊，並從 PATH 呼叫 `codex`。執行前確認該命令在隔離環境中運行，無法讀取控制器的答案與輸出。如果由控制器轉送至 worker，兩端的 checkout 路徑與內容須一致。每次選用一個尚未建立的輸出目錄。
+從控制器的 Eval 目錄（含 `run.py` 與 `cases.tsv`）執行下例。腳本在本機檢查 `--repo` 的 Skill 名冊，並從 PATH 呼叫 `codex`。執行前確認該命令在隔離環境中運行，無法讀取控制器的答案與輸出。如果由控制器轉送至 worker，兩端的 checkout 路徑與內容須一致。將 `EVAL_REPO` 設為受測儲存庫的根目錄，每次選用一個尚未建立的輸出目錄。
 
 ```sh
-python3 run.py --case B --arm auto --repo /workspace/line-mini-app-bot \
+python3 run.py --case B --arm auto --repo "$EVAL_REPO" \
   --output /results/B-auto-1 --model "$EVAL_MODEL" --effort medium
 ```
 
