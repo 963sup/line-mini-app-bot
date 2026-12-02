@@ -5,7 +5,7 @@ import (
 	"errors"
 
 	identityapp "github.com/963sup/line-mini-app-bot/internal/business/identity/application"
-	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
+	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/internal/domain"
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	lineplatform "github.com/963sup/line-mini-app-bot/internal/platform/line"
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"

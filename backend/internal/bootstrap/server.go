@@ -193,9 +193,10 @@ func Run() (resultErr error) {
 	var creation organizationline.Conversation
 	var invitations *membershipapp.Service
 	membershipHandler := membershiphttp.Handler{Auth: auth}
-	organizationHandler := orghttp.Handler{Auth: auth}
-	enterpriseHandler := enterprisehttp.Handler{Auth: auth}
-	teamHandler := teamhttp.Handler{Auth: auth}
+	governanceErrors := append(orghttp.ErrorResponses(), enterprisehttp.ErrorResponses()...)
+	organizationHandler := orghttp.Handler{ErrorResponses: governanceErrors, Auth: auth}
+	enterpriseHandler := enterprisehttp.Handler{ErrorResponses: governanceErrors, Auth: auth}
+	teamHandler := teamhttp.Handler{ErrorResponses: governanceErrors, Auth: auth}
 	if sessions != nil && lineConfig.channel != "" {
 		channel := lineConfig.channel
 		enterpriseStore := enterprisedb.Store{

@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	enterprise "github.com/963sup/line-mini-app-bot/internal/business/enterprise/domain"
-	"github.com/963sup/line-mini-app-bot/internal/business/internal/adapter/governancehttp"
+	orghttp "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/http"
 	organizationentity "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
 )
 
@@ -20,6 +20,7 @@ func (responseAuth) Authenticate(http.ResponseWriter, *http.Request) (string, st
 }
 
 func TestEnterpriseErrorsPreservePublicHTTPContract(t *testing.T) {
+	responses := append(ErrorResponses(), orghttp.ErrorResponses()...)
 	for _, tc := range []struct {
 		name   string
 		err    error
@@ -35,7 +36,7 @@ func TestEnterpriseErrorsPreservePublicHTTPContract(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			response := httptest.NewRecorder()
 			request := httptest.NewRequest(http.MethodPost, "/api/v1/enterprises/enterprise/organizations", nil)
-			governancehttp.Serve(response, request, responseAuth{}, true, func(context.Context, string) (any, error) {
+			responses.Serve(response, request, responseAuth{}, true, func(context.Context, string) (any, error) {
 				return enterpriseLinkResponse(nil, fmt.Errorf("wrapped: %w", tc.err))
 			})
 			var body struct{ Error struct{ Code string } }

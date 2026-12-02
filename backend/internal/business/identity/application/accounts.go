@@ -3,7 +3,7 @@ package application
 import (
 	"context"
 
-	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
+	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/internal/domain"
 )
 
 // Accounts resolves an existing active binding or creates the account and first binding atomically.

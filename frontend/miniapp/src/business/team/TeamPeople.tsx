@@ -1,3 +1,4 @@
+import { noContent } from "@/shared/http/noContent";
 import { useEffect, useState } from "react";
 import type { components } from "@repo/api-client";
 import { useSession } from "@/identity/Session";
@@ -81,7 +82,7 @@ function TeamRoster({ teamId }: { teamId: string }) {
                   },
                   signal: s,
                 });
-                return { ...result, data: result.response.status === 204 ? null : undefined };
+                return noContent(result);
               },
               { signal },
             );

@@ -1,3 +1,4 @@
+import { noContent } from "@/shared/http/noContent";
 import { AuditTab, AuditPanel } from "@/shared/AuditTab";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { components } from "@repo/api-client";
@@ -125,7 +126,7 @@ export function OrganizationPage({
       (signal) =>
         request(
           (api, s) =>
-            memberId
+            (memberId
               ? api.DELETE("/api/v1/organizations/{organizationId}/members/{memberId}", {
                   signal: s,
                   params: {
@@ -136,7 +137,8 @@ export function OrganizationPage({
               : api.DELETE("/api/v1/organizations/{organizationId}/membership", {
                   signal: s,
                   params: { path: { organizationId }, header: { "Idempotency-Key": key } },
-                }),
+                })
+            ).then(noContent),
           { signal },
         ),
       () => {
@@ -168,11 +170,13 @@ export function OrganizationPage({
       (signal) =>
         request(
           (api, s) =>
-            api.PUT("/api/v1/organizations/{organizationId}/owner", {
-              signal: s,
-              params: { path: { organizationId } },
-              body: { memberId },
-            }),
+            api
+              .PUT("/api/v1/organizations/{organizationId}/owner", {
+                signal: s,
+                params: { path: { organizationId } },
+                body: { memberId },
+              })
+              .then(noContent),
           { signal },
         ),
       () => {

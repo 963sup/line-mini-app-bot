@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
+	"github.com/963sup/line-mini-app-bot/internal/business/identity"
 )
 
 var uuidPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
@@ -20,7 +20,7 @@ func (c OperatorChange) Validate() error {
 	if !ValidUUID(c.Request) || c.Expected == "" || strings.TrimSpace(c.Ticket) == "" {
 		return errors.New("provide expected revision, ticket and change UUID")
 	}
-	validNomination := c.Action == "nominate" && identitydomain.ValidUserID(c.User)
+	validNomination := c.Action == "nominate" && identity.ValidUserID(c.User)
 	validRevocation := c.Action == "revoke" && c.User == ""
 	if !validNomination && !validRevocation {
 		return errors.New("choose nominate with a valid user, or revoke without a user")

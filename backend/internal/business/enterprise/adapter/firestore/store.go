@@ -2,7 +2,7 @@ package enterprisedb
 
 import (
 	"github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/port"
-	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
+	"github.com/963sup/line-mini-app-bot/internal/business/identity"
 )
 
 import (
@@ -240,7 +240,7 @@ type organizationLink struct {
 func (w organizationLink) AttachForOwner(actor string) error { return w.attach(actor) }
 
 func (s Store) SetMemberRole(ctx context.Context, c command.MemberChange) error {
-	if !c.Valid() || !identitydomain.ValidUserID(c.Target) || uuid.Validate(c.EnterpriseID) != nil {
+	if !c.Valid() || !identity.ValidUserID(c.Target) || uuid.Validate(c.EnterpriseID) != nil {
 		return enterprise.ErrInvalid
 	}
 	if s.Role == nil || s.WriteRole == nil || s.OtherOwner == nil {

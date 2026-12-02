@@ -1,13 +1,10 @@
+import { noContent } from "@/shared/http/noContent";
 import { useRef, useState } from "react";
 import { useSession } from "@/identity/Session";
 import { ResourceAction } from "@/shared/ResourceAction";
 import { FormField } from "@/shared/FormField";
 import { Input } from "@/shared/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/shared/ui/native_select";
-
-function completed<T extends { response: Response }>(result: T) {
-  return { ...result, data: result.response.status === 204 ? null : undefined };
-}
 
 export function CreateRepository({ actor, open }: { actor: string; open: (id: string) => void }) {
   const { request } = useSession();
@@ -37,7 +34,7 @@ export function CreateRepository({ actor, open }: { actor: string; open: (id: st
                       : actor,
                 },
               })
-              .then(completed),
+              .then(noContent),
           { signal },
         );
       }}
@@ -114,7 +111,7 @@ export function RepositoryChat({ id, onChanged }: { id: string; onChanged: () =>
                     groupId: String(data.get("groupId")).trim(),
                   },
                 })
-                .then(completed),
+                .then(noContent),
             { signal },
           );
         }}

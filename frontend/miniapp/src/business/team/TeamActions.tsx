@@ -1,3 +1,4 @@
+import { noContent } from "@/shared/http/noContent";
 import { TeamPeople } from "./TeamPeople";
 import { Button } from "@/shared/ui/button";
 import { useState } from "react";
@@ -10,7 +11,7 @@ import { NativeSelect, NativeSelectOption } from "@/shared/ui/native_select";
 
 async function teamWrite(operation: Promise<{ response: Response; error?: unknown }>) {
   const result = await operation;
-  return { ...result, data: result.response.status === 204 ? null : undefined };
+  return noContent(result);
 }
 
 export function TeamManagement({

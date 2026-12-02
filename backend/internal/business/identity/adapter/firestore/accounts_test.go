@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"cloud.google.com/go/firestore"
-	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
+	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/internal/domain"
 	"github.com/google/uuid"
 )
 

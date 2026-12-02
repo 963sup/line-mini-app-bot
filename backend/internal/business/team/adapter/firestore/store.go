@@ -8,7 +8,7 @@ import (
 	"time"
 
 	enterprisedto "github.com/963sup/line-mini-app-bot/internal/business/enterprise/application/dto"
-	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
+	"github.com/963sup/line-mini-app-bot/internal/business/identity"
 	organizationdto "github.com/963sup/line-mini-app-bot/internal/business/organization/application/dto"
 
 	"cloud.google.com/go/firestore"
@@ -109,7 +109,7 @@ func (s Store) managementAuthority(tx *firestore.Transaction, root *firestore.Do
 
 // CommitActivation checks current Team and Membership facts on each transaction attempt.
 func (s Store) CommitActivation(ctx context.Context, cmd teamdomain.Activation, verifiedGroupMember bool) error {
-	if !validTeamID(cmd.TeamID) || cmd.GroupID != "" && !lineid.ValidGroup(cmd.GroupID) || len(cmd.ManagementID) != 36 || uuid.Validate(cmd.ManagementID) != nil || (cmd.Scope != "organization" && cmd.Scope != "enterprise") || !identitydomain.ValidUserID(cmd.Maintainer) {
+	if !validTeamID(cmd.TeamID) || cmd.GroupID != "" && !lineid.ValidGroup(cmd.GroupID) || len(cmd.ManagementID) != 36 || uuid.Validate(cmd.ManagementID) != nil || (cmd.Scope != "organization" && cmd.Scope != "enterprise") || !identity.ValidUserID(cmd.Maintainer) {
 		return organizationentity.ErrInvalid
 	}
 	if s.OpenMembership == nil || s.RequireParentManager == nil {
@@ -321,7 +321,7 @@ func (s Store) List(ctx context.Context, user string, organizationID string) (*t
 
 // CommitLineBinding records the receipt with both ends of the link.
 func (s Store) CommitLineBinding(ctx context.Context, cmd teamdomain.LineBindingChange, verifiedUser string) error {
-	if !validTeamID(cmd.TeamID) || !validTeamID(cmd.RequestID) || !lineid.ValidGroup(cmd.GroupID) || !identitydomain.ValidUserID(cmd.Actor) {
+	if !validTeamID(cmd.TeamID) || !validTeamID(cmd.RequestID) || !lineid.ValidGroup(cmd.GroupID) || !identity.ValidUserID(cmd.Actor) {
 		return organizationentity.ErrInvalid
 	}
 	_, err := firestoretx.RunChannel(ctx, s.DB, s.Channel, organizationentity.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*struct{}, error) {

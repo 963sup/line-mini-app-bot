@@ -496,3 +496,71 @@ test("formal enterprise role updates retain revision and identity on retry", asy
     await f.dispose();
   }
 });
+
+for (const isOwner of [false, true]) {
+  test(
+    isOwner
+      ? "the organization owner cannot exit before transfer"
+      : "a member confirms an exit for the selected organization",
+    async () => {
+      let changed = 0;
+      let left = 0;
+      const requests: Request[] = [];
+      const f = await fixture(
+        <OrganizationPage organizationId="org1" onChanged={() => changed++} onLeave={() => left++}>
+          {null}
+        </OrganizationPage>,
+        "",
+        async (r, next) => {
+          if (r.url.endsWith("/organizations/org1/members") && r.method === "GET")
+            return Response.json({
+              organizationName: "測試組織",
+              isOwner,
+              canLeave: !isOwner,
+              members: [],
+            });
+          if (r.method === "DELETE") {
+            requests.push(r);
+            return new Response(null, { status: 204 });
+          }
+          return next(r);
+        },
+      );
+      const click = async (button: HTMLButtonElement) =>
+        act(async () => {
+          pressButton(button);
+          await flush();
+        });
+      try {
+        const manage = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
+          (tab) => tab.textContent === "管理",
+        );
+        assert.ok(manage);
+        await click(manage);
+        const trigger = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+          (button) => button.textContent === "退出組織",
+        );
+        if (isOwner) {
+          assert.equal(trigger, undefined);
+          assert.equal(requests.length, 0);
+          return;
+        }
+        assert.ok(trigger);
+        await click(trigger);
+        assert.equal(requests.length, 0);
+        const confirm = [
+          ...document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button'),
+        ].find((button) => button.textContent === "退出組織");
+        assert.ok(confirm);
+        await click(confirm);
+        assert.equal(requests.length, 1);
+        assert.equal(new URL(requests[0].url).pathname, "/api/v1/organizations/org1/membership");
+        assert.ok(requests[0].headers.get("Idempotency-Key"));
+        assert.equal(changed, 1);
+        assert.equal(left, 1);
+      } finally {
+        await f.dispose();
+      }
+    },
+  );
+}

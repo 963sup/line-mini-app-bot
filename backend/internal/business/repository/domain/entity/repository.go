@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"time"
 
-	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
+	"github.com/963sup/line-mini-app-bot/internal/business/identity"
 	"github.com/963sup/line-mini-app-bot/internal/business/organization/domain/organizationid"
 )
 
@@ -32,7 +32,7 @@ const (
 func ValidTypedOwner(ownerType OwnerType, id string) bool {
 	switch ownerType {
 	case OwnerUser:
-		return identitydomain.ValidUserID(id)
+		return identity.ValidUserID(id)
 	case OwnerOrganization:
 		return organizationid.Valid(id)
 	default:

@@ -6,7 +6,7 @@ import (
 
 	"cloud.google.com/go/firestore"
 	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
-	identity "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
+	identity "github.com/963sup/line-mini-app-bot/internal/business/identity"
 	repository "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"google.golang.org/grpc/codes"

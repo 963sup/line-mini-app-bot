@@ -12,7 +12,7 @@ import (
 	"time"
 
 	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
-	identity "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
+	identity "github.com/963sup/line-mini-app-bot/internal/business/identity"
 
 	"cloud.google.com/go/firestore"
 )

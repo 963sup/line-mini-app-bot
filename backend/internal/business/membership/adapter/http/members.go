@@ -6,7 +6,7 @@ import (
 	"errors"
 	"net/http"
 
-	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
+	"github.com/963sup/line-mini-app-bot/internal/business/identity"
 
 	"github.com/963sup/line-mini-app-bot/internal/business/internal/adapter/governancehttp"
 	membershipapp "github.com/963sup/line-mini-app-bot/internal/business/membership/application"
@@ -91,7 +91,7 @@ func (h Handler) SetTeamMember(w http.ResponseWriter, r *http.Request, teamID st
 			ExpectedVersion *int64 `json:"expectedVersion"`
 			RequestID       string `json:"requestId"`
 		}
-		if err := governancehttp.Decode(r, w, &input); err != nil || !identitydomain.ValidUserID(userID) || input.ExpectedVersion == nil {
+		if err := governancehttp.Decode(r, w, &input); err != nil || !identity.ValidUserID(userID) || input.ExpectedVersion == nil {
 			return nil, membershipdomain.ErrInvalidQualification
 		}
 		id, err := uuid.Parse(input.RequestID)

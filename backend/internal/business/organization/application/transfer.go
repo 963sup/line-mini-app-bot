@@ -4,7 +4,7 @@ import (
 	"context"
 	"slices"
 
-	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
+	"github.com/963sup/line-mini-app-bot/internal/business/identity"
 
 	membershipdomain "github.com/963sup/line-mini-app-bot/internal/business/membership/domain"
 	organizationentity "github.com/963sup/line-mini-app-bot/internal/business/organization/domain/entity"
@@ -31,7 +31,7 @@ func TransferOwnership(ctx context.Context, store OwnershipStore, actor, organiz
 		}
 		successor := ""
 		for _, member := range members {
-			if identitydomain.ValidUserID(member) && membershipdomain.MemberRef(organizationID, member) == target {
+			if identity.ValidUserID(member) && membershipdomain.MemberRef(organizationID, member) == target {
 				successor = member
 				break
 			}

@@ -58,7 +58,7 @@ func TestProjectSettingsBrowserRoundTrip(t *testing.T) {
 	mux := http.NewServeMux()
 	projecthttp.Register(mux, &projectapp.Service{AuthorizeOrganization: store.AuthorizeOrganization, Store: store, Sources: projectsource.Sources{Repositories: repos}}, auth{})
 	repohttp.Register(mux, repos, auth{})
-	organizations := orghttp.Handler{Store: orgs, Auth: auth{}}
+	organizations := orghttp.Handler{ErrorResponses: orghttp.ErrorResponses(), Store: orgs, Auth: auth{}}
 	mux.HandleFunc("GET /api/v1/me/organization-context", organizations.GetOrganizationContext)
 	mux.HandleFunc("GET /miniapp/projects", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, filepath.Join(out, "miniapp", "projects.html"))

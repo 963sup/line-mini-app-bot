@@ -22,18 +22,19 @@ type Store interface {
 }
 
 type Handler struct {
-	Store Store
-	Auth  governancehttp.Authenticator
+	ErrorResponses governancehttp.ErrorResponses
+	Store          Store
+	Auth           governancehttp.Authenticator
 }
 
 func (h Handler) GetOrganizationContext(w http.ResponseWriter, r *http.Request) {
-	governancehttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
+	h.ErrorResponses.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
 		return contextResponse(h.Store.Context(ctx, user, "", false))
 	})
 }
 
 func (h Handler) SelectOrganization(w http.ResponseWriter, r *http.Request) {
-	governancehttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
+	h.ErrorResponses.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
 		var input publicapi.SelectOrganizationRequest
 		if err := governancehttp.Decode(r, w, &input); err != nil {
 			return nil, err
@@ -43,7 +44,7 @@ func (h Handler) SelectOrganization(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h Handler) CreateOrganization(w http.ResponseWriter, r *http.Request) {
-	governancehttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
+	h.ErrorResponses.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
 		var input publicapi.CreateOrganizationRequest
 		if err := governancehttp.Decode(r, w, &input); err != nil {
 			return nil, err
@@ -53,7 +54,7 @@ func (h Handler) CreateOrganization(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h Handler) TransferOrganization(w http.ResponseWriter, r *http.Request, organizationID string) {
-	governancehttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
+	h.ErrorResponses.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
 		var input publicapi.TransferOrganizationRequest
 		if err := governancehttp.Decode(r, w, &input); err != nil {
 			return nil, err
@@ -64,4 +65,8 @@ func (h Handler) TransferOrganization(w http.ResponseWriter, r *http.Request, or
 		_, err := organizationapp.TransferOwnership(ctx, h.Store, user, organizationID, input.MemberId)
 		return nil, err
 	})
+}
+
+func ErrorResponses() governancehttp.ErrorResponses {
+	return governancehttp.ResourceErrors(organizationentity.ErrInvalid, organizationentity.ErrNotFound, organizationentity.ErrConflict)
 }

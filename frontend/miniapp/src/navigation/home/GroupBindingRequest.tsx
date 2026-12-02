@@ -1,3 +1,4 @@
+import { noContent } from "@/shared/http/noContent";
 import { useState } from "react";
 import { useSession } from "@/identity/Session";
 import { ResourceAction } from "@/shared/ResourceAction";
@@ -28,7 +29,7 @@ export function GroupBindingRequest({ group }: { group: string }) {
                 body: { action, kind, target },
                 signal: s,
               });
-              return { ...response, data: response.response.status === 204 ? null : undefined };
+              return noContent(response);
             },
             { signal },
           ).then(() =>

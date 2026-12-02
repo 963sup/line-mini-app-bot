@@ -12,13 +12,14 @@ import (
 )
 
 type Handler struct {
-	Governance command.MembershipStore
-	Store      port.Store
-	Auth       governancehttp.Authenticator
+	ErrorResponses governancehttp.ErrorResponses
+	Governance     command.MembershipStore
+	Store          port.Store
+	Auth           governancehttp.Authenticator
 }
 
 func (h Handler) CreateEnterprise(w http.ResponseWriter, r *http.Request) {
-	governancehttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
+	h.ErrorResponses.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
 		var input publicapi.CreateOrganizationRequest
 		if err := governancehttp.Decode(r, w, &input); err != nil {
 			return nil, err
@@ -28,13 +29,13 @@ func (h Handler) CreateEnterprise(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h Handler) GetEnterprise(w http.ResponseWriter, r *http.Request, enterpriseID string) {
-	governancehttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
+	h.ErrorResponses.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
 		return enterpriseResponse(h.Store.Enterprise(ctx, user, enterpriseID))
 	})
 }
 
 func (h Handler) AttachEnterpriseOrganization(w http.ResponseWriter, r *http.Request, enterpriseID string) {
-	governancehttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
+	h.ErrorResponses.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
 		var input publicapi.SelectOrganizationRequest
 		if err := governancehttp.Decode(r, w, &input); err != nil {
 			return nil, err
@@ -44,7 +45,7 @@ func (h Handler) AttachEnterpriseOrganization(w http.ResponseWriter, r *http.Req
 }
 
 func (h Handler) SetEnterpriseMemberRole(w http.ResponseWriter, r *http.Request, enterpriseID string) {
-	governancehttp.Serve(w, r, h.Auth, h.Governance != nil, func(ctx context.Context, user string) (any, error) {
+	h.ErrorResponses.Serve(w, r, h.Auth, h.Governance != nil, func(ctx context.Context, user string) (any, error) {
 		var input struct {
 			UserId          string `json:"userId"`
 			Role            string `json:"role"`
@@ -66,7 +67,7 @@ func (h Handler) SetEnterpriseMemberRole(w http.ResponseWriter, r *http.Request,
 }
 
 func (h Handler) GetEnterpriseMembershipState(w http.ResponseWriter, r *http.Request, enterpriseID string) {
-	governancehttp.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
+	h.ErrorResponses.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
 		detail, err := h.Store.Enterprise(ctx, user, enterpriseID)
 		if err != nil {
 			return nil, err
@@ -76,4 +77,12 @@ func (h Handler) GetEnterpriseMembershipState(w http.ResponseWriter, r *http.Req
 		}
 		return publicapi.EnterpriseMembershipState{Version: *detail.MembershipVersion}, nil
 	})
+}
+
+func ErrorResponses() governancehttp.ErrorResponses {
+	return append(governancehttp.ResourceErrors(enterprise.ErrInvalid, enterprise.ErrNotFound, enterprise.ErrConflict),
+		governancehttp.ErrorResponse{Cause: enterprise.ErrProvisioningForbidden, Status: 403, Code: "forbidden", Message: "帳號尚無企業開通資格。"},
+		governancehttp.ErrorResponse{Cause: enterprise.ErrLastOwner, Status: 409, Code: "conflict", Message: "企業須保留至少一位有效 Owner。"},
+		governancehttp.ErrorResponse{Cause: enterprise.ErrMembershipConflict, Status: 409, Code: "conflict", Message: "資格版本或操作內容已變更，請重新讀取企業。"},
+	)
 }

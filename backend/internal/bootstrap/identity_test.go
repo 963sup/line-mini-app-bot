@@ -331,3 +331,81 @@ func TestMiniAppSelectedConfigurationValidation(t *testing.T) {
 		t.Fatal("configuration changed runtime settings")
 	}
 }
+
+func TestGroupMembershipResolvesOnlyActiveProviderBinding(t *testing.T) {
+	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
+		t.Skip("requires Firestore emulator")
+	}
+	ctx := t.Context()
+	client, err := firestore.NewClient(ctx, "demo-reverse-identity")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := client.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	connect := func() (*firestore.Client, error) { return client, nil }
+	accounts, err := newLineAccounts("123", "123", true, connect)
+	if err != nil {
+		t.Fatal(err)
+	}
+	subject := "U" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	group := "C" + strings.Repeat("1", 32)
+	actor, err := accounts.Resolve(ctx, subject)
+	if err != nil {
+		t.Fatal(err)
+	}
+	binding := client.Collection("externalIdentities").Doc(firestorekey.Encode(lineplatform.Issuer, "123", subject))
+	account := client.Collection("users").Doc(actor)
+	updated := func(ref *firestore.DocumentRef) time.Time {
+		t.Helper()
+		snap, err := ref.Get(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return snap.UpdateTime
+	}
+	for _, tc := range []struct {
+		name, provider    string
+		disabled, allowed bool
+	}{
+		{"active binding", "123", false, true},
+		{"other provider", "456", false, false},
+		{"account deactivated", "123", true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			lookupAccounts, err := newLineAccounts(tc.provider, tc.provider, true, connect)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.disabled {
+				if _, err := account.Update(ctx, []firestore.Update{{Path: "state", Value: "disabled"}}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			beforeAccount, beforeBinding := updated(account), updated(binding)
+			lookup := lineMembership(lookupAccounts, "fixture", time.Second)
+			calls := 0
+			lookup.Remote.Client.Transport = miniAppRoundTrip(func(r *http.Request) (*http.Response, error) {
+				calls++
+				if r.Method != http.MethodGet || r.URL.Path != "/v2/bot/group/"+group+"/member/"+subject {
+					t.Fatalf("unexpected membership request: %s %s", r.Method, r.URL.Path)
+				}
+				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(fmt.Sprintf(`{"userId":%q}`, subject)))}, nil
+			})
+			member, err := lookup.IsMember(ctx, group, actor)
+			if tc.allowed {
+				if !member || err != nil || calls != 1 {
+					t.Fatalf("active lookup: member=%v calls=%d err=%v", member, calls, err)
+				}
+			} else if member || err == nil || calls != 0 {
+				t.Fatalf("denied lookup: member=%v calls=%d err=%v", member, calls, err)
+			}
+			if !beforeAccount.Equal(updated(account)) || !beforeBinding.Equal(updated(binding)) {
+				t.Fatal("lookup changed account or binding")
+			}
+		})
+	}
+}

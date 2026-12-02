@@ -1,3 +1,4 @@
+import { noContent } from "@/shared/http/noContent";
 import { TeamSummary } from "../team/TeamSummary";
 import { AuditTab, AuditPanel } from "@/shared/AuditTab";
 import { EnterpriseTeamAssignment, TeamManagement } from "@/business/team/TeamActions";
@@ -114,10 +115,7 @@ export function Enterprise({
                         body: change,
                         signal: s,
                       })
-                      .then((result) => ({
-                        ...result,
-                        data: result.response.status === 204 ? null : undefined,
-                      })),
+                      .then(noContent),
                   { signal },
                 );
                 return { id };

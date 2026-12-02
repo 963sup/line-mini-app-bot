@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"testing"
+	"time"
 
 	orgdb "github.com/963sup/line-mini-app-bot/internal/business/organization/adapter/firestore"
 
@@ -15,6 +16,8 @@ import (
 	membershipapp "github.com/963sup/line-mini-app-bot/internal/business/membership/application"
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"github.com/google/uuid"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 type memberRequestActor string
@@ -103,6 +106,26 @@ func TestFormalInvitationDepartureAndRejoin(t *testing.T) {
 	if _, err := service.ListMembers(ctx, "stale", org.ID); err == nil {
 		t.Fatal("legacy array granted access")
 	}
+	leave := func(actor, id, key string, want int) {
+		t.Helper()
+		mux := http.NewServeMux()
+		httpapi.RegisterMembership(mux, membershiphttp.Handler{Service: &service, Auth: memberRequestActor(actor)})
+		r := httptest.NewRequest("DELETE", "/api/v1/organizations/"+id+"/membership", nil)
+		r.Header.Set("Idempotency-Key", key)
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		if w.Code != want {
+			t.Fatalf("leave %s: got %d, want %d: %s", actor, w.Code, want, w.Body.String())
+		}
+	}
+	updated := func(ref *firestore.DocumentRef) time.Time {
+		t.Helper()
+		doc, err := ref.Get(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return doc.UpdateTime
+	}
 	for generation, event := range []string{"first", "second"} {
 		code, err := service.Invite(ctx, "owner", event, org.ID)
 		if err != nil {
@@ -126,10 +149,47 @@ func TestFormalInvitationDepartureAndRejoin(t *testing.T) {
 			t.Fatal(err)
 		}
 		if generation == 0 {
-			if err := service.EndMembership(ctx, "member", org.ID, "", event); err != nil {
+			organizations := orgdb.Store{DB: db, Channel: store.Channel, OpenOrganization: OpenOrganization}
+			other, err := organizations.Create(ctx, "other-owner", "Other")
+			if err != nil {
 				t.Fatal(err)
 			}
+			ownerRef := relationshipRef(root, "organization", org.ID, "owner")
+			beforeOwner := updated(ownerRef)
+			leave("owner", org.ID, event, 409)
+			leave("member", other.ID, event, 404)
+			if _, err := org.Update(ctx, []firestore.Update{{Path: "disabled", Value: true}}); err != nil {
+				t.Fatal(err)
+			}
+			leave("member", org.ID, event, 404)
+			if _, err := org.Update(ctx, []firestore.Update{{Path: "disabled", Value: false}}); err != nil {
+				t.Fatal(err)
+			}
+			if !updated(ownerRef).Equal(beforeOwner) || !updated(snap.Ref).Equal(snap.UpdateTime) {
+				t.Fatal("denied exit changed an active membership")
+			}
+			for _, attempt := range []struct{ org, actor string }{{org.ID, "owner"}, {other.ID, "member"}, {org.ID, "member"}} {
+				for _, ref := range []*firestore.DocumentRef{
+					root.Collection("membershipAudits").Doc(firestorekey.Encode("departure", attempt.org, attempt.actor, event)),
+					root.Collection("organizations").Doc(attempt.org).Collection("membershipDepartures").Doc(firestorekey.Encode(attempt.actor)),
+				} {
+					if _, err := ref.Get(ctx); status.Code(err) != codes.NotFound {
+						t.Fatalf("denied exit left %s: %v", ref.Path, err)
+					}
+				}
+			}
+			leave("member", org.ID, event, 204)
+			afterExit := updated(snap.Ref)
+			leave("member", org.ID, event, 204)
+			leave("member", org.ID, "another-request", 404)
+			if !updated(snap.Ref).Equal(afterExit) {
+				t.Fatal("replay or denied retry changed the removed membership")
+			}
 		} else {
+			leave("member", org.ID, "first", 204)
+			if !updated(snap.Ref).Equal(snap.UpdateTime) {
+				t.Fatal("replaying the prior exit removed the rejoined membership")
+			}
 			for _, actor := range []string{"member", "owner"} {
 				mux := http.NewServeMux()
 				httpapi.RegisterMembership(mux, membershiphttp.Handler{Service: &service, Auth: memberRequestActor(actor)})

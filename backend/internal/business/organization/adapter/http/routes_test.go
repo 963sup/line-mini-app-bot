@@ -91,12 +91,13 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	}
 	orgs.EnterpriseNavigation = ent.NavigationFacts
 	ent.Organizations, ent.Teams, ent.AttachOrganization = orgs.EnterpriseOrganizations, teams.EnterpriseTeams, orgs.AttachEnterprise
-	httpapi.RegisterOrganizations(mux, Handler{Auth: auth, Store: orgs})
-	httpapi.RegisterEnterprises(mux, enterprisehttp.Handler{Auth: auth, Store: ent, Governance: ent})
+	governanceErrors := append(ErrorResponses(), enterprisehttp.ErrorResponses()...)
+	httpapi.RegisterOrganizations(mux, Handler{ErrorResponses: governanceErrors, Auth: auth, Store: orgs})
+	httpapi.RegisterEnterprises(mux, enterprisehttp.Handler{ErrorResponses: governanceErrors, Auth: auth, Store: ent, Governance: ent})
 	teams.RequireParentManager = memberships.RequireTeamParentManager
 	teams.TeamMember, teams.OpenMembership = memberships.TeamMember, memberships.OpenTeamMembership
 	verified := false
-	httpapi.RegisterTeams(mux, teamhttp.Handler{Auth: auth, Store: teams, VerifyGroupMember: func(context.Context, string, string) (bool, error) { return verified, nil }})
+	httpapi.RegisterTeams(mux, teamhttp.Handler{ErrorResponses: governanceErrors, Auth: auth, Store: teams, VerifyGroupMember: func(context.Context, string, string) (bool, error) { return verified, nil }})
 	grouphttp.Register(mux, teamdb.GroupCatalog{Store: teams, Candidates: membershipdb.TeamCandidates}, auth)
 	roomStore := authorizationdb.Store{DB: db, Channel: channel}
 	httpapi.RegisterRoomApprovals(mux, authorizationhttp.Handler{Auth: auth, Approvals: &authorizationapp.RoomApprovals{Record: roomStore.Record, IsMember: func(context.Context, string, string) (bool, error) { return verified, nil }}})

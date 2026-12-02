@@ -8,12 +8,12 @@ import (
 	"time"
 	"unicode/utf8"
 
-	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
+	"github.com/963sup/line-mini-app-bot/internal/business/identity"
 	"github.com/963sup/line-mini-app-bot/internal/business/organization/domain/organizationid"
 )
 
 func ValidTypedOwner(kind, id string) bool {
-	return kind == "user" && identitydomain.ValidUserID(id) || kind == "organization" && organizationid.Valid(id)
+	return kind == "user" && identity.ValidUserID(id) || kind == "organization" && organizationid.Valid(id)
 }
 
 var ErrInput = errors.New("invalid project input")

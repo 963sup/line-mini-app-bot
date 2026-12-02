@@ -20,7 +20,7 @@ func TestDependencyBoundaries(t *testing.T) {
 	}
 	core := map[string][]string{
 		"business/repository/application/dto": {"business/authorization/domain"},
-		"business/authorization/domain":       {"business/identity/domain"},
+		"business/authorization/domain":       {"business/identity"},
 		// Issue uses Repository scope and Label classification values.
 		"business/issue/application/command": {"business/authorization/domain", "business/repository/domain/entity"},
 		"business/issue/application/port":    {"business/authorization/domain", "business/repository/domain/entity", "business/repository/application/dto"},
@@ -40,12 +40,12 @@ func TestDependencyBoundaries(t *testing.T) {
 		"business/wiki/domain":                {"business/repository/domain/entity"},
 		"business/project/application":        {"business/authorization/application"},
 		// Organization owns transfers; Membership owns opaque member references.
-		"business/organization/application":       {"business/membership/domain", "business/identity/domain"},
+		"business/organization/application":       {"business/membership/domain", "business/identity"},
 		"business/journal/application/query":      {"business/team/application/dto", "business/team/domain/entity"},
 		"platform/line/lineid":                    {},
 		"business/team/application/query":         {"platform/line/lineid"},
-		"business/project/domain/entity":          {"business/identity/domain", "business/organization/domain/organizationid"},
-		"business/repository/domain/entity":       {"business/authorization/domain", "business/identity/domain", "business/organization/domain/organizationid"},
+		"business/project/domain/entity":          {"business/identity", "business/organization/domain/organizationid"},
+		"business/repository/domain/entity":       {"business/authorization/domain", "business/identity", "business/organization/domain/organizationid"},
 		"business/discussion/domain/entity":       {"business/repository/domain/entity", "business/label/domain"},
 		"business/discussion/application/port":    {"business/authorization/domain", "business/repository/domain/entity", "business/repository/application/dto"},
 		"business/discussion/application/command": {"business/authorization/domain", "business/repository/domain/entity"},

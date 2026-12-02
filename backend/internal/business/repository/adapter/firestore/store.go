@@ -2,7 +2,7 @@ package firestore
 
 import (
 	authorizationdomain "github.com/963sup/line-mini-app-bot/internal/business/authorization/domain"
-	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
+	"github.com/963sup/line-mini-app-bot/internal/business/identity"
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/application/dto"
 	repositoryport "github.com/963sup/line-mini-app-bot/internal/business/repository/application/port"
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/domain/entity"
@@ -122,7 +122,7 @@ func (s *Store) ObserveGroup(ctx context.Context, o repositoryentity.GroupObserv
 		}
 		seen := map[string]bool{}
 		for _, user := range o.Users {
-			if !identitydomain.ValidUserID(user) || seen[user] {
+			if !identity.ValidUserID(user) || seen[user] {
 				continue
 			}
 			seen[user] = true
@@ -166,7 +166,7 @@ func (s *Store) GetVisible(ctx context.Context, actor, id string) (repositoryent
 }
 
 func (s *Store) visible(ctx context.Context, actor, id string, includeGroup bool) (result repositoryentity.Repository, err error) {
-	if !repositoryentity.ValidID(id) || !identitydomain.ValidUserID(actor) {
+	if !repositoryentity.ValidID(id) || !identity.ValidUserID(actor) {
 		return result, repositoryentity.ErrNotFound
 	}
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {

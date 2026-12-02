@@ -3,7 +3,7 @@ package identityhttp
 import (
 	"encoding/json"
 	"errors"
-	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
+	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/internal/domain"
 	"io"
 	"mime"
 	"net/http"

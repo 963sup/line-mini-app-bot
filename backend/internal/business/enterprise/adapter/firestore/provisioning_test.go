@@ -81,7 +81,7 @@ func TestProvisioningReplayRevalidatesLifecycle(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			handler := enterprisehttp.Handler{Store: enterprisedb.Store{DB: db, Channel: root.ID, Role: (membershipdb.Store{EnterpriseScope: enterprisedb.MembershipScope}).EnterpriseRole}, Auth: provisioningAuth{actor}}
+			handler := enterprisehttp.Handler{ErrorResponses: enterprisehttp.ErrorResponses(), Store: enterprisedb.Store{DB: db, Channel: root.ID, Role: (membershipdb.Store{EnterpriseScope: enterprisedb.MembershipScope}).EnterpriseRole}, Auth: provisioningAuth{actor}}
 			request := httptest.NewRequest(http.MethodPost, "/api/v1/enterprises", strings.NewReader(`{"name":"Retry name"}`))
 			request.Header.Set("Content-Type", "application/json")
 			response := httptest.NewRecorder()

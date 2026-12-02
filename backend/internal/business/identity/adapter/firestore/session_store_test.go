@@ -6,7 +6,7 @@ import (
 	"errors"
 	identityhttp "github.com/963sup/line-mini-app-bot/internal/business/identity/adapter/http"
 	identityline "github.com/963sup/line-mini-app-bot/internal/business/identity/adapter/line"
-	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
+	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/internal/domain"
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	lineplatform "github.com/963sup/line-mini-app-bot/internal/platform/line"
