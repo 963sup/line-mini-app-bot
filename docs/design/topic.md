@@ -13,13 +13,18 @@
 ## 主體、資源與所有權
 
 - **Actor**。提案中的主題讀者及有 Repository 管理資格的操作者。
-- **Resource**。主題名稱、slug、主題頁及庫與主題的關聯。
+- **Resource**。主題名稱、slug、描述、主題頁及庫與主題的關聯。
 
 ## 操作、流程與授權
 
 - **Behavior**。現有骨架依 slug 查詢。增加或移除關聯及主題瀏覽為提案。
 - **Workflow**。提案流程先驗權設定主題，再經 Topic 頁讀取可見儲存庫。
 - **Authorization**。提案中連結寫入須有對應庫管理權，讀取套用各庫可見性。
+
+### 主題入口（提案）
+
+- [Explore](explore.md) 的 Topics 導覽提供主題瀏覽。點選主題後，依 slug 開啟主題頁，查看名稱、描述與可見的相關儲存庫。
+- [Search](search.md) 的 Topics 分類依關鍵字查找主題。Repositories 分類可透過 `topic:` 篩選帶有該主題的儲存庫。
 
 ### 責任與授權
 

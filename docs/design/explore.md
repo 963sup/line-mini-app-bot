@@ -3,10 +3,10 @@
 ## 目標、需求與範圍
 
 - **Objective**。讓已登入使用者探索允許發現的儲存庫。
-- **Requirements**。現行支援按名稱搜尋與續頁，擴充使用者與主題搜尋屬提案。
+- **Requirements**。現行支援按名稱搜尋與續頁，推薦、主題與趨勢導覽屬提案。
 - **Boundary**。Explore 擁有瀏覽與 HTTP 入口，Search 和 Repository 分掌查詢與曝光候選。
 
-已登入者可從 MINI App 側欄的「探索儲存庫」進入搜尋，按名稱查詢啟用且開放探索的 Repository 摘要。Explore 的 HTTP 入口委派給 Search 用例。服務只接受 repository 類型，正規化關鍵字後在每頁候選中比對名稱，回傳 ID 與顯示名稱。進入資源詳情另行驗權。[公開查詢契約](../../api/contract/explore/draft.yaml) · [用例與測試](../../backend/internal/business/search/application/query/)
+已登入者可從 MINI App 側欄的「探索」進入搜尋，按名稱查詢啟用且開放探索的 Repository 摘要。Explore 的 HTTP 入口委派給 Search 用例。服務只接受 repository 類型，正規化關鍵字後在每頁候選中比對名稱，回傳 ID 與顯示名稱。進入資源詳情另行驗權。[公開查詢契約](../../api/contract/explore/draft.yaml) · [用例與測試](../../backend/internal/business/search/application/query/)
 
 ### 實作計畫（提案）
 
@@ -16,7 +16,7 @@
 
 | 模組    | 第一個可驗收的用例                           | 需要補齊的接線                                                            |
 | ------- | -------------------------------------------- | ------------------------------------------------------------------------- |
-| Explore | 以正常頁面入口切換儲存庫與使用者搜尋         | 頁面與側欄 → 具類型的 API client → Search；依類型呈現結果、錯誤與續頁     |
+| Explore | 從全站搜尋入口切換儲存庫與使用者分類         | 頁面與側欄 → 具類型的 API client → Search；依類型呈現結果、錯誤與續頁     |
 | Search  | 按已登入者、查詢類型與名稱取得一頁可見摘要   | HTTP 契約與 handler → 查詢服務 → Repository 與帳號來源；由 bootstrap 組裝 |
 | Topic   | 綁定主題後，以 slug 讀取含可見儲存庫的主題頁 | Repository 設定入口 → 授權與關聯寫入 → Topic 讀取來源 → API 與頁面        |
 
@@ -30,7 +30,15 @@
 
 #### 產品範圍
 
-Explore 負責 MINI App 的發現入口與導覽。關鍵字查詢交給 [Search](search.md)，主題瀏覽與儲存庫的主題關聯依 [Topic](topic.md)。首版提供儲存庫與使用者兩類搜尋，後續在首頁加入主題入口與近期更新的可見儲存庫。
+Explore 負責 MINI App 的發現入口與導覽。雛型參考 GitHub 的 Explore、Topics 與 Trending。關鍵字查詢由 MINI App 的全站 [Search](search.md) 入口提供。
+
+| 導覽     | 中文 | 雛型內容                                                                           |
+| -------- | ---- | ---------------------------------------------------------------------------------- |
+| Explore  | 探索 | 推薦熱門或與使用者興趣相關的儲存庫與主題。                                         |
+| Topics   | 主題 | 依主題瀏覽，開啟主題頁後查看可見的相關儲存庫。                                     |
+| Trending | 趨勢 | 切換儲存庫（Repositories）與開發者（Developers）榜單，時間篩選為今天、本週、本月。 |
+
+推薦與榜單依資源當下的可見性過濾。個人化訊號、熱門評分與時間區間的計算方式待決。[GitHub Explore](https://github.com/explore) · [GitHub Topics](https://github.com/topics) · [GitHub Trending](https://github.com/trending)
 
 以 GitHub 的 Repository 可見性與搜尋為參考。Explore 首頁提供可探索的儲存庫，搜尋結果顯示「擁有者／儲存庫名稱」以區分同名資源，點開後進入 Repository 詳情。可見性由 Repository 管理，搜尋和詳情共用同一套讀取政策。參考 [GitHub 的儲存庫可見性](https://docs.github.com/en/repositories/creating-and-managing-repositories/about-repositories#about-repository-visibility)。
 
@@ -46,9 +54,9 @@ Explore 負責 MINI App 的發現入口與導覽。關鍵字查詢交給 [Search
 | State         | 只有啟用且對已登入者開放的儲存庫能進入 Explore。轉回私人後，新查詢與舊游標續頁都應排除，非成員的總覽連結也應拒絕。 |
 | Event         | 曝光變更的稽核由 Repository 負責。若既有交易支援事件紀錄，應一併保存行為人、資源、前後狀態和時間。                 |
 
-#### 使用者搜尋（首版）
+#### 個人檔案與曝光（提案）
 
-Explore 同時提供「儲存庫」和「使用者」兩個搜尋分頁。使用者分頁按顯示名稱及提案中的唯一站內帳號名稱搜尋，點選後開啟唯讀個人檔案。網址與結果識別採用站內公開識別，避免同名或更名造成誤認。
+全站搜尋的「使用者」分類可按顯示名稱及提案中的唯一站內帳號名稱搜尋，點選個人帳號後開啟唯讀個人檔案。網址與結果識別採用站內公開識別，避免同名或更名造成誤認。
 
 個人檔案預設私人，由帳號本人選擇是否對已登入者開放。帳號領域負責可見性與公開欄位，Explore 只讀取最小摘要。首版摘要限公開帳號名稱與顯示名稱。電子郵件、LINE 識別、聯絡方式與私人關係資料排除於搜尋和唯讀檔案之外。個人可見性與 Repository 可見性各自管理。
 
@@ -58,8 +66,9 @@ Explore 同時提供「儲存庫」和「使用者」兩個搜尋分頁。使用
 
 1. **Repository 可見性與契約。** 先確認委派管理權及唯讀總覽欄位，再接上設定寫入與總覽授權。驗收涵蓋無權限、版本衝突、重複提交和撤回。既有 `discoverable=true` 只表示目前的搜尋曝光，遷移時須另行取得總覽公開的同意。
 2. **Explore 讀取與 Mini App。** 沿用現有查詢及來源 adapter，補上擁有者標籤、同名區分與總覽連結。驗收涵蓋舊資料維持私人、撤回後再搜尋與續頁、舊連結遭拒、空頁仍可續查，以及成員資料與受限內容維持原授權。
-3. **使用者搜尋與個人檔案。** 在帳號領域提供搜尋摘要及檔案查詢，並在 Explore 契約增加 `user` 類型與使用者分頁。依查詢類型隔離游標。驗收涵蓋同名帳號、私人或停用帳號不列出、非本人無法更改可見性、撤回後舊連結遭拒，以及回應不含私人欄位。首版交付須同時包含使用者與儲存庫。
-4. **主題瀏覽。** [Topic](topic.md) 支援設定及查詢關聯後，Explore 再加入主題入口，並由 [Search](search.md) 提供主題搜尋與篩選。組織與企業的曝光政策另行確認。
+3. **使用者搜尋與個人檔案。** 在帳號領域提供搜尋摘要及檔案查詢，並接通全站搜尋的使用者分類。依查詢類型隔離游標。驗收涵蓋同名帳號、私人或停用帳號不列出、非本人無法更改可見性、撤回後舊連結遭拒，以及回應不含私人欄位。首批搜尋分類為儲存庫與使用者。
+4. **主題瀏覽。** [Topic](topic.md) 支援設定及查詢關聯後，Explore 再加入主題入口，並由 [Search](search.md) 提供主題搜尋與篩選。組織帳號的曝光政策另行確認。
+5. **推薦與趨勢。** 確定排序訊號與時間區間後，再接上推薦及趨勢榜單。驗收涵蓋榜單類型與區間切換，以及資源撤回曝光後的排除。
 
 ## 主體、資源與所有權
 
@@ -109,7 +118,7 @@ Identity 記錄個人檔案可見性異動，Repository 記錄儲存庫可見性
 
 ### 操作與呼叫端清冊
 
-現行操作是 `searchExplore`，由 MINI App 探索頁呼叫。Explore 負責 HTTP 入口並委派 [Search](search.md) 查詢。使用者搜尋與主題瀏覽仍依本頁的提案追蹤。
+現行操作是 `searchExplore`，由 MINI App 探索頁呼叫。Explore 負責 HTTP 入口並委派 [Search](search.md) 查詢。擴充搜尋分類見 [Search](search.md)，主題瀏覽見 [Topic](topic.md)。
 
 能力鍵為 `explore`。[契約清冊](../../api/contract/capabilities.json)
 
