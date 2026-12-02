@@ -141,9 +141,9 @@ flowchart LR
 
 具 Moderate 或以上角色者可建立與編輯分類，刪除或退役要求 Write 以上，既有正文、留言仍遵守作者規則。格式在有主題後不可原地更換。要改語意須建新分類。投票選項在首票後固定，唯一鍵為 (discussionId,voterId)，投票與計數同交易。問答只可選本題仍可讀的有效留言，撤回被選留言時同交易清除 answerId。討論權使用具名 ParticipateInDiscussions，角色比較不能繞過 Moderate 例外。
 
-舊討論無 categoryId 時讀為本庫「一般」，回填以庫及舊 ID 為鍵並可重跑。分類清單回各格式允許的發文動作；進入新討論頁先選分類，再顯示該格式的必填欄位。投票需要至少兩個不同選項與未來截止時間，使用伺服器時鐘。票數結果不公開個別投票人。GitHub 建立 Poll 的必要輸入為問題及至少兩個選項；本產品加上截止時間，使工程協調能以定稿結果決策，截止前可改票，過期重送不改結果。[GitHub 討論參與與答案](https://docs.github.com/en/discussions/collaborating-with-your-community-using-discussions/participating-in-a-discussion)
+每則討論必須指定所屬庫的有效 categoryId。分類清單回各格式允許的發文動作；進入新討論頁先選分類，再顯示該格式的必填欄位。投票需要至少兩個不同選項與未來截止時間，使用伺服器時鐘。票數結果不公開個別投票人。GitHub 建立 Poll 的必要輸入為問題及至少兩個選項；本產品加上截止時間，使工程協調能以定稿結果決策，截止前可改票，過期重送不改結果。[GitHub 討論參與與答案](https://docs.github.com/en/discussions/collaborating-with-your-community-using-discussions/participating-in-a-discussion)
 
-未投票的舊客戶端仍可讀主文與回覆，不能用一般更新命令更動選項或答案。
+投票與接受答案使用各自的命令，一般更新僅可修改正文等共通欄位。
 
 ### D37
 

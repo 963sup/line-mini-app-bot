@@ -10,24 +10,24 @@ import (
 )
 
 var (
-	ErrOwnerMustTransfer = errors.New("owner must transfer ownership before leaving")
+	ErrLastActiveOwner   = errors.New("the last active owner must remain")
 	ErrDepartureConflict = errors.New("departure request conflicts with an earlier request")
 )
 
 type Roster struct {
-	Name, OwnerID string
-	UserIDs       []string
+	Name            string
+	Owners, UserIDs []string
 }
 
 type Member struct {
-	ID                                          string
-	Owner, Self, CanRemove, CanReceiveOwnership bool
+	ID                     string
+	Owner, Self, CanRemove bool
 }
 
 type Members struct {
-	Name                                               string
-	People                                             []Member
-	CanLeave, CanRemove, IsOwner, CanTransferOwnership bool
+	Name                         string
+	People                       []Member
+	CanLeave, CanRemove, IsOwner bool
 }
 
 type Departure struct {
@@ -42,19 +42,19 @@ func (s Service) ListMembers(ctx context.Context, actor, organization string) (M
 		if err != nil {
 			return err
 		}
-		owner := roster.OwnerID == actor
-		if !owner && !slices.Contains(roster.UserIDs, actor) {
+		owner := slices.Contains(roster.Owners, actor)
+		if !slices.Contains(roster.UserIDs, actor) {
 			return membership.ErrForbidden
 		}
-		result = Members{Name: roster.Name, CanLeave: !owner, CanRemove: owner, IsOwner: owner, CanTransferOwnership: owner}
-		result.People = append(result.People, Member{ID: membership.MemberRef(organization, roster.OwnerID), Owner: true, Self: owner})
-		seen := map[string]bool{roster.OwnerID: true}
+		result = Members{Name: roster.Name, CanLeave: !owner || len(roster.Owners) > 1, CanRemove: owner, IsOwner: owner}
+		seen := map[string]bool{}
 		for _, user := range roster.UserIDs {
 			if user == "" || seen[user] {
 				continue
 			}
 			seen[user] = true
-			result.People = append(result.People, Member{ID: membership.MemberRef(organization, user), Self: user == actor, CanRemove: owner, CanReceiveOwnership: owner})
+			isOwner := slices.Contains(roster.Owners, user)
+			result.People = append(result.People, Member{ID: membership.MemberRef(organization, user), Owner: isOwner, Self: user == actor, CanRemove: owner && !isOwner})
 		}
 		return nil
 	})
@@ -70,11 +70,8 @@ func (s Service) EndMembership(ctx context.Context, actor, organization, targetR
 		if err != nil {
 			return err
 		}
-		if targetRef != "" && actor != roster.OwnerID {
+		if targetRef != "" && !slices.Contains(roster.Owners, actor) {
 			return membership.ErrForbidden
-		}
-		if targetRef != "" && targetRef == membership.MemberRef(organization, roster.OwnerID) {
-			return ErrOwnerMustTransfer
 		}
 		prior, exists, err := w.Departure(organization, actor, requestID)
 		if err != nil {
@@ -88,8 +85,8 @@ func (s Service) EndMembership(ctx context.Context, actor, organization, targetR
 		}
 		target := actor
 		if targetRef == "" {
-			if actor == roster.OwnerID {
-				return ErrOwnerMustTransfer
+			if len(roster.Owners) < 2 && slices.Contains(roster.Owners, actor) {
+				return ErrLastActiveOwner
 			}
 			if !slices.Contains(roster.UserIDs, actor) {
 				return membership.ErrForbidden
@@ -104,6 +101,9 @@ func (s Service) EndMembership(ctx context.Context, actor, organization, targetR
 			}
 			if target == "" {
 				return membership.ErrForbidden
+			}
+			if slices.Contains(roster.Owners, target) {
+				return ErrLastActiveOwner
 			}
 		}
 		return w.SaveDeparture(organization, target, Departure{actor, requestID, targetRef, time.Now()})

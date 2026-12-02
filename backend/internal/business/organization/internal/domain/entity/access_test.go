@@ -17,7 +17,7 @@ func TestAttachEnterprise(t *testing.T) {
 		{name: "disabled", actor: "owner", disabled: true, want: organization.ErrNotFound},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			org := Organization{OwnerUserID: "owner", EnterpriseID: tc.current, Disabled: tc.disabled}
+			org := Organization{EnterpriseID: tc.current, Disabled: tc.disabled}
 			got, err := org.AttachForOwner(tc.actor, "owner", "enterprise")
 			if err != tc.want || err == nil && got.EnterpriseID != "enterprise" || err != nil && got.EnterpriseID != tc.current {
 				t.Fatalf("enterprise ID %q, error %v", got.EnterpriseID, err)

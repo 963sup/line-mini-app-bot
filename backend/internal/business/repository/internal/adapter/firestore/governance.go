@@ -3,13 +3,15 @@ package firestore
 import (
 	"context"
 	"errors"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"cloud.google.com/go/firestore"
 
 	authroles "github.com/963sup/line-mini-app-bot/internal/business/authorization"
+	"github.com/963sup/line-mini-app-bot/internal/business/identity"
 
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/internal/domain/entity"
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
@@ -20,58 +22,196 @@ import (
 )
 
 func (s *Store) requireManager(tx *firestore.Transaction, actor string, r repositoryentity.Repository) error {
-	_, role, err := s.repositoryRole(tx, r, actor)
+	owners, role, err := s.repositoryRole(tx, r, actor)
 	if err != nil {
 		return err
 	}
-	if r.Status != "ACTIVE" || !role.Allows(authroles.ManageRepositoryAccess) {
+	if r.Status != "ACTIVE" || len(owners) == 0 || !role.Allows(authroles.ManageRepositoryAccess) {
 		return repositoryentity.ErrNotFound
 	}
 	return nil
 }
 
-func (s *Store) CreateRepository(ctx context.Context, actor, id, name string, kind repositoryentity.OwnerType, owner string) error {
+func (s *Store) CreateRepository(ctx context.Context, actor, id, name string, kind repositoryentity.OwnerType, owner, slug string) error {
 	name = strings.TrimSpace(name)
-	if !repositoryentity.ValidID(id) || !repositoryentity.ValidTypedOwner(kind, owner) || name == "" || utf8.RuneCountInString(name) > 120 {
+	if !repositoryentity.ValidID(id) || !repositoryentity.ValidTypedOwner(kind, owner) || !repositoryentity.ValidName(name) || !repositoryentity.ValidSlug(slug) {
 		return repositoryentity.ErrInput
 	}
+	if !s.ready() {
+		return repositoryentity.ErrUnavailable
+	}
 	ref := s.repositoryRef(id)
+	receipt := ref.Collection("changes").Doc("1")
 	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		now := time.Now().UTC()
-		d := document{ID: id, OwnerType: string(kind), OwnerID: owner, Name: name, Status: "ACTIVE", Version: 1, CreatedAt: now, UpdatedAt: now}
-		creator := owner
-		if kind == repositoryentity.OwnerOrganization {
-			if s.FormalOwner == nil {
-				return repositoryentity.ErrUnavailable
-			}
-			var err error
-			creator, err = s.FormalOwner(tx, s.channel(), owner)
-			if err != nil {
-				return err
-			}
+		owners, err := s.formalOwners(tx, repositoryentity.Repository{OwnerType: kind, OwnerID: owner})
+		if err != nil {
+			return err
 		}
-		if actor == "" || actor != creator {
+		if actor == "" || !slices.Contains(owners, actor) {
 			return repositoryentity.ErrNotFound
 		}
 		current, err := decode(tx.Get(ref))
 		if err == nil {
-			if current.OwnerType != kind || current.OwnerID != owner || current.Name != name {
+			if current.OwnerType != kind || current.OwnerID != owner {
 				return repositoryentity.ErrConflict
 			}
-			return nil
+			if current.Status == "ACTIVE" {
+				prior, err := tx.Get(receipt)
+				if err != nil && status.Code(err) != codes.NotFound {
+					return err
+				}
+				if err == nil {
+					data := prior.Data()
+					if data["action"] == "created" && data["actorUserId"] == actor && data["name"] == name && data["slug"] == slug {
+						return nil
+					}
+				}
+			}
+			return repositoryentity.ErrConflict
 		}
 		if err != repositoryentity.ErrNotFound {
 			return err
 		}
+		claim := s.repositorySlugRef(kind, owner, slug)
+		if _, err := tx.Get(claim); err == nil {
+			return repositoryentity.ErrSlugTaken
+		} else if status.Code(err) != codes.NotFound {
+			return err
+		}
+		if err := tx.Create(claim, map[string]string{"repositoryId": id}); err != nil {
+			return err
+		}
+		now := time.Now().UTC()
+		d := document{ID: id, OwnerType: string(kind), OwnerID: owner, Name: name, Slug: slug, Status: "ACTIVE", Version: 1, CreatedAt: now, UpdatedAt: now}
 		if err := tx.Create(ref, d); err != nil {
 			return err
 		}
-		if err := tx.Create(ref.Collection("changes").Doc("1"), map[string]any{"action": "created", "actorUserId": actor, "ownerType": string(kind), "ownerId": owner, "at": firestore.ServerTimestamp, "version": int64(1)}); err != nil {
+		if err := tx.Create(receipt, map[string]any{"action": "created", "actorUserId": actor, "ownerType": string(kind), "ownerId": owner, "name": name, "slug": slug, "at": firestore.ServerTimestamp, "version": int64(1)}); err != nil {
 			return err
 		}
 		candidate := s.channel().Collection("repositoryUsers").Doc(firestorekey.Digest([]byte(actor))).Collection("repositories").Doc(id)
 		return tx.Set(candidate, map[string]any{"repositoryId": id})
 	})
+}
+
+func (s *Store) RenameRepository(ctx context.Context, actor, id, name, slug string, version int64) (result repositoryentity.Repository, err error) {
+	if !repositoryentity.ValidID(id) {
+		return result, repositoryentity.ErrNotFound
+	}
+	if !s.ready() {
+		return result, repositoryentity.ErrUnavailable
+	}
+	ref := s.repositoryRef(id)
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		current, err := decode(tx.Get(ref))
+		if err != nil {
+			return err
+		}
+		if err := s.requireManager(tx, actor, current); err != nil {
+			return err
+		}
+		name = strings.TrimSpace(name)
+		if version > 0 && current.Version-1 == version && current.Name == name && current.Slug == slug {
+			receipt, err := tx.Get(ref.Collection("changes").Doc(strconv.FormatInt(current.Version, 10)))
+			if err == nil && receipt.Data()["action"] == "renamed" && receipt.Data()["actorUserId"] == actor &&
+				receipt.Data()["name"] == name && receipt.Data()["slug"] == slug {
+				result = current
+				result.ViewerRole = authroles.RoleAdmin
+				return nil
+			}
+			if err != nil && status.Code(err) != codes.NotFound {
+				return err
+			}
+		}
+		updated, err := current.Rename(version, name, slug, time.Now().UTC())
+		if err != nil {
+			return err
+		}
+		updated.ViewerRole = authroles.RoleAdmin
+		result = updated
+		if updated.Version == current.Version {
+			return nil
+		}
+		if current.Slug != updated.Slug {
+			next := s.repositorySlugRef(current.OwnerType, current.OwnerID, updated.Slug)
+			claim, err := tx.Get(next)
+			if err == nil && (claim.Data()["repositoryId"] != current.ID || claim.Data()["alias"] != true) {
+				return repositoryentity.ErrSlugTaken
+			}
+			if err != nil && status.Code(err) != codes.NotFound {
+				return err
+			}
+			old := s.repositorySlugRef(current.OwnerType, current.OwnerID, current.Slug)
+			prior, err := tx.Get(old)
+			if err != nil {
+				return err
+			}
+			if prior.Data()["repositoryId"] != current.ID || prior.Data()["alias"] == true {
+				return repositoryentity.ErrUnavailable
+			}
+			if err := tx.Set(next, map[string]any{"repositoryId": current.ID}); err != nil {
+				return err
+			}
+			if err := tx.Update(old, []firestore.Update{{Path: "alias", Value: true}}); err != nil {
+				return err
+			}
+		}
+		if err := tx.Update(ref, []firestore.Update{
+			{Path: "name", Value: updated.Name}, {Path: "slug", Value: updated.Slug},
+			{Path: "version", Value: updated.Version}, {Path: "updatedAt", Value: updated.UpdatedAt},
+		}); err != nil {
+			return err
+		}
+		return tx.Create(ref.Collection("changes").Doc(strconv.FormatInt(updated.Version, 10)), map[string]any{
+			"action": "renamed", "actorUserId": actor, "previousSlug": current.Slug,
+			"slug": updated.Slug, "name": updated.Name, "at": firestore.ServerTimestamp, "version": updated.Version,
+		})
+	})
+	return result, err
+}
+
+func (s *Store) repositorySlugRef(kind repositoryentity.OwnerType, owner, slug string) *firestore.DocumentRef {
+	key := firestorekey.Digest([]byte(string(kind) + "/" + owner + "/" + slug))
+	return s.channel().Collection("repositorySlugs").Doc(key)
+}
+
+func (s *Store) ResolveRepository(ctx context.Context, actor string, kind repositoryentity.OwnerType, owner, slug string) (result repositoryentity.Repository, err error) {
+	if !identity.ValidUserID(actor) || !repositoryentity.ValidTypedOwner(kind, owner) || !repositoryentity.ValidSlug(slug) {
+		return result, repositoryentity.ErrNotFound
+	}
+	if !s.ready() {
+		return result, repositoryentity.ErrUnavailable
+	}
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		result, err = s.resolveVisibleRepository(tx, actor, kind, owner, slug)
+		return err
+	}, firestore.ReadOnly)
+	return result, err
+}
+
+func (s *Store) resolveVisibleRepository(tx *firestore.Transaction, actor string, kind repositoryentity.OwnerType, owner, slug string) (repositoryentity.Repository, error) {
+	var empty repositoryentity.Repository
+	snapshot, err := tx.Get(s.repositorySlugRef(kind, owner, slug))
+	if status.Code(err) == codes.NotFound {
+		return empty, repositoryentity.ErrNotFound
+	}
+	if err != nil {
+		return empty, err
+	}
+	claim := snapshot.Data()
+	id, ok := claim["repositoryId"].(string)
+	if !ok || !repositoryentity.ValidID(id) {
+		return empty, repositoryentity.ErrUnavailable
+	}
+	current, err := decode(tx.Get(s.repositoryRef(id)))
+	if err != nil {
+		return empty, err
+	}
+	if current.OwnerType != kind || current.OwnerID != owner ||
+		(current.Slug != slug && claim["alias"] != true) {
+		return empty, repositoryentity.ErrNotFound
+	}
+	return s.authorizeVisible(tx, current, actor, false)
 }
 
 func (s *Store) ChangeLineBinding(ctx context.Context, actor, id, group, request string, linked bool, verifiedUser string) error {

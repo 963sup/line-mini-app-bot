@@ -221,11 +221,7 @@ test("repository without a group ID has no attendance entry", async () => {
   }
 });
 
-for (const query of [
-  `id=${a}`,
-  `repository=${a}`,
-  "liff.state=" + encodeURIComponent(`?repositories=1&repository=${a}`),
-]) {
+for (const query of [`id=${a}`, "liff.state=" + encodeURIComponent(`?menu=repositories&id=${a}`)]) {
   test(`scoped entry only requests its detail and preserves scope after denial/retry: ${query}`, async () => {
     const f = await fixture("/miniapp/repositories?" + query, async (request) => {
       assert.equal(new URL(request.url).pathname, "/api/v1/repositories/" + a);

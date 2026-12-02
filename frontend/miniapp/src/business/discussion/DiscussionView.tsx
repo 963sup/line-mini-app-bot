@@ -4,7 +4,7 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/shared/ui/input_group";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
 import { useRepositoryGuard } from "../repository/NavigationGuard";
 import { useDiscardChanges } from "@/shared/useDiscardChanges";
 import { ReadFeedback } from "@/shared/ReadFeedback";
@@ -27,10 +27,12 @@ type Creation = components["schemas"]["DiscussionCreation"];
 
 export function DiscussionView({
   repositoryId,
+  initialId,
   canParticipate = false,
   canTriage = false,
 }: {
   repositoryId: string;
+  initialId?: string;
   canParticipate?: boolean;
   canTriage?: boolean;
 }) {
@@ -188,6 +190,11 @@ export function DiscussionView({
       );
     });
   }
+  const openInitial = useEffectEvent((id: string) => open(id));
+  useEffect(() => {
+    if (initialId) openInitial(initialId);
+  }, [initialId]);
+
   function openCreateForm() {
     if (
       lock.current ||

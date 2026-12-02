@@ -40,7 +40,11 @@ func TestObservedTeamCanOpenWithLINEAndParentAuthority(t *testing.T) {
 	actor := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	parent := "a5b7ccea-49f7-4b64-b255-9a79ad22b81f"
 	lineMember := false
-	memberships := membershipdb.New(db, root.ID, membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope, OwnerRevision: orgcomposition.OwnerRevision, EnterpriseScope: enterprisecomposition.MembershipScope, TeamParent: MembershipParent})
+	readers := membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope, EnterpriseScope: enterprisecomposition.MembershipScope, TeamParent: MembershipParent}
+	qualification := membershipdb.New(db, root.ID, readers)
+	owners := orgcomposition.New(db, root.ID, orgcomposition.Dependencies{OrganizationMember: qualification.OrganizationMember})
+	readers.EffectiveOwners = owners.EffectiveOwners
+	memberships := membershipdb.New(db, root.ID, readers)
 	store := Store{
 		OrganizationScope: orgcomposition.ResourceScope, EnterpriseScope: enterprisecomposition.ResourceScope, DirectNomination: authorizationdb.DirectNomination, ConsumeBinding: authorizationdb.ConsumeBinding,
 		DB: db, Channel: root.ID, OpenMembership: memberships.OpenTeamMembership, RequireParentManager: memberships.RequireTeamParentManager, TeamMember: memberships.TeamMember,

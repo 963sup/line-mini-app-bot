@@ -66,7 +66,7 @@ Journal 擁有發佈後的工作日誌。新稿以儲存庫為主範圍，舊群
 
 - **Data**。Journal 保存日誌與快照，來源領域保存原資源。
 - **Event**。現有發佈操作保存日誌與收據。直接發送群組摘要仍待接線。
-- **Consistency**。交易核對主庫與名稱快照，舊資料的 payload 讀取沿用相容處理。
+- **Consistency**。交易核對主庫與名稱快照。目標讀寫均採正式 payload。
 
 ## 介面、依賴與時序
 
@@ -128,6 +128,6 @@ flowchart LR
 | 情境           | 預期結果                                                                             | 證據或完成條件                                                                                                                            |
 | -------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | 新稿發佈與分頁 | 在主庫發佈後按範圍與工作日期查閱，不混入其他範圍。                                   | [測試原始碼](../../backend/internal/business/journal/internal/adapter/firestore/store_test.go)中的 `TestPublishingAndScopedPagination`    |
-| 舊群組資料相容 | 舊與新版 payload 均能解碼並保留正確的識別。                                          | [測試原始碼](../../backend/internal/business/journal/internal/adapter/firestore/payload_test.go)中的 `TestPayloadCompatibility`           |
+| 群組資料識別   | 正式 payload 解碼後保留群組與來源識別。                                              | [測試原始碼](../../backend/internal/business/journal/internal/adapter/firestore/payload_test.go)中的 `TestPayloadCompatibility`           |
 | 引用遮蔽       | 沒有來源資格時，今日與明日工作列皆不洩露受限引用。                                   | [測試原始碼](../../backend/internal/business/journal/internal/adapter/firestore/store_test.go)中的 `TestReferenceRedactionCoversBothDays` |
 | 正式渠道       | 由 LINE 啟動撰寫並確認現行發布結果與可分享入口。群組摘要發送依上文的待接線範圍處理。 | **待正式驗收**。需測試群組及正式渠道。                                                                                                    |

@@ -91,7 +91,7 @@ func TestRepositoryCollaborationHTTPAuthorization(t *testing.T) {
 		{personalID, ids["owner"], "USER", ids["owner"]},
 		{otherID, ids["other"], "USER", ids["other"]},
 	} {
-		if err := repos.CreateRepository(ctx, item.actor, item.id, "Repository", item.kind, item.owner); err != nil {
+		if err := repos.CreateRepository(ctx, item.actor, item.id, "Repository", item.kind, item.owner, "fixture-"+item.id); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -354,7 +354,7 @@ func TestRepositoryCollaborationHTTPAuthorization(t *testing.T) {
 		assertUnchanged(t, before)
 		setStatus("ACTIVE")
 		state := root.Collection("resourceMembershipStates").Doc(firestorekey.Encode("organization", org))
-		if _, err := state.Update(ctx, []firestore.Update{{Path: "ownerUserId", Value: ids["successor"]}, {Path: "membershipOwnerVersion", Value: 2}}); err != nil {
+		if _, err := state.Update(ctx, []firestore.Update{{Path: "ownerUserIds", Value: []string{ids["successor"]}}, {Path: "membershipOwnerVersion", Value: 2}}); err != nil {
 			t.Fatal(err)
 		}
 		before = snapshot(t)

@@ -513,8 +513,7 @@
           "memberId",
           "owner",
           "self",
-          "canRemove",
-          "canReceiveOwnership"
+          "canRemove"
         ],
         "properties": {
           "memberId": {
@@ -528,9 +527,6 @@
           },
           "canRemove": {
             "type": "boolean"
-          },
-          "canReceiveOwnership": {
-            "type": "boolean"
           }
         }
       },
@@ -542,7 +538,6 @@
           "canLeave",
           "canRemove",
           "isOwner",
-          "canTransferOwnership",
           "auditHistoryStatus"
         ],
         "properties": {
@@ -562,9 +557,6 @@
             "type": "boolean"
           },
           "isOwner": {
-            "type": "boolean"
-          },
-          "canTransferOwnership": {
             "type": "boolean"
           },
           "auditHistoryStatus": {

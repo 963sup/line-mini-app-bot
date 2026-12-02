@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"github.com/963sup/line-mini-app-bot/internal/business/membership"
+	"slices"
 	"time"
 
 	membershipdomain "github.com/963sup/line-mini-app-bot/internal/business/membership/internal/domain"
@@ -24,7 +25,7 @@ type Store interface {
 }
 
 type Work interface {
-	Organization(id, userID string) (ownerID string, ownerVersion int64, isMember bool, err error)
+	Organization(id, userID string) (owners []string, ownerVersion int64, isMember bool, err error)
 	Invitation(key string) (membershipdomain.Invitation, bool, error)
 	CreateInvitation(key string, invitation membershipdomain.Invitation) error
 	AcceptInvitation(key string, invitation membershipdomain.Invitation, at time.Time) error
@@ -45,11 +46,11 @@ func (s Service) Invite(ctx context.Context, actor, event, organization string) 
 	code := s.Code(actor, event)
 	key := digest(code)
 	err := s.Store.Run(ctx, func(w Work) error {
-		owner, ownerVersion, _, err := w.Organization(organization, actor)
+		owners, ownerVersion, _, err := w.Organization(organization, actor)
 		if err != nil {
 			return err
 		}
-		if owner == "" || owner != actor {
+		if !slices.Contains(owners, actor) {
 			return membership.ErrForbidden
 		}
 		prior, exists, err := w.Invitation(key)
@@ -58,7 +59,7 @@ func (s Service) Invite(ctx context.Context, actor, event, organization string) 
 		}
 		now := time.Now()
 		if exists {
-			if prior.OrganizationID != organization || !prior.CanAccept(owner, ownerVersion, now) {
+			if prior.OrganizationID != organization || !prior.CanAccept(actor, ownerVersion, now) {
 				return ErrUnavailableInvitation
 			}
 			return nil
@@ -88,14 +89,14 @@ func (s Service) acceptAt(ctx context.Context, actor, event, code string, now ti
 		if !exists {
 			return ErrUnavailableInvitation
 		}
-		owner, ownerVersion, member, err := w.Organization(invitation.OrganizationID, actor)
+		owners, ownerVersion, member, err := w.Organization(invitation.OrganizationID, actor)
 		if err != nil {
 			return err
 		}
 		if invitation.AcceptedBy == actor && invitation.AcceptedEvent == event && member {
 			return nil
 		}
-		if !invitation.CanAccept(owner, ownerVersion, now) {
+		if !slices.Contains(owners, invitation.IssuerID) || !invitation.CanAccept(invitation.IssuerID, ownerVersion, now) {
 			return ErrUnavailableInvitation
 		}
 		if member {
@@ -123,11 +124,11 @@ func (s Service) Revoke(ctx context.Context, actor, code string) error {
 		if !exists {
 			return ErrUnavailableInvitation
 		}
-		owner, _, _, err := w.Organization(i.OrganizationID, actor)
+		owners, _, _, err := w.Organization(i.OrganizationID, actor)
 		if err != nil {
 			return err
 		}
-		if owner == "" || owner != actor {
+		if !slices.Contains(owners, actor) {
 			return membership.ErrForbidden
 		}
 		if i.Revoked {

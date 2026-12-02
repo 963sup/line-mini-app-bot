@@ -31,7 +31,7 @@ func TestRepositoryCollaborationLifecycle(t *testing.T) {
 	guest := "22222222-2222-4222-8222-222222222222"
 	first, other := strings.Repeat("a", 32), strings.Repeat("b", 32)
 	for _, id := range []string{first, other} {
-		if err := store.CreateRepository(ctx, owner, id, id, repository.OwnerUser, owner); err != nil {
+		if err := store.CreateRepository(ctx, owner, id, id, repository.OwnerUser, owner, "fixture-"+id); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -86,13 +86,13 @@ func TestRepositoryCollaborationLifecycle(t *testing.T) {
 
 	orgID := "33333333-3333-4333-8333-333333333333"
 	orgRepo := strings.Repeat("c", 32)
-	store.FormalOwner = func(_ *firestore.Transaction, _ *firestore.DocumentRef, id string) (string, error) {
+	store.FormalOwners = func(_ *firestore.Transaction, _ *firestore.DocumentRef, id string) ([]string, error) {
 		if id == orgID {
-			return owner, nil
+			return []string{owner}, nil
 		}
-		return "", nil
+		return nil, nil
 	}
-	if err := store.CreateRepository(ctx, owner, orgRepo, orgRepo, repository.OwnerOrganization, orgID); err != nil {
+	if err := store.CreateRepository(ctx, owner, orgRepo, orgRepo, repository.OwnerOrganization, orgID, "fixture-"+orgRepo); err != nil {
 		t.Fatal(err)
 	}
 	assertPermission(orgRepo, orgID, auth.ViewRepository, false)

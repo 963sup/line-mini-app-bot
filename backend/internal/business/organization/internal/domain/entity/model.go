@@ -6,8 +6,8 @@ type Organization struct {
 	Name         string
 	ID           string
 	EnterpriseID string
-	OwnerUserID  string
-	Disabled     bool
+
+	Disabled bool
 }
 
 // AttachForOwner receives the owner resolved from the resource's current authority.

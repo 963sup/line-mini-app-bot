@@ -61,7 +61,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 		t.Fatal(e)
 	}
 	repository := root.Collection("repositories").Doc(rid)
-	if _, e = repository.Set(ctx, map[string]any{"id": rid, "ownerType": "ORGANIZATION", "ownerId": gid, "status": "ACTIVE", "version": int64(1)}); e != nil {
+	if _, e = repository.Set(ctx, map[string]any{"id": rid, "slug": "fixture-" + rid, "ownerType": "ORGANIZATION", "ownerId": gid, "status": "ACTIVE", "version": int64(1)}); e != nil {
 		t.Fatal(e)
 	}
 	if e := repos.SetCollaboration(ctx, rid, projectOwner, projectMember, "read"); e != nil {
@@ -275,7 +275,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	if _, e = membershiptest.Organization(ctx, sourceOrg, sourceOwner, projectOwner); e != nil {
 		t.Fatal(e)
 	}
-	if _, e = second.Set(ctx, map[string]any{"id": secondID, "ownerType": "ORGANIZATION", "ownerId": otherOwner, "status": "ACTIVE", "version": 1}); e != nil {
+	if _, e = second.Set(ctx, map[string]any{"id": secondID, "slug": "fixture-" + secondID, "ownerType": "ORGANIZATION", "ownerId": otherOwner, "status": "ACTIVE", "version": 1}); e != nil {
 		t.Fatal(e)
 	}
 	if _, e = second.Collection("issues").Doc(iid).Set(ctx, map[string]any{"schemaVersion": 1, "id": iid, "repositoryId": secondID, "title": "Second group issue", "state": "open"}); e != nil {

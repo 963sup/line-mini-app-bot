@@ -23,16 +23,17 @@ import (
 )
 
 type Dependencies struct {
-	ConsumeBinding      func(*firestore.Transaction, *firestore.DocumentRef, auth.Binding, time.Time, string) error
-	OwnedOrganizations  func(context.Context, string) ([]string, error)
-	FormalOwner         func(*firestore.Transaction, *firestore.DocumentRef, string) (string, error)
-	ActiveAccount       func(*firestore.Transaction, string) (bool, error)
-	OrganizationVisible func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
-	VerifyGroupMember   func(context.Context, string, string) (bool, error)
-	CountIssues         func(*firestore.Transaction, *firestore.DocumentRef) (repository.IssueCounts, error)
-	CountDiscussions    func(*firestore.Transaction, *firestore.DocumentRef) (int64, error)
-	CountMilestones     func(*firestore.Transaction, *firestore.DocumentRef) (int64, error)
-	CountProjects       func(*firestore.Transaction, string, string, string) (int64, error)
+	ConsumeBinding        func(*firestore.Transaction, *firestore.DocumentRef, auth.Binding, time.Time, string) error
+	OwnedOrganizations    func(context.Context, string) ([]string, error)
+	FormalOwners          func(*firestore.Transaction, *firestore.DocumentRef, string) ([]string, error)
+	ActiveAccount         func(*firestore.Transaction, string) (bool, error)
+	OrganizationVisible   func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
+	VerifyGroupMember     func(context.Context, string, string) (bool, error)
+	CheckResourceLocation func(*firestore.Transaction, *firestore.DocumentRef, repository.NumberedResource) error
+	CountIssues           func(*firestore.Transaction, *firestore.DocumentRef) (repository.IssueCounts, error)
+	CountDiscussions      func(*firestore.Transaction, *firestore.DocumentRef) (int64, error)
+	CountMilestones       func(*firestore.Transaction, *firestore.DocumentRef) (int64, error)
+	CountProjects         func(*firestore.Transaction, string, string, string) (int64, error)
 }
 
 type Repositories struct {
@@ -44,8 +45,8 @@ type Repositories struct {
 func New(client *firestore.Client, channel string, deps Dependencies) *Repositories {
 	r := &Repositories{store: repodb.Store{
 		Client: client, ChannelID: channel, ConsumeBinding: deps.ConsumeBinding,
-		OwnedOrganizations: deps.OwnedOrganizations, FormalOwner: deps.FormalOwner, ActiveAccount: deps.ActiveAccount,
-		OrganizationVisible: deps.OrganizationVisible, CountIssues: deps.CountIssues,
+		OwnedOrganizations: deps.OwnedOrganizations, FormalOwners: deps.FormalOwners, ActiveAccount: deps.ActiveAccount,
+		OrganizationVisible: deps.OrganizationVisible, CheckResourceLocation: deps.CheckResourceLocation, CountIssues: deps.CountIssues,
 		CountDiscussions: deps.CountDiscussions, CountMilestones: deps.CountMilestones, CountProjects: deps.CountProjects,
 	}}
 	r.catalog = repoapp.Service{Store: &r.store, Governance: &r.store, Collaborations: &r.store, AddressWriter: &r.store, VerifyGroupMember: deps.VerifyGroupMember}
@@ -96,8 +97,8 @@ func (r *Repositories) CreateNumberedResource(ctx context.Context, command repos
 	return r.store.CreateNumberedResource(ctx, command, create)
 }
 
-func (r *Repositories) CreateRepository(ctx context.Context, actor, id, name, ownerType, owner string) error {
-	return r.store.CreateRepository(ctx, actor, id, name, repoentity.OwnerType(ownerType), owner)
+func (r *Repositories) CreateRepository(ctx context.Context, actor, id, name, ownerType, owner, slug string) error {
+	return r.store.CreateRepository(ctx, actor, id, name, repoentity.OwnerType(ownerType), owner, slug)
 }
 
 func (r *Repositories) SetCollaboration(ctx context.Context, id, actor, target string, role auth.RepositoryRole) error {

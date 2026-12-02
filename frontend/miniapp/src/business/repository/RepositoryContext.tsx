@@ -1,10 +1,37 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { components } from "@repo/api-client";
 import { useSession } from "../../identity/Session";
 import { errorMessage, useLatestRequest } from "../../shared/http/lifecycle";
 
 type Repository = components["schemas"]["Repository"];
-type Route = { ready: boolean; scope: string; selected: string };
+type LocationKind = "issues" | "discussions";
+type RepositoryPath = {
+  ownerType: "user" | "organization";
+  ownerKey: string;
+  slug: string;
+  source?: { kind: LocationKind; number: string };
+};
+type Route = { ready: boolean; scope: string; selected: string; resourcePath?: RepositoryPath };
+type ResolvedLocation = {
+  repositoryId: string;
+  canonicalUrl: string;
+  source?: { kind: LocationKind; id: string };
+};
+
+function repositoryLocation(path: string): RepositoryPath | undefined {
+  const parts =
+    /^\/(u|o)\/([a-f0-9-]{36})\/([a-z0-9-]{1,63})(?:\/(issues|discussions)\/([1-9][0-9]{0,15}))?$/.exec(
+      path,
+    );
+  if (!parts) return;
+  const [, prefix, ownerKey, slug, kind, number] = parts;
+  return {
+    ownerType: prefix === "u" ? "user" : "organization",
+    ownerKey,
+    slug,
+    source: kind === "issues" || kind === "discussions" ? { kind, number } : undefined,
+  };
+}
 type Catalog = {
   owner: string;
   items: Repository[];
@@ -40,20 +67,100 @@ const emptyDetail: Detail = {
 
 function repositoryRoute(): Route {
   const params = new URLSearchParams(location.search);
-  let scope = params.get("id") || params.get("repository") || "";
+  let resourcePath = repositoryLocation(location.pathname);
+  let scope = params.get("id") || "";
   try {
     const nested = params.get("liff.state");
     if (nested) {
-      const query = new URL(nested, location.origin).searchParams;
-      scope ||= query.get("id") || query.get("repository") || "";
+      const url = new URL(nested, location.origin);
+      if (url.origin === location.origin) {
+        resourcePath ||= repositoryLocation(url.pathname);
+        scope ||= url.searchParams.get("id") || "";
+      }
     }
   } catch {}
-  return { ready: true, scope, selected: scope || params.get("selected") || "" };
+  return resourcePath
+    ? { ready: false, scope: "", selected: "", resourcePath }
+    : { ready: true, scope, selected: scope || params.get("selected") || "" };
 }
 
 function useRepositoryState(workflow: string) {
   const { user, epoch, request } = useSession();
-  const [route, setRoute] = useState<Route>({ ready: false, scope: "", selected: "" });
+  const [input, setRoute] = useState<Route>({ ready: false, scope: "", selected: "" });
+  const actor = user ? `${epoch}:${user.userId}` : "";
+  const deepLink = input.resourcePath;
+  const [resolution, setResolution] = useState<{
+    actor: string;
+    path: RepositoryPath;
+    value?: ResolvedLocation;
+    error?: string;
+  }>();
+  const [retryLocation, setRetryLocation] = useState(0);
+  const { run: resolveLocation, cancel: cancelLocation } = useLatestRequest();
+  const currentResolution =
+    deepLink && resolution?.actor === actor && resolution.path === deepLink
+      ? resolution
+      : undefined;
+  const target = currentResolution?.value;
+  const targetId = target?.repositoryId || "";
+  const route = useMemo(
+    () => (targetId ? { ready: true, scope: targetId, selected: targetId } : input),
+    [input, targetId],
+  );
+
+  useEffect(() => {
+    if (!actor || !deepLink) return;
+    setResolution(undefined);
+    void resolveLocation(
+      async (signal): Promise<ResolvedLocation> => {
+        const { source, ...path } = deepLink;
+        if (source) {
+          const located = await request(
+            (client, s) =>
+              client.GET(
+                "/api/v1/owners/{ownerType}/{ownerKey}/repositories/{slug}/{kind}/{number}",
+                { signal: s, params: { path: { ...path, ...source } } },
+              ),
+            { signal },
+          );
+          return {
+            repositoryId: located.repositoryId,
+            canonicalUrl: located.canonicalUrl,
+            source: { kind: source.kind, id: located.id },
+          };
+        }
+        const repository = await request(
+          (client, s) =>
+            client.GET("/api/v1/owners/{ownerType}/{ownerKey}/repositories/{slug}", {
+              signal: s,
+              params: { path },
+            }),
+          { signal },
+        );
+        const prefix = path.ownerType === "user" ? "u" : "o";
+        return {
+          repositoryId: repository.id,
+          canonicalUrl: `/${prefix}/${path.ownerKey}/${repository.slug}`,
+        };
+      },
+      (value) => setResolution({ actor, path: deepLink, value }),
+      (error) => setResolution({ actor, path: deepLink, error: errorMessage(error) }),
+    );
+    return cancelLocation;
+  }, [actor, deepLink, request, resolveLocation, cancelLocation, retryLocation]);
+  useEffect(() => {
+    if (!target || !deepLink) return;
+    const canonical = repositoryLocation(target.canonicalUrl);
+    if (
+      canonical &&
+      canonical.ownerType === deepLink.ownerType &&
+      canonical.ownerKey === deepLink.ownerKey &&
+      canonical.source?.kind === deepLink.source?.kind &&
+      canonical.source?.number === deepLink.source?.number
+    ) {
+      window.history.replaceState(window.history.state, "", target.canonicalUrl);
+    }
+  }, [target, deepLink]);
   const owner = `${epoch}:${user?.userId || ""}:${route.scope}`;
   const [catalogRequested, setCatalogRequested] = useState(false);
   const [catalog, setCatalog] = useState<Catalog>(emptyCatalog);
@@ -204,6 +311,10 @@ function useRepositoryState(workflow: string) {
     if (workflow !== "repositories" && !route.scope) setCatalogRequested(true);
   };
   return {
+    resourceLocation: target?.source,
+    resolvingLocation: !!deepLink && !target,
+    locationStatus: !user ? "請先完成身分驗證。" : currentResolution?.error,
+    retryLocation: () => setRetryLocation((value) => value + 1),
     items,
     busy,
     status,

@@ -39,7 +39,7 @@ func TestRenameLabelPreservesIdentityAndCreationReplay(t *testing.T) {
 	repos := repocomposition.New(c, s.ChannelID, repocomposition.Dependencies{})
 	s.AllowsRepository = repos.AllowsRepository
 	r := repository.ContentScope{ID: strings.Repeat("1", 32), OwnerID: "22222222-2222-4222-8222-222222222222"}
-	if _, err = s.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "ownerType": "USER", "ownerId": r.OwnerID, "status": "ACTIVE", "version": int64(1)}); err != nil {
+	if _, err = s.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "slug": "fixture-" + r.ID, "ownerType": "USER", "ownerId": r.OwnerID, "status": "ACTIVE", "version": int64(1)}); err != nil {
 		t.Fatal(err)
 	}
 	create := func(key, name string) label.Label {
@@ -74,7 +74,7 @@ func TestRenameLabelPreservesIdentityAndCreationReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	other := repository.ContentScope{ID: strings.Repeat("2", 32), OwnerID: writer}
-	if err := repos.CreateRepository(ctx, writer, other.ID, "other", "USER", writer); err != nil {
+	if err := repos.CreateRepository(ctx, writer, other.ID, "other", "USER", writer, "fixture-"+other.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.RenameLabel(ctx, other, writer, label.ID, "delegated", "changed"); !errors.Is(err, labeldomain.ErrNotFound) {

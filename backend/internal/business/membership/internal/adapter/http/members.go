@@ -38,8 +38,8 @@ func (h Handler) serve(w http.ResponseWriter, r *http.Request, ready bool, opera
 	}
 	result, err := operation(r.Context(), actor)
 	switch {
-	case errors.Is(err, membershipapp.ErrOwnerMustTransfer):
-		httptransport.WriteAPIError(w, 409, "owner_must_transfer", "請先移轉組織所有權。")
+	case errors.Is(err, membershipapp.ErrLastActiveOwner):
+		httptransport.WriteAPIError(w, 409, "last_active_owner", "請至少保留一位有效擁有者。")
 	case errors.Is(err, membershipdomain.ErrInvalidQualification):
 		httptransport.WriteAPIError(w, 400, "invalid_input", "請確認成員、角色及資格版本。")
 	case errors.Is(err, membershipdomain.ErrQualificationConflict), errors.Is(err, membershipapp.ErrDepartureConflict):
@@ -63,11 +63,11 @@ func (h Handler) ListOrganizationMembers(w http.ResponseWriter, r *http.Request,
 		}
 		result := publicapi.OrganizationMembers{
 			AuditHistoryStatus: publicapi.AuditHistoryStatusUnavailable,
-			OrganizationName:   roster.Name, CanLeave: roster.CanLeave, CanRemove: roster.CanRemove, IsOwner: roster.IsOwner, CanTransferOwnership: roster.CanTransferOwnership,
+			OrganizationName:   roster.Name, CanLeave: roster.CanLeave, CanRemove: roster.CanRemove, IsOwner: roster.IsOwner,
 			Members: make([]publicapi.OrganizationMember, 0, len(roster.People)),
 		}
 		for _, person := range roster.People {
-			result.Members = append(result.Members, publicapi.OrganizationMember{MemberId: person.ID, Owner: person.Owner, Self: person.Self, CanRemove: person.CanRemove, CanReceiveOwnership: person.CanReceiveOwnership})
+			result.Members = append(result.Members, publicapi.OrganizationMember{MemberId: person.ID, Owner: person.Owner, Self: person.Self, CanRemove: person.CanRemove})
 		}
 		return result, nil
 	})

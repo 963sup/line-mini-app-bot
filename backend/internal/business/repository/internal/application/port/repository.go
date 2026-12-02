@@ -26,7 +26,10 @@ type AddressWriter interface {
 type Governance interface {
 	GroupRepository(context.Context, string, string) (string, error)
 	GetLineBinding(context.Context, string, string) (*string, error)
-	CreateRepository(context.Context, string, string, string, repositoryentity.OwnerType, string) error
+	CreateRepository(ctx context.Context, actor, id, name string, kind repositoryentity.OwnerType, owner, slug string) error
+	RenameRepository(ctx context.Context, actor string, id string, name string, slug string, version int64) (repositoryentity.Repository, error)
+	ResolveRepository(ctx context.Context, actor string, kind repositoryentity.OwnerType, owner, slug string) (repositoryentity.Repository, error)
+	ResolveResourceLocation(ctx context.Context, actor string, ownerType repositoryentity.OwnerType, owner, slug, kind string, number int64) (repositorydto.ResourceLocation, error)
 	ChangeLineBinding(context.Context, string, string, string, string, bool, string) error
 }
 

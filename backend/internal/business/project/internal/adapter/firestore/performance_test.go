@@ -153,7 +153,7 @@ func TestEmulatorPerformanceBaseline(t *testing.T) {
 				if i == size {
 					name = "needle"
 				}
-				batch.Set(root.Collection("repositories").Doc(id), map[string]any{"id": id, "ownerType": "USER", "ownerId": actor, "status": "ACTIVE", "version": 1, "name": name, "discoverable": true})
+				batch.Set(root.Collection("repositories").Doc(id), map[string]any{"id": id, "slug": "fixture-" + id, "ownerType": "USER", "ownerId": actor, "status": "ACTIVE", "version": 1, "name": name, "discoverable": true})
 				batch.Set(parent.Collection("issues").Doc(id), map[string]any{"schemaVersion": 1, "id": id, "repositoryId": rid, "title": "Issue", "state": "completed"})
 				itemID := firestorekey.JSONDigest([]string{"project-repository-reference", pid, rid, "issue", "", id})[:32]
 				batch.Set(project.Collection("items").Doc(itemID), map[string]any{"schemaVersion": 2, "id": itemID, "projectId": pid, "sourceRepositoryId": rid, "sourceType": "issue", "sourceId": id, "createdBy": actor, "createdAt": now})
@@ -230,7 +230,7 @@ func TestMilestoneCountBaseline(t *testing.T) {
 			rid := strings.Repeat("1", 32)
 			parent := channel.Collection("repositories").Doc(rid)
 			actor := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
-			_, err := parent.Create(ctx, map[string]any{"id": rid, "ownerType": "USER", "ownerId": actor, "status": "ACTIVE", "version": 1})
+			_, err := parent.Create(ctx, map[string]any{"id": rid, "slug": "fixture-" + rid, "ownerType": "USER", "ownerId": actor, "status": "ACTIVE", "version": 1})
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -7,6 +7,7 @@ import { Shell } from "./shell_fixture";
 import { fixture as workflowFixture, flush as flushWorkflow } from "./workflow_fixture";
 import { CreateRepository } from "../src/business/repository/Governance";
 import { RepositoryInsightsView } from "../src/business/repository/insights/RepositoryInsightsView";
+import { RepositoryProvider, useRepositories } from "../src/business/repository/RepositoryContext";
 import { RepositoryView } from "../src/business/repository/RepositoryView";
 
 const rid = "a".repeat(32),
@@ -1086,6 +1087,7 @@ for (const ownerType of ["USER", "ORGANIZATION"] as const) {
       const form = document.querySelector("form")!;
       await act(async () => {
         form.querySelector<HTMLInputElement>('input[name="name"]')!.value = "工程庫";
+        form.querySelector<HTMLInputElement>('input[name="slug"]')!.value = "project-files";
         if (ownerType === "ORGANIZATION") {
           const select = form.querySelector<HTMLSelectElement>('select[name="owner"]')!;
           select.value = "organization";
@@ -1105,6 +1107,7 @@ for (const ownerType of ["USER", "ORGANIZATION"] as const) {
       assert.equal(writes.length, 1);
       assert.deepEqual(writes[0].body, {
         name: "工程庫",
+        slug: "project-files",
         ownerType,
         ownerId: ownerType === "USER" ? actor : organization,
       });
@@ -1121,6 +1124,96 @@ for (const ownerType of ["USER", "ORGANIZATION"] as const) {
     }
   });
 }
+
+test("repository creation lets the owner edit a rejected slug", async () => {
+  const writes: string[] = [];
+  const opened: string[] = [];
+  const f = await workflowFixture(
+    <CreateRepository
+      actor="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+      open={(id) => opened.push(id)}
+    />,
+    "",
+    async (request, next) => {
+      if (request.method !== "PUT") return next(request);
+      const { slug } = (await request.json()) as { slug: string };
+      writes.push(slug);
+      if (slug === "already-used")
+        return Response.json(
+          {
+            error: {
+              code: "repository_slug_taken",
+              message: "此擁有者已使用這個網址名稱。",
+              retrySameRequest: false,
+            },
+          },
+          { status: 409 },
+        );
+      return new Response(null, { status: 204 });
+    },
+  );
+  try {
+    const form = document.querySelector("form")!;
+    const slug = form.querySelector<HTMLInputElement>('input[name="slug"]')!;
+    form.querySelector<HTMLInputElement>('input[name="name"]')!.value = "工程庫";
+    await act(async () => {
+      slug.value = "already-used";
+      pressButton(form.querySelector("button")!);
+      await flushWorkflow();
+    });
+    assert.match(form.textContent!, /已使用這個網址名稱/);
+    assert.deepEqual(opened, []);
+    assert.equal(slug.matches(":disabled"), false);
+    await act(async () => {
+      slug.value = "another-name";
+      pressButton(form.querySelector("button")!);
+      await flushWorkflow();
+    });
+    assert.deepEqual(writes, ["already-used", "another-name"]);
+    assert.equal(opened.length, 1);
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("numbered repository resolution cannot replace the URL after logout", async () => {
+  const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const oldLocation = `/u/${owner}/former-name/issues/1`;
+  const canonicalUrl = `/u/${owner}/current-name/issues/1`;
+  let respond!: (value: Response) => void;
+  const pending = new Promise<Response>((resolve) => {
+    respond = resolve;
+  });
+  const lookup = `/api/v1/owners/user/${owner}/repositories/former-name/issues/1`;
+  function Probe() {
+    const repository = useRepositories();
+    return <output id="location-id">{repository.resourceLocation?.id}</output>;
+  }
+  const f = await workflowFixture(
+    <RepositoryProvider workflow="repositories">
+      <Probe />
+    </RepositoryProvider>,
+    "?liff.state=" + encodeURIComponent(oldLocation),
+    async (request, next) => (new URL(request.url).pathname === lookup ? pending : next(request)),
+  );
+  try {
+    assert.ok(f.requests.some((request) => new URL(request.url).pathname === lookup));
+    const original = window.location.href;
+    await f.click("logout");
+    await act(async () => {
+      respond(Response.json({ id, repositoryId: rid, canonicalUrl }));
+      await flushWorkflow();
+    });
+    assert.equal(window.location.href, original);
+    assert.equal(f.node("location-id").textContent, "");
+    assert.equal(
+      f.requests.some((request) => new URL(request.url).pathname === `/api/v1/repositories/${rid}`),
+      false,
+    );
+  } finally {
+    await f.dispose();
+  }
+});
 
 for (const action of ["author", "triage", "reader"] as const) {
   test(`discussion edit capabilities keep content and classification separate: ${action}`, async () => {

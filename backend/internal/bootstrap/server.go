@@ -3,6 +3,7 @@ package bootstrap
 import (
 	attendancecomposition "github.com/963sup/line-mini-app-bot/internal/business/attendance/composition"
 	discussioncomposition "github.com/963sup/line-mini-app-bot/internal/business/discussion/composition"
+	identitycomposition "github.com/963sup/line-mini-app-bot/internal/business/identity/composition"
 	issuecomposition "github.com/963sup/line-mini-app-bot/internal/business/issue/composition"
 	objectcomposition "github.com/963sup/line-mini-app-bot/internal/business/object/composition"
 	repocomposition "github.com/963sup/line-mini-app-bot/internal/business/repository/composition"
@@ -151,10 +152,10 @@ func runServer(listen func(*http.ServeMux) error) (resultErr error) {
 		return err
 	}
 	membershipLookup := lineMembership(accounts, lineConfig.token, time.Second, httptransport.TraceTransport{})
-	memberships := newMembershipStore(db, lineConfig.channel)
+	memberships := newMembershipStore(db, lineConfig.channel, identitycomposition.ActiveAccountLookup(db))
 	var repositoryOwners *orgcomposition.Organization
 	if sessions != nil && lineConfig.channel != "" {
-		ownerContext := orgcomposition.New(db, lineConfig.channel, orgcomposition.Dependencies{ParentIDs: membershipdb.ParentIDs, OrganizationMember: memberships.OrganizationMember})
+		ownerContext := orgcomposition.New(db, lineConfig.channel, orgcomposition.Dependencies{ParentIDs: membershipdb.ParentIDs, OrganizationMember: memberships.OrganizationMember, ActiveAccount: identitycomposition.ActiveAccountLookup(db)})
 		repositoryOwners = ownerContext
 	}
 	var verifyRepositoryMember func(context.Context, string, string) (bool, error)
@@ -192,10 +193,10 @@ func runServer(listen func(*http.ServeMux) error) (resultErr error) {
 			WriteRole: membershipdb.WriteEnterpriseRole, OtherOwner: membershipdb.HasOtherEnterpriseOwner,
 			Role: memberships.EnterpriseRole, Open: membershipdb.OpenEnterprise, ParentIDs: membershipdb.ParentIDs,
 		})
-		organizationEntry = orgcomposition.New(db, channel, orgcomposition.Dependencies{OpenOrganization: membershipdb.OpenOrganization, FormalRoster: membershipdb.OrganizationRoster, ParentIDs: membershipdb.ParentIDs, EnterpriseNavigation: enterpriseEntry.NavigationFacts, EnterpriseScope: enterprisecomposition.ResourceScope, OrganizationMember: memberships.OrganizationMember, CanCreateEnterprise: enterprisecomposition.CanStartCreation, CreateEnterprise: enterpriseEntry.CreateFromConversation})
+		organizationEntry = orgcomposition.New(db, channel, orgcomposition.Dependencies{OpenOrganization: membershipdb.OpenOrganization, FormalRoster: membershipdb.OrganizationRoster, ActiveAccount: identitycomposition.ActiveAccountLookup(db), ParentIDs: membershipdb.ParentIDs, EnterpriseNavigation: enterpriseEntry.NavigationFacts, EnterpriseScope: enterprisecomposition.ResourceScope, OrganizationMember: memberships.OrganizationMember, CanCreateEnterprise: enterprisecomposition.CanStartCreation, CreateEnterprise: enterpriseEntry.CreateFromConversation})
 		teamEntry = teamcomposition.New(db, channel, teamcomposition.Dependencies{
 			OrganizationScope: orgcomposition.ResourceScope, EnterpriseScope: enterprisecomposition.ResourceScope, DirectNomination: authorizationdb.DirectNomination, ConsumeBinding: authorizationdb.ConsumeBinding,
-			EnterpriseRole: memberships.EnterpriseRole, OrganizationOwner: organizationEntry.FormalOwner,
+			EnterpriseRole: memberships.EnterpriseRole, OrganizationOwner: organizationEntry.FormalOwners,
 			OrganizationMember: memberships.OrganizationMember,
 			TeamMember:         memberships.TeamMember,
 			OpenMembership:     memberships.OpenTeamMembership, RequireParentManager: memberships.RequireTeamParentManager,

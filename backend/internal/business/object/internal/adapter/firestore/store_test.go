@@ -81,7 +81,7 @@ func emulatorStore(t *testing.T) (context.Context, *Store, repository.ContentSco
 	repositories := repositoryPermissions(store)
 	store.CheckSpaceAssignment = repocomposition.CheckSpaceAssignment
 	store.AllowsRepository = repositories.AllowsRepository
-	if _, err := store.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "ownerType": "ORGANIZATION", "ownerId": r.OwnerID, "version": 1, "status": "ACTIVE"}); err != nil {
+	if _, err := store.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "slug": "fixture-" + r.ID, "ownerType": "ORGANIZATION", "ownerId": r.OwnerID, "version": 1, "status": "ACTIVE"}); err != nil {
 		t.Fatal(err)
 	}
 	for _, actor := range []string{objectContributor, objectOperator, templateAuthor, templateReader} {
@@ -93,7 +93,7 @@ func emulatorStore(t *testing.T) (context.Context, *Store, repository.ContentSco
 }
 
 func repositoryPermissions(store *Store) *repocomposition.Repositories {
-	return repocomposition.New(store.Client, store.ChannelID, repocomposition.Dependencies{FormalOwner: (orgcomposition.New(nil, "", orgcomposition.Dependencies{OrganizationMember: (membershipdb.New(nil, "", membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope})).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs})).FormalOwner})
+	return repocomposition.New(store.Client, store.ChannelID, repocomposition.Dependencies{FormalOwners: (orgcomposition.New(nil, "", orgcomposition.Dependencies{OrganizationMember: (membershipdb.New(nil, "", membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope})).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs})).FormalOwners})
 }
 
 type candidateActor string
@@ -117,7 +117,7 @@ func TestCandidateExtractionRechecksRepositoryAccessBeforeProvider(t *testing.T)
 	repos := repositoryPermissions(store)
 	const stranger = "22222222-2222-4222-8222-222222222222"
 	const foreign = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-	if err := repos.CreateRepository(ctx, stranger, foreign, "Other tenant", "USER", stranger); err != nil {
+	if err := repos.CreateRepository(ctx, stranger, foreign, "Other tenant", "USER", stranger, "fixture-"+foreign); err != nil {
 		t.Fatal(err)
 	}
 	if err := repos.SetCollaboration(ctx, local.ID, objectOwner, objectOperator, "read"); err != nil {
@@ -273,7 +273,7 @@ func TestEmulatorConcurrentCreationAndReceiptReplay(t *testing.T) {
 	}
 	other := r
 	other.ID = "cccccccccccccccccccccccccccccccc"
-	if _, err := store.repositoryRef(other.ID).Set(ctx, map[string]any{"id": other.ID, "ownerType": "ORGANIZATION", "ownerId": other.OwnerID, "version": 1, "status": "ACTIVE"}); err != nil {
+	if _, err := store.repositoryRef(other.ID).Set(ctx, map[string]any{"id": other.ID, "slug": "fixture-" + other.ID, "ownerType": "ORGANIZATION", "ownerId": other.OwnerID, "version": 1, "status": "ACTIVE"}); err != nil {
 		t.Fatal(err)
 	}
 	independent, err := store.Create(ctx, other, objectOwner, "same-creation-key-0001", content)
@@ -286,8 +286,8 @@ func TestEmulatorContainerAndReceiptFailuresDoNotWrite(t *testing.T) {
 	ctx, store, r := emulatorStore(t)
 	parent := store.repositoryRef(r.ID)
 	for _, mutation := range []map[string]any{
-		{"id": r.ID, "ownerType": "ORGANIZATION", "ownerId": r.OwnerID, "version": 1, "status": "INACTIVE"},
-		{"id": r.ID, "ownerType": "USER", "ownerId": "dddddddd-dddd-4ddd-8ddd-dddddddddddd", "version": 1, "status": "ACTIVE"},
+		{"id": r.ID, "slug": "fixture-" + r.ID, "ownerType": "ORGANIZATION", "ownerId": r.OwnerID, "version": 1, "status": "INACTIVE"},
+		{"id": r.ID, "slug": "fixture-" + r.ID, "ownerType": "USER", "ownerId": "dddddddd-dddd-4ddd-8ddd-dddddddddddd", "version": 1, "status": "ACTIVE"},
 	} {
 		if _, err := parent.Set(ctx, mutation); err != nil {
 			t.Fatal(err)
@@ -299,7 +299,7 @@ func TestEmulatorContainerAndReceiptFailuresDoNotWrite(t *testing.T) {
 			t.Fatal("rejected creation left resource or receipt")
 		}
 	}
-	if _, err := parent.Set(ctx, map[string]any{"id": r.ID, "ownerType": "ORGANIZATION", "ownerId": r.OwnerID, "version": 1, "status": "ACTIVE"}); err != nil {
+	if _, err := parent.Set(ctx, map[string]any{"id": r.ID, "slug": "fixture-" + r.ID, "ownerType": "ORGANIZATION", "ownerId": r.OwnerID, "version": 1, "status": "ACTIVE"}); err != nil {
 		t.Fatal(err)
 	}
 	rec := parent.Collection("objectCreationReceipts").Doc(firestorekey.JSONDigest([]string{objectOwner, "corrupt-receipt-key"}))
@@ -457,7 +457,7 @@ func TestQuantityHistoryReadsCommittedVersions(t *testing.T) {
 	other := *s
 	other.ChannelID = "different-channel"
 	other.AllowsRepository = repositoryPermissions(&other).AllowsRepository
-	if _, err := other.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "ownerType": "USER", "ownerId": objectOwner, "version": 1, "status": "ACTIVE"}); err != nil {
+	if _, err := other.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "slug": "fixture-" + r.ID, "ownerType": "USER", "ownerId": objectOwner, "version": 1, "status": "ACTIVE"}); err != nil {
 		t.Fatal(err)
 	}
 	otherScope := r

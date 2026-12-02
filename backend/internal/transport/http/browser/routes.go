@@ -3,6 +3,7 @@ package browser
 import (
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 )
 
@@ -18,6 +19,8 @@ func redirectMiniAppPath(w http.ResponseWriter, r *http.Request, path string) {
 	http.Redirect(w, r, target, http.StatusTemporaryRedirect)
 }
 
+var repositoryPath = regexp.MustCompile(`^/[uo]/[a-f0-9-]{36}/[a-z0-9-]{1,63}(/(issues|discussions)/[1-9][0-9]{0,15})?$`)
+
 func serveMiniApp(w http.ResponseWriter, r *http.Request) {
 	page := ""
 	switch r.URL.Path {
@@ -25,6 +28,10 @@ func serveMiniApp(w http.ResponseWriter, r *http.Request) {
 		page = "miniapp.html"
 		query := r.URL.Query()
 		nested, _ := url.Parse(query.Get("liff.state"))
+		if nested != nil && !nested.IsAbs() && nested.Host == "" && repositoryPath.MatchString(nested.Path) {
+			page = "miniapp/repositories.html"
+			break
+		}
 		menu := query.Get("menu")
 		if menu == "" && nested != nil {
 			menu = nested.Query().Get("menu")
@@ -60,10 +67,7 @@ func serveMiniApp(w http.ResponseWriter, r *http.Request) {
 		}
 		leave := query.Has("leave") || (nested != nil && nested.Query().Has("leave"))
 		journal := query.Has("journal") || (nested != nil && nested.Query().Has("journal"))
-		repositories := query.Has("repositories") || (nested != nil && nested.Query().Has("repositories"))
-		if repositories {
-			page = "miniapp/repositories.html"
-		} else if journal {
+		if journal {
 			page = "miniapp/feed.html"
 		} else if leave {
 			redirectMiniAppPath(w, r, "/miniapp/leave")
@@ -91,8 +95,11 @@ func serveMiniApp(w http.ResponseWriter, r *http.Request) {
 	case "/miniapp/leave", "/miniapp/missing-punch", "/miniapp/correction", "/miniapp/review", "/miniapp/document-recognition", "/miniapp/object-templates", "/miniapp/pdf-text-extraction", "/miniapp/punch", "/miniapp/repositories", "/miniapp/projects", "/miniapp/explore", "/miniapp/dashboard", "/miniapp/feed":
 		page = strings.TrimPrefix(r.URL.Path, "/") + ".html"
 	default:
-		http.NotFound(w, r)
-		return
+		if !repositoryPath.MatchString(r.URL.Path) {
+			http.NotFound(w, r)
+			return
+		}
+		page = "miniapp/repositories.html"
 	}
 	contents, err := ReadFile(page)
 	if err != nil {
@@ -114,6 +121,12 @@ func Register(mux *http.ServeMux) error {
 	}
 	for _, route := range []string{"/miniapp/document-recognition", "/miniapp/object-templates", "/miniapp/pdf-text-extraction", "/miniapp", "/miniapp/attendance", "/miniapp/history", "/miniapp/missing-punch", "/miniapp/correction", "/miniapp/review", "/miniapp/punch", "/miniapp/leave", "/miniapp/repositories", "/miniapp/projects", "/miniapp/explore", "/miniapp/dashboard", "/miniapp/feed"} {
 		mux.HandleFunc("GET "+route, serveMiniApp)
+	}
+	for _, owner := range []string{"u", "o"} {
+		mux.HandleFunc("GET /"+owner+"/{ownerKey}/{slug}", serveMiniApp)
+		for _, kind := range []string{"issues", "discussions"} {
+			mux.HandleFunc("GET /"+owner+"/{ownerKey}/{slug}/"+kind+"/{number}", serveMiniApp)
+		}
 	}
 	mux.HandleFunc("GET /geolocation-test", func(w http.ResponseWriter, r *http.Request) {
 		contents, err := ReadFile("geolocation-test.html")

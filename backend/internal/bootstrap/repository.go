@@ -65,9 +65,17 @@ func newRepositoryRuntime(client *firestore.Client, channel string, deps repocom
 func repositoryDependencies(client *firestore.Client, channel string, owners *orgcomposition.Organization) repocomposition.Dependencies {
 	projects := projectcomposition.New(client, channel, projectcomposition.Dependencies{})
 	return repocomposition.Dependencies{
-		ConsumeBinding: authorizationdb.ConsumeBinding, FormalOwner: owners.FormalOwner,
+		ConsumeBinding: authorizationdb.ConsumeBinding, FormalOwners: owners.FormalOwners,
 		ActiveAccount:      identitycomposition.ActiveAccountLookup(client),
 		OwnedOrganizations: owners.OwnedOrganizations, OrganizationVisible: owners.VisibleTo,
+		CheckResourceLocation: func(tx *firestore.Transaction, root *firestore.DocumentRef, ref repository.NumberedResource) error {
+			if ref.ResourceType == "issue" {
+				_, _, err := issuecomposition.ProjectReference(tx, root, ref.RepositoryID, ref.ResourceID)
+				return err
+			}
+			_, err := discussioncomposition.ProjectReference(tx, root, ref.RepositoryID, ref.ResourceID)
+			return err
+		},
 		CountIssues: issuecomposition.RepositoryIssueCounts, CountDiscussions: discussioncomposition.CountRepositoryDiscussions,
 		CountMilestones: milestonecomposition.CountRepositoryMilestones, CountProjects: projects.CountRepositoryProjects,
 	}

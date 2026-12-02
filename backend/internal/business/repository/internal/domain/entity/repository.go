@@ -3,7 +3,9 @@ package entity
 import (
 	"errors"
 	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization"
+	"regexp"
 	"time"
+	"unicode/utf8"
 
 	"github.com/963sup/line-mini-app-bot/internal/business/identity"
 	"github.com/963sup/line-mini-app-bot/internal/business/organization"
@@ -19,6 +21,18 @@ var ErrCursor = repository.ErrCursor
 var ErrInput = errors.New("invalid repository input")
 
 var ErrConflict = errors.New("repository version conflict")
+
+var ErrSlugTaken = errors.New("repository slug already reserved")
+
+var slugPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
+func ValidName(value string) bool {
+	return value != "" && utf8.RuneCountInString(value) <= 120
+}
+
+func ValidSlug(value string) bool {
+	return len(value) <= 63 && slugPattern.MatchString(value)
+}
 
 type OwnerType string
 
@@ -45,8 +59,8 @@ func ValidOwnerID(id string) bool {
 func ValidID(id string) bool { return repository.ValidResourceID(id) }
 
 type Repository struct {
-	ViewerRole                auth.RepositoryRole
-	ID, OwnerID, Name, Status string
+	ViewerRole                      auth.RepositoryRole
+	ID, OwnerID, Name, Slug, Status string
 	// InteractionGroupID is a read projection from the LINE binding authority.
 	// It is never persisted as Repository state or used for authorization.
 	InteractionGroupID   string
@@ -54,6 +68,19 @@ type Repository struct {
 	Address              *Address
 	Version              int64
 	CreatedAt, UpdatedAt time.Time
+}
+
+func (r Repository) Rename(version int64, name, slug string, now time.Time) (Repository, error) {
+	if r.Status != "ACTIVE" || r.Version != version || r.Version >= repository.MaxResourceNumber || now.IsZero() {
+		return Repository{}, ErrConflict
+	}
+	if !ValidName(name) || !ValidSlug(slug) {
+		return Repository{}, ErrInput
+	}
+	if r.Name != name || r.Slug != slug {
+		r.Name, r.Slug, r.Version, r.UpdatedAt = name, slug, r.Version+1, now
+	}
+	return r, nil
 }
 
 func (r Repository) ChangeAddress(expectedVersion int64, address Address, now time.Time) (Repository, error) {

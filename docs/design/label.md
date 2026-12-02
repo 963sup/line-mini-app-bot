@@ -50,7 +50,7 @@ Label 模組保存 Repository 範圍內的標籤定義，Issue 與 Discussion �
 - **Lifecycle**。更名保留 ID 與既有引用。刪除後舊 ID 僅供歷史辨識，名稱可由新 ID 使用。
 - **Exception**。同庫名稱衝突拒絕。跨庫同名允許。
 
-Label 擁有分類字典，Repository 是資源歸屬。渠道、RepositoryID 與穩定 LabelID 識別定義。名稱去除首尾空白後依現有小寫鍵在同庫唯一。目標支援可選六位十六進位 RGB 色碼與純文字描述；舊資料缺值採預設顯示。這兩欄與刪除屬後續契約擴充。
+Label 擁有分類字典，Repository 是資源歸屬。渠道、RepositoryID 與穩定 LabelID 識別定義。名稱去除首尾空白後依現有小寫鍵在同庫唯一。目標支援可選六位十六進位 RGB 色碼與純文字描述；未設定色碼時採預設顏色。這兩欄與刪除屬後續契約擴充。
 
 Read 可讀取，Moderate 可建立與改名。Triage 可在 Issue 或 Discussion 套用或移除標籤。Issue 與 Discussion 各自擁有其 Label Assignment，於資源交易核驗同庫有效 LabelID、分類權與資源版本。改名只更新定義及唯一名稱鍵，既有引用繼續解析。建立收據支援重送。定義變更與分類變更是不同業務事實，各在自己的提交成功後成立。
 

@@ -16,7 +16,8 @@ import (
 
 type ResourceReaders struct {
 	OrganizationScope func(*firestore.Transaction, *firestore.DocumentRef, string) (string, bool, error)
-	OwnerRevision     func(*firestore.Transaction, *firestore.DocumentRef, string) (string, int64, error)
+	RemoveOwner       func(*firestore.Transaction, *firestore.DocumentRef, string, string, string) error
+	EffectiveOwners   func(*firestore.Transaction, *firestore.DocumentRef, string) ([]string, int64, error)
 	EnterpriseScope   func(*firestore.Transaction, *firestore.DocumentRef, string) (bool, error)
 	TeamParent        func(*firestore.Transaction, *firestore.DocumentRef, string) (string, string, bool, error)
 }
@@ -25,7 +26,7 @@ type Membership struct{ store membershipdb.Store }
 
 func New(db *firestore.Client, channel string, readers ResourceReaders) *Membership {
 	return &Membership{store: membershipdb.Store{DB: db, Channel: channel,
-		OrganizationScope: readers.OrganizationScope, OwnerRevision: readers.OwnerRevision,
+		OrganizationScope: readers.OrganizationScope, EffectiveOwners: readers.EffectiveOwners, RemoveOwner: readers.RemoveOwner,
 		EnterpriseScope: readers.EnterpriseScope, TeamParent: readers.TeamParent,
 	}}
 }

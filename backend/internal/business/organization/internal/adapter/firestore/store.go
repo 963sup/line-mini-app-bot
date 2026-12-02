@@ -3,7 +3,6 @@ package organizationdb
 import (
 	enterprisedto "github.com/963sup/line-mini-app-bot/internal/business/enterprise"
 	"github.com/963sup/line-mini-app-bot/internal/business/organization"
-	organizationapp "github.com/963sup/line-mini-app-bot/internal/business/organization/internal/application"
 	organizationdto "github.com/963sup/line-mini-app-bot/internal/business/organization/internal/application/dto"
 	organizationApplicationQuery "github.com/963sup/line-mini-app-bot/internal/business/organization/internal/application/query"
 	organizationentity "github.com/963sup/line-mini-app-bot/internal/business/organization/internal/domain/entity"
@@ -12,6 +11,7 @@ import (
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"cloud.google.com/go/firestore"
@@ -44,6 +44,7 @@ func ResourceScope(tx *firestore.Transaction, root *firestore.DocumentRef, id st
 type Store struct {
 	EnterpriseScope  func(*firestore.Transaction, *firestore.DocumentRef, string) (enterprisedto.Scope, error)
 	OpenOrganization func(*firestore.Transaction, *firestore.DocumentRef, string, string) error
+	ActiveAccount    func(*firestore.Transaction, string) (bool, error)
 	FormalRoster     func(*firestore.Transaction, *firestore.DocumentRef, string) ([]string, error)
 	ParentIDs        func(*firestore.Transaction, *firestore.DocumentRef, string, string) ([]string, error)
 
@@ -218,7 +219,7 @@ func (s Store) createOrganization(tx *firestore.Transaction, root *firestore.Doc
 	if name == "" || len([]rune(name)) > 120 {
 		return nil, organization.ErrInvalid
 	}
-	org := &organizationentity.Organization{ID: id, OwnerUserID: user, Name: name}
+	org := &organizationentity.Organization{ID: id, Name: name}
 	fields := map[string]any{"createdBy": user, "name": name}
 	if s.OpenOrganization == nil {
 		return nil, errors.New("organization membership unavailable")
@@ -235,81 +236,78 @@ func (s Store) createOrganization(tx *firestore.Transaction, root *firestore.Doc
 	return org, tx.Create(root.Collection("organizations").Doc(org.ID), fields)
 }
 
-func (s Store) RunOwnershipTransfer(ctx context.Context, organizationID string, transfer func(organizationapp.OwnershipWork) (*organizationentity.Organization, error)) (*organizationentity.Organization, error) {
-	return firestoretx.RunChannel(ctx, s.DB, s.Channel, organization.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*organizationentity.Organization, error) {
-		if !organization.ValidID(organizationID) {
-			return nil, organization.ErrInvalid
-		}
-		return transfer(&ownershipWork{store: s, tx: tx, ref: root.Collection("organizations").Doc(organizationID)})
-	})
-}
-
-type ownershipWork struct {
-	store Store
-	tx    *firestore.Transaction
-	ref   *firestore.DocumentRef
-}
-
-func (w *ownershipWork) Load() (organizationentity.Organization, []string, bool, error) {
-	doc, err := firestoretx.Read[organizationDocument](w.tx, w.ref)
-	if err != nil {
-		return organizationentity.Organization{}, nil, false, err
-	}
-	org := organizationentity.Organization{ID: w.ref.ID, Name: doc.Name}
-	if !doc.Disabled && w.store.FormalRoster != nil {
-		root := w.ref.Parent.Parent
-		owner, err := w.store.FormalOwner(w.tx, root, w.ref.ID)
-		if err != nil || owner == "" {
-			return org, nil, false, err
-		}
-		org.OwnerUserID = owner
-		members, err := w.store.FormalRoster(w.tx, root, w.ref.ID)
-		return org, members, true, err
-	}
-	return org, nil, false, nil
-}
-
-func (w ownershipWork) SaveOwner(previous, successor string) error {
-	return w.tx.Update(ownerState(w.ref.Parent.Parent, w.ref.ID), []firestore.Update{{Path: "ownerUserId", Value: successor}, {Path: "membershipOwnerVersion", Value: firestore.Increment(1)}})
-}
-
 func ownerState(root *firestore.DocumentRef, id string) *firestore.DocumentRef {
 	return root.Collection("resourceMembershipStates").Doc(firestorekey.Encode("organization", id))
 }
 
 func createOwner(tx *firestore.Transaction, root *firestore.DocumentRef, id, owner string) error {
-	return tx.Create(ownerState(root, id), map[string]any{"ownerUserId": owner, "membershipOwnerVersion": 1})
+	return tx.Create(ownerState(root, id), map[string]any{"ownerUserIds": []string{owner}, "membershipOwnerVersion": 1})
 }
 
-func OwnerRevision(tx *firestore.Transaction, root *firestore.DocumentRef, id string) (string, int64, error) {
+// ownerRevision reads the Organization-owned owner collection and governance version.
+func ownerRevision(tx *firestore.Transaction, root *firestore.DocumentRef, id string) ([]string, int64, error) {
 	snap, err := tx.Get(ownerState(root, id))
+	if status.Code(err) == codes.NotFound {
+		return nil, 0, nil
+	}
 	if err != nil {
-		return "", 0, err
+		return nil, 0, err
 	}
 	var state struct {
-		Owner   string `firestore:"ownerUserId"`
-		Version int64  `firestore:"membershipOwnerVersion"`
+		Owners  []string `firestore:"ownerUserIds"`
+		Version int64    `firestore:"membershipOwnerVersion"`
 	}
-	err = snap.DataTo(&state)
-	return state.Owner, state.Version, err
+	if err := snap.DataTo(&state); err != nil {
+		return nil, 0, err
+	}
+	if state.Version < 1 || state.Version >= 1<<53 {
+		return nil, 0, nil
+	}
+	slices.Sort(state.Owners)
+	return slices.Compact(state.Owners), state.Version, nil
 }
 
-func (s Store) FormalOwner(tx *firestore.Transaction, root *firestore.DocumentRef, id string) (string, error) {
-	owner, _, err := OwnerRevision(tx, root, id)
-	if status.Code(err) == codes.NotFound {
-		return "", nil
+func (s Store) EffectiveOwners(tx *firestore.Transaction, root *firestore.DocumentRef, id string) ([]string, int64, error) {
+	assigned, revision, err := ownerRevision(tx, root, id)
+	if err != nil {
+		return nil, 0, err
+	}
+	effective := make([]string, 0, len(assigned))
+	for _, candidate := range assigned {
+		if s.OrganizationMember == nil {
+			break
+		}
+		member, err := s.OrganizationMember(tx, root, id, candidate)
+		if err != nil {
+			return nil, 0, err
+		}
+		if !member {
+			continue
+		}
+		if s.ActiveAccount != nil {
+			active, err := s.ActiveAccount(tx, candidate)
+			if err != nil {
+				return nil, 0, err
+			}
+			if !active {
+				continue
+			}
+		}
+		effective = append(effective, candidate)
+	}
+	return effective, revision, nil
+}
+
+func (s Store) FormalOwners(tx *firestore.Transaction, root *firestore.DocumentRef, id string) ([]string, error) {
+	scope, err := ResourceScope(tx, root, id)
+	if status.Code(err) == codes.NotFound || err == nil && scope.Disabled {
+		return nil, nil
 	}
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	if s.OrganizationMember == nil || owner == "" {
-		return "", nil
-	}
-	ok, err := s.OrganizationMember(tx, root, id, owner)
-	if !ok {
-		return "", err
-	}
-	return owner, err
+	owners, _, err := s.EffectiveOwners(tx, root, id)
+	return owners, err
 }
 
 // OwnedOrganizations returns candidate owners for repository discovery.
@@ -323,11 +321,11 @@ func (s Store) OwnedOrganizations(ctx context.Context, actor string) ([]string, 
 		}
 		owned = nil
 		for _, id := range ids {
-			owner, err := s.FormalOwner(tx, root, id)
+			owners, err := s.FormalOwners(tx, root, id)
 			if err != nil {
 				return err
 			}
-			if owner == actor {
+			if slices.Contains(owners, actor) {
 				owned = append(owned, id)
 			}
 		}

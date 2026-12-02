@@ -243,5 +243,40 @@
     "operation": "GET /api/v1/repositories",
     "before": "e55dc6d0a5cb97232a3a095a1a037143da413c4bf96d4b92ad8f607ab808a21c",
     "after": "e66a3316cef91a3227e7bec80721c862d93d6499fe638af1d754db55a5d45f38"
+  },
+  {
+    "operation": "GET /api/v1/repositories",
+    "before": "e66a3316cef91a3227e7bec80721c862d93d6499fe638af1d754db55a5d45f38",
+    "after": "02113f27cab4155348188404b45d7dc27caa72b0f2097a81feeeec0eede89ef6"
+  },
+  {
+    "operation": "GET /api/v1/repositories/{id}",
+    "before": "e3f069c54441e81789843ff1a5f4c2db9a13a0de549596ce77b2da073d1356d4",
+    "after": "8e7f206db544fa1e0db212a1efe6eb6cd8bc2629deaa796b9456a7103b6aa0c2"
+  },
+  {
+    "operation": "PATCH /api/v1/repositories/{id}",
+    "before": "9fa17407c85310f6b05ed29ae7e32e60aedc2e5b6a44484cd9e4f0393a9e8070",
+    "after": "ad97482c066a97edc8bad6122c238bac3e5ea3181ef5cfeee33fd62e6dfdc177"
+  },
+  {
+    "operation": "PUT /api/v1/repositories/{id}",
+    "before": "899be8ca04e54f988e22f061efb89dcd69c993c04f11f999c50866b59b23eef5",
+    "after": "7d1d1036571f517056ef18ecfca26b048b981ef23df523a5d27258c90bd33ac4"
+  },
+  {
+    "operation": "POST /api/v1/organizations",
+    "before": "5c5eaa216609bc60fdda489822f5921a53012db2dddc63030384a5fa5a56f012",
+    "after": "e6396c39b0025677948a081f0b075a9d31a13f692533ab5139f217f66f26fb7e"
+  },
+  {
+    "operation": "PUT /api/v1/organizations/{organizationId}/owner",
+    "before": "ae22d4bbccb295c967f639bc9e0f377b79fa5af14c38745cabf1da7e19c226bb",
+    "after": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  {
+    "operation": "GET /api/v1/organizations/{organizationId}/members",
+    "before": "d1e73b9813ab3fb59c2887f4fcb5ffa8990958369b20e5a7f319896eda7fbe10",
+    "after": "a75ece2a3588ba35d4b9984fdfc8b486c14457b86269bde51c2774faace47993"
   }
 ]

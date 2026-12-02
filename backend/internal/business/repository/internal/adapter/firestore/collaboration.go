@@ -2,6 +2,7 @@ package firestore
 
 import (
 	"context"
+	"slices"
 
 	"cloud.google.com/go/firestore"
 	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization"
@@ -42,41 +43,50 @@ func (s *Store) AllowsRepository(tx *firestore.Transaction, id, owner, actor str
 	return err == nil && role.Allows(permission), err
 }
 
-func (s *Store) repositoryRole(tx *firestore.Transaction, current repository.Repository, actor string) (string, auth.RepositoryRole, error) {
+func (s *Store) repositoryRole(tx *firestore.Transaction, current repository.Repository, actor string) ([]string, auth.RepositoryRole, error) {
 	scope := auth.OwnerScope{Type: auth.OwnerType(current.OwnerType), OwnerID: current.OwnerID}
-	owner, err := s.formalOwner(tx, current)
-	if err != nil || owner == "" {
-		return owner, "", err
+	owners, err := s.formalOwners(tx, current)
+	if err != nil || owners == nil {
+		return owners, "", err
 	}
-	if role := scope.RepositoryRoleFor(actor, owner, ""); role.Valid() {
-		return owner, role, nil
+	formal := ""
+	if slices.Contains(owners, actor) {
+		formal = actor
+	}
+	if role := scope.RepositoryRoleFor(actor, formal, ""); role.Valid() {
+		return owners, role, nil
 	}
 	snapshot, err := tx.Get(s.collaborationRef(current.ID, actor))
 	if status.Code(err) == codes.NotFound {
-		return owner, "", nil
+		return owners, "", nil
 	}
 	if err != nil {
-		return "", "", err
+		return nil, "", err
 	}
 	var grant collaborationDocument
 	if err := snapshot.DataTo(&grant); err != nil {
-		return "", "", err
+		return nil, "", err
 	}
-	role := scope.RepositoryRoleFor(actor, owner, grant.Role)
+	role := scope.RepositoryRoleFor(actor, formal, grant.Role)
 	if grant.ActorID != actor || !role.Valid() {
-		return "", "", repository.ErrUnavailable
+		return nil, "", repository.ErrUnavailable
 	}
-	return owner, role, nil
+	// A governance freeze removes the management action while keeping the
+	// independently granted content and maintenance permissions available.
+	if len(owners) == 0 && role == auth.RoleAdmin {
+		role = auth.RoleMaintain
+	}
+	return owners, role, nil
 }
 
-func (s *Store) formalOwner(tx *firestore.Transaction, current repository.Repository) (string, error) {
+func (s *Store) formalOwners(tx *firestore.Transaction, current repository.Repository) ([]string, error) {
 	if current.OwnerType == repository.OwnerOrganization {
-		if s.FormalOwner == nil {
-			return "", repository.ErrUnavailable
+		if s.FormalOwners == nil {
+			return nil, repository.ErrUnavailable
 		}
-		return s.FormalOwner(tx, s.channel(), current.OwnerID)
+		return s.FormalOwners(tx, s.channel(), current.OwnerID)
 	}
-	return current.OwnerID, nil
+	return []string{current.OwnerID}, nil
 }
 
 // SetCollaboration creates or changes a grant, or revokes it when role is empty.
@@ -96,14 +106,14 @@ func (s *Store) SetCollaboration(ctx context.Context, id, actor, target string, 
 		if current.Status != "ACTIVE" {
 			return repository.ErrNotFound
 		}
-		owner, actorRole, err := s.repositoryRole(tx, current, actor)
+		owners, actorRole, err := s.repositoryRole(tx, current, actor)
 		if err != nil {
 			return err
 		}
-		if !actorRole.Allows(auth.ManageRepositoryAccess) {
+		if len(owners) == 0 || !actorRole.Allows(auth.ManageRepositoryAccess) {
 			return repository.ErrNotFound
 		}
-		if target == owner || current.OwnerType == repository.OwnerType(auth.Personal) && role != "" && role != auth.RoleWrite {
+		if slices.Contains(owners, target) || current.OwnerType == repository.OwnerType(auth.Personal) && role != "" && role != auth.RoleWrite {
 			return repository.ErrInput
 		}
 		ref := s.collaborationRef(id, target)

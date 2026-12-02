@@ -1,8 +1,8 @@
 package organizationhttp
 
 import (
+	"github.com/963sup/line-mini-app-bot/internal/business/membership"
 	"github.com/963sup/line-mini-app-bot/internal/business/organization"
-	organizationapp "github.com/963sup/line-mini-app-bot/internal/business/organization/internal/application"
 	organizationdto "github.com/963sup/line-mini-app-bot/internal/business/organization/internal/application/dto"
 	organizationentity "github.com/963sup/line-mini-app-bot/internal/business/organization/internal/domain/entity"
 )
@@ -19,7 +19,8 @@ import (
 type Store interface {
 	Context(ctx context.Context, user string, preference string, write bool) (*organizationdto.Context, error)
 	Create(ctx context.Context, user string, name string) (*organizationentity.Organization, error)
-	organizationapp.OwnershipStore
+	GetOwners(ctx context.Context, id string, actor string) (*organizationdto.OwnerGovernance, error)
+	SetOwner(ctx context.Context, id string, actor string, memberRef string, revision int64, promote bool) error
 }
 
 type Handler struct {
@@ -54,20 +55,37 @@ func (h Handler) CreateOrganization(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h Handler) TransferOrganization(w http.ResponseWriter, r *http.Request, organizationID string) {
-	h.ErrorResponses.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
-		var input publicapi.TransferOrganizationRequest
-		if err := governancehttp.Decode(r, w, &input); err != nil {
+func ErrorResponses() governancehttp.ErrorResponses {
+	return governancehttp.ResourceErrors(organization.ErrInvalid, organization.ErrNotFound, organization.ErrConflict)
+}
+
+func (h Handler) GetOrganizationOwners(w http.ResponseWriter, r *http.Request, organizationID string) {
+	h.ErrorResponses.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, actor string) (any, error) {
+		current, err := h.Store.GetOwners(ctx, organizationID, actor)
+		if err != nil {
 			return nil, err
 		}
-		if len(input.MemberId) != 64 {
-			return nil, organization.ErrInvalid
+		response := publicapi.OrganizationOwners{Revision: current.Revision, Owners: make([]string, 0, len(current.Owners))}
+		for _, owner := range current.Owners {
+			response.Owners = append(response.Owners, membership.MemberRef(organizationID, owner))
 		}
-		_, err := organizationapp.TransferOwnership(ctx, h.Store, user, organizationID, input.MemberId)
-		return nil, err
+		return response, nil
 	})
 }
 
-func ErrorResponses() governancehttp.ErrorResponses {
-	return governancehttp.ResourceErrors(organization.ErrInvalid, organization.ErrNotFound, organization.ErrConflict)
+func (h Handler) PromoteOrganizationOwner(w http.ResponseWriter, r *http.Request, organizationID string, memberID string, params publicapi.PromoteOrganizationOwnerParams) {
+	h.setOwner(w, r, organizationID, memberID, params.ExpectedRevision, true)
+}
+
+func (h Handler) DemoteOrganizationOwner(w http.ResponseWriter, r *http.Request, organizationID string, memberID string, params publicapi.DemoteOrganizationOwnerParams) {
+	h.setOwner(w, r, organizationID, memberID, params.ExpectedRevision, false)
+}
+
+func (h Handler) setOwner(w http.ResponseWriter, r *http.Request, organizationID string, memberID string, revision int64, promote bool) {
+	h.ErrorResponses.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, actor string) (any, error) {
+		if len(memberID) != 64 || revision < 1 || len(r.URL.Query()["expectedRevision"]) != 1 {
+			return nil, organization.ErrInvalid
+		}
+		return nil, h.Store.SetOwner(ctx, organizationID, actor, memberID, revision, promote)
+	})
 }

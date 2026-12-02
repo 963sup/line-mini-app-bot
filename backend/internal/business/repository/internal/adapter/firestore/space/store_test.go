@@ -49,7 +49,7 @@ func TestEmulatorSpaceReceiptsScopeAndPagination(t *testing.T) {
 	r := repositoryentity.Repository{ID: strings.Repeat("a", 32), OwnerType: repositoryentity.OwnerUser, OwnerID: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", Status: "ACTIVE"}
 	repos := &repodb.Store{Client: c, ChannelID: s.ChannelID}
 	s.AllowsRepository = repos.AllowsRepository
-	if _, e = s.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "ownerId": r.OwnerID, "ownerType": r.OwnerType, "version": 1, "status": "ACTIVE"}); e != nil {
+	if _, e = s.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "slug": "fixture-" + r.ID, "ownerId": r.OwnerID, "ownerType": r.OwnerType, "version": 1, "status": "ACTIVE"}); e != nil {
 		t.Fatal(e)
 	}
 	var wg sync.WaitGroup

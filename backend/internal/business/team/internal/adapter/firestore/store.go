@@ -53,7 +53,7 @@ type Store struct {
 	DirectNomination  func(*firestore.Transaction, *firestore.DocumentRef, string, string) (func() error, error)
 
 	EnterpriseRole       func(*firestore.Transaction, *firestore.DocumentRef, string, string) (string, error)
-	OrganizationOwner    func(*firestore.Transaction, *firestore.DocumentRef, string) (string, error)
+	OrganizationOwner    func(*firestore.Transaction, *firestore.DocumentRef, string) ([]string, error)
 	DB                   *firestore.Client
 	Channel              string
 	OrganizationMember   func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
@@ -98,8 +98,8 @@ func (s Store) managementAuthority(tx *firestore.Transaction, root *firestore.Do
 		return a, err
 	}
 	if kind == "organization" && s.OrganizationOwner != nil {
-		owner, err := s.OrganizationOwner(tx, root, id)
-		if user != "" && owner == user {
+		owners, err := s.OrganizationOwner(tx, root, id)
+		if user != "" && slices.Contains(owners, user) {
 			a.FormalRole = "owner"
 		}
 		return a, err

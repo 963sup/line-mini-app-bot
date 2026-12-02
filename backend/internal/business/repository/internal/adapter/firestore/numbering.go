@@ -2,7 +2,9 @@ package firestore
 
 import (
 	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization"
+	"github.com/963sup/line-mini-app-bot/internal/business/identity"
 	"github.com/963sup/line-mini-app-bot/internal/business/repository"
+	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/internal/application/dto"
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/internal/domain/entity"
 )
 
@@ -186,8 +188,15 @@ func (s *Store) GetResourceNumber(ctx context.Context, repositoryID string, numb
 	if !s.ready() {
 		return repository.NumberedResource{}, repositoryentity.ErrUnavailable
 	}
-	ref := s.repositoryRef(repositoryID).Collection("resourceNumbers").Doc(strconv.FormatInt(number, 10))
-	snap, err := ref.Get(ctx)
+	snap, err := s.resourceNumberRef(repositoryID, number).Get(ctx)
+	return decodeNumber(snap, err, repositoryID, number)
+}
+
+func (s *Store) resourceNumberRef(repositoryID string, number int64) *firestore.DocumentRef {
+	return s.repositoryRef(repositoryID).Collection("resourceNumbers").Doc(strconv.FormatInt(number, 10))
+}
+
+func decodeNumber(snap *firestore.DocumentSnapshot, err error, repositoryID string, number int64) (repository.NumberedResource, error) {
 	if status.Code(err) == codes.NotFound {
 		return repository.NumberedResource{}, repositoryentity.ErrNotFound
 	}
@@ -202,4 +211,40 @@ func (s *Store) GetResourceNumber(ctx context.Context, repositoryID string, numb
 		return repository.NumberedResource{}, repositoryentity.ErrUnavailable
 	}
 	return doc.model(), nil
+}
+
+// ResolveResourceLocation checks the current namespace, repository read role,
+// numbered mapping and source existence together before returning any location.
+func (s *Store) ResolveResourceLocation(ctx context.Context, actor string, ownerType repositoryentity.OwnerType, owner, slug, kind string, number int64) (result repositorydto.ResourceLocation, err error) {
+	if !identity.ValidUserID(actor) || !repositoryentity.ValidTypedOwner(ownerType, owner) ||
+		!repositoryentity.ValidSlug(slug) || number < 1 || number > repository.MaxResourceNumber ||
+		(kind != "issue" && kind != "discussion") {
+		return result, repositoryentity.ErrNotFound
+	}
+	if !s.ready() || s.CheckResourceLocation == nil {
+		return result, repositoryentity.ErrUnavailable
+	}
+	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		current, err := s.resolveVisibleRepository(tx, actor, ownerType, owner, slug)
+		if err != nil {
+			return err
+		}
+		snap, err := tx.Get(s.resourceNumberRef(current.ID, number))
+		ref, err := decodeNumber(snap, err, current.ID, number)
+		if err != nil {
+			return err
+		}
+		if ref.ResourceType != kind {
+			return repositoryentity.ErrNotFound
+		}
+		if err := s.CheckResourceLocation(tx, s.channel(), ref); err != nil {
+			if status.Code(err) == codes.NotFound {
+				return repositoryentity.ErrNotFound
+			}
+			return err
+		}
+		result = repositorydto.ResourceLocation{RepositoryID: ref.RepositoryID, ResourceID: ref.ResourceID, Slug: current.Slug}
+		return nil
+	}, firestore.ReadOnly)
+	return result, err
 }

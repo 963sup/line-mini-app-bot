@@ -1,5 +1,5 @@
 import { issueStateLabels as states } from "./stateLabels";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
 import { useRepositoryGuard } from "../repository/NavigationGuard";
 import { useDiscardChanges } from "@/shared/useDiscardChanges";
 import { ReadFeedback } from "@/shared/ReadFeedback";
@@ -23,9 +23,11 @@ type Issue = components["schemas"]["Issue"];
 type Creation = components["schemas"]["IssueCreation"];
 export function IssueView({
   repositoryId,
+  initialId,
   canTriage = false,
 }: {
   repositoryId: string;
+  initialId?: string;
   canTriage?: boolean;
 }) {
   const { user, request } = useSession();
@@ -228,6 +230,11 @@ export function IssueView({
       );
     });
   }
+  const openInitial = useEffectEvent((id: string) => open(id));
+  useEffect(() => {
+    if (initialId) openInitial(initialId);
+  }, [initialId]);
+
   function openCreateForm(trigger: HTMLElement) {
     if (lock.current || createOutcomeUnknown || needsRefresh || !guard.canWrite()) return;
     discard.navigate(() => {
@@ -582,6 +589,9 @@ export function IssueView({
           }
         />
         {mode === "create" && <PagePanel heading="新增問題">{editor}</PagePanel>}
+        {mode === "detail" && !items.some((item) => item.id === activeId) && (
+          <PagePanel heading="問題詳情">{editor}</PagePanel>
+        )}
         <ItemGroup className="gap-3">
           {items.map((item) => (
             <Item key={item.id} variant="outline" role="listitem" className="min-w-0">

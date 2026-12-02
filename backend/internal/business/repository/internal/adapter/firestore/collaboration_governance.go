@@ -2,6 +2,7 @@ package firestore
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"cloud.google.com/go/firestore"
@@ -37,11 +38,11 @@ func (s *Store) collaborationOwner(tx *firestore.Transaction, id, actor string) 
 	if current.Status != "ACTIVE" {
 		return current, repository.ErrNotFound
 	}
-	owner, err := s.formalOwner(tx, current)
+	owners, err := s.formalOwners(tx, current)
 	if err != nil {
 		return current, err
 	}
-	if owner != actor {
+	if !slices.Contains(owners, actor) {
 		return current, repository.ErrNotFound
 	}
 	if s.ActiveAccount == nil {
@@ -133,7 +134,11 @@ func (s *Store) ChangeCollaboration(ctx context.Context, id, actor string, chang
 		if err != nil {
 			return err
 		}
-		if change.Target == actor || !identity.ValidUserID(change.Target) || !change.ValidFor(current.OwnerType) {
+		owners, err := s.formalOwners(tx, current)
+		if err != nil {
+			return err
+		}
+		if (change.Action != repository.RevokeCollaboration && slices.Contains(owners, change.Target)) || change.Target == actor || !identity.ValidUserID(change.Target) || !change.ValidFor(current.OwnerType) {
 			return repository.ErrInput
 		}
 		oldAudit, err := tx.Get(audit)

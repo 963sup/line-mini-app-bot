@@ -71,9 +71,9 @@ func repositoryURL(appURL string, group bool, ids ...string) string {
 		return ""
 	}
 	q := u.Query()
-	q.Set("repositories", "1")
+	q.Set("menu", "repositories")
 	if group {
-		q.Set("repository", ids[0])
+		q.Set("id", ids[0])
 	}
 	u.RawQuery = q.Encode()
 	return u.String()

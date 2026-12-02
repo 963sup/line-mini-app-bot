@@ -224,70 +224,64 @@ for (const role of ["member", "maintainer", "removed"] as const) {
   });
 }
 
-test("organization owner confirms transfer to the selected member and loses management controls", async () => {
-  const memberId = "a".repeat(64);
-  const transfers: unknown[] = [];
-  let changed = 0;
+test("organization People promotes and demotes using the latest governance revision", async () => {
+  const self = "a".repeat(64);
+  const target = "b".repeat(64);
+  let revision = 1;
+  let targetOwner = false;
+  const commands: [string, string | null][] = [];
   const f = await fixture(
-    <OrganizationPage organizationId="org1" onChanged={() => changed++} onLeave={() => {}}>
+    <OrganizationPage organizationId="org1" onChanged={() => {}} onLeave={() => {}}>
       {null}
     </OrganizationPage>,
     "",
-    async (r, next) => {
-      if (r.url.endsWith("/organizations/org1/members")) {
-        const isOwner = transfers.length === 0;
+    async (request, next) => {
+      const url = new URL(request.url);
+      if (url.pathname.endsWith("/organizations/org1/members")) {
         return Response.json({
-          organizationName: "工程組織",
-          isOwner,
-          canLeave: !isOwner,
-          canTransferOwnership: isOwner,
-          members: [{ memberId, self: false, owner: !isOwner, canReceiveOwnership: isOwner }],
+          organizationName: "共同治理",
+          isOwner: true,
+          members: [
+            { memberId: self, self: true, owner: true },
+            { memberId: target, self: false, owner: targetOwner },
+          ],
         });
       }
-      if (r.url.endsWith("/organizations/org1/owner") && r.method === "PUT") {
-        transfers.push(await r.clone().json());
+      if (url.pathname.endsWith("/organizations/org1/owners")) {
+        return Response.json({ revision, owners: targetOwner ? [self, target] : [self] });
+      }
+      if (url.pathname.endsWith("/owners/" + target)) {
+        commands.push([request.method, url.searchParams.get("expectedRevision")]);
+        targetOwner = request.method === "PUT";
+        revision++;
         return new Response(null, { status: 204 });
       }
-      return next(r);
+      return next(request);
     },
   );
   try {
-    await act(async () => {
-      const management = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
-        (button) => button.textContent === "管理",
-      );
-      assert.ok(management);
-      pressButton(management);
-      await flush();
-    });
-    const control = [...document.querySelectorAll("button")].find(
-      (b) => b.textContent === "移轉所有權",
-    )!;
-    assert.equal(control.disabled, true);
-    await act(async () => {
-      const select = [...document.querySelectorAll("label")]
-        .find((label) => label.textContent?.includes("新擁有者"))!
-        .querySelector("select")!;
-      select.value = memberId;
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-      await flush();
-      pressButton(control);
-      await flush();
-    });
-    assert.deepEqual(transfers, []);
-    const dialog = document.querySelector('[role="alertdialog"]');
-    assert.ok(dialog?.textContent?.includes(memberId));
-    await act(async () => {
-      const confirm = [...dialog!.querySelectorAll("button")].find(
-        (b) => b.textContent === "移轉所有權",
-      );
-      assert.ok(confirm);
-      pressButton(confirm);
-      await flush();
-    });
-    assert.deepEqual(transfers, [{ memberId }]);
-    assert.equal(changed, 1);
-    assert.doesNotMatch(document.body.textContent!, /新擁有者|移轉所有權/);
+    for (const label of ["提升為擁有者", "撤銷擁有者角色"]) {
+      await act(async () => {
+        const trigger = [...document.querySelectorAll("button")].find(
+          (b) => b.textContent === label,
+        );
+        assert.ok(trigger);
+        pressButton(trigger);
+        await flush();
+      });
+      await act(async () => {
+        const confirm = [...document.querySelectorAll('[role="alertdialog"] button')].find(
+          (b) => b.textContent === label,
+        );
+        assert.ok(confirm);
+        pressButton(confirm as HTMLButtonElement);
+        await flush();
+      });
+    }
+    assert.deepEqual(commands, [
+      ["PUT", "1"],
+      ["DELETE", "2"],
+    ]);
   } finally {
     await f.dispose();
   }
@@ -743,7 +737,7 @@ for (const outcome of ["member", "removed", "revoked"]) {
             canLeave: !isOwner,
             members: requests.length
               ? []
-              : [{ memberId, self: false, canRemove: isOwner, canReceiveOwnership: isOwner }],
+              : [{ memberId, self: false, canRemove: isOwner }],
           });
         }
         if (r.method === "DELETE") {

@@ -45,7 +45,11 @@ func TestTeamWritesRequireActiveLifecycle(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	memberships := membershipdb.New(db, root.ID, membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope, OwnerRevision: orgcomposition.OwnerRevision, EnterpriseScope: enterprisecomposition.MembershipScope, TeamParent: MembershipParent})
+	readers := membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope, EnterpriseScope: enterprisecomposition.MembershipScope, TeamParent: MembershipParent}
+	qualification := membershipdb.New(db, root.ID, readers)
+	owners := orgcomposition.New(db, root.ID, orgcomposition.Dependencies{OrganizationMember: qualification.OrganizationMember})
+	readers.EffectiveOwners = owners.EffectiveOwners
+	memberships := membershipdb.New(db, root.ID, readers)
 	store := Store{OrganizationScope: orgcomposition.ResourceScope, EnterpriseScope: enterprisecomposition.ResourceScope, DB: db, Channel: root.ID, EnterpriseRole: memberships.EnterpriseRole, TeamMember: memberships.TeamMember}
 	ref := root.Collection("teams").Doc(teamID)
 	link := root.Collection("organizations").Doc(orgID).Collection("enterpriseTeams").Doc(teamID)

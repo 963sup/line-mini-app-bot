@@ -213,11 +213,11 @@ flowchart LR
 
 ### D01
 
-**儲存庫所有權**　Owner 在建立時選名，Repository 以 channel、typed owner、正規化 slug 保留唯一名稱（小寫 ASCII 英數及單一連字號分段，1–63 字元，別名亦占用名稱）。建庫交易同時寫 ID 對照與收據。既有庫先按 ID 讀，重名時保留 ID 路徑待 Owner 選名。
+**儲存庫所有權**　Owner 在建立時選名，Repository 以 channel、typed owner、正規化 slug 保留唯一名稱（小寫 ASCII 英數及單一連字號分段，1–63 字元，別名亦占用名稱）。建庫交易同時寫 ID 對照與收據。儲存庫 ID 用於穩定識別，名稱衝突會拒絕建立。
 
 **等價轉譯。** GitHub 以個人或組織命名空間定位庫。採相同歸屬，另加 channel 隔離和不可變 ID，避免同名工程或群組改名造成資料搬家。slug 限制屬本服務的可攜 URL 格式；Owner 名稱保留鍵與 ID 分開。
 
-POST repositories（既有）擴充 slug。GET 依 ownerType、ownerKey、slug 解析。[GitHub 產品參照](https://docs.github.com/en/repositories/creating-and-managing-repositories/transferring-a-repository)
+已接線的 `PUT /api/v1/repositories/{id}` 要求明示 slug，MINI App 以同一正式契約提交。名稱衝突回 `409 repository_slug_taken`，這次請求可修改後再送。未知結果沿用同一 ID 與原內容重送。 `GET /api/v1/owners/{ownerType}/{ownerKey}/repositories/{slug}` 以現行讀權解析，ownerKey 使用對應種類的穩定 Owner ID。沒有有效讀權和未找到均回 404。別名寫入由 D12 交付。[GitHub 產品參照](https://docs.github.com/en/repositories/creating-and-managing-repositories/transferring-a-repository)
 
 ### D04
 
@@ -229,7 +229,7 @@ POST repositories（既有）擴充 slug。GET 依 ownerType、ownerKey、slug �
 
 可見性擴大的是協作內容的讀者集合。正文、留言與 Wiki 可能含人工輸入的現場資訊，發布確認須涵蓋既有內容與未來新增內容。出勤、日誌、工程物件、地址定位、群聊、邀請、成員名冊、操作者私有識別及專案驗收各有身分與目的限制，公開庫不得從詳情、引用、計數、差異或索引推導這些資料。對外作者只提供可公開的署名。產品須在一般瀏覽器提供公開唯讀入口，LINE 登入只用於需身分的動作。匿名訪客沒有 Read 角色的 OpenIssue 等寫入能力。
 
-把 public 改為 private 必須立即在直連、清單、搜尋、續頁與快取讀取時套用新範圍；已取得的外部副本無法追回，確認介面須說明。internal 庫的組織脫離企業時有效可見性即變 private，重新掛接不自動擴權。既有 discoverable 只曾授權登入者讀摘要，移轉不得自動升為 public 或 internal；新制切換時收束為 private，經 Owner 明示才能重新對外公開。驗收以匿名、同企業其他組織成員、跨企業成員、僅有外部單庫角色、已撤權者分別檢查同一 Issue 與同庫出勤紀錄。[GitHub Repository 可見性](https://docs.github.com/en/repositories/creating-and-managing-repositories/about-repositories#about-repository-visibility) · [企業角色範圍](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-accounts-and-repositories/managing-roles-in-your-enterprise/abilities-of-roles)
+把 public 改為 private 必須立即在直連、清單、搜尋、續頁與快取讀取時套用新範圍；已取得的外部副本無法追回，確認介面須說明。internal 庫的組織脫離企業時有效可見性即變 private，重新掛接不自動擴權。可見性必須由有效的正式欄位決定。缺值或未知值的文件拒絕讀取，並阻擋正式發布。驗收以匿名、同企業其他組織成員、跨企業成員、僅有外部單庫角色、已撤權者分別檢查同一 Issue 與同庫出勤紀錄。[GitHub Repository 可見性](https://docs.github.com/en/repositories/creating-and-managing-repositories/about-repositories#about-repository-visibility) · [企業角色範圍](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-accounts-and-repositories/managing-roles-in-your-enterprise/abilities-of-roles)
 
 ### D07
 
@@ -241,7 +241,7 @@ POST repositories（既有）擴充 slug。GET 依 ownerType、ownerKey、slug �
 
 ### D08
 
-**外部協作者**　外部協作者是組織庫的有效直接授權者且非該組織成員。新授予先產生指定對象的庫邀請，沿用 Membership 的驗身與到期規則。接受交易重查庫、邀請人與目的政策，再由 Repository 建 grant；接受前沒有這筆 grant。個人庫同樣要求其他帳號接受具名邀請，僅可授 Write。組織成員的直接庫授予可直接生效。現有有效 grant 原樣讀取，不重寄邀請。撤銷、離職及重新入會均分別核對獨立關係。
+**外部協作者**　外部協作者是組織庫的有效直接授權者且非該組織成員。新授予先產生指定對象的庫邀請，沿用 Membership 的驗身與到期規則。接受交易重查庫、邀請人與目的政策，再由 Repository 建 grant；接受前沒有這筆 grant。個人庫同樣要求其他帳號接受具名邀請，僅可授 Write。組織成員的直接庫授予可直接生效。撤銷、離職及重新入會均分別核對獨立關係。
 
 **直接對齊。** 外部協作者以組織為判別範圍，在另一組織有 membership 不影響本組織分類。採指定對象接受邀請，不以知道他人的 LINE 身分或帳號 ID 替對方加入。
 
@@ -249,7 +249,7 @@ POST repositories（既有）擴充 slug。GET 依 ownerType、ownerKey、slug �
 
 ### D12
 
-**儲存庫生命週期**　啟用與封存是可逆的工作狀態；刪除是獨立命令。正式 Owner 可在 Danger Zone 重新確認庫全名並提交讀到的版本。GitHub 可讓組織庫 Admin 依組織政策刪庫；本產品對改變資產所有權、對外揭露及刪除採固定 Owner 保留政策，避免可經基礎或團隊 grant 取得的 Admin 刪除整個工程。此限制不妨礙 Admin 管理協作者。下表為目標轉換。
+**儲存庫生命週期**　啟用與封存是可逆的工作狀態；刪除是獨立命令。正式 Owner 可在 Danger Zone 重新確認庫全名並提交讀到的版本。GitHub 可讓組織庫 Admin 依組織政策刪庫；本產品對改變資產所有權、對外揭露及刪除採固定 Owner 保留政策，避免可經基礎或團隊 grant 取得的 Admin 刪除整個工程。此限制不妨礙 Admin 管理協作者。下表為目標轉換。 改名入口為 `PATCH /api/v1/repositories/{id}/name`。它接收新名稱、slug 與目前版次，同交易保留舊別名並記錄改名。原操作者以同版次、同內容重送可讀回本次已提交結果。
 
 **直接對齊／合理調整。** 封存、刪除、還原、永久清除分流；只封存後才能刪除會多造一次無業務效果的狀態切換。還原不重新接通 LINE 或恢復人員 grant，因為資料復原不能代表人員仍服務於原工程。
 
@@ -278,8 +278,8 @@ POST repositories（既有）擴充 slug。GET 依 ownerType、ownerKey、slug �
 
 ### D50
 
-**洞察**　統計是庫的讀取組合。保留舊欄位口徑。新「所有開啟」為兩互斥桶和，「連結專案」按可見且已連結的專案 ID 去重。回應標觀察時間，各來源失敗顯示不可用。
+**洞察**　統計是庫的讀取組合。「所有開啟」含所有目前開啟的 Issue；「連結專案」按可見且已連結的專案 ID 去重。回應標觀察時間，各來源失敗顯示不可用。
 
-**合理調整。** GitHub Pulse 取自該庫的協作活動。本產品用工作事項、里程碑與專案計數，排除 commit／PR 與個人出勤。舊統計名稱的口徑保留到客戶端切換。
+**合理調整。** GitHub Pulse 取自該庫的協作活動。本產品用工作事項、里程碑與專案計數，排除 commit／PR 與個人出勤。
 
 擴充既有 R/statistics，保留 openIssues、inProgressIssues 與 projects。[GitHub 產品參照](https://docs.github.com/en/repositories/viewing-activity-and-data-for-your-repository/using-pulse-to-view-a-summary-of-repository-activity)

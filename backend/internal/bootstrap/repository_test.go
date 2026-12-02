@@ -17,6 +17,7 @@ import (
 	objectcontract "github.com/963sup/line-mini-app-bot/internal/business/object"
 	objectcomposition "github.com/963sup/line-mini-app-bot/internal/business/object/composition"
 	repocomposition "github.com/963sup/line-mini-app-bot/internal/business/repository/composition"
+	browser "github.com/963sup/line-mini-app-bot/internal/transport/http/browser"
 
 	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/composition"
 
@@ -27,6 +28,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"os/exec"
 	"reflect"
 	"slices"
 	"strings"
@@ -71,7 +73,7 @@ func TestCrossRepositoryClassification(t *testing.T) {
 	local, other := strings.Repeat("1", 32), strings.Repeat("2", 32)
 	repos := newRepositoryRuntime(client, root.ID, repocomposition.Dependencies{})
 	for _, id := range []string{local, other} {
-		if err := repos.CreateRepository(ctx, actor, id, "test", "USER", actor); err != nil {
+		if err := repos.CreateRepository(ctx, actor, id, "test", "USER", actor, "fixture-"+id); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -294,7 +296,7 @@ func TestExploreDiscoveryDoesNotGrantRepositoryAccess(t *testing.T) {
 	const reader = repositoryTestActor("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")
 	visible, private, inactive := strings.Repeat("1", 32), strings.Repeat("2", 32), strings.Repeat("3", 32)
 	for _, id := range []string{visible, private, inactive} {
-		if err := store.CreateRepository(ctx, owner, id, "alpha", "USER", owner); err != nil {
+		if err := store.CreateRepository(ctx, owner, id, "alpha", "USER", owner, "fixture-"+id); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -348,13 +350,13 @@ func TestIssueAndMilestoneRoleRevocation(t *testing.T) {
 	actor := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	const org = "11111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	rid := strings.Repeat("1", 32)
-	store := newRepositoryRuntime(client, client.Collection("channels").NewDoc().ID, repocomposition.Dependencies{FormalOwner: func(_ *firestore.Transaction, _ *firestore.DocumentRef, id string) (string, error) {
+	store := newRepositoryRuntime(client, client.Collection("channels").NewDoc().ID, repocomposition.Dependencies{FormalOwners: func(_ *firestore.Transaction, _ *firestore.DocumentRef, id string) ([]string, error) {
 		if id == org {
-			return owner, nil
+			return []string{owner}, nil
 		}
-		return "", nil
+		return nil, nil
 	}})
-	if err := store.CreateRepository(ctx, owner, rid, "roles", "ORGANIZATION", org); err != nil {
+	if err := store.CreateRepository(ctx, owner, rid, "roles", "ORGANIZATION", org, "fixture-"+rid); err != nil {
 		t.Fatal(err)
 	}
 	labels, goals := newRepositoryContentStores(store)
@@ -402,7 +404,7 @@ func TestIssueAndMilestoneRoleRevocation(t *testing.T) {
 		t.Fatalf("non-author changed issue: %+v %v", preserved, err)
 	}
 	otherRepository := strings.Repeat("2", 32)
-	if err := store.CreateRepository(ctx, actor, otherRepository, "other", "USER", actor); err != nil {
+	if err := store.CreateRepository(ctx, actor, otherRepository, "other", "USER", actor, "fixture-"+otherRepository); err != nil {
 		t.Fatal(err)
 	}
 	editBody(otherRepository, authored.ID, authored.Version, 404)
@@ -578,11 +580,11 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 	const org = "11111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	channel := client.Collection("channels").NewDoc().ID
 	deps := repositoryDependencies(client, channel, orgcomposition.New(client, channel, orgcomposition.Dependencies{ParentIDs: membershipdb.ParentIDs}))
-	deps.FormalOwner = func(_ *firestore.Transaction, _ *firestore.DocumentRef, id string) (string, error) {
+	deps.FormalOwners = func(_ *firestore.Transaction, _ *firestore.DocumentRef, id string) ([]string, error) {
 		if id == org {
-			return owner, nil
+			return []string{owner}, nil
 		}
-		return "", nil
+		return nil, nil
 	}
 	store := newRepositoryRuntime(client, channel, deps)
 	labels, goals := newRepositoryContentStores(store)
@@ -614,7 +616,7 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 	discussioncomposition.Register(mux, topics, auth)
 	objectcomposition.Register(mux, objects, auth)
 	const otherRepo = "ffffffffffffffffffffffffffffffff"
-	if err := store.CreateRepository(ctx, owner, otherRepo, "private", "USER", owner); err != nil {
+	if err := store.CreateRepository(ctx, owner, otherRepo, "private", "USER", owner, "fixture-"+otherRepo); err != nil {
 		t.Fatal(err)
 	}
 	foreignObject, err := objects.Create(ctx, owner, otherRepo, "foreign-object-key", objectcontract.Content{Name: "private object", Type: "Work"})
@@ -649,7 +651,7 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 	} {
 		t.Run("role-"+string(tc.role), func(t *testing.T) {
 			rid := fmt.Sprintf("%032x", i+1)
-			if err := store.CreateRepository(ctx, owner, rid, "roles", "ORGANIZATION", org); err != nil {
+			if err := store.CreateRepository(ctx, owner, rid, "roles", "ORGANIZATION", org, "fixture-"+rid); err != nil {
 				t.Fatal(err)
 			}
 			if tc.role != "" {
@@ -1609,7 +1611,7 @@ func TestOrganizationOwnerRepositoryListAfterTransfer(t *testing.T) {
 				return err
 			}
 		}
-		return tx.Create(state, map[string]any{"ownerUserId": previous, "membershipOwnerVersion": 1})
+		return tx.Create(state, map[string]any{"ownerUserIds": []string{previous}, "membershipOwnerVersion": 1})
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -1623,7 +1625,7 @@ func TestOrganizationOwnerRepositoryListAfterTransfer(t *testing.T) {
 	var expected []string
 	for i := 1; i <= 11; i++ {
 		id := fmt.Sprintf("%032x", i)
-		if err := store.CreateRepository(ctx, previous, id, "transfer", "ORGANIZATION", org); err != nil {
+		if err := store.CreateRepository(ctx, previous, id, "transfer", "ORGANIZATION", org, "fixture-"+id); err != nil {
 			t.Fatal(err)
 		}
 		expected = append(expected, id)
@@ -1663,7 +1665,7 @@ func TestOrganizationOwnerRepositoryListAfterTransfer(t *testing.T) {
 	}
 	check(previous, "", expected)
 	check(successor, org, nil)
-	if _, err = state.Update(ctx, []firestore.Update{{Path: "ownerUserId", Value: successor}, {Path: "membershipOwnerVersion", Value: 2}}); err != nil {
+	if _, err = state.Update(ctx, []firestore.Update{{Path: "ownerUserIds", Value: []string{successor}}, {Path: "membershipOwnerVersion", Value: 2}}); err != nil {
 		t.Fatal(err)
 	}
 	check(previous, "", nil)
@@ -1734,7 +1736,7 @@ func TestRepositoryCreationOwnershipMatrix(t *testing.T) {
 	put := func(t *testing.T, actor, id, name, ownerType, ownerID string, want int) {
 		t.Helper()
 		req := httptest.NewRequest(http.MethodPut, "/api/v1/repositories/"+id, strings.NewReader(
-			fmt.Sprintf(`{"name":%q,"ownerType":%q,"ownerId":%q}`, name, ownerType, ownerID),
+			fmt.Sprintf(`{"name":%q,"ownerType":%q,"ownerId":%q,"slug":%q}`, name, ownerType, ownerID, "fixture-"+id),
 		))
 		req.Header.Set("Content-Type", "application/json")
 		rec := httptest.NewRecorder()
@@ -1743,10 +1745,17 @@ func TestRepositoryCreationOwnershipMatrix(t *testing.T) {
 			t.Fatalf("create as %s: got %d want %d: %s", actor, rec.Code, want, rec.Body)
 		}
 	}
+	send := func(actor, method, path, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		reqMuxes[actor].ServeHTTP(rec, req)
+		return rec
+	}
 	snapshot := func(t *testing.T) map[string]time.Time {
 		t.Helper()
 		state := map[string]time.Time{}
-		collections := []*firestore.CollectionRef{root.Collection("repositories")}
+		collections := []*firestore.CollectionRef{root.Collection("repositories"), root.Collection("repositorySlugs")}
 		for _, actor := range []string{owner, successor, foreign} {
 			candidate := root.Collection("repositoryUsers").Doc(firestorekey.Digest([]byte(actor))).Collection("repositories")
 			collections = append(collections, candidate)
@@ -1795,14 +1804,225 @@ func TestRepositoryCreationOwnershipMatrix(t *testing.T) {
 			before := snapshot(t)
 			put(t, owner, id, label, tc.kind, tc.ownerID, http.StatusNoContent)
 			doc, err := root.Collection("repositories").Doc(id).Get(ctx)
-			if err != nil || doc.Data()["ownerId"] != tc.ownerID || doc.Data()["ownerType"] != tc.kind || doc.Data()["status"] != "ACTIVE" || len(snapshot(t)) != len(before)+3 {
-				t.Fatalf("successful creation did not commit the owned repository, audit record and index: %v", err)
+			if err != nil || doc.Data()["ownerId"] != tc.ownerID || doc.Data()["ownerType"] != tc.kind || doc.Data()["status"] != "ACTIVE" || doc.Data()["slug"] != "fixture-"+id || len(snapshot(t)) != len(before)+4 {
+				t.Fatalf("successful creation did not commit the repository, audit record, candidate index and name claim: %v", err)
 			}
 			rejectOrReplay(t, owner, id, label, tc.kind, tc.ownerID, http.StatusNoContent)
 			rejectOrReplay(t, owner, id, "another name", tc.kind, tc.ownerID, http.StatusConflict)
 			rejectOrReplay(t, tc.nonOwner, id, label, tc.kind, tc.ownerID, http.StatusNotFound)
 		})
 	}
+	t.Run("owner namespace", func(t *testing.T) {
+		const slug = "project-files"
+		body := fmt.Sprintf(`{"name":"工程庫","ownerType":"ORGANIZATION","ownerId":%q,"slug":%q}`, org, slug)
+		base := "/api/v1/repositories/"
+		path := func(kind, tenant string) string {
+			return "/api/v1/owners/" + strings.ToLower(kind) + "/" + tenant + "/repositories/" + slug
+		}
+		before := snapshot(t)
+		withoutSlug := fmt.Sprintf(`{"name":"工程庫","ownerType":"ORGANIZATION","ownerId":%q}`, org)
+		if got := send(owner, http.MethodPut, base+fmt.Sprintf("%032x", 500), withoutSlug); got.Code != http.StatusBadRequest {
+			t.Fatalf("missing slug: %d %s", got.Code, got.Body)
+		}
+		for _, invalid := range []string{`null`, `""`, `"Bad"`, `"double--dash"`, `"has/slash"`, fmt.Sprintf("%q", strings.Repeat("a", 64))} {
+			malformed := strings.Replace(body, fmt.Sprintf("%q", slug), invalid, 1)
+			if got := send(owner, http.MethodPut, base+fmt.Sprintf("%032x", 500), malformed); got.Code != 400 {
+				t.Fatalf("slug %s: %d %s", invalid, got.Code, got.Body)
+			}
+		}
+		if got := send(successor, http.MethodPut, base+fmt.Sprintf("%032x", 500), body); got.Code != 404 {
+			t.Fatalf("non-owner creation: %d %s", got.Code, got.Body)
+		}
+		if !reflect.DeepEqual(before, snapshot(t)) {
+			t.Fatal("rejected requests changed persisted state")
+		}
+
+		type creation struct {
+			path     string
+			response *httptest.ResponseRecorder
+		}
+		results := make(chan creation, 2)
+		start := make(chan struct{})
+		for _, n := range []int{500, 501} {
+			go func() {
+				target := base + fmt.Sprintf("%032x", n)
+				<-start
+				results <- creation{path: target, response: send(owner, http.MethodPut, target, body)}
+			}()
+		}
+		close(start)
+		statuses := map[int]int{}
+		winner := ""
+		for range 2 {
+			got := <-results
+			statuses[got.response.Code]++
+			switch got.response.Code {
+			case 204:
+				winner = got.path
+			case 409:
+				if !strings.Contains(got.response.Body.String(), "repository_slug_taken") {
+					t.Fatalf("unexpected conflict: %s", got.response.Body)
+				}
+			default:
+				t.Fatalf("concurrent creation: %d %s", got.response.Code, got.response.Body)
+			}
+		}
+		if statuses[204] != 1 || statuses[409] != 1 || len(snapshot(t)) != len(before)+4 {
+			t.Fatalf("want one repository, slug claim, audit record and owner candidate, got %v", statuses)
+		}
+		before = snapshot(t)
+		if got := send(owner, http.MethodPut, winner, body); got.Code != 204 {
+			t.Fatalf("retry: %d %s", got.Code, got.Body)
+		}
+		if got := send(owner, http.MethodPut, winner, strings.Replace(body, slug, "different-slug", 1)); got.Code != 409 {
+			t.Fatalf("changed retry: %d %s", got.Code, got.Body)
+		}
+		if !reflect.DeepEqual(before, snapshot(t)) {
+			t.Fatal("idempotent and changed retries must leave persisted state unchanged")
+		}
+		got := send(owner, http.MethodGet, path("ORGANIZATION", org), "")
+		var resolved struct{ ID string }
+		if got.Code != 200 || got.Header().Get("Cache-Control") != "no-store" ||
+			json.Unmarshal(got.Body.Bytes(), &resolved) != nil ||
+			resolved.ID != strings.TrimPrefix(winner, base) {
+			t.Fatalf("resolve winner: %d %s", got.Code, got.Body)
+		}
+		denied := send(successor, http.MethodGet, path("ORGANIZATION", org), "")
+		missing := send(successor, http.MethodGet, path("ORGANIZATION", other), "")
+		if denied.Code != 404 || missing.Code != 404 || denied.Body.String() != missing.Body.String() {
+			t.Fatalf("private namespace leaked existence: denied=%d %s missing=%d %s", denied.Code, denied.Body, missing.Code, missing.Body)
+		}
+		if err := store.SetCollaboration(ctx, resolved.ID, owner, successor, "read"); err != nil {
+			t.Fatal(err)
+		}
+		if got := send(successor, http.MethodGet, path("organization", org), ""); got.Code != 200 {
+			t.Fatalf("granted reader: %d %s", got.Code, got.Body)
+		}
+		if err := store.SetCollaboration(ctx, resolved.ID, owner, successor, ""); err != nil {
+			t.Fatal(err)
+		}
+		if got := send(successor, http.MethodGet, path("organization", org), ""); got.Code != 404 || got.Body.String() != missing.Body.String() {
+			t.Fatalf("revoked reader: %d %s", got.Code, got.Body)
+		}
+		personal := fmt.Sprintf(`{"name":"Project files","ownerType":"USER","ownerId":%q,"slug":%q}`, owner, slug)
+		otherID := fmt.Sprintf("%032x", 502)
+		if got := send(owner, http.MethodPut, base+otherID, personal); got.Code != 204 {
+			t.Fatalf("same slug under another owner: %d %s", got.Code, got.Body)
+		}
+		got = send(owner, http.MethodGet, path("USER", owner), "")
+		if got.Code != 200 || json.Unmarshal(got.Body.Bytes(), &resolved) != nil || resolved.ID != otherID {
+			t.Fatalf("resolve personal namespace: %d %s", got.Code, got.Body)
+		}
+
+		labels, milestones := newRepositoryContentStores(store)
+		issues := newIssues(labels, milestones, store)
+		issueA, err := issues.Create(ctx, owner, strings.TrimPrefix(winner, base), "resource-location-test-a", issuecontract.Content{Title: "Organization location"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		issueB, err := issues.Create(ctx, owner, otherID, "resource-location-test-b", issuecontract.Content{Title: "Personal location"})
+		if err != nil || issueA.Number != issueB.Number {
+			t.Fatalf("expected sources with the same repository-local number: %+v %+v %v", issueA, issueB, err)
+		}
+		const renamed, renamedTitle = "renamed-project", "Renamed project"
+		renamePath := winner + "/name"
+		renameBody := fmt.Sprintf(`{"name":%q,"slug":%q,"expectedVersion":1}`, renamedTitle, renamed)
+		before = snapshot(t)
+		if got := send(successor, http.MethodPatch, renamePath, renameBody); got.Code != 404 {
+			t.Fatalf("rename without authority: %d %s", got.Code, got.Body)
+		}
+		if !reflect.DeepEqual(before, snapshot(t)) {
+			t.Fatal("denied rename changed persisted state")
+		}
+		if got := send(owner, http.MethodPatch, renamePath, renameBody); got.Code != 200 {
+			t.Fatalf("versioned rename: %d %s", got.Code, got.Body)
+		}
+		stable := snapshot(t)
+		if got := send(owner, http.MethodPatch, renamePath, renameBody); got.Code != 200 {
+			t.Fatalf("lost-response rename retry: %d %s", got.Code, got.Body)
+		}
+		if got := send(owner, http.MethodPatch, renamePath, strings.Replace(renameBody, renamed, "other-name", 1)); got.Code != 409 {
+			t.Fatalf("stale rename: %d %s", got.Code, got.Body)
+		}
+		if !reflect.DeepEqual(stable, snapshot(t)) {
+			t.Fatal("rename retry or stale request changed persisted state")
+		}
+		if got := send(owner, http.MethodPut, base+fmt.Sprintf("%032x", 503), body); got.Code != 409 {
+			t.Fatalf("old alias was not reserved: %d %s", got.Code, got.Body)
+		}
+		issuePath := func(namespace string, number int64) string {
+			return fmt.Sprintf("%s/issues/%d", namespace, number)
+		}
+		alias := issuePath(path("organization", org), issueA.Number)
+		assertResolved := func(address string, expected issuecontract.Issue, canonical string) {
+			t.Helper()
+			got := send(owner, http.MethodGet, address, "")
+			var value publicapi.ResolvedRepositoryResource
+			if got.Code != 200 || json.Unmarshal(got.Body.Bytes(), &value) != nil ||
+				value.Id != expected.ID || value.RepositoryId != expected.RepositoryID || value.CanonicalUrl != canonical ||
+				got.Header().Get("Cache-Control") != "no-store" {
+				t.Fatalf("resolve %s: %d %s", address, got.Code, got.Body)
+			}
+		}
+		assertResolved(alias, issueA, fmt.Sprintf("/o/%s/%s/issues/%d", org, renamed, issueA.Number))
+		assertResolved(issuePath(path("user", owner), issueB.Number), issueB,
+			fmt.Sprintf("/u/%s/%s/issues/%d", owner, slug, issueB.Number))
+		noSource := send(owner, http.MethodGet, issuePath(path("user", owner), issueB.Number+200), "")
+		unauthorized := send(successor, http.MethodGet, alias, "")
+		wrongKind := send(owner, http.MethodGet, strings.Replace(alias, "/issues/", "/discussions/", 1), "")
+		if noSource.Code != 404 || unauthorized.Code != 404 || wrongKind.Code != 404 ||
+			noSource.Body.String() != unauthorized.Body.String() || noSource.Body.String() != wrongKind.Body.String() {
+			t.Fatal("numbered resolution disclosed an inaccessible identifier")
+		}
+
+		discussionItem, err := newDiscussions(labels, store).Create(ctx, owner, issueA.RepositoryID, "resource-location-discussion", discussion.Content{Title: "Discussion location"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got = send(owner, http.MethodGet, fmt.Sprintf("%s/discussions/%d", path("organization", org), discussionItem.Number), "")
+		var located publicapi.ResolvedRepositoryResource
+		if got.Code != 200 || json.Unmarshal(got.Body.Bytes(), &located) != nil ||
+			located.Id != discussionItem.ID || located.RepositoryId != discussionItem.RepositoryID {
+			t.Fatalf("resolve discussion: %d %s", got.Code, got.Body)
+		}
+
+		if out := os.Getenv("MINIAPP_BROWSER_EXPORT"); out != "" {
+			t.Run("browser deep link", func(t *testing.T) {
+				t.Setenv("FRONTEND_DIR", out)
+				mux := reqMuxes[owner]
+				issuecomposition.Register(mux, issues, repositoryTestActor(owner))
+				mux.HandleFunc("GET /api/v1/miniapp/config", func(w http.ResponseWriter, _ *http.Request) {
+					w.Header().Set("Content-Type", "application/json")
+					_, _ = w.Write([]byte(`{"liffId":"fixture"}`))
+				})
+				mux.HandleFunc("POST /api/v1/session", func(w http.ResponseWriter, _ *http.Request) {
+					w.Header().Set("Content-Type", "application/json")
+					_, _ = fmt.Fprintf(w, `{"user":{"userId":%q,"displayName":"Fixture"},"csrfToken":%q,"expiresAt":%q}`,
+						owner, strings.Repeat("c", 43), time.Now().UTC().Add(time.Hour).Format(time.RFC3339))
+				})
+				if err := browser.Register(mux); err != nil {
+					t.Fatal(err)
+				}
+				server := httptest.NewTLSServer(mux)
+				defer server.Close()
+				canonical := fmt.Sprintf("/o/%s/%s/issues/%d", org, renamed, issueA.Number)
+				old := fmt.Sprintf("/o/%s/%s/issues/%d", org, slug, issueA.Number)
+				cmd := exec.CommandContext(t.Context(), "python3", "testdata/repository_location_browser.py", server.URL, old, canonical, issueA.Title, renamedTitle)
+				if output, err := cmd.CombinedOutput(); err != nil {
+					t.Fatalf("%v\n%s", err, output)
+				}
+			})
+		}
+
+		// A surviving number record must not expose a removed source.
+		if _, err := root.Collection("repositories").Doc(issueA.RepositoryID).Collection("issues").Doc(issueA.ID).Delete(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if got := send(owner, http.MethodGet, alias, ""); got.Code != 404 || got.Body.String() != noSource.Body.String() {
+			t.Fatalf("missing source disclosed stale location: %d %s", got.Code, got.Body)
+		}
+
+	})
 	orgRef := root.Collection("organizations").Doc(org)
 	if _, err := orgRef.Update(ctx, []firestore.Update{{Path: "disabled", Value: true}}); err != nil {
 		t.Fatal(err)
@@ -1813,7 +2033,7 @@ func TestRepositoryCreationOwnershipMatrix(t *testing.T) {
 		t.Fatal(err)
 	}
 	state := root.Collection("resourceMembershipStates").Doc(firestorekey.Encode("organization", org))
-	if _, err := state.Update(ctx, []firestore.Update{{Path: "ownerUserId", Value: successor}, {Path: "membershipOwnerVersion", Value: 2}}); err != nil {
+	if _, err := state.Update(ctx, []firestore.Update{{Path: "ownerUserIds", Value: []string{successor}}, {Path: "membershipOwnerVersion", Value: 2}}); err != nil {
 		t.Fatal(err)
 	}
 	rejectOrReplay(t, owner, fmt.Sprintf("%032x", 201), label, "ORGANIZATION", org, http.StatusNotFound)
@@ -1841,20 +2061,20 @@ func TestRepositoryBindingHTTPAuthorizationMatrix(t *testing.T) {
 	isMember := true
 	repos := repocomposition.New(client, root.ID, repocomposition.Dependencies{
 		ConsumeBinding: authorizationdb.ConsumeBinding,
-		FormalOwner: func(_ *firestore.Transaction, _ *firestore.DocumentRef, id string) (string, error) {
+		FormalOwners: func(_ *firestore.Transaction, _ *firestore.DocumentRef, id string) ([]string, error) {
 			if id == org {
-				return owner, nil
+				return []string{owner}, nil
 			}
-			return "", nil
+			return nil, nil
 		},
 		VerifyGroupMember: func(_ context.Context, groupID, _ string) (bool, error) {
 			return isMember && (groupID == group || groupID == foreignGroup), nil
 		},
 	})
-	if err := repos.CreateRepository(ctx, owner, repoID, "Primary", "ORGANIZATION", org); err != nil {
+	if err := repos.CreateRepository(ctx, owner, repoID, "Primary", "ORGANIZATION", org, "fixture-"+repoID); err != nil {
 		t.Fatal(err)
 	}
-	if err := repos.CreateRepository(ctx, outsider, foreignID, "Private", "USER", outsider); err != nil {
+	if err := repos.CreateRepository(ctx, outsider, foreignID, "Private", "USER", outsider, "fixture-"+foreignID); err != nil {
 		t.Fatal(err)
 	}
 	for g, actor := range map[string]string{group: owner, foreignGroup: outsider} {

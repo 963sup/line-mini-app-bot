@@ -19,6 +19,7 @@ import (
 type Dependencies struct {
 	EnterpriseScope      func(*firestore.Transaction, *firestore.DocumentRef, string) (enterprise.Scope, error)
 	OpenOrganization     func(*firestore.Transaction, *firestore.DocumentRef, string, string) error
+	ActiveAccount        func(*firestore.Transaction, string) (bool, error)
 	FormalRoster         func(*firestore.Transaction, *firestore.DocumentRef, string) ([]string, error)
 	ParentIDs            func(*firestore.Transaction, *firestore.DocumentRef, string, string) ([]string, error)
 	OrganizationMember   func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
@@ -33,7 +34,7 @@ func New(db *firestore.Client, channel string, deps Dependencies) *Organization 
 	return &Organization{store: orgdb.Store{
 		DB: db, Channel: channel,
 		EnterpriseScope: deps.EnterpriseScope, OpenOrganization: deps.OpenOrganization,
-		FormalRoster: deps.FormalRoster, ParentIDs: deps.ParentIDs, OrganizationMember: deps.OrganizationMember,
+		FormalRoster: deps.FormalRoster, ActiveAccount: deps.ActiveAccount, ParentIDs: deps.ParentIDs, OrganizationMember: deps.OrganizationMember,
 		EnterpriseNavigation: deps.EnterpriseNavigation, CanCreateEnterprise: deps.CanCreateEnterprise, CreateEnterprise: deps.CreateEnterprise,
 	}}
 }
@@ -68,8 +69,8 @@ func (o *Organization) OwnedOrganizations(ctx context.Context, actor string) ([]
 	return o.store.OwnedOrganizations(ctx, actor)
 }
 
-func (o *Organization) FormalOwner(tx *firestore.Transaction, root *firestore.DocumentRef, id string) (string, error) {
-	return o.store.FormalOwner(tx, root, id)
+func (o *Organization) FormalOwners(tx *firestore.Transaction, root *firestore.DocumentRef, id string) ([]string, error) {
+	return o.store.FormalOwners(tx, root, id)
 }
 
 func (o *Organization) VisibleTo(tx *firestore.Transaction, root *firestore.DocumentRef, id, actor string) (bool, error) {
@@ -92,6 +93,10 @@ func ResourceScope(tx *firestore.Transaction, root *firestore.DocumentRef, id st
 	return orgdb.ResourceScope(tx, root, id)
 }
 
-func OwnerRevision(tx *firestore.Transaction, root *firestore.DocumentRef, id string) (string, int64, error) {
-	return orgdb.OwnerRevision(tx, root, id)
+func (o *Organization) EffectiveOwners(tx *firestore.Transaction, root *firestore.DocumentRef, id string) ([]string, int64, error) {
+	return o.store.EffectiveOwners(tx, root, id)
+}
+
+func (o *Organization) RemoveDepartingOwner(tx *firestore.Transaction, root *firestore.DocumentRef, id, actor, target string) error {
+	return o.store.RemoveDepartingOwner(tx, root, id, actor, target)
 }

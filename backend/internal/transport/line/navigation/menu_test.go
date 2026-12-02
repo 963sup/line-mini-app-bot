@@ -10,7 +10,7 @@ import (
 )
 
 func TestMiniAppDesktopDestinationValidation(t *testing.T) {
-	mobile := "https://miniapp.line.me/123-test?repositories=1&repository=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	mobile := "https://miniapp.line.me/123-test?menu=repositories&id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	for _, endpoint := range []string{"", "http://app.example/miniapp", "javascript:alert(1)", "https://user:password@app.example/miniapp", "https://miniapp.line.me/123-test", "https://liff.line.me/123-test"} {
 		action := miniAppAction(mobile, endpoint)
 		if action.Uri != mobile || action.AltUri != nil {

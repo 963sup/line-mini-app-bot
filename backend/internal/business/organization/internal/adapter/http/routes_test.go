@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -60,21 +61,31 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	channel := uuid.NewString()
 	owner := actor("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
 	other := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+	for _, user := range []string{string(owner), other} {
+		if _, err := db.Collection("users").Doc(user).Set(ctx, map[string]any{"state": "active"}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	store := teamcomposition.NewObservations(db, channel)
 	mux := http.NewServeMux()
 	resolve := func(_ context.Context, verified string) (string, error) { return verified, nil }
 	auth := composition.NewAuthenticator(channel, "fixture", &owner)
 	auth.BindAccounts(resolve, composition.NewSessions(db, "fixture", channel, channel))
 	auth.Register(mux)
-	memberships := membershipdb.New(db, channel, membershipdb.ResourceReaders{OrganizationScope: orgdb.MembershipScope, OwnerRevision: orgdb.OwnerRevision, EnterpriseScope: enterprisecomposition.MembershipScope, TeamParent: teamcomposition.MembershipParent})
+	readers := membershipdb.ResourceReaders{OrganizationScope: orgdb.MembershipScope, EnterpriseScope: enterprisecomposition.MembershipScope, TeamParent: teamcomposition.MembershipParent}
+	qualification := membershipdb.New(db, channel, readers)
+	orgs := orgdb.Store{
+		DB: db, Channel: channel, ActiveAccount: composition.ActiveAccountLookup(db), EnterpriseScope: enterprisecomposition.ResourceScope,
+		OrganizationMember: qualification.OrganizationMember, OpenOrganization: membershipdb.OpenOrganization,
+		ParentIDs: membershipdb.ParentIDs, FormalRoster: membershipdb.OrganizationRoster,
+	}
+	readers.EffectiveOwners, readers.RemoveOwner = orgs.EffectiveOwners, orgs.RemoveDepartingOwner
+	memberships := membershipdb.New(db, channel, readers)
 	invitations := memberships.InvitationsWithCode(func(_, eventID string) string { return eventID })
 	membershipdb.RegisterHTTP(mux, auth, memberships, invitations, team.CanManageMember)
-	var enterpriseMembership enterprisecomposition.Membership
-	orgs := orgdb.Store{EnterpriseScope: enterprisecomposition.ResourceScope, OrganizationMember: memberships.OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs, DB: db, Channel: channel}
-	{
-		enterpriseMembership.WriteRole, enterpriseMembership.OtherOwner = membershipdb.WriteEnterpriseRole, membershipdb.HasOtherEnterpriseOwner
-		enterpriseMembership.Role, enterpriseMembership.ParentIDs, enterpriseMembership.Open = memberships.EnterpriseRole, membershipdb.ParentIDs, membershipdb.OpenEnterprise
-		orgs.OrganizationMember, orgs.OpenOrganization, orgs.ParentIDs, orgs.FormalRoster = memberships.OrganizationMember, membershipdb.OpenOrganization, membershipdb.ParentIDs, membershipdb.OrganizationRoster
+	enterpriseMembership := enterprisecomposition.Membership{
+		WriteRole: membershipdb.WriteEnterpriseRole, OtherOwner: membershipdb.HasOtherEnterpriseOwner,
+		Role: memberships.EnterpriseRole, ParentIDs: membershipdb.ParentIDs, Open: membershipdb.OpenEnterprise,
 	}
 	ent := enterprisecomposition.New(db, channel, enterpriseMembership)
 	orgs.EnterpriseNavigation = ent.NavigationFacts
@@ -83,7 +94,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	teams := teamcomposition.New(db, channel, teamcomposition.Dependencies{
 		OrganizationScope: orgdb.ResourceScope, EnterpriseScope: enterprisecomposition.ResourceScope,
 		DirectNomination: authorizationdb.DirectNomination, ConsumeBinding: authorizationdb.ConsumeBinding,
-		OrganizationMember: memberships.OrganizationMember, OrganizationOwner: orgs.FormalOwner,
+		OrganizationMember: memberships.OrganizationMember, OrganizationOwner: orgs.FormalOwners,
 		EnterpriseRole: memberships.EnterpriseRole, RequireParentManager: memberships.RequireTeamParentManager,
 		TeamMember: memberships.TeamMember, OpenMembership: memberships.OpenTeamMembership,
 	})
@@ -168,65 +179,19 @@ func TestWorkspaceLifecycle(t *testing.T) {
 			}
 		}
 		state, err := root.Collection("resourceMembershipStates").Doc(firestorekey.Encode("organization", created.OrganizationId)).Get(ctx)
-		if err != nil || state.Data()["ownerUserId"] != string(independent) || state.Data()["membershipOwnerVersion"] != int64(1) {
+		if err != nil {
 			t.Fatalf("invalid initial owner state: %v", err)
+		}
+		ownerIDs, ok := state.Data()["ownerUserIds"].([]any)
+		if !ok || !slices.Equal(ownerIDs, []any{string(independent)}) || state.Data()["membershipOwnerVersion"] != int64(1) {
+			t.Fatalf("invalid initial owner state: %v", state.Data())
 		}
 		foreignView := callAt(t, "GET", "me/organization-context", "", http.StatusOK)
 		if strings.Contains(string(foreignView), id) {
 			t.Fatal("self-service opening granted access to another organization")
 		}
 	})
-	t.Run("organization_owner_transfer", func(t *testing.T) {
-		savedActor := owner
-		defer func() { owner = savedActor }()
-		const successor actor = "12345678-4444-4444-8444-123456781234"
-		var target publicapi.Organization
-		if err := json.Unmarshal(callAt(t, "POST", "organizations", `{"name":"Ownership matrix"}`, http.StatusOK), &target); err != nil {
-			t.Fatal(err)
-		}
-		org := root.Collection("organizations").Doc(target.OrganizationId)
-		if _, err := membershiptest.SetActive(ctx, org, string(successor), true); err != nil {
-			t.Fatal(err)
-		}
-		endpoint := "organizations/" + org.ID + "/owner"
-		request := `{"memberId":"` + membershipdomain.MemberRef(org.ID, string(successor)) + `"}`
-		collections := []string{"organizations", "resourceMembershipStates", "memberships", "membershipAudits"}
-		before := resourceVersions(t, collections...)
-		owner = successor
-		callAt(t, "PUT", endpoint, request, http.StatusNotFound)
-		owner = savedActor
-		foreign := `{"memberId":"` + membershipdomain.MemberRef(id, string(successor)) + `"}`
-		callAt(t, "PUT", endpoint, foreign, http.StatusBadRequest)
-		if !maps.Equal(before, resourceVersions(t, collections...)) {
-			t.Fatal("invalid owner or cross-tenant reference wrote data")
-		}
-		save(org, map[string]any{"disabled": true})
-		before = resourceVersions(t, collections...)
-		callAt(t, "PUT", endpoint, request, http.StatusNotFound)
-		if !maps.Equal(before, resourceVersions(t, collections...)) {
-			t.Fatal("disabled organization accepted a transfer")
-		}
-		save(org, map[string]any{"disabled": false})
-		before = resourceVersions(t, collections...)
-		callAt(t, "PUT", endpoint, request, http.StatusNoContent)
-		ownerState := root.Collection("resourceMembershipStates").Doc(firestorekey.Encode("organization", org.ID))
-		state, err := ownerState.Get(ctx)
-		if err != nil || state.Data()["ownerUserId"] != string(successor) || state.Data()["membershipOwnerVersion"] != int64(2) {
-			t.Fatalf("invalid transfer state: %v", err)
-		}
-		stable := resourceVersions(t, collections...)
-		for ref, version := range before {
-			if ref != ownerState.Path && !stable[ref].Equal(version) {
-				t.Fatalf("ownership transfer changed another resource: %s", ref)
-			}
-		}
-		callAt(t, "PUT", endpoint, request, http.StatusNotFound)
-		owner = successor
-		callAt(t, "PUT", endpoint, request, http.StatusNoContent)
-		if !maps.Equal(stable, resourceVersions(t, collections...)) {
-			t.Fatal("former owner retry or current owner no-op changed ownership")
-		}
-	})
+
 	beforeProvisioning := resourceVersions(t, "enterprises", "memberships", "enterpriseEntitlements")
 	call("POST", "enterprises", `{"name":"HQ"}`, 403)
 	if !maps.Equal(beforeProvisioning, resourceVersions(t, "enterprises", "memberships", "enterpriseEntitlements")) {
@@ -874,15 +839,14 @@ func TestWorkspaceLifecycle(t *testing.T) {
 			t.Fatal("binding replay rewrote Team or room data")
 		}
 	})
-	transfer := "organizations/" + id + "/owner"
-	memberTarget := `{"memberId":"` + membershipdomain.MemberRef(id, other) + `"}`
-	call("PUT", transfer, `{"memberId":"`+membershipdomain.MemberRef(id, string(original))+`"}`, 204)
-	call("PUT", transfer, `{"memberId":"`+membershipdomain.MemberRef(foreignID, other)+`"}`, 400)
-	call("PUT", transfer, memberTarget, 204)
-	call("PUT", transfer, memberTarget, 404)
+	save(db.Collection("users").Doc(string(original)), map[string]any{"state": "active"})
+	save(db.Collection("users").Doc(other), map[string]any{"state": "active"})
 	orgPath := "organizations/" + id
+	ownerPath := orgPath + "/owners/"
+	call("PUT", ownerPath+membershipdomain.MemberRef(foreignID, other)+"?expectedRevision=1", "", 400)
+	call("PUT", ownerPath+membershipdomain.MemberRef(id, other)+"?expectedRevision=1", "", 204)
 	if !strings.Contains(string(call("GET", orgPath+"/members", "", 200)), `"canLeave":true`) {
-		t.Fatal("previous owner cannot leave as a member")
+		t.Fatal("co-owner cannot leave despite remaining owner")
 	}
 	call("DELETE", orgPath+"/membership", "", 204)
 	call("GET", orgPath+"/members", "", 404)

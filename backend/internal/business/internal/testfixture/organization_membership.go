@@ -14,7 +14,7 @@ func Organization(ctx context.Context, org *firestore.DocumentRef, owner string,
 		return nil, err
 	}
 	root := org.Parent.Parent
-	if _, err = root.Collection("resourceMembershipStates").Doc(firestorekey.Encode("organization", org.ID)).Set(ctx, map[string]any{"ownerUserId": owner, "membershipOwnerVersion": 1}); err != nil {
+	if _, err = root.Collection("resourceMembershipStates").Doc(firestorekey.Encode("organization", org.ID)).Set(ctx, map[string]any{"ownerUserIds": []string{owner}, "membershipOwnerVersion": 1}); err != nil {
 		return nil, err
 	}
 	for _, member := range append([]string{owner}, members...) {

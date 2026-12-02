@@ -19,8 +19,8 @@ type invitationAttempt struct {
 	savedAt   time.Time
 }
 
-func (*invitationAttempt) Organization(string, string) (string, int64, bool, error) {
-	return "owner", 1, false, nil
+func (*invitationAttempt) Organization(string, string) ([]string, int64, bool, error) {
+	return []string{"owner"}, 1, false, nil
 }
 
 func (w *invitationAttempt) Invitation(string) (membershipdomain.Invitation, bool, error) {

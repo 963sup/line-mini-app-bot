@@ -412,6 +412,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/owners/{ownerType}/{ownerKey}/repositories/{slug}/{kind}/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resolve an authorized numbered repository resource and its canonical browser URL */
+        get: operations["resolveRepositoryResource"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/owners/{ownerType}/{ownerKey}/repositories/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resolve a repository in an owner namespace using current repository read permission */
+        get: operations["resolveRepository"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/repositories/{id}/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Rename an active repository and retain its old URL as an alias */
+        patch: operations["renameRepository"];
+        trace?: never;
+    };
     "/api/v1/repositories/{id}": {
         parameters: {
             query?: never;
@@ -1070,7 +1121,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/organizations/{organizationId}/owner": {
+    "/api/v1/organizations/{organizationId}/owners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read organization owner governance */
+        get: operations["getOrganizationOwners"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organizationId}/owners/{memberId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1078,10 +1146,11 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** transferOrganization */
-        put: operations["transferOrganization"];
+        /** Promote an active organization member */
+        put: operations["promoteOrganizationOwner"];
         post?: never;
-        delete?: never;
+        /** Demote an organization owner */
+        delete: operations["demoteOrganizationOwner"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1571,6 +1640,7 @@ export interface components {
             /** @description Optional read projection from the authoritative LINE interaction binding. It is not repository state, the owner, or an authorization grant. */
             groupId?: string;
             name: string;
+            slug: components["schemas"]["RepositorySlug"];
             /** @enum {string} */
             status: "ACTIVE" | "INACTIVE";
             /** Format: date-time */
@@ -2512,10 +2582,22 @@ export interface components {
             status: "rejected" | "cancelled";
         };
         OwnerId: string;
+        RepositorySlug: string;
         RepositoryAddress: {
             countryCode: string;
             postalCode: string;
             addressLine: string;
+        };
+        ResolvedRepositoryResource: {
+            repositoryId: string;
+            id: string;
+            canonicalUrl: string;
+        };
+        RepositoryNameUpdate: {
+            name: string;
+            slug: components["schemas"]["RepositorySlug"];
+            /** Format: int64 */
+            expectedVersion: number;
         };
         RepositoryAddressUpdate: {
             address: components["schemas"]["RepositoryAddress"];
@@ -2640,18 +2722,17 @@ export interface components {
         Organization: {
             organizationId: string;
             name: string;
-            ownerUserId: string;
         };
-        /** @description Select an active member from the organization roster. */
-        TransferOrganizationRequest: {
-            memberId: string;
+        OrganizationOwners: {
+            /** Format: int64 */
+            revision: number;
+            owners: string[];
         };
         OrganizationMember: {
             memberId: string;
             owner: boolean;
             self: boolean;
             canRemove: boolean;
-            canReceiveOwnership: boolean;
         };
         OrganizationMembers: {
             organizationName: string;
@@ -2659,7 +2740,6 @@ export interface components {
             canLeave: boolean;
             canRemove: boolean;
             isOwner: boolean;
-            canTransferOwnership: boolean;
             auditHistoryStatus: components["schemas"]["AuditHistoryStatus"];
         };
         TeamManagement: {
@@ -4808,6 +4888,190 @@ export interface operations {
             };
         };
     };
+    resolveRepositoryResource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ownerType: string;
+                ownerKey: components["schemas"]["OwnerId"];
+                slug: components["schemas"]["RepositorySlug"];
+                kind: string;
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Readable resource identity and canonical browser URL; no-store */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolvedRepositoryResource"];
+                };
+            };
+            /** @description Request failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Resource absent or not readable by the current actor. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    resolveRepository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ownerType: "user" | "organization";
+                ownerKey: components["schemas"]["OwnerId"];
+                slug: components["schemas"]["RepositorySlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active repository readable by the current user; no-store */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Repository"];
+                };
+            };
+            /** @description Request failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Repository absent or not readable by the current actor. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    renameRepository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepositoryNameUpdate"];
+            };
+        };
+        responses: {
+            /** @description Address updated; retry only with the returned version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Repository"];
+                };
+            };
+            /** @description Request failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
     getRepository: {
         parameters: {
             query?: never;
@@ -4878,6 +5142,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @description Owner-scoped URL name. */
+                    slug: components["schemas"]["RepositorySlug"];
                     name: string;
                     /** @enum {string} */
                     ownerType: "USER" | "ORGANIZATION";
@@ -4920,7 +5186,7 @@ export interface operations {
                     "application/json": components["schemas"]["APIError"];
                 };
             };
-            /** @description Request failed */
+            /** @description URL name is reserved in this owner namespace, or this repository ID was reused with different input. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7434,7 +7700,7 @@ export interface operations {
             };
         };
     };
-    transferOrganization: {
+    getOrganizationOwners: {
         parameters: {
             query?: never;
             header?: never;
@@ -7443,13 +7709,79 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TransferOrganizationRequest"];
+        requestBody?: never;
+        responses: {
+            /** @description Owner member references and current governance revision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationOwners"];
+                };
+            };
+            /** @description Request failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
             };
         };
+    };
+    promoteOrganizationOwner: {
+        parameters: {
+            query: {
+                expectedRevision: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
-            /** @description Ownership transferred using memberId. */
+            /** @description Governance updated */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -7475,7 +7807,66 @@ export interface operations {
                 };
             };
             /** @description Request failed */
-            403: {
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    demoteOrganizationOwner: {
+        parameters: {
+            query: {
+                expectedRevision: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Governance updated */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

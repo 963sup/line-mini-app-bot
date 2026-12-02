@@ -115,7 +115,7 @@ Attendance 管理打卡嘗試、出勤紀錄、補正與請假登記。群組提
 
 - 月查詢包含與月份重疊的班次，計算時裁切為臺灣時間月初至下月初， 不把跨月整班時間全部算到上班月份。相同工作區間只累計一次並回報重疊異常。 月卡與 Web 顯示暫估合計（包含已確認工時）、出勤時數、休息待確認與無法計算筆數，正常工時／加班待認定。
 
-#### 補正請求與相容行為
+#### 補正請求與冪等性
 
 - 新版Web在 POST /api/v1/attendance/corrections 帶一個 Idempotency-Key UUID。一次已確認的payload與key在結果未知時保持不變，重試不能產生新key；更改表單才建立新的提交。key不含使用者或敏感資料。
 
@@ -123,7 +123,7 @@ Attendance 管理打卡嘗試、出勤紀錄、補正與請假登記。群組提
 
 - 空白、無效或重複header：400 invalid_idempotency_key。
 
-- 無header：保留舊呼叫契約，但沒有跨請求去重保證；新Web一律帶header。
+- 目標契約要求提交時提供 Idempotency-Key。缺少該欄位時回 400 invalid_idempotency_key。現行 API 尚接受省略。
 
 - 提交回應 status=accepted 只表示申請已接收，不宣稱仍待審；目前狀態使用既有狀態查詢取得。申請本人與審核權限仍由後端決定，禁止自己核准；核准保留 expectedRevision／expectedEventSequence 與不可變audit驗證。回執不保存token，未確定保存政策前不擅自設定TTL。
 
@@ -279,7 +279,7 @@ flowchart LR
 | -------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 打卡憑證與請求範圍   | 入口綁定原群組。同一使用者交換同一入口取得相同 request ID，不同使用者取得各自的 request ID。 | [測試原始碼](../../backend/internal/business/attendance/internal/adapter/firestore/attendance_integration_test.go)中的 `TestLaunchExchangeIsStableAndScoped`                                               |
 | 補正與核准           | 提交後原紀錄維持不變，核准後才形成有效版本。                                                 | [測試原始碼](../../backend/internal/business/attendance/internal/adapter/firestore/attendance_integration_test.go)中的 `TestAttendanceCorrectionRoundTrip`                                                 |
-| HTTP 請求與舊版資料  | 無效請求在寫入前遭拒，DTO 維持既有線上值。                                                   | [測試原始碼](../../backend/internal/business/attendance/internal/adapter/http/contract_validation_test.go)中的 `TestContractRejectsInvalidRequestsBeforeStore`、`TestContractDTOPreservesLegacyWireValues` |
+| HTTP 請求與資料驗證  | 無效請求在寫入前遭拒，回應使用正式 DTO。                                                     | [測試原始碼](../../backend/internal/business/attendance/internal/adapter/http/contract_validation_test.go)中的 `TestContractRejectsInvalidRequestsBeforeStore`、`TestContractDTOPreservesLegacyWireValues` |
 | 正式 LINE 打卡與請假 | 從群組入口開啟 MINI App。越權時無有效出勤寫入，重送相同登記不增加第二筆。                    | **待正式驗收**。需測試群組及正式渠道。                                                                                                                                                                     |
 
 ## 第二階段目標：補正審核入口

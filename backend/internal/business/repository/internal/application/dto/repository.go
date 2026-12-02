@@ -6,3 +6,10 @@ type Page struct {
 	Items      []repositoryentity.Repository
 	NextCursor string
 }
+
+// ResourceLocation is the authorized identity behind a numbered repository URL.
+type ResourceLocation struct {
+	RepositoryID string
+	ResourceID   string
+	Slug         string
+}

@@ -36,7 +36,7 @@ func TestUnregisteredBusinessContextBoundaries(t *testing.T) {
 		{"known core can use new domain package", "business/attendance/application/query", "business/attendance/domain/calendar", false},
 		{"domain cannot use application", "business/attendance/domain/calendar", "business/attendance/application/query", true},
 		{"same context remains local", "business/future/application", "business/future/domain", false},
-		{"approved ownership member reference", "business/organization/application", "business/membership", false},
+		{"organization core takes owner qualification through a port", "business/organization/application", "business/membership", true},
 		{"enterprise cannot borrow organization core errors", "business/enterprise/application/command", "business/organization/domain/entity", true},
 		{"enterprise owns its operation errors", "business/enterprise/application/command", "business/enterprise/domain", false},
 	} {

@@ -29,16 +29,17 @@ import (
 type Store struct {
 	ConsumeBinding func(*firestore.Transaction, *firestore.DocumentRef, authroles.Binding, time.Time, string) error
 
-	OwnedOrganizations  func(context.Context, string) ([]string, error)
-	FormalOwner         func(*firestore.Transaction, *firestore.DocumentRef, string) (string, error)
-	ActiveAccount       func(*firestore.Transaction, string) (bool, error)
-	OrganizationVisible func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
-	CountIssues         func(*firestore.Transaction, *firestore.DocumentRef) (repository.IssueCounts, error)
-	CountDiscussions    func(*firestore.Transaction, *firestore.DocumentRef) (int64, error)
-	CountMilestones     func(*firestore.Transaction, *firestore.DocumentRef) (int64, error)
-	CountProjects       func(*firestore.Transaction, string, string, string) (int64, error)
-	Client              *firestore.Client
-	ChannelID           string
+	OwnedOrganizations    func(context.Context, string) ([]string, error)
+	FormalOwners          func(*firestore.Transaction, *firestore.DocumentRef, string) ([]string, error)
+	ActiveAccount         func(*firestore.Transaction, string) (bool, error)
+	OrganizationVisible   func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
+	CheckResourceLocation func(*firestore.Transaction, *firestore.DocumentRef, repository.NumberedResource) error
+	CountIssues           func(*firestore.Transaction, *firestore.DocumentRef) (repository.IssueCounts, error)
+	CountDiscussions      func(*firestore.Transaction, *firestore.DocumentRef) (int64, error)
+	CountMilestones       func(*firestore.Transaction, *firestore.DocumentRef) (int64, error)
+	CountProjects         func(*firestore.Transaction, string, string, string) (int64, error)
+	Client                *firestore.Client
+	ChannelID             string
 }
 
 type document struct {
@@ -47,6 +48,7 @@ type document struct {
 	OwnerType    string           `firestore:"ownerType"`
 	OwnerID      string           `firestore:"ownerId"`
 	Name         string           `firestore:"name"`
+	Slug         string           `firestore:"slug"`
 	Status       string           `firestore:"status"`
 	Version      int64            `firestore:"version"`
 	CreatedAt    time.Time        `firestore:"createdAt"`
@@ -63,7 +65,7 @@ type addressDocument struct {
 }
 
 func (d document) model() repositoryentity.Repository {
-	model := repositoryentity.Repository{ID: d.ID, OwnerType: repositoryentity.OwnerType(d.OwnerType), OwnerID: d.OwnerID, Name: d.Name, Status: d.Status, Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt}
+	model := repositoryentity.Repository{ID: d.ID, OwnerType: repositoryentity.OwnerType(d.OwnerType), OwnerID: d.OwnerID, Name: d.Name, Slug: d.Slug, Status: d.Status, Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt}
 	if d.Address != nil {
 		model.Address = &repositoryentity.Address{CountryCode: d.Address.CountryCode, PostalCode: d.Address.PostalCode, AddressLine: d.Address.AddressLine}
 	}
@@ -148,7 +150,7 @@ func decode(snap *firestore.DocumentSnapshot, err error) (repositoryentity.Repos
 		return repositoryentity.Repository{}, err
 	}
 	model := d.model()
-	if !repositoryentity.ValidID(d.ID) || d.ID != snap.Ref.ID || !repositoryentity.ValidTypedOwner(model.OwnerType, d.OwnerID) || d.Version < 1 || model.Address != nil && !model.Address.Valid() {
+	if !repositoryentity.ValidID(d.ID) || d.ID != snap.Ref.ID || !repositoryentity.ValidTypedOwner(model.OwnerType, d.OwnerID) || d.Version < 1 || !repositoryentity.ValidSlug(d.Slug) || model.Address != nil && !model.Address.Valid() {
 		return repositoryentity.Repository{}, repositoryentity.ErrUnavailable
 	}
 	return model, nil
@@ -175,27 +177,31 @@ func (s *Store) visible(ctx context.Context, actor, id string, includeGroup bool
 		if err != nil {
 			return err
 		}
-		if current.Status != "ACTIVE" {
-			return repositoryentity.ErrNotFound
-		}
-		_, role, err := s.repositoryRole(tx, current, actor)
-		if err != nil {
-			return err
-		}
-		if !role.Allows(authroles.ViewRepository) {
-			return repositoryentity.ErrNotFound
-		}
-		if includeGroup {
-			current.InteractionGroupID, err = s.interactionGroupID(tx, id)
-			if err != nil {
-				return err
-			}
-		}
-		current.ViewerRole = role
-		result = current
-		return nil
+		result, err = s.authorizeVisible(tx, current, actor, includeGroup)
+		return err
 	}, firestore.ReadOnly)
 	return result, err
+}
+
+func (s *Store) authorizeVisible(tx *firestore.Transaction, current repositoryentity.Repository, actor string, includeGroup bool) (repositoryentity.Repository, error) {
+	if current.Status != "ACTIVE" {
+		return repositoryentity.Repository{}, repositoryentity.ErrNotFound
+	}
+	_, role, err := s.repositoryRole(tx, current, actor)
+	if err != nil {
+		return repositoryentity.Repository{}, err
+	}
+	if !role.Allows(authroles.ViewRepository) {
+		return repositoryentity.Repository{}, repositoryentity.ErrNotFound
+	}
+	if includeGroup {
+		current.InteractionGroupID, err = s.interactionGroupID(tx, current.ID)
+		if err != nil {
+			return repositoryentity.Repository{}, err
+		}
+	}
+	current.ViewerRole = role
+	return current, nil
 }
 
 // CanContribute reports whether the actor can still write to this owner in the transaction.

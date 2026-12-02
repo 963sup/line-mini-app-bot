@@ -13,7 +13,7 @@ func organizationResponse(value *organizationentity.Organization, err error) (an
 	if err != nil || value == nil {
 		return nil, err
 	}
-	return publicapi.Organization{Name: value.Name, OrganizationId: value.ID, OwnerUserId: value.OwnerUserID}, nil
+	return publicapi.Organization{Name: value.Name, OrganizationId: value.ID}, nil
 }
 
 // contextResponse keeps the public HTTP schema outside the application DTOs.

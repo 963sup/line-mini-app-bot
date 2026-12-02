@@ -62,7 +62,7 @@ Explore 提供公開庫與公開主題瀏覽。全站 Search 另外接受已登�
 #### 交付順序
 
 1. **Repository 可見性與契約。** 依 [Repository 的公開範圍](repository.md#d04) 接上正式 Owner 設定、協作內容與敏感欄位邊界。驗收涵蓋無權限、版本衝突、重複提交和撤回。既有 `discoverable=true` 只表示目前的搜尋曝光，遷移時須取得庫內容可見性變更的明示確認。
-2. **Explore 讀取與 Mini App。** 沿用現有查詢及來源 adapter，補上擁有者標籤、同名區分與總覽連結。驗收涵蓋舊資料維持私人、撤回後再搜尋與續頁、舊連結遭拒、空頁仍可續查，以及成員資料與受限內容維持原授權。
+2. **Explore 讀取與 Mini App。** 沿用現有查詢及來源 adapter，補上擁有者標籤、同名區分與總覽連結。驗收涵蓋private 庫隱藏、撤回後再搜尋與續頁、舊連結遭拒、空頁仍可續查，以及成員資料與受限內容維持原授權。
 3. **使用者搜尋與個人檔案。** 在帳號領域提供搜尋摘要及檔案查詢，並接通全站搜尋的使用者分類。依查詢類型隔離游標。驗收涵蓋同名帳號、私人或停用帳號不列出、非本人無法更改可見性、撤回後舊連結遭拒，以及回應不含私人欄位。首批搜尋分類為儲存庫與使用者。
 4. **主題瀏覽。** Topic 頁列公開庫，組織檔案依 [D03](organization.md#d03) 的公開同意。
 5. **公開範圍驗收。** 比對匿名、企業成員、外部協作者三者的公開探索，確定企業內部與私人資源只在具權的搜尋／工作清單出現。
@@ -159,11 +159,11 @@ flowchart LR
 
 ### 規則驗收對照
 
-| 情境             | 預期結果                                                                 | 證據或完成條件                                                                                                                                                                        |
-| ---------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 搜尋與續頁       | 每頁依名稱過濾，以目前查詢範圍核驗游標，來源失敗傳遞為錯誤。             | [測試原始碼](../../backend/internal/business/search/search_test.go)中的 `TestSearchFiltersOneVisiblePageAndScopesCursor`、`TestSearchRejectsInvalidInputAndUnavailableSource`         |
-| 已曝光摘要與詳情 | 只回傳啟用且允許曝光的庫。點擊後依詳情操作重查庫權。                     | [TestExploreDiscoveryDoesNotGrantRepositoryAccess](../../backend/internal/bootstrap/repository_test.go) 從 HTTP 到 Firestore 核對曝光、停用與詳情權限。                               |
-| 省略與空游標     | 現行兩者均讀首頁並回 200，無效非空游標回 400。三種輸入均納入相容性測試。 | [TestExploreCursorHTTPBaseline](../../backend/internal/business/explore/internal/adapter/http/routes_test.go) 固定現行 HTTP 結果。目標 OpenAPI 接受空字串與省略，無效非空游標回 400。 |
+| 情境             | 預期結果                                                                   | 證據或完成條件                                                                                                                                                                        |
+| ---------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 搜尋與續頁       | 每頁依名稱過濾，以目前查詢範圍核驗游標，來源失敗傳遞為錯誤。               | [測試原始碼](../../backend/internal/business/search/search_test.go)中的 `TestSearchFiltersOneVisiblePageAndScopesCursor`、`TestSearchRejectsInvalidInputAndUnavailableSource`         |
+| 已曝光摘要與詳情 | 只回傳啟用且允許曝光的庫。點擊後依詳情操作重查庫權。                       | [TestExploreDiscoveryDoesNotGrantRepositoryAccess](../../backend/internal/bootstrap/repository_test.go) 從 HTTP 到 Firestore 核對曝光、停用與詳情權限。                               |
+| 省略與空游標     | 現行兩者均讀首頁並回 200，無效非空游標回 400。三種輸入均納入分頁契約測試。 | [TestExploreCursorHTTPBaseline](../../backend/internal/business/explore/internal/adapter/http/routes_test.go) 固定現行 HTTP 結果。目標 OpenAPI 接受空字串與省略，無效非空游標回 400。 |
 
 ## 第二階段目標：主題瀏覽
 

@@ -73,7 +73,6 @@ func TestDependencyBoundaries(t *testing.T) {
 		"business/wiki/domain":                {"business/repository"},
 		"business/project/application":        {"business/authorization", "business/project"},
 		// Organization owns transfers; Membership owns opaque member references.
-		"business/organization/application": {"business/membership", "business/identity", "business/organization"},
 
 		"platform/line/lineid":                    {},
 		"business/team/application/query":         {"platform/line/lineid"},
@@ -158,10 +157,10 @@ func TestDependencyBoundaries(t *testing.T) {
 				owner = "journal"
 			case "summaryGroups", "summaryJobs", "summaryMessages":
 				owner = "summary"
-			case "repositoryLineBindings", "repositoryUsers", "collaborations", "counters", "resourceNumbers",
+			case "repositoryLineBindings", "repositoryUsers", "repositorySlugs", "collaborations", "counters", "resourceNumbers",
 				"resourceCreationReceipts", "spaces", "spaceCreationReceipts":
 				owner = "repository"
-			case "organizationPreferences":
+			case "organizationPreferences", "ownerChanges":
 				owner = "organization"
 			case "bindingRequests", "operatorChanges", "lineGroupSetupOperators":
 				owner = "authorization"

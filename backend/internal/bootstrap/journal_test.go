@@ -222,11 +222,11 @@ func TestRepositoryJournalReadRoles(t *testing.T) {
 	const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	const reader = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	const org = "11111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
-	store := newRepositoryRuntime(client, client.Collection("channels").NewDoc().ID, repocomposition.Dependencies{FormalOwner: func(_ *firestore.Transaction, _ *firestore.DocumentRef, id string) (string, error) {
+	store := newRepositoryRuntime(client, client.Collection("channels").NewDoc().ID, repocomposition.Dependencies{FormalOwners: func(_ *firestore.Transaction, _ *firestore.DocumentRef, id string) ([]string, error) {
 		if id == org {
-			return owner, nil
+			return []string{owner}, nil
 		}
-		return "", nil
+		return nil, nil
 	}})
 	service := newJournals(&journalGroups{}, store, projectcomposition.New(nil, "", projectcomposition.Dependencies{}))
 	mux := http.NewServeMux()
@@ -235,7 +235,7 @@ func TestRepositoryJournalReadRoles(t *testing.T) {
 	var repos []string
 	for i, name := range []string{"first", "second"} {
 		rid := strings.Repeat([]string{"a", "b"}[i], 32)
-		if err := store.CreateRepository(ctx, owner, rid, name, "ORGANIZATION", org); err != nil {
+		if err := store.CreateRepository(ctx, owner, rid, name, "ORGANIZATION", org, "fixture-"+rid); err != nil {
 			t.Fatal(err)
 		}
 		entry, err := service.Create(ctx, owner, name, journal.Draft{RepositoryID: rid, WorkDate: time.Now().UTC(), Today: []journal.Work{{Name: "journal", Percent: 40}}})

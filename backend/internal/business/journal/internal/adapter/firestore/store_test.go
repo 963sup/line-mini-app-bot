@@ -61,7 +61,7 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 	rid := strings.Repeat("b", 32)
 	repo := client.Collection("channels").Doc(channel).Collection("repositories").Doc(rid)
 	owner := "11111111-1111-4111-8111-111111111111"
-	_, e = repo.Set(ctx, map[string]any{"id": rid, "ownerType": "ORGANIZATION", "ownerId": owner, "groupId": g, "status": "ACTIVE", "version": int64(1)})
+	_, e = repo.Set(ctx, map[string]any{"id": rid, "slug": "fixture-" + rid, "ownerType": "ORGANIZATION", "ownerId": owner, "groupId": g, "status": "ACTIVE", "version": int64(1)})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -69,7 +69,7 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 	if _, err := membershiptest.Organization(ctx, client.Collection("channels").Doc(channel).Collection("organizations").Doc(owner), journalWriter); err != nil {
 		t.Fatal(err)
 	}
-	repoStore := repocomposition.New(client, channel, repocomposition.Dependencies{FormalOwner: organizations.FormalOwner})
+	repoStore := repocomposition.New(client, channel, repocomposition.Dependencies{FormalOwners: organizations.FormalOwners})
 	repositories := repoStore
 	store.AllowsRepository = repoStore.AllowsRepository
 	store.LookupRepository = repositories.LookupVisibleReference

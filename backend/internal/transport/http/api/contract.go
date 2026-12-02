@@ -25,7 +25,9 @@ type TeamServer interface {
 }
 
 type OrganizationServer interface {
-	TransferOrganization(w http.ResponseWriter, r *http.Request, organizationId string)
+	GetOrganizationOwners(w http.ResponseWriter, r *http.Request, organizationId string)
+	PromoteOrganizationOwner(w http.ResponseWriter, r *http.Request, organizationId string, memberId string, params publicapi.PromoteOrganizationOwnerParams)
+	DemoteOrganizationOwner(w http.ResponseWriter, r *http.Request, organizationId string, memberId string, params publicapi.DemoteOrganizationOwnerParams)
 	CreateOrganization(w http.ResponseWriter, r *http.Request)
 	GetOrganizationContext(w http.ResponseWriter, r *http.Request)
 	SelectOrganization(w http.ResponseWriter, r *http.Request)
@@ -86,6 +88,9 @@ type RepositoryServer interface {
 	GetRepositoryLineBinding(w http.ResponseWriter, r *http.Request, id string)
 	ListRepositories(w http.ResponseWriter, r *http.Request, params publicapi.ListRepositoriesParams)
 	GetRepository(w http.ResponseWriter, r *http.Request, id string)
+	ResolveRepository(w http.ResponseWriter, r *http.Request, ownerType publicapi.ResolveRepositoryParamsOwnerType, ownerKey publicapi.OwnerId, slug publicapi.RepositorySlug)
+	ResolveRepositoryResource(w http.ResponseWriter, r *http.Request, ownerType string, ownerKey publicapi.OwnerId, slug publicapi.RepositorySlug, kind string, number string)
+	RenameRepository(w http.ResponseWriter, r *http.Request, id string)
 	UpdateRepositoryAddress(w http.ResponseWriter, r *http.Request, id string)
 	ListRepositoryCollaborations(w http.ResponseWriter, r *http.Request, id string, params publicapi.ListRepositoryCollaborationsParams)
 	GrantRepositoryCollaboration(w http.ResponseWriter, r *http.Request, id string)

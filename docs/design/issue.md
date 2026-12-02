@@ -3,7 +3,7 @@
 ## 目標、需求與範圍
 
 - **Objective**。在同庫追蹤問題及其開啟、關閉進度。
-- **Requirements**。提供清單、詳情、建立、更新與分類，保留既有狀態相容性。
+- **Requirements**。提供清單、詳情、建立、更新、分類、關閉與重開。
 
 ### Bounded Context — 單一界限上下文
 
@@ -49,14 +49,14 @@ Issue 擁有儲存庫內問題的內容與狀態。Project 可引用問題，並
 
 ### 操作與責任邊界
 
-具 Read 的建立者或具 Triage 以上資格的協作者依目前版本關閉或重開問題。既有 API 使用 `completed` 表示關閉，並保留舊狀態轉換的相容性。
+具 Read 的建立者或具 Triage 以上資格的協作者依目前版本關閉或重開問題。現行 API 使用 `completed` 表示關閉。目標公開狀態使用 `open` 與 `closed`。
 
 [領域規則](#領域規則) · [資源編號](data_model.md#儲存庫共用資源編號)
 
 ## 業務規則、狀態與例外
 
 - **Business Rules**。問題狀態與合法轉換見領域規則。
-- **State**。公開值 completed 表示關閉，舊流程與狀態仍相容。
+- **State**。目標公開狀態與 Project 項目進度分別維護。
 - **Lifecycle**。建立後可由開啟轉為關閉，也可依規則重開。
 - **Exception**。不符版本、游標範圍或建立收據的請求依契約處理。
 
@@ -64,14 +64,13 @@ Issue 擁有儲存庫內問題的內容與狀態。Project 可引用問題，並
 
 Repository 提供資源範圍，Issue 維護自己的開啟與關閉狀態。具 Read 的問題建立者或具 Triage 以上資格的協作者可以直接關閉開啟中的問題，也可以重新開啟；Go 核驗操作權與版本。專案內的操作與驗收見[專案項目進度](project.md#領域規則)。
 
-相容實作沿用 API 的 `completed` 表示已關閉，保留既有 `in_progress`
-與變更紀錄。新版入口直接關閉或重開，舊客戶端仍可送出原有轉換。
+目標的 Issue 只可關閉或重開。Project 可以獨立保存項目進度。每次狀態變更記錄前後值。
 
 #### 指派與結案
 
-建立時未指派。更新時省略 `assigneeId` 保留原值，空字串解除指派。交易重新驗證操作者的 Triage 權限與新負責人的 Read 權限。指派保留建立者，負責人不因此取得管理權。
+建立時指派集合為空。更新時省略 `assigneeIds` 保留集合，空陣列清空集合。交易驗證操作者的 Triage 權限與新增對象的當前 Read 權限。指派保留建立者，負責人不因此取得管理權。現行單值欄位仍須依 D30 取代。
 
-關閉時可指定 `closeReason` 為 `completed`（已完成）或 `not_planned`（不計畫處理）。舊資料或未提供原因的舊客戶端顯示「未記錄」。重開清除目前原因，版本歷史保存前後原因。驗收流程為 A 建立、管理者指派 B、管理者 C 結案、A 重開；建立者與負責人維持原值。
+關閉時可指定 `closeReason` 為 `completed`（已完成）或 `not_planned`（不計畫處理）。省略原因顯示「未指定」。重開清除目前原因，版本歷史保存前後原因。驗收流程為 A 建立、管理者指派 B、管理者 C 結案、A 重開；建立者與負責人維持原值。
 
 #### 問題列表與建立收據
 
@@ -171,11 +170,11 @@ flowchart LR
 
 ### D30
 
-**多人指派**　Issue 保存不重複的 assigneeIds；輸出按穩定 UserID 排序，無主負責人語意。操作人須具 TriageIssues。候選限目前可讀且有效的本人、該 Issue 留言者、具 Write 的協作者或具 Read 的組織成員；公開瀏覽者不能任指。逾十人、重複 ID、任一新增對象已失權均拒絕整次命令。撤回一人的讀權立即遮蔽不可顯示的資料，歷史指派不授權；既有無資格人員可解除。新增或移除使用集合與 expectedVersion，衝突時顯示差異再提交。單值舊資料映為空集或單元素，舊標量只供讀取投影，多人時禁止任何舊格式指派寫入。
+**多人指派**　Issue 保存不重複的 assigneeIds；輸出按穩定 UserID 排序，無主負責人語意。操作人須具 TriageIssues。候選限目前可讀且有效的本人、該 Issue 留言者、具 Write 的協作者或具 Read 的組織成員；公開瀏覽者不能任指。逾十人、重複 ID、任一新增對象已失權均拒絕整次命令。撤回一人的讀權立即遮蔽不可顯示的資料，歷史指派不授權；既有無資格人員可解除。新增或移除使用集合與 expectedVersion，衝突時顯示差異再提交。每筆資料保存一個集合，未指派保存空集合。
 
-**直接對齊。** GitHub 操作文件列最多十位與候選類別，細分庫角色表允許 Triage 指派。使用集合避免將排序首人當成主要負責人；保留單值寫入只能作相容路徑。
+**直接對齊。** GitHub 操作文件列最多十位與候選類別，細分庫角色表允許 Triage 指派。集合的排序只用於穩定呈現。
 
-PATCH I 傳 assigneeIds 與 expectedVersion。不接受同時傳新舊欄位。[GitHub 產品參照](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/assigning-issues-and-pull-requests-to-other-github-users)
+PATCH I 傳 assigneeIds 與 expectedVersion。[GitHub 產品參照](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/assigning-issues-and-pull-requests-to-other-github-users)
 
 ### D31
 

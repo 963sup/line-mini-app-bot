@@ -43,7 +43,7 @@ func TestUpdateAddressPersistsOnceAndRejectsStaleVersion(t *testing.T) {
 		Status: "ACTIVE", Version: 1, CreatedAt: now, UpdatedAt: now,
 	}
 	if _, err := store.repositoryRef(current.ID).Set(ctx, document{
-		ID: current.ID, OwnerType: string(current.OwnerType), OwnerID: current.OwnerID, Status: current.Status, Version: current.Version,
+		ID: current.ID, Slug: "fixture-" + current.ID, OwnerType: string(current.OwnerType), OwnerID: current.OwnerID, Status: current.Status, Version: current.Version,
 		CreatedAt: current.CreatedAt, UpdatedAt: current.UpdatedAt,
 	}); err != nil {
 		t.Fatal(err)
@@ -110,7 +110,7 @@ func TestGroupObservationSeparatesOwnerAndBindingLifecycle(t *testing.T) {
 		t.Fatal("observation created a repository", repos, err)
 	}
 	rid := strings.Repeat("b", 32)
-	if _, err = store.repositoryRef(rid).Set(ctx, document{ID: rid, OwnerID: owner, OwnerType: "USER", Status: "ACTIVE", Version: 1}); err != nil {
+	if _, err = store.repositoryRef(rid).Set(ctx, document{ID: rid, Slug: "fixture-" + rid, OwnerID: owner, OwnerType: "USER", Status: "ACTIVE", Version: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = store.lineBindingRef(group).Update(ctx, []firestore.Update{{Path: "repositoryId", Value: rid}}); err != nil {
@@ -175,12 +175,12 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 	user := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	store := &Store{Client: client, ChannelID: root.ID}
 	organizations := orgcomposition.New(client, root.ID, orgcomposition.Dependencies{OrganizationMember: (membershipdb.New(nil, "", membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope})).OrganizationMember})
-	store.FormalOwner = organizations.FormalOwner
+	store.FormalOwners = organizations.FormalOwners
 	store.OrganizationVisible = organizations.VisibleTo
 	service := repoapp.Service{Store: store, AddressWriter: store}
 	const rid = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	repo := root.Collection("repositories").Doc(rid)
-	if _, err := repo.Set(ctx, document{ID: rid, OwnerID: org.ID, OwnerType: "ORGANIZATION", Version: 1, Status: "ACTIVE"}); err != nil {
+	if _, err := repo.Set(ctx, document{ID: rid, Slug: "fixture-" + rid, OwnerID: org.ID, OwnerType: "ORGANIZATION", Version: 1, Status: "ACTIVE"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := membershiptest.Organization(ctx, org, user); err != nil {
@@ -311,12 +311,13 @@ func TestRepositorySetupWithoutTeam(t *testing.T) {
 	actor := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	id := strings.Repeat("c", 32)
 	group := "C" + strings.Repeat("d", 32)
+	const slug = "project-files"
 	for range 2 {
-		if err := store.CreateRepository(ctx, actor, id, "Project files", repositoryentity.OwnerUser, actor); err != nil {
+		if err := store.CreateRepository(ctx, actor, id, "Project files", repositoryentity.OwnerUser, actor, slug); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := store.CreateRepository(ctx, actor, id, "different", repositoryentity.OwnerUser, actor); err != repositoryentity.ErrConflict {
+	if err := store.CreateRepository(ctx, actor, id, "different", repositoryentity.OwnerUser, actor, slug); err != repositoryentity.ErrConflict {
 		t.Fatal(err)
 	}
 	o := repositoryentity.GroupObservation{GroupID: group, Status: "ACTIVE", EventID: "join", At: time.Now()}
@@ -342,6 +343,9 @@ func TestRepositorySetupWithoutTeam(t *testing.T) {
 	if got, err := store.GroupRepository(ctx, actor, group); err != nil || got != id {
 		t.Fatalf("current owner cannot resolve: %q %v", got, err)
 	}
+	if got, err := store.ResolveRepository(ctx, actor, repositoryentity.OwnerUser, actor, slug); err != nil || got.ID != id || got.OwnerID != actor {
+		t.Fatalf("linked repository changed owner namespace: %+v, %v", got, err)
+	}
 	stranger := "11111111-1111-4111-8111-111111111111"
 	if _, err := store.GroupRepository(ctx, stranger, group); err != repositoryentity.ErrNotFound {
 		t.Fatal("LINE member saw private repository", err)
@@ -364,6 +368,9 @@ func TestRepositorySetupWithoutTeam(t *testing.T) {
 	}
 	if err := link(); err != nil {
 		t.Fatal(err)
+	}
+	if got, err := store.ResolveRepository(ctx, actor, repositoryentity.OwnerUser, actor, slug); err != nil || got.ID != id || got.OwnerID != actor {
+		t.Fatalf("unlinked repository changed owner namespace: %+v, %v", got, err)
 	}
 	snap, err := store.lineBindingRef(group).Get(ctx)
 	if err != nil || snap.Data()["repositoryId"] != nil {
@@ -412,7 +419,7 @@ func TestRepositorySetupWithoutTeam(t *testing.T) {
 	}
 	nominate(actor)
 	other := strings.Repeat("e", 32)
-	if err := store.CreateRepository(ctx, actor, other, "Other", repositoryentity.OwnerUser, actor); err != nil {
+	if err := store.CreateRepository(ctx, actor, other, "Other", repositoryentity.OwnerUser, actor, "fixture-"+other); err != nil {
 		t.Fatal(err)
 	}
 	app.VerifyGroupMember = func(context.Context, string, string) (bool, error) { return true, nil }

@@ -39,18 +39,18 @@
 
 ## 物件欄位與來源識別
 
-| 欄位                                                       | 規則                                                                                                                                                                                               |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| name、description                                          | 名稱 1–120 字元、完整說明最多 8000 字元；首尾空白移除，不靜默截斷                                                                                                                                  |
-| type、unit                                                 | 新UI使用 work（施作）／non_work（非施作）；可留空表示未分類，原自由類型保留相容。單位可留空，填寫時最多32字元；追蹤進度時必填，不換算                                                              |
-| quantity                                                   | 可留空表示未知；填寫時為精確正十進位字串，最多 18 位整數及 6 位小數；不用浮點數。拒絕零、負數、指數、千分位，整數前導零只允許單一 0，小數尾零正規化後保存                                          |
-| completedQuantity                                          | 可選精確非負十進位字串，精度同quantity；施作已知完成量須介於0與總量，非施作不保存完成量。缺值不是0                                                                                                 |
-| status                                                     | 施作有完成量時由後端switch衍生：0為not_started、中間為in_progress、等總量為completed；新UI不可另選狀態。未分類物件不顯示進度與狀態；非施作在UI顯示不適用，底層三值僅相容保留；完成不代表驗收／付款 |
-| id、repositoryId、creatorId、version、createdAt、updatedAt | 後端可信來源，建立不可自行指定；不提供額外 #number                                                                                                                                                 |
+| 欄位                                                       | 規則                                                                                                                                                                                             |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| name、description                                          | 名稱 1–120 字元、完整說明最多 8000 字元；首尾空白移除，不靜默截斷                                                                                                                                |
+| type、unit                                                 | 目標使用 work（施作）或 non_work（非施作）。可留空表示未分類。單位可留空，填寫時最多32字元；追蹤進度時必填，不換算                                                                               |
+| quantity                                                   | 可留空表示未知；填寫時為精確正十進位字串，最多 18 位整數及 6 位小數；不用浮點數。拒絕零、負數、指數、千分位，整數前導零只允許單一 0，小數尾零正規化後保存                                        |
+| completedQuantity                                          | 可選精確非負十進位字串，精度同quantity；施作已知完成量須介於0與總量，非施作不保存完成量。缺值不是0                                                                                               |
+| status                                                     | 施作有完成量時由後端switch衍生：0為not_started、中間為in_progress、等總量為completed；新UI不可另選狀態。未分類物件不顯示進度與狀態；非施作在 UI 顯示不適用且不保存施作狀態；完成不代表驗收／付款 |
+| id、repositoryId、creatorId、version、createdAt、updatedAt | 後端可信來源，建立不可自行指定；不提供額外 #number                                                                                                                                               |
 
 來源欄位可獨立留白，只是追溯資料，不承諾 sourceDocument＋revision＋itemNo 唯一。同來源換建立鍵仍可新增另一筆；不自動認定為同一物件。新版 PDF 不會自動比對、合併或覆寫既有物件與狀態。來源項次不作為資料庫 ID。
 
-手動新增物件僅顯示名稱，不要求或預填類型、數量、單位、空間與完成數；也不讀取空間選項。只含 `name` 的 API 請求可成功建立，未提供的資料以空值保存，不補施作、1 或 SET。既有資料不遷移。
+手動新增物件僅顯示名稱，不要求或預填類型、數量、單位、空間與完成數；也不讀取空間選項。只含 `name` 的 API 請求可成功建立，未提供的資料以空值保存，不補施作、1 或 SET。
 
 建立者開啟編輯後可逐步補資料；名稱仍必填，數量若填寫仍須為精確正數。要追蹤施作完成量時才核驗總量、單位與完成數，既有有進度物件仍不能藉清空欄位繞過進度保護。來源文件覆核建立也只要求名稱，保留來源與引文，不暗中套入未確認的類型或數量。更新仍使用原有完整內容與 expectedVersion 契約。
 
@@ -68,17 +68,17 @@
 
 [空間契約](../../../api/contract/repository/spaces.yaml)
 
-## 物件進度與舊資料相容
+## 物件進度
 
 - quantity是唯一總數，completedQuantity是完成數；畫面進度由兩者組成，不另外保存百分比或重複總量。後端以math/big精確比較18位整數／6位小數，前端以固定小數位的BigInt預驗，不使用float或int64保存數量。更新是設定絕對完成數，不是每次加一；同一值不製造版本變更。
 
-- 施作已有完成量時，省略完成量保留現值；減少總量到完成數以下拒絕，除非同次明確提交合法新完成數。目前完成數大於0時拒絕轉為非施作或舊類型；須先明確將施作完成數調為0保存，再改類型。從非施作或舊自由類型轉施作必須明確提供完成數，不靜默歸零；新施作已提供總量與單位時，建立省略值才預設0。
+- 施作已有完成量時，省略完成量保留現值；減少總量到完成數以下拒絕，除非同次明確提交合法新完成數。目前完成數大於0時拒絕轉為非施作或未分類；須先明確將施作完成數調為0保存，再改類型。從非施作或未分類轉施作必須明確提供完成數，不靜默歸零；新施作已提供總量與單位時，建立省略值才預設0。
 
-- 歷史自由type（包含原字串恰為work／non_work）及缺完成量的紀錄仍可讀，沒有批次遷移或猜測Engineering就是施作。畫面顯示類型待確認／進度待補；轉施作時可依舊not_started／completed提供0／總量預填，使用者可改；舊in_progress不捏造數字。舊PATCHstatus相容路徑保留；已追蹤施作若另送與完成數矛盾的status則拒絕。非施作底層原status不因改名被重設，UI一律不適用，不能把technical status解釋成施作完成。
+- 目標的進度寫入僅接受完成量。未分類或未填完成量時顯示待確認；非施作顯示不適用。施作狀態由總量與完成量推導。
 
-- 既有expectedVersion、建立者與當下成員資格不變；交易讀取目前總量／完成量／類型／版本後同時驗證與更新。舊建立鍵的v1內容指紋保持相容，缺完成量／新施作預設0可取回舊資源，不重設原紀錄。
+- 既有expectedVersion、建立者與當下成員資格不變；交易讀取目前總量／完成量／類型／版本後同時驗證與更新。同建立鍵與相同正規化請求回傳原建立結果。
 
-[進度轉換測試](../../../backend/internal/business/object/internal/domain/entity/conversion_test.go)
+[現行進度測試](../../../backend/internal/business/object/internal/domain/entity/conversion_test.go)
 
 ## 儲存庫、群組與工區識別
 
@@ -182,7 +182,7 @@ flowchart TD
 
 現況、前置依賴與驗收條件見[開發清單](delivery_plan.md)。下列操作為第二階段目標。
 
-Shell 在同一個靜態入口承接 canonical 路由，例如 /u/{ownerKey}/{repoSlug}/issues/{number} 與 /o/{ownerKey}/{repoSlug}/discussions/{number}。u、o 區分個人與組織，穩定公開 key 可獨立於 profile handle。先驗證輸入與 Session，解析候選 ID，再以來源當前 scope 驗權，最後導向該來源畫面。瀏覽器重新整理、從 LINE 進入與站內點選遵循同一結果。資料載入依 Session epoch 和資源鍵隔離，返回清單保留該情境自己的查詢。靜態匯出與 Go 路由的直接 GET／重新載入皆納入第二階段驗收。
+Shell 在同一個靜態入口承接 canonical 路由，例如 /u/{ownerKey}/{repoSlug}、/u/{ownerKey}/{repoSlug}/issues/{number} 與 /o/{ownerKey}/{repoSlug}/discussions/{number}。u、o 區分個人與組織，穩定公開 key 可獨立於 profile handle。先驗證輸入與 Session，解析候選 ID，再以來源當前 scope 驗權，最後導向該來源畫面。瀏覽器重新整理、從 LINE 進入與站內點選遵循同一結果。資料載入依 Session epoch 和資源鍵隔離，返回清單保留該情境自己的查詢。靜態匯出與 Go 路由的直接 GET／重新載入皆納入第二階段驗收。
 
 ### D13
 
@@ -190,7 +190,7 @@ Shell 在同一個靜態入口承接 canonical 路由，例如 /u/{ownerKey}/{re
 
 **等價轉譯。** GitHub 的 owner/repo 與庫內編號便於分享；保留型別和 ID，避免靜態入口、LINE 舊連結或跨庫同號指向錯人。沒有讀權時先遮蔽再決定是否揭露新網址。
 
-GET resolver 以 owner、slug、kind、number 回已授權 ID 與 canonicalUrl。[GitHub 產品參照](https://docs.github.com/en/repositories/archiving-a-github-repository/referencing-and-citing-content)
+首頁 GET resolver 以 owner、slug 回已授權庫與現行 slug。庫內來源 GET resolver 再依 kind、number 回已授權 ID 與 canonicalUrl。D01 的名稱占用紀錄是唯一定位來源。D12 同一交易取得新名稱、更新庫的現行 slug，並把原名稱占用標為 alias。D13 透過相同紀錄解析目前庫 ID，核對目前 Owner、庫讀權、庫內編號及來源仍存在，才回傳目前 slug 的 canonical URL。D13 先使用預置 alias 驗證解析與拒絕，D12 寫入完成後再以實際改名重跑 LINE 舊連結旅程。[GitHub 產品參照](https://docs.github.com/en/repositories/archiving-a-github-repository/referencing-and-citing-content)
 
 ### D14
 

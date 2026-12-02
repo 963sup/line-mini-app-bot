@@ -62,10 +62,10 @@ func TestWikiMembershipAndRevisions(t *testing.T) {
 	const wikiOwner = "22222222-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	channel := client.Collection("channels").NewDoc()
 	organizations := orgcomposition.New(client, channel.ID, orgcomposition.Dependencies{OrganizationMember: (membershipdb.New(nil, "", membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope})).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs})
-	store := repocomposition.New(client, channel.ID, repocomposition.Dependencies{FormalOwner: organizations.FormalOwner})
+	store := repocomposition.New(client, channel.ID, repocomposition.Dependencies{FormalOwners: organizations.FormalOwners})
 	rid := strings.Repeat("a", 32)
 	scope := channel.Collection("repositories").Doc(rid)
-	_, err = scope.Set(ctx, map[string]any{"id": rid, "ownerType": "ORGANIZATION", "ownerId": "11111111-1111-4111-8111-111111111111", "version": 1, "status": "ACTIVE"})
+	_, err = scope.Set(ctx, map[string]any{"id": rid, "slug": "fixture-" + rid, "ownerType": "ORGANIZATION", "ownerId": "11111111-1111-4111-8111-111111111111", "version": 1, "status": "ACTIVE"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +194,7 @@ func TestWikiMembershipAndRevisions(t *testing.T) {
 	beforeHistory := call("GET", path+"/revisions", "", "", 200)
 	original := rid
 	rid = strings.Repeat("b", 32)
-	_, err = channel.Collection("repositories").Doc(rid).Set(ctx, map[string]any{"id": rid, "ownerType": "ORGANIZATION", "ownerId": "11111111-1111-4111-8111-111111111111", "version": 1, "status": "ACTIVE"})
+	_, err = channel.Collection("repositories").Doc(rid).Set(ctx, map[string]any{"id": rid, "slug": "fixture-" + rid, "ownerType": "ORGANIZATION", "ownerId": "11111111-1111-4111-8111-111111111111", "version": 1, "status": "ACTIVE"})
 	if err != nil {
 		t.Fatal(err)
 	}

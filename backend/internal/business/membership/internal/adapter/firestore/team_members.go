@@ -2,7 +2,9 @@ package membershipdb
 
 import (
 	"context"
+	"errors"
 	"github.com/963sup/line-mini-app-bot/internal/business/membership"
+	"slices"
 
 	"cloud.google.com/go/firestore"
 	membershipapp "github.com/963sup/line-mini-app-bot/internal/business/membership/internal/application"
@@ -154,14 +156,11 @@ func (s Store) managesParent(tx *firestore.Transaction, root *firestore.Document
 	if kind != "organization" {
 		return false, nil
 	}
-	if s.OwnerRevision == nil {
-		return false, errMissingReader
-	}
-	owner, _, err := s.OwnerRevision(tx, root, parentID)
-	if status.Code(err) == codes.NotFound {
+	record, err := (work{store: s, tx: tx, root: root}).readOrganization(parentID)
+	if errors.Is(err, membership.ErrForbidden) {
 		return false, nil
 	}
-	return owner == actor && err == nil, err
+	return slices.Contains(record.Owners, actor) && err == nil, err
 }
 
 func teamMemberRecord(teamID, user string, next membershipdomain.TeamMembership) map[string]any {

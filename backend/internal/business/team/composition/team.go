@@ -26,7 +26,7 @@ type Dependencies struct {
 	ConsumeBinding       func(*firestore.Transaction, *firestore.DocumentRef, authorization.Binding, time.Time, string) error
 	DirectNomination     func(*firestore.Transaction, *firestore.DocumentRef, string, string) (func() error, error)
 	EnterpriseRole       func(*firestore.Transaction, *firestore.DocumentRef, string, string) (string, error)
-	OrganizationOwner    func(*firestore.Transaction, *firestore.DocumentRef, string) (string, error)
+	OrganizationOwner    func(*firestore.Transaction, *firestore.DocumentRef, string) ([]string, error)
 	OrganizationMember   func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
 	TeamMember           func(*firestore.Transaction, *firestore.DocumentRef, string, string, string, string) (bool, error)
 	OpenMembership       func(*firestore.Transaction, *firestore.DocumentRef, string, string, string, string, string) error

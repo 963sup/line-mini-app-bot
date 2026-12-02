@@ -27,6 +27,7 @@ export function CreateRepository({ actor, open }: { actor: string; open: (id: st
                 params: { path: { id } },
                 body: {
                   name: String(data.get("name")).trim(),
+                  slug: String(data.get("slug")),
                   ownerType: data.get("owner") === "organization" ? "ORGANIZATION" : "USER",
                   ownerId:
                     data.get("owner") === "organization"
@@ -42,6 +43,19 @@ export function CreateRepository({ actor, open }: { actor: string; open: (id: st
       <FormField>
         儲存庫名稱
         <Input name="name" required maxLength={120} />
+      </FormField>
+      <FormField>
+        網址名稱
+        <Input
+          name="slug"
+          required
+          maxLength={63}
+          pattern="[a-z0-9]+(-[a-z0-9]+)*"
+          autoCapitalize="none"
+          spellCheck={false}
+          aria-describedby="repository-slug-help"
+        />
+        <span id="repository-slug-help">使用小寫英文字母、數字及單一連字號分隔。</span>
       </FormField>
       <FormField>
         所有者
@@ -60,6 +74,47 @@ export function CreateRepository({ actor, open }: { actor: string; open: (id: st
           <Input name="organizationId" required />
         </FormField>
       )}
+    </ResourceAction>
+  );
+}
+
+export function RepositoryNameEditor({
+  repository,
+  onChanged,
+}: {
+  repository: { id: string; name: string; slug: string; version: number };
+  onChanged: () => void;
+}) {
+  const { request } = useSession();
+  return (
+    <ResourceAction
+      label="更新儲存庫名稱"
+      onChanged={onChanged}
+      execute={(data, signal) =>
+        request(
+          (api, s) =>
+            api.PATCH("/api/v1/repositories/{id}/name", {
+              signal: s,
+              params: { path: { id: repository.id } },
+              body: {
+                name: String(data.get("name")).trim(),
+                slug: String(data.get("slug")),
+                expectedVersion: repository.version,
+              },
+            }),
+          { signal },
+        )
+      }
+    >
+      <FormField>
+        新名稱
+        <Input name="name" defaultValue={repository.name} required maxLength={120} />
+      </FormField>
+      <FormField>
+        新網址名稱
+        <Input name="slug" defaultValue={repository.slug} required maxLength={63} pattern="[a-z0-9]+(-[a-z0-9]+)*" />
+      </FormField>
+      <p className="text-sm text-muted-foreground">原連結會保留，開啟時仍會檢查存取權。</p>
     </ResourceAction>
   );
 }

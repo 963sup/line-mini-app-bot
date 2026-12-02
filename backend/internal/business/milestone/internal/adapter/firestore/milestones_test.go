@@ -2,6 +2,7 @@ package firestore_test
 
 import (
 	"errors"
+	"github.com/963sup/line-mini-app-bot/internal/business/issue"
 	issuecomposition "github.com/963sup/line-mini-app-bot/internal/business/issue/composition"
 	"github.com/963sup/line-mini-app-bot/internal/business/milestone"
 	repocomposition "github.com/963sup/line-mini-app-bot/internal/business/repository/composition"
@@ -43,7 +44,7 @@ func TestRepositoryMilestoneLifecycle(t *testing.T) {
 	actor := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	rid, other := strings.Repeat("1", 32), strings.Repeat("2", 32)
 	for _, id := range []string{rid, other} {
-		_, err := channel.Collection("repositories").Doc(id).Create(ctx, map[string]any{"id": id, "ownerType": "USER", "ownerId": actor, "version": int64(1), "status": "ACTIVE"})
+		_, err := channel.Collection("repositories").Doc(id).Create(ctx, map[string]any{"id": id, "slug": "fixture-" + id, "ownerType": "USER", "ownerId": actor, "version": int64(1), "status": "ACTIVE"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -96,6 +97,44 @@ func TestRepositoryMilestoneLifecycle(t *testing.T) {
 	if err != nil || stored.Version != updated.Version+1 || stored.State != "open" {
 		t.Fatalf("after concurrent reopen: %+v, %v", stored, err)
 	}
+
+	issues := issuecomposition.New(client, channel.ID, issuecomposition.Dependencies{
+		ResolveScope: repos.ContentScope, AllowsRepository: repos.AllowsRepository,
+		Numbering: repos, Milestones: &storage,
+	})
+	var closed issue.Issue
+	for _, state := range []string{"open", "completed"} {
+		content := issue.Content{Title: state + " delivery item"}
+		item, err := issues.Create(ctx, actor, rid, "milestone-progress-"+state, content)
+		if err != nil {
+			t.Fatal(err)
+		}
+		item, err = issues.Update(ctx, actor, rid, item.ID, issue.Update{
+			Content: content, ExpectedVersion: item.Version, State: state, MilestoneID: &created.ID,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if state == "completed" {
+			closed = item
+		}
+	}
+	assertProgress := func(total, completed int64) {
+		t.Helper()
+		goal, err := service.Get(ctx, actor, rid, created.ID)
+		if err != nil || goal.IssueCount != total || goal.CompletedIssueCount != completed || goal.State != "open" || goal.Version != stored.Version {
+			t.Fatalf("progress (%d/%d): %+v, %v", completed, total, goal, err)
+		}
+	}
+	assertProgress(2, 1)
+	unassigned := ""
+	if _, err := issues.Update(ctx, actor, rid, closed.ID, issue.Update{
+		Content: issue.Content{Title: closed.Title}, ExpectedVersion: closed.Version,
+		State: closed.State, MilestoneID: &unassigned,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	assertProgress(1, 0)
 
 	repo := channel.Collection("repositories").Doc(rid)
 	if _, err := repo.Update(ctx, []firestore.Update{{Path: "ownerId", Value: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"}}); err != nil {

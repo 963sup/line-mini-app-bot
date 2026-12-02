@@ -1,8 +1,11 @@
 package organizationdb
 
 import (
+	"slices"
+
 	"cloud.google.com/go/firestore"
 	enterprisedto "github.com/963sup/line-mini-app-bot/internal/business/enterprise"
+	"github.com/963sup/line-mini-app-bot/internal/business/organization"
 	organizationentity "github.com/963sup/line-mini-app-bot/internal/business/organization/internal/domain/entity"
 	firestoretx "github.com/963sup/line-mini-app-bot/internal/platform/firestore"
 )
@@ -15,11 +18,14 @@ func (s Store) AttachEnterprise(tx *firestore.Transaction, root *firestore.Docum
 		return err
 	}
 	resource := organizationentity.Organization{EnterpriseID: doc.Enterprise, Disabled: doc.Disabled}
-	owner, err := s.FormalOwner(tx, root, organizationID)
+	owners, err := s.FormalOwners(tx, root, organizationID)
 	if err != nil {
 		return err
 	}
-	org, err := resource.AttachForOwner(actor, owner, enterpriseID)
+	if !slices.Contains(owners, actor) {
+		return organization.ErrNotFound
+	}
+	org, err := resource.AttachForOwner(actor, actor, enterpriseID)
 	if err != nil || doc.Enterprise == org.EnterpriseID {
 		return err
 	}

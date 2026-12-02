@@ -60,10 +60,10 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 	setMember(t, reader, "active")
 	repos := newRepositoryRuntime(db, root.ID, repositoryDependencies(db, root.ID, organizations))
 	rid, foreignRID := strings.Repeat("1", 32), strings.Repeat("2", 32)
-	if err := repos.CreateRepository(ctx, owner, rid, "Inputs", "ORGANIZATION", org); err != nil {
+	if err := repos.CreateRepository(ctx, owner, rid, "Inputs", "ORGANIZATION", org, "fixture-"+rid); err != nil {
 		t.Fatal(err)
 	}
-	if err := repos.CreateRepository(ctx, foreignActor, foreignRID, "Foreign inputs", "ORGANIZATION", foreignOrg); err != nil {
+	if err := repos.CreateRepository(ctx, foreignActor, foreignRID, "Foreign inputs", "ORGANIZATION", foreignOrg, "fixture-"+foreignRID); err != nil {
 		t.Fatal(err)
 	}
 	setRole := func(t *testing.T, actor string, role authorization.RepositoryRole) {
@@ -231,9 +231,73 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 		}
 	})
 
+	t.Run("independent repository sources", func(t *testing.T) {
+		secondary := strings.Repeat("6", 32)
+		if err := repos.CreateRepository(ctx, owner, secondary, "Second project source", "ORGANIZATION", org, "fixture-"+secondary); err != nil {
+			t.Fatal(err)
+		}
+		if err := repos.SetCollaboration(ctx, secondary, owner, creator, "read"); err != nil {
+			t.Fatal(err)
+		}
+		secondIssue, err := issues.Create(ctx, owner, secondary, "project-issue-fixture", issue.Content{Title: "Second repository issue"})
+		if err != nil || secondIssue.Number != localIssue.Number || secondIssue.ID == localIssue.ID {
+			t.Fatalf("expected distinct issues with the same repository-local number: %+v / %+v: %v", localIssue, secondIssue, err)
+		}
+		project := create(t, "project-independent-sources")
+		path := base + "/" + project.Id
+		call(t, creator, http.MethodPatch, path,
+			fmt.Sprintf(`{"title":"Test Project","body":"","expectedVersion":%d,"linkRepositoryId":%q,"settings":{"fields":[{"id":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","name":"Priority","options":["High"]}],"views":[]}}`, project.Version, secondary),
+			"", http.StatusOK, &project)
+		for _, source := range []issue.Issue{localIssue, secondIssue} {
+			call(t, creator, http.MethodPost, path+"/references",
+				fmt.Sprintf(`{"sourceType":"issue","sourceId":%q,"sourceRepositoryId":%q,"expectedVersion":%d}`, source.ID, source.RepositoryID, project.Version),
+				"", http.StatusOK, &project)
+		}
+		var page publicapi.ProjectReferencePage
+		call(t, creator, http.MethodGet, path+"/references", "", "", http.StatusOK, &page)
+		bySource := map[string]publicapi.ProjectReference{}
+		for _, ref := range page.Items {
+			bySource[ref.SourceRepositoryId] = ref
+		}
+		a, b := bySource[rid], bySource[secondary]
+		if len(page.Items) != 2 || a.Id == b.Id || a.SourceId != localIssue.ID || b.SourceId != secondIssue.ID ||
+			a.SourceUnavailable || b.SourceUnavailable || a.SourceTitle != localIssue.Title || b.SourceTitle != secondIssue.Title {
+			t.Fatalf("same-number source references were mixed: %+v", page.Items)
+		}
+		setRole(t, creator, "")
+		t.Cleanup(func() { setRole(t, creator, "write") })
+		body := call(t, creator, http.MethodGet, path+"/references", "", "", http.StatusOK, &page)
+		if strings.Contains(body, localIssue.Title) || len(page.Items) != 2 {
+			t.Fatalf("revoked title leaked or available source was lost: %s", body)
+		}
+		for _, ref := range page.Items {
+			switch ref.Id {
+			case a.Id:
+				if !ref.SourceUnavailable || ref.SourceTitle != "" || ref.SourceState != "" {
+					t.Fatalf("revoked reference disclosed source content: %+v", ref)
+				}
+			case b.Id:
+				if ref.SourceUnavailable || ref.SourceTitle != secondIssue.Title {
+					t.Fatalf("independently authorized source was lost: %+v", ref)
+				}
+			default:
+				t.Fatalf("unexpected reference: %+v", ref)
+			}
+		}
+		var copy publicapi.Project
+		call(t, creator, http.MethodPost, base,
+			fmt.Sprintf(`{"title":"Copy","body":"","copyFrom":{"ownerType":"organization","ownerId":%q,"projectId":%q}}`, org, project.Id),
+			"project-copy-independent-sources", http.StatusOK, &copy)
+		call(t, creator, http.MethodGet, base+"/"+copy.Id+"/references", "", "", http.StatusOK, &page)
+		if copy.Id == project.Id || copy.DefaultRepositoryId != nil || copy.LinkedRepositoryIds != nil && len(*copy.LinkedRepositoryIds) != 0 ||
+			copy.Settings == nil || len(copy.Settings.Fields) != 1 || copy.Settings.Fields[0].Name != "Priority" || len(page.Items) != 0 {
+			t.Fatalf("copy did not isolate settings from links and references: %+v %+v", copy, page)
+		}
+	})
+
 	t.Run("updates", func(t *testing.T) {
 		secondary := strings.Repeat("4", 32)
-		if err := repos.CreateRepository(ctx, owner, secondary, "Secondary source", "ORGANIZATION", org); err != nil {
+		if err := repos.CreateRepository(ctx, owner, secondary, "Secondary source", "ORGANIZATION", org, "fixture-"+secondary); err != nil {
 			t.Fatal(err)
 		}
 		if err := repos.SetCollaboration(ctx, secondary, owner, creator, "read"); err != nil {

@@ -84,7 +84,7 @@ Project 擁有個人或組織範圍內的專案、欄位、檢視與項目進度
 
 目前 Mini App 與 Go API 使用 Owner 路徑。相對於已發布基準 `8b77f529`，13 個 Project 操作已移至 `/api/v1/owners/{ownerType}/{ownerId}/projects`，保留原操作識別字及業務能力。個人操作使用登入帳戶的平台 UserID，組織操作使用組織 UUID。複製專案時，`copyFrom` 同時提供來源的 `ownerType`、`ownerId` 與 `projectId`。[契約轉換清冊](../../api/contract/approved-public-changes.json)
 
-部署切換前，以同一候選 revision 驗證前端與 API 的個人及組織流程。發布說明須告知使用者切換後重新開啟 Mini App。回退時將流量指回前後端配對的舊 revision。是否需要遷移，依目標環境查驗既有資料與版本，並按[發布流程](../workflows/release.md)驗證。
+部署切換前，以同一候選 revision 驗證前端與 API 的個人及組織流程。發布說明須告知使用者切換後重新開啟 Mini App。只有通過同一正式 Schema 驗收的前後端成對 revision 才可回退。目標環境須通過正式 Schema 查驗與[發布流程](../workflows/release.md)驗證。
 
 #### 工程驗收送件
 
@@ -179,7 +179,7 @@ flowchart LR
 | 引用來源與撤權          | 跨庫引用可保持各自 ID。撤銷來源權限後限制預覽及驗收讀取，符合資格的建立者仍可解除引用。 | [測試原始碼](../../backend/internal/business/project/internal/adapter/firestore/references_test.go)中的 `TestEmulatorProjectTypedReferencesLatestAndRevokedSources` |
 | 建立重送及跨 Owner 複製 | 中斷後重試可讀回原專案。複製後保有獨立欄位、選項及視圖。                                | [測試原始碼](../../backend/internal/business/project/internal/adapter/firestore/browser_test.go)中的 `TestProjectSettingsBrowserRoundTrip`                          |
 | 驗收能力                | 工程物件有驗收模式，問題與討論沒有；回應仍受來源可見性限制。                            | [測試原始碼](../../backend/internal/business/project/internal/adapter/http/references_test.go)中的 `TestReferenceInspectionModes`                                   |
-| 發布與既有資料          | 同一候選 revision 驗證兩類 Owner 與舊資料。明確保留初始來源和逐筆引用來源的相容性。     | **待正式驗收**。須查驗目標 Firestore 及 LINE 裝置。                                                                                                                 |
+| 發布與既有資料          | 同一候選 revision 驗證兩類 Owner、初始來源與逐筆引用來源。                              | **待正式驗收**。須查驗目標 Firestore 及 LINE 裝置。                                                                                                                 |
 
 ## 第二階段目標：專案授權與來源
 

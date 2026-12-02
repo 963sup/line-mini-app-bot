@@ -45,7 +45,7 @@ Membership 保存資源範圍內的成員資格與邀請。各領域依當前資
 
 ### 操作與責任邊界
 
-組織成員可以退出，Owner 可依治理規則移除他人。現任 Owner 須先移轉所有權。資格異動與邀請重送依治理規則核對有效資格及版本。
+組織成員可以退出，Owner 可依治理規則移除他人。最後一位有效 Owner 不可退出。資格異動與邀請重送依治理規則核對有效資格及版本。
 
 [領域規則](#領域規則) · [邀請與重送](authorization.md#組織邀請的接受與重送) · [資格文件](data_model.md#資格與聊天室文件)
 
@@ -58,7 +58,7 @@ Membership 保存資源範圍內的成員資格與邀請。各領域依當前資
 
 ### 領域規則
 
-組織頁預設開啟成員分頁，另有團隊與管理分頁。現行管理名單只對當前成員開放，使用組織範圍內的成員代碼供辨識。使用者可分享自己的代碼供 Owner 核對；原始 LINE 使用者 ID 不回傳。一般成員可退出，Owner 可移除他人，現行單一 Owner 必須先移轉才能退出。多 Owner 的退出與最後一人保護依 [Organization 治理](organization.md#d02)。
+組織頁預設開啟成員分頁，另有團隊與管理分頁。現行管理名單只對當前成員開放，使用組織範圍內的成員代碼供辨識。使用者可分享自己的代碼供 Owner 核對；原始 LINE 使用者 ID 不回傳。一般成員可退出，Owner 可移除他人，最後一位有效 Owner 須先提升另一位有效成員才能退出。多 Owner 的退出與最後一人保護依 [Organization 治理](organization.md#d02)。
 
 現行 HTTP 契約為 `GET /api/v1/organizations/{organizationId}/members`、`DELETE /api/v1/organizations/{organizationId}/membership`（本人退出）及 `DELETE /api/v1/organizations/{organizationId}/members/{memberId}`（Owner 移除）。兩個異動都要求 `Idempotency-Key`。交易中重新讀取組織、Owner 狀態與成員資格，原子更新 `memberships` 中的關係、記錄最近退出時間並保存稽核與重送收據。最近退出時間阻擋之前簽發、尚未兌換的邀請重新開權。退出後重載組織選單，移除後重載名單。
 
@@ -133,12 +133,12 @@ flowchart LR
 
 現況、前置依賴與驗收條件見[開發清單](model/delivery_plan.md)。下列操作為第二階段目標。
 
-新邀請有 targetUserId、issuerId、scope、role、issuedAt、expiresAt 與狀態。HTTP 接受者取自 Session，LINE 接受者取自已驗簽事件。新的人員邀請須綁定可解析帳號，採 GitHub 的七日接受期限；重送不延長，到期後重發建立新識別。切換前尚有效的舊 24 小時持碼邀請僅可在原範圍、原截止與舊世代下兌換，不續期；新客戶端不得簽發 bearer 入會碼。取消不影響已建立資格。
+新邀請有 targetUserId、issuerId、scope、role、issuedAt、expiresAt 與狀態。HTTP 接受者取自 Session，LINE 接受者取自已驗簽事件。新的人員邀請須綁定可解析帳號，採 GitHub 的七日接受期限；重送不延長，到期後重發建立新識別。持有邀請識別本身不構成入會資格。取消不影響已建立資格。
 
 ### D11
 
-**成員邀請**　同一 Membership 用例供頁面及 LINE 使用。Owner 看待處理及取消，指定帳號以受驗身分兌換。延續邀請秘密摘要、發邀者資格和治理版本失效規則。組織邀請的接受交易一併寫狀態、成員及收據；庫協作邀請則只寫庫 grant、邀請終態及收據，不能順帶建立組織 membership。
+**成員邀請**　同一 Membership 用例供頁面及 LINE 使用。Owner 可列出及取消待處理邀請。指定帳號可接受或拒絕。接受、拒絕及取消皆為互斥終態。延續邀請秘密摘要、發邀者資格和治理版本失效規則。組織邀請的接受交易一併寫狀態、成員及收據；庫協作邀請則只寫庫 grant、邀請終態及收據，不能順帶建立組織 membership。
 
-**等價轉譯。** GitHub 邀請指定帳號或信箱，接受才生效。LINE 由平台帳號取代電子郵件定位；新申請即使外流秘密也不能改變接收人。生效試算取當前資格，保留舊短效邀請的原截止。
+**等價轉譯。** GitHub 邀請指定帳號或信箱，接受才生效。LINE 由平台帳號取代電子郵件定位；新申請即使外流秘密也不能改變接收人。接受時重查當前資格、邀請世代與截止時間。
 
-`POST org/invitations`、`POST invitation/accept`、`DELETE org/invitations/{id}`。明碼僅於發邀結果顯示。[GitHub 產品參照](https://docs.github.com/en/organizations/managing-membership-in-your-organization/inviting-users-to-join-your-organization)
+`GET／POST org/invitations`、`POST invitation/accept`、`POST invitation/decline`、`DELETE org/invitations/{id}`。明碼僅於發邀結果顯示。[GitHub 產品參照](https://docs.github.com/en/organizations/managing-membership-in-your-organization/inviting-users-to-join-your-organization)

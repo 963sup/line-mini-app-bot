@@ -8,10 +8,17 @@ import (
 	teamcomposition "github.com/963sup/line-mini-app-bot/internal/business/team/composition"
 )
 
-func newMembershipStore(db *firestore.Client, channel string) *membershipdb.Membership {
+func newMembershipStore(db *firestore.Client, channel string, account ...func(*firestore.Transaction, string) (bool, error)) *membershipdb.Membership {
+	var activeAccount func(*firestore.Transaction, string) (bool, error)
+	if len(account) != 0 {
+		activeAccount = account[0]
+	}
+	qualification := membershipdb.New(db, channel, membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope})
+	owners := orgcomposition.New(db, channel, orgcomposition.Dependencies{OrganizationMember: qualification.OrganizationMember, ActiveAccount: activeAccount})
 	return membershipdb.New(db, channel, membershipdb.ResourceReaders{
 		OrganizationScope: orgcomposition.MembershipScope,
-		OwnerRevision:     orgcomposition.OwnerRevision,
+		EffectiveOwners:   owners.EffectiveOwners,
+		RemoveOwner:       owners.RemoveDepartingOwner,
 		EnterpriseScope:   enterprisecomposition.MembershipScope,
 		TeamParent:        teamcomposition.MembershipParent,
 	})

@@ -1237,14 +1237,42 @@
       "consumers": []
     },
     {
-      "operationId": "transferOrganization",
+      "operationId": "getOrganizationOwners",
       "audience": "public",
-      "method": "PUT",
-      "path": "/api/v1/organizations/{organizationId}/owner",
+      "method": "GET",
+      "path": "/api/v1/organizations/{organizationId}/owners",
       "owner": "organization",
       "adapter": "backend/internal/business/organization/internal/adapter/http/routes.go",
-      "handler": "TransferOrganization",
-      "core": "backend/internal/business/organization/internal/domain/entity/ownership.go",
+      "handler": "GetOrganizationOwners",
+      "core": "backend/internal/business/organization/internal/adapter/firestore/owners.go",
+      "specification": "docs/design/organization.md",
+      "consumers": [
+        "frontend/miniapp/src/business/organization/OrganizationPage.tsx"
+      ]
+    },
+    {
+      "operationId": "promoteOrganizationOwner",
+      "audience": "public",
+      "method": "PUT",
+      "path": "/api/v1/organizations/{organizationId}/owners/{memberId}",
+      "owner": "organization",
+      "adapter": "backend/internal/business/organization/internal/adapter/http/routes.go",
+      "handler": "PromoteOrganizationOwner",
+      "core": "backend/internal/business/organization/internal/adapter/firestore/owners.go",
+      "specification": "docs/design/organization.md",
+      "consumers": [
+        "frontend/miniapp/src/business/organization/OrganizationPage.tsx"
+      ]
+    },
+    {
+      "operationId": "demoteOrganizationOwner",
+      "audience": "public",
+      "method": "DELETE",
+      "path": "/api/v1/organizations/{organizationId}/owners/{memberId}",
+      "owner": "organization",
+      "adapter": "backend/internal/business/organization/internal/adapter/http/routes.go",
+      "handler": "DemoteOrganizationOwner",
+      "core": "backend/internal/business/organization/internal/adapter/firestore/owners.go",
       "specification": "docs/design/organization.md",
       "consumers": [
         "frontend/miniapp/src/business/organization/OrganizationPage.tsx"
@@ -1477,6 +1505,20 @@
       "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
     },
     {
+      "operationId": "renameRepository",
+      "audience": "public",
+      "method": "PATCH",
+      "path": "/api/v1/repositories/{id}/name",
+      "owner": "repository",
+      "adapter": "backend/internal/business/repository/internal/adapter/http/routes.go",
+      "handler": "RenameRepository",
+      "core": "backend/internal/business/repository/internal/adapter/firestore/governance.go",
+      "specification": "docs/design/repository.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/Governance.tsx"
+      ]
+    },
+    {
       "operationId": "updateRepositoryAddress",
       "audience": "public",
       "method": "PATCH",
@@ -1488,6 +1530,34 @@
       "specification": "docs/design/repository.md",
       "consumers": [
         "frontend/miniapp/src/business/repository/RepositoryView.tsx"
+      ]
+    },
+    {
+      "operationId": "resolveRepositoryResource",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/owners/{ownerType}/{ownerKey}/repositories/{slug}/{kind}/{number}",
+      "owner": "repository",
+      "adapter": "backend/internal/business/repository/internal/adapter/http/routes.go",
+      "handler": "ResolveRepositoryResource",
+      "core": "backend/internal/business/repository/internal/adapter/firestore/numbering.go",
+      "specification": "docs/design/repository.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/RepositoryContext.tsx"
+      ]
+    },
+    {
+      "operationId": "resolveRepository",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/owners/{ownerType}/{ownerKey}/repositories/{slug}",
+      "owner": "repository",
+      "adapter": "backend/internal/business/repository/internal/adapter/http/routes.go",
+      "handler": "ResolveRepository",
+      "core": "backend/internal/business/repository/internal/adapter/firestore/governance.go",
+      "specification": "docs/design/repository.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/RepositoryContext.tsx"
       ]
     },
     {
@@ -2166,6 +2236,8 @@
     "/api/v1/me": "Existing current-actor singleton.",
     "/api/v1/me/organization-context": "Current user organization selection.",
     "/api/v1/miniapp/config": "Existing public configuration singleton.",
+    "/api/v1/owners/{ownerType}/{ownerKey}/repositories/{slug}/{kind}/{number}": "Authorized alternate locator for one numbered repository resource.",
+    "/api/v1/owners/{ownerType}/{ownerKey}/repositories/{slug}": "Alternate identifier for a single Repository; listing remains on the existing repositories collection.",
     "/api/v1/repositories/{id}/line-binding": "Singleton LINE chat link for a Repository.",
     "/api/v1/session": "Existing session singleton; keep public compatibility.",
     "/api/v1/session/refresh": "Existing session action.",

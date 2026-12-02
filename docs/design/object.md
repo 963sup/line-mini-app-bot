@@ -118,12 +118,12 @@ ObjectTemplate 是 Object 領域內的獨立聚合。本庫範本歸屬單一儲
 ## 資料、事件與一致性
 
 - **Data**。物件、版本歷史、收據與待送事件依操作保存。數量在事件本文維持字串。
-- **Event**。數量異動發布 object.quantity_changed，事件契約與舊訊息相容見下方。
+- **Event**。數量異動發布 object.quantity_changed。
 - **Consistency**。寫入交易保護資格、版本與收據。發布可能重送，同一事件沿用 `eventId`，由訂閱端去重。
 
 ### 提交與發布
 
-Object 的 `object.quantity_changed` 以 Pub/Sub 屬性傳遞 `eventId`、`type` 與 `schemaVersion=1`。payload 的 `Version` 是物件版本，`OccurredAt` 是該次修訂時間。舊待送紀錄缺少時間時使用與修訂同一交易建立的 outbox 文件建立時間。既有訊息可能缺少版本屬性與時間，讀取端應按舊格式處理。訂閱者依事件 ID 去重；需要追查操作者時，依資源與版本查閱受授權的變更歷程，事件本身省略個人身分。
+Object 的 `object.quantity_changed` 以 Pub/Sub 屬性傳遞 `eventId`、`type` 與 `schemaVersion=1`。payload 的 `Version` 是物件版本，`OccurredAt` 是該次修訂時間。目標事件及待送紀錄必須提供正式版本與發生時間。訂閱者依事件 ID 去重；需要追查操作者時，依資源與版本查閱受授權的變更歷程，事件本身省略個人身分。
 
 啟用外部投遞時，物件、版本歷史與待送事件在同一筆交易提交。[設定](../operations/configuration.md#物件數量事件) · [投遞與恢復](../architecture/execution.md#數量事件投遞) · [整合事件規範](../standards/backend.md#事件契約)
 
@@ -212,9 +212,9 @@ flowchart LR
 
 ### 規則驗收對照
 
-| 情境               | 預期結果                                                                       | 證據或完成條件                                                                                                                                                                            |
-| ------------------ | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 範本成功與失敗回滾 | 有效套用建立獨立物件樹。緩衝寫入後失敗時無部分物件提交。                       | [測試原始碼](../../backend/internal/business/object/internal/adapter/firestore/templates_test.go)中的 `TestEmulatorTemplateClosedLoop`、`TestEmulatorTemplateRollbackAfterBufferedWrites` |
-| 文件覆核邊界       | 候選查詢核對 scope，且成功取得候選時不建立物件。後續建立是獨立操作。           | [測試原始碼](../../backend/internal/business/object/internal/adapter/http/routes_test.go)中的 `TestCandidateRouteChecksScopeAndDoesNotCreate`                                             |
-| 數量異動重送       | 已提交修訂的待送事件發布失敗時保留，再用相同事件 ID 重送。                     | [測試原始碼](../../backend/internal/business/object/internal/adapter/firestore/store_test.go)中的 `TestQuantityOutboxRetriesCommittedRevision`                                            |
-| 正式事件訂閱       | 以相同事件 ID 重送時，訂閱端只處理一次。舊版資料缺少時間或版本屬性時仍可讀取。 | **待正式驗收**。使用實際 Pub/Sub 及訂閱端。                                                                                                                                               |
+| 情境               | 預期結果                                                             | 證據或完成條件                                                                                                                                                                            |
+| ------------------ | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 範本成功與失敗回滾 | 有效套用建立獨立物件樹。緩衝寫入後失敗時無部分物件提交。             | [測試原始碼](../../backend/internal/business/object/internal/adapter/firestore/templates_test.go)中的 `TestEmulatorTemplateClosedLoop`、`TestEmulatorTemplateRollbackAfterBufferedWrites` |
+| 文件覆核邊界       | 候選查詢核對 scope，且成功取得候選時不建立物件。後續建立是獨立操作。 | [測試原始碼](../../backend/internal/business/object/internal/adapter/http/routes_test.go)中的 `TestCandidateRouteChecksScopeAndDoesNotCreate`                                             |
+| 數量異動重送       | 已提交修訂的待送事件發布失敗時保留，再用相同事件 ID 重送。           | [測試原始碼](../../backend/internal/business/object/internal/adapter/firestore/store_test.go)中的 `TestQuantityOutboxRetriesCommittedRevision`                                            |
+| 正式事件訂閱       | 以相同事件 ID 重送時，訂閱端只處理一次。缺少必要屬性的事件拒絕處理。 | **待正式驗收**。使用實際 Pub/Sub 及訂閱端。                                                                                                                                               |

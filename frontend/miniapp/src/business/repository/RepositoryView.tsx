@@ -1,4 +1,4 @@
-import { CreateRepository, RepositoryChat } from "./Governance";
+import { CreateRepository, RepositoryChat, RepositoryNameEditor } from "./Governance";
 import { Collaborations } from "./Collaborations";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -182,8 +182,18 @@ function AddressEditor({
 
 export function RepositoryView() {
   const { user, epoch } = useSession();
-  const { selectedID } = useRepositories();
-  return <Content key={`${selectedID}:${user?.userId}:${epoch}`} />;
+  const repositories = useRepositories();
+  const { selectedID, resourceLocation, resolvingLocation, locationStatus, retryLocation } =
+    repositories;
+  if (resolvingLocation) {
+    return (
+      <>
+        <ReadFeedback busy={!locationStatus} message={locationStatus} label="正在核驗資源網址……" />
+        {user && locationStatus && <Button onClick={retryLocation}>重新讀取資源</Button>}
+      </>
+    );
+  }
+  return <Content key={`${selectedID}:${resourceLocation?.id}:${user?.userId}:${epoch}`} />;
 }
 
 function Content() {
@@ -210,7 +220,18 @@ function Content() {
     const query = new URLSearchParams(location.search);
     return query.get("id") === selectedID ? query.get("object") || "" : "";
   });
-  const [page, setPage] = useState(wikiId ? "Wiki" : objectId ? "物件" : "總覽");
+  const [initialLocation, setInitialLocation] = useState(repositories.resourceLocation);
+  const [page, setPage] = useState(
+    initialLocation?.kind === "issues"
+      ? "問題"
+      : initialLocation?.kind === "discussions"
+        ? "討論"
+        : wikiId
+          ? "Wiki"
+          : objectId
+            ? "物件"
+            : "總覽",
+  );
   const guard = useRepositoryNavigation();
   useEffect(() => {
     if (!detailBusy) guard.settled();
@@ -297,7 +318,12 @@ function Content() {
             <Tabs
               value={page}
               activationMode="manual"
-              onValueChange={(value) => guard.navigate(() => setPage(value))}
+              onValueChange={(value) =>
+                guard.navigate(() => {
+                  setInitialLocation(undefined);
+                  setPage(value);
+                })
+              }
             >
               <TabsList
                 aria-label="空間功能"
@@ -360,7 +386,14 @@ function Content() {
                     </div>
                   </PagePanel>
                   {selected.canManageBinding && (
-                    <RepositoryChat id={selected.id} onChanged={reloadDetail} />
+                    <div className="grid gap-4">
+                      <RepositoryNameEditor
+                        key={selected.version}
+                        repository={selected}
+                        onChanged={reloadDetail}
+                      />
+                      <RepositoryChat id={selected.id} onChanged={reloadDetail} />
+                    </div>
                   )}
                   <Collaborations
                     id={selected.id}
@@ -412,10 +445,17 @@ function Content() {
                 />
               </TabsContent>
               <TabsContent value="問題">
-                <Issues repositoryId={selected.id} canTriage={selected.canTriageIssues === true} />
+                <Issues
+                  repositoryId={selected.id}
+                  canTriage={selected.canTriageIssues === true}
+                  initialId={initialLocation?.kind === "issues" ? initialLocation.id : undefined}
+                />
               </TabsContent>
               <TabsContent value="討論">
                 <Discussions
+                  initialId={
+                    initialLocation?.kind === "discussions" ? initialLocation.id : undefined
+                  }
                   canParticipate={selected.canParticipateInDiscussions === true}
                   canTriage={selected.canTriageIssues === true}
                   repositoryId={selected.id}

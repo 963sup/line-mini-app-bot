@@ -22,7 +22,8 @@ type Store struct {
 	OrganizationScope func(*firestore.Transaction, *firestore.DocumentRef, string) (name string, disabled bool, err error)
 	EnterpriseScope   func(*firestore.Transaction, *firestore.DocumentRef, string) (disabled bool, err error)
 	TeamParent        func(*firestore.Transaction, *firestore.DocumentRef, string) (string, string, bool, error)
-	OwnerRevision     func(*firestore.Transaction, *firestore.DocumentRef, string) (string, int64, error)
+	RemoveOwner       func(*firestore.Transaction, *firestore.DocumentRef, string, string, string) error
+	EffectiveOwners   func(*firestore.Transaction, *firestore.DocumentRef, string) ([]string, int64, error)
 	DB                *firestore.Client
 	Channel           string
 }
@@ -45,7 +46,8 @@ func (w work) organization(id string) *firestore.DocumentRef {
 }
 
 type organizationRecord struct {
-	Name, Owner  string
+	Name         string
+	Owners       []string
 	OwnerVersion int64
 }
 
@@ -53,7 +55,7 @@ func (w work) readOrganization(id string) (organizationRecord, error) {
 	if uuid.Validate(id) != nil || len(id) != 36 {
 		return organizationRecord{}, membership.ErrForbidden
 	}
-	if w.store.OrganizationScope == nil || w.store.OwnerRevision == nil {
+	if w.store.OrganizationScope == nil || w.store.EffectiveOwners == nil {
 		return organizationRecord{}, errMissingReader
 	}
 	name, disabled, err := w.store.OrganizationScope(w.tx, w.root, id)
@@ -63,30 +65,20 @@ func (w work) readOrganization(id string) (organizationRecord, error) {
 	if err != nil {
 		return organizationRecord{}, err
 	}
-	owner, version, err := w.store.OwnerRevision(w.tx, w.root, id)
-	if status.Code(err) == codes.NotFound || err == nil && owner == "" {
-		return organizationRecord{}, membership.ErrForbidden
-	}
+	owners, version, err := w.store.EffectiveOwners(w.tx, w.root, id)
 	if err != nil {
 		return organizationRecord{}, err
 	}
-	q, err := readQualification(w.tx, w.root, "organization", id, owner)
-	if err != nil {
-		return organizationRecord{}, err
-	}
-	if !q.ActiveFor("organization") {
-		return organizationRecord{}, membership.ErrForbidden
-	}
-	return organizationRecord{Name: name, Owner: owner, OwnerVersion: version}, nil
+	return organizationRecord{Name: name, Owners: owners, OwnerVersion: version}, nil
 }
 
-func (w work) Organization(id, user string) (string, int64, bool, error) {
+func (w work) Organization(id, user string) ([]string, int64, bool, error) {
 	record, err := w.readOrganization(id)
 	if err != nil {
-		return "", 0, false, err
+		return nil, 0, false, err
 	}
 	q, err := readQualification(w.tx, w.root, "organization", id, user)
-	return record.Owner, record.OwnerVersion, q.ActiveFor("organization"), err
+	return record.Owners, record.OwnerVersion, q.ActiveFor("organization"), err
 }
 
 func (w work) invitation(key string) *firestore.DocumentRef {

@@ -105,7 +105,7 @@ func TestSourceHydrationFailurePreservesProjectMetadata(t *testing.T) {
 	if _, err = membershiptest.Organization(ctx, root.Collection("organizations").Doc(gid), "owner", "member"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = root.Collection("repositories").Doc(rid).Set(ctx, map[string]any{"id": rid, "ownerType": "ORGANIZATION", "ownerId": gid, "status": "ACTIVE", "version": int64(1)}); err != nil {
+	if _, err = root.Collection("repositories").Doc(rid).Set(ctx, map[string]any{"id": rid, "slug": "fixture-" + rid, "ownerType": "ORGANIZATION", "ownerId": gid, "status": "ACTIVE", "version": int64(1)}); err != nil {
 		t.Fatal(err)
 	}
 	issue := root.Collection("repositories").Doc(rid).Collection("issues").Doc(iid)
@@ -189,7 +189,7 @@ func TestOrganizationProjectStorageAndAuthorization(t *testing.T) {
 	if _, err = membershiptest.Organization(ctx, root.Collection("organizations").Doc(gid), projectOwner, projectMember); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = root.Collection("repositories").Doc(rid).Set(ctx, map[string]any{"id": rid, "ownerType": "ORGANIZATION", "ownerId": gid, "status": "ACTIVE", "version": int64(1)}); err != nil {
+	if _, err = root.Collection("repositories").Doc(rid).Set(ctx, map[string]any{"id": rid, "slug": "fixture-" + rid, "ownerType": "ORGANIZATION", "ownerId": gid, "status": "ACTIVE", "version": int64(1)}); err != nil {
 		t.Fatal(err)
 	}
 	if err := projectRepositoryStore(client, channel).SetCollaboration(ctx, rid, projectOwner, projectMember, "read"); err != nil {
@@ -221,7 +221,7 @@ func TestOrganizationProjectStorageAndAuthorization(t *testing.T) {
 	if _, err = root.Collection("organizations").Doc(gid).Collection("projects").Doc(created.ID).Get(ctx); err != nil {
 		t.Fatal(err)
 	}
-	repoStore := repocomposition.New(client, channel, repocomposition.Dependencies{FormalOwner: projectOrganizationOwner(), CountIssues: issuecomposition.RepositoryIssueCounts, CountDiscussions: discussioncomposition.CountRepositoryDiscussions, CountMilestones: milestonecomposition.CountRepositoryMilestones, CountProjects: store.CountRepositoryProjects})
+	repoStore := repocomposition.New(client, channel, repocomposition.Dependencies{FormalOwners: projectOrganizationOwner(), CountIssues: issuecomposition.RepositoryIssueCounts, CountDiscussions: discussioncomposition.CountRepositoryDiscussions, CountMilestones: milestonecomposition.CountRepositoryMilestones, CountProjects: store.CountRepositoryProjects})
 	repoMux := http.NewServeMux()
 	repocomposition.Register(repoMux, repoStore, auth{})
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/repositories/"+rid+"/statistics", nil)
@@ -427,7 +427,7 @@ func TestPersonalRepositoryAndProject(t *testing.T) {
 	owner, other := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	repos := repocomposition.New(client, channel, repocomposition.Dependencies{})
 	for range 2 {
-		if err := repos.CreateRepository(ctx, owner, strings.Repeat("c", 32), "個人儲存庫", "USER", owner); err != nil {
+		if err := repos.CreateRepository(ctx, owner, strings.Repeat("c", 32), "個人儲存庫", "USER", owner, "fixture-"+strings.Repeat("c", 32)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -527,7 +527,7 @@ func TestPersonalRepositoryAndProject(t *testing.T) {
 	}
 	orgRepo := strings.Repeat("d", 32)
 	orgRepository := root.Collection("repositories").Doc(orgRepo)
-	if _, err = orgRepository.Set(ctx, map[string]any{"id": orgRepo, "ownerType": "ORGANIZATION", "ownerId": organization, "status": "ACTIVE", "version": int64(1)}); err != nil {
+	if _, err = orgRepository.Set(ctx, map[string]any{"id": orgRepo, "slug": "fixture-" + orgRepo, "ownerType": "ORGANIZATION", "ownerId": organization, "status": "ACTIVE", "version": int64(1)}); err != nil {
 		t.Fatal(err)
 	}
 	issue := strings.Repeat("e", 32)
@@ -700,9 +700,9 @@ func projectSourceReaders(client *firestore.Client, channel string) projectdb.So
 }
 
 func projectRepositoryStore(client *firestore.Client, channel string) *repocomposition.Repositories {
-	return repocomposition.New(client, channel, repocomposition.Dependencies{FormalOwner: projectOrganizationOwner()})
+	return repocomposition.New(client, channel, repocomposition.Dependencies{FormalOwners: projectOrganizationOwner()})
 }
 
-func projectOrganizationOwner() func(*firestore.Transaction, *firestore.DocumentRef, string) (string, error) {
-	return (orgcomposition.New(nil, "", orgcomposition.Dependencies{OrganizationMember: (membershipdb.New(nil, "", membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope})).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs})).FormalOwner
+func projectOrganizationOwner() func(*firestore.Transaction, *firestore.DocumentRef, string) ([]string, error) {
+	return (orgcomposition.New(nil, "", orgcomposition.Dependencies{OrganizationMember: (membershipdb.New(nil, "", membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope})).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs})).FormalOwners
 }

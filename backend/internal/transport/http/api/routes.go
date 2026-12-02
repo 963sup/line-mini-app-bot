@@ -48,7 +48,10 @@ func RegisterRepositories(public *http.ServeMux, handler RepositoryServer) {
 	routes := routeHandler(contractServer{RepositoryServer: handler})
 	public.Handle("GET /api/v1/repositories", routes)
 	public.Handle("GET /api/v1/repositories/{id}", routes)
+	public.Handle("GET /api/v1/owners/{ownerType}/{ownerKey}/repositories/{slug}", routes)
+	public.Handle("GET /api/v1/owners/{ownerType}/{ownerKey}/repositories/{slug}/{kind}/{number}", routes)
 	public.Handle("PATCH /api/v1/repositories/{id}", routes)
+	public.Handle("PATCH /api/v1/repositories/{id}/name", routes)
 	public.Handle("PUT /api/v1/repositories/{id}", routes)
 	public.Handle("PUT /api/v1/repositories/{id}/line-binding", routes)
 	public.Handle("GET /api/v1/repositories/{id}/line-binding", routes)
@@ -193,7 +196,9 @@ func RegisterOrganizations(public *http.ServeMux, handler OrganizationServer) {
 	public.Handle("GET /api/v1/me/organization-context", routes)
 	public.Handle("PUT /api/v1/me/organization-context", routes)
 	public.Handle("POST /api/v1/organizations", routes)
-	public.Handle("PUT /api/v1/organizations/{organizationId}/owner", routes)
+	public.Handle("GET /api/v1/organizations/{organizationId}/owners", routes)
+	public.Handle("PUT /api/v1/organizations/{organizationId}/owners/{memberId}", routes)
+	public.Handle("DELETE /api/v1/organizations/{organizationId}/owners/{memberId}", routes)
 }
 
 func RegisterMembership(public *http.ServeMux, handler MembershipServer) {

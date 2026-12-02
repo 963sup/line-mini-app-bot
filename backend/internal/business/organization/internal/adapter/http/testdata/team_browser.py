@@ -72,15 +72,19 @@ with sync_playwright() as playwright:
     expect(page.get_by_text("目前沒有你可開啟的本群組儲存庫。", exact=True)).to_be_visible()
     page.get_by_text("建立新儲存庫", exact=True).click()
     page.get_by_label("儲存庫名稱").fill("Browser repository")
+    page.get_by_label("網址名稱").fill("browser-repository")
     with page.expect_response(lambda r: r.request.method == "PUT" and "/repositories/" in r.url) as created:
         page.get_by_role("button", name="建立儲存庫", exact=True).click()
     assert created.value.status == 204, created.value.text()
+    assert created.value.request.post_data_json["slug"] == "browser-repository"
     expect(page.locator('input[name="groupId"]')).to_have_value(repo_group)
     def change_link():
         with page.expect_response(lambda r: r.request.method == "PUT" and r.url.endswith("/line-binding")) as change:
             page.get_by_role("button", name="更新儲存庫聊天室").click()
         assert change.value.status == 204, change.value.text()
     repo_id = created.value.url.split("/")[-1]
+    resolved = page.request.get(base + f"/api/v1/owners/user/{actor}/repositories/browser-repository")
+    assert resolved.status == 200 and resolved.json()["id"] == repo_id, resolved.text()
     page.goto(base + "/miniapp?menu=group-setup&group=" + repo_group)
     page.get_by_text("申請或核准跨人員連結",exact=True).click()
     page.locator('select[name="kind"]').select_option("repository")

@@ -37,6 +37,13 @@ func (a memberRequestActor) Authenticate(http.ResponseWriter, *http.Request) (st
 	return string(a), "", true
 }
 
+func invitationTestStore(db *firestore.Client, channel string) Store {
+	store := Store{DB: db, Channel: channel, OrganizationScope: orgcomposition.MembershipScope}
+	owners := orgcomposition.New(db, channel, orgcomposition.Dependencies{OrganizationMember: store.OrganizationMember})
+	store.EffectiveOwners = owners.EffectiveOwners
+	return store
+}
+
 func TestAcceptRedeliveryPreservesMembershipAndAudit(t *testing.T) {
 	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
 		t.Skip("requires FIRESTORE_EMULATOR_HOST")
@@ -51,7 +58,7 @@ func TestAcceptRedeliveryPreservesMembershipAndAudit(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	store := Store{DB: db, Channel: uuid.NewString(), OrganizationScope: orgcomposition.MembershipScope, OwnerRevision: orgcomposition.OwnerRevision}
+	store := invitationTestStore(db, uuid.NewString())
 	root := db.Collection("channels").Doc(store.Channel)
 	orgStore := orgcomposition.New(store.DB, store.Channel, orgcomposition.Dependencies{OpenOrganization: OpenOrganization})
 	resource, err := orgStore.Create(ctx, "owner", "Org")
@@ -101,13 +108,13 @@ func TestFormalInvitationDepartureAndRejoin(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	store := Store{DB: db, Channel: uuid.NewString(), OrganizationScope: orgcomposition.MembershipScope, OwnerRevision: orgcomposition.OwnerRevision}
+	store := invitationTestStore(db, uuid.NewString())
 	root := db.Collection("channels").Doc(store.Channel)
 	org := root.Collection("organizations").Doc(uuid.NewString())
-	if _, err := org.Create(ctx, map[string]any{"ownerUserId": "owner", "memberUserIds": []string{"stale"}}); err != nil {
+	if _, err := org.Create(ctx, map[string]any{"createdBy": "owner", "memberUserIds": []string{"stale"}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := root.Collection("resourceMembershipStates").Doc(firestorekey.Encode("organization", org.ID)).Create(ctx, map[string]any{"ownerUserId": "owner", "membershipOwnerVersion": 1}); err != nil {
+	if _, err := root.Collection("resourceMembershipStates").Doc(firestorekey.Encode("organization", org.ID)).Create(ctx, map[string]any{"ownerUserIds": []string{"owner"}, "membershipOwnerVersion": 1}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := relationshipRef(root, "organization", org.ID, "owner").Create(ctx, map[string]any{"resourceType": "organization", "resourceId": org.ID, "userId": "owner", "status": "active", "role": "member", "generation": 1, "version": 1}); err != nil {
@@ -272,7 +279,7 @@ func TestFormalInvitationDepartureAndRejoin(t *testing.T) {
 			}
 			ownerState := root.Collection("resourceMembershipStates").Doc(firestorekey.Encode("organization", org.ID))
 			if _, err := ownerState.Update(ctx, []firestore.Update{
-				{Path: "ownerUserId", Value: "new-owner"},
+				{Path: "ownerUserIds", Value: []string{"new-owner"}},
 				{Path: "membershipOwnerVersion", Value: 2},
 			}); err != nil {
 				t.Fatal(err)
@@ -308,7 +315,7 @@ func TestInvitationAuthorizationMatrix(t *testing.T) {
 	setup := func(t *testing.T) (*firestore.DocumentRef, string, string, http.HandlerFunc) {
 		t.Helper()
 		root := db.Collection("channels").NewDoc()
-		store := Store{DB: db, Channel: root.ID, OrganizationScope: orgcomposition.MembershipScope, OwnerRevision: orgcomposition.OwnerRevision}
+		store := invitationTestStore(db, root.ID)
 		service := membershipapp.Service{Store: store, Code: func(actor, event string) string { return membershipline.InvitationCode(root.ID, secret, actor, event) }}
 		org := orgcomposition.New(db, root.ID, orgcomposition.Dependencies{OpenOrganization: OpenOrganization})
 		local, err := org.Create(ctx, owner, "Inviting organization")

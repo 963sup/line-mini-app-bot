@@ -80,6 +80,15 @@
     "/api/v1/repositories": {
       "$ref": "./repository/repositories.yaml#/paths/~1api~1v1~1repositories"
     },
+    "/api/v1/owners/{ownerType}/{ownerKey}/repositories/{slug}/{kind}/{number}": {
+      "$ref": "./repository/repositories.yaml#/paths/~1api~1v1~1owners~1{ownerType}~1{ownerKey}~1repositories~1{slug}~1{kind}~1{number}"
+    },
+    "/api/v1/owners/{ownerType}/{ownerKey}/repositories/{slug}": {
+      "$ref": "./repository/repositories.yaml#/paths/~1api~1v1~1owners~1{ownerType}~1{ownerKey}~1repositories~1{slug}"
+    },
+    "/api/v1/repositories/{id}/name": {
+      "$ref": "./repository/repositories.yaml#/paths/~1api~1v1~1repositories~1{id}~1name"
+    },
     "/api/v1/repositories/{id}": {
       "$ref": "./repository/repositories.yaml#/paths/~1api~1v1~1repositories~1{id}"
     },
@@ -191,8 +200,11 @@
     "/api/v1/organizations": {
       "$ref": "./organization/context.yaml#/paths/~1api~1v1~1organizations"
     },
-    "/api/v1/organizations/{organizationId}/owner": {
-      "$ref": "./organization/context.yaml#/paths/~1api~1v1~1organizations~1{organizationId}~1owner"
+    "/api/v1/organizations/{organizationId}/owners": {
+      "$ref": "./organization/context.yaml#/paths/~1api~1v1~1organizations~1{organizationId}~1owners"
+    },
+    "/api/v1/organizations/{organizationId}/owners/{memberId}": {
+      "$ref": "./organization/context.yaml#/paths/~1api~1v1~1organizations~1{organizationId}~1owners~1{memberId}"
     },
     "/api/v1/organizations/{organizationId}/members": {
       "$ref": "./organization/membership.yaml#/paths/~1api~1v1~1organizations~1{organizationId}~1members"

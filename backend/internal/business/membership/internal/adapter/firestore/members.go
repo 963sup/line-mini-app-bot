@@ -19,7 +19,7 @@ func (w work) Roster(id string) (membershipapp.Roster, error) {
 		return membershipapp.Roster{}, err
 	}
 	users, err := OrganizationRoster(w.tx, w.root, id)
-	return membershipapp.Roster{Name: record.Name, OwnerID: record.Owner, UserIDs: users}, err
+	return membershipapp.Roster{Name: record.Name, Owners: record.Owners, UserIDs: users}, err
 }
 
 func (w work) departureReceipt(org, actor, request string) *firestore.DocumentRef {
@@ -61,7 +61,16 @@ func (w work) LastDeparture(org, actor string) (time.Time, error) {
 }
 
 func (w work) SaveDeparture(org, target string, d membershipapp.Departure) error {
-	if err := w.changeOrganizationMember(org, target, false); err != nil {
+	relationship, err := readRelationship(w.tx, w.root, "organization", org, target)
+	if err != nil {
+		return err
+	}
+	if w.store.RemoveOwner != nil {
+		if err := w.store.RemoveOwner(w.tx, w.root, org, d.ActorID, target); err != nil {
+			return err
+		}
+	}
+	if err := w.writeOrganizationMember(org, target, false, relationship); err != nil {
 		return err
 	}
 	if err := w.tx.Set(w.departureMarker(org, target), map[string]any{"at": d.At}); err != nil {
@@ -93,7 +102,7 @@ func OrganizationRoster(tx *firestore.Transaction, root *firestore.DocumentRef, 
 		if candidate.Kind != "organization" || candidate.User == "" || doc.Ref.ID != relationshipRef(root, "organization", id, candidate.User).ID {
 			continue
 		}
-		var r relationshipRecord
+		var r membershipdomain.TeamMembership
 		if err := doc.DataTo(&r); err != nil {
 			return nil, err
 		}
@@ -110,6 +119,10 @@ func (w work) changeOrganizationMember(id, user string, grant bool) error {
 	if err != nil {
 		return err
 	}
+	return w.writeOrganizationMember(id, user, grant, r)
+}
+
+func (w work) writeOrganizationMember(id, user string, grant bool, r membershipdomain.TeamMembership) error {
 	if r.Generation < 0 || r.Version < 0 || (r.Status != "" && (r.Role != "member" || r.Generation <= 0 || (r.Status != "active" && r.Status != "removed"))) {
 		return membership.ErrForbidden
 	}
