@@ -1,16 +1,16 @@
 ---
 name: security-review
-description: 以防禦性拒絕案例審查 Authentication、Authorization、資源所有權及租戶隔離。
+description: Review authentication, authorization, resource ownership, and tenant isolation through defensive denial cases.
 ---
 
-## 任務與範圍
+## Task and scope
 
-依 docs/architecture/identity.md 與 docs/standards/security.md 畫出憑證、主體、租戶、資源及信任邊界；從入口追到資料存取。
+Use `docs/architecture/identity.md` and `docs/standards/security.md` to map credentials, principals, tenants, resources, and trust boundaries. Trace the path from the entry point to data access.
 
-## 執行
+## Execution
 
-以 Repository 寫入建立匿名、過期身分、合法成員、異組織及撤權角色矩陣。用合成身分與既有測試檢查最小權限、錯誤回應、敏感欄位及日誌遮蔽。
+For Repository writes, cover anonymous users, expired credentials, authorized members, users from another organization, and users whose access was revoked. Use synthetic identities and existing tests to check least privilege, error responses, sensitive fields, and log redaction.
 
-## 證據與停止條件
+## Evidence and stopping criteria
 
-逐格記錄預期決策、實際結果與拒絕前後資料；HTTP 入口另記錄狀態碼。必要控制都有允許與拒絕證據才通過。缺少測試身分或 emulator 時標出靜態控制位置及未驗格，輸出遮蔽識別資料。
+Record the expected decision, actual result, and data before and after denial for each case. Include status codes for HTTP entry points. Require evidence for allowed and denied cases for each required control. If test identities or the emulator are unavailable, identify the controls in source and list the unverified cases. Redact identifying data from the output.

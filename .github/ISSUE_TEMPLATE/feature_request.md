@@ -1,12 +1,12 @@
 ---
-name: 功能建議
-about: 提出需求與驗收條件
+name: Feature request
+about: Propose a feature and define its acceptance criteria
 ---
 
 <!-- markdownlint-disable MD041 -- GitHub embeds this template in an issue or pull request. -->
 
-## 使用情境與問題
+## Use case and problem
 
-## 建議行為（選填）
+## Proposed behavior (optional)
 
-## 驗收條件
+## Acceptance criteria

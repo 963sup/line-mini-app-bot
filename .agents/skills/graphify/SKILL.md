@@ -49,7 +49,7 @@ Drop any folder of code, docs, papers, images, or video into graphify and get a 
 
 **When a graph is worth building:** this applies when you are choosing a tool yourself; if the user invoked `/graphify`, follow that request as asked. AST extraction of code is fast and free, but semantic extraction of docs, papers and images runs the model over every file, which can cost minutes and tens of thousands of tokens.
 
-Query an existing graph when it covers the focused structural question. For local repository work, follow the [repository workflow](../../../docs/workflows/development.md#重用查核結果) for freshness, coverage, and rebuilding. Use graph edges as leads and confirm material conclusions against their source. When direct source lookup resolves the question, use it.
+Query an existing graph when it covers the focused structural question. For local repository work, follow the [repository workflow](../../../docs/workflows/development.md#%E9%87%8D%E7%94%A8%E6%9F%A5%E6%A0%B8%E7%B5%90%E6%9E%9C) for freshness, coverage, and rebuilding. Use graph edges as leads and confirm material conclusions against their source. When direct source lookup resolves the question, use it.
 
 ## What You Must Do When Invoked
 

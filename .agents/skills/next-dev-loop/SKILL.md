@@ -1,12 +1,12 @@
 ---
 name: next-dev-loop
-description: 在 MINI App 的實際頁面重現路由、互動或瀏覽器生命週期問題，並驗證修正結果。
+description: Reproduce routing, interaction, or browser lifecycle issues on actual MINI App pages and verify the fix.
 ---
 
-# MINI App 執行期驗證
+# MINI App runtime verification
 
-從目標頁面、起始狀態與預期行為開始。依[專案診斷流程](../../../docs/workflows/nextjs_mcp.md)確認實際服務位置；使用已提供的瀏覽器操作頁面。預設使用乾淨的測試身分，只有驗收需要且獲授權時才載入指定帳戶狀態。
+Start with the target page, initial state, and expected behavior. Follow the [project diagnostic workflow](../../../docs/workflows/nextjs_mcp.md) to locate the running service. Use the provided browser to operate the page. Use a clean test identity by default. Load a specific account state only when verification requires it and you have authorization.
 
-記錄重現步驟、可見結果，以及與失敗有關的 console 或 network 證據。框架診斷需要 MCP 時，先列出該伺服器實際提供的工具。單一診斷缺失時繼續可執行的觀察，註明剩餘缺口。
+Record the reproduction steps, visible results, and console or network evidence relevant to the failure. If framework diagnostics require MCP, first list the tools the server actually provides. Continue with available observations when a diagnostic is missing, and record the remaining gap.
 
-修正後以相同初態重做操作。開發伺服器可驗證互動；涉及正式靜態匯出的路由，另對建置產物驗收。缺少瀏覽器時執行相關測試，將真實頁面行為列為待驗。
+After the fix, repeat the steps from the same initial state. Use the development server to verify interactions. For routes affected by the production static export, also verify the build output. If a browser is unavailable, run the relevant tests and mark actual page behavior as pending.

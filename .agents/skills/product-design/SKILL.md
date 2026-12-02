@@ -1,16 +1,16 @@
 ---
 name: product-design
-description: 從使用者需求、業務目標和情境設計使用者旅程、資訊架構、互動狀態、可用性與無障礙。
+description: Design user journeys, information architecture, interaction states, usability, and accessibility around user needs, business goals, and usage contexts.
 ---
 
-## 任務與範圍
+## Task and scope
 
-以 docs/design/business_capability_model.md 與相關領域設計確認角色、目標、權限、成功訊號及功能範圍。
+Use `docs/design/business_capability_model.md` and the relevant domain designs to identify roles, goals, permissions, success signals, and feature scope.
 
-## 執行
+## Execution
 
-例如從 Explore 找到工作庫，走過入口、查詢、結果、詳情與返回。標出資訊層級、載入、空白、拒絕、失敗與重試；逐步核對鍵盤焦點、可讀標籤及 LINE 手機情境。
+For example, walk through finding a Repository in Explore, from entry to search, results, details, and back navigation. Map the information hierarchy and the loading, empty, denied, error, and retry states. Check keyboard focus, readable labels, and mobile LINE usage at each step.
 
-## 證據與停止條件
+## Evidence and stopping criteria
 
-交付流程、狀態表與可觀察的完成條件，逐一對回需求。用實機、瀏覽器或原型走查主路徑及恢復路徑。缺少裝置或研究參與者時以紙上走查列出假設，區分設計覆核與使用者實測。
+Deliver the flow, a state table, and observable completion criteria, with each item mapped to a requirement. Walk through the main and recovery paths on a device, in a browser, or in a prototype. When devices or research participants are unavailable, use a paper walkthrough to document assumptions and distinguish design review from user testing.

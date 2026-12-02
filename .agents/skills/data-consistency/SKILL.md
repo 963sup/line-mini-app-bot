@@ -1,16 +1,16 @@
 ---
 name: data-consistency
-description: 驗證 Firestore 交易、併發控制、冪等性、事件重送及部分失敗下的資料不變條件。
+description: Verify data invariants across Firestore transactions, concurrent operations, idempotent processing, event redelivery, and partial failures.
 ---
 
-## 任務與範圍
+## Task and scope
 
-依 docs/architecture/persistence.md 找寫入擁有者、交易讀集與寫集、版本或租約、外部副作用與事件收據。
+Use `docs/architecture/persistence.md` to identify the write owner, transaction read and write sets, versions or leases, external side effects, and event receipts.
 
-## 執行
+## Execution
 
-以 Summary 租約接手為例，安排兩個 worker、重複事件及提交後交付失敗。使用 docs/workflows/verification.md 的 emulator 流程，固定事件 ID、初始版本與交錯順序，再重讀持久化狀態。
+For a Summary lease takeover, arrange two workers, a duplicate event, and a delivery failure after commit. Follow the emulator workflow in `docs/workflows/verification.md`. Fix the event ID, initial version, and execution order, then read the persisted state again.
 
-## 證據與停止條件
+## Evidence and stopping criteria
 
-對照每次提交、重試後的記錄數、版本、待送事件及副作用次數。所有交錯均維持業務不變條件才通過。emulator 不可用時以 fake 驗證應用決策並列出交易隔離缺口。
+Compare record counts, versions, pending events, and side-effect counts after each commit and retry. Pass only when all interleavings preserve the business invariants. If the emulator is unavailable, use a fake to verify application decisions and document which transaction isolation properties still need verification.

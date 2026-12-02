@@ -1,33 +1,33 @@
 ---
 name: semantic-development
-description: 業務規則的擁有者、跨層接線或受影響的消費端尚待定位時使用。
+description: Locate the owner of a business rule, wiring across layers, or affected consumers when they are unclear.
 ---
 
-# 語意化開發
+# Semantic development
 
-1. 依 [AGENTS.md](../../../AGENTS.md) 核對工作樹與適用指引。把需求寫成可觀察的結果。從現有入口、契約、規則擁有者與測試找出基準；有衝突時分別記錄承諾與現行行為。
-2. 從意圖沿規則、契約、入口及接線追到實作符號與驗收。從預計或實際變更的符號反查引用、組裝、資料與消費端，再對回受影響規則與檢查。遇到跨邊界的未知點才擴大搜尋。保留能改變決策的具體路徑、符號與未查範圍。
-3. 在規則擁有者做範圍內最小修正。依 [驗證流程](../../../docs/workflows/verification.md) 執行與風險相稱的檢查；依受影響規則確認成功、拒絕、相容性或重送行為。交付時附執行命令、結果與適用條件。只找到測試時，標記為待執行。審查或分析任務以查核證據交付。
+1. Follow [AGENTS.md](../../../AGENTS.md) to check the working tree and applicable guidance. State the requirement as an observable result. Establish the baseline from existing entry points, contracts, rule owners, and tests. If they disagree, record the documented promise and current behavior separately.
+2. Trace the intent through rules, contracts, entry points, and wiring to implementation symbols and acceptance checks. Trace proposed or changed symbols back through references, wiring, data, and consumers to the affected rules and checks. Expand the search only when a question crosses a boundary. Record paths, symbols, and unchecked areas that could affect the decision.
+3. Make the smallest in-scope correction where the rule is owned. Follow the [verification workflow](../../../docs/workflows/verification.md) and choose checks proportional to risk. Verify success, denial, compatibility, or redelivery as applicable to the affected rule. Report the commands run, results, and applicable conditions. Mark tests found in source as pending if they were never run. For reviews and analysis, deliver the evidence.
 
-## 按缺口選工具
+## Choose tools based on what remains unknown
 
-| 缺口 | 查核方式 |
-| --- | --- |
-| 現行規則、接線、設定、動態或跨語言呼叫 | 用 `rg` 和工作樹確認宣告、實際組裝點與消費者。生成碼溯回生成來源，必要時對照生成結果。 |
-| Go 定義、引用、介面實作、診斷 | 依下方 Go 符號查核流程使用原生 gopls MCP 或 CLI。 |
-| 跨領域路徑未知，定點查找不足 | 用 Graphify 查少量候選邊。依 [圖譜工作流](../../../docs/workflows/development.md#重用查核結果) 核對來源與覆蓋。所有決策相關邊回原始碼或組裝點查證；查無邊無法判定無依賴。工具或新鮮度不足時沿 import、組裝與契約反查。 |
-| 已知檔案分散，需要合併交接或比對 | 依[來源打包指引](../repomix-explorer/SKILL.md)提供已知檔案清單。局部讀取足夠時直接讀。 |
-| 公開承諾或可觀察結果 | 用設計與契約確認預期，以受影響入口及實際執行的檢查確認行為。記錄版本、環境、範圍與未驗證情境。 |
+| What to verify                                                                           | How to check                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Current rules, wiring, configuration, and dynamic or cross-language calls                | Use `rg` and the working tree to confirm declarations, actual wiring, and consumers. Trace generated code to its source and compare the generated output when needed.                                                                                                                                                                                                                                                |
+| Go definitions, references, interface implementations, and diagnostics                   | Follow the Go symbol verification steps below using native gopls MCP or the CLI.                                                                                                                                                                                                                                                                                                                                     |
+| Cross-domain paths that targeted lookup could not resolve                                | Use Graphify to inspect a small set of candidate edges. Check source and coverage against the [graph workflow](../../../docs/workflows/development.md#%E9%87%8D%E7%94%A8%E6%9F%A5%E6%A0%B8%E7%B5%90%E6%9E%9C). Verify every edge that affects a decision against source or wiring. A missing edge leaves the dependency question open. If tools or freshness are insufficient, trace imports, wiring, and contracts. |
+| Known files scattered across the repository that need bundling for handoff or comparison | Use the [source bundling guide](../repomix-explorer/SKILL.md) with the known file list. Read files directly when targeted inspection is sufficient.                                                                                                                                                                                                                                                                  |
+| Public promises or observable results                                                    | Confirm expectations against designs and contracts. Verify behavior through the affected entry points and checks actually run. Record the version, environment, scope, and unverified cases.                                                                                                                                                                                                                         |
 
-工具輸出只支撐其來源和覆蓋範圍內的結論。依[查核結果重用規則](../../../docs/workflows/development.md#重用查核結果)確認產物與工作樹相符。使用者要求產出全量 Go 索引時才執行 `bash scripts/tooling/rebuild_go_index.sh all`，只需單項時明確指定 `graph`、`bundle` 或 `packages`。受影響的契約、文件及檢查同步核對。交付前確認每項驗收條件有對應證據，並標明受阻檢查及其影響。其餘查詢應能改變決策或補足驗收才繼續。
+Tool output supports conclusions within its source and coverage. Follow the [rules for reusing verification results](../../../docs/workflows/development.md#%E9%87%8D%E7%94%A8%E6%9F%A5%E6%A0%B8%E7%B5%90%E6%9E%9C) to confirm that the artifacts match the working tree. Run `bash scripts/tooling/rebuild_go_index.sh all` only when the user requests the full Go index. For a single artifact, specify `graph`, `bundle`, or `packages`. Check affected contracts, documentation, and checks together. Before delivery, verify that each acceptance criterion has evidence and report blocked checks and their impact. Continue querying only when it could change a decision or address an acceptance gap.
 
-## Go 符號查核
+## Go symbol verification
 
-1. 定位已知符號或調查陌生套件時，先用語意工具確認定義、型別與所在套件。MCP 可用時，以 `go_workspace` 確認 Go 模組包含 `backend/go.mod`，用 `go_search` 找候選符號，按需用 `go_file_context` 或 `go_package_api` 補同套件脈絡。目標已明確的小改動可直接讀相關原始碼。
-2. 跨檔修改或重新命名前，先核對定義及引用。套件層級符號、欄位及方法可用 `go_symbol_references`，指定絕對檔案路徑和符號名稱（例如 `T.M`）。需要定位游標上的符號、查介面實作或追呼叫階層時，用下表的 CLI 指令。沿 bootstrap 組裝及呼叫端原始碼確認實際注入的實作，也查字串、設定、反射及跨語言契約。
-3. 修改後對受影響的 Go 檔案查 `go_diagnostics` 或 `gopls check`，再依驗證流程執行相關套件的檢查。依查詢所載入的模組、套件、build tags、平台和測試條件解讀結果。若 MCP 缺少所需工具或未載入，使用 CLI。兩者皆不可用時，查原始碼並做適用的 Go 套件或編譯檢查，交付時標明型別引用的覆蓋缺口。
+1. When locating a known symbol or investigating an unfamiliar package, use semantic tools to verify its definition, type, and package. If MCP is available, use `go_workspace` to confirm the Go module includes `backend/go.mod`, `go_search` to find candidate symbols, and `go_file_context` or `go_package_api` for package context as needed. Read the relevant source directly for small changes with a clear target.
+2. Verify definitions and references before editing multiple files or renaming a symbol. Use `go_symbol_references` for package-level symbols, fields, and methods, with an absolute file path and a symbol name such as `T.M`. Use the CLI commands below to resolve the symbol at a cursor position, find interface implementations, or trace the call hierarchy. Follow bootstrap wiring and caller source to identify the implementation actually injected. Also check strings, configuration, reflection, and cross-language contracts.
+3. After editing, run `go_diagnostics` or `gopls check` on the affected Go files, then run the relevant package checks from the verification workflow. Interpret results in light of the loaded modules, packages, build tags, platform, and test conditions. If MCP is unavailable or lacks the needed tools, use the CLI. If both are unavailable, inspect source and run applicable Go package or compile checks, then report gaps in type reference coverage.
 
-從儲存庫根目錄設定 CLI 環境，再進入 Go 模組執行。位置格式為 `檔案:行:欄`，行與欄從 1 開始。
+Set up the CLI environment from the repository root, then run commands from inside the Go module. Positions use `file:line:column` with one-based line and column numbers.
 
 ```bash
 repo_root=$(pwd)
@@ -39,11 +39,11 @@ export GOPATH="$repo_root/.cache/gopath"
 cd "$repo_root/backend"
 ```
 
-| 查核項目 | CLI |
-| --- | --- |
-| 定義與來源位置 | `gopls definition 檔案:行:欄` |
-| 引用與介面實作 | `gopls references 檔案:行:欄`、`gopls implementation 檔案:行:欄` |
-| 呼叫階層 | `gopls call_hierarchy 檔案:行:欄` |
-| 檔案符號與診斷 | `gopls symbols 檔案`、`gopls check 檔案` |
+| Check                                    | CLI                                                                          |
+| ---------------------------------------- | ---------------------------------------------------------------------------- |
+| Definitions and source locations         | `gopls definition file:line:column`                                          |
+| References and interface implementations | `gopls references file:line:column`, `gopls implementation file:line:column` |
+| Call hierarchy                           | `gopls call_hierarchy file:line:column`                                      |
+| File symbols and diagnostics             | `gopls symbols file`, `gopls check file`                                     |
 
-工作流程參考 [use-lsp-when-coding](https://github.com/bchh-s/codex-gopls-mcp/blob/HEAD/skills/use-lsp-when-coding/SKILL.md) 與 [gopls-mcp](https://github.com/xieyuschen/gopls-mcp/blob/HEAD/plugin/skills/gopls-mcp/SKILL.md)。
+The workflow draws on [use-lsp-when-coding](https://github.com/bchh-s/codex-gopls-mcp/blob/HEAD/skills/use-lsp-when-coding/SKILL.md) and [gopls-mcp](https://github.com/xieyuschen/gopls-mcp/blob/HEAD/plugin/skills/gopls-mcp/SKILL.md).

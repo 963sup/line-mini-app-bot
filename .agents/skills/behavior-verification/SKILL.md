@@ -1,16 +1,16 @@
 ---
 name: behavior-verification
-description: 驗證業務規則、狀態轉換或 API 契約是否符合可觀察的驗收案例。
+description: Verify that business rules, state transitions, or API contracts meet observable acceptance cases.
 ---
 
-## 任務與範圍
+## Task and scope
 
-從 docs/design 的規則列出前置狀態、輸入、預期回應及後置狀態。涉及 HTTP、LINE 或背景入口時，對照 api/contract/capabilities.json 找接線與消費端；單一領域規則可直接從其測試驗證。規則擁有者尚待定位時先查領域索引。
+Use the rules in `docs/design` to identify preconditions, inputs, expected responses, and resulting states. For HTTP, LINE, or background entry points, use `api/contract/capabilities.json` to find wiring and consumers. Verify isolated domain rules with their tests. Consult the domain index if the rule owner is unclear.
 
-## 執行
+## Execution
 
-以里程碑進度為例，列出正常比例、零分母、邊界與狀態變更。按適用性補拒絕、依賴失敗、跨層整合及歷史回歸。先跑最小 Go 或前端測試，再沿變更路徑驗收。
+For milestone progress, cover normal ratios, a zero denominator, boundary values, and state changes. Add denial, dependency failure, integration, and historical regression cases where applicable. Run the smallest relevant Go or frontend tests first, then verify the affected path.
 
-## 證據與停止條件
+## Evidence and stopping criteria
 
-逐案列出規則來源、輸入、期望、實際輸出與測試名。逐案執行斷言並核對結果，依任務完成條件判定是否通過。環境受限時執行可用的單元層，將跨層案例標成待驗。
+For each case, record the rule source, input, expected result, actual output, and test name. Run the assertions and evaluate the results against the task's completion criteria. When the environment limits verification, run the available unit tests and mark cross-layer cases as pending.

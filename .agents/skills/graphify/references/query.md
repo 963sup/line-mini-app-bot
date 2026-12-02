@@ -1,6 +1,6 @@
 # Query, path, and explain
 
-Use an existing graph whose source and scope match the question. Check [the repository freshness guidance](../../../../docs/workflows/development.md#重用查核結果) before relying on an edge. Missing graph data leaves a source question open.
+Use an existing graph whose source and scope match the question. Check [the repository freshness guidance](../../../../docs/workflows/development.md#%E9%87%8D%E7%94%A8%E6%9F%A5%E6%A0%B8%E7%B5%90%E6%9E%9C) before relying on an edge. Missing graph data leaves a source question open.
 
 - **Query:** start with the known identifier or source label. Use the local `query_graph` MCP tool or `graphify query` with the requested budget. If wording or language differs, inspect nearby labels and retry with matching terms.
 - **Path:** locate both endpoints, then use `shortest_path` or `graphify path`. Check edge direction, relation, confidence and source location before interpreting a path as a call chain.
