@@ -7,6 +7,7 @@ import (
 	"time"
 
 	identitydomain "github.com/963sup/line-mini-app-bot/internal/business/identity/domain"
+	"github.com/963sup/line-mini-app-bot/internal/business/organization/domain/organizationid"
 )
 
 var ErrNotFound = errors.New("repository not found")
@@ -21,13 +22,6 @@ var ErrConflict = errors.New("repository version conflict")
 
 var idPattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
-// ownerPattern is the persisted owner-reference contract. Repository identity
-// remains the independent ID validated by ValidID; an owner reference only
-// scopes authorization and the external binding maintained by adapters.
-var (
-	organizationOwnerPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
-)
-
 type OwnerType string
 
 const (
@@ -40,7 +34,7 @@ func ValidTypedOwner(ownerType OwnerType, id string) bool {
 	case OwnerUser:
 		return identitydomain.ValidUserID(id)
 	case OwnerOrganization:
-		return organizationOwnerPattern.MatchString(id)
+		return organizationid.Valid(id)
 	default:
 		return false
 	}

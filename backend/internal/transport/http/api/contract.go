@@ -160,19 +160,19 @@ type GroupServer interface {
 	GetGroup(w http.ResponseWriter, r *http.Request, id string)
 }
 type OwnerProjectServer interface {
-	GetProjectReferenceState(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, params publicapi.GetProjectReferenceStateParams)
-	ListInspectionSubmissions(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, itemId string)
-	SubmitInspection(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, itemId string, params publicapi.SubmitInspectionParams)
-	ListProjectReferences(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, params publicapi.ListProjectReferencesParams)
-	AddProjectReference(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, params publicapi.AddProjectReferenceParams)
-	RemoveProjectReference(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, itemId string, params publicapi.RemoveProjectReferenceParams)
-	ListOwnerProjects(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, params publicapi.ListOwnerProjectsParams)
-	CreateOwnerProject(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, params publicapi.CreateOwnerProjectParams)
-	GetOwnerProject(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string)
-	UpdateOwnerProject(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, params publicapi.UpdateOwnerProjectParams)
-	ListOwnerProjectItems(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, params publicapi.ListOwnerProjectItemsParams)
-	AddOwnerProjectItem(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, params publicapi.AddOwnerProjectItemParams)
-	RemoveOwnerProjectItem(w http.ResponseWriter, r *http.Request, ownerType string, ownerId string, id string, itemId string, params publicapi.RemoveOwnerProjectItemParams)
+	GetProjectReferenceState(w http.ResponseWriter, r *http.Request, ownerType publicapi.ProjectOwnerTypePath, ownerId publicapi.ProjectOwnerIdPath, id string, params publicapi.GetProjectReferenceStateParams)
+	ListInspectionSubmissions(w http.ResponseWriter, r *http.Request, ownerType publicapi.ProjectOwnerTypePath, ownerId publicapi.ProjectOwnerIdPath, id string, itemId string)
+	SubmitInspection(w http.ResponseWriter, r *http.Request, ownerType publicapi.ProjectOwnerTypePath, ownerId publicapi.ProjectOwnerIdPath, id string, itemId string, params publicapi.SubmitInspectionParams)
+	ListProjectReferences(w http.ResponseWriter, r *http.Request, ownerType publicapi.ProjectOwnerTypePath, ownerId publicapi.ProjectOwnerIdPath, id string, params publicapi.ListProjectReferencesParams)
+	AddProjectReference(w http.ResponseWriter, r *http.Request, ownerType publicapi.ProjectOwnerTypePath, ownerId publicapi.ProjectOwnerIdPath, id string, params publicapi.AddProjectReferenceParams)
+	RemoveProjectReference(w http.ResponseWriter, r *http.Request, ownerType publicapi.ProjectOwnerTypePath, ownerId publicapi.ProjectOwnerIdPath, id string, itemId string, params publicapi.RemoveProjectReferenceParams)
+	ListOwnerProjects(w http.ResponseWriter, r *http.Request, ownerType publicapi.ProjectOwnerTypePath, ownerId publicapi.ProjectOwnerIdPath, params publicapi.ListOwnerProjectsParams)
+	CreateOwnerProject(w http.ResponseWriter, r *http.Request, ownerType publicapi.ProjectOwnerTypePath, ownerId publicapi.ProjectOwnerIdPath, params publicapi.CreateOwnerProjectParams)
+	GetOwnerProject(w http.ResponseWriter, r *http.Request, ownerType publicapi.ProjectOwnerTypePath, ownerId publicapi.ProjectOwnerIdPath, id string)
+	UpdateOwnerProject(w http.ResponseWriter, r *http.Request, ownerType publicapi.ProjectOwnerTypePath, ownerId publicapi.ProjectOwnerIdPath, id string, params publicapi.UpdateOwnerProjectParams)
+	ListOwnerProjectItems(w http.ResponseWriter, r *http.Request, ownerType publicapi.ProjectOwnerTypePath, ownerId publicapi.ProjectOwnerIdPath, id string, params publicapi.ListOwnerProjectItemsParams)
+	AddOwnerProjectItem(w http.ResponseWriter, r *http.Request, ownerType publicapi.ProjectOwnerTypePath, ownerId publicapi.ProjectOwnerIdPath, id string, params publicapi.AddOwnerProjectItemParams)
+	RemoveOwnerProjectItem(w http.ResponseWriter, r *http.Request, ownerType publicapi.ProjectOwnerTypePath, ownerId publicapi.ProjectOwnerIdPath, id string, itemId string, params publicapi.RemoveOwnerProjectItemParams)
 }
 
 type ObjectServer interface {

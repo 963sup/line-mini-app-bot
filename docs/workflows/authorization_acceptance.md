@@ -267,7 +267,7 @@ TestRevocationAndExpiry 經 DELETE /api/v1/session 驗證跨來源與錯誤 CSRF
 | Repository Space       | 列表、詳情、建立                                                                                                                                                                           |       3 |        3 |       0 |
 | Object 讀取            | 物件列表、子物件列表、詳情、數量歷史、庫內範本列表與詳情                                                                                                                                   |       6 |        6 |       0 |
 | Journal 庫內讀取       | 列表、詳情                                                                                                                                                                                 |       2 |        2 |       0 |
-| Project metadata       | 列表、詳情（含已連結庫識別）                                                                                                                                                               |       2 |        0 |       2 |
+| Project metadata       | 列表、詳情（含已連結庫識別）                                                                                                                                                               |       2 |        2 |       0 |
 | Identity               | 建立或輪換 Session、查詢本人、續期、撤銷                                                                                                                                                   |       4 |        4 |       0 |
 | Authorization 維運 CLI | 查詢群組指定、指定、撤銷                                                                                                                                                                   |       3 |        0 |       3 |
 | Summary                | 收集、編輯、撤回來源、建立摘要工作、取得租約、讀取來源、保存結果、發布、結束工作、清除舊世代、重新排程                                                                                     |      11 |        9 |       2 |
@@ -285,7 +285,7 @@ TestRevocationAndExpiry 經 DELETE /api/v1/session 驗證跨來源與錯誤 CSRF
 | 聊天室綁定授權         | 請求連結 Team、核准連結 Team、請求連結 Repository、核准連結 Repository                                                                                                                     |       4 |        0 |       4 |
 | 庫治理                 | 列表、詳情、查詢群組對應庫、修改地址、建立個人庫、建立組織庫、讀取聊天室綁定、提交聊天室綁定、解除聊天室綁定、讀取統計、記錄群組觀察                                                       |      11 |        0 |      11 |
 | 團隊啟用與綁定         | 記錄群組觀察、啟用團隊管理、指定初始 Maintainer、提交聊天室綁定、解除聊天室綁定                                                                                                            |       5 |        0 |       5 |
-| Project 寫入與來源     | 建立空白專案、複製設定至新專案、修改正文、修改設定、連結工作庫、解除庫連結、修改項目進度、列出項目、加入項目、移除項目、列出引用、加入引用、移除引用、核對引用現況、讀取驗收歷史、提交驗收 |      16 |        0 |      16 |
+| Project 寫入與來源     | 建立空白專案、複製設定至新專案、修改正文、修改設定、連結工作庫、解除庫連結、修改項目進度、列出項目、加入項目、移除項目、列出引用、加入引用、移除引用、核對引用現況、讀取驗收歷史、提交驗收 |      16 |        1 |      15 |
 | Object 建立與更新      | 建立根物件、建立子物件、編輯描述性資料、修改數量或單位、更新施工進度、設定空間、解除空間                                                                                                   |       7 |        0 |       7 |
 | Object 範本與文件      | 預備範本草稿、列出個人範本、建立個人範本、修訂個人範本、建立庫內範本、套用個人範本、套用庫內範本、抽取文件候選、內部 PDF 文字抽取                                                          |       9 |        0 |       9 |
 | Object 背景交付        | 發布已提交的數量事件、確認投遞後清除待送事件                                                                                                                                               |       2 |        2 |       0 |
@@ -293,7 +293,7 @@ TestRevocationAndExpiry 經 DELETE /api/v1/session 驗證跨來源與錯誤 CSRF
 | Journal 歷史群組       | 群組詳情、指定群組列表、跨可見群組列表                                                                                                                                                     |       3 |        3 |       0 |
 | Identity 外部綁定      | 首次建立帳號與綁定、以有效綁定解析站內帳號、由站內帳號反查供應端 subject                                                                                                                   |       3 |        2 |       1 |
 | 出勤群組入口與狀態     | 核發打卡入口、核發請假入口、開始休息、結束休息、確認休息、查詢本人的漏下班狀態                                                                                                             |       6 |        0 |       6 |
-| **已拆解小計**         |                                                                                                                                                                                            | **195** |   **71** | **124** |
+| **已拆解小計**         |                                                                                                                                                                                            | **195** |   **74** | **121** |
 
 Issue 作者資格來自建立事實，須仍有本庫讀權。受指派人沒有取得作者權；改派後也不能憑舊指派取得管理權。關閉與重開可以由具讀權的作者或具 Triage 的協作者操作。指派須確認新受派人可讀；清空指派不要求已離開的前受派人仍可讀。標籤與里程碑變更均需 Triage，引用限同庫。複合更新必須以同一份現況判斷、驗版本再寫入。交易用例和領域實體現在共用同一個需 Triage 的欄位判定；原本領域函式單獨呼叫時可接受未授權分類，現已修正。[Issue 規格](../design/issue.md) · [交易用例](../../backend/internal/business/issue/application/command/issue.go) · [領域反例](../../backend/internal/business/issue/domain/entity/classification_test.go)
 
@@ -405,3 +405,9 @@ Project 的 item 與 reference 都落在 items 子集合，但 item 入口限初
 - 物件列表、子物件列表、詳情、數量歷史、庫內範本列表及詳情經六級角色與無角色的 HTTP 測試。測試以另一庫的真實物件與範本作為反例，按父物件及庫範圍檢查回應內容。撤權後 HTTP 與持有舊範圍的 adapter 都拒絕。前端對列表、歷史及範本提供對應的瀏覽流程。[HTTP 與角色矩陣](../../backend/internal/bootstrap/repository_test.go) · [交易與游標測試](../../backend/internal/business/object/adapter/firestore/store_test.go) · [子物件列表](../../frontend/miniapp/tests/object_children.test.tsx) · [數量歷史](../../frontend/miniapp/tests/object_quantity_history.test.tsx) · [範本操作](../../frontend/miniapp/tests/object_templates.test.tsx)
 - 數量事件的投遞者讀取指定渠道已提交的待送文件，驗證路徑與業務識別。錯誤回覆、渠道不符及過期確認均不能刪除待送版本。Emulator 覆蓋同鍵內容遭替換、發布失敗及重送；HTTP 替身驗證實際 Pub/Sub 請求格式與確認回覆。[持久化交付](../../backend/internal/business/object/adapter/firestore/store_test.go) · [發布確認](../../backend/internal/business/object/adapter/messaging/publisher_test.go)
 - Repository 清單納入目前組織擁有者的工作庫候選。以十一個工作庫核對移交前後，舊擁有者失權、新擁有者可分頁取得全部庫、重疊候選只列一次；逐庫讀取與聊天室資訊共用角色驗證交易。協作治理四項的正式入口與生效時點仍待驗。[移交分頁測試](../../backend/internal/bootstrap/repository_test.go) · [協作撤權](../../backend/internal/business/repository/adapter/firestore/collaboration_test.go)
+
+### Project 列表與詳情
+
+個人專案依登入帳號、組織專案依當前組織資格讀取。組織成員的列表與詳情均可取得專案 ID，移除資格後同一請求均回傳 404 且不含該 ID。Firestore 測試另涵蓋撤權前的 scope、個人跨 owner 游標及來源失權時仍可讀取專案本身。前端涵蓋個人列表、組織切換、身分改變與來源失權。已識別 195 項，完整驗收 74 項，待驗 121 項。[HTTP 與交易測試](../../backend/internal/business/project/adapter/firestore/access_test.go) · [前端操作](../../frontend/miniapp/tests/projects.test.tsx) · [契約](../../api/contract/project/owner_projects.yaml)
+
+核對引用現況經 HTTP 與 Firestore 驗證。來源失權後，專案建立者仍可確認是否存在引用，成功回應只含 present 與 matches。一般成員遭拒，外部人及停用組織的建立者也無法查詢。前端涵蓋提交結果不明後來源失權的核對流程。[交易與 HTTP 測試](../../backend/internal/business/project/adapter/firestore/access_test.go) · [前端測試](../../frontend/miniapp/tests/project_references.test.tsx)

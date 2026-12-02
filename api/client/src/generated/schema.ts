@@ -1512,7 +1512,7 @@ export interface components {
             canWriteContent?: boolean;
             canManageMilestones?: boolean;
             id: string;
-            /** @description User ID for USER owners or UUID for ORGANIZATION owners */
+            /** @description Canonical site User ID or Organization ID */
             ownerId: string;
             /** @enum {string} */
             ownerType: "USER" | "ORGANIZATION";
@@ -1724,7 +1724,7 @@ export interface components {
             issueCount: number;
             /** Format: int64 */
             completedIssueCount: number;
-            ownerId: string;
+            ownerId: components["schemas"]["OwnerId"];
             /** @description False means source counts/details are unavailable; numeric count fields must not be shown as observed zero. */
             sourceAvailable?: boolean;
             linkedRepositoryIds?: string[];
@@ -1806,7 +1806,7 @@ export interface components {
             body: string;
             defaultRepositoryId?: string;
             copyFrom?: {
-                ownerId: string;
+                ownerId: components["schemas"]["OwnerId"];
                 projectId: string;
                 ownerType: string;
             };
@@ -2459,6 +2459,7 @@ export interface components {
             /** @enum {string} */
             status: "rejected" | "cancelled";
         };
+        OwnerId: string;
         RepositoryAddress: {
             countryCode: string;
             postalCode: string;
@@ -2826,6 +2827,8 @@ export interface components {
         };
     };
     parameters: {
+        ProjectOwnerTypePath: string;
+        ProjectOwnerIdPath: components["schemas"]["OwnerId"];
         /** @description Project creation is deduplicated per verified actor, target owner and initial source repository (including no source). After an ambiguous result, retry the same key and normalized content in the same scope. The owner and legacy repository endpoints share the receipt for the same scope. Reusing the key there with different content returns 409 idempotency_conflict. */
         ProjectCreationKey: string;
     };
@@ -4656,7 +4659,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Restrict the authorized discovery results to this owner. Continue with nextCursor even when a page is empty. */
-                ownerId?: string;
+                ownerId?: components["schemas"]["OwnerId"];
                 cursor?: string;
             };
             header?: never;
@@ -5726,8 +5729,8 @@ export interface operations {
             };
             header?: never;
             path: {
-                ownerType: string;
-                ownerId: string;
+                ownerType: components["parameters"]["ProjectOwnerTypePath"];
+                ownerId: components["parameters"]["ProjectOwnerIdPath"];
             };
             cookie?: never;
         };
@@ -5761,8 +5764,8 @@ export interface operations {
                 "X-CSRF-Token"?: string;
             };
             path: {
-                ownerType: string;
-                ownerId: string;
+                ownerType: components["parameters"]["ProjectOwnerTypePath"];
+                ownerId: components["parameters"]["ProjectOwnerIdPath"];
             };
             cookie?: never;
         };
@@ -5795,8 +5798,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                ownerType: string;
-                ownerId: string;
+                ownerType: components["parameters"]["ProjectOwnerTypePath"];
+                ownerId: components["parameters"]["ProjectOwnerIdPath"];
                 id: string;
             };
             cookie?: never;
@@ -5829,8 +5832,8 @@ export interface operations {
                 "X-CSRF-Token"?: string;
             };
             path: {
-                ownerType: string;
-                ownerId: string;
+                ownerType: components["parameters"]["ProjectOwnerTypePath"];
+                ownerId: components["parameters"]["ProjectOwnerIdPath"];
                 id: string;
             };
             cookie?: never;
@@ -5866,8 +5869,8 @@ export interface operations {
             };
             header?: never;
             path: {
-                ownerType: string;
-                ownerId: string;
+                ownerType: components["parameters"]["ProjectOwnerTypePath"];
+                ownerId: components["parameters"]["ProjectOwnerIdPath"];
                 id: string;
             };
             cookie?: never;
@@ -5899,8 +5902,8 @@ export interface operations {
                 "X-CSRF-Token"?: string;
             };
             path: {
-                ownerType: string;
-                ownerId: string;
+                ownerType: components["parameters"]["ProjectOwnerTypePath"];
+                ownerId: components["parameters"]["ProjectOwnerIdPath"];
                 id: string;
             };
             cookie?: never;
@@ -5938,8 +5941,8 @@ export interface operations {
                 "X-CSRF-Token"?: string;
             };
             path: {
-                ownerType: string;
-                ownerId: string;
+                ownerType: components["parameters"]["ProjectOwnerTypePath"];
+                ownerId: components["parameters"]["ProjectOwnerIdPath"];
                 id: string;
                 itemId: string;
             };
@@ -6110,8 +6113,8 @@ export interface operations {
             };
             header?: never;
             path: {
-                ownerType: string;
-                ownerId: string;
+                ownerType: components["parameters"]["ProjectOwnerTypePath"];
+                ownerId: components["parameters"]["ProjectOwnerIdPath"];
                 id: string;
             };
             cookie?: never;
@@ -6143,8 +6146,8 @@ export interface operations {
                 "X-CSRF-Token"?: string;
             };
             path: {
-                ownerType: string;
-                ownerId: string;
+                ownerType: components["parameters"]["ProjectOwnerTypePath"];
+                ownerId: components["parameters"]["ProjectOwnerIdPath"];
                 id: string;
             };
             cookie?: never;
@@ -6182,8 +6185,8 @@ export interface operations {
                 "X-CSRF-Token"?: string;
             };
             path: {
-                ownerType: string;
-                ownerId: string;
+                ownerType: components["parameters"]["ProjectOwnerTypePath"];
+                ownerId: components["parameters"]["ProjectOwnerIdPath"];
                 id: string;
                 itemId: string;
             };
@@ -6532,8 +6535,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                ownerType: string;
-                ownerId: string;
+                ownerType: components["parameters"]["ProjectOwnerTypePath"];
+                ownerId: components["parameters"]["ProjectOwnerIdPath"];
                 id: string;
                 itemId: string;
             };
@@ -6566,8 +6569,8 @@ export interface operations {
                 "X-CSRF-Token"?: string;
             };
             path: {
-                ownerType: string;
-                ownerId: string;
+                ownerType: components["parameters"]["ProjectOwnerTypePath"];
+                ownerId: components["parameters"]["ProjectOwnerIdPath"];
                 id: string;
                 itemId: string;
             };
@@ -6804,8 +6807,8 @@ export interface operations {
             };
             header?: never;
             path: {
-                ownerType: string;
-                ownerId: string;
+                ownerType: components["parameters"]["ProjectOwnerTypePath"];
+                ownerId: components["parameters"]["ProjectOwnerIdPath"];
                 id: string;
             };
             cookie?: never;

@@ -225,7 +225,12 @@ const owned = Object.values(inventory.capabilities).flatMap((capability) =>
 );
 assert.deepEqual(
   new Set(docs.keys()),
-  new Set([...roots.keys(), ...owned, join(contract, "common/transport.yaml")]),
+  new Set([
+    ...roots.keys(),
+    ...owned,
+    join(contract, "common/transport.yaml"),
+    join(contract, "common/ownership.yaml"),
+  ]),
   "Unclassified contract source (assign its capability first)",
 );
 

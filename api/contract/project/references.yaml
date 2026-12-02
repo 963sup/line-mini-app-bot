@@ -14,22 +14,10 @@
         ],
         "parameters": [
           {
-            "name": "ownerType",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^(user|organization)$"
-            }
+            "$ref": "./projects.yaml#/components/parameters/ProjectOwnerTypePath"
           },
           {
-            "in": "path",
-            "name": "ownerId",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$"
-            }
+            "$ref": "./projects.yaml#/components/parameters/ProjectOwnerIdPath"
           },
           {
             "in": "path",
@@ -96,22 +84,10 @@
         ],
         "parameters": [
           {
-            "name": "ownerType",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^(user|organization)$"
-            }
+            "$ref": "./projects.yaml#/components/parameters/ProjectOwnerTypePath"
           },
           {
-            "in": "path",
-            "name": "ownerId",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$"
-            }
+            "$ref": "./projects.yaml#/components/parameters/ProjectOwnerIdPath"
           },
           {
             "in": "path",
@@ -189,22 +165,10 @@
         ],
         "parameters": [
           {
-            "name": "ownerType",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^(user|organization)$"
-            }
+            "$ref": "./projects.yaml#/components/parameters/ProjectOwnerTypePath"
           },
           {
-            "in": "path",
-            "name": "ownerId",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$"
-            }
+            "$ref": "./projects.yaml#/components/parameters/ProjectOwnerIdPath"
           },
           {
             "in": "path",
@@ -292,22 +256,10 @@
         ],
         "parameters": [
           {
-            "name": "ownerType",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^(user|organization)$"
-            }
+            "$ref": "./projects.yaml#/components/parameters/ProjectOwnerTypePath"
           },
           {
-            "in": "path",
-            "name": "ownerId",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$"
-            }
+            "$ref": "./projects.yaml#/components/parameters/ProjectOwnerIdPath"
           },
           {
             "in": "path",
