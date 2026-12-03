@@ -57,7 +57,7 @@ Project 擁有個人或組織範圍內的專案、欄位、檢視與項目進度
 
 這是唯讀操作，不新增業務事件、不寫入資料；回應禁止快取。前端在符合預期後解除待確認狀態並重新讀取專案，不再逐頁掃描引用推斷原操作結果。未符合或查詢失敗時保留原請求供重試。
 
-契約見 [references.yaml](../../api/contract/project/references.yaml)，核心見 [references.go](../../backend/internal/business/project/internal/domain/entity/references.go)。引用授權與交易已有用例、HTTP、前端及 Firestore emulator 測試。正式 Firestore 既有資料及 LINE 裝置流程另行驗收。
+契約見 [references.yaml](../../api/contract/project/items.yaml)，核心見 [references.go](../../backend/internal/business/project/internal/domain/entity/references.go)。引用授權與交易已有用例、HTTP、前端及 Firestore emulator 測試。正式 Firestore 既有資料及 LINE 裝置流程另行驗收。
 
 ## 業務規則、狀態與例外
 
@@ -70,7 +70,7 @@ Project 擁有個人或組織範圍內的專案、欄位、檢視與項目進度
 
 每個專案恰有一個 Owner，類型只能是使用者或組織。LINE 群組可提供入口，但群組身分本身不具備專案所有權。一個專案可追蹤零至多個儲存庫的工作。建立時可以先建空白專案；若從儲存庫進入，可預選有權使用且屬於同一擁有者的初始來源。之後可加入其他有權讀取的來源。各項引用沿用來源庫的讀取權限。
 
-每個 Project item 各自保存待辦、進行中或完成。透過 Issue 或來源引用加入項目時，交易會寫入初始進度 `todo`。每筆項目必須具有有效的 `itemStatus`、`sourceRepositoryId`、`sourceType` 與 `sourceId`。讀取或更新遇到缺欄或無效值時回報服務不可用。正式環境若有此類文件，列為發布阻塞。來源狀態依[問題生命週期](issue.md#領域規則)、工程物件或巡檢規則讀取。畫面分別標示「本專案進度」與「來源狀態」。更新進度沿用 Project 編輯權、版本檢查與交易；來源讀權仍由來源庫核驗。 Repository、Issue、Discussion 與 Object 提供交易內的來源讀取能力，由各自的擁有者解析持久化資料，Project 只組合引用結果。
+每個 Project Item 各自保存待辦、進行中或完成，以及獨立的歸檔標記。歸檔及還原沿用項目更新的來源讀權與版本核對，保留項目識別、來源、進度與送件歷史。既有項目缺少歸檔標記時視為未歸檔。透過 Issue 或來源引用加入項目時，交易會寫入初始進度 `todo`。每筆項目必須具有有效的 `itemStatus`、`sourceRepositoryId`、`sourceType` 與 `sourceId`。讀取或更新遇到缺欄或無效值時回報服務不可用。正式環境若有此類文件，列為發布阻塞。來源狀態依[問題生命週期](issue.md#領域規則)、工程物件或巡檢規則讀取。畫面分別標示「本專案進度」與「來源狀態」。更新進度沿用 Project 編輯權、版本檢查與交易；來源讀權仍由來源庫核驗。 Repository、Issue、Discussion 與 Object 提供交易內的來源讀取能力，由各自的擁有者解析持久化資料，Project 只組合引用結果。
 
 #### 專案檢視與跨 Owner 複製
 
@@ -88,7 +88,7 @@ Mini App 與 Go API 使用 `/api/v1/owners/{ownerType}/{ownerId}/projects`。個
 
 #### 工程驗收送件
 
-GET／POST /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId}/inspection-submissions 分別讀歷史與提交。資料保存在引用下的 inspectionSubmissions。施工進度維持原值，有送件紀錄的引用不可移除。
+GET／POST /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items/{itemId}/inspection-submissions 分別讀歷史與提交。資料保存在引用下的 inspectionSubmissions。施工進度維持原值，有送件紀錄的引用不可移除。
 
 專案引用回傳 `inspectionMode`。工程物件與子物件可查閱驗收紀錄，來源可用時可在空紀錄下提交；問題與討論不提供驗收入口。實際讀寫時，後端仍會核對儲存庫存取、專案連結及既有驗收紀錄。
 
@@ -104,7 +104,7 @@ GET／POST /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId
 
 ## 介面、依賴與時序
 
-- **Interface**。公開分組使用 project.group、project.references、project.inspections，其他 schema 能力見清冊。
+- **Interface**。公開分組使用 project.group、project.items、project.inspections，其他 schema 能力見清冊。
 - **Sequence**。解析 Owner → 檢查專案與來源資格 → 在交易中核對版本與引用 → 回傳專案或引用結果。
 
 ### Context Mapping — 上下文映射
@@ -150,9 +150,9 @@ flowchart LR
 
 ### 操作與呼叫端清冊
 
-現行專案操作由 `project.group` 登錄，公開路徑以個人或組織 Owner 為範圍。引用及驗收分別查 `project.references` 與 `project.inspections`。欄位、視圖與工作項目契約來源見其他 Project 能力鍵。從專案畫面呼叫的儲存庫、討論及物件 API 仍列在各自操作的 `consumers`。
+現行專案操作由 `project.group` 登錄，公開路徑以個人或組織 Owner 為範圍。引用及驗收分別查 `project.items` 與 `project.inspections`。欄位、視圖與工作項目契約來源見其他 Project 能力鍵。從專案畫面呼叫的儲存庫、討論及物件 API 仍列在各自操作的 `consumers`。
 
-能力鍵為 `project`、`project.fields`、`project.group`、`project.inspections`、`project.items`、`project.references`、`project.views`。[契約清冊](../../api/contract/capabilities.json)
+能力鍵為 `project`、`project.fields`、`project.group`、`project.inspections`、`project.items`、`project.items`、`project.views`。[契約清冊](../../api/contract/capabilities.json)
 
 ### 從公開契約追到業務實作
 
@@ -163,7 +163,7 @@ flowchart LR
 | `project.group`       | [請求與回應](../../api/contract/project/owner_projects.yaml)         | [入口](../../backend/internal/business/project/internal/adapter/http/routes.go)      | [核心](../../backend/internal/business/project/internal/domain/entity/project.go)     |
 | `project.inspections` | [請求與回應](../../api/contract/project/inspection_submissions.yaml) | [入口](../../backend/internal/business/project/internal/adapter/http/inspections.go) | [核心](../../backend/internal/business/project/internal/domain/entity/inspections.go) |
 | `project.items`       | [請求與回應](../../api/contract/project/items.yaml)                  | [入口](../../backend/internal/business/project/internal/adapter/http/routes.go)      | [核心](../../backend/internal/business/project/internal/domain/entity/project.go)     |
-| `project.references`  | [請求與回應](../../api/contract/project/references.yaml)             | [入口](../../backend/internal/business/project/internal/adapter/http/references.go)  | [核心](../../backend/internal/business/project/internal/domain/entity/references.go)  |
+| `project.items`       | [請求與回應](../../api/contract/project/items.yaml)                  | [入口](../../backend/internal/business/project/internal/adapter/http/references.go)  | [核心](../../backend/internal/business/project/internal/domain/entity/references.go)  |
 | `project.views`       | [請求與回應](../../api/contract/project/views.yaml)                  | [入口](../../backend/internal/business/project/internal/adapter/http/routes.go)      | [核心](../../backend/internal/business/project/internal/domain/entity/project.go)     |
 
 ## 驗收案例與待決事項

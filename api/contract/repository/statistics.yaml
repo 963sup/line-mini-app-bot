@@ -65,11 +65,9 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "totalOpenIssues",
           "linkedProjects",
           "openIssues",
-          "inProgressIssues",
-          "completedIssues",
+          "closedIssues",
           "discussions",
           "milestones",
           "projects",
@@ -83,27 +81,13 @@
             "minimum": 0,
             "maximum": 9007199254740991
           },
-          "totalOpenIssues": {
-            "description": "All currently open issues, including those in progress.",
-            "type": "integer",
-            "format": "int64",
-            "minimum": 0,
-            "maximum": 9007199254740991
-          },
           "openIssues": {
             "type": "integer",
             "format": "int64",
             "minimum": 0,
             "maximum": 9007199254740991
           },
-          "inProgressIssues": {
-            "description": "Subset of totalOpenIssues currently in progress.",
-            "type": "integer",
-            "format": "int64",
-            "minimum": 0,
-            "maximum": 9007199254740991
-          },
-          "completedIssues": {
+          "closedIssues": {
             "type": "integer",
             "format": "int64",
             "minimum": 0,

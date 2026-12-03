@@ -154,11 +154,11 @@ func TestEmulatorPerformanceBaseline(t *testing.T) {
 					name = "needle"
 				}
 				batch.Set(root.Collection("repositories").Doc(id), map[string]any{"id": id, "slug": "fixture-" + id, "ownerType": "USER", "ownerId": actor, "status": "ACTIVE", "version": 1, "name": name, "visibility": "public"})
-				state := "completed"
+				state := "closed"
 				if i == 1 {
 					state = "open"
 				} else if i == 2 {
-					state = "in_progress"
+					state = "open"
 				}
 				batch.Set(parent.Collection("issues").Doc(id), map[string]any{"schemaVersion": 1, "id": id, "repositoryId": rid, "title": "Issue", "state": state})
 				itemID := firestorekey.JSONDigest([]string{"project-repository-reference", pid, rid, "issue", "", id})[:32]
@@ -174,8 +174,8 @@ func TestEmulatorPerformanceBaseline(t *testing.T) {
 			}
 			measurePath(t, trace, "Project", func(_ int) error {
 				p, err := proj.Get(ctx, actor, "user", actor, pid)
-				if err == nil && (p.IssueCount != int64(size) || p.CompletedIssueCount != int64(size-2)) {
-					return fmt.Errorf("wrong project counts: %+v", p)
+				if err == nil && (p.ID != pid || !p.SourceAvailable) {
+					return fmt.Errorf("wrong project source: %+v", p)
 				}
 				return err
 			})
@@ -189,7 +189,7 @@ func TestEmulatorPerformanceBaseline(t *testing.T) {
 				}
 				var s publicapi.RepositoryStatistics
 				err := json.Unmarshal(res.Body.Bytes(), &s)
-				if err == nil && (s.TotalOpenIssues != 2 || s.OpenIssues != 1 || s.InProgressIssues != 1 || s.CompletedIssues != int64(size-2) || s.Projects != 1) {
+				if err == nil && (s.OpenIssues != 2 || s.ClosedIssues != int64(size-2) || s.Projects != 1) {
 					return fmt.Errorf("wrong repository counts: %+v", s)
 				}
 				return err
@@ -250,12 +250,12 @@ func TestMilestoneCountBaseline(t *testing.T) {
 			}
 			// One additional completed issue belongs to a different milestone.
 			batch := client.Batch()
-			states := []string{"open", "in_progress", "completed"}
+			states := []string{"open", "open", "closed"}
 			for i := 0; i <= size; i++ {
 				id := fmt.Sprintf("%032x", i+1)
 				target, state := m.ID, states[i%len(states)]
 				if i == size {
-					target, state = "other", "completed"
+					target, state = "other", "closed"
 				}
 				batch.Set(parent.Collection("issues").Doc(id), map[string]any{
 					"schemaVersion": 1, "id": id, "repositoryId": rid, "milestoneId": target, "state": state,
@@ -270,7 +270,7 @@ func TestMilestoneCountBaseline(t *testing.T) {
 			measurePath(t, trace, "count", func(_ int) error {
 				return client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 					c, err := issuecomposition.MilestoneIssueCounts(tx, parent, m.ID)
-					if err == nil && (c.Open != int64((size+2)/3) || c.InProgress != int64((size+1)/3) || c.Completed != int64(size/3)) {
+					if err == nil && (c.Open != int64(size-size/3) || c.Closed != int64(size/3)) {
 						return fmt.Errorf("unexpected issue counts: %+v", c)
 					}
 					return err

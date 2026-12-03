@@ -208,7 +208,7 @@ test("issue status selection stays selected and fetches only on apply", async ()
     await f.click("已關閉");
     assert.equal(queries.length, before);
     await f.click("套用篩選");
-    assert.equal(queries.at(-1)?.get("state"), "completed");
+    assert.equal(queries.at(-1)?.get("state"), "closed");
     await f.click("全部");
     await f.click("套用篩選");
     assert.equal(queries.at(-1)?.has("state"), false);
@@ -920,8 +920,8 @@ test("issue lifecycle follows current author or triage authority", async () => {
     try {
       await f.click("問題");
       for (const [action, expectedState, expectedReason] of [
-        ["以已完成結案", "completed", "completed"],
-        ["改為不計畫處理結案", "completed", "not_planned"],
+        ["以已完成結案", "closed", "completed"],
+        ["改為不計畫處理結案", "closed", "not_planned"],
         ["重新開啟", "open", ""],
       ]) {
         await f.click("#1 測試項目");
@@ -1081,7 +1081,7 @@ test("label and milestone controls follow repository moderation access", async (
   }
 });
 
-test("published statistics remain readable when the server predates linked project and total open counts", async () => {
+test("published statistics remain readable when the server omits the linked project count", async () => {
   const f = await workflowFixture(
     <RepositoryInsightsView repositoryId={rid} />,
     "",
@@ -1090,8 +1090,7 @@ test("published statistics remain readable when the server predates linked proje
       return Response.json({
         repositoryId: rid,
         openIssues: 5,
-        inProgressIssues: 2,
-        completedIssues: 0,
+        closedIssues: 0,
         discussions: 0,
         milestones: 0,
         projects: 3,
@@ -1101,9 +1100,8 @@ test("published statistics remain readable when the server predates linked proje
   );
   try {
     const stats = document.querySelector('[aria-label="儲存庫統計"]');
-    assert.ok(stats?.querySelector('[aria-label="所有開啟問題：未提供"]'));
+    assert.ok(stats?.querySelector('[aria-label="所有開啟問題：5"]'));
     assert.ok(stats?.querySelector('[aria-label="連結專案：未提供"]'));
-    assert.ok(stats?.querySelector('[aria-label="其中進行中：2"]'));
     assert.ok(stats?.querySelector('[aria-label="已關閉問題：0"]'));
   } finally {
     await f.dispose();
@@ -1122,11 +1120,9 @@ for (const visible of [true, false]) {
         requests.push(path);
         return visible
           ? Response.json({
-              totalOpenIssues: 7,
-              openIssues: 5,
+              openIssues: 7,
               linkedProjects: 1,
-              inProgressIssues: 2,
-              completedIssues: 0,
+              closedIssues: 0,
               discussions: 0,
               milestones: 0,
               projects: 0,
@@ -1144,7 +1140,6 @@ for (const visible of [true, false]) {
       assert.deepEqual(requests, [`/api/v1/repositories/${rid}/statistics`]);
       if (visible) {
         assert.ok(stats?.querySelector('[aria-label="所有開啟問題：7"]'));
-        assert.ok(stats?.querySelector('[aria-label="其中進行中：2"]'));
       } else {
         assert.match(document.body.textContent!, /找不到儲存庫/);
         const retry = [...document.querySelectorAll("button")].find(

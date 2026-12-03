@@ -22,8 +22,8 @@ import { issueStateLabels } from "../issue/stateLabels";
 import { SourcePicker } from "./SourcePicker";
 
 type Project = components["schemas"]["Project"];
-type Reference = components["schemas"]["ProjectReference"];
-type Addition = components["schemas"]["ProjectReferenceAddition"];
+type Reference = components["schemas"]["ProjectItem"];
+type Addition = components["schemas"]["ProjectItemAddition"];
 type ItemProgress = NonNullable<components["schemas"]["ProjectUpdate"]["itemProgress"]>;
 const progressLabels = { todo: "待辦", in_progress: "進行中", done: "完成" };
 type Kind = Addition["sourceType"] | "subobject";
@@ -144,7 +144,7 @@ export function ProjectItems({
         (signal) =>
           request(
             (client, s) =>
-              client.GET("/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references", {
+              client.GET("/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items", {
                 signal: s,
                 params: {
                   path: { ownerType, ownerId, id: project.id },
@@ -386,17 +386,14 @@ export function ProjectItems({
         request(
           (client, s) =>
             "itemId" in attempt
-              ? client.DELETE(
-                  "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId}",
-                  {
-                    signal: s,
-                    params: {
-                      path: { ownerType, ownerId, id: project.id, itemId: attempt.itemId },
-                      query: { expectedVersion: attempt.version },
-                    },
+              ? client.DELETE("/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items/{itemId}", {
+                  signal: s,
+                  params: {
+                    path: { ownerType, ownerId, id: project.id, itemId: attempt.itemId },
+                    query: { expectedVersion: attempt.version },
                   },
-                )
-              : client.POST("/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references", {
+                })
+              : client.POST("/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items", {
                   signal: s,
                   params: { path: { ownerType, ownerId, id: project.id } },
                   body: attempt.body,
@@ -626,6 +623,23 @@ export function ProjectItems({
                           ))}
                         </NativeSelect>
                       </FormField>
+                      {item.archived && <p>已歸檔</p>}
+                      {canEdit && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={disabled || needsRefresh || busy || uncertain}
+                          onClick={() =>
+                            updateProject({
+                              itemId: item.id,
+                              status: item.itemStatus,
+                              archived: !item.archived,
+                            })
+                          }
+                        >
+                          {item.archived ? "還原項目" : "歸檔項目"}
+                        </Button>
+                      )}
                       {(item.inspectionMode === "history_only" ||
                         item.inspectionMode === "submit_if_empty") && (
                         <Inspections

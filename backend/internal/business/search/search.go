@@ -12,8 +12,8 @@ import (
 )
 
 var (
-	ErrInput       = errors.New("invalid explore query")
-	ErrUnavailable = errors.New("explore source unavailable")
+	ErrInput       = errors.New("invalid search query")
+	ErrUnavailable = errors.New("search source unavailable")
 )
 
 type Item struct {
@@ -39,7 +39,7 @@ func (s Service) Search(ctx context.Context, actor, kind, name, cursor string) (
 	if actor == "" || kind != "repository" || query == "" || utf8.RuneCountInString(name) > 128 || len(cursor) > 1024 {
 		return Page{}, ErrInput
 	}
-	scopeBytes, _ := json.Marshal([]string{"explore-v1", actor, kind, query})
+	scopeBytes, _ := json.Marshal([]string{"search-v1", actor, kind, query})
 	scope := sha256.Sum256(scopeBytes)
 	prefix := base64.RawURLEncoding.EncodeToString(scope[:]) + "."
 	position := ""

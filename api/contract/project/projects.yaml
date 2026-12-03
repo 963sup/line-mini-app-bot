@@ -41,8 +41,6 @@
           "version",
           "createdAt",
           "updatedAt",
-          "issueCount",
-          "completedIssueCount",
           "canEdit"
         ],
         "properties": {
@@ -78,24 +76,12 @@
             "type": "string",
             "format": "date-time"
           },
-          "issueCount": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 0,
-            "maximum": 9007199254740991
-          },
-          "completedIssueCount": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 0,
-            "maximum": 9007199254740991
-          },
           "ownerId": {
             "$ref": "#/components/schemas/ProjectOwnerId"
           },
           "sourceAvailable": {
             "type": "boolean",
-            "description": "False means source counts/details are unavailable; numeric count fields must not be shown as observed zero."
+            "description": "Whether the viewer can access the linked default repository."
           },
           "linkedRepositoryIds": {
             "type": "array",
@@ -170,6 +156,9 @@
               },
               "status": {
                 "$ref": "#/components/schemas/ProjectItemStatus"
+              },
+              "archived": {
+                "type": "boolean"
               }
             }
           },

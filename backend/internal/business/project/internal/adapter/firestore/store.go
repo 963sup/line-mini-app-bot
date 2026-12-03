@@ -424,35 +424,35 @@ func (w projectUpdateWork) Current() (projectDomainEntity.Project, error) {
 	return w.store.readProject(w.tx, snap, err, w.scope)
 }
 
-func (w projectUpdateWork) ItemStatus(id string) (string, error) {
+func (w projectUpdateWork) ReadItem(id string) (projectDomainEntity.Reference, error) {
 	snap, err := w.tx.Get(w.ref.Collection("items").Doc(id))
 	if status.Code(err) == codes.NotFound {
-		return "", projectcontract.ErrNotFound
+		return projectDomainEntity.Reference{}, projectcontract.ErrNotFound
 	}
 	if err != nil {
-		return "", err
+		return projectDomainEntity.Reference{}, err
 	}
 	doc, err := decodeItem(snap, w.ref.ID)
 	if err != nil {
-		return "", err
+		return projectDomainEntity.Reference{}, err
 	}
 	if w.store.Sources.ReadReference == nil {
-		return "", projectDomainEntity.ErrUnavailable
+		return projectDomainEntity.Reference{}, projectDomainEntity.ErrUnavailable
 	}
 	allowed, err := w.store.Sources.ReadReference(w.tx, doc.SourceRepositoryID, w.scope.Actor, referenceReadPermission(doc.SourceType))
 	if err != nil {
-		return "", err
+		return projectDomainEntity.Reference{}, err
 	}
 	if !allowed {
-		return "", projectcontract.ErrNotFound
+		return projectDomainEntity.Reference{}, projectcontract.ErrNotFound
 	}
 	if err := requireProjectLink(w.tx, w.ref, doc.SourceRepositoryID); err != nil {
-		return "", err
+		return projectDomainEntity.Reference{}, err
 	}
 	if _, err := w.store.readReference(w.tx, itemReference(doc)); err != nil {
-		return "", err
+		return projectDomainEntity.Reference{}, err
 	}
-	return itemReference(doc).ItemStatus, nil
+	return itemReference(doc), nil
 }
 
 func (w projectUpdateWork) RepositoryLinked(id string) (bool, error) {
@@ -480,7 +480,7 @@ func (w projectUpdateWork) CheckLinkSource(id string) error {
 func (w projectUpdateWork) Save(actor string, previous, updated projectDomainEntity.Project, changes projectApplicationPort.UpdateWrites) error {
 	if changes.ItemID != "" {
 		item := w.ref.Collection("items").Doc(changes.ItemID)
-		if err := w.tx.Update(item, []firestore.Update{{Path: "itemStatus", Value: changes.ItemStatus}}); err != nil {
+		if err := w.tx.Update(item, []firestore.Update{{Path: "itemStatus", Value: changes.ItemStatus}, {Path: "archived", Value: changes.ItemArchived}}); err != nil {
 			return err
 		}
 	}

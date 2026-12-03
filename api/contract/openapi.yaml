@@ -164,23 +164,17 @@
     "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}": {
       "$ref": "./project/owner_projects.yaml#/paths/~1api~1v1~1owners~1{ownerType}~1{ownerId}~1projects~1{id}"
     },
-    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items": {
-      "$ref": "./project/owner_projects.yaml#/paths/~1api~1v1~1owners~1{ownerType}~1{ownerId}~1projects~1{id}~1items"
-    },
-    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items/{itemId}": {
-      "$ref": "./project/owner_projects.yaml#/paths/~1api~1v1~1owners~1{ownerType}~1{ownerId}~1projects~1{id}~1items~1{itemId}"
-    },
     "/api/v1/repositories/{repositoryId}/objects": {
       "$ref": "./object/objects.yaml#/paths/~1api~1v1~1repositories~1{repositoryId}~1objects"
     },
     "/api/v1/repositories/{repositoryId}/objects/{id}": {
       "$ref": "./object/objects.yaml#/paths/~1api~1v1~1repositories~1{repositoryId}~1objects~1{id}"
     },
-    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references": {
-      "$ref": "./project/references.yaml#/paths/~1api~1v1~1owners~1{ownerType}~1{ownerId}~1projects~1{id}~1references"
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items": {
+      "$ref": "./project/items.yaml#/paths/~1api~1v1~1owners~1{ownerType}~1{ownerId}~1projects~1{id}~1items"
     },
-    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId}": {
-      "$ref": "./project/references.yaml#/paths/~1api~1v1~1owners~1{ownerType}~1{ownerId}~1projects~1{id}~1references~1{itemId}"
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items/{itemId}": {
+      "$ref": "./project/items.yaml#/paths/~1api~1v1~1owners~1{ownerType}~1{ownerId}~1projects~1{id}~1items~1{itemId}"
     },
     "/api/v1/repositories/{repositoryId}/spaces": {
       "$ref": "./repository/spaces.yaml#/paths/~1api~1v1~1repositories~1{repositoryId}~1spaces"
@@ -194,8 +188,8 @@
     "/api/v1/journals/{journalId}": {
       "$ref": "./journal/journals.yaml#/paths/~1api~1v1~1journals~1{journalId}"
     },
-    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId}/inspection-submissions": {
-      "$ref": "./project/inspection_submissions.yaml#/paths/~1api~1v1~1owners~1{ownerType}~1{ownerId}~1projects~1{id}~1references~1{itemId}~1inspection-submissions"
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items/{itemId}/inspection-submissions": {
+      "$ref": "./project/inspection_submissions.yaml#/paths/~1api~1v1~1owners~1{ownerType}~1{ownerId}~1projects~1{id}~1items~1{itemId}~1inspection-submissions"
     },
     "/api/v1/repositories/{repositoryId}/labels/{id}": {
       "$ref": "./repository/labels.yaml#/paths/~1api~1v1~1repositories~1{repositoryId}~1labels~1{id}"
@@ -210,7 +204,7 @@
       "$ref": "./repository/wiki.yaml#/paths/~1api~1v1~1repositories~1{repositoryId}~1wiki-pages~1{id}~1revisions"
     },
     "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/reference-state": {
-      "$ref": "./project/references.yaml#/paths/~1api~1v1~1owners~1{ownerType}~1{ownerId}~1projects~1{id}~1reference-state"
+      "$ref": "./project/items.yaml#/paths/~1api~1v1~1owners~1{ownerType}~1{ownerId}~1projects~1{id}~1reference-state"
     },
     "/api/v1/me/organization-context": {
       "$ref": "./organization/context.yaml#/paths/~1api~1v1~1me~1organization-context"
@@ -455,15 +449,6 @@
       "ProjectPage": {
         "$ref": "./project/projects.yaml#/components/schemas/ProjectPage"
       },
-      "ProjectItemAddition": {
-        "$ref": "./project/items.yaml#/components/schemas/ProjectItemAddition"
-      },
-      "ProjectItem": {
-        "$ref": "./project/items.yaml#/components/schemas/ProjectItem"
-      },
-      "ProjectItemPage": {
-        "$ref": "./project/items.yaml#/components/schemas/ProjectItemPage"
-      },
       "RepositoryStatistics": {
         "$ref": "./repository/statistics.yaml#/components/schemas/RepositoryStatistics"
       },
@@ -488,14 +473,14 @@
       "ObjectPage": {
         "$ref": "./object/objects.yaml#/components/schemas/ObjectPage"
       },
-      "ProjectReference": {
-        "$ref": "./project/references.yaml#/components/schemas/ProjectReference"
+      "ProjectItem": {
+        "$ref": "./project/items.yaml#/components/schemas/ProjectItem"
       },
-      "ProjectReferencePage": {
-        "$ref": "./project/references.yaml#/components/schemas/ProjectReferencePage"
+      "ProjectItemPage": {
+        "$ref": "./project/items.yaml#/components/schemas/ProjectItemPage"
       },
-      "ProjectReferenceAddition": {
-        "$ref": "./project/references.yaml#/components/schemas/ProjectReferenceAddition"
+      "ProjectItemAddition": {
+        "$ref": "./project/items.yaml#/components/schemas/ProjectItemAddition"
       },
       "RepositorySpace": {
         "$ref": "./repository/spaces.yaml#/components/schemas/RepositorySpace"
@@ -557,8 +542,8 @@
       "CorrectionLifecycleState": {
         "$ref": "./attendance/corrections.yaml#/components/schemas/CorrectionLifecycleState"
       },
-      "ProjectReferenceState": {
-        "$ref": "./project/references.yaml#/components/schemas/ProjectReferenceState"
+      "ProjectItemState": {
+        "$ref": "./project/items.yaml#/components/schemas/ProjectItemState"
       },
       "ObjectCandidateDocument": {
         "$ref": "./object/objects.yaml#/components/schemas/ObjectCandidateDocument"

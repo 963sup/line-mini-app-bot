@@ -254,7 +254,7 @@ func TestRepositoryVisibilityHTTPAuthorization(t *testing.T) {
 		}
 	}
 	issuePath := detail + "/issues/" + createdIssue.ID
-	for _, body := range []string{`{"title":"Test issue","body":"","state":"completed","closeReason":"not_planned","expectedVersion":1}`, `{"title":"Test issue","body":"","state":"open","expectedVersion":2}`} {
+	for _, body := range []string{`{"title":"Test issue","body":"","state":"closed","closeReason":"not_planned","expectedVersion":1}`, `{"title":"Test issue","body":"","state":"open","expectedVersion":2}`} {
 		if res := write(owner, "PATCH", issuePath, body); res.Code != 200 {
 			t.Fatal(res.Code, res.Body)
 		}

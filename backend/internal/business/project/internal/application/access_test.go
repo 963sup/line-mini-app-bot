@@ -82,15 +82,7 @@ func (w metadataWork) Save(_ string, _, updated projectDomainEntity.Project, _ p
 	return nil
 }
 
-func (s *store) ListItems(context.Context, projectApplicationPort.Scope, string, string, string) (projectDomainEntity.ItemPage, error) {
-	return projectDomainEntity.ItemPage{}, nil
-}
-
-func (s *store) ChangeItem(context.Context, projectApplicationPort.Scope, string, string, string, bool, int64) (projectDomainEntity.Project, error) {
-	return s.item, nil
-}
-
-func (s *store) Progress(context.Context, projectApplicationPort.Scope, *projectDomainEntity.Project) error {
+func (s *store) CheckDefaultSource(context.Context, projectApplicationPort.Scope, *projectDomainEntity.Project) error {
 	s.progress++
 	return nil
 }
@@ -117,10 +109,10 @@ func TestOrganizationProjectMetadataSurvivesSourceDenial(t *testing.T) {
 	if e != nil || len(page.Items) != 1 || page.Items[0].SourceAvailable {
 		t.Fatalf("organization list must remain own metadata: %+v %v", page, e)
 	}
-	if _, e = svc.ListItems(ctx, "owner", "organization", gid, pid, ""); !errors.Is(e, projectcontract.ErrNotFound) {
+	if rows, e := svc.ListReferences(ctx, "owner", "organization", gid, pid, ""); e != nil || len(rows.Items) != 0 {
 		t.Fatalf("source item read must deny after source revoke: %v", e)
 	}
-	if _, e = svc.ChangeItem(ctx, "owner", "organization", gid, pid, strings.Repeat("4", 32), true, 1); !errors.Is(e, projectcontract.ErrNotFound) {
+	if _, e = svc.AddReference(ctx, "owner", "organization", gid, pid, projectDomainEntity.Reference{SourceType: "issue", SourceID: strings.Repeat("4", 32)}, 1); !errors.Is(e, projectcontract.ErrNotFound) {
 		t.Fatalf("source item mutation must deny after revoke: %v", e)
 	}
 	_, e = svc.Update(ctx, "owner", "organization", gid, pid, projectDomainEntity.Update{Content: projectDomainEntity.Content{Title: "edited own metadata"}, ExpectedVersion: 1})
@@ -145,8 +137,8 @@ type progressFailureStore struct {
 	failure error
 }
 
-func (s *progressFailureStore) Progress(_ context.Context, _ projectApplicationPort.Scope, v *projectDomainEntity.Project) error {
-	v.IssueCount, v.CompletedIssueCount = 7, 2
+func (s *progressFailureStore) CheckDefaultSource(_ context.Context, _ projectApplicationPort.Scope, v *projectDomainEntity.Project) error {
+
 	return s.failure
 }
 
@@ -173,7 +165,7 @@ func TestSourceHydrationFailurePreservesCanonicalMetadata(t *testing.T) {
 			case "update":
 				got, err = svc.Update(ctx, "owner", "organization", gid, pid, projectDomainEntity.Update{Content: projectDomainEntity.Content{Title: "owned metadata"}, ExpectedVersion: 1})
 			}
-			if err != nil || got.ID != pid || got.Title != "owned metadata" || got.SourceAvailable || got.IssueCount != 0 || got.CompletedIssueCount != 0 {
+			if err != nil || got.ID != pid || got.Title != "owned metadata" || got.SourceAvailable {
 				t.Fatalf("source hydration must not hide metadata or expose partial counts: %+v %v", got, err)
 			}
 		})
@@ -181,7 +173,7 @@ func TestSourceHydrationFailurePreservesCanonicalMetadata(t *testing.T) {
 	st := &progressFailureStore{store: store{item: projectDomainEntity.Project{ID: pid, OwnerID: gid, DefaultRepositoryID: rid, ViewerID: "owner", ViewerRole: projectDomainEntity.Write, CreatorID: "owner", Title: "before", Version: 1}}, failure: context.DeadlineExceeded}
 	svc := &projectapp.Service{AuthorizeOrganization: (&organizationAccess{}).authorize, Sources: &sources{space: gid}, Store: st}
 	updated, err := svc.Update(ctx, "owner", "organization", gid, pid, projectDomainEntity.Update{Content: projectDomainEntity.Content{Title: "after"}, ExpectedVersion: 1})
-	if err != nil || updated.Version != 2 || st.item.Title != "after" || updated.SourceAvailable || updated.IssueCount != 0 || updated.CompletedIssueCount != 0 {
+	if err != nil || updated.Version != 2 || st.item.Title != "after" || updated.SourceAvailable {
 		t.Fatalf("committed own metadata update reported failure: %+v %v", updated, err)
 	}
 }

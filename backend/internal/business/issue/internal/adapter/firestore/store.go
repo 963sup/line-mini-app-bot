@@ -440,10 +440,8 @@ func MilestoneIssueCounts(tx *firestore.Transaction, parent *firestore.DocumentR
 		switch doc.State {
 		case "open":
 			counts.Open++
-		case "in_progress":
-			counts.InProgress++
-		case "completed":
-			counts.Completed++
+		case "closed":
+			counts.Closed++
 		default:
 			return repository.IssueCounts{}, issueport.ErrUnavailable
 		}

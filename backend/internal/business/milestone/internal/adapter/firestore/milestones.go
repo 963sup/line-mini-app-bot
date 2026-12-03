@@ -302,7 +302,7 @@ func (s *Store) loadMilestoneIssueCounts(tx *firestore.Transaction, r repository
 	if err != nil {
 		return err
 	}
-	milestonedomain.SetIssueCounts(result, counts.Open, counts.InProgress, counts.Completed)
+	milestonedomain.SetIssueCounts(result, counts.Open, counts.Closed)
 	return nil
 }
 

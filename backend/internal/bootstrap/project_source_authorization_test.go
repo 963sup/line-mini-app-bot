@@ -149,7 +149,7 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 		call(t, owner, http.MethodPost, base, fmt.Sprintf(`{"title":"Public board","body":"","defaultRepositoryId":%q}`, rid), "public-projection-fixture", http.StatusOK, &p)
 		path := base + "/" + p.Id
 		for i, ref := range []struct{ kind, id string }{{"issue", localIssue.ID}, {"object", work.ID}} {
-			call(t, owner, http.MethodPost, path+"/references", fmt.Sprintf(`{"sourceType":%q,"sourceId":%q,"expectedVersion":%d}`, ref.kind, ref.id, i+1), "", http.StatusOK, nil)
+			call(t, owner, http.MethodPost, path+"/items", fmt.Sprintf(`{"sourceType":%q,"sourceId":%q,"expectedVersion":%d}`, ref.kind, ref.id, i+1), "", http.StatusOK, nil)
 		}
 		call(t, owner, http.MethodPut, path+"/access", `{"visibility":"public","baseRole":"none","expectedVersion":3}`, "", http.StatusNoContent, nil)
 		setVisibility := func(value string) {
@@ -160,13 +160,13 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 		}
 		setVisibility("public")
 		t.Cleanup(func() { setVisibility("private") })
-		var page publicapi.ProjectReferencePage
-		body := call(t, "", http.MethodGet, path+"/references", "", "", http.StatusOK, &page)
+		var page publicapi.ProjectItemPage
+		body := call(t, "", http.MethodGet, path+"/items", "", "", http.StatusOK, &page)
 		if len(page.Items) != 1 || page.Items[0].SourceId != localIssue.ID || strings.Contains(body, work.ID) {
 			t.Fatalf("public projection: %s", body)
 		}
 		setVisibility("private")
-		body = call(t, "", http.MethodGet, path+"/references", "", "", http.StatusOK, &page)
+		body = call(t, "", http.MethodGet, path+"/items", "", "", http.StatusOK, &page)
 		if len(page.Items) != 0 || page.NextCursor != "" || strings.Contains(body, rid) {
 			t.Fatalf("private source remained: %s", body)
 		}
@@ -300,10 +300,10 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 		call(t, owner, http.MethodPut, key, `{"role":"admin","expectedVersion":1}`, "", http.StatusNoContent, nil)
 		var admin publicapi.Project
 		call(t, foreignActor, http.MethodGet, path, "", "", http.StatusOK, &admin)
-		if !admin.CanManage || !admin.CanEdit || admin.DefaultRepositoryId != nil || admin.IssueCount != 0 || (admin.LinkedRepositoryIds != nil && len(*admin.LinkedRepositoryIds) != 0) {
+		if !admin.CanManage || !admin.CanEdit || admin.DefaultRepositoryId != nil || (admin.LinkedRepositoryIds != nil && len(*admin.LinkedRepositoryIds) != 0) {
 			t.Fatal(admin)
 		}
-		call(t, foreignActor, http.MethodPost, path+"/references", fmt.Sprintf(`{"sourceType":"issue","sourceId":%q,"expectedVersion":2}`, localIssue.ID), "", http.StatusNotFound, nil)
+		call(t, foreignActor, http.MethodPost, path+"/items", fmt.Sprintf(`{"sourceType":"issue","sourceId":%q,"expectedVersion":2}`, localIssue.ID), "", http.StatusNotFound, nil)
 		call(t, owner, http.MethodPut, path+"/access", `{"visibility":"private","baseRole":"read","expectedVersion":2}`, "", http.StatusNoContent, nil)
 		var member publicapi.Project
 		call(t, reader, http.MethodGet, path, "", "", http.StatusOK, &member)
@@ -467,13 +467,13 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 			fmt.Sprintf(`{"title":"Test Project","body":"","expectedVersion":%d,"linkRepositoryId":%q,"settings":{"fields":[{"id":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","name":"Priority","options":["High"]}],"views":[]}}`, project.Version, secondary),
 			"", http.StatusOK, &project)
 		for _, source := range []issue.Issue{localIssue, secondIssue} {
-			call(t, creator, http.MethodPost, path+"/references",
+			call(t, creator, http.MethodPost, path+"/items",
 				fmt.Sprintf(`{"sourceType":"issue","sourceId":%q,"sourceRepositoryId":%q,"expectedVersion":%d}`, source.ID, source.RepositoryID, project.Version),
 				"", http.StatusOK, &project)
 		}
-		var page publicapi.ProjectReferencePage
-		call(t, creator, http.MethodGet, path+"/references", "", "", http.StatusOK, &page)
-		bySource := map[string]publicapi.ProjectReference{}
+		var page publicapi.ProjectItemPage
+		call(t, creator, http.MethodGet, path+"/items", "", "", http.StatusOK, &page)
+		bySource := map[string]publicapi.ProjectItem{}
 		for _, ref := range page.Items {
 			bySource[ref.SourceRepositoryId] = ref
 		}
@@ -484,7 +484,7 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 		}
 		setRole(t, creator, "")
 		t.Cleanup(func() { setRole(t, creator, "write") })
-		body := call(t, creator, http.MethodGet, path+"/references", "", "", http.StatusOK, &page)
+		body := call(t, creator, http.MethodGet, path+"/items", "", "", http.StatusOK, &page)
 		if strings.Contains(body, localIssue.Title) || strings.Contains(body, a.Id) || len(page.Items) != 1 ||
 			page.Items[0].Id != b.Id || page.Items[0].SourceUnavailable || page.Items[0].SourceTitle != secondIssue.Title {
 			t.Fatalf("revoked reference disclosed or available source lost: %s", body)
@@ -493,7 +493,7 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 		call(t, creator, http.MethodPost, base,
 			fmt.Sprintf(`{"title":"Copy","body":"","copyFrom":{"ownerType":"organization","ownerId":%q,"projectId":%q}}`, org, project.Id),
 			"project-copy-independent-sources", http.StatusOK, &copy)
-		call(t, creator, http.MethodGet, base+"/"+copy.Id+"/references", "", "", http.StatusOK, &page)
+		call(t, creator, http.MethodGet, base+"/"+copy.Id+"/items", "", "", http.StatusOK, &page)
 		if copy.Id == project.Id || copy.DefaultRepositoryId != nil || copy.LinkedRepositoryIds != nil && len(*copy.LinkedRepositoryIds) != 0 ||
 			copy.Settings == nil || len(copy.Settings.Fields) != 1 || copy.Settings.Fields[0].Name != "Priority" || len(page.Items) != 0 {
 			t.Fatalf("copy did not isolate settings from links and references: %+v %+v", copy, page)
@@ -508,7 +508,7 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 		if err := repocomposition.SeedTestCollaboration(t, ctx, repos.client, repos.channel, secondary, creator, "read"); err != nil {
 			t.Fatal(err)
 		}
-		for _, action := range []string{"body", "settings", "link", "unlink", "progress"} {
+		for _, action := range []string{"body", "settings", "link", "unlink", "progress", "archive"} {
 			t.Run(action, func(t *testing.T) {
 				p := create(t, "project-update-"+action)
 				path := base + "/" + p.Id
@@ -522,14 +522,17 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 					fields = fmt.Sprintf(`,"linkRepositoryId":%q`, secondary)
 				case "unlink":
 					fields = fmt.Sprintf(`,"unlinkRepositoryId":%q`, rid)
-				case "progress":
-					call(t, creator, http.MethodPost, path+"/references", fmt.Sprintf(`{"sourceType":"issue","sourceId":%q,"expectedVersion":1}`, localIssue.ID), "", http.StatusOK, &p)
-					var page publicapi.ProjectReferencePage
-					call(t, creator, http.MethodGet, path+"/references", "", "", http.StatusOK, &page)
+				case "progress", "archive":
+					call(t, creator, http.MethodPost, path+"/items", fmt.Sprintf(`{"sourceType":"issue","sourceId":%q,"expectedVersion":1}`, localIssue.ID), "", http.StatusOK, &p)
+					var page publicapi.ProjectItemPage
+					call(t, creator, http.MethodGet, path+"/items", "", "", http.StatusOK, &page)
 					if len(page.Items) != 1 {
 						t.Fatalf("no progress target: %+v", page)
 					}
 					fields = fmt.Sprintf(`,"itemProgress":{"itemId":%q,"status":"done"}`, page.Items[0].Id)
+					if action == "archive" {
+						fields = fmt.Sprintf(`,"itemProgress":{"itemId":%q,"status":"todo","archived":true}`, page.Items[0].Id)
+					}
 				}
 				payload := func(v int64) string {
 					return fmt.Sprintf(`{"title":"Test Project","body":%q,"expectedVersion":%d%s}`, body, v, fields)
@@ -551,7 +554,7 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				if action == "progress" {
+				if action == "progress" || action == "archive" {
 					setRole(t, creator, "")
 					call(t, creator, http.MethodPatch, path, payload(p.Version), "", http.StatusNotFound, nil)
 					unchanged(t, p.Id, before)
@@ -586,10 +589,14 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 					if updated.LinkedRepositoryIds == nil || len(*updated.LinkedRepositoryIds) != want {
 						t.Fatalf("incorrect link result: %+v", updated)
 					}
-				case "progress":
-					var page publicapi.ProjectReferencePage
-					call(t, creator, http.MethodGet, path+"/references", "", "", http.StatusOK, &page)
-					if len(page.Items) != 1 || page.Items[0].ItemStatus != "done" || page.Items[0].SourceState != "open" {
+				case "progress", "archive":
+					var page publicapi.ProjectItemPage
+					call(t, creator, http.MethodGet, path+"/items", "", "", http.StatusOK, &page)
+					wantStatus := publicapi.ProjectItemStatus("done")
+					if action == "archive" {
+						wantStatus = "todo"
+					}
+					if len(page.Items) != 1 || page.Items[0].Archived != (action == "archive") || page.Items[0].ItemStatus != wantStatus || page.Items[0].SourceState != "open" {
 						t.Fatalf("local progress changed the source state or did not persist: %+v", page)
 					}
 				}
@@ -600,116 +607,97 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 		}
 	})
 
-	for _, legacy := range []bool{true, false} {
-		kind := "references"
-		if legacy {
-			kind = "items"
+	const kind = "items"
+	t.Run(kind, func(t *testing.T) {
+		payload := func(id string, version int64) string {
+			return fmt.Sprintf(`{"sourceType":"issue","sourceId":%q,"expectedVersion":%d}`, id, version)
 		}
-		t.Run(kind, func(t *testing.T) {
-			payload := func(id string, version int64) string {
-				if legacy {
-					return fmt.Sprintf(`{"issueId":%q,"expectedVersion":%d}`, id, version)
-				}
-				return fmt.Sprintf(`{"sourceType":"issue","sourceId":%q,"expectedVersion":%d}`, id, version)
+		seed := func(t *testing.T, key string) (string, string) {
+			t.Helper()
+			p := create(t, key+"-"+kind)
+			path := base + "/" + p.Id + "/" + kind
+			call(t, creator, http.MethodPost, path, payload(localIssue.ID, p.Version), "", http.StatusOK, nil)
+			return p.Id, path
+		}
+		t.Run("add", func(t *testing.T) {
+			p := create(t, "project-test-add-"+kind)
+			path := base + "/" + p.Id + "/" + kind
+			before := snapshot(t, p.Id)
+			body := payload(localIssue.ID, p.Version)
+			call(t, reader, http.MethodPost, path, body, "", http.StatusForbidden, nil)
+			call(t, foreignActor, http.MethodPost, path, body, "", http.StatusNotFound, nil)
+			call(t, creator, http.MethodPost, path, payload(foreignIssue.ID, p.Version), "", http.StatusBadRequest, nil)
+			setRole(t, creator, "")
+			call(t, creator, http.MethodPost, path, body, "", http.StatusNotFound, nil)
+			unchanged(t, p.Id, before)
+			setRole(t, creator, "write")
+			var updated publicapi.Project
+			call(t, creator, http.MethodPost, path, body, "", http.StatusOK, &updated)
+			if updated.Version != 2 || len(snapshot(t, p.Id)) != len(before)+1 {
+				t.Fatalf("add should create one reference and advance the Project: %+v", updated)
 			}
-			seed := func(t *testing.T, key string) (string, string) {
-				t.Helper()
-				p := create(t, key+"-"+kind)
-				path := base + "/" + p.Id + "/" + kind
-				call(t, creator, http.MethodPost, path, payload(localIssue.ID, p.Version), "", http.StatusOK, nil)
-				return p.Id, path
-			}
-			t.Run("add", func(t *testing.T) {
-				p := create(t, "project-test-add-"+kind)
-				path := base + "/" + p.Id + "/" + kind
-				before := snapshot(t, p.Id)
-				body := payload(localIssue.ID, p.Version)
-				call(t, reader, http.MethodPost, path, body, "", http.StatusForbidden, nil)
-				call(t, foreignActor, http.MethodPost, path, body, "", http.StatusNotFound, nil)
-				call(t, creator, http.MethodPost, path, payload(foreignIssue.ID, p.Version), "", http.StatusBadRequest, nil)
-				setRole(t, creator, "")
-				call(t, creator, http.MethodPost, path, body, "", http.StatusNotFound, nil)
-				unchanged(t, p.Id, before)
-				setRole(t, creator, "write")
-				var updated publicapi.Project
-				call(t, creator, http.MethodPost, path, body, "", http.StatusOK, &updated)
-				if updated.Version != 2 || len(snapshot(t, p.Id)) != len(before)+1 {
-					t.Fatalf("add should create one reference and advance the Project: %+v", updated)
-				}
-				stable := snapshot(t, p.Id)
-				want := http.StatusOK
-				if legacy {
-					want = http.StatusConflict
-				}
-				call(t, creator, http.MethodPost, path, body, "", want, nil)
-				unchanged(t, p.Id, stable)
-			})
-			t.Run("list", func(t *testing.T) {
-				pid, path := seed(t, "project-test-list")
-				before := snapshot(t, pid)
-				var page struct {
-					Items []struct {
-						Id, Title, SourceTitle string
-						SourceUnavailable      bool
-					}
-				}
-				call(t, reader, http.MethodGet, path, "", "", http.StatusOK, &page)
-				if len(page.Items) != 1 || page.Items[0].Title != "Assigned issue" && page.Items[0].SourceTitle != "Assigned issue" {
-					t.Fatalf("unexpected list: %+v", page)
-				}
-				call(t, foreignActor, http.MethodGet, path, "", "", http.StatusNotFound, nil)
-				call(t, foreignActor, http.MethodGet, foreignBase+"/"+pid+"/"+kind, "", "", http.StatusNotFound, nil)
-				setRole(t, reader, "")
-				if legacy {
-					call(t, reader, http.MethodGet, path, "", "", http.StatusNotFound, nil)
-				} else {
-					call(t, reader, http.MethodGet, path, "", "", http.StatusOK, &page)
-					if len(page.Items) != 0 {
-						t.Fatalf("source permission loss must redact the projection: %+v", page)
-					}
-				}
-				setRole(t, reader, "read")
-				setMember(t, reader, "removed")
-				call(t, reader, http.MethodGet, path, "", "", http.StatusNotFound, nil)
-				setMember(t, reader, "active")
-				unchanged(t, pid, before)
-			})
-			t.Run("remove", func(t *testing.T) {
-				pid, path := seed(t, "project-test-remove")
-				var page struct{ Items []struct{ Id string } }
-				call(t, creator, http.MethodGet, path, "", "", http.StatusOK, &page)
-				if len(page.Items) != 1 {
-					t.Fatalf("no removal target: %+v", page)
-				}
-				before := snapshot(t, pid)
-				remove := path + "/" + page.Items[0].Id + "?expectedVersion="
-				call(t, reader, http.MethodDelete, remove+"2", "", "", http.StatusForbidden, nil)
-				call(t, foreignActor, http.MethodDelete, remove+"2", "", "", http.StatusNotFound, nil)
-				call(t, creator, http.MethodDelete, remove+"1", "", "", http.StatusConflict, nil)
-				unchanged(t, pid, before)
-				setRole(t, creator, "")
-				if legacy {
-					call(t, creator, http.MethodDelete, remove+"2", "", "", http.StatusNotFound, nil)
-					unchanged(t, pid, before)
-					setRole(t, creator, "write")
-				}
-				var updated publicapi.Project
-				call(t, creator, http.MethodDelete, remove+"2", "", "", http.StatusOK, &updated)
-				if updated.Version != 3 || len(snapshot(t, pid)) != len(before)-1 {
-					t.Fatalf("remove should delete only the reference and advance the Project: %+v", updated)
-				}
-				setRole(t, creator, "write")
-			})
+			stable := snapshot(t, p.Id)
+			want := http.StatusOK
+			call(t, creator, http.MethodPost, path, body, "", want, nil)
+			unchanged(t, p.Id, stable)
 		})
-	}
+		t.Run("list", func(t *testing.T) {
+			pid, path := seed(t, "project-test-list")
+			before := snapshot(t, pid)
+			var page struct {
+				Items []struct {
+					Id, Title, SourceTitle string
+					SourceUnavailable      bool
+				}
+			}
+			call(t, reader, http.MethodGet, path, "", "", http.StatusOK, &page)
+			if len(page.Items) != 1 || page.Items[0].Title != "Assigned issue" && page.Items[0].SourceTitle != "Assigned issue" {
+				t.Fatalf("unexpected list: %+v", page)
+			}
+			call(t, foreignActor, http.MethodGet, path, "", "", http.StatusNotFound, nil)
+			call(t, foreignActor, http.MethodGet, foreignBase+"/"+pid+"/"+kind, "", "", http.StatusNotFound, nil)
+			setRole(t, reader, "")
+
+			call(t, reader, http.MethodGet, path, "", "", http.StatusOK, &page)
+			if len(page.Items) != 0 {
+				t.Fatalf("source permission loss must redact the projection: %+v", page)
+			}
+			setRole(t, reader, "read")
+			setMember(t, reader, "removed")
+			call(t, reader, http.MethodGet, path, "", "", http.StatusNotFound, nil)
+			setMember(t, reader, "active")
+			unchanged(t, pid, before)
+		})
+		t.Run("remove", func(t *testing.T) {
+			pid, path := seed(t, "project-test-remove")
+			var page struct{ Items []struct{ Id string } }
+			call(t, creator, http.MethodGet, path, "", "", http.StatusOK, &page)
+			if len(page.Items) != 1 {
+				t.Fatalf("no removal target: %+v", page)
+			}
+			before := snapshot(t, pid)
+			remove := path + "/" + page.Items[0].Id + "?expectedVersion="
+			call(t, reader, http.MethodDelete, remove+"2", "", "", http.StatusForbidden, nil)
+			call(t, foreignActor, http.MethodDelete, remove+"2", "", "", http.StatusNotFound, nil)
+			call(t, creator, http.MethodDelete, remove+"1", "", "", http.StatusConflict, nil)
+			unchanged(t, pid, before)
+			setRole(t, creator, "")
+			var updated publicapi.Project
+			call(t, creator, http.MethodDelete, remove+"2", "", "", http.StatusOK, &updated)
+			if updated.Version != 3 || len(snapshot(t, pid)) != len(before)-1 {
+				t.Fatalf("remove should delete only the reference and advance the Project: %+v", updated)
+			}
+			setRole(t, creator, "write")
+		})
+	})
 
 	t.Run("inspections", func(t *testing.T) {
 		seed := func(t *testing.T, key string) (string, string) {
 			t.Helper()
 			p := create(t, key)
-			path := base + "/" + p.Id + "/references"
+			path := base + "/" + p.Id + "/items"
 			call(t, creator, http.MethodPost, path, fmt.Sprintf(`{"sourceType":"object","sourceId":%q,"expectedVersion":1}`, work.ID), "", http.StatusOK, nil)
-			var page publicapi.ProjectReferencePage
+			var page publicapi.ProjectItemPage
 			call(t, creator, http.MethodGet, path, "", "", http.StatusOK, &page)
 			if len(page.Items) != 1 {
 				t.Fatalf("missing inspection target: %+v", page)

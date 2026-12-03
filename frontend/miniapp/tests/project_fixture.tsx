@@ -32,8 +32,6 @@ export const project = {
   canEdit: true,
   creatorId: "A",
   version: 3,
-  issueCount: 0,
-  completedIssueCount: 0,
   createdAt: "2026-11-01T00:00:00Z",
   updatedAt: "2026-11-01T00:00:00Z",
 };
@@ -164,7 +162,7 @@ export async function normal(request: Request): Promise<Response> {
   if (path.endsWith("/projects"))
     return Response.json({ items: path.includes(sa) ? [project] : [], nextCursor: "" });
   if (path.endsWith("/projects/" + pid)) return Response.json(project);
-  if (path.endsWith("/references") || path.endsWith("/items") || path.endsWith("/issues"))
+  if (path.endsWith("/items") || path.endsWith("/issues"))
     return Response.json({ items: [], nextCursor: "" });
   if (path === "/api/v1/repositories")
     return Response.json({ items: [repository], nextCursor: "" });

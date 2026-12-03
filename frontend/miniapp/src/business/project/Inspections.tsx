@@ -13,7 +13,7 @@ import { Empty, EmptyHeader, EmptyTitle } from "@/shared/ui/empty";
 
 type Submission = components["schemas"]["InspectionSubmission"];
 const endpoint =
-  "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId}/inspection-submissions";
+  "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items/{itemId}/inspection-submissions";
 
 export function Inspections({
   canSubmit,

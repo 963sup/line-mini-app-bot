@@ -243,7 +243,7 @@ func TestCrossRepositoryClassification(t *testing.T) {
 
 	t.Run("assignment and close reason survive reload and reopen", func(t *testing.T) {
 		reason := "not_planned"
-		update := issuecontract.Update{Content: content, State: "completed", ExpectedVersion: classifiedIssue.Version, CloseReason: &reason, AssigneeIDs: &[]string{actor}}
+		update := issuecontract.Update{Content: content, State: "closed", ExpectedVersion: classifiedIssue.Version, CloseReason: &reason, AssigneeIDs: &[]string{actor}}
 		outsider := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 		update.AssigneeIDs = &[]string{outsider}
 		if _, err := issues.Update(ctx, actor, local, work.ID, update); !errors.Is(err, issuecontract.ErrNotFound) {
@@ -426,7 +426,7 @@ func TestIssueAndMilestoneRoleRevocation(t *testing.T) {
 		t.Fatalf("authorized edit: %+v %v", authored, err)
 	}
 	for _, transition := range []struct{ state, reason string }{
-		{"completed", "completed"}, {"completed", "not_planned"}, {"open", ""},
+		{"closed", "completed"}, {"closed", "not_planned"}, {"open", ""},
 	} {
 		change := issuecontract.Update{Content: content, ExpectedVersion: authored.Version, State: transition.state}
 		if transition.reason != "" {
@@ -1467,7 +1467,7 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 			}{
 				{state: "open", labels: &labelsOn}, {state: "open", labels: &labelsOff},
 				{state: "open", milestone: &mile.ID}, {state: "open", milestone: &nextMilestone.ID}, {state: "open", milestone: &empty},
-				{state: "completed", reason: &reasonDone}, {state: "completed", reason: &reasonDeclined}, {state: "open"},
+				{state: "closed", reason: &reasonDone}, {state: "closed", reason: &reasonDeclined}, {state: "open"},
 			} {
 				before := getIssue()
 				payload := map[string]any{"title": "original", "body": "", "state": change.state, "expectedVersion": before.Version}

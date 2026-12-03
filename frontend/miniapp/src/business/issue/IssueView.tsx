@@ -475,7 +475,7 @@ export function IssueView({
                 />
               </FormField>
             )}
-            {selected?.state === "completed" && (
+            {selected?.state === "closed" && (
               <p>
                 關閉原因：
                 {selected.closeReason === "completed"
@@ -521,13 +521,13 @@ export function IssueView({
                     variant="outline"
                     disabled={busy || needsRefresh}
                     onClick={() =>
-                      selected.state === "completed" ? save("open") : save("completed", "completed")
+                      selected.state === "closed" ? save("open") : save("closed", "completed")
                     }
                   >
-                    {selected.state === "completed" ? "重新開啟" : "以已完成結案"}
+                    {selected.state === "closed" ? "重新開啟" : "以已完成結案"}
                   </Button>
                 )}
-                {selected?.state === "completed" &&
+                {selected?.state === "closed" &&
                   (canEdit || canTriage) &&
                   (["completed", "not_planned"] as const)
                     .filter((reason) => reason !== selected.closeReason)
@@ -537,17 +537,17 @@ export function IssueView({
                         type="button"
                         variant="outline"
                         disabled={busy || needsRefresh}
-                        onClick={() => save("completed", reason)}
+                        onClick={() => save("closed", reason)}
                       >
                         {reason === "completed" ? "改為已完成結案" : "改為不計畫處理結案"}
                       </Button>
                     ))}
-                {selected && (canEdit || canTriage) && selected.state !== "completed" && (
+                {selected && (canEdit || canTriage) && selected.state !== "closed" && (
                   <Button
                     type="button"
                     variant="outline"
                     disabled={busy || needsRefresh}
-                    onClick={() => save("completed", "not_planned")}
+                    onClick={() => save("closed", "not_planned")}
                   >
                     以不計畫處理結案
                   </Button>

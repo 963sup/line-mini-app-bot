@@ -9,9 +9,8 @@ import { Card, CardHeader, CardDescription, CardContent } from "@/shared/ui/card
 import { Skeleton } from "@/shared/ui/skeleton";
 
 const metrics = [
-  ["totalOpenIssues", "所有開啟問題"],
-  ["inProgressIssues", "其中進行中"],
-  ["completedIssues", "已關閉問題"],
+  ["openIssues", "所有開啟問題"],
+  ["closedIssues", "已關閉問題"],
   ["discussions", "討論"],
   ["milestones", "里程碑"],
   ["linkedProjects", "連結專案"],

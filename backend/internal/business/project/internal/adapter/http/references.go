@@ -14,8 +14,8 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 )
 
-func referenceView(ref projectDomainEntity.Reference) publicapi.ProjectReference {
-	out := publicapi.ProjectReference{Id: ref.ID, SourceType: publicapi.ProjectReferenceSourceType(ref.SourceType), SourceId: ref.SourceID, SourceRepositoryId: ref.SourceRepositoryID, SourceUnavailable: ref.SourceUnavailable, SourceTitle: ref.SourceTitle, SourceState: ref.SourceState}
+func referenceView(ref projectDomainEntity.Reference) publicapi.ProjectItem {
+	out := publicapi.ProjectItem{Id: ref.ID, SourceType: publicapi.ProjectItemSourceType(ref.SourceType), SourceId: ref.SourceID, SourceRepositoryId: ref.SourceRepositoryID, SourceUnavailable: ref.SourceUnavailable, SourceTitle: ref.SourceTitle, SourceState: ref.SourceState}
 	out.InspectionMode = "none"
 	if ref.SupportsInspection() {
 		out.InspectionMode = "history_only"
@@ -23,6 +23,7 @@ func referenceView(ref projectDomainEntity.Reference) publicapi.ProjectReference
 			out.InspectionMode = "submit_if_empty"
 		}
 	}
+	out.Archived = ref.Archived
 	out.ItemStatus = publicapi.ProjectItemStatus(ref.ItemStatus)
 	if !ref.SourceUnavailable {
 		if ref.Quantity != "" {
@@ -52,15 +53,15 @@ func (s *projectServer) ListProjectReferences(w http.ResponseWriter, r *http.Req
 	if writeError(w, e) {
 		return
 	}
-	items := make([]publicapi.ProjectReference, 0, len(page.Items))
+	items := make([]publicapi.ProjectItem, 0, len(page.Items))
 	for _, ref := range page.Items {
 		items = append(items, referenceView(ref))
 	}
-	httptransport.WriteJSON(w, 200, publicapi.ProjectReferencePage{Items: items, NextCursor: page.NextCursor})
+	httptransport.WriteJSON(w, 200, publicapi.ProjectItemPage{Items: items, NextCursor: page.NextCursor})
 }
 
 func (s *projectServer) AddProjectReference(w http.ResponseWriter, r *http.Request, ownerType, sid, pid string, _ publicapi.AddProjectReferenceParams) {
-	var input publicapi.ProjectReferenceAddition
+	var input publicapi.ProjectItemAddition
 	if !httptransport.ReadJSON(w, r, &input, "資料無效。") {
 		return
 	}
@@ -95,9 +96,9 @@ func (s *projectServer) GetProjectReferenceState(w http.ResponseWriter, r *http.
 	if p.SourceId != nil {
 		ref.SourceID = *p.SourceId
 	}
-	value, err := readForDelivery(r, func() (publicapi.ProjectReferenceState, error) {
+	value, err := readForDelivery(r, func() (publicapi.ProjectItemState, error) {
 		present, matches, err := s.service.ReferenceState(r.Context(), authentication.UserID(r.Context()), ownerType, ownerID, pid, ref, p.DesiredPresent)
-		return publicapi.ProjectReferenceState{Present: present, Matches: matches}, err
+		return publicapi.ProjectItemState{Present: present, Matches: matches}, err
 	})
 	if !writeError(w, err) {
 		httptransport.WriteJSON(w, http.StatusOK, value)

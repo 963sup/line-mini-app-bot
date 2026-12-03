@@ -901,41 +901,6 @@ export interface paths {
         patch: operations["updateOwnerProject"];
         trace?: never;
     };
-    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Owner-scoped Project; source Repository only supplies authorized read references */
-        get: operations["listOwnerProjectItems"];
-        put?: never;
-        /** Owner-scoped Project; source Repository only supplies authorized read references */
-        post: operations["addOwnerProjectItem"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items/{itemId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Owner-scoped Project; source Repository only supplies authorized read references */
-        delete: operations["removeOwnerProjectItem"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/repositories/{repositoryId}/objects": {
         parameters: {
             query?: never;
@@ -972,7 +937,7 @@ export interface paths {
         patch: operations["updateObject"];
         trace?: never;
     };
-    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references": {
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items": {
         parameters: {
             query?: never;
             header?: never;
@@ -990,7 +955,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId}": {
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items/{itemId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1077,7 +1042,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId}/inspection-submissions": {
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items/{itemId}/inspection-submissions": {
         parameters: {
             query?: never;
             header?: never;
@@ -2170,7 +2135,7 @@ export interface components {
             title: string;
             body: string;
             /** @enum {string} */
-            state: "open" | "in_progress" | "completed";
+            state: "open" | "closed";
             /** Format: int64 */
             version: number;
             /** Format: date-time */
@@ -2197,7 +2162,7 @@ export interface components {
             title: string;
             body: string;
             /** @enum {string} */
-            state: "open" | "in_progress" | "completed";
+            state: "open" | "closed";
             /** Format: int64 */
             expectedVersion: number;
             /** @description Same-repository label IDs. Update omission preserves existing references; [] clears them. Updates require repository contribution rights and expectedVersion. */
@@ -2348,12 +2313,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
-            /** Format: int64 */
-            issueCount: number;
-            /** Format: int64 */
-            completedIssueCount: number;
             ownerId?: components["schemas"]["OwnerId"];
-            /** @description False means source counts/details are unavailable; numeric count fields must not be shown as observed zero. */
+            /** @description Whether the viewer can access the linked default repository. */
             sourceAvailable?: boolean;
             linkedRepositoryIds?: string[];
             defaultRepositoryId?: string;
@@ -2373,6 +2334,7 @@ export interface components {
             itemProgress?: {
                 itemId: string;
                 status: components["schemas"]["ProjectItemStatus"];
+                archived?: boolean;
             };
             settings?: components["schemas"]["ProjectSettings"];
         };
@@ -2381,42 +2343,16 @@ export interface components {
             /** @description Empty when finished. Pages inspect at most twenty candidates and may be empty after filtering; continue while nextCursor is nonempty. */
             nextCursor: string;
         };
-        ProjectItemAddition: {
-            issueId: string;
-            /** Format: int64 */
-            expectedVersion: number;
-        };
-        ProjectItem: {
-            id: string;
-            issueId: string;
-            title: string;
-            /** @enum {string} */
-            state: "open" | "in_progress" | "completed";
-        };
-        ProjectItemPage: {
-            items: components["schemas"]["ProjectItem"][];
-            nextCursor: string;
-        };
         RepositoryStatistics: {
             /**
              * Format: int64
              * @description Distinct visible projects linked to this repository.
              */
             linkedProjects: number;
-            /**
-             * Format: int64
-             * @description All currently open issues, including those in progress.
-             */
-            totalOpenIssues: number;
             /** Format: int64 */
             openIssues: number;
-            /**
-             * Format: int64
-             * @description Subset of totalOpenIssues currently in progress.
-             */
-            inProgressIssues: number;
             /** Format: int64 */
-            completedIssues: number;
+            closedIssues: number;
             /** Format: int64 */
             discussions: number;
             /** Format: int64 */
@@ -2540,7 +2476,7 @@ export interface components {
             /** @description Empty when finished; at most twenty objects per page in document-ID ascending order. */
             nextCursor: string;
         };
-        ProjectReference: {
+        ProjectItem: {
             id: string;
             /** @enum {string} */
             sourceType: "object" | "issue" | "discussion";
@@ -2559,13 +2495,14 @@ export interface components {
              * @enum {string}
              */
             inspectionMode: "none" | "history_only" | "submit_if_empty";
+            archived: boolean;
         };
-        ProjectReferencePage: {
-            items: components["schemas"]["ProjectReference"][];
+        ProjectItemPage: {
+            items: components["schemas"]["ProjectItem"][];
             nextCursor: string;
         };
         /** @description Reference only within the Project source repository. Child objects use their own sourceId. Duplicate source identity is a no-op after current authorization, including retries of an unknown successful add. */
-        ProjectReferenceAddition: {
+        ProjectItemAddition: {
             /** @enum {string} */
             sourceType: "object" | "issue" | "discussion";
             sourceId: string;
@@ -2708,7 +2645,7 @@ export interface components {
         };
         /** @enum {string} */
         CorrectionLifecycleState: "pending" | "approved" | "rejected" | "cancelled" | "stale" | "invalid";
-        ProjectReferenceState: {
+        ProjectItemState: {
             matches: boolean;
             present: boolean;
         };
@@ -7199,7 +7136,7 @@ export interface operations {
         parameters: {
             query?: {
                 cursor?: string;
-                state?: "open" | "in_progress" | "completed";
+                state?: "open" | "closed";
                 query?: string;
             };
             header?: never;
@@ -8136,112 +8073,6 @@ export interface operations {
             503: components["responses"]["ProjectError"];
         };
     };
-    listOwnerProjectItems: {
-        parameters: {
-            query?: {
-                cursor?: string;
-            };
-            header?: never;
-            path: {
-                ownerType: components["parameters"]["ProjectOwnerTypePath"];
-                ownerId: components["parameters"]["ProjectOwnerIdPath"];
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Authorized result; no-store */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProjectItemPage"];
-                };
-            };
-            400: components["responses"]["ProjectError"];
-            401: components["responses"]["ProjectError"];
-            403: components["responses"]["ProjectForbidden"];
-            404: components["responses"]["ProjectError"];
-            409: components["responses"]["ProjectError"];
-            415: components["responses"]["ProjectError"];
-            503: components["responses"]["ProjectError"];
-        };
-    };
-    addOwnerProjectItem: {
-        parameters: {
-            query?: never;
-            header?: {
-                "X-CSRF-Token"?: string;
-            };
-            path: {
-                ownerType: components["parameters"]["ProjectOwnerTypePath"];
-                ownerId: components["parameters"]["ProjectOwnerIdPath"];
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ProjectItemAddition"];
-            };
-        };
-        responses: {
-            /** @description Authorized result; no-store */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Project"];
-                };
-            };
-            400: components["responses"]["ProjectError"];
-            401: components["responses"]["ProjectError"];
-            403: components["responses"]["ProjectForbidden"];
-            404: components["responses"]["ProjectError"];
-            409: components["responses"]["ProjectError"];
-            415: components["responses"]["ProjectError"];
-            503: components["responses"]["ProjectError"];
-        };
-    };
-    removeOwnerProjectItem: {
-        parameters: {
-            query: {
-                expectedVersion: number;
-            };
-            header?: {
-                "X-CSRF-Token"?: string;
-            };
-            path: {
-                ownerType: components["parameters"]["ProjectOwnerTypePath"];
-                ownerId: components["parameters"]["ProjectOwnerIdPath"];
-                id: string;
-                itemId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Authorized result; no-store */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Project"];
-                };
-            };
-            400: components["responses"]["ProjectError"];
-            401: components["responses"]["ProjectError"];
-            403: components["responses"]["ProjectForbidden"];
-            404: components["responses"]["ProjectError"];
-            409: components["responses"]["ProjectError"];
-            415: components["responses"]["ProjectError"];
-            503: components["responses"]["ProjectError"];
-        };
-    };
     listObjects: {
         parameters: {
             query?: {
@@ -8401,7 +8232,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProjectReferencePage"];
+                    "application/json": components["schemas"]["ProjectItemPage"];
                 };
             };
             400: components["responses"]["ProjectError"];
@@ -8428,7 +8259,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProjectReferenceAddition"];
+                "application/json": components["schemas"]["ProjectItemAddition"];
             };
         };
         responses: {
@@ -9095,7 +8926,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProjectReferenceState"];
+                    "application/json": components["schemas"]["ProjectItemState"];
                 };
             };
             400: components["responses"]["ProjectError"];

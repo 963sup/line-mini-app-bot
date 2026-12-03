@@ -44,7 +44,7 @@ func (m *referenceMemory) ChangeReference(_ context.Context, _ projectApplicatio
 	return m.project, nil
 }
 
-func (m *referenceMemory) Progress(context.Context, projectApplicationPort.Scope, *projectDomainEntity.Project) error {
+func (m *referenceMemory) CheckDefaultSource(context.Context, projectApplicationPort.Scope, *projectDomainEntity.Project) error {
 	return nil
 }
 
@@ -60,7 +60,7 @@ func TestReferencePostHasIdentityRetryWithoutCreationHeader(t *testing.T) {
 	Register(mux, svc, referenceAuth{})
 	base := "/api/v1/owners/organization/" + gid + "/projects"
 	body := `{"sourceType":"object","sourceId":"` + strings.Repeat("d", 32) + `","expectedVersion":1}`
-	req := httptest.NewRequest("POST", base+"/"+pid+"/references", strings.NewReader(body))
+	req := httptest.NewRequest("POST", base+"/"+pid+"/items", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, req)
