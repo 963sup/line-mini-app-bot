@@ -17,7 +17,6 @@ type ImportRow = {
 type ImportResult = { objectId?: string; message?: string };
 
 type Result = components["schemas"]["ObjectCandidateResult"];
-export type Candidate = components["schemas"]["ObjectCandidate"];
 
 const messages: Record<Exclude<Result["status"], "completed">, string> = {
   refused: "模型拒絕辨識此文件。",

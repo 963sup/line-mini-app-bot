@@ -385,6 +385,6 @@ export function AttendanceCorrectionsView({ mode }: { mode: Mode }) {
     </>
   );
 }
-export function validID(id: string) {
+function validID(id: string) {
   return /^[A-Za-z0-9_-]{1,128}$/.test(id);
 }
