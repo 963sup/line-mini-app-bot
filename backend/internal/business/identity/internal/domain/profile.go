@@ -122,7 +122,7 @@ func ValidHandle(handle string) bool {
 		"punches",
 		"readyz",
 		"records",
-		"reference-state",
+		"item-state",
 		"references",
 		"refresh",
 		"reject",

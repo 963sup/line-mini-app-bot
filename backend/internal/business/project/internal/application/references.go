@@ -25,18 +25,18 @@ func (s *Service) loadProjectWithSourceScope(ctx context.Context, actor, ownerTy
 	return r, p, nil
 }
 
-func (s *Service) ListReferences(ctx context.Context, actor, ownerType, ownerID, pid, cursor string) (projectApplicationDto.ReferencePage, error) {
+func (s *Service) ListItems(ctx context.Context, actor, ownerType, ownerID, pid, cursor string) (projectApplicationDto.ItemPage, error) {
 	r, _, e := s.loadProjectWithSourceScope(ctx, actor, ownerType, ownerID, pid)
 	if e != nil {
-		return projectApplicationDto.ReferencePage{}, e
+		return projectApplicationDto.ItemPage{}, e
 	}
 	if len(cursor) > 1024 {
-		return projectApplicationDto.ReferencePage{}, projectDomainEntity.ErrInput
+		return projectApplicationDto.ItemPage{}, projectDomainEntity.ErrInput
 	}
-	return s.Store.ListReferences(ctx, r, actor, pid, cursor)
+	return s.Store.ListItems(ctx, r, actor, pid, cursor)
 }
 
-func (s *Service) AddReference(ctx context.Context, actor, ownerType, ownerID, pid string, ref projectDomainEntity.Reference, version int64) (projectDomainEntity.Project, error) {
+func (s *Service) AddItem(ctx context.Context, actor, ownerType, ownerID, pid string, ref projectDomainEntity.Item, version int64) (projectDomainEntity.Project, error) {
 	r, p, e := s.loadProjectWithSourceScope(ctx, actor, ownerType, ownerID, pid)
 	if e != nil {
 		return projectDomainEntity.Project{}, e
@@ -44,7 +44,7 @@ func (s *Service) AddReference(ctx context.Context, actor, ownerType, ownerID, p
 	if !p.CanEdit(actor) {
 		return projectDomainEntity.Project{}, projectDomainEntity.ErrForbidden
 	}
-	if !projectDomainEntity.ValidReference(ref) || version < 1 {
+	if !projectDomainEntity.ValidItemSource(ref) || version < 1 {
 		return projectDomainEntity.Project{}, projectDomainEntity.ErrInput
 	}
 	sourceID := ref.SourceRepositoryID
@@ -60,11 +60,11 @@ func (s *Service) AddReference(ctx context.Context, actor, ownerType, ownerID, p
 		return projectDomainEntity.Project{}, e
 	}
 	ref.SourceRepositoryID = sourceID
-	result, e := s.Store.ChangeReference(ctx, r, actor, pid, ref, true, version)
+	result, e := s.Store.ChangeItem(ctx, r, actor, pid, ref, true, version)
 	return s.committed(ctx, r, result, e)
 }
 
-func (s *Service) RemoveReference(ctx context.Context, actor, ownerType, ownerID, pid, itemID string, version int64) (projectDomainEntity.Project, error) {
+func (s *Service) RemoveItem(ctx context.Context, actor, ownerType, ownerID, pid, itemID string, version int64) (projectDomainEntity.Project, error) {
 	r, p, e := s.loadProjectWithSourceScope(ctx, actor, ownerType, ownerID, pid)
 	if e != nil {
 		return projectDomainEntity.Project{}, e
@@ -75,12 +75,12 @@ func (s *Service) RemoveReference(ctx context.Context, actor, ownerType, ownerID
 	if !projectDomainEntity.ValidID(itemID) || version < 1 {
 		return projectDomainEntity.Project{}, projectDomainEntity.ErrInput
 	}
-	result, e := s.Store.ChangeReference(ctx, r, actor, pid, projectDomainEntity.Reference{ID: itemID}, false, version)
+	result, e := s.Store.ChangeItem(ctx, r, actor, pid, projectDomainEntity.Item{ID: itemID}, false, version)
 	return s.committed(ctx, r, result, e)
 }
 
-// ReferenceState checks the current state, not the outcome of a past request.
-func (s *Service) ReferenceState(ctx context.Context, actor, ownerType, ownerID, pid string, ref projectDomainEntity.Reference, desired bool) (present, matches bool, err error) {
+// ItemState checks the current state, not the outcome of a past request.
+func (s *Service) ItemState(ctx context.Context, actor, ownerType, ownerID, pid string, ref projectDomainEntity.Item, desired bool) (present, matches bool, err error) {
 	r, p, err := s.loadProjectWithSourceScope(ctx, actor, ownerType, ownerID, pid)
 	if err != nil {
 		return false, false, err
@@ -92,13 +92,9 @@ func (s *Service) ReferenceState(ctx context.Context, actor, ownerType, ownerID,
 		if !projectDomainEntity.ValidID(ref.ID) || ref.SourceRepositoryID != "" || ref.SourceType != "" || ref.SourceID != "" {
 			return false, false, projectDomainEntity.ErrInput
 		}
-	} else if !projectDomainEntity.ValidReference(ref) || !projectDomainEntity.ValidID(ref.SourceRepositoryID) {
+	} else if !projectDomainEntity.ValidItemSource(ref) || !projectDomainEntity.ValidID(ref.SourceRepositoryID) {
 		return false, false, projectDomainEntity.ErrInput
 	}
-	store, ok := s.Store.(projectApplicationPort.ReferenceStateStore)
-	if !ok {
-		return false, false, projectDomainEntity.ErrUnavailable
-	}
-	present, err = store.ReferencePresent(ctx, r, actor, pid, ref)
+	present, err = s.Store.ItemPresent(ctx, r, actor, pid, ref)
 	return present, err == nil && present == desired, err
 }

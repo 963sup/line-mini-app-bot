@@ -90,28 +90,28 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	if _, err := root.Collection("organizations").Doc(gid).Collection("projects").Doc(project.ID).Update(ctx, []firestore.Update{{Path: "baseRole", Value: "read"}}); err != nil {
 		t.Fatal(err)
 	}
-	project, e = svc.AddReference(ctx, projectOwner, "organization", gid, project.ID, projectDomainEntity.Reference{SourceType: "issue", SourceID: iid}, project.Version)
+	project, e = svc.AddItem(ctx, projectOwner, "organization", gid, project.ID, projectDomainEntity.Item{SourceType: "issue", SourceID: iid}, project.Version)
 	if e != nil {
 		t.Fatal(e)
 	}
-	oldItems, e := svc.ListReferences(ctx, projectOwner, "organization", gid, project.ID, "")
+	oldItems, e := svc.ListItems(ctx, projectOwner, "organization", gid, project.ID, "")
 	if e != nil {
 		t.Fatal(e)
 	}
 	oldIssueID := oldItems.Items[0].ID
-	refs := []projectDomainEntity.Reference{{SourceType: "issue", SourceID: iid}, {SourceType: "object", SourceID: oid}, {SourceType: "object", SourceID: sid}, {SourceType: "discussion", SourceID: did}}
+	refs := []projectDomainEntity.Item{{SourceType: "issue", SourceID: iid}, {SourceType: "object", SourceID: oid}, {SourceType: "object", SourceID: sid}, {SourceType: "discussion", SourceID: did}}
 	for _, ref := range refs {
 		priorVersion := project.Version
-		project, e = svc.AddReference(ctx, projectOwner, "organization", gid, project.ID, ref, project.Version)
+		project, e = svc.AddItem(ctx, projectOwner, "organization", gid, project.ID, ref, project.Version)
 		if e != nil {
 			t.Fatal(ref, e)
 		}
-		replay, e := svc.AddReference(ctx, projectOwner, "organization", gid, project.ID, ref, priorVersion)
+		replay, e := svc.AddItem(ctx, projectOwner, "organization", gid, project.ID, ref, priorVersion)
 		if e != nil || replay.Version != project.Version {
 			t.Fatal("unknown retry", replay, e)
 		}
 	}
-	page, e := svc.ListReferences(ctx, projectOwner, "organization", gid, project.ID, "")
+	page, e := svc.ListItems(ctx, projectOwner, "organization", gid, project.ID, "")
 	if e != nil || len(page.Items) != 4 {
 		t.Fatal(page, e)
 	}
@@ -150,7 +150,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 			if _, err := item.Ref.Update(ctx, []firestore.Update{{Path: field, Value: invalid}}); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := svc.ListReferences(ctx, projectOwner, "organization", gid, project.ID, ""); !errors.Is(err, projectDomainEntity.ErrUnavailable) {
+			if _, err := svc.ListItems(ctx, projectOwner, "organization", gid, project.ID, ""); !errors.Is(err, projectDomainEntity.ErrUnavailable) {
 				t.Fatalf("list with invalid %s: %v", field, err)
 			}
 			if _, err := svc.Update(ctx, projectOwner, "organization", gid, project.ID, projectDomainEntity.Update{Content: projectDomainEntity.Content{Title: project.Title, Body: project.Body}, ExpectedVersion: project.Version, ItemID: item.Ref.ID, ItemStatus: "done"}); !errors.Is(err, projectDomainEntity.ErrUnavailable) {
@@ -179,7 +179,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	if _, e = object.Update(ctx, []firestore.Update{{Path: "name", Value: "Latest Fiber"}, {Path: "completedQuantity", Value: "60"}}); e != nil {
 		t.Fatal(e)
 	}
-	page, e = svc.ListReferences(ctx, projectMember, "organization", gid, project.ID, "")
+	page, e = svc.ListItems(ctx, projectMember, "organization", gid, project.ID, "")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -192,13 +192,13 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	if e != nil || !reflect.DeepEqual(before.Data(), after.Data()) || !before.UpdateTime.Equal(after.UpdateTime) {
 		t.Fatal("read wrote Project", e)
 	}
-	if _, e = svc.AddReference(ctx, projectMember, "organization", gid, project.ID, refs[0], 1); !errors.Is(e, projectDomainEntity.ErrForbidden) {
+	if _, e = svc.AddItem(ctx, projectMember, "organization", gid, project.ID, refs[0], 1); !errors.Is(e, projectDomainEntity.ErrForbidden) {
 		t.Fatal("duplicate owner bypass", e)
 	}
-	if _, e = svc.AddReference(ctx, projectOwner, "organization", gid, project.ID, projectDomainEntity.Reference{SourceType: "subobject", SourceID: sid}, project.Version); e == nil {
+	if _, e = svc.AddItem(ctx, projectOwner, "organization", gid, project.ID, projectDomainEntity.Item{SourceType: "subobject", SourceID: sid}, project.Version); e == nil {
 		t.Fatal("obsolete source type was accepted")
 	}
-	if _, e = svc.AddReference(ctx, projectOwner, "organization", gid, project.ID, projectDomainEntity.Reference{SourceType: "object", SourceID: strings.Repeat("1", 32)}, project.Version); e == nil {
+	if _, e = svc.AddItem(ctx, projectOwner, "organization", gid, project.ID, projectDomainEntity.Item{SourceType: "object", SourceID: strings.Repeat("1", 32)}, project.Version); e == nil {
 		t.Fatal("foreign source")
 	}
 
@@ -208,7 +208,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 		if _, e = repository.Collection("objects").Doc(sourceID).Set(ctx, map[string]any{"schemaVersion": 2, "id": sourceID, "repositoryId": rid, "name": "Extra", "type": "non_work", "quantity": "1", "unit": "SET"}); e != nil {
 			t.Fatal(e)
 		}
-		project, e = svc.AddReference(ctx, projectOwner, "organization", gid, project.ID, projectDomainEntity.Reference{SourceType: "object", SourceID: sourceID}, project.Version)
+		project, e = svc.AddItem(ctx, projectOwner, "organization", gid, project.ID, projectDomainEntity.Item{SourceType: "object", SourceID: sourceID}, project.Version)
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -217,7 +217,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	if _, err := repository.Update(ctx, []firestore.Update{{Path: "status", Value: "DELETED"}}); err != nil {
 		t.Fatal(err)
 	}
-	hiddenPage, err := svc.ListReferences(ctx, projectMember, "organization", gid, project.ID, "")
+	hiddenPage, err := svc.ListItems(ctx, projectMember, "organization", gid, project.ID, "")
 	if err != nil || len(hiddenPage.Items) != 0 || hiddenPage.NextCursor != "" {
 		t.Fatalf("more than a page of revoked sources exposed rows or continuation: %+v, %v", hiddenPage, err)
 	}
@@ -228,13 +228,13 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	// Remove pagination fixtures while keeping the four original references.
 	cursor := ""
 	for {
-		page, e := svc.ListReferences(ctx, projectOwner, "organization", gid, project.ID, cursor)
+		page, e := svc.ListItems(ctx, projectOwner, "organization", gid, project.ID, cursor)
 		if e != nil {
 			t.Fatal(e)
 		}
 		for _, ref := range page.Items {
 			if ref.SourceType == "object" && ref.SourceID != oid && ref.SourceID != sid {
-				project, e = svc.RemoveReference(ctx, projectOwner, "organization", gid, project.ID, ref.ID, project.Version)
+				project, e = svc.RemoveItem(ctx, projectOwner, "organization", gid, project.ID, ref.ID, project.Version)
 				if e != nil {
 					t.Fatal(e)
 				}
@@ -248,7 +248,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	if _, e = object.Update(ctx, []firestore.Update{{Path: "quantity", Value: "NaN"}}); e != nil {
 		t.Fatal(e)
 	}
-	page, e = svc.ListReferences(ctx, projectOwner, "organization", gid, project.ID, "")
+	page, e = svc.ListItems(ctx, projectOwner, "organization", gid, project.ID, "")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -263,7 +263,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	if _, e = discussion.Delete(ctx); e != nil {
 		t.Fatal(e)
 	}
-	page, e = svc.ListReferences(ctx, projectOwner, "organization", gid, project.ID, "")
+	page, e = svc.ListItems(ctx, projectOwner, "organization", gid, project.ID, "")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -289,8 +289,8 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	if e := SeedTestCollaboration(t, ctx, client, root.ID, secondID, projectOwner, "read"); e != nil {
 		t.Fatal(e)
 	}
-	secondRef := projectDomainEntity.Reference{SourceRepositoryID: secondID, SourceType: "issue", SourceID: iid}
-	if _, e = svc.AddReference(ctx, projectOwner, "organization", gid, project.ID, secondRef, project.Version); !errors.Is(e, projectDomainEntity.ErrForbidden) {
+	secondRef := projectDomainEntity.Item{SourceRepositoryID: secondID, SourceType: "issue", SourceID: iid}
+	if _, e = svc.AddItem(ctx, projectOwner, "organization", gid, project.ID, secondRef, project.Version); !errors.Is(e, projectDomainEntity.ErrForbidden) {
 		t.Fatalf("unlinked source: %v", e)
 	}
 	project, e = svc.Update(ctx, projectOwner, "organization", gid, project.ID, projectDomainEntity.Update{Content: projectDomainEntity.Content{Title: project.Title, Body: project.Body}, ExpectedVersion: project.Version, LinkRepositoryID: secondID})
@@ -301,7 +301,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	if e = SeedTestCollaboration(t, ctx, client, root.ID, secondID, projectOwner, ""); e != nil {
 		t.Fatal(e)
 	}
-	if _, e = svc.AddReference(ctx, projectOwner, "organization", gid, project.ID, secondRef, project.Version); !errors.Is(e, projectcontract.ErrNotFound) {
+	if _, e = svc.AddItem(ctx, projectOwner, "organization", gid, project.ID, secondRef, project.Version); !errors.Is(e, projectcontract.ErrNotFound) {
 		t.Fatalf("source qualification required at commit: %v", e)
 	}
 	projectRef := root.Collection("organizations").Doc(gid).Collection("projects").Doc(project.ID)
@@ -312,11 +312,11 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	if e = SeedTestCollaboration(t, ctx, client, root.ID, secondID, projectOwner, "read"); e != nil {
 		t.Fatal(e)
 	}
-	project, e = svc.AddReference(ctx, projectOwner, "organization", gid, project.ID, secondRef, project.Version)
+	project, e = svc.AddItem(ctx, projectOwner, "organization", gid, project.ID, secondRef, project.Version)
 	if e != nil {
 		t.Fatal(e)
 	}
-	page, e = svc.ListReferences(ctx, projectOwner, "organization", gid, project.ID, "")
+	page, e = svc.ListItems(ctx, projectOwner, "organization", gid, project.ID, "")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -337,7 +337,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	other, e = svc.AddReference(ctx, projectOwner, "organization", gid, other.ID, secondRef, other.Version)
+	other, e = svc.AddItem(ctx, projectOwner, "organization", gid, other.ID, secondRef, other.Version)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -349,8 +349,8 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	if _, e = second.Collection("objects").Doc(oid).Update(ctx, []firestore.Update{{Path: "repositoryId", Value: secondID}, {Path: "version", Value: int64(1)}}); e != nil {
 		t.Fatal(e)
 	}
-	objRef := projectDomainEntity.Reference{SourceRepositoryID: secondID, SourceType: "object", SourceID: oid}
-	project, e = svc.AddReference(ctx, projectOwner, "organization", gid, project.ID, objRef, project.Version)
+	objRef := projectDomainEntity.Item{SourceRepositoryID: secondID, SourceType: "object", SourceID: oid}
+	project, e = svc.AddItem(ctx, projectOwner, "organization", gid, project.ID, objRef, project.Version)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -382,7 +382,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	if e != nil || saved.Data()["latestInspectionId"] != nil {
 		t.Fatal("rejected submission changed pointer", e)
 	}
-	project, e = svc.RemoveReference(ctx, projectOwner, "organization", gid, project.ID, inspectionItem.ID, project.Version)
+	project, e = svc.RemoveItem(ctx, projectOwner, "organization", gid, project.ID, inspectionItem.ID, project.Version)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -394,7 +394,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 		t.Fatal(e)
 	}
 	for board, want := range map[string]string{project.ID: "done", other.ID: "todo"} {
-		items, e := svc.ListReferences(ctx, projectOwner, "organization", gid, board, "")
+		items, e := svc.ListItems(ctx, projectOwner, "organization", gid, board, "")
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -415,7 +415,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	page, e = svc.ListReferences(ctx, projectOwner, "organization", gid, project.ID, "")
+	page, e = svc.ListItems(ctx, projectOwner, "organization", gid, project.ID, "")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -424,7 +424,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 			t.Fatal("unlinked preview", ref)
 		}
 	}
-	project, e = svc.RemoveReference(ctx, projectOwner, "organization", gid, project.ID, secondItem, project.Version)
+	project, e = svc.RemoveItem(ctx, projectOwner, "organization", gid, project.ID, secondItem, project.Version)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -448,7 +448,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	if _, e = svc.Inspections(ctx, projectOwner, "organization", gid, project.ID, ids["child"], &note); !errors.Is(e, projectDomainEntity.ErrInspectionPending) {
 		t.Fatal(e)
 	}
-	if _, e = svc.RemoveReference(ctx, projectOwner, "organization", gid, project.ID, ids["child"], project.Version); !errors.Is(e, projectDomainEntity.ErrInspectionHistory) {
+	if _, e = svc.RemoveItem(ctx, projectOwner, "organization", gid, project.ID, ids["child"], project.Version); !errors.Is(e, projectDomainEntity.ErrInspectionHistory) {
 		t.Fatal(e)
 	}
 	afterSource, e := sub.Get(ctx)
@@ -472,19 +472,19 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	if _, e = svc.Inspections(ctx, projectMember, "organization", gid, project.ID, ids["child"], nil); !errors.Is(e, projectcontract.ErrNotFound) {
 		t.Fatal("revoked inspection readable", e)
 	}
-	page, e = svc.ListReferences(ctx, projectOwner, "organization", gid, project.ID, "")
+	page, e = svc.ListItems(ctx, projectOwner, "organization", gid, project.ID, "")
 	if e != nil || len(page.Items) != 0 || page.NextCursor != "" {
 		t.Fatal("revoked reference identity or pagination disclosed", page, e)
 	}
-	if _, e = svc.AddReference(ctx, projectOwner, "organization", gid, project.ID, refs[0], project.Version); !errors.Is(e, projectcontract.ErrNotFound) {
+	if _, e = svc.AddItem(ctx, projectOwner, "organization", gid, project.ID, refs[0], project.Version); !errors.Is(e, projectcontract.ErrNotFound) {
 		t.Fatal("revoked duplicate", e)
 	}
 	version := project.Version
-	project, e = svc.RemoveReference(ctx, projectOwner, "organization", gid, project.ID, ids["object"], version)
+	project, e = svc.RemoveItem(ctx, projectOwner, "organization", gid, project.ID, ids["object"], version)
 	if e != nil {
 		t.Fatal("cannot remove revoked", e)
 	}
-	retry, e := svc.RemoveReference(ctx, projectOwner, "organization", gid, project.ID, ids["object"], version)
+	retry, e := svc.RemoveItem(ctx, projectOwner, "organization", gid, project.ID, ids["object"], version)
 	if e != nil || retry.Version != project.Version {
 		t.Fatal("remove retry", retry, e)
 	}

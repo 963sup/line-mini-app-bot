@@ -154,14 +154,14 @@ test("unknown reference add retains body after forbidden retry and blocks metada
       await flush();
     });
     assert.equal(metadataWrites, 0);
-    await f.click("重試原引用操作");
+    await f.click("重試原項目操作");
     assert.equal(
       [...document.querySelectorAll<HTMLButtonElement>("button")].find(
         (node) => node.textContent === "Group B",
       )!.disabled,
       true,
     );
-    await f.click("重試原引用操作");
+    await f.click("重試原項目操作");
     assert.equal(attempts.length, 3);
     assert.deepEqual(attempts[0], attempts[1]);
     assert.deepEqual(attempts[0], attempts[2]);
@@ -209,7 +209,7 @@ test("unavailable source strips all old display payload but owner can remove ref
       ),
     );
     await f.click("移出專案：不可讀取的物件");
-    await f.click("重試原引用操作");
+    await f.click("重試原項目操作");
     assert.equal(deletes.length, 2);
     assert.equal(deletes[0], deletes[1]);
     assert.equal(new URL(deletes[0]).searchParams.get("expectedVersion"), "3");
@@ -443,7 +443,7 @@ test("unknown committed reference can be reconciled after source permission loss
           { status: 403 },
         );
       }
-      if (path.endsWith("/reference-state")) {
+      if (path.endsWith("/item-state")) {
         const query = new URL(request.url).searchParams;
         assert.equal(query.get("sourceId"), sourceId);
         assert.equal(query.get("desiredPresent"), "true");
@@ -469,8 +469,8 @@ test("unknown committed reference can be reconciled after source permission loss
   try {
     await f.select("選擇既有", sourceId);
     await f.click("加入專案");
-    await f.click("重試原引用操作");
-    await f.click("核對引用結果");
+    await f.click("重試原項目操作");
+    await f.click("核對項目結果");
     assert.equal(posts, 2);
     assert.ok(!document.body.textContent!.includes("不應顯示的來源"));
     await f.click("移出專案：不可讀取的問題");

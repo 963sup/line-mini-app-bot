@@ -25,11 +25,11 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 )
 
-func itemReference(d itemDocument) projectDomainEntity.Reference {
-	return projectDomainEntity.Reference{Archived: d.Archived, ItemStatus: d.ItemStatus, ID: d.ID, SourceRepositoryID: d.SourceRepositoryID, SourceType: d.SourceType, SourceID: d.SourceID}
+func itemReference(d itemDocument) projectDomainEntity.Item {
+	return projectDomainEntity.Item{Archived: d.Archived, ItemStatus: d.ItemStatus, ID: d.ID, SourceRepositoryID: d.SourceRepositoryID, SourceType: d.SourceType, SourceID: d.SourceID}
 }
 
-func referenceID(pid string, r projectDomainEntity.Reference) string {
+func referenceID(pid string, r projectDomainEntity.Item) string {
 	return firestorekey.JSONDigest([]string{"project-repository-reference", pid, r.SourceRepositoryID, r.SourceType, "", r.SourceID})[:32]
 }
 
@@ -47,9 +47,9 @@ func (s *Store) checkSourceRepository(tx *firestore.Transaction, actor string, s
 	return nil
 }
 
-func (s *Store) sourceReference(tx *firestore.Transaction, actor string, source projectDomainEntity.Source, ref projectDomainEntity.Reference) (projectDomainEntity.Reference, error) {
+func (s *Store) sourceReference(tx *firestore.Transaction, actor string, source projectDomainEntity.Source, ref projectDomainEntity.Item) (projectDomainEntity.Item, error) {
 	if err := s.checkSourceRepository(tx, actor, source); err != nil {
-		return projectDomainEntity.Reference{}, err
+		return projectDomainEntity.Item{}, err
 	}
 	ref.SourceRepositoryID = source.ID
 	return s.readReference(tx, ref)
@@ -62,7 +62,7 @@ func referenceReadPermission(kind string) auth.RepositoryPermission {
 	return auth.ViewRepository
 }
 
-func (s *Store) readReference(tx *firestore.Transaction, ref projectDomainEntity.Reference) (projectDomainEntity.Reference, error) {
+func (s *Store) readReference(tx *firestore.Transaction, ref projectDomainEntity.Item) (projectDomainEntity.Item, error) {
 	if ref.SourceType == "issue" {
 		if s.Sources.Issue == nil {
 			return ref, projectDomainEntity.ErrUnavailable
@@ -76,25 +76,25 @@ func (s *Store) readReference(tx *firestore.Transaction, ref projectDomainEntity
 	}
 	if ref.SourceType == "discussion" {
 		if s.Sources.Discussion == nil {
-			return projectDomainEntity.Reference{}, projectDomainEntity.ErrUnavailable
+			return projectDomainEntity.Item{}, projectDomainEntity.ErrUnavailable
 		}
 		title, err := s.Sources.Discussion(tx, s.channel(), ref.SourceRepositoryID, ref.SourceID)
 		ref.SourceTitle = title
 		return ref, err
 	}
 	if s.Sources.Object == nil {
-		return projectDomainEntity.Reference{}, projectDomainEntity.ErrUnavailable
+		return projectDomainEntity.Item{}, projectDomainEntity.ErrUnavailable
 	}
 	obj, err := s.Sources.Object(tx, s.channel(), ref.SourceRepositoryID, ref.SourceID)
 	if err != nil {
-		return projectDomainEntity.Reference{}, err
+		return projectDomainEntity.Item{}, err
 	}
 	ref.SourceVersion, ref.SourceTitle, ref.SourceState = obj.Version, obj.Name, obj.Status
 	ref.Quantity, ref.Unit, ref.CompletedQuantity, ref.Type = obj.Quantity, obj.Unit, obj.CompletedQuantity, obj.Type
 	return ref, nil
 }
 
-func (s *Store) ListReferences(ctx context.Context, r projectApplicationPort.Scope, actor, pid, token string) (result projectApplicationDto.ReferencePage, err error) {
+func (s *Store) ListItems(ctx context.Context, r projectApplicationPort.Scope, actor, pid, token string) (result projectApplicationDto.ItemPage, err error) {
 	defer func() { err = firestoreutil.NormalizeContextError(err) }()
 	if !s.ready() {
 		return result, projectDomainEntity.ErrUnavailable
@@ -110,7 +110,7 @@ func (s *Store) ListReferences(ctx context.Context, r projectApplicationPort.Sco
 		return result, projectDomainEntity.ErrUnavailable
 	}
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		result = projectApplicationDto.ReferencePage{Items: []projectDomainEntity.Reference{}}
+		result = projectApplicationDto.ItemPage{Items: []projectDomainEntity.Item{}}
 		snap, e := tx.Get(parent)
 		if _, e = s.readProject(tx, snap, e, r); e != nil {
 			return e
@@ -170,12 +170,12 @@ func (s *Store) ListReferences(ctx context.Context, r projectApplicationPort.Sco
 		}
 	}, firestore.ReadOnly)
 	if err != nil {
-		return projectApplicationDto.ReferencePage{}, err
+		return projectApplicationDto.ItemPage{}, err
 	}
 	return result, nil
 }
 
-func (s *Store) ChangeReference(ctx context.Context, r projectApplicationPort.Scope, actor, pid string, ref projectDomainEntity.Reference, add bool, version int64) (result projectDomainEntity.Project, err error) {
+func (s *Store) ChangeItem(ctx context.Context, r projectApplicationPort.Scope, actor, pid string, ref projectDomainEntity.Item, add bool, version int64) (result projectDomainEntity.Project, err error) {
 	defer func() { err = firestoreutil.NormalizeContextError(err) }()
 	if !s.ready() {
 		return result, projectDomainEntity.ErrUnavailable
@@ -264,8 +264,8 @@ func (s *Store) ChangeReference(ctx context.Context, r projectApplicationPort.Sc
 	return writeoutcome.AfterCommit(s.Get(ctx, r, pid))
 }
 
-// ReferencePresent rechecks owner and creator in the same read transaction.
-func (s *Store) ReferencePresent(ctx context.Context, r projectApplicationPort.Scope, actor, pid string, ref projectDomainEntity.Reference) (present bool, err error) {
+// ItemPresent rechecks owner and creator in the same read transaction.
+func (s *Store) ItemPresent(ctx context.Context, r projectApplicationPort.Scope, actor, pid string, ref projectDomainEntity.Item) (present bool, err error) {
 	defer func() { err = firestoreutil.NormalizeContextError(err) }()
 	if !s.ready() {
 		return false, projectDomainEntity.ErrUnavailable

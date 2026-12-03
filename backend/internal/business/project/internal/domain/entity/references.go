@@ -1,7 +1,7 @@
 package entity
 
-// Reference retains source identity only; display fields are resolved for each read.
-type Reference struct {
+// Item retains source identity only; display fields are resolved for each read.
+type Item struct {
 	Archived                                                          bool
 	ItemStatus                                                        string
 	SourceVersion                                                     int64
@@ -16,11 +16,11 @@ func ValidItemStatus(status string) bool {
 	return status == InitialItemStatus || status == "in_progress" || status == "done"
 }
 
-func (r Reference) SupportsInspection() bool {
+func (r Item) SupportsInspection() bool {
 	return r.SourceType == "object"
 }
 
-func ValidReference(r Reference) bool {
+func ValidItemSource(r Item) bool {
 	if !ValidID(r.SourceID) {
 		return false
 	}

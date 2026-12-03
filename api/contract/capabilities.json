@@ -1494,13 +1494,13 @@
       ]
     },
     {
-      "operationId": "getProjectReferenceState",
+      "operationId": "getProjectItemState",
       "audience": "public",
       "method": "GET",
-      "path": "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/reference-state",
+      "path": "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/item-state",
       "owner": "project.items",
       "adapter": "backend/internal/business/project/internal/adapter/http/references.go",
-      "handler": "GetProjectReferenceState",
+      "handler": "GetProjectItemState",
       "core": "backend/internal/business/project/internal/domain/entity/references.go",
       "specification": "docs/design/project.md",
       "consumers": [
@@ -1508,13 +1508,13 @@
       ]
     },
     {
-      "operationId": "listProjectReferences",
+      "operationId": "listProjectItems",
       "audience": "public",
       "method": "GET",
       "path": "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items",
       "owner": "project.items",
       "adapter": "backend/internal/business/project/internal/adapter/http/references.go",
-      "handler": "ListProjectReferences",
+      "handler": "ListProjectItems",
       "core": "backend/internal/business/project/internal/domain/entity/references.go",
       "specification": "docs/design/project.md",
       "consumers": [
@@ -1523,13 +1523,13 @@
       ]
     },
     {
-      "operationId": "addProjectReference",
+      "operationId": "addProjectItem",
       "audience": "public",
       "method": "POST",
       "path": "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items",
       "owner": "project.items",
       "adapter": "backend/internal/business/project/internal/adapter/http/references.go",
-      "handler": "AddProjectReference",
+      "handler": "AddProjectItem",
       "core": "backend/internal/business/project/internal/domain/entity/references.go",
       "specification": "docs/design/project.md",
       "consumers": [
@@ -1537,13 +1537,13 @@
       ]
     },
     {
-      "operationId": "removeProjectReference",
+      "operationId": "removeProjectItem",
       "audience": "public",
       "method": "DELETE",
       "path": "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items/{itemId}",
       "owner": "project.items",
       "adapter": "backend/internal/business/project/internal/adapter/http/references.go",
-      "handler": "RemoveProjectReference",
+      "handler": "RemoveProjectItem",
       "core": "backend/internal/business/project/internal/domain/entity/references.go",
       "specification": "docs/design/project.md",
       "consumers": [

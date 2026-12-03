@@ -203,8 +203,8 @@
     "/api/v1/repositories/{repositoryId}/wiki-pages/{id}/revisions": {
       "$ref": "./repository/wiki.yaml#/paths/~1api~1v1~1repositories~1{repositoryId}~1wiki-pages~1{id}~1revisions"
     },
-    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/reference-state": {
-      "$ref": "./project/items.yaml#/paths/~1api~1v1~1owners~1{ownerType}~1{ownerId}~1projects~1{id}~1reference-state"
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/item-state": {
+      "$ref": "./project/items.yaml#/paths/~1api~1v1~1owners~1{ownerType}~1{ownerId}~1projects~1{id}~1item-state"
     },
     "/api/v1/me/organization-context": {
       "$ref": "./organization/context.yaml#/paths/~1api~1v1~1me~1organization-context"

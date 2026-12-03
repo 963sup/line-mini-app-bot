@@ -36,9 +36,9 @@ func (m *referenceMemory) Get(context.Context, projectApplicationPort.Scope, str
 	return m.project, nil
 }
 
-func (m *referenceMemory) ChangeReference(_ context.Context, _ projectApplicationPort.Scope, _, _ string, ref projectDomainEntity.Reference, _ bool, _ int64) (projectDomainEntity.Project, error) {
+func (m *referenceMemory) ChangeItem(_ context.Context, _ projectApplicationPort.Scope, _, _ string, ref projectDomainEntity.Item, _ bool, _ int64) (projectDomainEntity.Project, error) {
 	m.calls++
-	if !projectDomainEntity.ValidReference(ref) {
+	if !projectDomainEntity.ValidItemSource(ref) {
 		return projectDomainEntity.Project{}, projectDomainEntity.ErrInput
 	}
 	return m.project, nil
@@ -48,7 +48,7 @@ func (m *referenceMemory) CheckDefaultSource(context.Context, projectApplication
 	return nil
 }
 
-func (m *referenceMemory) ReferencePresent(context.Context, projectApplicationPort.Scope, string, string, projectDomainEntity.Reference) (bool, error) {
+func (m *referenceMemory) ItemPresent(context.Context, projectApplicationPort.Scope, string, string, projectDomainEntity.Item) (bool, error) {
 	return true, nil
 }
 
@@ -74,7 +74,7 @@ func TestReferencePostHasIdentityRetryWithoutCreationHeader(t *testing.T) {
 	if w.Code != 400 || m.calls != 1 {
 		t.Fatal("project creation lost key requirement", w.Code)
 	}
-	req = httptest.NewRequest("GET", base+"/"+pid+"/reference-state?itemId="+strings.Repeat("d", 32)+"&desiredPresent=true", nil)
+	req = httptest.NewRequest("GET", base+"/"+pid+"/item-state?itemId="+strings.Repeat("d", 32)+"&desiredPresent=true", nil)
 	w = httptest.NewRecorder()
 	mux.ServeHTTP(w, req)
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"matches":true`) || w.Header().Get("Cache-Control") != "no-store" {
@@ -90,8 +90,8 @@ func TestReferenceInspectionModes(t *testing.T) {
 	}{
 		{"object", false, "submit_if_empty"}, {"object", true, "history_only"}, {"discussion", false, "none"}, {"issue", false, "none"},
 	} {
-		ref := projectDomainEntity.Reference{SourceType: tc.kind, SourceUnavailable: tc.unavailable}
-		if got := referenceView(ref).InspectionMode; string(got) != tc.want {
+		ref := projectDomainEntity.Item{SourceType: tc.kind, SourceUnavailable: tc.unavailable}
+		if got := itemView(ref).InspectionMode; string(got) != tc.want {
 			t.Errorf("%s unavailable=%t: %s", tc.kind, tc.unavailable, got)
 		}
 	}

@@ -56,7 +56,7 @@ func Register(mux *http.ServeMux, service *projectapp.Service, auth Authenticato
 			authenticate := auth.Authenticate
 			if r.Method == http.MethodGet || r.Method == http.MethodHead {
 				switch {
-				case strings.HasSuffix(r.URL.Path, "/grants"), strings.HasSuffix(r.URL.Path, "/reference-state"), strings.HasSuffix(r.URL.Path, "/inspection-submissions"):
+				case strings.HasSuffix(r.URL.Path, "/grants"), strings.HasSuffix(r.URL.Path, "/item-state"), strings.HasSuffix(r.URL.Path, "/inspection-submissions"):
 				default:
 					authenticate = func(w http.ResponseWriter, r *http.Request) (string, string, bool) {
 						return httptransport.AuthenticatePublicRead(auth, w, r)

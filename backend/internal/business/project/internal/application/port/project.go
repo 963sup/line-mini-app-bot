@@ -19,13 +19,14 @@ type Store interface {
 
 	CheckDefaultSource(context.Context, Scope, *projectDomainEntity.Project) error
 	Inspections(context.Context, Scope, string, string, string) ([]projectDomainEntity.InspectionSubmission, error)
-	ListReferences(context.Context, Scope, string, string, string) (projectApplicationDto.ReferencePage, error)
-	ChangeReference(context.Context, Scope, string, string, projectDomainEntity.Reference, bool, int64) (projectDomainEntity.Project, error)
+	ListItems(context.Context, Scope, string, string, string) (projectApplicationDto.ItemPage, error)
+	ItemPresent(context.Context, Scope, string, string, projectDomainEntity.Item) (bool, error)
+	ChangeItem(context.Context, Scope, string, string, projectDomainEntity.Item, bool, int64) (projectDomainEntity.Project, error)
 }
 
 type UpdateWork interface {
 	Current() (projectDomainEntity.Project, error)
-	ReadItem(id string) (projectDomainEntity.Reference, error)
+	ReadItem(id string) (projectDomainEntity.Item, error)
 	RepositoryLinked(id string) (bool, error)
 	CheckLinkSource(id string) error
 	Save(actor string, previous, updated projectDomainEntity.Project, changes UpdateWrites) error

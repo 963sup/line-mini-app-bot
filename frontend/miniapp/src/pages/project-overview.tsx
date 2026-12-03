@@ -86,7 +86,7 @@ export default function ProjectOverview() {
         </section>
       ) : null}
       <section>
-        <h2 className="font-semibold">專案引用</h2>
+        <h2 className="font-semibold">專案項目</h2>
         {references.items.length ? (
           <ul>
             {references.items.map((ref) => (
@@ -94,11 +94,11 @@ export default function ProjectOverview() {
             ))}
           </ul>
         ) : (
-          <p>目前沒有可讀取的引用。</p>
+          <p>目前沒有可讀取的專案項目。</p>
         )}
       </section>
       {(pages.length > 1 || references.nextCursor) && (
-        <nav aria-label="專案引用分頁" className="flex gap-4">
+        <nav aria-label="專案項目分頁" className="flex gap-4">
           {pages.length > 1 && (
             <button
               onClick={() => {

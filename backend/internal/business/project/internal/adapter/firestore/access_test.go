@@ -124,7 +124,7 @@ func TestSourceHydrationFailurePreservesProjectMetadata(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	added, err := svc.AddReference(ctx, owner, "organization", gid, created.ID, projectDomainEntity.Reference{SourceType: "issue", SourceID: iid}, 1)
+	added, err := svc.AddItem(ctx, owner, "organization", gid, created.ID, projectDomainEntity.Item{SourceType: "issue", SourceID: iid}, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +146,7 @@ func TestSourceHydrationFailurePreservesProjectMetadata(t *testing.T) {
 	if _, err = svc.Get(ctx, owner, "organization", rid, created.ID); !errors.Is(err, projectcontract.ErrNotFound) {
 		t.Fatalf("repository identifier accepted as owner: %v", err)
 	}
-	if rows, err := svc.ListReferences(ctx, owner, "organization", gid, created.ID, ""); err != nil || len(rows.Items) != 0 {
+	if rows, err := svc.ListItems(ctx, owner, "organization", gid, created.ID, ""); err != nil || len(rows.Items) != 0 {
 		t.Fatalf("source item read must still fail: %v", err)
 	}
 	scope := projectApplicationPort.Scope{OwnerType: "organization", OwnerID: gid, Actor: owner}
@@ -168,7 +168,7 @@ func TestSourceHydrationFailurePreservesProjectMetadata(t *testing.T) {
 	if _, err = items[0].Ref.Update(ctx, []firestore.Update{{Path: "schemaVersion", Value: int64(0)}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = svc.ListReferences(ctx, owner, "organization", gid, created.ID, ""); !errors.Is(err, projectDomainEntity.ErrUnavailable) || errors.Is(err, projectDomainEntity.ErrSourceUnavailable) {
+	if _, err = svc.ListItems(ctx, owner, "organization", gid, created.ID, ""); !errors.Is(err, projectDomainEntity.ErrUnavailable) || errors.Is(err, projectDomainEntity.ErrSourceUnavailable) {
 		t.Fatalf("own item corruption must fail closed: %v", err)
 	}
 }
@@ -281,17 +281,17 @@ func TestOrganizationProjectStorageAndAuthorization(t *testing.T) {
 	if _, err = svc.Update(ctx, projectMember, "organization", gid, created.ID, projectDomainEntity.Update{Content: projectDomainEntity.Content{Title: "forbidden"}, ExpectedVersion: 1}); !errors.Is(err, projectDomainEntity.ErrForbidden) {
 		t.Fatalf("membership does not grant Project management: %v", err)
 	}
-	added, err := svc.AddReference(ctx, projectOwner, "organization", gid, created.ID, projectDomainEntity.Reference{SourceType: "issue", SourceID: iid}, 1)
+	added, err := svc.AddItem(ctx, projectOwner, "organization", gid, created.ID, projectDomainEntity.Item{SourceType: "issue", SourceID: iid}, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if added.Version != 2 || !added.SourceAvailable {
 		t.Fatalf("mutation result must preserve live source progress: %+v", added)
 	}
-	if replay, err := svc.AddReference(ctx, projectOwner, "organization", gid, created.ID, projectDomainEntity.Reference{SourceType: "issue", SourceID: iid}, 1); err != nil || replay.Version != added.Version {
+	if replay, err := svc.AddItem(ctx, projectOwner, "organization", gid, created.ID, projectDomainEntity.Item{SourceType: "issue", SourceID: iid}, 1); err != nil || replay.Version != added.Version {
 		t.Fatalf("duplicate item changed project: %+v %v", replay, err)
 	}
-	page, err := svc.ListReferences(ctx, projectMember, "organization", gid, created.ID, "")
+	page, err := svc.ListItems(ctx, projectMember, "organization", gid, created.ID, "")
 	if err != nil || len(page.Items) != 1 || page.Items[0].SourceID != iid || page.Items[0].ID == iid {
 		t.Fatalf("independent item identity/source read: %+v %v", page, err)
 	}
@@ -354,7 +354,7 @@ func TestOrganizationProjectStorageAndAuthorization(t *testing.T) {
 		t.Fatalf("HTTP shared version CAS: %d", code)
 	}
 	source.denied = true
-	statePath := canonicalPath + "/reference-state?itemId=" + page.Items[0].ID + "&desiredPresent=true"
+	statePath := canonicalPath + "/item-state?itemId=" + page.Items[0].ID + "&desiredPresent=true"
 	for _, tc := range []struct {
 		actor string
 		want  int
@@ -372,7 +372,7 @@ func TestOrganizationProjectStorageAndAuthorization(t *testing.T) {
 		t.Fatalf("own metadata must survive revoked source rights: %+v %v", metadata, err)
 	}
 
-	if _, err = svc.AddReference(ctx, projectOwner, "organization", gid, created.ID, projectDomainEntity.Reference{SourceType: "issue", SourceID: iid}, 2); !errors.Is(err, projectcontract.ErrNotFound) {
+	if _, err = svc.AddItem(ctx, projectOwner, "organization", gid, created.ID, projectDomainEntity.Item{SourceType: "issue", SourceID: iid}, 2); !errors.Is(err, projectcontract.ErrNotFound) {
 		t.Fatalf("source revoke must stop source-linked actions: %v", err)
 	}
 	if _, err = svc.Get(ctx, projectOwner, "organization", rid, created.ID); !errors.Is(err, projectcontract.ErrNotFound) {
@@ -550,18 +550,18 @@ func TestPersonalRepositoryAndProject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	value, err = svc.AddReference(ctx, owner, "user", owner, value.ID, projectDomainEntity.Reference{SourceRepositoryID: orgRepo, SourceType: "issue", SourceID: issue}, value.Version)
+	value, err = svc.AddItem(ctx, owner, "user", owner, value.ID, projectDomainEntity.Item{SourceRepositoryID: orgRepo, SourceType: "issue", SourceID: issue}, value.Version)
 	if err != nil {
 		t.Fatal(err)
 	}
-	before, err := svc.ListReferences(ctx, owner, "user", owner, value.ID, "")
+	before, err := svc.ListItems(ctx, owner, "user", owner, value.ID, "")
 	if err != nil || len(before.Items) != 1 || before.Items[0].SourceTitle != "Organization issue" {
 		t.Fatal(before, err)
 	}
 	if err := SeedTestCollaboration(t, ctx, client, channel, orgRepo, owner, ""); err != nil {
 		t.Fatal(err)
 	}
-	after, err := svc.ListReferences(ctx, owner, "user", owner, value.ID, "")
+	after, err := svc.ListItems(ctx, owner, "user", owner, value.ID, "")
 	if err != nil || len(after.Items) != 0 || after.NextCursor != "" {
 		t.Fatal(after, err)
 	}

@@ -2,8 +2,8 @@
   "paths": {
     "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items": {
       "get": {
-        "operationId": "listProjectReferences",
-        "summary": "listProjectReferences",
+        "operationId": "listProjectItems",
+        "summary": "listProjectItems",
         "security": [
           {
             "bearerAuth": []
@@ -73,8 +73,8 @@
         }
       },
       "post": {
-        "operationId": "addProjectReference",
-        "summary": "addProjectReference",
+        "operationId": "addProjectItem",
+        "summary": "addProjectItem",
         "security": [
           {
             "bearerAuth": []
@@ -154,8 +154,8 @@
     },
     "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items/{itemId}": {
       "delete": {
-        "operationId": "removeProjectReference",
-        "summary": "removeProjectReference",
+        "operationId": "removeProjectItem",
+        "summary": "removeProjectItem",
         "security": [
           {
             "bearerAuth": []
@@ -243,10 +243,10 @@
         }
       }
     },
-    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/reference-state": {
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/item-state": {
       "get": {
-        "operationId": "getProjectReferenceState",
-        "summary": "Check current reference state without inferring historical operation success",
+        "operationId": "getProjectItemState",
+        "summary": "Check whether the project item is currently present",
         "security": [
           {
             "bearerAuth": []

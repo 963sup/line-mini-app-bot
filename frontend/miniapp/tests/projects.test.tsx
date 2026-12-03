@@ -240,9 +240,9 @@ test("temporary pagination failure preserves references and retries the same cur
     },
   );
   try {
-    await f.click("載入更多專案引用");
+    await f.click("載入更多專案項目");
     assert.match(document.body.textContent!, /最新問題/);
-    await f.click("載入更多專案引用");
+    await f.click("載入更多專案項目");
     assert.deepEqual(cursors, [null, "next", "next"]);
     assert.match(document.body.textContent!, /第二頁問題/);
   } finally {

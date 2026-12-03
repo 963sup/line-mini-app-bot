@@ -139,7 +139,7 @@ export function ProjectItems({
       setLoaded(false);
       if (!next) setItems([]);
       setCursor("");
-      setStatus("正在讀取專案引用……");
+      setStatus("正在讀取專案項目……");
       void read.run(
         (signal) =>
           request(
@@ -380,7 +380,7 @@ export function ProjectItems({
     lock.current = true;
     setBusy(true);
     block(true);
-    setStatus("正在更新專案引用……");
+    setStatus("正在更新專案項目……");
     void write.run(
       (signal) =>
         request(
@@ -415,8 +415,8 @@ export function ProjectItems({
           pending.current = null;
           block(false);
           setNeedsRefresh(true);
-          setStatus(errorMessage(error) + " 請重新讀取專案後再管理引用。");
-        } else setStatus(errorMessage(error) + " 結果尚未確認，請重試原引用操作；不要更換來源。");
+          setStatus(errorMessage(error) + " 請重新讀取專案後再管理項目。");
+        } else setStatus(errorMessage(error) + " 結果尚未確認，請重試原項目操作；不要更換來源。");
       },
     );
   }
@@ -473,7 +473,7 @@ export function ProjectItems({
     const attempt = pending.current;
     lock.current = true;
     setBusy(true);
-    setStatus("正在核對引用結果……");
+    setStatus("正在核對項目結果……");
     read.cancel();
     catalog.cancel();
     parents.cancel();
@@ -486,7 +486,7 @@ export function ProjectItems({
       (signal) =>
         request(
           (client, s) =>
-            client.GET("/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/reference-state", {
+            client.GET("/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/item-state", {
               signal: s,
               params: {
                 path: { ownerType, ownerId, id: project.id },
@@ -507,14 +507,14 @@ export function ProjectItems({
         lock.current = false;
         setBusy(false);
         if (!result.matches) {
-          setStatus("目前引用狀態尚未符合原操作，請保留原操作並稍後重試或核對。");
+          setStatus("目前項目狀態尚未符合原操作，請保留原操作並稍後重試或核對。");
           return;
         }
         pending.current = null;
         setNeedsRefresh(false);
         setChoice("");
         block(false);
-        setStatus("目前引用狀態已符合預期，正在重新讀取專案。");
+        setStatus("目前項目狀態已符合預期，正在重新讀取專案。");
         onRefresh();
       },
       (error) => {
@@ -526,8 +526,8 @@ export function ProjectItems({
   }
   return (
     <PagePanel
-      heading="專案引用"
-      description="顯示來源最新內容。加入或移出專案只變更引用，不會修改來源、授予來源編輯權或加總不同來源的進度。"
+      heading="專案項目"
+      description="顯示來源最新內容。加入或移出專案只變更專案項目，不會修改來源、授予來源編輯權或加總不同來源的進度。"
     >
       <Status role="status">{status}</Status>
       {(needsRefresh || (!readBusy && !loaded && !!status)) && (
@@ -537,16 +537,16 @@ export function ProjectItems({
           disabled={busy || uncertain || disabled}
           onClick={onRefresh}
         >
-          重新讀取專案與引用
+          重新讀取專案與項目
         </Button>
       )}
       {uncertain && (
         <>
           <Button type="button" disabled={busy} onClick={() => change()}>
-            重試原引用操作
+            重試原項目操作
           </Button>
           <Button type="button" variant="outline" disabled={busy} onClick={verify}>
-            核對引用結果
+            核對項目結果
           </Button>
         </>
       )}
@@ -685,7 +685,7 @@ export function ProjectItems({
           disabled={readBusy || busy || uncertain}
           onClick={() => load(cursor)}
         >
-          載入更多專案引用
+          載入更多專案項目
         </Button>
       )}
       {canEdit && (
@@ -849,7 +849,7 @@ export function ProjectItems({
             )}
           </FieldGroup>
         ) : (
-          <p>{linked ? "來源儲存庫目前不可讀取。" : "請先連結儲存庫，再加入引用。"}</p>
+          <p>{linked ? "來源儲存庫目前不可讀取。" : "請先連結儲存庫，再加入項目。"}</p>
         ))}
     </PagePanel>
   );

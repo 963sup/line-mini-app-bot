@@ -32,7 +32,7 @@ type itemDocument struct {
 	CreatedAt          time.Time `firestore:"createdAt"`
 }
 
-func newItemDocument(projectID, id, actor string, at time.Time, ref projectDomainEntity.Reference) itemDocument {
+func newItemDocument(projectID, id, actor string, at time.Time, ref projectDomainEntity.Item) itemDocument {
 	return itemDocument{
 		SchemaVersion: 2, ProjectID: projectID, ID: id, ItemStatus: projectDomainEntity.InitialItemStatus,
 		SourceRepositoryID: ref.SourceRepositoryID, SourceType: ref.SourceType, SourceID: ref.SourceID,
@@ -46,7 +46,7 @@ func decodeItem(snap *firestore.DocumentSnapshot, pid string) (itemDocument, err
 		return itemDocument{}, e
 	}
 	ref := itemReference(d)
-	if d.ID != snap.Ref.ID || !projectDomainEntity.ValidID(d.ID) || d.ProjectID != pid || d.CreatedBy == "" || d.CreatedAt.IsZero() || !projectDomainEntity.ValidReference(ref) || d.ID != referenceID(pid, ref) {
+	if d.ID != snap.Ref.ID || !projectDomainEntity.ValidID(d.ID) || d.ProjectID != pid || d.CreatedBy == "" || d.CreatedAt.IsZero() || !projectDomainEntity.ValidItemSource(ref) || d.ID != referenceID(pid, ref) {
 		return itemDocument{}, projectDomainEntity.ErrUnavailable
 	}
 	if !projectDomainEntity.ValidItemStatus(d.ItemStatus) || d.SchemaVersion != 2 || !projectDomainEntity.ValidID(d.SourceRepositoryID) {

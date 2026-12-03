@@ -1060,21 +1060,21 @@ func (e ListDeletedRepositoriesParamsOwnerType) Valid() bool {
 	}
 }
 
-// Defines values for GetProjectReferenceStateParamsSourceType.
+// Defines values for GetProjectItemStateParamsSourceType.
 const (
-	GetProjectReferenceStateParamsSourceTypeDiscussion GetProjectReferenceStateParamsSourceType = "discussion"
-	GetProjectReferenceStateParamsSourceTypeIssue      GetProjectReferenceStateParamsSourceType = "issue"
-	GetProjectReferenceStateParamsSourceTypeObject     GetProjectReferenceStateParamsSourceType = "object"
+	GetProjectItemStateParamsSourceTypeDiscussion GetProjectItemStateParamsSourceType = "discussion"
+	GetProjectItemStateParamsSourceTypeIssue      GetProjectItemStateParamsSourceType = "issue"
+	GetProjectItemStateParamsSourceTypeObject     GetProjectItemStateParamsSourceType = "object"
 )
 
-// Valid indicates whether the value is a known member of the GetProjectReferenceStateParamsSourceType enum.
-func (e GetProjectReferenceStateParamsSourceType) Valid() bool {
+// Valid indicates whether the value is a known member of the GetProjectItemStateParamsSourceType enum.
+func (e GetProjectItemStateParamsSourceType) Valid() bool {
 	switch e {
-	case GetProjectReferenceStateParamsSourceTypeDiscussion:
+	case GetProjectItemStateParamsSourceTypeDiscussion:
 		return true
-	case GetProjectReferenceStateParamsSourceTypeIssue:
+	case GetProjectItemStateParamsSourceTypeIssue:
 		return true
-	case GetProjectReferenceStateParamsSourceTypeObject:
+	case GetProjectItemStateParamsSourceTypeObject:
 		return true
 	default:
 		return false
@@ -3385,18 +3385,30 @@ type SetProjectGrantParams struct {
 	XCSRFToken *string `json:"X-CSRF-Token,omitempty"`
 }
 
-// ListProjectReferencesParams defines parameters for ListProjectReferences.
-type ListProjectReferencesParams struct {
+// GetProjectItemStateParams defines parameters for GetProjectItemState.
+type GetProjectItemStateParams struct {
+	DesiredPresent     bool                                 `form:"desiredPresent" json:"desiredPresent"`
+	ItemId             *string                              `form:"itemId,omitempty" json:"itemId,omitempty"`
+	SourceRepositoryId *string                              `form:"sourceRepositoryId,omitempty" json:"sourceRepositoryId,omitempty"`
+	SourceType         *GetProjectItemStateParamsSourceType `form:"sourceType,omitempty" json:"sourceType,omitempty"`
+	SourceId           *string                              `form:"sourceId,omitempty" json:"sourceId,omitempty"`
+}
+
+// GetProjectItemStateParamsSourceType defines parameters for GetProjectItemState.
+type GetProjectItemStateParamsSourceType string
+
+// ListProjectItemsParams defines parameters for ListProjectItems.
+type ListProjectItemsParams struct {
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
-// AddProjectReferenceParams defines parameters for AddProjectReference.
-type AddProjectReferenceParams struct {
+// AddProjectItemParams defines parameters for AddProjectItem.
+type AddProjectItemParams struct {
 	XCSRFToken *string `json:"X-CSRF-Token,omitempty"`
 }
 
-// RemoveProjectReferenceParams defines parameters for RemoveProjectReference.
-type RemoveProjectReferenceParams struct {
+// RemoveProjectItemParams defines parameters for RemoveProjectItem.
+type RemoveProjectItemParams struct {
 	ExpectedVersion int64   `form:"expectedVersion" json:"expectedVersion"`
 	XCSRFToken      *string `json:"X-CSRF-Token,omitempty"`
 }
@@ -3405,18 +3417,6 @@ type RemoveProjectReferenceParams struct {
 type SubmitInspectionParams struct {
 	XCSRFToken *string `json:"X-CSRF-Token,omitempty"`
 }
-
-// GetProjectReferenceStateParams defines parameters for GetProjectReferenceState.
-type GetProjectReferenceStateParams struct {
-	DesiredPresent     bool                                      `form:"desiredPresent" json:"desiredPresent"`
-	ItemId             *string                                   `form:"itemId,omitempty" json:"itemId,omitempty"`
-	SourceRepositoryId *string                                   `form:"sourceRepositoryId,omitempty" json:"sourceRepositoryId,omitempty"`
-	SourceType         *GetProjectReferenceStateParamsSourceType `form:"sourceType,omitempty" json:"sourceType,omitempty"`
-	SourceId           *string                                   `form:"sourceId,omitempty" json:"sourceId,omitempty"`
-}
-
-// GetProjectReferenceStateParamsSourceType defines parameters for GetProjectReferenceState.
-type GetProjectReferenceStateParamsSourceType string
 
 // ResolveRepositoryParamsOwnerType defines parameters for ResolveRepository.
 type ResolveRepositoryParamsOwnerType string
@@ -3824,8 +3824,8 @@ type SetProjectAccessJSONRequestBody = ProjectAccessUpdate
 // SetProjectGrantJSONRequestBody defines body for SetProjectGrant for application/json ContentType.
 type SetProjectGrantJSONRequestBody = ProjectGrantAssignment
 
-// AddProjectReferenceJSONRequestBody defines body for AddProjectReference for application/json ContentType.
-type AddProjectReferenceJSONRequestBody = ProjectItemAddition
+// AddProjectItemJSONRequestBody defines body for AddProjectItem for application/json ContentType.
+type AddProjectItemJSONRequestBody = ProjectItemAddition
 
 // SubmitInspectionJSONRequestBody defines body for SubmitInspection for application/json ContentType.
 type SubmitInspectionJSONRequestBody = InspectionInput
@@ -4186,24 +4186,24 @@ type ServerInterface interface {
 	// SetProjectGrant setProjectGrant
 	// (PUT /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/grants/{subjectType}/{subjectId})
 	SetProjectGrant(w http.ResponseWriter, r *http.Request, ownerType ProjectOwnerTypePath, ownerId ProjectOwnerIdPath, id string, subjectType ProjectGrantSubjectType, subjectId string, params SetProjectGrantParams)
-	// ListProjectReferences listProjectReferences
+	// GetProjectItemState Check whether the project item is currently present
+	// (GET /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/item-state)
+	GetProjectItemState(w http.ResponseWriter, r *http.Request, ownerType ProjectOwnerTypePath, ownerId ProjectOwnerIdPath, id string, params GetProjectItemStateParams)
+	// ListProjectItems listProjectItems
 	// (GET /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items)
-	ListProjectReferences(w http.ResponseWriter, r *http.Request, ownerType ProjectOwnerTypePath, ownerId ProjectOwnerIdPath, id string, params ListProjectReferencesParams)
-	// AddProjectReference addProjectReference
+	ListProjectItems(w http.ResponseWriter, r *http.Request, ownerType ProjectOwnerTypePath, ownerId ProjectOwnerIdPath, id string, params ListProjectItemsParams)
+	// AddProjectItem addProjectItem
 	// (POST /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items)
-	AddProjectReference(w http.ResponseWriter, r *http.Request, ownerType ProjectOwnerTypePath, ownerId ProjectOwnerIdPath, id string, params AddProjectReferenceParams)
-	// RemoveProjectReference removeProjectReference
+	AddProjectItem(w http.ResponseWriter, r *http.Request, ownerType ProjectOwnerTypePath, ownerId ProjectOwnerIdPath, id string, params AddProjectItemParams)
+	// RemoveProjectItem removeProjectItem
 	// (DELETE /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items/{itemId})
-	RemoveProjectReference(w http.ResponseWriter, r *http.Request, ownerType ProjectOwnerTypePath, ownerId ProjectOwnerIdPath, id string, itemId string, params RemoveProjectReferenceParams)
+	RemoveProjectItem(w http.ResponseWriter, r *http.Request, ownerType ProjectOwnerTypePath, ownerId ProjectOwnerIdPath, id string, itemId string, params RemoveProjectItemParams)
 	// ListInspectionSubmissions 查看引用的驗收紀錄
 	// (GET /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items/{itemId}/inspection-submissions)
 	ListInspectionSubmissions(w http.ResponseWriter, r *http.Request, ownerType ProjectOwnerTypePath, ownerId ProjectOwnerIdPath, id string, itemId string)
 	// SubmitInspection 提交驗收
 	// (POST /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items/{itemId}/inspection-submissions)
 	SubmitInspection(w http.ResponseWriter, r *http.Request, ownerType ProjectOwnerTypePath, ownerId ProjectOwnerIdPath, id string, itemId string, params SubmitInspectionParams)
-	// GetProjectReferenceState Check current reference state without inferring historical operation success
-	// (GET /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/reference-state)
-	GetProjectReferenceState(w http.ResponseWriter, r *http.Request, ownerType ProjectOwnerTypePath, ownerId ProjectOwnerIdPath, id string, params GetProjectReferenceStateParams)
 	// ResolveRepository Resolve a repository in an owner namespace using current repository read permission
 	// (GET /api/v1/owners/{ownerType}/{ownerKey}/repositories/{slug})
 	ResolveRepository(w http.ResponseWriter, r *http.Request, ownerType ResolveRepositoryParamsOwnerType, ownerKey OwnerId, slug RepositorySlug)
@@ -7629,8 +7629,8 @@ func (siw *ServerInterfaceWrapper) SetProjectGrant(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
-// ListProjectReferences operation middleware
-func (siw *ServerInterfaceWrapper) ListProjectReferences(w http.ResponseWriter, r *http.Request) {
+// GetProjectItemState operation middleware
+func (siw *ServerInterfaceWrapper) GetProjectItemState(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -7663,7 +7663,119 @@ func (siw *ServerInterfaceWrapper) ListProjectReferences(w http.ResponseWriter, 
 	}
 
 	// Parameter object where we will unmarshal all parameters from the context
-	var params ListProjectReferencesParams
+	var params GetProjectItemStateParams
+
+	// ------------- Required query parameter "desiredPresent" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "desiredPresent", r.URL.Query(), &params.DesiredPresent, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "desiredPresent"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "desiredPresent", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "itemId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "itemId", r.URL.Query(), &params.ItemId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "itemId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sourceRepositoryId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sourceRepositoryId", r.URL.Query(), &params.SourceRepositoryId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sourceRepositoryId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sourceRepositoryId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sourceType" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sourceType", r.URL.Query(), &params.SourceType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sourceType"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sourceType", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sourceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sourceId", r.URL.Query(), &params.SourceId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sourceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sourceId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProjectItemState(w, r, ownerType, ownerId, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListProjectItems operation middleware
+func (siw *ServerInterfaceWrapper) ListProjectItems(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ownerType" -------------
+	var ownerType ProjectOwnerTypePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ownerType", r.PathValue("ownerType"), &ownerType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ownerType", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ownerId" -------------
+	var ownerId ProjectOwnerIdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ownerId", r.PathValue("ownerId"), &ownerId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ownerId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListProjectItemsParams
 
 	// ------------- Optional query parameter "cursor" -------------
 
@@ -7679,7 +7791,7 @@ func (siw *ServerInterfaceWrapper) ListProjectReferences(w http.ResponseWriter, 
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListProjectReferences(w, r, ownerType, ownerId, id, params)
+		siw.Handler.ListProjectItems(w, r, ownerType, ownerId, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7689,8 +7801,8 @@ func (siw *ServerInterfaceWrapper) ListProjectReferences(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
-// AddProjectReference operation middleware
-func (siw *ServerInterfaceWrapper) AddProjectReference(w http.ResponseWriter, r *http.Request) {
+// AddProjectItem operation middleware
+func (siw *ServerInterfaceWrapper) AddProjectItem(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -7723,7 +7835,7 @@ func (siw *ServerInterfaceWrapper) AddProjectReference(w http.ResponseWriter, r 
 	}
 
 	// Parameter object where we will unmarshal all parameters from the context
-	var params AddProjectReferenceParams
+	var params AddProjectItemParams
 
 	headers := r.Header
 
@@ -7747,7 +7859,7 @@ func (siw *ServerInterfaceWrapper) AddProjectReference(w http.ResponseWriter, r 
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.AddProjectReference(w, r, ownerType, ownerId, id, params)
+		siw.Handler.AddProjectItem(w, r, ownerType, ownerId, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7757,8 +7869,8 @@ func (siw *ServerInterfaceWrapper) AddProjectReference(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
-// RemoveProjectReference operation middleware
-func (siw *ServerInterfaceWrapper) RemoveProjectReference(w http.ResponseWriter, r *http.Request) {
+// RemoveProjectItem operation middleware
+func (siw *ServerInterfaceWrapper) RemoveProjectItem(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -7800,7 +7912,7 @@ func (siw *ServerInterfaceWrapper) RemoveProjectReference(w http.ResponseWriter,
 	}
 
 	// Parameter object where we will unmarshal all parameters from the context
-	var params RemoveProjectReferenceParams
+	var params RemoveProjectItemParams
 
 	// ------------- Required query parameter "expectedVersion" -------------
 
@@ -7837,7 +7949,7 @@ func (siw *ServerInterfaceWrapper) RemoveProjectReference(w http.ResponseWriter,
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RemoveProjectReference(w, r, ownerType, ownerId, id, itemId, params)
+		siw.Handler.RemoveProjectItem(w, r, ownerType, ownerId, id, itemId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7968,118 +8080,6 @@ func (siw *ServerInterfaceWrapper) SubmitInspection(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SubmitInspection(w, r, ownerType, ownerId, id, itemId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetProjectReferenceState operation middleware
-func (siw *ServerInterfaceWrapper) GetProjectReferenceState(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "ownerType" -------------
-	var ownerType ProjectOwnerTypePath
-
-	err = runtime.BindStyledParameterWithOptions("simple", "ownerType", r.PathValue("ownerType"), &ownerType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ownerType", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "ownerId" -------------
-	var ownerId ProjectOwnerIdPath
-
-	err = runtime.BindStyledParameterWithOptions("simple", "ownerId", r.PathValue("ownerId"), &ownerId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ownerId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "id" -------------
-	var id string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params GetProjectReferenceStateParams
-
-	// ------------- Required query parameter "desiredPresent" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "desiredPresent", r.URL.Query(), &params.DesiredPresent, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "desiredPresent"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "desiredPresent", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "itemId" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "itemId", r.URL.Query(), &params.ItemId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "itemId"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "sourceRepositoryId" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "sourceRepositoryId", r.URL.Query(), &params.SourceRepositoryId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sourceRepositoryId"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sourceRepositoryId", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "sourceType" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "sourceType", r.URL.Query(), &params.SourceType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sourceType"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sourceType", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "sourceId" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "sourceId", r.URL.Query(), &params.SourceId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sourceId"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sourceId", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetProjectReferenceState(w, r, ownerType, ownerId, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11893,9 +11893,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/repositories/{repositoryId}/objects", wrapper.CreateObject)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/repositories/{repositoryId}/objects/{id}", wrapper.GetObject)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/repositories/{repositoryId}/objects/{id}", wrapper.UpdateObject)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items", wrapper.ListProjectReferences)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items", wrapper.AddProjectReference)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items/{itemId}", wrapper.RemoveProjectReference)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items", wrapper.ListProjectItems)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items", wrapper.AddProjectItem)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items/{itemId}", wrapper.RemoveProjectItem)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/repositories/{repositoryId}/spaces", wrapper.ListRepositorySpaces)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/repositories/{repositoryId}/spaces", wrapper.CreateRepositorySpace)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/repositories/{repositoryId}/spaces/{id}", wrapper.GetRepositorySpace)
@@ -11910,7 +11910,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/repositories/{repositoryId}/wiki-pages/{id}", wrapper.GetWikiPage)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/repositories/{repositoryId}/wiki-pages/{id}", wrapper.UpdateWikiPage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/repositories/{repositoryId}/wiki-pages/{id}/revisions", wrapper.ListWikiRevisions)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/reference-state", wrapper.GetProjectReferenceState)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/item-state", wrapper.GetProjectItemState)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/me/organization-context", wrapper.GetOrganizationContext)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/me/organization-context", wrapper.SelectOrganization)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/organizations", wrapper.CreateOrganization)
@@ -12293,115 +12293,115 @@ var swaggerSpec = []string{
 	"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",
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

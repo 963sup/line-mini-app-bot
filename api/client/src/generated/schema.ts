@@ -944,11 +944,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** listProjectReferences */
-        get: operations["listProjectReferences"];
+        /** listProjectItems */
+        get: operations["listProjectItems"];
         put?: never;
-        /** addProjectReference */
-        post: operations["addProjectReference"];
+        /** addProjectItem */
+        post: operations["addProjectItem"];
         delete?: never;
         options?: never;
         head?: never;
@@ -965,8 +965,8 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** removeProjectReference */
-        delete: operations["removeProjectReference"];
+        /** removeProjectItem */
+        delete: operations["removeProjectItem"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1130,7 +1130,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/reference-state": {
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/item-state": {
         parameters: {
             query?: never;
             header?: never;
@@ -1138,10 +1138,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Check current reference state without inferring historical operation success
+         * Check whether the project item is currently present
          * @description Creator-only read. Supply either itemId or sourceRepositoryId/sourceType/sourceId. Returns whether the current presence matches desiredPresent; this is not an operation receipt. No source content is returned.
          */
-        get: operations["getProjectReferenceState"];
+        get: operations["getProjectItemState"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8210,7 +8210,7 @@ export interface operations {
             503: components["responses"]["ObjectError"];
         };
     };
-    listProjectReferences: {
+    listProjectItems: {
         parameters: {
             query?: {
                 cursor?: string;
@@ -8243,7 +8243,7 @@ export interface operations {
             503: components["responses"]["ProjectError"];
         };
     };
-    addProjectReference: {
+    addProjectItem: {
         parameters: {
             query?: never;
             header?: {
@@ -8280,7 +8280,7 @@ export interface operations {
             503: components["responses"]["ProjectError"];
         };
     };
-    removeProjectReference: {
+    removeProjectItem: {
         parameters: {
             query: {
                 expectedVersion: number;
@@ -8899,7 +8899,7 @@ export interface operations {
             503: components["responses"]["WikiError"];
         };
     };
-    getProjectReferenceState: {
+    getProjectItemState: {
         parameters: {
             query: {
                 desiredPresent: boolean;

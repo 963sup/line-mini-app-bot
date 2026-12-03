@@ -14,7 +14,7 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 )
 
-func referenceView(ref projectDomainEntity.Reference) publicapi.ProjectItem {
+func itemView(ref projectDomainEntity.Item) publicapi.ProjectItem {
 	out := publicapi.ProjectItem{Id: ref.ID, SourceType: publicapi.ProjectItemSourceType(ref.SourceType), SourceId: ref.SourceID, SourceRepositoryId: ref.SourceRepositoryID, SourceUnavailable: ref.SourceUnavailable, SourceTitle: ref.SourceTitle, SourceState: ref.SourceState}
 	out.InspectionMode = "none"
 	if ref.SupportsInspection() {
@@ -42,48 +42,48 @@ func referenceView(ref projectDomainEntity.Reference) publicapi.ProjectItem {
 	return out
 }
 
-func (s *projectServer) ListProjectReferences(w http.ResponseWriter, r *http.Request, ownerType, sid, pid string, p publicapi.ListProjectReferencesParams) {
+func (s *projectServer) ListProjectItems(w http.ResponseWriter, r *http.Request, ownerType, sid, pid string, p publicapi.ListProjectItemsParams) {
 	cursor := ""
 	if p.Cursor != nil {
 		cursor = *p.Cursor
 	}
-	page, e := readForDelivery(r, func() (projectdto.ReferencePage, error) {
-		return s.service.ListReferences(r.Context(), authentication.UserID(r.Context()), ownerType, sid, pid, cursor)
+	page, e := readForDelivery(r, func() (projectdto.ItemPage, error) {
+		return s.service.ListItems(r.Context(), authentication.UserID(r.Context()), ownerType, sid, pid, cursor)
 	})
 	if writeError(w, e) {
 		return
 	}
 	items := make([]publicapi.ProjectItem, 0, len(page.Items))
 	for _, ref := range page.Items {
-		items = append(items, referenceView(ref))
+		items = append(items, itemView(ref))
 	}
 	httptransport.WriteJSON(w, 200, publicapi.ProjectItemPage{Items: items, NextCursor: page.NextCursor})
 }
 
-func (s *projectServer) AddProjectReference(w http.ResponseWriter, r *http.Request, ownerType, sid, pid string, _ publicapi.AddProjectReferenceParams) {
+func (s *projectServer) AddProjectItem(w http.ResponseWriter, r *http.Request, ownerType, sid, pid string, _ publicapi.AddProjectItemParams) {
 	var input publicapi.ProjectItemAddition
 	if !httptransport.ReadJSON(w, r, &input, "資料無效。") {
 		return
 	}
-	ref := projectDomainEntity.Reference{SourceType: string(input.SourceType), SourceID: input.SourceId}
+	ref := projectDomainEntity.Item{SourceType: string(input.SourceType), SourceID: input.SourceId}
 	if input.SourceRepositoryId != nil {
 		ref.SourceRepositoryID = *input.SourceRepositoryId
 	}
-	value, e := s.service.AddReference(r.Context(), authentication.UserID(r.Context()), ownerType, sid, pid, ref, input.ExpectedVersion)
+	value, e := s.service.AddItem(r.Context(), authentication.UserID(r.Context()), ownerType, sid, pid, ref, input.ExpectedVersion)
 	if !writeError(w, e) {
 		s.writeProject(w, r, ownerType, sid, value)
 	}
 }
 
-func (s *projectServer) RemoveProjectReference(w http.ResponseWriter, r *http.Request, ownerType, sid, pid, itemID string, p publicapi.RemoveProjectReferenceParams) {
-	value, e := s.service.RemoveReference(r.Context(), authentication.UserID(r.Context()), ownerType, sid, pid, itemID, p.ExpectedVersion)
+func (s *projectServer) RemoveProjectItem(w http.ResponseWriter, r *http.Request, ownerType, sid, pid, itemID string, p publicapi.RemoveProjectItemParams) {
+	value, e := s.service.RemoveItem(r.Context(), authentication.UserID(r.Context()), ownerType, sid, pid, itemID, p.ExpectedVersion)
 	if !writeError(w, e) {
 		s.writeProject(w, r, ownerType, sid, value)
 	}
 }
 
-func (s *projectServer) GetProjectReferenceState(w http.ResponseWriter, r *http.Request, ownerType, ownerID, pid string, p publicapi.GetProjectReferenceStateParams) {
-	ref := projectDomainEntity.Reference{}
+func (s *projectServer) GetProjectItemState(w http.ResponseWriter, r *http.Request, ownerType, ownerID, pid string, p publicapi.GetProjectItemStateParams) {
+	ref := projectDomainEntity.Item{}
 	if p.ItemId != nil {
 		ref.ID = *p.ItemId
 	}
@@ -97,7 +97,7 @@ func (s *projectServer) GetProjectReferenceState(w http.ResponseWriter, r *http.
 		ref.SourceID = *p.SourceId
 	}
 	value, err := readForDelivery(r, func() (publicapi.ProjectItemState, error) {
-		present, matches, err := s.service.ReferenceState(r.Context(), authentication.UserID(r.Context()), ownerType, ownerID, pid, ref, p.DesiredPresent)
+		present, matches, err := s.service.ItemState(r.Context(), authentication.UserID(r.Context()), ownerType, ownerID, pid, ref, p.DesiredPresent)
 		return publicapi.ProjectItemState{Present: present, Matches: matches}, err
 	})
 	if !writeError(w, err) {

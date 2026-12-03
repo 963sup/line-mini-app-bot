@@ -51,13 +51,13 @@ Project 擁有個人或組織範圍內的專案、欄位、檢視與項目進度
 
 ### 專案引用結果核對
 
-`GET /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/reference-state` 供已登入的專案建立者核對目前引用狀態。後端核驗 Project owner 範圍與建立者，再於交易內重查 owner、Project 及目標引用，不讀取來源內容，因此來源權限失效時仍可核對。
+`GET /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/item-state` 供已登入的專案建立者核對目前引用狀態。後端核驗 Project owner 範圍與建立者，再於交易內重查 owner、Project 及目標引用，不讀取來源內容，因此來源權限失效時仍可核對。
 
-輸入為 `desiredPresent` 與互斥的兩種識別：`itemId`，或完整來源組合 `sourceRepositoryId`、`sourceType`、`sourceId`（子物件另帶 `parentObjectId`）。混用、缺漏或格式無效回傳 `invalid_input`；非建立者拒絕存取。回傳 `present` 與 `matches`，只代表讀取當下狀態，不是原寫入的成功收據，也不保證後續未被其他操作改變。
+輸入為 `desiredPresent` 與互斥的兩種識別：`itemId`，或完整來源組合 `sourceRepositoryId`、`sourceType`、`sourceId`。混用、缺漏或格式無效回傳 `invalid_input`；非建立者拒絕存取。回傳 `present` 與 `matches`，只代表讀取當下狀態，不是原寫入的成功收據，也不保證後續未被其他操作改變。
 
 這是唯讀操作，不新增業務事件、不寫入資料；回應禁止快取。前端在符合預期後解除待確認狀態並重新讀取專案，不再逐頁掃描引用推斷原操作結果。未符合或查詢失敗時保留原請求供重試。
 
-契約見 [references.yaml](../../api/contract/project/items.yaml)，核心見 [references.go](../../backend/internal/business/project/internal/domain/entity/references.go)。引用授權與交易已有用例、HTTP、前端及 Firestore emulator 測試。正式 Firestore 既有資料及 LINE 裝置流程另行驗收。
+契約見 [items.yaml](../../api/contract/project/items.yaml)，核心見 [references.go](../../backend/internal/business/project/internal/domain/entity/references.go)。引用授權與交易已有用例、HTTP、前端及 Firestore emulator 測試。正式 Firestore 既有資料及 LINE 裝置流程另行驗收。
 
 ## 業務規則、狀態與例外
 
@@ -203,7 +203,7 @@ Admin 治理 grant，write 處理設定及項目，read 看專案基本資料。
 
 **直接對齊。** Projects 可集中不同庫的工作，庫的連結只提供選取範圍。新增 link 不產生對 Issue、Object 或送件的讀寫權，避免在專案再維護一份來源 ACL。
 
-沿用 updateOwnerProject 的 link/unlink 與 reference 命令。來源參照包含 repositoryId、kind、id。[GitHub 產品參照](https://docs.github.com/en/issues/planning-and-tracking-with-projects/learning-about-projects/about-projects)
+儲存庫連結由 updateOwnerProject 管理。addProjectItem 與 removeProjectItem 管理專案項目；來源由 sourceRepositoryId、sourceType、sourceId 識別。[GitHub 產品參照](https://docs.github.com/en/issues/planning-and-tracking-with-projects/learning-about-projects/about-projects)
 
 ### D23
 

@@ -110,10 +110,10 @@ func TestOrganizationProjectMetadataSurvivesSourceDenial(t *testing.T) {
 	if e != nil || len(page.Items) != 1 || page.Items[0].SourceAvailable {
 		t.Fatalf("organization list must remain own metadata: %+v %v", page, e)
 	}
-	if rows, e := svc.ListReferences(ctx, "owner", "organization", gid, pid, ""); e != nil || len(rows.Items) != 0 {
+	if rows, e := svc.ListItems(ctx, "owner", "organization", gid, pid, ""); e != nil || len(rows.Items) != 0 {
 		t.Fatalf("source item read must deny after source revoke: %v", e)
 	}
-	if _, e = svc.AddReference(ctx, "owner", "organization", gid, pid, projectDomainEntity.Reference{SourceType: "issue", SourceID: strings.Repeat("4", 32)}, 1); !errors.Is(e, projectcontract.ErrNotFound) {
+	if _, e = svc.AddItem(ctx, "owner", "organization", gid, pid, projectDomainEntity.Item{SourceType: "issue", SourceID: strings.Repeat("4", 32)}, 1); !errors.Is(e, projectcontract.ErrNotFound) {
 		t.Fatalf("source item mutation must deny after revoke: %v", e)
 	}
 	_, e = svc.Update(ctx, "owner", "organization", gid, pid, projectDomainEntity.Update{Content: projectDomainEntity.Content{Title: "edited own metadata"}, ExpectedVersion: 1})
@@ -189,11 +189,15 @@ func TestOwnStorageAndCancellationErrorsPropagate(t *testing.T) {
 	}
 }
 
-func (s *store) ListReferences(context.Context, projectApplicationPort.Scope, string, string, string) (projectApplicationDto.ReferencePage, error) {
-	return projectApplicationDto.ReferencePage{}, nil
+func (s *store) ItemPresent(context.Context, projectApplicationPort.Scope, string, string, projectDomainEntity.Item) (bool, error) {
+	return false, nil
 }
 
-func (s *store) ChangeReference(context.Context, projectApplicationPort.Scope, string, string, projectDomainEntity.Reference, bool, int64) (projectDomainEntity.Project, error) {
+func (s *store) ListItems(context.Context, projectApplicationPort.Scope, string, string, string) (projectApplicationDto.ItemPage, error) {
+	return projectApplicationDto.ItemPage{}, nil
+}
+
+func (s *store) ChangeItem(context.Context, projectApplicationPort.Scope, string, string, projectDomainEntity.Item, bool, int64) (projectDomainEntity.Project, error) {
 	return projectDomainEntity.Project{}, nil
 }
 

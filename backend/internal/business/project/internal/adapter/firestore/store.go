@@ -427,33 +427,33 @@ func (w projectUpdateWork) Current() (projectDomainEntity.Project, error) {
 	return w.store.readProject(w.tx, snap, err, w.scope)
 }
 
-func (w projectUpdateWork) ReadItem(id string) (projectDomainEntity.Reference, error) {
+func (w projectUpdateWork) ReadItem(id string) (projectDomainEntity.Item, error) {
 	snap, err := w.tx.Get(w.ref.Collection("items").Doc(id))
 	if status.Code(err) == codes.NotFound {
-		return projectDomainEntity.Reference{}, projectcontract.ErrNotFound
+		return projectDomainEntity.Item{}, projectcontract.ErrNotFound
 	}
 	if err != nil {
-		return projectDomainEntity.Reference{}, err
+		return projectDomainEntity.Item{}, err
 	}
 	doc, err := decodeItem(snap, w.ref.ID)
 	if err != nil {
-		return projectDomainEntity.Reference{}, err
+		return projectDomainEntity.Item{}, err
 	}
 	if w.store.Sources.ReadReference == nil {
-		return projectDomainEntity.Reference{}, projectDomainEntity.ErrUnavailable
+		return projectDomainEntity.Item{}, projectDomainEntity.ErrUnavailable
 	}
 	allowed, err := w.store.Sources.ReadReference(w.tx, doc.SourceRepositoryID, w.scope.Actor, referenceReadPermission(doc.SourceType))
 	if err != nil {
-		return projectDomainEntity.Reference{}, err
+		return projectDomainEntity.Item{}, err
 	}
 	if !allowed {
-		return projectDomainEntity.Reference{}, projectcontract.ErrNotFound
+		return projectDomainEntity.Item{}, projectcontract.ErrNotFound
 	}
 	if err := requireProjectLink(w.tx, w.ref, doc.SourceRepositoryID); err != nil {
-		return projectDomainEntity.Reference{}, err
+		return projectDomainEntity.Item{}, err
 	}
 	if _, err := w.store.readReference(w.tx, itemReference(doc)); err != nil {
-		return projectDomainEntity.Reference{}, err
+		return projectDomainEntity.Item{}, err
 	}
 	return itemReference(doc), nil
 }

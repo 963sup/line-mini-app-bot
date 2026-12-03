@@ -95,7 +95,7 @@ with sync_playwright() as playwright:
     anonymous.goto(base + link.get_attribute("href"))
     expect(anonymous.get_by_role("heading", name="Maintenance")).to_be_visible()
     expect(anonymous.get_by_text("Triage", exact=True)).to_be_visible()
-    expect(anonymous.get_by_text("目前沒有可讀取的引用。")).to_be_visible()
+    expect(anonymous.get_by_text("目前沒有可讀取的專案項目。")).to_be_visible()
     field("專案可見性").select_option("private")
     button("儲存存取設定").click()
     expect(link).to_have_count(0)
