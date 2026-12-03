@@ -10,13 +10,13 @@ Cloud Run 承載單一 Go service。部署由核准的 Cloud Build trigger 執�
 
 ## 候選與流量
 
-候選 revision 使用不可變映像 digest，先保持零正式流量。切流量前核對 runtime service account、環境變數、Secret 明確版本、CPU、最小實例、資料相容、背景工作與回退 revision。切換到 serving 前，確認 Pub/Sub、Cloud Tasks、去重鍵及舊版重試可共存。
+候選 revision 使用不可變映像 digest，先保持零正式流量。切流量前核對 runtime service account、環境變數、Secret 明確版本、CPU、最小實例、資料相容、背景工作與回退 revision。切換到 serving 前，核對所有可產生或重送任務的 revision、排程及佇列。摘要任務只接受大小寫完全相符的 `group`、`id` 字串。停止不合規生產者後，依佇列保留與重試期限確認在途任務已處理或經授權退役；另核對 Pub/Sub 待投遞事件的去重鍵。
 
 ### 執行角色與排程
 
 建置將 tagged revision 的 RUNTIME_EXECUTION_ROLE 固定為 candidate。它只組裝靜態頁、LIFF 設定與拒絕登入的 me 入口；新的業務、Webhook 與 worker 路由須放在 serving 分支。兩個角色都沒有常駐復原輪詢。空白或未知角色會停止啟動。完整交付整合測試使用獨立測試 project 的 serving 部署、測試 LINE channel、Firestore、queue、topic、模型與限定身分；先確認這個身分無正式資源存取，測試環境的 task 或 scheduler URL 只能指向該服務。
 
-正式晉升使用同 project、region 的專用 Cloud Scheduler HTTP job，名稱為服務名稱加上 `-delivery`。每分鐘以 POST 呼叫 canonical URL 的 `/internal/delivery`，OIDC audience 等於完整 URL，已驗證 email 限專用 Scheduler 帳戶。每次請求核對 Google 簽章、issuer、audience 與期限。Cloud Tasks 使用原有的 `/internal/summary`、payload 及專用身分。排程採 UTC，額外 retry 次數與期間為零，失敗工作可由下一次掃描接手。attemptDeadline 為 95 至 180 秒，服務 timeout 100 秒時採 95 秒。
+正式晉升使用同 project、region 的專用 Cloud Scheduler HTTP job，名稱為服務名稱加上 `-delivery`。每分鐘以 POST 呼叫 canonical URL 的 `/internal/delivery`，OIDC audience 等於完整 URL，已驗證 email 限專用 Scheduler 帳戶。每次請求核對 Google 簽章、issuer、audience 與期限。Cloud Tasks 以專用身分呼叫 `/internal/summary`，本文依 [Worker 契約](../../api/contract/summary/worker.yaml)。排程採 UTC，額外 retry 次數與期間為零，失敗工作可由下一次掃描接手。attemptDeadline 為 95 至 180 秒，服務 timeout 100 秒時採 95 秒。
 
 取得建立授權後，先用無憑證、與正式資源隔離的空目標及遠於維運窗口的首次觸發時刻建立 job。確認該目標無法派送正式工作，再 pause 並讀回 PAUSED。只有在 PAUSED 才更新每分鐘頻率、正式 URI 與 OIDC，更新後重驗 PAUSED、目標、SA、audience、retry 與 deadline。若無法先證明初始目標隔離，須停止建立。正式排程啟用與切流須另有核准。
 
