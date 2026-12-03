@@ -38,7 +38,7 @@ PYTHON
   return "$status"
 }
 contracts() {
-  local reports tag published status=0
+  local reports audience commit comparisons status=0
   if [[ -n ${CHECK_EVIDENCE_DIR:-} ]]; then
     reports="$CHECK_EVIDENCE_DIR"
     mkdir -p "$reports"
@@ -46,26 +46,18 @@ contracts() {
     mkdir -p .artifacts/checks
     reports=$(mktemp -d .artifacts/checks/contracts.XXXXXXXX)
   fi
-  tag=$(git for-each-ref --merged=HEAD --sort=-version:refname --format='%(objecttype) %(refname:short)' refs/tags |
-    awk '$1 == "tag" && $2 ~ /^v[0-9]+\.[0-9]+\.[0-9]+$/ && !found { print $2; found=1 }')
-
-  if [[ -n ${SUPPORTED_SHA:-} ]]; then
-    check public "$SUPPORTED_SHA" || status=$?
-  else
-    echo 'Set SUPPORTED_SHA to the supported public contract commit.' >&2
-    status=2
+  if ! python3 scripts/release/check_release.py --contract-window > "$reports/support-window.json"; then
+    echo "Unable to verify the release history for this checkout." >&2
+    return 2
   fi
-  if [[ -n $tag ]]; then
-    published=$(git rev-parse --verify "$tag^{commit}")
-    if [[ $published != "${SUPPORTED_SHA:-}" ]]; then
-      check public "$published" || status=$?
-    fi
-  fi
-  if [[ -n ${WORKER_SHA:-} ]]; then
-    check worker "$WORKER_SHA" || status=$?
-  else
-    echo 'Set WORKER_SHA to the supported worker contract commit.' >&2
-    status=2
+  echo "Contract support window: $reports/support-window.json"
+  comparisons=$(jq -er '. as $window | ("public","worker") as $a | $window[$a][] | [$a,.] | @tsv' "$reports/support-window.json") || return 2
+  while IFS=$'\t' read -r audience commit; do
+    check "$audience" "$commit" || status=$?
+  done <<< "$comparisons"
+  if ! jq -e '.error == null' "$reports/support-window.json" >/dev/null; then
+    jq -r '.error' "$reports/support-window.json" >&2
+    return 2
   fi
   return "$status"
 }

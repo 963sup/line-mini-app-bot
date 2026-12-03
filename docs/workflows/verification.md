@@ -14,11 +14,11 @@
 
 本機在 Linux x86_64 安裝鎖檔依賴，依 [CI 設定](../../.github/workflows/check.yml)準備 Playwright、Chromium 與系統依賴，並將該 Python 環境加入 PATH。從包含完整 Git 歷史與產品 tags 的乾淨 checkout 執行下列入口。
 
-| 入口                      | 驗證範圍                                                                                                                                        |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm verify engineering` | 執行 OpenAPI、生成物、前端型別、測試與建置、Go 全套件 Firestore Emulator 與 Chromium、vet、build 及文件檢查。無須提供支援基準。                 |
-| `pnpm verify contracts`   | 比對受支援公開契約、最近可達的 annotated 產品 tag 與 worker 契約。以 `SUPPORTED_SHA` 傳入已確認的公開基準；worker 另有基準時設定 `WORKER_SHA`。 |
-| `pnpm verify`             | 本機完整驗收，彙總工程與契約結果。兩者都通過才可記錄完整驗收通過。                                                                              |
+| 入口                      | 驗證範圍                                                                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm verify engineering` | 執行 OpenAPI、生成物、前端型別、測試與建置、Go 全套件 Firestore Emulator 與 Chromium、vet、build 及文件檢查。無須提供支援基準。 |
+| `pnpm verify contracts`   | 解析發布責任人的單一 `CONTRACT_SUPPORT_WINDOW` 記錄，逐一驗證已發布契約、公開消費端與 worker 重送窗口。                         |
+| `pnpm verify`             | 本機完整驗收，彙總工程與契約結果。兩者都通過才可記錄完整驗收通過。                                                              |
 
 GitHub Actions 在同一個必須通過的 `check` job 分步執行工程與契約驗證。檢查 PR 時，分開記錄兩步的 outcome、退出碼及同一候選 SHA 的證據。工程步驟可在缺少基準或仍有待審操作時提供結果；契約步驟的失敗仍會阻擋整個 job。設定與審核基準的方法見[契約基準與逐操作核准](release.md#契約基準與逐操作核准)。
 

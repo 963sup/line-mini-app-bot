@@ -44,8 +44,7 @@ jobs:
         id: contracts
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         env:
-          SUPPORTED_SHA: ${{ vars.SUPPORTED_CONTRACT_SHA }}
-          WORKER_SHA: ${{ vars.SUPPORTED_WORKER_CONTRACT_SHA }}
+          CONTRACT_SUPPORT_WINDOW: ${{ vars.CONTRACT_SUPPORT_WINDOW }}
         run: pnpm verify contracts
       - name: Retain verification evidence
         if: ${{ always() && (steps.engineering.outcome != 'skipped' || steps.contracts.outcome != 'skipped') }}
@@ -56,6 +55,7 @@ jobs:
           if-no-files-found: error
           path: |
             .artifacts/checks/*/command
+            .artifacts/checks/*/support-window.json
             .artifacts/checks/*/public-*.json
             .artifacts/checks/*/worker-*.json
             .artifacts/checks/*/result
