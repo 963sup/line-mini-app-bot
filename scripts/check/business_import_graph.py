@@ -25,6 +25,7 @@ def render_graph():
     prefix = "github.com/963sup/line-mini-app-bot/internal/business/"
     shared_packages = {
         "internal/adapter/governancehttp": ("sharedHTTP", "business/internal HTTP 回應"),
+        "internal/resourceid": ("sharedResourceID", "business/internal 儲存庫資源 ID 格式"),
         "internal/number": ("sharedNumber", "business/internal 瀏覽器安全整數"),
     }
     edges = defaultdict(set)

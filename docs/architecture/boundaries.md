@@ -124,21 +124,22 @@ flowchart LR
   enterprise --> identity & sharedHTTP
   explore --> search
   identity
-  issue --> authorization & change & identity & label & repository & sharedNumber
+  issue --> authorization & change & identity & label & repository & sharedNumber & sharedResourceID
   journal --> authorization & project
   label --> authorization & repository
   membership --> identity & sharedHTTP
   milestone --> authorization & identity & repository & sharedNumber
-  object --> authorization & repository
+  object --> authorization & repository & sharedResourceID
   organization --> authorization & enterprise & membership & sharedHTTP
   project --> authorization & enterprise & identity & organization
-  repository --> authorization & identity & organization & sharedNumber
+  repository --> authorization & identity & organization & sharedNumber & sharedResourceID
   search --> repository
   summary
   team --> authorization & enterprise & identity & membership & organization & sharedHTTP
   weather
   wiki --> authorization & change & identity & repository & sharedNumber
   sharedHTTP["business/internal HTTP 回應"]
+  sharedResourceID["business/internal 儲存庫資源 ID 格式"]
   sharedNumber["business/internal 瀏覽器安全整數"]
 ```
 
@@ -167,7 +168,7 @@ Repository 與 Project 都經 Team 的 `ActiveOrganizationTeam` 判定團隊是�
 | Repository             | 內容模組使用公開的資源識別、`ContentScope` 和查無資源錯誤。各模組在自己的交易套用政策並保存自己的資料。                                                      |
 | Label                  | Issue 與 Discussion 共用 Label 的分類識別正規化。                                                                                                            |
 | Search                 | Explore 的讀取入口直接轉譯 Search 的分頁投影。                                                                                                               |
-| 共用值                 | `business/internal/number` 提供瀏覽器可精確表示的整數上限，Domain 的版本上限不需匯入 Repository。                                                            |
+| 共用值                 | `business/internal/number` 提供瀏覽器可精確表示的整數上限，`business/internal/resourceid` 提供儲存庫資源 ID 的格式判斷，Issue 與 Object 可直接使用。         |
 | 模組內組裝             | Project 的 Repository 查詢 Adapter 把來源資料對應到本模組 Domain 契約；公開的 Project 錯誤仍由 Project 定義。LINE 識別值與平台驗證型別只允許各自登錄的依賴。 |
 
 ## 目標模組與資料所有權

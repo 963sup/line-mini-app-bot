@@ -4,9 +4,9 @@ package repository
 import (
 	"context"
 	"errors"
-	"regexp"
 
 	"github.com/963sup/line-mini-app-bot/internal/business/identity"
+	"github.com/963sup/line-mini-app-bot/internal/business/internal/resourceid"
 	"github.com/963sup/line-mini-app-bot/internal/business/organization"
 )
 
@@ -15,10 +15,8 @@ var (
 	ErrCursor   = errors.New("invalid repository cursor")
 )
 
-var idPattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
-
 // ValidResourceID checks the canonical ID format for a repository or a repository resource.
-func ValidResourceID(id string) bool { return idPattern.MatchString(id) }
+func ValidResourceID(id string) bool { return resourceid.Valid(id) }
 
 // ValidOwnerID checks the account and organization ID formats supported by a repository.
 func ValidOwnerID(id string) bool { return identity.ValidUserID(id) || organization.ValidID(id) }

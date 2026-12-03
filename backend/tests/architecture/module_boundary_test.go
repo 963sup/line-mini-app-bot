@@ -223,6 +223,6 @@ func allowedBusinessContractImport(business, module, dependency string) bool {
 	if local && !strings.Contains(target, "/") && target != "internal" {
 		return true
 	}
-	return dependency == business+"internal/number" ||
+	return (local && sharedBusinessValues("business/"+target)) ||
 		(module == "identity" && dependency == business+"identity/internal/domain")
 }

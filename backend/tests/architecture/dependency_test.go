@@ -30,7 +30,7 @@ func TestDependencyBoundaries(t *testing.T) {
 		"business/issue/internal/application/command": {"business/authorization", "business/repository"},
 		"business/issue/internal/application/port":    {"business/authorization", "business/repository"},
 		"business/issue/internal/application/query":   {"business/repository"},
-		"business/issue/internal/domain/entity":       {"business/repository", "business/label", "business/identity"},
+		"business/issue/internal/domain/entity":       {"business/label", "business/identity"},
 
 		"business/team/internal/application":           {"business/authorization"},
 		"business/repository/internal/application":     {"business/authorization"},
@@ -46,6 +46,7 @@ func TestDependencyBoundaries(t *testing.T) {
 		"business/project/internal/application":        {"business/authorization"},
 		// Organization owns transfers; Membership owns opaque member references.
 
+		"business/internal/resourceid":                     {},
 		"business/internal/number":                         {},
 		"platform/line/lineid":                             {},
 		"business/project/internal/domain/entity":          {"business/identity", "business/organization"},
@@ -215,7 +216,7 @@ func TestDependencyBoundaries(t *testing.T) {
 							parts[3] == "application" && strings.HasPrefix(target+"/", contract+"/internal/application/")
 					}
 				}
-				permitted := strings.HasPrefix(dependency, module) && (sameCore || target == "business/internal/number" || slices.Contains(allowed, target))
+				permitted := strings.HasPrefix(dependency, module) && (sameCore || sharedBusinessValues(target) || slices.Contains(allowed, target))
 				if strings.Contains(strings.Split(dependency, "/")[0], ".") && !permitted {
 					t.Errorf("core %s imports non-core implementation %s", rel, dependency)
 				}
@@ -278,4 +279,8 @@ func TestDependencyBoundaries(t *testing.T) {
 			}
 		}
 	})
+}
+
+func sharedBusinessValues(path string) bool {
+	return path == "business/internal/number" || path == "business/internal/resourceid"
 }

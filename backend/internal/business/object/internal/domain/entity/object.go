@@ -2,11 +2,11 @@ package entity
 
 import (
 	"math/big"
-	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/963sup/line-mini-app-bot/internal/business/internal/resourceid"
 	"github.com/963sup/line-mini-app-bot/internal/business/object"
 
 	"github.com/963sup/line-mini-app-bot/internal/business/object/internal/domain/policy"
@@ -29,10 +29,8 @@ var ErrUnavailable = object.ErrUnavailable
 
 const maxObjectVersion int64 = 1<<53 - 1 // Largest exact integer in the public JSON contract.
 
-var resourceID = regexp.MustCompile(`^[0-9a-f]{32}$`)
-
 // ValidID checks the document key used for objects and their templates.
-func ValidID(id string) bool { return resourceID.MatchString(id) }
+func ValidID(id string) bool { return resourceid.Valid(id) }
 
 type (
 	Content           = object.Content
@@ -105,7 +103,7 @@ func Normalize(c Content) (Content, error) {
 		return Content{}, ErrInput
 	}
 	c.SpaceID = strings.TrimSpace(c.SpaceID)
-	if c.SpaceID != "" && !resourceID.MatchString(c.SpaceID) {
+	if c.SpaceID != "" && !ValidID(c.SpaceID) {
 		return Content{}, ErrInput
 	}
 	fields := []struct {

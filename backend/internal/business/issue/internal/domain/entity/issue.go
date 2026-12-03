@@ -3,9 +3,9 @@ package entity
 import (
 	"github.com/963sup/line-mini-app-bot/internal/business/identity"
 	"github.com/963sup/line-mini-app-bot/internal/business/internal/number"
+	"github.com/963sup/line-mini-app-bot/internal/business/internal/resourceid"
 	"github.com/963sup/line-mini-app-bot/internal/business/issue"
 	"github.com/963sup/line-mini-app-bot/internal/business/label"
-	"github.com/963sup/line-mini-app-bot/internal/business/repository"
 )
 
 import (
@@ -76,7 +76,7 @@ func ApplyAuthorizedUpdate(current issue.Issue, actor string, input issue.Update
 	milestoneID := current.MilestoneID
 	if input.MilestoneID != nil {
 		milestoneID = *input.MilestoneID
-		if milestoneID != "" && !repository.ValidResourceID(milestoneID) {
+		if milestoneID != "" && !resourceid.Valid(milestoneID) {
 			return issue.Issue{}, ErrInput
 		}
 	}
