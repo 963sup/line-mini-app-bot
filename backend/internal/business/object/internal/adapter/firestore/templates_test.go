@@ -357,7 +357,7 @@ func TestEmulatorManualAndTemplateChildrenShareObjectRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, obj := range []objectentity.Object{manual, applied} {
-		if obj.Content != want || obj.Version != 1 || obj.Status != objectentity.StatusNotStarted || !objectentity.CanEdit(obj, templateAuthor) || objectentity.CanEdit(obj, templateReader) {
+		if obj.Content != want || obj.Version != 1 || obj.Status != objectentity.ProgressStatus(want) || !objectentity.CanEdit(obj, templateAuthor) || objectentity.CanEdit(obj, templateReader) {
 			t.Fatalf("unexpected new child %+v", obj)
 		}
 		edit := objectentity.Update{Content: objectentity.Content{Name: "edited", Quantity: "9007199254740993.123456", Unit: "m"}, ExpectedVersion: 1}

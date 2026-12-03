@@ -19,7 +19,13 @@ export const typeLabel = (type: string) =>
         ? "非施作"
         : `${type}（待確認）`;
 export const statusLabel = (item: Resource) =>
-  !item.type ? "尚未設定" : item.type === "non_work" ? "不適用" : states[item.status];
+  !item.type
+    ? "尚未設定"
+    : item.type === "non_work"
+      ? "不適用"
+      : item.status
+        ? states[item.status]
+        : "尚未設定";
 export const progressLabel = (item: Resource) =>
   item.type === "non_work"
     ? "不適用"

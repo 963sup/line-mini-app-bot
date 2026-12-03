@@ -91,11 +91,7 @@ export function useObjectEditor({ repositoryId, initialObjectId, canWriteContent
   });
   const canEdit = canWriteContent && selected?.canEdit === true;
   const requiresCompletion =
-    content.type === "work" &&
-    (!!content.completedQuantity?.trim() ||
-      selected?.completedQuantity !== undefined ||
-      (!!content.quantity?.trim() &&
-        (selected?.type !== "work" || content.quantity !== selected.quantity)));
+    content.type === "work" && !!(content.quantity?.trim() || content.completedQuantity?.trim());
 
   const load = useCallback(
     (next = "") => {
@@ -396,7 +392,7 @@ export function useObjectEditor({ repositoryId, initialObjectId, canWriteContent
         (error) => {
           lock.current = false;
           setBusy(false);
-          const unknown = !rejectedAttempt(error, ["version_conflict"]);
+          const unknown = !rejectedAttempt(error);
           repositoryGuard.block(unknown);
           setUncertain(unknown);
           setNeedsRefresh(true);
@@ -496,18 +492,7 @@ export function useObjectEditor({ repositoryId, initialObjectId, canWriteContent
                     value={content.type}
                     onChange={(event) => {
                       const type = event.target.value;
-                      setContent((previous) => {
-                        let completedQuantity = previous.completedQuantity;
-                        if (type === "work" && completedQuantity === undefined) {
-                          completedQuantity =
-                            selected?.workConversionDefault === "quantity"
-                              ? previous.quantity
-                              : selected?.workConversionDefault === "zero" && previous.quantity
-                                ? "0"
-                                : (selected?.completedQuantity ?? "");
-                        }
-                        return { ...previous, type, completedQuantity };
-                      });
+                      setContent((previous) => ({ ...previous, type }));
                     }}
                   >
                     {selected &&

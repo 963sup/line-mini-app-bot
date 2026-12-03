@@ -15,7 +15,7 @@ func TestSpaceBindingOptionalAndUpdates(t *testing.T) {
 		t.Fatalf("LINE group accepted as business space: %v", err)
 	}
 	c.SpaceID = strings.Repeat("a", 32)
-	current := objectentity.Object{Content: c, CreatorID: "A", Status: objectentity.StatusNotStarted, Version: 1}
+	current := objectentity.Object{Content: c, CreatorID: "A", Version: 1}
 	u := objectentity.Update{Content: content(), ExpectedVersion: 1}
 	got, err := objectentity.ApplyUpdate(current, "A", u)
 	if err != nil || got.SpaceID != c.SpaceID {

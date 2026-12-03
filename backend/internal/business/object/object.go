@@ -6,19 +6,23 @@ import (
 	"time"
 )
 
-var ErrProgressRemoval = errors.New("completed work cannot become non-work")
-var ErrInput = errors.New("invalid object input")
-var ErrNotFound = errors.New("object not found")
-var ErrForbidden = errors.New("only the creator may update this object")
-var ErrConflict = errors.New("object version conflict")
-var ErrCreationConflict = errors.New("object creation key conflict")
-var ErrUnavailable = errors.New("object storage unavailable")
+var (
+	ErrProgressRemoval  = errors.New("completed work cannot become non-work")
+	ErrInput            = errors.New("invalid object input")
+	ErrNotFound         = errors.New("object not found")
+	ErrForbidden        = errors.New("only the creator may update this object")
+	ErrConflict         = errors.New("object version conflict")
+	ErrCreationConflict = errors.New("object creation key conflict")
+	ErrUnavailable      = errors.New("object storage unavailable")
+)
 
-const TypeWork = "work"
-const TypeNonWork = "non_work"
-const StatusNotStarted = "not_started"
-const StatusInProgress = "in_progress"
-const StatusCompleted = "completed"
+const (
+	TypeWork         = "work"
+	TypeNonWork      = "non_work"
+	StatusNotStarted = "not_started"
+	StatusInProgress = "in_progress"
+	StatusCompleted  = "completed"
+)
 
 type Content struct {
 	ParentID          string
@@ -57,7 +61,6 @@ type SourceUpdate struct{ SourceDocument, SourceRevision, SourceItemNo, SourcePa
 type Update struct {
 	Content
 	ActorDisplayName  string // Authenticated identity metadata; never populated from the update body.
-	Status            string
 	ExpectedVersion   int64
 	CompletedQuantity *string
 	SpaceID           *string

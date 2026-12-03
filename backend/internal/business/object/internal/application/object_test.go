@@ -51,8 +51,9 @@ func TestQuantityAndContent(t *testing.T) {
 
 func TestUpdateAuthorityVersionAndProvenance(t *testing.T) {
 	c, _ := objectentity.Normalize(content())
-	current := objectentity.Object{Content: c, CreatorID: "A", Status: "not_started", Version: 1}
-	u := objectentity.Update{Content: c, Status: "completed", ExpectedVersion: 1}
+	current := objectentity.Object{Content: c, CreatorID: "A", Version: 1}
+	u := objectentity.Update{Content: c, ExpectedVersion: 1}
+	u.Name = "new name"
 	u.SourceDocument = ""
 	u.SourceRevision = ""
 	u.SourceItemNo = ""
@@ -65,7 +66,7 @@ func TestUpdateAuthorityVersionAndProvenance(t *testing.T) {
 	}
 	u.ExpectedVersion = 1
 	next, e := objectentity.ApplyUpdate(current, "A", u)
-	if e != nil || next.Status != "completed" || next.Version != 2 || next.SourceDocument != "doc" || next.SourceRevision != "v0" || next.SourceItemNo != "10" {
+	if e != nil || next.Name != "new name" || next.Version != 2 || next.SourceDocument != "doc" || next.SourceRevision != "v0" || next.SourceItemNo != "10" {
 		t.Fatalf("source omission/status: %+v %v", next, e)
 	}
 	empty := ""
@@ -74,14 +75,10 @@ func TestUpdateAuthorityVersionAndProvenance(t *testing.T) {
 	if e != nil || next.SourceDocument != "" || next.SourceRevision != "v0" {
 		t.Fatalf("explicit clear: %+v %v", next, e)
 	}
-	u = objectentity.Update{Content: c, Status: current.Status, ExpectedVersion: 1}
+	u = objectentity.Update{Content: c, ExpectedVersion: 1}
 	next, e = objectentity.ApplyUpdate(current, "A", u)
 	if e != nil || next.Version != 1 {
 		t.Fatal("noop", e)
-	}
-	u.Status = "approved"
-	if _, e = objectentity.ApplyUpdate(current, "A", u); !errors.Is(e, objectentity.ErrInput) {
-		t.Fatal(e)
 	}
 }
 

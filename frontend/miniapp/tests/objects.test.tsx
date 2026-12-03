@@ -346,7 +346,7 @@ test("work completion editing uses exact decimals and non-work omits completion 
   }
 });
 
-test("legacy progress requires an explicit value and cannot silently reclassify", async () => {
+test("unmeasured custom type requires an explicit value and cannot silently reclassify", async () => {
   const patches: Record<string, unknown>[] = [];
   const old = resource({
     type: "Engineering",
@@ -407,7 +407,7 @@ test("work with progress cannot change to non-work before saving zero", async ()
   }
 });
 
-test("list distinguishes measured, non-work, and legacy missing progress", async () => {
+test("list distinguishes measured, non-work, and unmeasured work", async () => {
   const f = await fixture(async () =>
     Response.json({
       items: [
@@ -425,9 +425,10 @@ test("list distinguishes measured, non-work, and legacy missing progress", async
         }),
         resource({
           id: "3".repeat(32),
-          name: "舊工作",
+          name: "待量測",
+          quantity: "",
           completedQuantity: undefined,
-          status: "in_progress",
+          status: undefined,
         }),
       ],
       nextCursor: "",
@@ -438,7 +439,7 @@ test("list distinguishes measured, non-work, and legacy missing progress", async
       document.querySelector(`[aria-label="${name}"]`)!.closest('[data-slot="item"]')!.textContent!;
     assert.match(text("有進度"), /類型：施作狀態：進行中進度：2.500000\/11 SET/);
     assert.match(text("不追蹤"), /類型：非施作狀態：不適用進度：不適用/);
-    assert.match(text("舊工作"), /進度：待補／待確認/);
+    assert.match(text("待量測"), /狀態：尚未設定進度：待補／待確認/);
   } finally {
     await f.dispose();
   }
@@ -496,11 +497,11 @@ test("object editor stays in its row, cancel preserves a draft until confirmed, 
   }
 });
 
-test("work conversion uses the API preset and the edited exact quantity", async () => {
+test("work conversion requires explicitly confirming the exact completed quantity", async () => {
   const old = resource({
     type: "Engineering",
     completedQuantity: undefined,
-    workConversionDefault: "quantity",
+    status: undefined,
   });
   let patch: Record<string, unknown> | undefined;
   const f = await fixture(async (request) => {
@@ -514,7 +515,13 @@ test("work conversion uses the API preset and the edited exact quantity", async 
     await f.fill("數量", "9007199254740993.123456");
     await f.selectType("work");
     await f.click("儲存物件");
-    assert.equal(patch?.completedQuantity, "9007199254740993.123456");
+    assert.equal(patch, undefined);
+    await f.fill("完成數", "9007199254740993.123456");
+    await f.click("儲存物件");
+    assert.equal(
+      (patch as Record<string, unknown> | undefined)?.completedQuantity,
+      "9007199254740993.123456",
+    );
   } finally {
     await f.dispose();
   }
@@ -548,8 +555,8 @@ test("template result opens its root directly even when it is outside the first 
   }
 });
 
-test("editing the name of legacy work preserves its absent completion", async () => {
-  const item = resource({ completedQuantity: undefined });
+test("editing the name of unmeasured work requires no progress", async () => {
+  const item = resource({ quantity: "", completedQuantity: undefined, status: undefined });
   let patch: Record<string, unknown> | undefined;
   const f = await fixture(async (request) => {
     if (request.method === "PATCH") {

@@ -56,7 +56,7 @@ func (s *store) Get(context.Context, repository.ContentScope, string, string) (o
 func (s *store) Create(_ context.Context, r repository.ContentScope, actor, _ string, c objectentity.Content) (objectentity.Object, error) {
 	s.calls++
 	s.input = c
-	return objectentity.Object{Content: c, RepositoryID: r.ID, CreatorID: actor, Status: "not_started", Version: 1}, nil
+	return objectentity.Object{Content: c, RepositoryID: r.ID, CreatorID: actor, Status: objectentity.ProgressStatus(c), Version: 1}, nil
 }
 
 func (s *store) Update(_ context.Context, _ repository.ContentScope, _, _ string, u objectentity.Update) (objectentity.Object, error) {
@@ -85,7 +85,7 @@ func TestHTTPBoundariesAndSourceOmission(t *testing.T) {
 		{name: "unknown actor", method: "POST", path: path, body: strings.TrimSuffix(base, "}") + `,"creatorId":"B"}`, status: 400},
 		{name: "trailing json", method: "POST", path: path, body: base + ` {}`, status: 400},
 		{name: "bad enum", method: "PATCH", path: path + "/" + rid, body: strings.TrimSuffix(base, "}") + `,"status":"approved","expectedVersion":1}`, status: 400},
-		{name: "version conflict", method: "PATCH", path: path + "/" + rid, body: strings.TrimSuffix(base, "}") + `,"status":"completed","expectedVersion":1}`, status: 409},
+		{name: "derived status is read only", method: "PATCH", path: path + "/" + rid, body: strings.TrimSuffix(base, "}") + `,"status":"completed","expectedVersion":1}`, status: 400},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -109,10 +109,16 @@ func TestHTTPBoundariesAndSourceOmission(t *testing.T) {
 			if c.name == "create" && (s.input.Quantity != "" || s.input.Type != "" || s.input.Unit != "" || s.input.SpaceID != "" || s.input.CompletedQuantity != "" || s.input.Name != "項目") {
 				t.Fatalf("not normalized: %+v", s.input)
 			}
+			if c.name == "create" && strings.Contains(w.Body.String(), `"status":`) {
+				t.Fatal("unmeasured object exposed a status", w.Body.String())
+			}
+			if c.name == "work initialized" && !strings.Contains(w.Body.String(), `"status":"not_started"`) {
+				t.Fatal("measured object missing initial progress status", w.Body.String())
+			}
 			if c.name == "work initialized" && s.input.CompletedQuantity != "0" {
 				t.Fatal("work not initialized")
 			}
-			if c.name == "optional status" && (s.update.Status != "" || s.update.CompletedQuantity == nil || *s.update.CompletedQuantity != "0") {
+			if c.name == "optional status" && (s.update.CompletedQuantity == nil || *s.update.CompletedQuantity != "0") {
 				t.Fatal("optional field lost")
 			}
 			if c.name == "version conflict" && s.update.Sources.SourceDocument != nil {

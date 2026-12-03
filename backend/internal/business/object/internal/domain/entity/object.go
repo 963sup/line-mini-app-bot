@@ -1,12 +1,13 @@
 package entity
 
 import (
-	"github.com/963sup/line-mini-app-bot/internal/business/object"
 	"math/big"
 	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/963sup/line-mini-app-bot/internal/business/object"
 
 	"github.com/963sup/line-mini-app-bot/internal/business/object/internal/domain/policy"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/internal/domain/valueobject"
@@ -33,14 +34,15 @@ var resourceID = regexp.MustCompile(`^[0-9a-f]{32}$`)
 // ValidID checks the document key used for objects and their templates.
 func ValidID(id string) bool { return resourceID.MatchString(id) }
 
-type Content = object.Content
-type ReferenceSnapshot = object.ReferenceSnapshot
-type Object = object.Object
-type SourceUpdate = object.SourceUpdate
-type Update = object.Update
+type (
+	Content           = object.Content
+	ReferenceSnapshot = object.ReferenceSnapshot
+	Object            = object.Object
+	SourceUpdate      = object.SourceUpdate
+	Update            = object.Update
+)
 
 // New validates the prepared content for a manual object or a template node.
-// Creation defaults are applied before persistence so legacy inputs retain absent completion.
 func New(id, repositoryID, creatorID string, content Content, at time.Time) (Object, error) {
 	content, err := Normalize(content)
 	if err != nil {
@@ -48,7 +50,7 @@ func New(id, repositoryID, creatorID string, content Content, at time.Time) (Obj
 	}
 	return Object{
 		Content: content, ID: id, RepositoryID: repositoryID, CreatorID: creatorID,
-		Status: InitialStatus(content), Version: 1, CreatedAt: at, UpdatedAt: at,
+		Status: ProgressStatus(content), Version: 1, CreatedAt: at, UpdatedAt: at,
 	}, nil
 }
 
@@ -63,15 +65,6 @@ const StatusNotStarted = object.StatusNotStarted
 const StatusInProgress = object.StatusInProgress
 
 const StatusCompleted = object.StatusCompleted
-
-func ValidStatus(s string) bool {
-	switch s {
-	case StatusNotStarted, StatusInProgress, StatusCompleted:
-		return true
-	default:
-		return false
-	}
-}
 
 // WorkStatus compares exact decimal quantities.
 func WorkStatus(total, done string) (string, error) {
@@ -98,13 +91,13 @@ func NormalizeCreation(c Content) (Content, error) {
 	return Normalize(c)
 }
 
-// InitialStatus derives the initial state of normalized creation content.
-func InitialStatus(c Content) string {
+// ProgressStatus derives a display state from normalized work quantities.
+func ProgressStatus(c Content) string {
 	if c.Type == TypeWork && c.CompletedQuantity != "" {
 		status, _ := WorkStatus(c.Quantity, c.CompletedQuantity)
 		return status
 	}
-	return StatusNotStarted
+	return ""
 }
 
 func Normalize(c Content) (Content, error) {
@@ -134,6 +127,9 @@ func Normalize(c Content) (Content, error) {
 		}
 		c.Quantity = q.String()
 	}
+	if c.Type == TypeWork && c.Quantity != "" && c.CompletedQuantity == "" {
+		return Content{}, ErrInput
+	}
 	if c.CompletedQuantity != "" {
 		c.CompletedQuantity = strings.TrimSpace(c.CompletedQuantity)
 		if c.Type != TypeWork || c.Unit == "" {
@@ -146,19 +142,6 @@ func Normalize(c Content) (Content, error) {
 		c.CompletedQuantity = done.String()
 	}
 	return c, nil
-}
-
-// WorkConversionDefault preserves legacy progress when switching to measured work.
-func WorkConversionDefault(v Object) string {
-	if v.Type != TypeWork && v.Type != TypeNonWork {
-		switch v.Status {
-		case StatusNotStarted:
-			return "zero"
-		case StatusCompleted:
-			return "quantity"
-		}
-	}
-	return ""
 }
 
 func RequiresProgressReset(v Object) bool {
@@ -215,34 +198,20 @@ func ApplyUpdate(current Object, actor string, input Update) (Object, error) {
 		return Object{}, ErrInput
 	}
 	c, err := Normalize(content)
-	status := input.Status
-	switch {
-	case c.Type == TypeWork && c.CompletedQuantity != "":
-		derived, e := WorkStatus(c.Quantity, c.CompletedQuantity)
-		if e != nil {
-			return Object{}, e
-		}
-		if status != "" && status != derived {
-			return Object{}, ErrInput
-		}
-		status = derived
-	case status == "":
-		status = current.Status
-	}
-	if err != nil || !ValidStatus(status) || input.ExpectedVersion < 1 {
+	if err != nil || input.ExpectedVersion < 1 {
 		return Object{}, ErrInput
 	}
 	if current.Version != input.ExpectedVersion {
 		return Object{}, ErrConflict
 	}
-	if current.Content == c && current.Status == status {
+	if current.Content == c {
 		return current, nil
 	}
 	if current.Version >= maxObjectVersion {
 		return Object{}, ErrConflict
 	}
 	current.Content = c
-	current.Status = status
+	current.Status = ProgressStatus(c)
 	current.Version++
 	return current, nil
 }

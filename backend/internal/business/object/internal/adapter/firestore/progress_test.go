@@ -73,7 +73,7 @@ func TestEmulatorExactProgressAndLegacyDocuments(t *testing.T) {
 	// A retired receipt must block the key without rewriting its resource.
 	legacy := testContent()
 	legacy.Type = objectentity.TypeWork
-	old, e := store.Create(ctx, r, objectOwner, "legacy-work-key-001", legacy)
+	old, e := service.Create(ctx, objectOwner, r.ID, "legacy-work-key-001", legacy)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -85,20 +85,21 @@ func TestEmulatorExactProgressAndLegacyDocuments(t *testing.T) {
 		t.Fatal("retired receipt", e)
 	}
 	read, e := service.Get(ctx, objectOwner, r.ID, old.ID)
-	if e != nil || read.CompletedQuantity != "" {
-		t.Fatal("legacy read", read, e)
-	}
-	patch := objectentity.Update{Content: legacy, Status: objectentity.StatusCompleted, ExpectedVersion: 1}
-	read, e = service.Update(ctx, objectOwner, r.ID, old.ID, patch)
-	if e != nil || read.Status != objectentity.StatusCompleted || read.CompletedQuantity != "" {
-		t.Fatal("legacy patch", read, e)
+	if e != nil || read.Status != objectentity.StatusNotStarted || read.Version != 1 {
+		t.Fatal(read, e)
 	}
 	snapshot, e := store.repositoryRef(r.ID).Collection("objects").Doc(old.ID).Get(ctx)
 	if e != nil {
 		t.Fatal(e)
 	}
-	if _, exists := snapshot.Data()["completedQuantity"]; exists {
-		t.Fatal("historical absence changed")
+	if _, exists := snapshot.Data()["status"]; exists {
+		t.Fatal("stored a derived status")
+	}
+	if _, e = snapshot.Ref.Update(ctx, []firestore.Update{{Path: "schemaVersion", Value: 1}}); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = service.Get(ctx, objectOwner, r.ID, old.ID); !errors.Is(e, objectentity.ErrUnavailable) {
+		t.Fatal("obsolete object schema", e)
 	}
 	c.Type = objectentity.TypeNonWork
 	non, e := service.Create(ctx, objectOwner, r.ID, "non-work-create-key", c)

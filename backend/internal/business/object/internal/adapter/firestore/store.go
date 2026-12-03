@@ -39,6 +39,8 @@ type Store struct {
 
 var _ objectport.Store = (*Store)(nil)
 
+const objectSchemaVersion = 2
+
 type document struct {
 	TemplateID        string    `firestore:"templateId,omitempty"`
 	TemplateNodeID    string    `firestore:"templateNodeId,omitempty"`
@@ -60,14 +62,13 @@ type document struct {
 	ID                string    `firestore:"id"`
 	RepositoryID      string    `firestore:"repositoryId"`
 	CreatorID         string    `firestore:"creatorId"`
-	Status            string    `firestore:"status"`
 	Version           int64     `firestore:"version"`
 	CreatedAt         time.Time `firestore:"createdAt"`
 	UpdatedAt         time.Time `firestore:"updatedAt"`
 }
 
 func encode(i objectentity.Object) document {
-	return document{TemplateID: i.TemplateID, TemplateNodeID: i.TemplateNodeID, TemplateVersion: i.TemplateVersion, ParentID: i.ParentID, SpaceID: i.SpaceID, CompletedQuantity: i.CompletedQuantity, Name: i.Name, Description: i.Description, Type: i.Type, Quantity: i.Quantity, Unit: i.Unit, SourceDocument: i.SourceDocument, SourceRevision: i.SourceRevision, SourceItemNo: i.SourceItemNo, SourcePages: i.SourcePages, MaterialCode: i.MaterialCode, SchemaVersion: 1, ID: i.ID, RepositoryID: i.RepositoryID, CreatorID: i.CreatorID, Status: i.Status, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt}
+	return document{TemplateID: i.TemplateID, TemplateNodeID: i.TemplateNodeID, TemplateVersion: i.TemplateVersion, ParentID: i.ParentID, SpaceID: i.SpaceID, CompletedQuantity: i.CompletedQuantity, Name: i.Name, Description: i.Description, Type: i.Type, Quantity: i.Quantity, Unit: i.Unit, SourceDocument: i.SourceDocument, SourceRevision: i.SourceRevision, SourceItemNo: i.SourceItemNo, SourcePages: i.SourcePages, MaterialCode: i.MaterialCode, SchemaVersion: objectSchemaVersion, ID: i.ID, RepositoryID: i.RepositoryID, CreatorID: i.CreatorID, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt}
 }
 
 func decode(snap *firestore.DocumentSnapshot, err error, rid string) (objectentity.Object, error) {
@@ -83,13 +84,10 @@ func decode(snap *firestore.DocumentSnapshot, err error, rid string) (objectenti
 	}
 	raw := objectentity.Content{ParentID: d.ParentID, SpaceID: d.SpaceID, CompletedQuantity: d.CompletedQuantity, Name: d.Name, Description: d.Description, Type: d.Type, Quantity: d.Quantity, Unit: d.Unit, SourceDocument: d.SourceDocument, SourceRevision: d.SourceRevision, SourceItemNo: d.SourceItemNo, SourcePages: d.SourcePages, MaterialCode: d.MaterialCode}
 	c, e := objectentity.Normalize(raw)
-	if e != nil || c != raw || d.SchemaVersion != 1 || d.ID == d.ParentID || d.ID != snap.Ref.ID || !objectentity.ValidID(d.ID) || d.RepositoryID != rid || d.CreatorID == "" || d.Version < 1 || d.Version > repository.MaxResourceNumber || d.CreatedAt.IsZero() || d.UpdatedAt.Before(d.CreatedAt) {
+	if e != nil || c != raw || d.SchemaVersion != objectSchemaVersion || d.ID == d.ParentID || d.ID != snap.Ref.ID || !objectentity.ValidID(d.ID) || d.RepositoryID != rid || d.CreatorID == "" || d.Version < 1 || d.Version > repository.MaxResourceNumber || d.CreatedAt.IsZero() || d.UpdatedAt.Before(d.CreatedAt) {
 		return objectentity.Object{}, objectentity.ErrUnavailable
 	}
-	if !storedProgressValid(c, d.Status) {
-		return objectentity.Object{}, objectentity.ErrUnavailable
-	}
-	return objectentity.Object{TemplateID: d.TemplateID, TemplateNodeID: d.TemplateNodeID, TemplateVersion: d.TemplateVersion, Content: c, ID: d.ID, RepositoryID: d.RepositoryID, CreatorID: d.CreatorID, Status: d.Status, Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt}, nil
+	return objectentity.Object{TemplateID: d.TemplateID, TemplateNodeID: d.TemplateNodeID, TemplateVersion: d.TemplateVersion, Content: c, ID: d.ID, RepositoryID: d.RepositoryID, CreatorID: d.CreatorID, Status: objectentity.ProgressStatus(c), Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt}, nil
 }
 func (s *Store) ready() bool { return s != nil && s.Client != nil && s.ChannelID != "" }
 func (s *Store) repositoryRef(id string) *firestore.DocumentRef {
@@ -462,21 +460,13 @@ func ReferenceName(tx *firestore.Transaction, channel *firestore.DocumentRef, re
 	if err := snap.DataTo(&d); err != nil {
 		return "", err
 	}
+	if d.SchemaVersion != objectSchemaVersion {
+		return "", objectentity.ErrUnavailable
+	}
 	if d.ID != id || d.RepositoryID != repositoryID || d.Name == "" {
 		return "", status.Error(codes.NotFound, "object reference")
 	}
 	return d.Name, nil
-}
-
-func storedProgressValid(c objectentity.Content, status string) bool {
-	if !objectentity.ValidStatus(status) {
-		return false
-	}
-	if c.Type != objectentity.TypeWork || c.CompletedQuantity == "" {
-		return true
-	}
-	derived, err := objectentity.WorkStatus(c.Quantity, c.CompletedQuantity)
-	return err == nil && derived == status
 }
 
 // ProjectReference reads Object-owned progress and version in the caller's transaction.
@@ -491,8 +481,8 @@ func ProjectReference(tx *firestore.Transaction, channel *firestore.DocumentRef,
 	}
 	raw := objectentity.Content{Name: d.Name, Type: d.Type, Quantity: d.Quantity, Unit: d.Unit, CompletedQuantity: d.CompletedQuantity}
 	normalized, err := objectentity.Normalize(raw)
-	if err != nil || normalized != raw || d.SchemaVersion != 1 || d.ID != id || d.RepositoryID != repositoryID || !storedProgressValid(normalized, d.Status) {
+	if err != nil || normalized != raw || d.SchemaVersion != objectSchemaVersion || d.ID != id || d.RepositoryID != repositoryID {
 		return objectentity.ReferenceSnapshot{}, objectentity.ErrUnavailable
 	}
-	return objectentity.ReferenceSnapshot{Name: normalized.Name, Type: normalized.Type, Quantity: normalized.Quantity, Unit: normalized.Unit, CompletedQuantity: normalized.CompletedQuantity, Status: d.Status, Version: d.Version}, nil
+	return objectentity.ReferenceSnapshot{Name: normalized.Name, Type: normalized.Type, Quantity: normalized.Quantity, Unit: normalized.Unit, CompletedQuantity: normalized.CompletedQuantity, Status: objectentity.ProgressStatus(normalized), Version: d.Version}, nil
 }

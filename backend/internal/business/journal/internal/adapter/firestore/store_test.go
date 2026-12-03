@@ -164,8 +164,8 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 	child := repo.Collection("objects").Doc(childID)
 	space := repo.Collection("spaces").Doc(spaceID)
 	for ref, data := range map[*firestore.DocumentRef]map[string]any{
-		object: {"id": objectID, "repositoryId": rid, "name": "父物件"},
-		child:  {"id": childID, "repositoryId": rid, "parentId": objectID, "name": "子物件"},
+		object: {"schemaVersion": 2, "id": objectID, "repositoryId": rid, "name": "父物件"},
+		child:  {"schemaVersion": 2, "id": childID, "repositoryId": rid, "parentId": objectID, "name": "子物件"},
 		space:  {"id": spaceID, "repositoryId": rid, "name": "作業空間"},
 	} {
 		if _, e := ref.Set(ctx, data); e != nil {

@@ -93,7 +93,7 @@ func emulatorStore(t *testing.T) (context.Context, *Store, repository.ContentSco
 }
 
 func repositoryPermissions(store *Store) *repocomposition.Repositories {
-	return repocomposition.New(store.Client, store.ChannelID, repocomposition.Dependencies{FormalOwners: (orgcomposition.New(nil, "", orgcomposition.Dependencies{OrganizationMember: (membershipdb.New(nil, "", membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope})).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs})).FormalOwners})
+	return repocomposition.New(store.Client, store.ChannelID, repocomposition.Dependencies{FormalOwners: orgcomposition.New(nil, "", orgcomposition.Dependencies{OrganizationMember: membershipdb.New(nil, "", membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope}).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).FormalOwners})
 }
 
 type candidateActor string
@@ -244,7 +244,7 @@ func TestEmulatorConcurrentCreationAndReceiptReplay(t *testing.T) {
 		if err != nil {
 			t.Fatalf("caller %d: %v", i, err)
 		}
-		if results[i].ID != results[0].ID || results[i].Version != 1 || results[i].Status != "not_started" {
+		if results[i].ID != results[0].ID || results[i].Version != 1 || results[i].Status != "" {
 			t.Fatalf("duplicate create produced different resource: %#v", results[i])
 		}
 	}
@@ -263,12 +263,12 @@ func TestEmulatorConcurrentCreationAndReceiptReplay(t *testing.T) {
 	if _, err := store.Create(ctx, r, objectOwner, "same-creation-key-0001", changed); !errors.Is(err, objectentity.ErrCreationConflict) {
 		t.Fatalf("changed payload error=%v", err)
 	}
-	updated, err := store.Update(ctx, r, objectOwner, results[0].ID, objectentity.Update{Content: content, Status: "completed", ExpectedVersion: 1})
+	updated, err := store.Update(ctx, r, objectOwner, results[0].ID, objectentity.Update{Content: changed, ExpectedVersion: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
 	replay, err := store.Create(ctx, r, objectOwner, "same-creation-key-0001", content)
-	if err != nil || replay.ID != updated.ID || replay.Version != 2 || replay.Status != "completed" {
+	if err != nil || replay.ID != updated.ID || replay.Version != 2 || replay.Name != changed.Name {
 		t.Fatalf("replay must return current snapshot: %#v, %v", replay, err)
 	}
 	other := r
@@ -320,7 +320,8 @@ func TestEmulatorUpdateChecksAuthorVersionAndPreservesNoOp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	input := objectentity.Update{Content: original.Content, Status: "in_progress", ExpectedVersion: 1}
+	input := objectentity.Update{Content: original.Content, ExpectedVersion: 1}
+	input.Name = "updated"
 	input.SourceDocument = ""
 	input.SourceRevision = ""
 	input.SourceItemNo = ""
@@ -348,13 +349,13 @@ func TestEmulatorUpdateChecksAuthorVersionAndPreservesNoOp(t *testing.T) {
 	if err != nil || noOp.Version != 2 || !noOp.UpdatedAt.Equal(updated.UpdatedAt) || collectionCount(t, ctx, ref, "changes") != 1 {
 		t.Fatalf("no-op wrote change: %#v %v", noOp, err)
 	}
-	input.Status = "completed"
+	input.Name = "stale change"
 	input.ExpectedVersion = 1
 	if _, err := store.Update(ctx, r, objectOwner, original.ID, input); !errors.Is(err, objectentity.ErrConflict) {
 		t.Fatalf("stale update error=%v", err)
 	}
 	stored, err := store.Get(ctx, r, objectOwner, original.ID)
-	if err != nil || stored.Status != "in_progress" || stored.Version != 2 {
+	if err != nil || stored.Name != "updated" || stored.Version != 2 {
 		t.Fatalf("failed update changed state: %#v %v", stored, err)
 	}
 	empty := ""
@@ -372,7 +373,7 @@ func TestEmulatorListPaginatesWithoutMissingOrDuplicateObjects(t *testing.T) {
 	if err := store.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		for n := 1; n <= 21; n++ {
 			id := fmt.Sprintf("%032x", n)
-			item := objectentity.Object{Content: testContent(), ID: id, RepositoryID: r.ID, CreatorID: objectOwner, Status: "not_started", Version: 1, CreatedAt: now, UpdatedAt: now}
+			item := objectentity.Object{Content: testContent(), ID: id, RepositoryID: r.ID, CreatorID: objectOwner, Version: 1, CreatedAt: now, UpdatedAt: now}
 			if err := tx.Set(store.repositoryRef(r.ID).Collection("objects").Doc(id), encode(item)); err != nil {
 				return err
 			}

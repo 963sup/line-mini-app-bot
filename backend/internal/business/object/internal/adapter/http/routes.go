@@ -108,12 +108,12 @@ func view(i objectentity.Object, canEdit bool) publicapi.Object {
 	if i.ParentID != "" {
 		parentID = &i.ParentID
 	}
-	var preset *publicapi.ObjectWorkConversionDefault
-	if value := objectentity.WorkConversionDefault(i); value != "" {
-		mode := publicapi.ObjectWorkConversionDefault(value)
-		preset = &mode
+	var status *publicapi.ObjectStatus
+	if i.Status != "" {
+		s := publicapi.ObjectStatus(i.Status)
+		status = &s
 	}
-	return publicapi.Object{WorkConversionDefault: preset, TemplateId: optional(i.TemplateID), TemplateVersion: templateVersion(i.TemplateVersion), TemplateNodeId: optional(i.TemplateNodeID), ParentId: parentID, RequiresProgressReset: objectentity.RequiresProgressReset(i), CanEdit: canEdit, SpaceId: spaceID, CompletedQuantity: completed, Id: i.ID, RepositoryId: i.RepositoryID, Name: i.Name, Description: i.Description, Type: i.Type, Quantity: i.Quantity, Unit: i.Unit, Status: publicapi.ObjectStatus(i.Status), SourceDocument: i.SourceDocument, SourceRevision: i.SourceRevision, SourceItemNo: i.SourceItemNo, SourcePages: i.SourcePages, MaterialCode: i.MaterialCode, CreatorId: i.CreatorID, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt}
+	return publicapi.Object{TemplateId: optional(i.TemplateID), TemplateVersion: templateVersion(i.TemplateVersion), TemplateNodeId: optional(i.TemplateNodeID), ParentId: parentID, RequiresProgressReset: objectentity.RequiresProgressReset(i), CanEdit: canEdit, SpaceId: spaceID, CompletedQuantity: completed, Id: i.ID, RepositoryId: i.RepositoryID, Name: i.Name, Description: i.Description, Type: i.Type, Quantity: i.Quantity, Unit: i.Unit, Status: status, SourceDocument: i.SourceDocument, SourceRevision: i.SourceRevision, SourceItemNo: i.SourceItemNo, SourcePages: i.SourcePages, MaterialCode: i.MaterialCode, CreatorId: i.CreatorID, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt}
 }
 
 func writeError(w http.ResponseWriter, e error) bool {
@@ -186,20 +186,13 @@ func (s *objectServer) UpdateObject(w http.ResponseWriter, r *http.Request, rid,
 	if !httptransport.ReadJSON(w, r, &in, "物件資料無效。") {
 		return
 	}
-	u := objectentity.Update{SpaceID: in.SpaceId, Content: objectentity.Content{CompletedQuantity: value(in.CompletedQuantity), Name: in.Name, Description: in.Description, Type: in.Type, Quantity: in.Quantity, Unit: in.Unit, SourceDocument: value(in.SourceDocument), SourceRevision: value(in.SourceRevision), SourceItemNo: value(in.SourceItemNo), SourcePages: value(in.SourcePages), MaterialCode: value(in.MaterialCode)}, Status: statusValue(in.Status), CompletedQuantity: in.CompletedQuantity, ExpectedVersion: in.ExpectedVersion, Sources: objectentity.SourceUpdate{SourceDocument: in.SourceDocument, SourceRevision: in.SourceRevision, SourceItemNo: in.SourceItemNo, SourcePages: in.SourcePages, MaterialCode: in.MaterialCode}}
+	u := objectentity.Update{SpaceID: in.SpaceId, Content: objectentity.Content{CompletedQuantity: value(in.CompletedQuantity), Name: in.Name, Description: in.Description, Type: in.Type, Quantity: in.Quantity, Unit: in.Unit, SourceDocument: value(in.SourceDocument), SourceRevision: value(in.SourceRevision), SourceItemNo: value(in.SourceItemNo), SourcePages: value(in.SourcePages), MaterialCode: value(in.MaterialCode)}, CompletedQuantity: in.CompletedQuantity, ExpectedVersion: in.ExpectedVersion, Sources: objectentity.SourceUpdate{SourceDocument: in.SourceDocument, SourceRevision: in.SourceRevision, SourceItemNo: in.SourceItemNo, SourcePages: in.SourcePages, MaterialCode: in.MaterialCode}}
 	actor, _ := authentication.FromContext(r.Context())
 	u.ActorDisplayName = actor.Name
 	i, e := s.service.Update(r.Context(), actor.ID, rid, id, u)
 	if !writeError(w, e) {
 		httptransport.WriteJSON(w, 200, view(i, objectentity.CanEdit(i, authentication.UserID(r.Context()))))
 	}
-}
-
-func statusValue(status *publicapi.ObjectUpdateStatus) string {
-	if status == nil {
-		return ""
-	}
-	return string(*status)
 }
 
 func (s *objectServer) ExtractObjectCandidates(w http.ResponseWriter, r *http.Request, rid string, _ publicapi.ExtractObjectCandidatesParams) {

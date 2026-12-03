@@ -26,19 +26,11 @@ func TestProgressConversionsAndAbsoluteUpdates(t *testing.T) {
 	base := content()
 	base.Quantity = "11"
 	base.Type = "Engineering"
-	current := objectentity.Object{Content: base, CreatorID: "A", Status: objectentity.StatusInProgress, Version: 3}
+	current := objectentity.Object{Content: base, CreatorID: "A", Version: 3}
 	update := objectentity.Update{Content: base, ExpectedVersion: 3}
-	got, e := objectentity.ApplyUpdate(current, "A", update)
-	if e != nil || got.Version != 3 || got.Status != objectentity.StatusInProgress {
-		t.Fatal("legacy noop", got, e)
-	}
-	update.Status = objectentity.StatusCompleted
-	got, e = objectentity.ApplyUpdate(current, "A", update)
-	if e != nil || got.Status != objectentity.StatusCompleted || got.CompletedQuantity != "" {
-		t.Fatal("legacy status", got, e)
-	}
+	var got objectentity.Object
+	var e error
 	update.Type = " work "
-	update.Status = ""
 	if _, e = objectentity.ApplyUpdate(current, "A", update); !errors.Is(e, objectentity.ErrInput) {
 		t.Fatal("conversion silently defaulted", e)
 	}
@@ -58,11 +50,6 @@ func TestProgressConversionsAndAbsoluteUpdates(t *testing.T) {
 		t.Fatal("cleared work", e)
 	}
 	update.CompletedQuantity = nil
-	update.Status = objectentity.StatusCompleted
-	if _, e = objectentity.ApplyUpdate(current, "A", update); !errors.Is(e, objectentity.ErrInput) {
-		t.Fatal("contradictory status", e)
-	}
-	update.Status = ""
 	update.Type = objectentity.TypeNonWork
 	if _, e = objectentity.ApplyUpdate(current, "A", update); !errors.Is(e, objectentity.ErrProgressRemoval) {
 		t.Fatal("lost actual work", e)
@@ -86,44 +73,12 @@ func TestProgressConversionsAndAbsoluteUpdates(t *testing.T) {
 	update = objectentity.Update{Content: current.Content, ExpectedVersion: current.Version}
 	update.Type = objectentity.TypeNonWork
 	got, e = objectentity.ApplyUpdate(current, "A", update)
-	if e != nil || got.CompletedQuantity != "" || got.Status != objectentity.StatusNotStarted {
+	if e != nil || got.CompletedQuantity != "" || got.Status != "" {
 		t.Fatal("zero conversion", got, e)
 	}
 	update = objectentity.Update{Content: got.Content, ExpectedVersion: got.Version}
 	update.Type = objectentity.TypeWork
 	if _, e = objectentity.ApplyUpdate(got, "A", update); !errors.Is(e, objectentity.ErrInput) {
 		t.Fatal("nonwork conversion reset", e)
-	}
-}
-
-func TestHistoricalWorkWithoutQuantityRemainsLegacy(t *testing.T) {
-	c := content()
-	c.Type = objectentity.TypeWork
-	c.Quantity = "11"
-	current := objectentity.Object{Content: c, CreatorID: "A", Status: objectentity.StatusInProgress, Version: 1}
-	got, e := objectentity.ApplyUpdate(current, "A", objectentity.Update{Content: c, Status: objectentity.StatusCompleted, ExpectedVersion: 1})
-	if e != nil || got.Status != objectentity.StatusCompleted || got.CompletedQuantity != "" {
-		t.Fatal(got, e)
-	}
-	got, e = objectentity.ApplyUpdate(current, "A", objectentity.Update{Content: c, CompletedQuantity: ptr("4"), ExpectedVersion: 1})
-	if e != nil || got.Status != objectentity.StatusInProgress || got.CompletedQuantity != "4" {
-		t.Fatal(got, e)
-	}
-}
-
-func TestLegacyNonWorkRenamePreservesTechnicalStatus(t *testing.T) {
-	c := content()
-	c.Type = objectentity.TypeNonWork
-	current := objectentity.Object{Content: c, CreatorID: "A", Status: objectentity.StatusCompleted, Version: 3}
-	update := objectentity.Update{Content: c, ExpectedVersion: 3}
-	update.Name = "renamed"
-	got, err := objectentity.ApplyUpdate(current, "A", update)
-	if err != nil || got.Status != objectentity.StatusCompleted || got.CompletedQuantity != "" || got.Name != "renamed" {
-		t.Fatalf("legacy non-work rename got %+v, %v", got, err)
-	}
-	update = objectentity.Update{Content: got.Content, Status: objectentity.StatusInProgress, ExpectedVersion: got.Version}
-	got, err = objectentity.ApplyUpdate(got, "A", update)
-	if err != nil || got.Status != objectentity.StatusInProgress {
-		t.Fatalf("legacy explicit status got %+v, %v", got, err)
 	}
 }

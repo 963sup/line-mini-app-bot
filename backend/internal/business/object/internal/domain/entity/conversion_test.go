@@ -2,17 +2,13 @@ package entity
 
 import "testing"
 
-func TestWorkConversionDefault(t *testing.T) {
-	for _, tc := range []struct{ kind, status, want string }{
-		{"Engineering", StatusNotStarted, "zero"},
-		{"Engineering", StatusCompleted, "quantity"},
-		{"Engineering", "in_progress", ""},
-		{TypeNonWork, StatusCompleted, ""},
-		{TypeWork, StatusNotStarted, ""},
-	} {
-		obj := Object{Content: Content{Type: tc.kind}, Status: tc.status}
-		if got := WorkConversionDefault(obj); got != tc.want {
-			t.Errorf("%s/%s: got %q, want %q", tc.kind, tc.status, got, tc.want)
+func TestUnmeasuredProgress(t *testing.T) {
+	for _, c := range []Content{{Name: "draft"}, {Name: "work", Type: TypeWork}, {Name: "nonwork", Type: TypeNonWork, Quantity: "2"}} {
+		if normalized, err := Normalize(c); err != nil || ProgressStatus(normalized) != "" {
+			t.Fatalf("unmeasured %+v: %v", c, err)
 		}
+	}
+	if _, err := Normalize(Content{Name: "invalid", Type: TypeWork, Quantity: "2", Unit: "m"}); err != ErrInput {
+		t.Fatal("measured work missing completion", err)
 	}
 }
