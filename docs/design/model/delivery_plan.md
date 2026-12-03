@@ -263,6 +263,12 @@ D12 實際 Owner 刪除後由復原清單還原的 Chromium 旅程已通過，�
 
 生成器已驗證固定契約快照、暖快取離線生成與來源變更拒絕發布；Chromium 測試使用單次建置快照；指定測試的 Emulator 接受條件已改為核對具名 Go 測試事件。執行證據按嘗試保留，避免重跑覆寫最初錯誤。根因分類、重跑條件及記錄方式見[驗證流程](../../workflows/verification.md#失敗重現與重跑)。舊網址子案例已在實際 Chromium 與 Race Detector 下具名通過，見 `.artifacts/retrospective-deep-link-after-composition.log`。全庫重跑另查到複製私人專案的測試帳戶資格缺失，已在相同拒絕斷言下修正並通過，見 `.artifacts/project-copy-active-outsider-race.log`。
 
+### 2fc0906b 契約與 Team 驗收
+
+固定候選 `2fc0906b958c92de624f56ef16aa8e911dd6766f` 相對前一個開發提交有 16 項公開操作待獨立覆核，另有 7 項相容新增。雙側指紋、角色與同一請求的差異見本機 `.artifacts/api-review-16.md` 及 `.artifacts/api-review-16.json`。候選以已發布 v0.1.0 比對，完整驗證退出 1，public 有 31 項待審，worker 通過；目前正式流量與 worker 支援窗口仍待發布責任人確認。詳見 `.artifacts/support-baseline-review.md` 及 `.artifacts/2fc0906b-release-verify.log`。
+
+指定提交的獨立 checkout 在 512 MiB V8 old-space 上限下通過 Team 三例、問題與里程碑焦點兩例及全前端 226 例。舊 Team 失敗快照混用候選元件與前版測試；可存取名稱與表單調序修正另外以工作樹 patch 留存。核對來源、角色、額外驗收及剩餘阻塞見 `.artifacts/2fc0906b-delivery.md`。接手時應重新核對任何未提交契約修正的操作指紋，再送獨立審核。
+
 ### 相依能力的放行
 
 | 工作                             | 實際所需前置能力                                                                       | 目前狀態                                                  |

@@ -37,8 +37,20 @@ jobs:
           "$RUNNER_TEMP/browser/bin/playwright" install --with-deps chromium
           echo "$RUNNER_TEMP/browser/bin" >> "$GITHUB_PATH"
       - name: Run repository verification
+        id: verify
         env:
           SUPPORTED_SHA: ${{ vars.SUPPORTED_CONTRACT_SHA }}
           WORKER_SHA: ${{ vars.SUPPORTED_WORKER_CONTRACT_SHA }}
-          EVENT_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: pnpm verify
+      - name: Retain verification evidence
+        if: ${{ always() && steps.verify.outcome != 'skipped' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: verification-${{ github.run_id }}-${{ github.run_attempt }}
+          include-hidden-files: true
+          if-no-files-found: error
+          path: |
+            .artifacts/checks/*/command
+            .artifacts/checks/*/result
+            .artifacts/checks/*/sources-before.json
+            .artifacts/checks/*/sources-after.json

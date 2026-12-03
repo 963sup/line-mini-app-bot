@@ -68,6 +68,16 @@ class VerificationEvidence(unittest.TestCase):
                 self.assertEqual((attempt / "sources-before.json").read_bytes(),
                                  (attempt / "sources-after.json").read_bytes())
 
+            runner = SCRIPTS / "tooling/record_check.sh"
+            for attempt in attempts:
+                successful = (attempt / "result").read_text().startswith("command=0\n")
+                check = [runner, "--check-evidence", attempt]
+                self.assertEqual(subprocess.run(check, cwd=root, capture_output=True).returncode == 0, successful)
+            (root / "new-input").write_text("changed since acceptance")
+            for attempt in attempts:
+                self.assertNotEqual(subprocess.run([runner, "--check-evidence", attempt],
+                                                   cwd=root, capture_output=True).returncode, 0)
+
     def test_recording_finishes_when_runner_is_replaced_during_command(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -79,10 +89,11 @@ class VerificationEvidence(unittest.TestCase):
             runner = root / "record_check.sh"
             shutil.copy2(SCRIPTS / "tooling/record_check.sh", runner)
             shutil.copy2(SCRIPTS / "tooling/repomix_snapshot.py", root)
+            shutil.copy2(SCRIPTS / "tooling/check_retry.py", root)
             result = subprocess.run([runner, sys.executable, "-c",
                                      "from pathlib import Path; Path('record_check.sh').write_text(')')"],
                                     cwd=root, capture_output=True)
-            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertNotEqual(result.returncode, 0, result.stderr)
             attempt, = (root / ".artifacts/checks").iterdir()
             self.assertIn("sources=changed", (attempt / "result").read_text())
 
@@ -100,13 +111,21 @@ class VerificationEvidence(unittest.TestCase):
             command.write_text('#!/bin/sh\necho "$*" >> calls\n'
                                'case "$*" in *"--audience public"*) exit 19;; esac\n')
             command.chmod(0o755)
+            node = root / "node"
+            node.write_text('#!/bin/sh\necho "$*" >> calls\necho "{}"\n'
+                            'case "$*" in *"--audience public"*) exit 19;; esac\n')
+            node.chmod(0o755)
             env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"],
                        SUPPORTED_SHA=sha, WORKER_SHA=sha)
+            unconfigured = dict(env, SUPPORTED_SHA="", EVENT_SHA=sha)
+            denied = subprocess.run(["bash", script], cwd=root, env=unconfigured, capture_output=True)
+            self.assertEqual(denied.returncode, 2)
+            self.assertFalse((root / "calls").exists())
             result = subprocess.run(["bash", script], cwd=root, env=env, capture_output=True)
             self.assertEqual(result.returncode, 19)
             self.assertEqual((root / "calls").read_text().splitlines(),
-                             ["api:check", f"api:compat --audience public --base {sha}",
-                              f"api:compat --audience worker --base {sha}"])
+                             ["api:check", f"scripts/contract/check_compatibility.mts --audience public --base {sha} --review-report",
+                              f"scripts/contract/check_compatibility.mts --audience worker --base {sha} --review-report"])
 
     def test_bundle_verifier_compares_payload(self):
         script = SCRIPTS / "tooling/repomix_snapshot.py"
