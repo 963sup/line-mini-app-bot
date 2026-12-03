@@ -227,7 +227,7 @@
       },
       "patch": {
         "operationId": "updateObject",
-        "summary": "Creator updates content and absolute completed quantity with expectedVersion; legacy status remains compatible",
+        "summary": "Creator updates content and absolute completed quantity with expectedVersion",
         "security": [
           {
             "bearerAuth": []
