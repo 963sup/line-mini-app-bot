@@ -6,6 +6,7 @@ packages:
 minimumReleaseAge: 1440
 
 allowBuilds:
+  "@ast-grep/cli": true
   core-js: false
   protobufjs: false
   esbuild: true

@@ -69,6 +69,32 @@ Graphify 在儲存庫根目錄以 `scripts/tooling/run graphify update .` 建立
 
 在專案 MCP 呼叫 `pack_codebase` 時以 `.` 表示儲存庫根目錄，用 `includePatterns` 選檔。沿用同一工作階段的 `outputId` 呼叫 `grep_repomix_output` 或 `read_repomix_output`，並核對來源路徑。Sandbox 使用受限的本機工具集合並停用專案 Repomix config 載入。Explorer Skill 中的 `npx repomix@latest` 範例，在本專案使用鎖定版本的 `scripts/tooling/run repomix`。[Repomix MCP 文件](https://repomix.com/guide/mcp-server)
 
+### 跨語言分析與驗收
+
+從 Git HEAD、工作樹差異及受影響的工作區出發。架構問題沿用 Graphify 與 Repomix 的來源路徑；Go 用 gopls，TypeScript 用該工作區的語言服務。獨立查詢可以並行，答案匯合在同一個檔案、符號、操作契約或測試入口。以下命令由儲存庫根目錄執行，Go 範例另標工作目錄。
+
+| 要確認的問題                          | 原生入口與判讀                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TS、React 或 Next.js 的引用與重新命名 | MINI App 與 API client 使用 TypeScript 7。LSP 客戶端以該工作區作為 workspace folder，啟動 `scripts/tooling/run pnpm --filter @repo/miniapp exec tsc --lsp --stdio` 或將 filter 換成 `@repo/api-client`。查詢 definition、references、rename 和 diagnostics。根層生成腳本使用 TypeScript 5.9 的 `scripts/tooling/run pnpm exec tsserver` 與 `pnpm scripts:typecheck`。 |
+| 跨檔語法或結構性改寫                  | `scripts/tooling/run pnpm exec ast-grep run -l typescript -p 'createClient<$T>($A)' api/client/src/client.ts`。TSX 用 `-l tsx`；先用 `-r` 預覽，再核對語言服務引用與 diff。                                                                                                                                                                                           |
+| 前端冗餘檔案、匯出或依賴              | `scripts/tooling/run pnpm exec knip --workspace frontend/miniapp --cache`。Knip 載入 pnpm workspaces、Next.js 外掛及根層 `knip.json`；報告中「未使用的匯出」仍可能在檔案內使用。核對框架路由、動態載入、測試與下游消費者。                                                                                                                                            |
+| Go 可達性與實作                       | 在 `backend/` 執行 `../scripts/tooling/run deadcode -test . ./cmd/...`，同時納入伺服器與管理命令。查詢單一入口時記下範圍、標籤與平台。gopls 用於定位引用與介面實作。                                                                                                                                                                                                  |
+| Go 控制流、值的來源與呼叫邊           | 在 `backend/` 用 `../scripts/tooling/run ssadump -build=F ./internal/business/milestone/internal/domain` 查看基本區塊及 SSA 運算元。對完整程式入口用 `../scripts/tooling/run callgraph -algo=rta ./cmd/group-binding-admin`，以 `rg` 篩出相關 caller。反射、外部事件與跨語言呼叫需另查註冊點。                                                                        |
+| 品質與已知漏洞                        | `scripts/tooling/run pnpm --filter @repo/backend lint` 使用既有 golangci-lint。於 `backend/` 使用 `../scripts/tooling/run govulncheck ./cmd/group-binding-admin` 查指定入口實際引用的已知弱點；部署程式則以 `.` 為入口。記錄資料庫日期及分析範圍。                                                                                                                    |
+| 契約、部署入口與狀態行為              | 按[契約差異與行為](verification.md#契約差異與行為)比較規範、生成碼及實際 HTTP 回應。涉及資料或併發時再加入架構測試、Go test、race、Firestore Emulator 或 Playwright。已有合適 fuzz target 的套件可用 `go test -fuzz '^FuzzName$' -fuzztime=10s`。                                                                                                                     |
+
+由規則擁有者、來源、契約及驗收案例決定修改範圍。改後重查受影響的引用、型別與行為，檢視 Git diff；只有來源或問題變動才更新索引或重新封裝。SSA、呼叫圖、deadcode 與 Knip 都按需執行。以測試或反例確認誤判後，再決定是否調整設定。
+
+Knip 的工作區設定保留透過 MCP、Python、外部程序或人工查詢使用的 CLI，以及 Turbo 用來先建置 MINI App 的後端工作區依賴。系統提供的 Go、gofumpt 與 flock 不屬於 npm 依賴。OpenAPI 生成碼的匯出由生成器管理，使用端仍納入分析。
+
+[TypeScript 官方實作](https://github.com/microsoft/typescript-go) · [ast-grep](https://ast-grep.github.io/guide/quick-start.html) · [Knip 工作區](https://knip.dev/features/monorepos-and-workspaces) · [Go 分析工具](https://pkg.go.dev/golang.org/x/tools/cmd) · [Go 漏洞檢查](https://go.dev/doc/security/vuln/)
+
+### Codex Cloud 安裝與離線使用
+
+Setup 與 Maintenance 均從儲存庫根目錄執行 `bash scripts/setup/bootstrap.sh`。首次安裝需聯網；後續沿用 pnpm lockfile、Go module 與 build cache、uv 快取、瀏覽器及 Emulator。此入口也會預載 gopls、更新同一份 Graphify 圖、準備版本鎖定的 linter、驗證本機 MCP。Go 工具版本在安裝指令與 runtime 設定；QA Python 套件鎖在 `scripts/setup/qa-requirements.txt`。升級 QA 依賴時修改同目錄的 `.in`，再執行 `scripts/tooling/run uv pip compile scripts/setup/qa-requirements.in --no-annotate --no-header -o scripts/setup/qa-requirements.txt`。
+
+Agent 開始工作時在根目錄設定 `export GOPROXY="file://$PWD/.cache/go-mod/cache/download" UV_OFFLINE=1`，使用已安裝的二進位與 workspace 依賴。這讓版本限定的 `go run` 仍能從本機模組代理取得版本資訊。Setup／Maintenance 在允許下載的環境中執行；pnpm 的套件內容與登錄中繼資料分別保存在 `.cache/pnpm-store` 和 `.cache/pnpm`，離線重裝仍會驗證 lockfile 的供應鏈政策。檢查 Node 快取可用 `scripts/tooling/run pnpm install --offline --frozen-lockfile`。govulncheck 預設讀本機 Go 漏洞庫，發布時間在 `.cache/go-vulndb/current/index/db.json`；需要更新情報時重跑 Maintenance。Playwright 使用現有 Chromium，缺少時由 Setup 安裝到本庫快取。Linux 主機需具備 Chromium 系統函式庫。CLI/LSP 與現有三個分析 MCP 可獨立使用。
+
 ## 任務工具
 
 先讀相關原始碼、契約與測試。需要額外證據時依下表選工具。日常開發可直接進行；圖譜、打包與 MCP 按問題選用。

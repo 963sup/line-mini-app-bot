@@ -30,16 +30,21 @@ check_tool() {
 
 tool=${1:-}
 case "$tool" in
-  go|gopls)
+  go|gopls|deadcode|ssadump|callgraph|govulncheck)
     export GOTOOLCHAIN=local
     export GOPATH="${GOPATH:-$root/.cache/gopath}"
     export GOCACHE="${GOCACHE:-$root/.cache/go-build}"
     export GOMODCACHE="${GOMODCACHE:-$root/.cache/go-mod}"
     executable="$go_bin/go"
     check_tool "$executable" 'bash scripts/setup/install_gopls.sh --sdk-only' "go$go_version" env GOVERSION
+    if [[ $tool != go ]]; then
+      executable="$cache/gopls/bin/$tool"
+    fi
+    if [[ $tool == govulncheck ]]; then
+      set -- "$tool" -db "file://$root/.cache/go-vulndb/current" "${@:2}"
+    fi
     if [[ $tool == gopls ]]; then
       export GOPLSCACHE="${GOPLSCACHE:-$root/.cache/gopls}"
-      executable="$cache/gopls/bin/gopls"
       check_tool "$executable" 'bash scripts/setup/install_gopls.sh --update' "golang.org/x/tools/gopls $gopls_version" version
     fi
     ;;
@@ -50,6 +55,7 @@ case "$tool" in
     if [[ $tool == pnpm ]]; then
       executable="$pnpm_bin/pnpm"
       export pnpm_config_store_dir="${pnpm_config_store_dir:-$root/.cache/pnpm-store}"
+      export pnpm_config_cache_dir="${pnpm_config_cache_dir:-$root/.cache/pnpm}"
       # Probe the installed binary without asking pnpm to resolve a package manager.
       check_tool "$executable" 'bash scripts/setup/install_runtimes.sh pnpm' "${pnpm_package#pnpm@}" --pm-on-fail=ignore --version
       if [[ $# == 2 && ( $2 == --version || $2 == -v ) ]]; then
@@ -68,6 +74,12 @@ case "$tool" in
       exit 127
     fi
     ;;
+  oasdiff)
+    executable="$cache/gopls/bin/oasdiff"
+    ;;
+  st)
+    executable="$root/.cache/qa/bin/st"
+    ;;
   uv)
     executable="$cache/uv-$uv_version/uv"
     export UV_CACHE_DIR="$root/.cache/uv"
@@ -81,7 +93,7 @@ case "$tool" in
     check_tool "$executable" 'bash scripts/setup/install_runtimes.sh && bash scripts/setup/install_graphify.sh --update' "graphify $graphify_version" --version
     ;;
   *)
-    echo 'Usage: scripts/tooling/run {go|gopls|node|npm|npx|pnpm|uv|graphify|repomix} [args...]' >&2
+    echo 'Usage: scripts/tooling/run {go|gopls|deadcode|ssadump|callgraph|govulncheck|oasdiff|st|node|npm|npx|pnpm|uv|graphify|repomix} [args...]' >&2
     exit 2
     ;;
 esac

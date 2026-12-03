@@ -21,8 +21,10 @@
     "docs:check": "python3 scripts/check/markdown.py check && python3 scripts/check/markdown.py lint && python3 scripts/check/check_config.py --only docs"
   },
   "devDependencies": {
+    "@ast-grep/cli": "0.51.3",
     "@redocly/cli": "2.15.0",
     "@types/node": "26.6.6",
+    "knip": "6.50.0",
     "markdownlint-cli2": "0.24.2",
     "openapi-typescript": "7.13.0",
     "prettier": "3.10.1",

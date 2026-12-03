@@ -12,9 +12,17 @@
 
 ### 完整儲存庫驗證
 
-本機在 Linux x86_64 安裝鎖檔依賴，依 [CI 設定](../../.github/workflows/check.yml)準備 Playwright、Chromium 與系統依賴，並將該 Python 環境加入 PATH。從乾淨 checkout 執行 `pnpm verify`，依序驗證現行 API、工具腳本、前端型別與測試、靜態建置、Go 全套件 Firestore Emulator 與 Chromium、vet、build 及文件。GitHub Actions 的必要檢查 `check` 使用同一入口。
+本機在 Linux x86_64 安裝鎖檔依賴，依 [CI 設定](../../.github/workflows/check.yml)準備 QA Python 鎖檔內的 Schemathesis、Playwright，以及 Chromium 與系統依賴，並將該 Python 環境加入 PATH。從乾淨 checkout 執行 `pnpm verify`，依序驗證現行 API、工具腳本、前端型別與測試、靜態建置、Go 全套件 Firestore Emulator 與 Chromium、vet、build 及文件。GitHub Actions 的必要檢查 `check` 使用同一入口。
 
 在共享工作目錄交付固定 SHA 時，使用隔離 checkout 或 git archive 快照。需讀取 Git 歷史或索引的工具使用同一提交的 checkout；使用 archive 時必須配合同一提交的臨時 index 與快照工作樹。從該版鎖檔與來源重建所需產物，以原提交重現問題並以交付 SHA 驗證。記錄實際執行、跳過項目及工作樹狀態，本地與遠端結果分別留證。
+
+### 契約差異與行為
+
+1. `pnpm api:check` 使用 Redocly、OpenAPI 生成器與契約測試驗證目前的規範與消費端。跨版本比較需保留基準與現行契約各自的相對引用樹；CI 以 PR 的 base SHA 或 push 前的 SHA 匯出基準 `api/`。對 public、internal、diagnostics 三份根文件執行 `oasdiff breaking <基準文件> <現行文件> --fail-on ERR`，只在契約來源變動時啟動。Cloud 安裝後可用 `scripts/tooling/run oasdiff`。
+2. `pnpm verify` 以同一次靜態建置輸出啟動本機 candidate，Schemathesis 直接讀取目前的多檔 OpenAPI 並驗證公開設定回應。單獨重跑可執行 `FRONTEND_DIR="$PWD/frontend/miniapp/out" bash scripts/test/check_candidate_contract.sh`，前置條件為成功的 MINI App 建置。預設埠 18081，可用 `CANDIDATE_TEST_PORT` 覆寫。其他操作依實際角色、測試身分、隔離資料及服務能力另選；candidate 只暴露有限路由。
+3. 涉及資料所有權、重試或併發時，沿用本頁的 Firestore Emulator 與 Go 測試；涉及瀏覽器操作時傳入 `MINIAPP_BROWSER_EXPORT` 並確認相應子案例實際通過。錄證應包含 SHA、命令、命中操作或測試、退出碼、適用平台及未驗證範圍。
+
+[oasdiff](https://www.oasdiff.com/docs) · [Schemathesis CLI](https://schemathesis.readthedocs.io/en/stable/reference/cli/)
 
 ### 失敗重現與重跑
 

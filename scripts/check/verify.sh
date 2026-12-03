@@ -24,6 +24,7 @@ results=$(mktemp -d "$temp_root/verify.XXXXXXXX")
 trap 'rm -rf -- "$results"' EXIT
 export MINIAPP_BROWSER_EXPORT="$results/miniapp"
 MINIAPP_BUILD_SNAPSHOT="$MINIAPP_BROWSER_EXPORT" pnpm --filter @repo/miniapp build
+FRONTEND_DIR="$MINIAPP_BROWSER_EXPORT" bash scripts/test/check_candidate_contract.sh
 scripts/tooling/go.sh -C backend list ./... > "$results/packages"
 bash scripts/test/firestore_emulator.sh -json ./... | tee "$results/go-results"
 python3 scripts/check/check_go_test_results.py "$results/go-results" "$results/packages"

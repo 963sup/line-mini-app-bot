@@ -19,6 +19,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
       - name: Install project analysis tools
         run: |
           bash scripts/setup/install_runtimes.sh
@@ -30,6 +32,21 @@ jobs:
         run: |
           scripts/tooling/run graphify update .
           scripts/tooling/run uv run --script scripts/test/check_local_mcp.py --analysis-only
+
+      - name: Compare changed API contracts with their baseline
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]] || git diff --quiet "$BASE_SHA" HEAD -- api/contract api/diagnostics; then
+            exit 0
+          fi
+          source scripts/tooling/runtime-versions.sh
+          GOBIN="$RUNNER_TEMP/bin" scripts/tooling/go.sh install "github.com/oasdiff/oasdiff@$oasdiff_version"
+          base=$(mktemp -d "$RUNNER_TEMP/contract.XXXXXXXX")
+          git archive "$BASE_SHA" api | tar -x -C "$base"
+          for spec in api/contract/{openapi,internal_openapi}.yaml api/diagnostics/openapi.yaml; do
+            "$RUNNER_TEMP/bin/oasdiff" breaking "$base/$spec" "$spec" --fail-on ERR
+          done
 
   check:
     runs-on: ubuntu-latest
@@ -45,10 +62,10 @@ jobs:
           cache-dependency-path: backend/go.sum
       - run: npm install --global "$(node -p 'require("./package.json").packageManager')"
       - run: pnpm install --frozen-lockfile
-      - name: Install browser integration tools
+      - name: Install HTTP and browser integration tools
         run: |
           python3 -m venv "$RUNNER_TEMP/browser"
-          "$RUNNER_TEMP/browser/bin/pip" install playwright==1.62.0
+          "$RUNNER_TEMP/browser/bin/pip" install -r scripts/setup/qa-requirements.txt
           "$RUNNER_TEMP/browser/bin/playwright" install --with-deps chromium
           echo "$RUNNER_TEMP/browser/bin" >> "$GITHUB_PATH"
       - name: Verify repository

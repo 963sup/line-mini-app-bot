@@ -12,6 +12,8 @@ description: Locate the owner of a business rule, wiring across layers, or affec
 ## Choose tools based on what remains unknown
 
 - **Rules and wiring.** Use `rg` to locate declarations, configuration and consumers. Check dynamic and cross-language calls directly. Trace generated code to its source.
+- **TypeScript and React.** Start the owning workspace’s language service and verify the definition or references. Use ast-grep for repeated syntax, and trace Knip findings through Next.js pages, scripts and generated clients. See the [analysis workflow](../../../docs/workflows/development.md#跨語言分析與驗收).
+- **Go reachability.** Choose a main or test entry point for deadcode or RTA callgraph. Inspect SSA for a specific package when interface dispatch or branching affects the conclusion.
 - **Go symbols.** Use the Go symbol verification steps below for definitions, references, implementations and diagnostics.
 - **Unresolved cross-domain paths.** Query candidate Graphify edges and verify them against wiring. The [graph workflow](../../../docs/workflows/development.md#重用查核結果) documents coverage and freshness. Trace imports and contracts when an edge is missing. Search the working tree for regression tests because graph coverage can omit test files.
 - **Source handoff or comparison.** Use the [source bundling guide](../repomix-explorer/SKILL.md) for the known file list.

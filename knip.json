@@ -1,0 +1,33 @@
+{
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/test/*.test.mts", "scripts/generate/prepare_miniapp_assets.mts"],
+      "project": ["scripts/**/*.mts"],
+      "ignoreBinaries": ["flock"],
+      "ignoreDependencies": [
+        "@ast-grep/cli",
+        "@redocly/cli",
+        "markdownlint-cli2",
+        "openapi-typescript",
+        "repomix"
+      ]
+    },
+    "backend": {
+      "ignoreBinaries": ["go", "gofumpt"],
+      "ignoreDependencies": ["@repo/miniapp"]
+    },
+    "frontend/miniapp": {
+      "entry": ["tests/*.test.tsx", "tests/dom_setup.ts", "scripts/test_evidence.mjs"],
+      "project": [
+        "src/**/*.{ts,tsx}",
+        "tests/**/*.{ts,tsx}",
+        "scripts/*.{tsx,mjs}",
+        "*.config.{ts,mjs}"
+      ]
+    },
+    "api/client": {
+      "project": ["src/**/*.ts"],
+      "ignoreIssues": { "src/generated/**": ["exports", "types"] }
+    }
+  }
+}

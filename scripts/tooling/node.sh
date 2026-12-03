@@ -11,6 +11,7 @@ case "${1:-}" in
     pnpm_package=$(sed -n 's/^[[:space:]]*"packageManager": "\(pnpm@[^"]*\)".*/\1/p' "$root/package.json")
     executable="$root/.cache/codex-mcp/$pnpm_package/bin/pnpm"
     export pnpm_config_store_dir="$root/.cache/pnpm-store"
+    export pnpm_config_cache_dir="${pnpm_config_cache_dir:-$root/.cache/pnpm}"
     ;;
   *) echo "Usage: $0 {node|npm|npx|pnpm} [args...]" >&2; exit 2 ;;
 esac
