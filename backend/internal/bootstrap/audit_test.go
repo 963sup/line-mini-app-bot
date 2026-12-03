@@ -101,10 +101,12 @@ func TestAuditHTTPRechecksOwnerAndEnterpriseAttachment(t *testing.T) {
 	t.Run("lifecycle projection is owner scoped and read only", func(t *testing.T) {
 		repo := root.Collection("repositories").NewDoc()
 		receipt := repo.Collection("changes").Doc("4")
-		batch := db.Batch()
-		batch.Set(repo, map[string]any{"ownerId": org, "ownerType": "ORGANIZATION"})
-		batch.Set(receipt, map[string]any{"action": "deleted", "repositoryId": repo.ID, "actorUserId": owner, "ownerId": org, "ownerType": "ORGANIZATION", "previousStatus": "ACTIVE", "status": "DELETED", "version": 4, "at": firestore.ServerTimestamp})
-		if _, err := batch.Commit(ctx); err != nil {
+		if err := db.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+			if err := tx.Set(repo, map[string]any{"ownerId": org, "ownerType": "ORGANIZATION"}); err != nil {
+				return err
+			}
+			return tx.Set(receipt, map[string]any{"action": "deleted", "repositoryId": repo.ID, "actorUserId": owner, "ownerId": org, "ownerType": "ORGANIZATION", "previousStatus": "ACTIVE", "status": "DELETED", "version": 4, "at": firestore.ServerTimestamp})
+		}); err != nil {
 			t.Fatal(err)
 		}
 		subject := "U" + strings.ReplaceAll(uuid.NewString(), "-", "")

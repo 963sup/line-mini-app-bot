@@ -2,7 +2,7 @@ import { createAPIClient, type components } from "@repo/api-client";
 import { useEffect, useState } from "react";
 
 type Project = components["schemas"]["Project"];
-type References = components["schemas"]["ProjectReferencePage"];
+type References = components["schemas"]["ProjectItemPage"];
 
 export default function ProjectOverview() {
   const [pages, setPages] = useState([""]);
@@ -36,7 +36,7 @@ export default function ProjectOverview() {
             params: { path },
             signal: request.signal,
           }),
-          api.GET("/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references", {
+          api.GET("/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items", {
             params: { path, query: { cursor: cursor || undefined } },
             signal: request.signal,
           }),

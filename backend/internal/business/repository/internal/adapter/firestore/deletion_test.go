@@ -39,11 +39,15 @@ func TestRepositoryDeletionRestoresOnlyOriginalOwnerAccess(t *testing.T) {
 	person := store.collaborationRef(id, guest)
 	team := ref.Collection("teamGrants").Doc(uuid.NewString())
 	room := store.lineBindingRef("group")
-	batch := db.Batch()
-	batch.Set(person, collaborationDocument{ActorID: guest, Role: "write", Version: strings.Repeat("a", 64)})
-	batch.Set(team, map[string]any{"role": "admin"})
-	batch.Set(room, map[string]any{"repositoryId": id, "status": "ACTIVE"})
-	if _, err = batch.Commit(ctx); err != nil {
+	if err := db.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		if err := tx.Set(person, collaborationDocument{ActorID: guest, Role: "write", Version: strings.Repeat("a", 64)}); err != nil {
+			return err
+		}
+		if err := tx.Set(team, map[string]any{"role": "admin"}); err != nil {
+			return err
+		}
+		return tx.Set(room, map[string]any{"repositoryId": id, "status": "ACTIVE"})
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.DeleteRepository(ctx, guest, id, owner+"/road", 1); !errors.Is(err, entity.ErrNotFound) {

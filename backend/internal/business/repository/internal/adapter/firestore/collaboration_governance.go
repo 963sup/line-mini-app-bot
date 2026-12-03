@@ -58,7 +58,8 @@ func (s *Store) collaborationManager(tx *firestore.Transaction, id, actor string
 	if err != nil {
 		return current, nil, err
 	}
-	if !permissions.Allows(auth.ManageRepositoryAccess) && !(current.Status == "ARCHIVED" && permissions.Allows(auth.ChangeRepositoryArchive)) {
+	canRestore := current.Status == "ARCHIVED" && permissions.Allows(auth.ChangeRepositoryArchive)
+	if !permissions.Allows(auth.ManageRepositoryAccess) && !canRestore {
 		return current, nil, repository.ErrNotFound
 	}
 	return current, owners, nil

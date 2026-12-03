@@ -103,7 +103,9 @@ func TestProfileAndPreferencesHTTP(t *testing.T) {
 		srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Path == "/api/v1/session" && r.Method == "POST" {
 				w.Header().Set("Content-Type", "application/json")
-				fmt.Fprintf(w, `{"user":{"userId":%q,"displayName":"Fixture"},"csrfToken":%q,"expiresAt":%q}`, actor, strings.Repeat("c", 43), time.Now().Add(time.Hour).Format(time.RFC3339))
+				if _, err := fmt.Fprintf(w, `{"user":{"userId":%q,"displayName":"Fixture"},"csrfToken":%q,"expiresAt":%q}`, actor, strings.Repeat("c", 43), time.Now().Add(time.Hour).Format(time.RFC3339)); err != nil {
+					t.Error(err)
+				}
 				return
 			}
 			if strings.HasPrefix(r.URL.Path, "/api/") {

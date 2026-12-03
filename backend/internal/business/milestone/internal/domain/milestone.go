@@ -35,9 +35,9 @@ func Normalize(c milestone.Content) (milestone.Content, error) {
 }
 
 // SetIssueCounts derives progress from Issue's authoritative state counts.
-func SetIssueCounts(v *milestone.Milestone, open, inProgress, completed int64) {
-	v.IssueCount = open + inProgress + completed
-	v.CompletedIssueCount = completed
+func SetIssueCounts(v *milestone.Milestone, open, closed int64) {
+	v.IssueCount = open + closed
+	v.CompletedIssueCount = closed
 }
 
 func ValidState(state string) bool { return state == "open" || state == "completed" }

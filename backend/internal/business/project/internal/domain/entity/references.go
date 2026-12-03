@@ -2,6 +2,7 @@ package entity
 
 // Reference retains source identity only; display fields are resolved for each read.
 type Reference struct {
+	Archived                                                          bool
 	ItemStatus                                                        string
 	SourceVersion                                                     int64
 	ID, SourceType, SourceID, SourceRepositoryID                      string

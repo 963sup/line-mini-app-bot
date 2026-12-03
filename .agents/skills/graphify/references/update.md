@@ -7,7 +7,7 @@ Load this only when the user passed `--update` or `--cluster-only`. A first-time
 Use when you've added or modified files since the last run. Only re-extracts changed files - saves tokens and time.
 
 ```bash
-.cache/codex-mcp/graphify/tools/graphifyy/bin/python -c "
+$(cat graphify-out/.graphify_python) -c "
 import sys, json
 from graphify.detect import detect_incremental, save_manifest
 from pathlib import Path
@@ -46,7 +46,7 @@ if new_total > 0:
 Then populate `.graphify_detect.json` so Steps 3A–6 (which read it unconditionally) see the right state for an incremental run. `files` carries the changed subset (drives Step 3A AST + Step 3B0 cache check on only what changed); `all_files` carries the full corpus for any step that needs corpus-wide context:
 
 ```bash
-.cache/codex-mcp/graphify/tools/graphifyy/bin/python -c "
+$(cat graphify-out/.graphify_python) -c "
 import json
 from pathlib import Path
 r = json.loads(Path('graphify-out/.graphify_incremental.json').read_text(encoding=\"utf-8\"))
@@ -64,7 +64,7 @@ Path('graphify-out/.graphify_detect.json').write_text(json.dumps({
 If new files exist, first check whether all changed files are code files:
 
 ```bash
-.cache/codex-mcp/graphify/tools/graphifyy/bin/python -c "
+$(cat graphify-out/.graphify_python) -c "
 import json
 from pathlib import Path
 
@@ -87,10 +87,10 @@ If no new files exist (only deletions), create an empty extraction so the merge 
 ```bash
 if [ ! -f graphify-out/.graphify_extract.json ]; then
     echo '[graphify update] Only deletions -- creating empty extraction for merge.'
-    .cache/codex-mcp/graphify/tools/graphifyy/bin/python -c "
+    $(cat graphify-out/.graphify_python) -c "
 import json
 from pathlib import Path
-Path('graphify-out/.graphify_extract.json').write_text(json.dumps({'nodes':[],'edges':[],'hyperedges':[],'usage_complete':True,'input_tokens':0,'output_tokens':0}), encoding='utf-8')
+Path('graphify-out/.graphify_extract.json').write_text(json.dumps({'nodes':[],'edges':[],'hyperedges':[],'input_tokens':0,'output_tokens':0}), encoding='utf-8')
 "
 fi
 ```
@@ -99,7 +99,7 @@ fi
 Then:
 
 ```bash
-.cache/codex-mcp/graphify/tools/graphifyy/bin/python -c "
+$(cat graphify-out/.graphify_python) -c "
 import json
 from pathlib import Path
 from graphify.build import build_merge
@@ -148,7 +148,6 @@ merged_out = {
     # and new_extraction (build_merge combines them). Falling back to
     # new_extraction only would silently drop prior-run hyperedges (#801).
     'hyperedges': list(G.graph.get('hyperedges', [])),
-    'usage_complete': new_extraction.get('usage_complete', False),
     'input_tokens': new_extraction.get('input_tokens', 0),
     'output_tokens': new_extraction.get('output_tokens', 0),
 }
@@ -194,7 +193,7 @@ Then run Steps 4–8 on the merged graph as normal.
 After Step 4, show the graph diff:
 
 ```bash
-.cache/codex-mcp/graphify/tools/graphifyy/bin/python -c "
+$(cat graphify-out/.graphify_python) -c "
 import json
 from graphify.analyze import graph_diff
 from graphify.build import build_from_json

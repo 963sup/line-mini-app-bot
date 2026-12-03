@@ -54,6 +54,15 @@ jar="$cache/cloud-firestore-emulator-v1.19.8.jar"
   fetch 'https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.19.8.jar' "$jar" 9d43599ed6151199e8d604dc87fac51218e49e5f3a48519b1ae560bbe5e3382d
 ) 9>"$cache/install.lock"
 
+if [[ ${1:-} == --install-only ]]; then
+  [[ $# == 1 ]] || exit 2
+  exit 0
+fi
+if [[ -x "$root/.cache/qa/bin/playwright" ]]; then
+  export PATH="$root/.cache/qa/bin:$PATH"
+  export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-$root/.cache/ms-playwright}"
+fi
+
 export FIRESTORE_EMULATOR_HOST="127.0.0.1:$port"
 if (echo >/dev/tcp/127.0.0.1/"$port") 2>/dev/null; then
   echo "Port $port is in use. Set FIRESTORE_TEST_PORT to a free port." >&2

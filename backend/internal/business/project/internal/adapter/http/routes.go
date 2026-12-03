@@ -85,7 +85,7 @@ func Register(mux *http.ServeMux, service *projectapp.Service, auth Authenticato
 					return
 				}
 				r.Body = http.MaxBytesReader(w, r.Body, 65536)
-				if r.Method == http.MethodPost && !strings.HasSuffix(r.URL.Path, "/items") && !strings.HasSuffix(r.URL.Path, "/references") && !strings.HasSuffix(r.URL.Path, "/inspection-submissions") && len(r.Header.Values("Idempotency-Key")) != 1 {
+				if r.Method == http.MethodPost && !strings.HasSuffix(r.URL.Path, "/items") && !strings.HasSuffix(r.URL.Path, "/inspection-submissions") && len(r.Header.Values("Idempotency-Key")) != 1 {
 					httptransport.WriteRequestError(w, 400, "invalid_input", "請提供唯一的重試識別碼。", false)
 					return
 				}
@@ -125,7 +125,7 @@ func view(i projectDomainEntity.Project, actor string) publicapi.Project {
 		ownerID = &owner
 	}
 	visibility := publicapi.ProjectVisibility(i.Visibility)
-	return publicapi.Project{Visibility: &visibility, CanManage: i.ViewerRole == projectDomainEntity.Admin, Settings: &settings, CanEdit: i.CanEdit(actor), Id: i.ID, Title: i.Title, Body: i.Body, CreatorId: creator, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt, IssueCount: i.IssueCount, CompletedIssueCount: i.CompletedIssueCount, OwnerId: ownerID, DefaultRepositoryId: source, LinkedRepositoryIds: &i.LinkedRepositoryIDs, SourceAvailable: &i.SourceAvailable}
+	return publicapi.Project{Visibility: &visibility, CanManage: i.ViewerRole == projectDomainEntity.Admin, Settings: &settings, CanEdit: i.CanEdit(actor), Id: i.ID, Title: i.Title, Body: i.Body, CreatorId: creator, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt, OwnerId: ownerID, DefaultRepositoryId: source, LinkedRepositoryIds: &i.LinkedRepositoryIDs, SourceAvailable: &i.SourceAvailable}
 }
 
 func writeError(w http.ResponseWriter, e error) bool {
@@ -195,6 +195,7 @@ func (s *projectServer) UpdateOwnerProject(w http.ResponseWriter, r *http.Reques
 		update.Settings = &settings
 	}
 	if input.ItemProgress != nil {
+		update.ItemArchived = input.ItemProgress.Archived
 		update.ItemID, update.ItemStatus = input.ItemProgress.ItemId, string(input.ItemProgress.Status)
 	}
 	if input.LinkRepositoryId != nil {
@@ -204,42 +205,6 @@ func (s *projectServer) UpdateOwnerProject(w http.ResponseWriter, r *http.Reques
 		update.UnlinkRepositoryID = *input.UnlinkRepositoryId
 	}
 	i, e := s.service.Update(r.Context(), authentication.UserID(r.Context()), ownerType, ownerID, id, update)
-	if !writeError(w, e) {
-		s.writeProject(w, r, ownerType, ownerID, i)
-	}
-}
-
-func (s *projectServer) ListOwnerProjectItems(w http.ResponseWriter, r *http.Request, ownerType, ownerID, id string, p publicapi.ListOwnerProjectItemsParams) {
-	cursor := ""
-	if p.Cursor != nil {
-		cursor = *p.Cursor
-	}
-	page, e := readForDelivery(r, func() (projectDomainEntity.ItemPage, error) {
-		return s.service.ListItems(r.Context(), authentication.UserID(r.Context()), ownerType, ownerID, id, cursor)
-	})
-	if writeError(w, e) {
-		return
-	}
-	items := make([]publicapi.ProjectItem, 0, len(page.Items))
-	for _, i := range page.Items {
-		items = append(items, publicapi.ProjectItem{Id: i.ID, IssueId: i.IssueID, Title: i.Title, State: publicapi.ProjectItemState(i.State)})
-	}
-	httptransport.WriteJSON(w, 200, publicapi.ProjectItemPage{Items: items, NextCursor: page.NextCursor})
-}
-
-func (s *projectServer) AddOwnerProjectItem(w http.ResponseWriter, r *http.Request, ownerType, ownerID, id string, _ publicapi.AddOwnerProjectItemParams) {
-	var input publicapi.ProjectItemAddition
-	if !httptransport.ReadJSON(w, r, &input, "資料無效。") {
-		return
-	}
-	i, e := s.service.ChangeItem(r.Context(), authentication.UserID(r.Context()), ownerType, ownerID, id, input.IssueId, true, input.ExpectedVersion)
-	if !writeError(w, e) {
-		s.writeProject(w, r, ownerType, ownerID, i)
-	}
-}
-
-func (s *projectServer) RemoveOwnerProjectItem(w http.ResponseWriter, r *http.Request, ownerType, ownerID, id, itemID string, p publicapi.RemoveOwnerProjectItemParams) {
-	i, e := s.service.ChangeItem(r.Context(), authentication.UserID(r.Context()), ownerType, ownerID, id, itemID, false, p.ExpectedVersion)
 	if !writeError(w, e) {
 		s.writeProject(w, r, ownerType, ownerID, i)
 	}

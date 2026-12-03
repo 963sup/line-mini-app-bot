@@ -7,7 +7,7 @@ record_check() {
     echo "Usage: record_check.sh <command> [arguments...]" >&2
     exit 2
   fi
-  snapshot_tool=$(cd "$(dirname "$0")" && pwd)/repomix_snapshot.py
+  snapshot_tool=$(cd "$(dirname "$0")" && pwd)/worktree_snapshot.py
   root=$(git rev-parse --show-toplevel)
   if [[ $1 == --check-evidence ]]; then
     if (( $# != 2 )); then echo "Usage: record_check.sh --check-evidence <attempt-directory>" >&2; exit 2; fi

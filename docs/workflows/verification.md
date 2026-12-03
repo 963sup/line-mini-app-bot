@@ -12,13 +12,21 @@
 
 ### 完整儲存庫驗證
 
-本機在 Linux x86_64 安裝鎖檔依賴，依 [CI 設定](../../.github/workflows/check.yml)準備 Playwright、Chromium 與系統依賴，並將該 Python 環境加入 PATH。從乾淨 checkout 執行 `pnpm verify`，依序驗證現行 API、工具腳本、前端型別與測試、靜態建置、Go 全套件 Firestore Emulator 與 Chromium、vet、build 及文件。GitHub Actions 的必要檢查 `check` 使用同一入口。
+本機在 Linux x86_64 安裝鎖檔依賴，依 [CI 設定](../../.github/workflows/check.yml)準備 QA Python 鎖檔內的 Schemathesis、Playwright，以及 Chromium 與系統依賴，並將該 Python 環境加入 PATH。從乾淨 checkout 執行 `pnpm verify`，依序驗證現行 API、工具腳本、前端型別與測試、靜態建置、Go 全套件 Firestore Emulator 與 Chromium、vet、build 及文件。GitHub Actions 的必要檢查 `check` 使用同一入口。
 
 在共享工作目錄交付固定 SHA 時，使用隔離 checkout 或 git archive 快照。需讀取 Git 歷史或索引的工具使用同一提交的 checkout；使用 archive 時必須配合同一提交的臨時 index 與快照工作樹。從該版鎖檔與來源重建所需產物，以原提交重現問題並以交付 SHA 驗證。記錄實際執行、跳過項目及工作樹狀態，本地與遠端結果分別留證。
 
+### 契約差異與行為
+
+1. `pnpm api:check` 使用 Redocly、OpenAPI 生成器與契約測試驗證目前的規範與消費端。跨版本比較需保留基準與現行契約各自的相對引用樹；CI 以 PR 的 base SHA 或 push 前的 SHA 匯出基準 `api/`。對 public、internal、diagnostics 三份根文件執行 `oasdiff breaking <基準文件> <現行文件> --fail-on ERR`，只在契約來源變動時啟動。Cloud 安裝後可用 `scripts/tooling/run oasdiff`。
+2. `pnpm verify` 以同一次靜態建置輸出啟動本機 candidate，Schemathesis 直接讀取目前的多檔 OpenAPI 並驗證公開設定回應。單獨重跑可執行 `FRONTEND_DIR="$PWD/frontend/miniapp/out" bash scripts/test/check_candidate_contract.sh`，前置條件為成功的 MINI App 建置。預設埠 18081，可用 `CANDIDATE_TEST_PORT` 覆寫。其他操作依實際角色、測試身分、隔離資料及服務能力另選；candidate 只暴露有限路由。
+3. 涉及資料所有權、重試或併發時，沿用本頁的 Firestore Emulator 與 Go 測試；涉及瀏覽器操作時傳入 `MINIAPP_BROWSER_EXPORT` 並確認相應子案例實際通過。錄證應包含 SHA、命令、命中操作或測試、退出碼、適用平台及未驗證範圍。
+
+[oasdiff](https://www.oasdiff.com/docs) · [Schemathesis CLI](https://schemathesis.readthedocs.io/en/stable/reference/cli/)
+
 ### 失敗重現與重跑
 
-本機的重要驗收可用 `scripts/tooling/record_check.sh <命令> [參數]` 執行。每次嘗試各自保存於 `.artifacts/checks/`，包括命令、目錄、HEAD、啟動時的 Git 狀態、輸出與退出碼。結果檔缺失代表該次執行尚無完成證據。命令與輸出會被原樣保存，只使用適合寫入本機驗收紀錄的參數。包裝腳本沿用 Repomix 的來源盤點器，保存開始與結束時的逐檔指紋；來源變動時保留前後清冊並回傳失敗。完整驗收以全庫輸入為範圍。交接或重用前執行 `scripts/tooling/record_check.sh --check-evidence <該次目錄>`，會重新比對當前工作樹、原命令結果及完成時的指紋。若需重建未提交的內容，另保留相應工作樹快照。
+本機的重要驗收可用 `scripts/tooling/record_check.sh <命令> [參數]` 執行。每次嘗試各自保存於 `.artifacts/checks/`，包括命令、目錄、HEAD、啟動時的 Git 狀態、輸出與退出碼。結果檔缺失代表該次執行尚無完成證據。命令與輸出會被原樣保存，只使用適合寫入本機驗收紀錄的參數。驗收腳本依 Git 工作樹盤點輸入，保存開始與結束時的逐檔指紋；來源變動時保留前後清冊並回傳失敗。完整驗收以全庫輸入為範圍。交接或重用前執行 `scripts/tooling/record_check.sh --check-evidence <該次目錄>`，會重新比對當前工作樹、原命令結果及完成時的指紋。若需重建未提交的內容，另保留相應工作樹快照。
 
 先從第一筆失敗取得操作、輸入、預期及實際結果。根因位於共用模組時，以一個最小失敗案例修正，之後重跑全部受影響的案例。新嘗試應能指出哪個輸入、前置條件或實作已改變。相同來源、命令與已記錄環境若已有失敗或未完成的嘗試，錄證工具要求填寫 `CHECK_RETRY_REASON`、`CHECK_RETRY_CHANGED_CONDITION` 與 `CHECK_RETRY_EXPECTED_OBSERVATION`，並在 `retry.json` 連結原始嘗試。相同識別已有執行中命令時會拒絕重複啟動。服務中斷時保留首次錯誤與重試結果，原因未明時記為待查。
 

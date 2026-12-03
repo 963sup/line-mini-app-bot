@@ -55,14 +55,14 @@ func (s *Service) projectScope(actor, ownerType, id string) (projectApplicationP
 	return projectApplicationPort.Scope{OwnerType: ownerType, OwnerID: id, Actor: actor}, nil
 }
 
-func (s *Service) progress(ctx context.Context, r projectApplicationPort.Scope, p *projectDomainEntity.Project) error {
+func (s *Service) filterSourceLinks(ctx context.Context, r projectApplicationPort.Scope, p *projectDomainEntity.Project) error {
 	defaultID := p.DefaultRepositoryID
 	p.SourceAvailable = false
-	p.IssueCount, p.CompletedIssueCount = 0, 0
+
 	if defaultID != "" {
 		_, err := s.Sources.Authorize(ctx, r.Actor, defaultID, r.OwnerType, r.OwnerID)
 		if err == nil {
-			err = s.Store.Progress(ctx, r, p)
+			err = s.Store.CheckDefaultSource(ctx, r, p)
 			if err != nil && !errors.Is(err, projectDomainEntity.ErrSourceUnavailable) {
 				return err
 			}
@@ -73,7 +73,7 @@ func (s *Service) progress(ctx context.Context, r projectApplicationPort.Scope, 
 		p.SourceAvailable = err == nil
 		if !p.SourceAvailable {
 			p.DefaultRepositoryID = ""
-			p.IssueCount, p.CompletedIssueCount = 0, 0
+
 		}
 	}
 	links := p.LinkedRepositoryIDs
@@ -96,16 +96,16 @@ func (s *Service) progress(ctx context.Context, r projectApplicationPort.Scope, 
 	return nil
 }
 
-// committed returns the write outcome even when optional progress cannot be read.
+// committed returns the write outcome even when source links cannot be read.
 func (s *Service) committed(ctx context.Context, r projectApplicationPort.Scope, p projectDomainEntity.Project, err error) (projectDomainEntity.Project, error) {
 	if err != nil {
 		return p, err
 	}
-	if err := s.progress(ctx, r, &p); err != nil {
+	if err := s.filterSourceLinks(ctx, r, &p); err != nil {
 		p.DefaultRepositoryID = ""
 		p.LinkedRepositoryIDs = []string{}
 		p.SourceAvailable = false
-		p.IssueCount, p.CompletedIssueCount = 0, 0
+
 	}
 	return p, nil
 }
@@ -123,7 +123,7 @@ func (s *Service) List(ctx context.Context, actor, ownerType, ownerID, cursor st
 		return projectApplicationDto.Page{}, err
 	}
 	for i := range page.Items {
-		if err = s.progress(ctx, r, &page.Items[i]); err != nil {
+		if err = s.filterSourceLinks(ctx, r, &page.Items[i]); err != nil {
 			return projectApplicationDto.Page{}, err
 		}
 	}
@@ -140,7 +140,7 @@ func (s *Service) Get(ctx context.Context, actor, ownerType, ownerID, id string)
 	}
 	result, err := s.Store.Get(ctx, r, id)
 	if err == nil {
-		err = s.progress(ctx, r, &result)
+		err = s.filterSourceLinks(ctx, r, &result)
 	}
 	return result, err
 }
@@ -218,11 +218,16 @@ func updateProject(work projectApplicationPort.UpdateWork, actor string, input p
 	}
 	var writes projectApplicationPort.UpdateWrites
 	if input.ItemID != "" {
-		status, err := work.ItemStatus(input.ItemID)
+		item, err := work.ReadItem(input.ItemID)
 		if err != nil {
 			return err
 		}
-		if status != input.ItemStatus {
+		archived := item.Archived
+		if input.ItemArchived != nil {
+			archived = *input.ItemArchived
+		}
+		if item.ItemStatus != input.ItemStatus || item.Archived != archived {
+			writes.ItemArchived = archived
 			if current.Version >= projectDomainEntity.MaxVersion {
 				return projectDomainEntity.ErrConflict
 			}
@@ -253,48 +258,6 @@ func updateProject(work projectApplicationPort.UpdateWork, actor string, input p
 		}
 	}
 	return work.Save(actor, current, updated, writes)
-}
-
-func (s *Service) ListItems(ctx context.Context, actor, ownerType, ownerID, id, cursor string) (projectDomainEntity.ItemPage, error) {
-	r, e := s.projectScope(actor, ownerType, ownerID)
-	if e != nil {
-		return projectDomainEntity.ItemPage{}, e
-	}
-	if !projectDomainEntity.ValidID(id) || len(cursor) > 1024 {
-		return projectDomainEntity.ItemPage{}, projectDomainEntity.ErrInput
-	}
-	value, e := s.Store.Get(ctx, r, id)
-	if e != nil {
-		return projectDomainEntity.ItemPage{}, e
-	}
-	if value.DefaultRepositoryID == "" {
-		return projectDomainEntity.ItemPage{Items: []projectDomainEntity.Item{}}, nil
-	}
-	if _, e = s.Sources.Authorize(ctx, actor, value.DefaultRepositoryID, r.OwnerType, r.OwnerID); e != nil {
-		return projectDomainEntity.ItemPage{}, e
-	}
-	r.SourceRepositoryID = value.DefaultRepositoryID
-	return s.Store.ListItems(ctx, r, actor, id, cursor)
-}
-
-func (s *Service) ChangeItem(ctx context.Context, actor, ownerType, ownerID, id, target string, add bool, version int64) (projectDomainEntity.Project, error) {
-	r, e := s.projectScope(actor, ownerType, ownerID)
-	if e != nil {
-		return projectDomainEntity.Project{}, e
-	}
-	if !projectDomainEntity.ValidID(id) || !projectDomainEntity.ValidID(target) || version < 1 {
-		return projectDomainEntity.Project{}, projectDomainEntity.ErrInput
-	}
-	value, e := s.Store.Get(ctx, r, id)
-	if e != nil {
-		return projectDomainEntity.Project{}, e
-	}
-	if _, e = s.Sources.Authorize(ctx, actor, value.DefaultRepositoryID, r.OwnerType, r.OwnerID); e != nil {
-		return projectDomainEntity.Project{}, e
-	}
-	r.SourceRepositoryID = value.DefaultRepositoryID
-	result, e := s.Store.ChangeItem(ctx, r, actor, id, target, add, version)
-	return s.committed(ctx, r, result, e)
 }
 
 // LookupVisibleOwnerID returns the owner ID through the actor-scoped read path.

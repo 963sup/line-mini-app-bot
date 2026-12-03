@@ -1,6 +1,7 @@
 {
   "go.alternateTools": {
-    "go": "${workspaceFolder}/scripts/tooling/go.sh"
+    "go": "${workspaceFolder}/scripts/tooling/go.sh",
+    "gopls": "${workspaceFolder}/.cache/codex-mcp/gopls/bin/gopls"
   },
   "go.toolsManagement.autoUpdate": false,
   "[go]": {

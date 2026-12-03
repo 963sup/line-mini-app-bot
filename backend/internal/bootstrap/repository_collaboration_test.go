@@ -459,13 +459,16 @@ func TestRepositoryCollaborationHTTPAuthorization(t *testing.T) {
 	})
 	t.Run("query_pagination_and_insecure_cookie_write", func(t *testing.T) {
 		personal := repoPath(personalID) + "/collaborations"
-		batch := db.Batch()
-		for range 50 {
-			id := newKey()
-			ref := root.Collection("repositories").Doc(personalID).Collection("collaborations").Doc(firestorekey.Digest([]byte(id)))
-			batch.Create(ref, map[string]any{"actorId": id, "role": "write", "version": strings.Repeat("b", 64)})
-		}
-		if _, err := batch.Commit(ctx); err != nil {
+		if err := db.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+			for range 50 {
+				id := newKey()
+				ref := root.Collection("repositories").Doc(personalID).Collection("collaborations").Doc(firestorekey.Digest([]byte(id)))
+				if err := tx.Create(ref, map[string]any{"actorId": id, "role": "write", "version": strings.Repeat("b", 64)}); err != nil {
+					return err
+				}
+			}
+			return nil
+		}); err != nil {
 			t.Fatal(err)
 		}
 		p1 := list(t, "owner", personal)

@@ -1,108 +1,88 @@
-"""Check local MCP initialization after installing the workspace tools."""
-
-import json
-import os
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["mcp==2.3.0"]
+# ///
+"""Exercise the project MCP launch configuration using the official MCP client."""
+import argparse
+import asyncio
 from pathlib import Path
-import select
-import subprocess
-import time
+import tomllib
 
+from mcp import Client, StdioServerParameters, types
 
 ROOT = Path(__file__).resolve().parents[2]
-CACHE = ROOT / ".cache"
-TOOLS = CACHE / "codex-mcp"
-NODE = ROOT / "scripts/tooling/node.sh"
+TOOLS = ROOT / ".cache/codex-mcp"
 MINIAPP = ROOT / "frontend/miniapp"
+SYMBOL = "SyncLINENavigation"
+DEFINITION = "backend/internal/bootstrap/line_navigation.go"
 
-
-REQUIRED_TOOLS = {
+REQUIRED = {
     "gopls": {"go_workspace", "go_search", "go_symbol_references", "go_diagnostics"},
     "graphify": {"query_graph"},
-    "repomix": {"pack_codebase", "read_repomix_output"},
+    "repomix": {"pack_codebase", "grep_repomix_output", "read_repomix_output"},
     "shadcn": {"get_project_registries", "search_items_in_registries", "view_items_in_registries", "get_add_command_for_items"},
     "next-devtools": {"nextjs_index", "nextjs_call"},
 }
 
 
-def check(name, command, cwd=ROOT, env=None):
-    with subprocess.Popen(
-        command, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE
-    ) as process:
-        def send(message):
-            process.stdin.write((json.dumps(message) + "\n").encode())
-            process.stdin.flush()
+async def call(client, name, arguments, expected=None):
+    result = await client.call_tool(name, arguments)
+    text = "\n".join(part.text for part in result.content if part.type == "text")
+    if result.is_error or (expected and expected not in text):
+        raise RuntimeError(f"{name} failed to confirm {expected!r}: {text[:1200]}")
+    return result.structured_content
 
-        try:
-            send({
-                "jsonrpc": "2.0", "id": 1, "method": "initialize",
-                "params": {
-                    "protocolVersion": "2025-06-18",
-                    "capabilities": {"roots": {"listChanged": False}},
-                    "clientInfo": {"name": "workspace-check", "version": "1"},
-                },
+
+async def verify(name, params):
+    async def roots(_context):
+        return types.ListRootsResult(roots=[types.Root(uri=Path(params.cwd).as_uri())])
+
+    async with asyncio.timeout(180), Client(params, list_roots_callback=roots) as client:
+        page = await client.list_tools()
+        names = {tool.name for tool in page.tools}
+        while page.next_cursor:
+            page = await client.list_tools(cursor=page.next_cursor)
+            names.update(tool.name for tool in page.tools)
+        missing = REQUIRED[name] - names
+        if missing:
+            raise RuntimeError(f"{name}: missing tools {sorted(missing)}")
+        if name == "graphify":
+            await call(client, "query_graph", {"question": SYMBOL}, DEFINITION)
+        elif name == "gopls":
+            await call(client, "go_workspace", {}, "backend/go.mod")
+            await call(client, "go_search", {"query": SYMBOL}, "line_navigation.go")
+        elif name == "repomix":
+            if "pack_remote_repository" in names:
+                raise RuntimeError("Repomix started outside sandbox mode")
+            packed = await call(client, "pack_codebase", {
+                "directory": ".", "includePatterns": f"backend/main.go,{DEFINITION}",
             })
-            deadline = time.monotonic() + 30
-            buffer = b""
-            names = set()
-            cursors = set()
-            while select.select([process.stdout], [], [], max(0, deadline - time.monotonic()))[0]:
-                chunk = os.read(process.stdout.fileno(), 65536)
-                if not chunk:
-                    break
-                buffer += chunk
-                while b"\n" in buffer:
-                    line, buffer = buffer.split(b"\n", 1)
-                    message = json.loads(line)
-                    if message.get("method") == "roots/list":
-                        send({"jsonrpc": "2.0", "id": message["id"],
-                              "result": {"roots": [{"uri": cwd.as_uri()}]}})
-                    elif message.get("id") == 1:
-                        server = message["result"]["serverInfo"]
-                        send({"jsonrpc": "2.0", "method": "notifications/initialized"})
-                        send({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
-                    elif message.get("id") == 2:
-                        page = message["result"]
-                        names.update(tool["name"] for tool in page["tools"])
-                        cursor = page.get("nextCursor")
-                        if cursor:
-                            if cursor in cursors:
-                                raise RuntimeError(f"{name}: repeated tool-list cursor")
-                            cursors.add(cursor)
-                            send({"jsonrpc": "2.0", "id": 2, "method": "tools/list",
-                                  "params": {"cursor": cursor}})
-                            continue
-                        missing = REQUIRED_TOOLS[name] - names
-                        if missing:
-                            raise RuntimeError(f"{name}: missing documented tools {sorted(missing)}")
-                        print(f"{name}: {server['version']} " + ", ".join(sorted(names)), flush=True)
-                        return
-                if time.monotonic() >= deadline:
-                    break
-            raise RuntimeError(f"{name}: incomplete initialization or tool discovery")
-        finally:
-            process.stdin.close()
-            try:
-                process.wait(timeout=2)
-            except subprocess.TimeoutExpired:
-                process.kill()
+            if packed["totalFiles"] != 2:
+                raise RuntimeError(f"Unexpected pack size: {packed['totalFiles']}")
+            found = await call(client, "grep_repomix_output", {
+                "outputId": packed["outputId"], "pattern": SYMBOL,
+            })
+            lines = "\n".join(found["formattedOutput"])
+            if f"bootstrap.{SYMBOL}(" not in lines or f"func {SYMBOL}(" not in lines:
+                raise RuntimeError(f"Missing caller or definition: {lines}")
+        print(f"{name}: verified ({len(names)} tools)", flush=True)
 
 
-def main():
-    go_bin = TOOLS / "gopls/bin"
-    check("gopls", [go_bin / "gopls", "mcp"], env={
-        **os.environ, "PATH": f"{go_bin}:{os.environ['PATH']}",
-        "GOTOOLCHAIN": "local", "GOCACHE": str(CACHE / "go-build"),
-        "GOMODCACHE": str(CACHE / "go-mod"), "GOPATH": str(CACHE / "gopath"),
-    })
-    graphify_mcp = TOOLS / "graphify/bin/graphify-mcp"
-    with graphify_mcp.open() as entrypoint:
-        graphify_python = entrypoint.readline().strip().removeprefix("#!")
-    check("graphify", [graphify_python, ROOT / "scripts/tooling/graphify_mcp.py",
-                       "--graph", ROOT / "graphify-out/graph.json"])
-    check("repomix", [NODE, "node", TOOLS / "repomix/bin/repomix", "--mcp", "--sandbox", ROOT])
-    check("shadcn", [NODE, "node", TOOLS / "shadcn/bin/shadcn", "mcp"], MINIAPP)
-    check("next-devtools", [NODE, "node", TOOLS / "next-devtools-mcp/bin/next-devtools-mcp"], MINIAPP)
+async def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--analysis-only", action="store_true")
+    args = parser.parse_args()
+    config = tomllib.loads((ROOT / ".codex/config.toml").read_text())
+    for name in ("graphify", "repomix", "gopls"):
+        await verify(name, StdioServerParameters(**config["mcp_servers"][name], cwd=ROOT))
+    if not args.analysis_only:
+        for name, command in [("shadcn", ["shadcn/bin/shadcn", "mcp"]),
+                              ("next-devtools", ["next-devtools-mcp/bin/next-devtools-mcp"])]:
+            await verify(name, StdioServerParameters(
+                command=str(ROOT / "scripts/tooling/node.sh"),
+                args=["node", str(TOOLS / command[0]), *command[1:]], cwd=MINIAPP,
+            ))
 
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())

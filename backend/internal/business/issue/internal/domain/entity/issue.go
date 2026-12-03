@@ -62,8 +62,7 @@ func ApplyAuthorizedUpdate(current issue.Issue, actor string, input issue.Update
 	if current.Version != input.ExpectedVersion {
 		return issue.Issue{}, ErrConflict
 	}
-	allowed := issuepolicy.CanTransition(current.State, input.State)
-	if !allowed {
+	if !issuepolicy.ValidState(current.State) {
 		return issue.Issue{}, ErrInput
 	}
 	ids := current.LabelIDs
@@ -81,7 +80,7 @@ func ApplyAuthorizedUpdate(current issue.Issue, actor string, input issue.Update
 		}
 	}
 	reason := current.CloseReason
-	if input.State != "completed" {
+	if input.State != "closed" {
 		if input.CloseReason != nil {
 			return issue.Issue{}, ErrInput
 		}
@@ -91,6 +90,8 @@ func ApplyAuthorizedUpdate(current issue.Issue, actor string, input issue.Update
 		if reason != "completed" && reason != "not_planned" {
 			return issue.Issue{}, ErrInput
 		}
+	} else if reason == "" {
+		reason = "completed"
 	}
 	if slices.Equal(assignment, current.AssigneeIDs) && reason == current.CloseReason && milestoneID == current.MilestoneID && current.Title == content.Title && current.Body == content.Body && current.State == input.State && slices.Equal(current.LabelIDs, ids) {
 		return current, nil

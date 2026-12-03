@@ -113,11 +113,15 @@ func TestRepositoryRecoveryHTTP(t *testing.T) {
 			repocomposition.Register(mux, repos.Repositories, repositoryTestActor(owner))
 			mux.HandleFunc("GET /api/v1/miniapp/config", func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
-				fmt.Fprint(w, `{"liffId":"fixture"}`)
+				if _, err := fmt.Fprint(w, `{"liffId":"fixture"}`); err != nil {
+					t.Error(err)
+				}
 			})
 			mux.HandleFunc("POST /api/v1/session", func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
-				fmt.Fprintf(w, `{"user":{"userId":%q,"displayName":"Owner"},"csrfToken":%q,"expiresAt":%q}`, owner, strings.Repeat("c", 43), time.Now().UTC().Add(time.Hour).Format(time.RFC3339))
+				if _, err := fmt.Fprintf(w, `{"user":{"userId":%q,"displayName":"Owner"},"csrfToken":%q,"expiresAt":%q}`, owner, strings.Repeat("c", 43), time.Now().UTC().Add(time.Hour).Format(time.RFC3339)); err != nil {
+					t.Error(err)
+				}
 			})
 			if err := browser.Register(mux); err != nil {
 				t.Fatal(err)

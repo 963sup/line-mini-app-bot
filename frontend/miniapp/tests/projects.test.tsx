@@ -201,7 +201,7 @@ test("unreadable source preserves Project metadata without inventing progress or
       false,
     );
     assert.ok(
-      !f.requests.some((request) => /\/(items|issues)$/.test(new URL(request.url).pathname)),
+      !f.requests.some((request) => new URL(request.url).pathname.endsWith("/issues")),
     );
   } finally {
     await f.dispose();
@@ -228,7 +228,7 @@ test("temporary pagination failure preserves references and retries the same cur
     `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
     async (request) => {
       const url = new URL(request.url);
-      if (!url.pathname.endsWith("/references")) return sourceCatalog(request);
+      if (!url.pathname.endsWith("/items")) return sourceCatalog(request);
       cursors.push(url.searchParams.get("cursor"));
       if (cursors.length === 2) throw new TypeError("network offline");
       if (!url.searchParams.has("cursor"))

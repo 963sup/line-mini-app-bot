@@ -14,6 +14,51 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  analysis-tools:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: Install project analysis tools
+        run: |
+          bash scripts/setup/install_runtimes.sh
+          scripts/tooling/node.sh pnpm install --frozen-lockfile
+          bash scripts/setup/install_graphify.sh
+          bash scripts/setup/install_gopls.sh
+          scripts/tooling/go.sh -C backend mod download
+      - name: Verify native graph, source bundle and Go workspace through MCP
+        run: |
+          scripts/tooling/run graphify update .
+          scripts/tooling/run uv run --script scripts/test/check_local_mcp.py --analysis-only
+
+      - name: Compare changed API contracts with their baseline
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]] || git diff --quiet "$BASE_SHA" HEAD -- api/contract api/diagnostics; then
+            exit 0
+          fi
+          root="$GITHUB_WORKSPACE"
+          source scripts/tooling/runtime-versions.sh
+          GOBIN="$RUNNER_TEMP/bin" scripts/tooling/go.sh install "github.com/oasdiff/oasdiff@$oasdiff_version"
+          base=$(mktemp -d "$RUNNER_TEMP/contract.XXXXXXXX")
+          git archive "$BASE_SHA" api | tar -x -C "$base"
+          # The public Issue and Project Item migration was approved against this exact contract tree.
+          approved=14895192679c99d6b1a29233b91413f9bfd918a5
+          if [[ $(git rev-parse "$BASE_SHA:api/contract") == ae748f44bfe7aa0681c4f1df5e608d48fcce7338 ]] && git merge-base --is-ancestor "$approved" HEAD; then
+            approved_base=$(mktemp -d "$RUNNER_TEMP/approved-contract.XXXXXXXX")
+            git archive "$approved" api | tar -x -C "$approved_base"
+          fi
+          for spec in api/contract/{openapi,internal_openapi}.yaml api/diagnostics/openapi.yaml; do
+            reference="$base/$spec"
+            if [[ $spec == api/contract/openapi.yaml && -n ${approved_base:-} ]]; then
+              reference="$approved_base/$spec"
+            fi
+            "$RUNNER_TEMP/bin/oasdiff" breaking "$reference" "$spec" --fail-on ERR
+          done
+
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -21,17 +66,17 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: "24.22.1"
+          node-version-file: .nvmrc
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          go-version: "1.27.4"
+          go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
-      - run: npm install --global pnpm@12.18.0
+      - run: npm install --global "$(node -p 'require("./package.json").packageManager')"
       - run: pnpm install --frozen-lockfile
-      - name: Install browser integration tools
+      - name: Install HTTP and browser integration tools
         run: |
           python3 -m venv "$RUNNER_TEMP/browser"
-          "$RUNNER_TEMP/browser/bin/pip" install playwright==1.62.0
+          "$RUNNER_TEMP/browser/bin/pip" install -r scripts/setup/qa-requirements.txt
           "$RUNNER_TEMP/browser/bin/playwright" install --with-deps chromium
           echo "$RUNNER_TEMP/browser/bin" >> "$GITHUB_PATH"
       - name: Verify repository

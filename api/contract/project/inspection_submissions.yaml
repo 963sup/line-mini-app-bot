@@ -1,6 +1,6 @@
 {
   "paths": {
-    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId}/inspection-submissions": {
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items/{itemId}/inspection-submissions": {
       "get": {
         "operationId": "listInspectionSubmissions",
         "summary": "查看引用的驗收紀錄",

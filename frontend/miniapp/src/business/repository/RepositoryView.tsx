@@ -228,14 +228,14 @@ function Content() {
   const [initialLocation, setInitialLocation] = useState(repositories.resourceLocation);
   const [page, setPage] = useState(
     initialLocation?.kind === "issues"
-      ? "問題"
+      ? "issues"
       : initialLocation?.kind === "discussions"
-        ? "討論"
+        ? "discussions"
         : wikiId
-          ? "Wiki"
+          ? "wiki"
           : objectId
-            ? "物件"
-            : "總覽",
+            ? "objects"
+            : "overview",
   );
   const guard = useRepositoryNavigation();
   useEffect(() => {
@@ -341,20 +341,20 @@ function Content() {
                 aria-label="空間功能"
                 className="max-w-full flex-wrap justify-start group-data-[orientation=horizontal]/tabs:h-auto"
               >
-                {navigation.map(({ title, icon: Icon }) => (
+                {navigation.map(({ key, title, icon: Icon }) => (
                   <TabsTrigger
-                    key={title}
-                    value={title}
+                    key={key}
+                    value={key}
                     className="h-auto"
                     aria-label={title}
-                    disabled={guard.blocked && title !== page}
+                    disabled={guard.blocked && key !== page}
                   >
                     <Icon aria-hidden="true" />
                     {title}
                   </TabsTrigger>
                 ))}
               </TabsList>
-              <TabsContent value="總覽">
+              <TabsContent value="overview">
                 <div className="grid min-w-0 gap-4 lg:grid-cols-2">
                   <PagePanel heading="空間資料">
                     <dl className="grid gap-2 text-sm [&>dt]:font-medium [&>dd]:break-all [&>dd]:text-muted-foreground">
@@ -474,27 +474,27 @@ function Content() {
                   )}
                 </div>
               </TabsContent>
-              <TabsContent value="空間">
+              <TabsContent value="spaces">
                 <Spaces
                   canWriteContent={selected.canWriteContent === true}
                   repositoryId={selected.id}
                 />
               </TabsContent>
-              <TabsContent value="物件">
+              <TabsContent value="objects">
                 <Objects
                   canWriteContent={selected.canWriteContent === true}
                   repositoryId={selected.id}
                   initialObjectId={objectId}
                 />
               </TabsContent>
-              <TabsContent value="問題">
+              <TabsContent value="issues">
                 <Issues
                   repositoryId={selected.id}
                   canTriage={selected.canTriageIssues === true}
                   initialId={initialLocation?.kind === "issues" ? initialLocation.id : undefined}
                 />
               </TabsContent>
-              <TabsContent value="討論">
+              <TabsContent value="discussions">
                 <Discussions
                   initialId={
                     initialLocation?.kind === "discussions" ? initialLocation.id : undefined
@@ -504,26 +504,26 @@ function Content() {
                   repositoryId={selected.id}
                 />
               </TabsContent>
-              <TabsContent value="標籤">
+              <TabsContent value="labels">
                 <Labels canManage={selected.canManageLabels === true} repositoryId={selected.id} />
               </TabsContent>
-              <TabsContent value="里程碑">
+              <TabsContent value="milestones">
                 <Milestones
                   canCreate={selected.canManageMilestones === true}
                   repositoryId={selected.id}
                 />
               </TabsContent>
-              <TabsContent value="Wiki">
+              <TabsContent value="wiki">
                 <Wiki
                   canWriteContent={selected.canWriteContent === true}
                   repositoryId={selected.id}
                   initialId={wikiId}
                 />
               </TabsContent>
-              <TabsContent value="洞察">
+              <TabsContent value="insights">
                 <Insights repositoryId={selected.id} />
               </TabsContent>
-              <TabsContent value="稽核">
+              <TabsContent value="audit">
                 <QuantityHistory key={selected.id} repositoryId={selected.id} />
               </TabsContent>
             </Tabs>

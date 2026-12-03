@@ -7,7 +7,6 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from xml.etree import ElementTree
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS / "check"))
@@ -87,7 +86,7 @@ class VerificationEvidence(unittest.TestCase):
                             "commit", "-qm", "fixture"], cwd=root, check=True)
             runner = root / "record_check.sh"
             shutil.copy2(SCRIPTS / "tooling/record_check.sh", runner)
-            shutil.copy2(SCRIPTS / "tooling/repomix_snapshot.py", root)
+            shutil.copy2(SCRIPTS / "tooling/worktree_snapshot.py", root)
             shutil.copy2(SCRIPTS / "tooling/check_retry.py", root)
             result = subprocess.run([runner, sys.executable, "-c",
                                      "from pathlib import Path; Path('record_check.sh').write_text(')')"],
@@ -95,30 +94,6 @@ class VerificationEvidence(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0, result.stderr)
             attempt, = (root / ".artifacts/checks").iterdir()
             self.assertIn("sources=changed", (attempt / "result").read_text())
-
-    def test_bundle_verifier_compares_payload(self):
-        script = SCRIPTS / "tooling/repomix_snapshot.py"
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp) / "repo"
-            subprocess.run(["git", "init", "-q", root], check=True)
-            (root / "example.txt").write_bytes(b"hello <world>\r\n")
-            manifest = Path(tmp) / "manifest.json"
-            bundle = Path(tmp) / "bundle.xml"
-            files = ElementTree.Element("files")
-            file = ElementTree.SubElement(files, "file", path="example.txt")
-            for payload, valid in [("wrong", False), ("hello <world>", True)]:
-                with self.subTest(payload=payload):
-                    subprocess.run([sys.executable, script, manifest], cwd=root, check=True)
-                    file.text = payload
-                    ElementTree.ElementTree(files).write(bundle)
-                    result = subprocess.run([sys.executable, script, manifest, "--bundle", bundle],
-                                            cwd=root, capture_output=True, text=True)
-                    if valid:
-                        self.assertEqual(result.returncode, 0, result.stderr)
-                    else:
-                        self.assertNotEqual(result.returncode, 0)
-                        self.assertIn("Bundled content differs", result.stderr)
-
 
 if __name__ == "__main__":
     unittest.main()

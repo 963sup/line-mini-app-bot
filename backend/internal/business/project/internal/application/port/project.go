@@ -16,9 +16,8 @@ type Store interface {
 	Get(context.Context, Scope, string) (projectDomainEntity.Project, error)
 	Create(context.Context, Scope, string, string, projectDomainEntity.Content) (projectDomainEntity.Project, error)
 	RunUpdate(ctx context.Context, scope Scope, id string, update func(UpdateWork) error) (projectDomainEntity.Project, error)
-	ListItems(context.Context, Scope, string, string, string) (projectDomainEntity.ItemPage, error)
-	ChangeItem(context.Context, Scope, string, string, string, bool, int64) (projectDomainEntity.Project, error)
-	Progress(context.Context, Scope, *projectDomainEntity.Project) error
+
+	CheckDefaultSource(context.Context, Scope, *projectDomainEntity.Project) error
 	Inspections(context.Context, Scope, string, string, string) ([]projectDomainEntity.InspectionSubmission, error)
 	ListReferences(context.Context, Scope, string, string, string) (projectApplicationDto.ReferencePage, error)
 	ChangeReference(context.Context, Scope, string, string, projectDomainEntity.Reference, bool, int64) (projectDomainEntity.Project, error)
@@ -26,13 +25,14 @@ type Store interface {
 
 type UpdateWork interface {
 	Current() (projectDomainEntity.Project, error)
-	ItemStatus(id string) (string, error)
+	ReadItem(id string) (projectDomainEntity.Reference, error)
 	RepositoryLinked(id string) (bool, error)
 	CheckLinkSource(id string) error
 	Save(actor string, previous, updated projectDomainEntity.Project, changes UpdateWrites) error
 }
 
 type UpdateWrites struct {
+	ItemArchived       bool
 	ItemID, ItemStatus string
 	RepositoryID       string
 	LinkRepository     bool

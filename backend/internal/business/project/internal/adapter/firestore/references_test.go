@@ -74,7 +74,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	data := []struct {
 		ref    *firestore.DocumentRef
 		fields map[string]any
-	}{{object, map[string]any{"schemaVersion": 2, "id": oid, "repositoryId": rid, "name": "Fiber", "type": "work", "quantity": "140", "unit": "M", "completedQuantity": "40"}}, {sub, map[string]any{"schemaVersion": 2, "id": sid, "repositoryId": rid, "parentId": oid, "name": "Splice", "type": "work", "quantity": "11", "unit": "SET", "completedQuantity": "0"}}, {issue, map[string]any{"schemaVersion": 1, "id": iid, "repositoryId": rid, "title": "Question", "state": "completed"}}, {discussion, map[string]any{"schemaVersion": 1, "id": did, "repositoryId": rid, "title": "Discussion"}}}
+	}{{object, map[string]any{"schemaVersion": 2, "id": oid, "repositoryId": rid, "name": "Fiber", "type": "work", "quantity": "140", "unit": "M", "completedQuantity": "40"}}, {sub, map[string]any{"schemaVersion": 2, "id": sid, "repositoryId": rid, "parentId": oid, "name": "Splice", "type": "work", "quantity": "11", "unit": "SET", "completedQuantity": "0"}}, {issue, map[string]any{"schemaVersion": 1, "id": iid, "repositoryId": rid, "title": "Question", "state": "closed"}}, {discussion, map[string]any{"schemaVersion": 1, "id": did, "repositoryId": rid, "title": "Discussion"}}}
 	for _, source := range data {
 		if _, e = source.ref.Set(ctx, source.fields); e != nil {
 			t.Fatal(e)
@@ -90,11 +90,11 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	if _, err := root.Collection("organizations").Doc(gid).Collection("projects").Doc(project.ID).Update(ctx, []firestore.Update{{Path: "baseRole", Value: "read"}}); err != nil {
 		t.Fatal(err)
 	}
-	project, e = svc.ChangeItem(ctx, projectOwner, "organization", gid, project.ID, iid, true, project.Version)
+	project, e = svc.AddReference(ctx, projectOwner, "organization", gid, project.ID, projectDomainEntity.Reference{SourceType: "issue", SourceID: iid}, project.Version)
 	if e != nil {
 		t.Fatal(e)
 	}
-	oldItems, e := svc.ListItems(ctx, projectOwner, "organization", gid, project.ID, "")
+	oldItems, e := svc.ListReferences(ctx, projectOwner, "organization", gid, project.ID, "")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -110,9 +110,6 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 		if e != nil || replay.Version != project.Version {
 			t.Fatal("unknown retry", replay, e)
 		}
-	}
-	if project.IssueCount != 1 || project.CompletedIssueCount != 1 {
-		t.Fatal("mixed counts", project)
 	}
 	page, e := svc.ListReferences(ctx, projectOwner, "organization", gid, project.ID, "")
 	if e != nil || len(page.Items) != 4 {
@@ -227,10 +224,6 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	access.denied = false
 	if _, err := repository.Update(ctx, []firestore.Update{{Path: "status", Value: "ACTIVE"}}); err != nil {
 		t.Fatal(err)
-	}
-	oldPage, err := svc.ListItems(ctx, projectOwner, "organization", gid, project.ID, "")
-	if err != nil || len(oldPage.Items) != 1 || oldPage.Items[0].IssueID != iid || oldPage.NextCursor != "" {
-		t.Fatalf("unrelated references affected issue-only pagination: %+v, %v", oldPage, err)
 	}
 	// Remove pagination fixtures while keeping the four original references.
 	cursor := ""
@@ -501,7 +494,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	// HTTP read returns sealed unavailable rows and accepts no added snapshot/authority fields.
 	mux := http.NewServeMux()
 	projecthttp.Register(mux, svc, auth{})
-	path := fmt.Sprintf("/api/v1/owners/organization/%s/projects/%s/references", gid, project.ID)
+	path := fmt.Sprintf("/api/v1/owners/organization/%s/projects/%s/items", gid, project.ID)
 	req := httptest.NewRequest("GET", path, nil)
 	req.Header.Set("X-Test-Actor", projectOwner)
 	w := httptest.NewRecorder()

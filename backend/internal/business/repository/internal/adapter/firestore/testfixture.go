@@ -26,13 +26,13 @@ func SeedTestCollaboration(t testing.TB, ctx context.Context, db *firestore.Clie
 	key := firestorekey.Digest([]byte(target))
 	ref := root.Collection("repositories").Doc(id).Collection("collaborations").Doc(key)
 	index := root.Collection("repositoryUsers").Doc(key).Collection("repositories").Doc(id)
-	batch := db.Batch()
-	if role == "" {
-		batch.Delete(ref)
-	} else {
-		batch.Set(index, map[string]any{"repositoryId": id})
-		batch.Set(ref, map[string]any{"actorId": target, "role": role, "version": firestorekey.Encode(id, target, string(role))})
-	}
-	_, err = batch.Commit(ctx)
-	return err
+	return db.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		if role == "" {
+			return tx.Delete(ref)
+		}
+		if err := tx.Set(index, map[string]any{"repositoryId": id}); err != nil {
+			return err
+		}
+		return tx.Set(ref, map[string]any{"actorId": target, "role": role, "version": firestorekey.Encode(id, target, string(role))})
+	})
 }

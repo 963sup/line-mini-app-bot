@@ -187,12 +187,9 @@ func RegisterOwnerProjects(public *http.ServeMux, handler OwnerProjectServer, wr
 	public.Handle("GET /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items", routes)
 	public.Handle("POST /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items", routes)
 	public.Handle("DELETE /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items/{itemId}", routes)
-	public.Handle("GET /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId}/inspection-submissions", routes)
-	public.Handle("POST /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId}/inspection-submissions", routes)
-	public.Handle("GET /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references", routes)
+	public.Handle("GET /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items/{itemId}/inspection-submissions", routes)
+	public.Handle("POST /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items/{itemId}/inspection-submissions", routes)
 	public.Handle("GET /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/reference-state", routes)
-	public.Handle("POST /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references", routes)
-	public.Handle("DELETE /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/references/{itemId}", routes)
 }
 
 func RegisterObjects(public *http.ServeMux, handler ObjectServer, wrap func(http.Handler) http.Handler) {

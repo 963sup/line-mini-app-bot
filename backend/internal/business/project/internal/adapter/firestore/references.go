@@ -26,7 +26,7 @@ import (
 )
 
 func itemReference(d itemDocument) projectDomainEntity.Reference {
-	return projectDomainEntity.Reference{ItemStatus: d.ItemStatus, ID: d.ID, SourceRepositoryID: d.SourceRepositoryID, SourceType: d.SourceType, SourceID: d.SourceID}
+	return projectDomainEntity.Reference{Archived: d.Archived, ItemStatus: d.ItemStatus, ID: d.ID, SourceRepositoryID: d.SourceRepositoryID, SourceType: d.SourceType, SourceID: d.SourceID}
 }
 
 func referenceID(pid string, r projectDomainEntity.Reference) string {
@@ -64,8 +64,14 @@ func referenceReadPermission(kind string) auth.RepositoryPermission {
 
 func (s *Store) readReference(tx *firestore.Transaction, ref projectDomainEntity.Reference) (projectDomainEntity.Reference, error) {
 	if ref.SourceType == "issue" {
-		i, err := s.readIssue(tx, ref.SourceRepositoryID, ref.SourceID)
-		ref.SourceTitle, ref.SourceState = i.Title, i.State
+		if s.Sources.Issue == nil {
+			return ref, projectDomainEntity.ErrUnavailable
+		}
+		var err error
+		ref.SourceTitle, ref.SourceState, err = s.Sources.Issue(tx, s.channel(), ref.SourceRepositoryID, ref.SourceID)
+		if status.Code(err) == codes.NotFound {
+			return ref, projectDomainEntity.ErrInput
+		}
 		return ref, err
 	}
 	if ref.SourceType == "discussion" {
@@ -137,17 +143,17 @@ func (s *Store) ListReferences(ctx context.Context, r projectApplicationPort.Sco
 				if e != nil {
 					return e
 				}
+				if allowed {
+					_, err := tx.Get(parent.Collection("linkedRepositories").Doc(ref.SourceRepositoryID))
+					if err != nil && status.Code(err) != codes.NotFound {
+						return err
+					}
+					allowed = err == nil
+				}
 				authorized[key] = allowed
 			}
 			if !allowed {
 				continue
-			}
-			_, err = tx.Get(parent.Collection("linkedRepositories").Doc(ref.SourceRepositoryID))
-			if status.Code(err) == codes.NotFound {
-				continue
-			}
-			if err != nil {
-				return err
 			}
 			current, err := s.readReference(tx, ref)
 			if err != nil {

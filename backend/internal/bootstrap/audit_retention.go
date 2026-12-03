@@ -17,6 +17,6 @@ func PurgeAuditExport(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	defer db.Close()
-	return audit.PurgeExport(ctx, db, args[0], args[1], args[2], args[3])
+	purgeErr := audit.PurgeExport(ctx, db, args[0], args[1], args[2], args[3])
+	return errors.Join(purgeErr, db.Close())
 }

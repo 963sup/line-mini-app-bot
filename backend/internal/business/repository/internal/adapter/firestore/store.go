@@ -415,7 +415,7 @@ func (s *Store) ListVisible(ctx context.Context, user, value, ownerID string) (r
 			if after != "" {
 				q = q.StartAfter(after)
 			}
-			docs, err := q.Limit(size + 1).Documents(ctx).GetAll()
+			docs, err := q.Select().Limit(size + 1).Documents(ctx).GetAll()
 			if err != nil {
 				return page, err
 			}

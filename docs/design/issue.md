@@ -31,7 +31,7 @@ Issue 擁有儲存庫內問題的內容與狀態。Project 可引用問題，並
 | ----------- | --------------------------------------------- |
 | 建立者      | 建立問題的使用者                              |
 | 負責人      | 目前受指派的人員集合                          |
-| 已關閉      | 公開狀態值 completed                          |
+| 已關閉      | 公開狀態值 closed                             |
 | number      | 庫內共用的顯示編號                            |
 | 版本        | 更新所核對的問題修訂識別                      |
 | closeReason | 結案理由 completed 或 not_planned，重開時清除 |
@@ -49,7 +49,7 @@ Issue 擁有儲存庫內問題的內容與狀態。Project 可引用問題，並
 
 ### 操作與責任邊界
 
-具 Read 的建立者或具 Triage 以上資格的協作者依目前版本關閉或重開問題。現行 API 使用 `completed` 表示關閉。目標公開狀態使用 `open` 與 `closed`。
+具 Read 的建立者或具 Triage 以上資格的協作者依目前版本關閉或重開問題。公開狀態使用 `open` 與 `closed`。
 
 [領域規則](#領域規則) · [資源編號](data_model.md#儲存庫共用資源編號)
 
@@ -70,7 +70,7 @@ Repository 提供資源範圍，Issue 維護自己的開啟與關閉狀態。具
 
 建立時指派集合為空。更新時省略 `assigneeIds` 保留集合，空陣列清空集合。交易驗證操作者的 Triage 權限與新增對象的當前 Read 權限。指派保留建立者，負責人不因此取得管理權。同一份集合用於列表、詳情及更新。
 
-關閉時可指定 `closeReason` 為 `completed`（已完成）或 `not_planned`（不計畫處理）。省略原因顯示「未指定」。重開清除目前原因，版本歷史保存前後原因。驗收流程為 A 建立、管理者指派 B、管理者 C 結案、A 重開；建立者與負責人維持原值。
+關閉時可指定 `closeReason` 為 `completed`（已完成）或 `not_planned`（不計畫處理）。關閉時省略原因預設為 `completed`。重開清除目前原因，版本歷史保存前後原因。驗收流程為 A 建立、管理者指派 B、管理者 C 結案、A 重開；建立者與負責人維持原值。
 
 #### 問題列表與建立收據
 
@@ -209,3 +209,9 @@ PATCH I 傳 assigneeIds 與 expectedVersion。[GitHub 產品參照](https://docs
 **直接對齊／合理調整。** GitHub 的移轉操作說明要求來源與目的庫均有 write，逐動作表亦列 Moderate 可發起移轉；本產品依跨庫操作說明，在兩端都驗 Write，避免單靠分類權搬遷整個協作內容。GitHub 保留留言並比對標籤與里程碑，禁止 private Issue 轉 public。本產品把避免擴大受眾的原則也用於 internal，舊連結對無權者遮蔽目的地。
 
 `POST I/transfer-preview`，`POST I/transfers` 帶目標庫、雙端版本與冪等鍵。[GitHub 產品參照](https://docs.github.com/en/issues/tracking-your-work-with-issues/administering-issues/transferring-an-issue-to-another-repository)
+
+### 生命週期資料遷移與切換
+
+切換前，在隔離環境還原 Firestore 匯出，逐庫清點 issues 與各問題的 changes 子集合。現況資料的 `open` 與 `in_progress` 對應 `open`，`completed` 對應 `closed`。對仍開啟的問題清空結案原因，已關閉問題保留既有有效原因，缺值補 `completed`。未知狀態或未知原因須逐筆確認。既有 Project Item 進度由各 Project 保存，從 Issue 狀態無法推定各 Project 的進度。
+
+以匯出保留原始修訂，轉換歷史狀態及對應的前後結案原因時，保留建立事件的空白前態、修訂編號、操作者與時間。核對轉換前後每庫 Issue 總數、每個 Milestone 的已關閉數、逐筆修訂數及 Project Item 值。切換窗口需停止舊版寫入並同步更新 API 消費端；舊版客戶端提交的狀態與新版契約不相容。回退須將資料與消費端一同還原。正式資料清點、還原演練及外部消費端盤點均為發布前置條件。

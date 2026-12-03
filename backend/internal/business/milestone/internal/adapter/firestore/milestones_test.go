@@ -103,7 +103,7 @@ func TestRepositoryMilestoneLifecycle(t *testing.T) {
 		Numbering: repos, Milestones: &storage,
 	})
 	var closed issue.Issue
-	for _, state := range []string{"open", "completed"} {
+	for _, state := range []string{"open", "closed"} {
 		content := issue.Content{Title: state + " delivery item"}
 		item, err := issues.Create(ctx, actor, rid, "milestone-progress-"+state, content)
 		if err != nil {
@@ -115,7 +115,7 @@ func TestRepositoryMilestoneLifecycle(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if state == "completed" {
+		if state == "closed" {
 			closed = item
 		}
 	}

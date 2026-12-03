@@ -39,7 +39,7 @@ test("Project reference list shows current four typed sources without mixed prog
       unit: "M2",
       type: "non_work",
     }),
-    reference({ id: "3".repeat(32), sourceState: "completed" }),
+    reference({ id: "3".repeat(32), sourceState: "closed" }),
     reference({
       id: "4".repeat(32),
       sourceType: "discussion",
@@ -50,7 +50,7 @@ test("Project reference list shows current four typed sources without mixed prog
   const f = await fixture(
     `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
     async (request) =>
-      new URL(request.url).pathname.endsWith("/references")
+      new URL(request.url).pathname.endsWith("/items")
         ? Response.json({ items: refs, nextCursor: "" })
         : sourceCatalog(request),
   );
@@ -79,7 +79,7 @@ for (const kind of ["object", "subobject", "issue", "discussion"])
     const f = await fixture(
       `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
       async (request) => {
-        if (request.method === "POST" && new URL(request.url).pathname.endsWith("/references")) {
+        if (request.method === "POST" && new URL(request.url).pathname.endsWith("/items")) {
           bodies.push(await request.json());
           return Response.json({ ...project, version: 4 });
         }
@@ -116,7 +116,7 @@ test("unknown reference add retains body after forbidden retry and blocks metada
     `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
     async (request) => {
       const path = new URL(request.url).pathname;
-      if (request.method === "POST" && path.endsWith("/references")) {
+      if (request.method === "POST" && path.endsWith("/items")) {
         attempts.push(await request.json());
         assert.equal(request.headers.get("Idempotency-Key"), null);
         if (attempts.length === 1) throw new Error("unknown");
@@ -183,7 +183,7 @@ test("unavailable source strips all old display payload but owner can remove ref
         if (deletes.length === 1) throw new Error("unknown");
         return Response.json({ ...project, sourceAvailable: false, version: 4 });
       }
-      if (path.endsWith("/references"))
+      if (path.endsWith("/items"))
         return Response.json({
           items: [
             reference({
@@ -223,8 +223,7 @@ test("reference source-kind change synchronously invalidates old selected source
   const f = await fixture(
     `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
     async (request) => {
-      if (request.method === "POST" && new URL(request.url).pathname.endsWith("/references"))
-        posts++;
+      if (request.method === "POST" && new URL(request.url).pathname.endsWith("/items")) posts++;
       return sourceCatalog(request);
     },
   );
@@ -257,8 +256,7 @@ test("member reads references while only Project creator receives source selecti
       const path = new URL(request.url).pathname;
       if (path.endsWith("/projects/" + pid))
         return Response.json({ ...project, canEdit: false, creatorId: "B" });
-      if (path.endsWith("/references"))
-        return Response.json({ items: [reference()], nextCursor: "" });
+      if (path.endsWith("/items")) return Response.json({ items: [reference()], nextCursor: "" });
       return normal(request);
     },
   );
@@ -286,7 +284,7 @@ for (const first of ["reference", "metadata"])
     const f = await fixture(
       `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
       async (request) => {
-        if (request.method === "POST" && new URL(request.url).pathname.endsWith("/references")) {
+        if (request.method === "POST" && new URL(request.url).pathname.endsWith("/items")) {
           references++;
           throw new Error("unknown reference");
         }
@@ -327,7 +325,7 @@ for (const scope of ["group", "identity"])
     const f = await fixture(
       `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
       async (request, actor) => {
-        if (new URL(request.url).pathname.endsWith("/references")) {
+        if (new URL(request.url).pathname.endsWith("/items")) {
           if (actor !== "A") return Response.json({ items: [], nextCursor: "" });
           request.signal.addEventListener("abort", () => {
             aborted = true;
@@ -361,7 +359,7 @@ test("Project reference parent change rejects stale selected child in the same b
     `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
     async (request) => {
       const path = new URL(request.url).pathname;
-      if (request.method === "POST" && path.endsWith("/references")) posts++;
+      if (request.method === "POST" && path.endsWith("/items")) posts++;
       if (path.endsWith("/objects") && !new URL(request.url).searchParams.has("parentId"))
         return Response.json({
           items: [objectSource, { ...objectSource, id: "2".repeat(32), name: "另一父物件" }],
@@ -434,7 +432,7 @@ test("unknown committed reference can be reconciled after source permission loss
     `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
     async (request) => {
       const path = new URL(request.url).pathname;
-      if (path.endsWith("/references") && request.method === "POST") {
+      if (path.endsWith("/items") && request.method === "POST") {
         posts++;
         if (posts === 1) {
           present = true;
@@ -458,7 +456,7 @@ test("unknown committed reference can be reconciled after source permission loss
       }
       if (path.endsWith("/projects/" + pid) && posts)
         return Response.json({ ...project, version: 4, sourceAvailable: false });
-      if (path.endsWith("/references"))
+      if (path.endsWith("/items"))
         return Response.json({
           items: present
             ? [reference({ sourceUnavailable: true, sourceTitle: "不應顯示的來源" })]
@@ -501,10 +499,7 @@ test("creator links a repository from a second group before adding its issue", a
           items: [repository, { ...repository, id: second, ownerId: sb, name: "Source B" }],
           nextCursor: "",
         });
-      if (
-        request.method === "PATCH" ||
-        (request.method === "POST" && path.endsWith("/references"))
-      ) {
+      if (request.method === "PATCH" || (request.method === "POST" && path.endsWith("/items"))) {
         writes.push(await request.json());
         return Response.json({
           ...project,
@@ -529,7 +524,7 @@ test("creator links a repository from a second group before adding its issue", a
   }
 });
 
-for (const action of ["unlink", "progress"] as const) {
+for (const action of ["unlink", "progress", "archive"] as const) {
   test(`project ${action} patches only the project and refreshes its references`, async () => {
     const writes: unknown[] = [];
     let refreshed = false;
@@ -550,11 +545,12 @@ for (const action of ["unlink", "progress"] as const) {
             version: project.version + 1,
           });
         }
-        if (new URL(request.url).pathname.endsWith("/references")) {
+        if (new URL(request.url).pathname.endsWith("/items")) {
           return Response.json({
             items: [
               {
                 ...item,
+                archived: refreshed && action === "archive",
                 itemStatus: refreshed && action === "progress" ? "done" : "todo",
                 sourceUnavailable: refreshed && action === "unlink",
               },
@@ -569,7 +565,8 @@ for (const action of ["unlink", "progress"] as const) {
       if (action === "unlink") {
         await f.select("來源儲存庫", rid);
         await f.click("解除儲存庫連結");
-      } else await f.select("本專案進度", "done");
+      } else if (action === "archive") await f.click("歸檔項目");
+      else await f.select("本專案進度", "done");
       assert.deepEqual(writes, [
         {
           title: project.title,
@@ -577,7 +574,9 @@ for (const action of ["unlink", "progress"] as const) {
           expectedVersion: project.version,
           ...(action === "unlink"
             ? { unlinkRepositoryId: rid }
-            : { itemProgress: { itemId: item.id, status: "done" } }),
+            : action === "archive"
+              ? { itemProgress: { itemId: item.id, status: "todo", archived: true } }
+              : { itemProgress: { itemId: item.id, status: "done" } }),
         },
       ]);
       if (action === "unlink") assert.match(document.body.textContent!, /來源目前不可讀取/);
@@ -585,7 +584,8 @@ for (const action of ["unlink", "progress"] as const) {
         const progress = [...document.querySelectorAll("label")]
           .find((label) => label.textContent?.startsWith("本專案進度"))
           ?.querySelector("select");
-        assert.equal(progress?.value, "done");
+        assert.equal(progress?.value, action === "archive" ? "todo" : "done");
+        if (action === "archive") assert.match(document.body.textContent!, /還原項目/);
         assert.match(document.body.textContent!, /來源狀態：開啟/);
       }
     } finally {
@@ -611,7 +611,7 @@ test("inspection on a SubObject submits once and reads the saved pending result"
     `/miniapp/projects?ownerType=organization&owner=${sa}&project=${pid}`,
     async (req) => {
       const path = new URL(req.url).pathname;
-      if (path.endsWith("/references"))
+      if (path.endsWith("/items"))
         return Response.json({
           items: [reference({ sourceType: "object", inspectionMode: "submit_if_empty" })],
           nextCursor: "",

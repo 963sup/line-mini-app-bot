@@ -44,6 +44,11 @@ func TestSearchRejectsInvalidInputAndUnavailableSource(t *testing.T) {
 	for _, test := range []struct{ actor, kind, name string }{
 		{"", "repository", "name"},
 		{"actor", "organization", "name"},
+		{"actor", "user", "name"},
+		{"actor", "topic", "name"},
+		{"actor", "wiki", "name"},
+		{"actor", "issue", "name"},
+		{"actor", "discussion", "name"},
 		{"actor", "repository", "  "},
 	} {
 		if _, err := service.Search(context.Background(), test.actor, test.kind, test.name, ""); !errors.Is(err, ErrInput) {
@@ -52,32 +57,5 @@ func TestSearchRejectsInvalidInputAndUnavailableSource(t *testing.T) {
 	}
 	if _, err := service.Search(context.Background(), "actor", "repository", "name", ""); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("missing source error = %v", err)
-	}
-}
-
-type visibleSource func(context.Context, string, string, string) (Page, error)
-
-func (f visibleSource) SearchVisible(ctx context.Context, actor, query, position string) (Page, error) {
-	return f(ctx, actor, query, position)
-}
-
-func TestSearchCategoryPassesActorAndScopesCursor(t *testing.T) {
-	source := visibleSource(func(_ context.Context, actor, query, position string) (Page, error) {
-		if actor != "reader" || query != "alpha" || position != "" {
-			t.Fatalf("unexpected source arguments: %q %q %q", actor, query, position)
-		}
-		return Page{Items: []Item{{ID: "1", DisplayName: "Display name"}}, NextCursor: "next"}, nil
-	})
-	service := Service{Sources: map[string]Source{"user": source, "topic": source}}
-	ctx := context.Background()
-	page, err := service.Search(ctx, "reader", "user", " ALPHA ", "")
-	if err != nil || len(page.Items) != 1 || page.NextCursor == "" {
-		t.Fatalf("page = %+v, err = %v", page, err)
-	}
-	if _, err := service.Search(ctx, "reader", "topic", "alpha", page.NextCursor); !errors.Is(err, ErrInput) {
-		t.Fatalf("cross-category cursor error = %v", err)
-	}
-	if _, err := service.Search(ctx, "reader", "wiki", "alpha", ""); !errors.Is(err, ErrUnavailable) {
-		t.Fatalf("unwired category error = %v", err)
 	}
 }

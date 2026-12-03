@@ -4,7 +4,8 @@
   "scripts": {
     "dev": "go run .",
     "build": "go build -o bin/server .",
-    "check": "files=\"$(gofumpt -l .)\" || exit $?; test -z \"$files\" || { printf '%s\\n' \"$files\"; exit 1; }; golangci-lint run ./... && go vet ./...",
+    "lint": "../scripts/tooling/go.sh run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...",
+    "check": "files=\"$(gofumpt -l .)\" || exit $?; test -z \"$files\" || { printf '%s\\n' \"$files\"; exit 1; }; pnpm lint && go vet ./...",
     "test": "go test -race ./..."
   },
   "devDependencies": {

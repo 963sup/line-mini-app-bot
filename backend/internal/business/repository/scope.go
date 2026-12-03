@@ -47,4 +47,4 @@ type DiscoveryPage struct {
 }
 
 // IssueCounts describes the Issue projection read within a repository statistics transaction.
-type IssueCounts struct{ Open, InProgress, Completed int64 }
+type IssueCounts struct{ Open, Closed int64 }
