@@ -46,10 +46,6 @@
 !.dockerignore
 !cloudbuild.yaml
 !cloudbuild-promote.yaml
-!firestore.indexes.json
-
-!scripts/db/
-!scripts/db/ensure_firestore.py
 !firebase.json
 
 # Local artifacts inside otherwise allowed application directories
