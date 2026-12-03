@@ -10,6 +10,19 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { act } from "react";
 import { flush, fixture } from "./workflow_fixture";
+function formNamed(label: string) {
+  const form = document.querySelector<HTMLFormElement>(`form[aria-label="${label}"]`);
+  assert.ok(form, `Missing form: ${label}`);
+  return form;
+}
+function fill(form: HTMLFormElement, label: string, value: string) {
+  const field = Array.from(form.querySelectorAll("label")).find(
+    (element) => element.textContent?.trim() === label,
+  )?.control;
+  assert.ok(field?.tagName === "INPUT", `Missing input: ${label}`);
+  (field as HTMLInputElement).value = value;
+}
+
 test("enterprise creation retains its original name after a lost response and later denial", async () => {
   const names: string[] = [];
   let saved = "";
@@ -110,57 +123,72 @@ test("enterprise management denial refreshes permissions and removes stale data"
 });
 
 test("organization team creation and LINE binding reload the selected organization's list", async () => {
-  const teamId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const selectedOrg = "11111111-1111-4111-8111-111111111111";
+  const maintainer = "22222222-2222-4222-8222-222222222222";
+  const teamId = crypto.randomUUID();
+  const organizationTeams = `/api/v1/organizations/${selectedOrg}/teams`;
   const groupId = "C" + "a".repeat(32);
   const uuid4 = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
   let creates = 0,
     bindings = 0,
     reads = 0;
   let creationKey = "";
-  const f = await fixture(<OrganizationTeams organizationId="org1" />, "", async (r, next) => {
-    const path = new URL(r.url).pathname;
-    if (path === "/api/v1/organizations/org1/teams") {
-      if (r.method === "POST") {
+  const f = await fixture(
+    <OrganizationTeams organizationId={selectedOrg} />,
+    "",
+    async (r, next) => {
+      const path = new URL(r.url).pathname;
+      if (path === organizationTeams) {
+        if (r.method === "POST") {
+          const { requestId, ...fields } = await r.json();
+          assert.match(requestId, uuid4);
+          assert.deepEqual(fields, { name: "排班組", initialMaintainerUserId: maintainer });
+          creationKey = requestId;
+          creates++;
+          return Response.json({ teamId });
+        }
+        assert.equal(r.method, "GET");
+        reads++;
+        return Response.json({
+          canBindTeam: bindings === 0,
+          teams: creates ? [{ teamId, name: "排班組", managementScope: "organization" }] : [],
+        });
+      }
+      if (path === "/api/v1/teams/" + teamId + "/line-binding" && r.method === "PUT") {
         const { requestId, ...fields } = await r.json();
         assert.match(requestId, uuid4);
-        assert.deepEqual(fields, { name: "排班組", initialMaintainerUserId: "maintainer" });
-        creationKey = requestId;
-        creates++;
-        return Response.json({ teamId });
+        assert.notEqual(requestId, creationKey);
+        assert.deepEqual(fields, { groupId, linked: true });
+        bindings++;
+        return new Response(null, { status: 204 });
       }
-      assert.equal(r.method, "GET");
-      reads++;
-      return Response.json({
-        canBindTeam: bindings === 0,
-        teams: creates ? [{ teamId, name: "排班組", managementScope: "organization" }] : [],
-      });
-    }
-    if (path === "/api/v1/teams/" + teamId + "/line-binding" && r.method === "PUT") {
-      const { requestId, ...fields } = await r.json();
-      assert.match(requestId, uuid4);
-      assert.notEqual(requestId, creationKey);
-      assert.deepEqual(fields, { groupId, linked: true });
-      bindings++;
-      return new Response(null, { status: 204 });
-    }
-    return next(r);
-  });
+      return next(r);
+    },
+  );
   try {
     const submit = async (form: HTMLFormElement) =>
       act(async () => {
         form.requestSubmit();
         await flush();
       });
-    const name = document.querySelector<HTMLInputElement>('input[name="name"]')!;
-    name.value = "排班組";
-    name.form!.querySelector<HTMLInputElement>('input[name="maintainer"]')!.value = "maintainer";
-    await submit(name.form!);
+    const create = formNamed("建立團隊");
+    fill(create, "團隊名稱", "排班組");
+    fill(create, "初始維護者的平台使用者 ID", maintainer);
+    await submit(create);
     assert.deepEqual([creates, bindings, reads], [1, 0, 2]);
-    assert.match(document.body.textContent!, /排班組/);
-    const team = document.querySelector<HTMLInputElement>('input[name="bindingTeam"]')!;
-    team.value = teamId;
-    team.form!.querySelector<HTMLInputElement>('input[name="bindingGroup"]')!.value = groupId;
-    await submit(team.form!);
+    const teamSummary = Array.from(document.querySelectorAll("details")).find(
+      (element) => element.querySelector("summary")?.textContent === "排班組",
+    );
+    assert.ok(teamSummary, "New team missing after organization list reload");
+    const displayedId = Array.from(teamSummary.querySelectorAll("p"))
+      .map((element) => element.textContent ?? "")
+      .find((text) => text.startsWith("團隊 ID："))
+      ?.slice("團隊 ID：".length);
+    assert.equal(displayedId, teamId);
+    const binding = formNamed("更新聊天室連結");
+    fill(binding, "要變更連結的團隊 ID", displayedId);
+    fill(binding, "要連結或解除的 LINE 群組 ID", groupId);
+    await submit(binding);
     assert.deepEqual([creates, bindings, reads], [1, 1, 3]);
     assert.match(document.body.textContent!, /排班組/);
     assert.doesNotMatch(document.body.textContent!, /建立團隊|更新聊天室連結/);
@@ -346,6 +374,7 @@ test("organization People promotes and demotes using the latest governance revis
 test("enterprise teams bind, assign and remove through existing APIs and retain uncertain inputs", async () => {
   let reads = 0,
     writes = 0;
+  const assignmentTeamId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
   const calls: { method: string; path: string; body?: unknown }[] = [];
   const f = await fixture(<Enterprise id="hq" onSaved={() => {}} />, "", async (r, next) => {
     if (r.url.endsWith("/enterprises/hq")) {
@@ -357,10 +386,13 @@ test("enterprise teams bind, assign and remove through existing APIs and retain 
         canManageTeams: true,
         organizations: [{ id: "ineligible", name: "僅供查看" }],
         assignableOrganizations: [
-          { id: "org1", name: "台灣" },
           { id: "org2", name: "日本" },
+          { id: "org1", name: "台灣" },
         ],
-        teams: [{ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name: "資安組" }],
+        teams: [
+          { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name: "資安組" },
+          { id: assignmentTeamId, name: "審核組" },
+        ],
       });
     }
     if (r.url.endsWith("/teams/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/management")) {
@@ -392,24 +424,28 @@ test("enterprise teams bind, assign and remove through existing APIs and retain 
       pressButton(tab);
       await flush();
     });
-    const binding = document.querySelector("form")!;
-    binding.querySelector("input")!.value = "C" + "a".repeat(32);
-    binding.querySelector<HTMLInputElement>('[name="teamId"]')!.value =
-      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-    binding.querySelector<HTMLInputElement>('[name="maintainer"]')!.value = "maintainer";
+    // A query form and an assignment form can precede team setup.
+    formNamed("設定團隊").before(formNamed("查詢團隊連結"), formNamed("送出指派設定"));
+    assert.notEqual(document.querySelector("form"), formNamed("設定團隊"));
+    const binding = formNamed("設定團隊");
+    fill(binding, "LINE 群組 ID（選填，連結時須由指定設定人操作）", "C" + "a".repeat(32));
+    fill(binding, "既有團隊 ID（新建時留空）", "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+    fill(binding, "初始維護者的平台使用者 ID", "maintainer");
     await act(async () => {
       binding.requestSubmit();
       await flush();
     });
+    assert.equal(calls[0].path, "/api/v1/teams/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/management");
+    assert.equal(reads, 2);
     assert.deepEqual(calls[0].body, {
       managementScope: "enterprise",
       managementId: "hq",
       initialMaintainerUserId: "maintainer",
       groupId: "C" + "a".repeat(32),
     });
-    const assignment = [...document.querySelectorAll("form")].find((f) =>
-      f.textContent?.includes("送出指派設定"),
-    )!;
+    const assignment = formNamed("送出指派設定");
+    assignment.querySelector<HTMLSelectElement>('select[name="organizationId"]')!.value = "org1";
+    assignment.querySelector<HTMLSelectElement>('select[name="teamId"]')!.value = assignmentTeamId;
     assert.doesNotMatch(assignment.textContent!, /僅供查看/);
     await act(async () => {
       assignment.requestSubmit();
@@ -433,20 +469,14 @@ test("enterprise teams bind, assign and remove through existing APIs and retain 
     });
     assert.deepEqual(calls[1], calls[3]);
     assert.deepEqual(calls[1], calls[2]);
-    assert.equal(
-      calls[2].path,
-      "/api/v1/organizations/org1/enterprise-teams/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-    );
+    assert.equal(calls[2].path, `/api/v1/organizations/org1/enterprise-teams/${assignmentTeamId}`);
     assignment.querySelector<HTMLSelectElement>('[name="action"]')!.value = "remove";
     await act(async () => {
       assignment.requestSubmit();
       await flush();
     });
     assert.equal(calls[4].method, "DELETE");
-    assert.equal(
-      calls[4].path,
-      "/api/v1/organizations/org2/enterprise-teams/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-    );
+    assert.equal(calls[4].path, `/api/v1/organizations/org2/enterprise-teams/${assignmentTeamId}`);
     assert.equal(reads, 4);
   } finally {
     await f.dispose();
@@ -489,11 +519,10 @@ test("team binding denial stays visible and enterprise permissions refresh", asy
       );
       await flush();
     });
-    const form = document.querySelector("form")!;
-    form.querySelector("input")!.value = "C" + "a".repeat(32);
-    form.querySelector<HTMLInputElement>('[name="teamId"]')!.value =
-      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-    form.querySelector<HTMLInputElement>('[name="maintainer"]')!.value = "maintainer";
+    const form = formNamed("設定團隊");
+    fill(form, "LINE 群組 ID（選填，連結時須由指定設定人操作）", "C" + "a".repeat(32));
+    fill(form, "既有團隊 ID（新建時留空）", "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+    fill(form, "初始維護者的平台使用者 ID", "maintainer");
     await act(async () => {
       form.requestSubmit();
       await flush();

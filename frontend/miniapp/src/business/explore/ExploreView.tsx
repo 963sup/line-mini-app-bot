@@ -4,12 +4,14 @@ import { useSession } from "@/identity/Session";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Status } from "@/shared/Status";
-import { errorMessage, useLatestRequest } from "@/shared/http/lifecycle";
+import { errorMessage, isTemporaryReadError, useLatestRequest } from "@/shared/http/lifecycle";
 
 type Item = components["schemas"]["ExploreItem"];
 
 export function ExploreView() {
   const { user, request } = useSession();
+  const [restoredUser, setRestoredUser] = useState<string>();
+  const ready = !!user && restoredUser === user.userId;
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<Item[]>([]);
@@ -51,6 +53,10 @@ export function ExploreView() {
           );
         },
         (error) => {
+          if (!isTemporaryReadError(error)) {
+            setItems([]);
+            setCursor("");
+          }
           setBusy(false);
           setStatus(errorMessage(error));
         },
@@ -73,6 +79,7 @@ export function ExploreView() {
       if (event.persisted) restore();
     }
     restore();
+    setRestoredUser(user.userId);
     window.addEventListener("pageshow", onShow);
     return () => window.removeEventListener("pageshow", onShow);
   }, [load, user]);
@@ -107,12 +114,13 @@ export function ExploreView() {
       <form className="flex gap-2" onSubmit={submit} role="search">
         <Input
           aria-label="儲存庫名稱"
+          disabled={!ready}
           maxLength={128}
           value={input}
           onChange={(event) => setInput(event.target.value)}
           placeholder="搜尋儲存庫"
         />
-        <Button type="submit" disabled={!user || busy}>
+        <Button type="submit" disabled={!ready || busy}>
           搜尋
         </Button>
       </form>

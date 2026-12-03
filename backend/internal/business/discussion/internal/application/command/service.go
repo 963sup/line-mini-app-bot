@@ -40,7 +40,7 @@ func (s *Service) Update(ctx context.Context, actor, repositoryID, id string, in
 		return discussion.Discussion{}, discussion.ErrNotFound
 	}
 	now := time.Now().UTC().Truncate(time.Microsecond)
-	return s.Store.RunUpdate(ctx, r, id, func(work discussionport.UpdateWork) (discussion.Discussion, error) {
+	return s.Store.RunUpdate(ctx, r, actor, id, func(work discussionport.UpdateWork) (discussion.Discussion, error) {
 		permission := auth.EditOwnRepositoryContent
 		if input.LabelIDs != nil {
 			permission = auth.TriageIssues

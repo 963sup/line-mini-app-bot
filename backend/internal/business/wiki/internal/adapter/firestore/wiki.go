@@ -163,7 +163,6 @@ func (s *Store) WriteWiki(ctx context.Context, r repository.ContentScope, target
 	if create {
 		id = firestorekey.Encode("wiki", target.Actor, target.CreationKey)[:32]
 	}
-	var result wikimodel.Page
 	root := s.repositoryRef(r.ID)
 	doc := root.Collection("wikiPages").Doc(id)
 	names := root.Collection("wikiTitles")
@@ -198,7 +197,6 @@ func (s *Store) WriteWiki(ctx context.Context, r repository.ContentScope, target
 		if err != nil {
 			return err
 		}
-		result = next
 		if !changed {
 			return nil
 		}
@@ -230,5 +228,5 @@ func (s *Store) WriteWiki(ctx context.Context, r repository.ContentScope, target
 	if err != nil {
 		return wikimodel.Page{}, err
 	}
-	return result, nil
+	return s.GetWiki(ctx, r, target.Actor, id)
 }

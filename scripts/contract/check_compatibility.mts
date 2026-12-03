@@ -132,6 +132,140 @@ export function incompatibleOperations(
   return changes;
 }
 
+type Audience = "public" | "worker";
+type Evidence = {
+  audience: string;
+  method: string;
+  path: string;
+  operationId: string;
+  owner: string;
+  specification: string;
+  adapter: string;
+  handler: string;
+  core: string;
+  consumers: string[];
+};
+
+const methods = new Set(["get", "post", "put", "patch", "delete", "options", "head", "trace"]);
+
+// This inventory also records compatible additions. Only the compatibility gate decides approvals.
+export function contractReview(
+  audience: Audience,
+  before: Document,
+  after: Document,
+  approvals: readonly ApprovedChange[],
+  baseEvidence: readonly Evidence[],
+  currentEvidence: readonly Evidence[],
+) {
+  const approved = new Set<string>();
+  const transitions = new Map<string, ApprovedChange>();
+  const pending = new Set(
+    incompatibleOperations(
+      before,
+      after,
+      audience === "public" ? approvals : [],
+      (key) => approved.add(key),
+      (change) => transitions.set(change.operation, change),
+    ),
+  );
+  function surface(doc: Document, evidence: readonly Evidence[]) {
+    const entries = new Map<
+      string,
+      { fingerprint: string; operationId: string | null; evidence: Evidence | null }
+    >();
+    const capture = (key: string, value: unknown, method?: string, path?: string) => {
+      if (value === undefined) return;
+      const id =
+        method &&
+        typeof value === "object" &&
+        value !== null &&
+        "operationId" in value &&
+        typeof value.operationId === "string"
+          ? value.operationId
+          : null;
+      const source = id
+        ? evidence.find(
+            (entry) =>
+              entry.audience === (audience === "public" ? "public" : "internal") &&
+              entry.operationId === id &&
+              entry.path === path &&
+              entry.method === method?.toUpperCase(),
+          )
+        : undefined;
+      entries.set(key, {
+        fingerprint: contractFingerprint(path === undefined ? { [key]: value } : value),
+        operationId: id,
+        evidence: source ?? null,
+      });
+    };
+    capture("security", doc.security);
+    capture("servers", doc.servers);
+    capture("securitySchemes", doc.components?.securitySchemes);
+    for (const [path, item] of Object.entries(doc.paths ?? {})) {
+      for (const [method, value] of Object.entries(item)) {
+        if (["description", "summary"].includes(method)) continue;
+        capture(
+          method.toUpperCase() + " " + path,
+          value,
+          methods.has(method) ? method : undefined,
+          path,
+        );
+      }
+    }
+    return entries;
+  }
+  const previous = surface(before, baseEvidence);
+  const current = surface(after, currentEvidence);
+  const changes = [];
+  for (const key of [...new Set([...previous.keys(), ...current.keys()])].sort()) {
+    const old = previous.get(key) ?? null;
+    const next = current.get(key) ?? null;
+    if (old?.fingerprint === next?.fingerprint && !pending.has(key)) continue;
+    const gate = pending.has(key) ? "pending" : approved.has(key) ? "approved" : "compatible";
+    // Shared declarations have no operationId of their own. Attach the operations
+    // in their review scope so the reviewer can inspect inheritance and overrides.
+    const isOperation = methods.has(key.split(" ", 1)[0].toLowerCase());
+    const scopedOperations = (entries: typeof previous) =>
+      [...entries.entries()]
+        .filter(
+          ([route, entry]) =>
+            entry.operationId !== null &&
+            (!key.includes(" ") || route.slice(route.indexOf(" ")) === key.slice(key.indexOf(" "))),
+        )
+        .map(([operation, entry]) => ({
+          operation,
+          operationId: entry.operationId,
+          evidence: entry.evidence,
+        }));
+    changes.push({
+      key,
+      gate,
+      before: old,
+      after: next,
+      transition: transitions.get(key),
+      ...(isOperation
+        ? {}
+        : {
+            scopeOperations: {
+              before: scopedOperations(previous),
+              after: scopedOperations(current),
+            },
+          }),
+    });
+  }
+  return {
+    audience,
+    baseFingerprint: contractFingerprint(before),
+    candidateFingerprint: contractFingerprint(after),
+    changes,
+  };
+}
+
+function readEvidence(directory: string): Evidence[] {
+  const catalog = join(directory, "api/contract/capabilities.json");
+  return existsSync(catalog) ? JSON.parse(readFileSync(catalog, "utf8")).operations : [];
+}
+
 function run(command: string, args: string[], cwd = root, input?: Buffer): Buffer {
   const result = spawnSync(command, args, { cwd, input, maxBuffer: 64 * 1024 * 1024 });
   if (result.error) throw result.error;
@@ -162,6 +296,10 @@ function main() {
   try {
     run("tar", ["-x", "-C", temporary], root, run("git", ["archive", sha, "api/contract"]));
     const pending: string[] = [];
+    const review = process.argv.includes("--review-report");
+    const reports: ReturnType<typeof contractReview>[] = [];
+    const baseEvidence = review ? readEvidence(temporary) : [];
+    const currentEvidence = review ? readEvidence(root) : [];
     for (const entry of contracts) {
       const baseline = join(temporary, "api/contract", `${entry}.yaml`);
       const documents = [
@@ -192,13 +330,27 @@ function main() {
               readFileSync(join(root, "api/contract/approved-public-changes.json"), "utf8"),
             )
           : [];
+      if (review) {
+        reports.push(
+          contractReview(
+            entry === "openapi" ? "public" : "worker",
+            documents[0],
+            documents[1],
+            approvals,
+            baseEvidence,
+            currentEvidence,
+          ),
+        );
+      }
       const fingerprints = new Map<string, string>();
       const changes = incompatibleOperations(
         documents[0],
         documents[1],
         approvals,
         (operation) =>
-          console.log(`Approved public contract transition against ${sha}: ${operation}`),
+          (review ? console.error : console.log)(
+            `Approved public contract transition against ${sha}: ${operation}`,
+          ),
         (change) => fingerprints.set(change.operation, `${change.before} -> ${change.after}`),
       );
       if (changes.length)
@@ -206,11 +358,17 @@ function main() {
           `${entry}:\n${changes.map((key) => (fingerprints.has(key) ? `${key}  ${fingerprints.get(key)}` : key)).join("\n")}`,
         );
     }
+    if (review) {
+      const candidateHead = run("git", ["rev-parse", "--verify", "HEAD"]).toString().trim();
+      console.log(
+        JSON.stringify({ schemaVersion: 1, baseCommit: sha, candidateHead, reports }, null, 2),
+      );
+    }
     if (pending.length)
       throw new Error(
         `Contract changes require compatibility review against ${sha}:\n${pending.join("\n")}`,
       );
-    console.log(
+    (review ? console.error : console.log)(
       `PASS: supported ${audience} operation checks passed against ${sha}; additive operations and documentation permitted`,
     );
   } finally {

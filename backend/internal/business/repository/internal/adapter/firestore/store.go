@@ -188,7 +188,7 @@ func (s *Store) Scope(ctx context.Context, actor, id string, permission authrole
 	if err != nil {
 		return repository.ContentScope{}, err
 	}
-	repository.SetDisclosureCheck(ctx, func(ctx context.Context, authors map[string]identity.Attribution) error {
+	repository.SetDisclosureCheck(ctx, func(ctx context.Context, authors map[string]identity.Attribution, readers map[string]struct{}) error {
 		return s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 			current, err := decode(tx.Get(s.repositoryRef(id)))
 			if err != nil {
@@ -200,6 +200,15 @@ func (s *Store) Scope(ctx context.Context, actor, id string, permission authrole
 			}
 			if current.OwnerID != r.OwnerID || current.OwnerType != r.OwnerType || current.ViewerPermissions&r.ViewerPermissions != r.ViewerPermissions {
 				return repository.ErrNotFound
+			}
+			for reader := range readers {
+				allowed, err := s.AllowsRepository(tx, id, r.OwnerID, reader, authroles.ViewRepository)
+				if err != nil {
+					return err
+				}
+				if !allowed {
+					return repository.ErrNotFound
+				}
 			}
 			for author, want := range authors {
 				if s.Byline == nil {
@@ -216,7 +225,7 @@ func (s *Store) Scope(ctx context.Context, actor, id string, permission authrole
 			return nil
 		}, firestore.ReadOnly)
 	})
-	return repository.ContentScope{ID: r.ID, OwnerID: r.OwnerID, CanReadProtected: r.ViewerPermissions.Allows(authroles.ViewRepository), CanTriage: r.ViewerPermissions.Allows(authroles.TriageIssues)}, nil
+	return repository.ContentScope{ID: r.ID, OwnerID: r.OwnerID, OrganizationOwned: r.OwnerType == repositoryentity.OwnerOrganization, CanReadProtected: r.ViewerPermissions.Allows(authroles.ViewRepository), CanTriage: r.ViewerPermissions.Allows(authroles.TriageIssues)}, nil
 }
 
 func (s *Store) visible(ctx context.Context, actor, id string, permission authroles.RepositoryPermission, includeGroup bool) (result repositoryentity.Repository, err error) {

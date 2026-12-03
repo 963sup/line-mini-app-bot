@@ -89,8 +89,8 @@ GitHub 基準選用 GitHub.com 與 Enterprise Cloud 的官方產品文件，固�
 | D26 首頁           | [Application Shell 決策](resource_model.md#d26) | 已有 HomeView 與多種資源入口，缺一致的個人工作總覽。                              | D14                                         | 新帳號顯示可執行的首步；庫撤權後從最近項目消失；一個來源逾時仍可進入其他資源。                                               |
 | D27 儀表板         | [Application Shell 決策](resource_model.md#d27) | dashboard 呼叫 JournalWorkspace 的查詢圖表分支，撰寫由 onCloseComposer 分支啟動。 | D14                                         | 在 dashboard 檢視、切日及續頁不發 createJournal；只有使用者進入撰寫並提交才產生一筆日誌。                                    |
 | D28 出勤補正審核   | [attendance 決策](../attendance.md#d28)         | 已有 review 頁與群組獨立審核者決策，需明確操作名稱及回歸。                        | D14                                         | 本人或錯群不能核准；同核准重送一次生效，相反決定被拒；請假登記不進補正佇列。                                                 |
-| D29 問題留言       | [issue 決策](../issue.md#d29)                   | 契約僅有 comments 骨架，公開 Issue 操作沒有留言。                                 | D05、D12、D13                               | 同鍵重送一則；其他作者不能改正文，撤回後歷史檢視也遮蔽正文；封存庫拒寫。                                                     |
-| D30 多人指派       | [issue 決策](../issue.md#d30)                   | 現行 assigneeId 是單值，已檢查 Triage 與被指派人 Read。                           | D05、D29                                    | 本人、合資格留言者、Write 與具 Read 組織成員可入選，第十一位或無當前讀權則全拒。以單一集合儲存和更新，越權及版本衝突零寫入。 |
+| D29 問題留言       | [issue 決策](../issue.md#d29)                   | 已接入留言建立、重送與列表作為 D30 資格來源。編輯、撤回與主管處置待驗收。         | D05、D12、D13                               | 同鍵重送一則；其他作者不能改正文，撤回後歷史檢視也遮蔽正文；封存庫拒寫。                                                     |
+| D30 多人指派       | [issue 決策](../issue.md#d30)                   | Issue 採單一 assigneeIds 集合；新增對象的資格與版本在同一交易核對。               | D05、D29                                    | 本人、合資格留言者、Write 與具 Read 組織成員可入選，第十一位或無當前讀權則全拒。以單一集合儲存和更新，越權及版本衝突零寫入。 |
 | D31 問題類型       | [issue 決策](../issue.md#d31)                   | 已有 issue.types 骨架，無個人／組織字典及指派操作。                               | D02、D05                                    | 個人、兩個組織可有同名不同 ID；停用使目前指派隱藏，復啟恢復，刪除後同名重建不復活。                                          |
 | D32 子問題         | [issue 決策](../issue.md#d32)                   | 目前狀態與分類沒有父子結構。                                                      | D05、D13                                    | A→B 與 B→A 同時送出至多一筆成功；移除子項即更新分母，無子項顯示尚無事項。                                                    |
 | D33 問題依賴       | [issue 決策](../issue.md#d33)                   | 目前沒有阻塞關係。                                                                | D05、D13                                    | 兩端各顯示同一關係；反向成環遭拒，移除一端後兩視圖均消失，結案不自動關閉對方。                                               |
@@ -262,6 +262,12 @@ D12 實際 Owner 刪除後由復原清單還原的 Chromium 旅程已通過，�
 本輪依 129 份仍可讀的日誌與產物重建失敗及重跑路徑。逐檔索引、雜湊、責任與證據限制見 `.artifacts/execution-retrospective.md`。原 CI 的 public 43 筆與後續快照的 46、47 筆各有不同輸入。回顧時工作樹比對為 48 筆；worker 在同次驗證通過，public 保留原基準與獨立審查。可重現命令與退出狀態見 `.artifacts/retrospective-verify.log`。
 
 生成器已驗證固定契約快照、暖快取離線生成與來源變更拒絕發布；Chromium 測試使用單次建置快照；指定測試的 Emulator 接受條件已改為核對具名 Go 測試事件。執行證據按嘗試保留，避免重跑覆寫最初錯誤。根因分類、重跑條件及記錄方式見[驗證流程](../../workflows/verification.md#失敗重現與重跑)。舊網址子案例已在實際 Chromium 與 Race Detector 下具名通過，見 `.artifacts/retrospective-deep-link-after-composition.log`。全庫重跑另查到複製私人專案的測試帳戶資格缺失，已在相同拒絕斷言下修正並通過，見 `.artifacts/project-copy-active-outsider-race.log`。
+
+### 2fc0906b 契約與 Team 驗收
+
+固定候選 `2fc0906b958c92de624f56ef16aa8e911dd6766f` 相對前一個開發提交有 16 項公開操作待獨立覆核，另有 7 項相容新增。雙側指紋、角色與同一請求的差異見本機 `.artifacts/api-review-16.md` 及 `.artifacts/api-review-16.json`。候選以已發布 v0.1.0 比對，完整驗證退出 1，public 有 31 項待審，worker 通過；目前正式流量與 worker 支援窗口仍待發布責任人確認。詳見 `.artifacts/support-baseline-review.md` 及 `.artifacts/2fc0906b-release-verify.log`。
+
+指定提交的獨立 checkout 在 512 MiB V8 old-space 上限下通過 Team 三例、問題與里程碑焦點兩例及全前端 226 例。舊 Team 失敗快照混用候選元件與前版測試；可存取名稱與表單調序修正另外以工作樹 patch 留存。核對來源、角色、額外驗收及剩餘阻塞見 `.artifacts/2fc0906b-delivery.md`。接手時應重新核對任何未提交契約修正的操作指紋，再送獨立審核。
 
 ### 相依能力的放行
 

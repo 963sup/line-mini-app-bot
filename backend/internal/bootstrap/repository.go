@@ -41,7 +41,7 @@ func newIssues(labels *labelcomposition.Labels, milestones *milestonecomposition
 func newIssuesForScope(labels *labelcomposition.Labels, milestones *milestonecomposition.Milestones, store *repositoryRuntime, scope func(context.Context, string, string) (repository.ContentScope, error)) issue.Operations {
 	return issuecomposition.New(store.client, store.channel, issuecomposition.Dependencies{
 		Byline:       identitycomposition.BylineLookup(store.client),
-		ResolveScope: scope, AllowsRepository: store.AllowsRepository, Numbering: store, Labels: labels, Milestones: milestones,
+		ResolveScope: scope, AllowsRepository: store.AllowsRepository, Numbering: store, Labels: labels, Milestones: milestones, OrganizationMember: newMembershipStore(store.client, store.channel).OrganizationMember,
 	})
 }
 

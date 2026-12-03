@@ -9,6 +9,7 @@ import (
 import (
 	"context"
 	"regexp"
+	"slices"
 	"time"
 
 	issueport "github.com/963sup/line-mini-app-bot/internal/business/issue/internal/application/port"
@@ -40,7 +41,7 @@ func (s *Operations) Update(ctx context.Context, actor, repositoryID, id string,
 		return issue.Issue{}, issue.ErrNotFound
 	}
 	now := time.Now().UTC().Truncate(time.Microsecond)
-	return s.Store.RunUpdate(ctx, r, id, func(work issueport.UpdateWork) (issue.Issue, error) {
+	return s.Store.RunUpdate(ctx, r, actor, id, func(work issueport.UpdateWork) (issue.Issue, error) {
 		if err := work.CheckPermission(actor, auth.EditOwnRepositoryContent); err != nil {
 			return issue.Issue{}, err
 		}
@@ -48,7 +49,6 @@ func (s *Operations) Update(ctx context.Context, actor, repositoryID, id string,
 		if err != nil {
 			return issue.Issue{}, err
 		}
-		assigning := input.AssigneeID != nil && *input.AssigneeID != current.AssigneeID
 		triage := issueentity.RequiresTriage(input, current, actor)
 		if triage {
 			if err := work.CheckPermission(actor, auth.TriageIssues); err != nil {
@@ -59,8 +59,11 @@ func (s *Operations) Update(ctx context.Context, actor, repositoryID, id string,
 		if err != nil || updated.Version == current.Version {
 			return updated, err
 		}
-		if assigning && updated.AssigneeID != "" {
-			if err := work.CheckPermission(updated.AssigneeID, auth.ViewRepository); err != nil {
+		for _, target := range updated.AssigneeIDs {
+			if slices.Contains(current.AssigneeIDs, target) {
+				continue
+			}
+			if err := work.CheckAssignee(actor, target); err != nil {
 				return issue.Issue{}, err
 			}
 		}

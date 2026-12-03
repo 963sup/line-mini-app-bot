@@ -1,5 +1,6 @@
+import { publicAuthorName } from "@/shared/CommentByline";
 import { PublicResourceChanges } from "@/business/change/ResourceChanges";
-import { createAPIClient } from "@repo/api-client";
+import { createAPIClient, type components } from "@repo/api-client";
 import { useEffect, useState } from "react";
 
 const collections = {
@@ -29,9 +30,10 @@ const endpoints = {
   },
 } as const;
 
-type Content = { id: string; title: string; body?: string; version?: number };
+type Attribution = components["schemas"]["PublicAttribution"];
+type Content = { author?: Attribution; id: string; title: string; body?: string; version?: number };
 type Result = {
-  children?: { key: string; title: string; body: string }[];
+  children?: { author?: Attribution; key: string; title: string; body: string }[];
   items: Content[];
   nextCursor?: string | null;
 };
@@ -51,6 +53,8 @@ export function PublicCollaboration({
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
     const kind = target?.collection ?? query.get("collection");
+    setResult(undefined);
+    setMessage("");
     if (!kind || !Object.hasOwn(collections, kind)) return;
     const resource = kind as Collection;
     const id = target?.item ?? query.get("item") ?? "";
@@ -70,15 +74,26 @@ export function PublicCollaboration({
           params: { path: { repositoryId, id }, query: { cursor } },
           signal: request.signal,
         };
-        if (resource === "discussions") {
-          const { data: comments } = await client.GET(
-            "/api/v1/repositories/{repositoryId}/discussions/{id}/comments",
-            options,
-          );
+        if (resource === "discussions" || resource === "issues") {
+          const { data: comments } =
+            resource === "issues"
+              ? await client.GET(
+                  "/api/v1/repositories/{repositoryId}/issues/{id}/comments",
+                  options,
+                )
+              : await client.GET(
+                  "/api/v1/repositories/{repositoryId}/discussions/{id}/comments",
+                  options,
+                );
           if (!comments) throw new Error();
           return {
             items: [data],
-            children: comments.items.map((c) => ({ key: c.id, title: "留言", body: c.body })),
+            children: comments.items.map((c) => ({
+              key: c.id,
+              title: "留言",
+              body: c.body,
+              author: c.author,
+            })),
             nextCursor: comments.nextCursor,
           };
         }
@@ -145,6 +160,7 @@ export function PublicCollaboration({
                 selected ? (
                   <article key={item.id}>
                     <h3>{item.title}</h3>
+                    {item.author && <p>{publicAuthorName(item.author)}</p>}
                     <p className="whitespace-pre-wrap break-words">{item.body}</p>
                     {item.version && (collection === "wiki-pages" || collection === "issues") && (
                       <PublicResourceChanges
@@ -167,6 +183,7 @@ export function PublicCollaboration({
               {result.children?.map((child) => (
                 <article key={child.key}>
                   <h4>{child.title}</h4>
+                  {child.author && <p>{publicAuthorName(child.author)}</p>}
                   <p className="whitespace-pre-wrap break-words">{child.body}</p>
                 </article>
               ))}

@@ -23,6 +23,7 @@ export function ResourceAction({
     [message, setMessage] = useState("");
   return (
     <form
+      aria-label={label}
       className="grid gap-2"
       onSubmit={(event) => {
         event.preventDefault();

@@ -650,9 +650,33 @@ func TestCopyPersonalProjectToOrganization(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(unchanged.Settings, settings) {
 		t.Fatal("copy changed original", err)
 	}
+	// The outsider can create at the destination, but cannot read the private source.
+	control, err := svc.Create(ctx, outsider, "user", outsider, "project-copy-control", projectDomainEntity.Content{Title: "Allowed destination"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	outsiderRoot := root.Collection("users").Doc(outsider)
+	projects := outsiderRoot.Collection("projects")
+	receipts := outsiderRoot.Collection("projectCreationScopes").Doc("without-source").Collection("receipts")
+	assertOnlyControl := func() {
+		t.Helper()
+		for _, entry := range []struct {
+			collection *firestore.CollectionRef
+			id         string
+		}{
+			{projects, control.ID}, {receipts, firestorekey.JSONDigest([]string{outsider, "project-copy-control"})},
+		} {
+			rows, err := entry.collection.Documents(ctx).GetAll()
+			if err != nil || len(rows) != 1 || rows[0].Ref.ID != entry.id {
+				t.Fatalf("unexpected copy effects on %s: rows=%v err=%v", entry.collection.Path, rows, err)
+			}
+		}
+	}
+	assertOnlyControl()
 	if _, err = svc.Create(ctx, outsider, "user", outsider, "project-copy-denied", input); !errors.Is(err, projectcontract.ErrNotFound) {
 		t.Fatal("source read should be denied", err)
 	}
+	assertOnlyControl()
 	if _, err = from.Delete(ctx); err != nil {
 		t.Fatal(err)
 	}

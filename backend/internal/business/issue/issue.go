@@ -20,7 +20,8 @@ type Issue struct {
 	AudienceOnly                                    bool
 	CanViewAssignee                                 bool
 	Author                                          *identity.Attribution
-	AssigneeID, CloseReason, MilestoneID            string
+	AssigneeIDs                                     []string
+	CloseReason, MilestoneID                        string
 	ID, RepositoryID, Title, Body, State, CreatorID string
 	Number, Version                                 int64
 	CreatedAt, UpdatedAt                            time.Time
@@ -33,11 +34,12 @@ type (
 	Content struct{ Title, Body string }
 	Update  struct {
 		Content
-		State                   string
-		ExpectedVersion         int64
-		LabelIDs                *[]string
-		MilestoneID             *string
-		AssigneeID, CloseReason *string
+		State           string
+		ExpectedVersion int64
+		LabelIDs        *[]string
+		MilestoneID     *string
+		AssigneeIDs     *[]string
+		CloseReason     *string
 	}
 )
 
@@ -49,6 +51,7 @@ type Filter struct{ Cursor, State, Query string }
 
 // Operations is the actor-scoped command and query contract for issues.
 type Operations interface {
+	CommentOperations
 	Create(ctx context.Context, actorID, repositoryID, idempotencyKey string, content Content) (Issue, error)
 	Update(ctx context.Context, actor, repositoryID, id string, input Update) (Issue, error)
 	List(ctx context.Context, actor, repositoryID string, filter Filter) (Page, error)

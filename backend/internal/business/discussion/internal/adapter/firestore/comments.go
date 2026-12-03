@@ -78,6 +78,20 @@ type commentCursor struct {
 	At        time.Time
 }
 
+func (s *Store) projectComment(ctx context.Context, tx *firestore.Transaction, scope repository.ContentScope, actor string, comment *discussion.Comment) error {
+	comment.AudienceOnly = !scope.CanReadProtected
+	if s.Byline == nil {
+		return nil
+	}
+	author, err := s.Byline(tx, actor, comment.AuthorID)
+	if err != nil {
+		return err
+	}
+	comment.Author = author
+	repository.RecordByline(ctx, comment.AuthorID, author)
+	return nil
+}
+
 func (s *Store) ListComments(ctx context.Context, scope repository.ContentScope, actor, id, value string) (result discussion.CommentPage, err error) {
 	defer func() { err = translateStoreError(err) }()
 	result.Items = []discussion.Comment{}
@@ -119,13 +133,8 @@ func (s *Store) ListComments(ctx context.Context, scope repository.ContentScope,
 			if err != nil {
 				return err
 			}
-			item.AudienceOnly = !scope.CanReadProtected
-			if s.Byline != nil {
-				item.Author, err = s.Byline(tx, actor, item.AuthorID)
-				if err != nil {
-					return err
-				}
-				repository.RecordByline(ctx, item.AuthorID, item.Author)
+			if err := s.projectComment(ctx, tx, scope, actor, &item); err != nil {
+				return err
 			}
 			result.Items = append(result.Items, item)
 			c = commentCursor{Scope: scopeKey, ID: item.ID, At: item.CreatedAt}
@@ -200,12 +209,15 @@ func (s *Store) CreateComment(ctx context.Context, scope repository.ContentScope
 			if result.AuthorID != actor {
 				return discussionport.ErrUnavailable
 			}
-			return nil
+			return s.projectComment(ctx, tx, scope, actor, &result)
 		}
 		if status.Code(err) != codes.NotFound {
 			return err
 		}
 		result = discussion.Comment{ID: newID, RepositoryID: scope.ID, DiscussionID: id, Body: body, AuthorID: actor, Version: 1, CreatedAt: now, UpdatedAt: now}
+		if err := s.projectComment(ctx, tx, scope, actor, &result); err != nil {
+			return err
+		}
 		if err := tx.Create(parent.Collection("comments").Doc(newID), encodeComment(result)); err != nil {
 			return err
 		}
@@ -236,6 +248,9 @@ func (s *Store) UpdateComment(ctx context.Context, scope repository.ContentScope
 		}
 		result, err = discussionentity.ApplyCommentUpdate(current, actor, body, version)
 		if err != nil {
+			return err
+		}
+		if err := s.projectComment(ctx, tx, scope, actor, &result); err != nil {
 			return err
 		}
 		if result.Version == current.Version {

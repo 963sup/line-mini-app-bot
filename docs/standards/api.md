@@ -40,3 +40,5 @@
 - 以舊請求在候選服務的行為、舊消費端解讀新回應的能力及回退時反向組合驗證相容性。對 /internal/summary，Cloud Tasks 會獨立重送；先部署能讀取兩種 payload 的 worker，再切換生產端，確認舊任務與可回退版本退出後才移除舊格式。
 - MUST 保護仍受支援的已發布契約、獨立部署的呼叫端及尚待處理的任務資料。未發布且可同步切換的操作可連同全部消費端與測試一起修正。移除或改變既有欄位、狀態碼、enum 或回應語意而造成破壞性變更時，MUST 提供明確遷移方案，先確認所有消費端與遷移窗口。以具名已發布版本為基準核對差異。
 - SHOULD NOT 只因內部實作改變而新增 API 版本。
+
+- 逐一驗證原始碼與產生型別、線上請求與回應，以及使用者看到的語意。例如回應 enum 擴充可能使舊 SDK 的窮舉判斷失敗；新回應新增欄位時，也須測新版 UI 回到舊服務的行為。這沿用 Google AIP-180 的相容性分類及 GitHub REST 對破壞性變更、版本公告與遷移說明的做法。支援期限由本產品依發布承諾與實際消費端決定。[Google AIP-180](https://google.aip.dev/180) · [GitHub REST API 版本](https://docs.github.com/en/rest/about-the-rest-api/api-versions)

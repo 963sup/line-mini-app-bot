@@ -101,6 +101,51 @@ func TestOrganizationMultiOwnerGovernance(t *testing.T) {
 	}
 	base := "/api/v1/organizations/" + org
 	owners := base + "/owners"
+	t.Run("governance reads reauthenticate before delivery", func(t *testing.T) {
+		for _, tc := range []struct{ path, field string }{{"/api/v1/me/organization-context", "groups"}, {base + "/base-permission", "role"}, {owners, "owners"}} {
+			t.Run(tc.field, func(t *testing.T) {
+				actor := &deliveryActor{id: first}
+				mux := http.NewServeMux()
+				orgcomposition.Register(mux, actor, orgcomposition.ErrorResponses(), orgs)
+				read := func() *httptest.ResponseRecorder {
+					res := httptest.NewRecorder()
+					mux.ServeHTTP(res, httptest.NewRequestWithContext(ctx, http.MethodGet, tc.path, nil))
+					return res
+				}
+				res := read()
+				if res.Code != 200 || !strings.Contains(res.Body.String(), fmt.Sprintf("%q:", tc.field)) {
+					t.Fatalf("expected owner projection: %d %s", res.Code, res.Body)
+				}
+				actor.checks = 0
+				actor.beforeDelivery = func() { actor.id = reader }
+				res = read()
+				var denied map[string]json.RawMessage
+				if err := json.Unmarshal(res.Body.Bytes(), &denied); err != nil || res.Code != 403 || len(denied) != 1 || denied["error"] == nil {
+					t.Fatalf("actor change exposed projection: %d %s", res.Code, res.Body)
+				}
+			})
+		}
+	})
+	t.Run("organization context withholds changed projection", func(t *testing.T) {
+		actor := &deliveryActor{id: first}
+		mux := http.NewServeMux()
+		orgcomposition.Register(mux, actor, orgcomposition.ErrorResponses(), orgs)
+		doc := channel.Collection("organizations").Doc(org)
+		setName := func(name string) {
+			t.Helper()
+			if _, err := doc.Update(ctx, []firestore.Update{{Path: "name", Value: name}}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		actor.beforeDelivery = func() { setName("Renamed during delivery") }
+		t.Cleanup(func() { setName("Shared ownership") })
+		res := httptest.NewRecorder()
+		mux.ServeHTTP(res, httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/v1/me/organization-context", nil))
+		var denied map[string]json.RawMessage
+		if err := json.Unmarshal(res.Body.Bytes(), &denied); err != nil || res.Code != 404 || len(denied) != 1 || denied["error"] == nil {
+			t.Fatalf("changed context delivered: %d %s", res.Code, res.Body)
+		}
+	})
 	command := func(member string, revision int64) string {
 		return fmt.Sprintf("%s/%s?expectedRevision=%d", owners, membership.MemberRef(org, member), revision)
 	}

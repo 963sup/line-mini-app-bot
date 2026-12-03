@@ -13,6 +13,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -33,13 +34,14 @@ type Numberer interface {
 	CreateNumberedResource(context.Context, repository.NumberedCreation, func(context.Context, *firestore.Transaction, repository.NumberedResource) error) (repository.NumberedResource, error)
 }
 type Store struct {
-	Byline           func(*firestore.Transaction, string, string) (*identity.Attribution, error)
-	AllowsRepository func(*firestore.Transaction, string, string, string, auth.RepositoryPermission) (bool, error)
-	Client           *firestore.Client
-	ChannelID        string
-	Numbers          Numberer
-	Labels           LabelValidator
-	Milestones       MilestoneValidator
+	OrganizationMember func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
+	Byline             func(*firestore.Transaction, string, string) (*identity.Attribution, error)
+	AllowsRepository   func(*firestore.Transaction, string, string, string, auth.RepositoryPermission) (bool, error)
+	Client             *firestore.Client
+	ChannelID          string
+	Numbers            Numberer
+	Labels             LabelValidator
+	Milestones         MilestoneValidator
 }
 
 type MilestoneValidator interface {
@@ -53,7 +55,7 @@ type LabelValidator interface {
 var _ issueport.Store = (*Store)(nil)
 
 type document struct {
-	AssigneeID    string    `firestore:"assigneeId,omitempty"`
+	AssigneeIDs   []string  `firestore:"assigneeIds"`
 	CloseReason   string    `firestore:"closeReason,omitempty"`
 	MilestoneID   string    `firestore:"milestoneId,omitempty"`
 	SchemaVersion int64     `firestore:"schemaVersion"`
@@ -71,7 +73,16 @@ type document struct {
 }
 
 func encode(i issue.Issue) document {
-	return document{i.AssigneeID, i.CloseReason, i.MilestoneID, 1, i.ID, i.RepositoryID, i.Number, i.Title, i.Body, i.State, i.CreatorID, i.Version, i.CreatedAt, i.UpdatedAt, append([]string{}, i.LabelIDs...)}
+	return document{append([]string{}, i.AssigneeIDs...), i.CloseReason, i.MilestoneID, 1, i.ID, i.RepositoryID, i.Number, i.Title, i.Body, i.State, i.CreatorID, i.Version, i.CreatedAt, i.UpdatedAt, append([]string{}, i.LabelIDs...)}
+}
+
+func validStoredAssignees(snap *firestore.DocumentSnapshot, field string, ids []string) bool {
+	value, err := snap.DataAt(field)
+	if err != nil || value == nil {
+		return false
+	}
+	sorted, err := issueentity.NormalizeAssignees(ids)
+	return err == nil && slices.Equal(ids, sorted)
 }
 
 func decode(snap *firestore.DocumentSnapshot, err error, repositoryID string) (issue.Issue, error) {
@@ -87,13 +98,19 @@ func decode(snap *firestore.DocumentSnapshot, err error, repositoryID string) (i
 	}
 	c, err := issueentity.Normalize(issue.Content{Title: d.Title, Body: d.Body})
 	ids, idErr := label.NormalizeIDs(d.LabelIDs)
+	// Refuse a mixed schema before an update can replace the document.
+	_, scalarErr := snap.DataAt("assigneeId")
+	var missing *firestore.FieldNotFoundError
+	if !errors.As(scalarErr, &missing) || !validStoredAssignees(snap, "assigneeIds", d.AssigneeIDs) {
+		return issue.Issue{}, issueport.ErrUnavailable
+	}
 	if idErr != nil || (d.MilestoneID != "" && !repository.ValidResourceID(d.MilestoneID)) {
 		return issue.Issue{}, issueport.ErrUnavailable
 	}
 	if err != nil || !d.validForProjectReference(snap.Ref.ID, repositoryID) || !repository.ValidResourceID(d.ID) || d.Number < 1 || d.Number > repository.MaxResourceNumber || d.Version < 1 || d.Version > repository.MaxResourceNumber || d.CreatorID == "" || d.CreatedAt.IsZero() || d.UpdatedAt.Before(d.CreatedAt) || c.Title != d.Title || c.Body != d.Body {
 		return issue.Issue{}, issueport.ErrUnavailable
 	}
-	return issue.Issue{AssigneeID: d.AssigneeID, CloseReason: d.CloseReason, ID: d.ID, RepositoryID: d.RepositoryID, Number: d.Number, Title: d.Title, Body: d.Body, State: d.State, CreatorID: d.CreatorID, Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, LabelIDs: ids, MilestoneID: d.MilestoneID}, nil
+	return issue.Issue{AssigneeIDs: append([]string{}, d.AssigneeIDs...), CloseReason: d.CloseReason, ID: d.ID, RepositoryID: d.RepositoryID, Number: d.Number, Title: d.Title, Body: d.Body, State: d.State, CreatorID: d.CreatorID, Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, LabelIDs: ids, MilestoneID: d.MilestoneID}, nil
 }
 
 func (s *Store) repositoryRef(id string) *firestore.DocumentRef {
@@ -122,6 +139,27 @@ func translateStoreError(err error) error {
 	}
 }
 
+func (s *Store) projectAssignees(ctx context.Context, tx *firestore.Transaction, scope repository.ContentScope, item *issue.Issue, canTriage bool) error {
+	item.CanViewAssignee = canTriage && scope.CanTriage
+	if !item.CanViewAssignee {
+		item.AssigneeIDs = nil
+		return nil
+	}
+	visible := make([]string, 0, len(item.AssigneeIDs))
+	for _, target := range item.AssigneeIDs {
+		allowed, err := s.AllowsRepository(tx, scope.ID, scope.OwnerID, target, auth.ViewRepository)
+		if err != nil {
+			return err
+		}
+		if allowed {
+			visible = append(visible, target)
+			repository.RecordRepositoryReader(ctx, target)
+		}
+	}
+	item.AssigneeIDs = visible
+	return nil
+}
+
 func (s *Store) Get(ctx context.Context, scope repository.ContentScope, actor, id string) (result issue.Issue, err error) {
 	defer func() { err = translateStoreError(err) }()
 	if !s.ready() {
@@ -140,7 +178,9 @@ func (s *Store) Get(ctx context.Context, scope repository.ContentScope, actor, i
 		if err != nil {
 			return err
 		}
-		result.CanViewAssignee = result.CanViewAssignee && scope.CanTriage
+		if err := s.projectAssignees(ctx, tx, scope, &result, result.CanViewAssignee); err != nil {
+			return err
+		}
 		result.AudienceOnly = !scope.CanReadProtected
 		if s.Byline != nil {
 			result.Author, err = s.Byline(tx, actor, result.CreatorID)
@@ -214,7 +254,9 @@ func (s *Store) List(ctx context.Context, scope repository.ContentScope, actor s
 					}
 					repository.RecordByline(ctx, i.CreatorID, i.Author)
 				}
-				i.CanViewAssignee = canTriage && scope.CanTriage
+				if err := s.projectAssignees(ctx, tx, scope, &i, canTriage); err != nil {
+					return err
+				}
 				result.Items = append(result.Items, i)
 			}
 		}
@@ -250,7 +292,7 @@ func (s *Store) Create(ctx context.Context, repo repository.ContentScope, actorI
 		if err := tx.Create(doc, encode(i)); err != nil {
 			return err
 		}
-		return tx.Create(doc.Collection("changes").Doc("1"), change{To: i.State, Version: 1, ActorID: actorID, At: i.CreatedAt})
+		return tx.Create(doc.Collection("changes").Doc("1"), change{PriorAssigneeIDs: []string{}, AssigneeIDs: []string{}, To: i.State, Version: 1, ActorID: actorID, At: i.CreatedAt})
 	})
 	if err != nil {
 		return result, err
@@ -260,16 +302,18 @@ func (s *Store) Create(ctx context.Context, repo repository.ContentScope, actorI
 }
 
 type change struct {
-	PriorReason string    `firestore:"priorCloseReason,omitempty"`
-	CloseReason string    `firestore:"closeReason,omitempty"`
-	ActorID     string    `firestore:"actorId"`
-	From        string    `firestore:"fromState"`
-	To          string    `firestore:"toState"`
-	Version     int64     `firestore:"version"`
-	At          time.Time `firestore:"at"`
+	PriorAssigneeIDs []string  `firestore:"priorAssigneeIds"`
+	AssigneeIDs      []string  `firestore:"assigneeIds"`
+	PriorReason      string    `firestore:"priorCloseReason,omitempty"`
+	CloseReason      string    `firestore:"closeReason,omitempty"`
+	ActorID          string    `firestore:"actorId"`
+	From             string    `firestore:"fromState"`
+	To               string    `firestore:"toState"`
+	Version          int64     `firestore:"version"`
+	At               time.Time `firestore:"at"`
 }
 
-func (s *Store) RunUpdate(ctx context.Context, scope repository.ContentScope, id string, update func(issueport.UpdateWork) (issue.Issue, error)) (result issue.Issue, err error) {
+func (s *Store) RunUpdate(ctx context.Context, scope repository.ContentScope, actor, id string, update func(issueport.UpdateWork) (issue.Issue, error)) (result issue.Issue, err error) {
 	defer func() { err = translateStoreError(err) }()
 	if !s.ready() {
 		return result, issueport.ErrUnavailable
@@ -278,13 +322,13 @@ func (s *Store) RunUpdate(ctx context.Context, scope repository.ContentScope, id
 	ref := parent.Collection("issues").Doc(id)
 	err = s.Client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
 		var err error
-		result, err = update(updateWork{tx: tx, store: s, scope: scope, parent: parent, ref: ref})
+		_, err = update(updateWork{tx: tx, store: s, scope: scope, parent: parent, ref: ref})
 		return err
 	})
 	if err != nil {
 		return issue.Issue{}, err
 	}
-	return result, nil
+	return s.Get(ctx, scope, actor, id)
 }
 
 type updateWork struct {
@@ -310,6 +354,33 @@ func (s *Store) requirePermission(tx *firestore.Transaction, scope repository.Co
 		return issue.ErrNotFound
 	}
 	return nil
+}
+
+func (w updateWork) CheckAssignee(actor, target string) error {
+	if err := w.CheckPermission(target, auth.ViewRepository); err != nil {
+		return err
+	}
+	if actor == target {
+		return nil
+	}
+	allowed, err := w.store.AllowsRepository(w.tx, w.scope.ID, w.scope.OwnerID, target, auth.WriteRepositoryContent)
+	if err != nil || allowed {
+		return err
+	}
+	if w.scope.OrganizationOwned {
+		if w.store.OrganizationMember == nil {
+			return issueport.ErrUnavailable
+		}
+		member, err := w.store.OrganizationMember(w.tx, w.parent.Parent.Parent, w.scope.OwnerID, target)
+		if err != nil || member {
+			return err
+		}
+	}
+	commenter, err := w.store.hasIssueComment(w.tx, w.ref, target)
+	if err != nil || commenter {
+		return err
+	}
+	return issue.ErrNotFound
 }
 
 func (w updateWork) Current() (issue.Issue, error) {
@@ -343,7 +414,7 @@ func (w updateWork) Save(actor string, previous, updated issue.Issue) error {
 	if err := w.tx.Set(w.ref, encode(updated)); err != nil {
 		return err
 	}
-	return w.tx.Create(w.ref.Collection("changes").Doc(strconv.FormatInt(updated.Version, 10)), change{previous.CloseReason, updated.CloseReason, actor, previous.State, updated.State, updated.Version, updated.UpdatedAt})
+	return w.tx.Create(w.ref.Collection("changes").Doc(strconv.FormatInt(updated.Version, 10)), change{PriorAssigneeIDs: previous.AssigneeIDs, AssigneeIDs: updated.AssigneeIDs, PriorReason: previous.CloseReason, CloseReason: updated.CloseReason, ActorID: actor, From: previous.State, To: updated.State, Version: updated.Version, At: updated.UpdatedAt})
 }
 
 // MilestoneIssueCounts reads canonical issue state for a milestone in the caller's transaction.

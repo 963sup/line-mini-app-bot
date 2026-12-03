@@ -37,7 +37,7 @@ func Versions(tx *firestore.Transaction, parent *firestore.DocumentRef, id strin
 		if err := snap.DataTo(&c); err != nil {
 			return out, err
 		}
-		if c.Version != v || c.At.IsZero() || c.ActorID == "" || !issuepolicy.ValidState(c.To) {
+		if !validStoredAssignees(snap, "priorAssigneeIds", c.PriorAssigneeIDs) || !validStoredAssignees(snap, "assigneeIds", c.AssigneeIDs) || c.Version != v || c.At.IsZero() || c.ActorID == "" || !issuepolicy.ValidState(c.To) {
 			return out, history.ErrNotFound
 		}
 		out[i] = history.Version{At: c.At, AuthorID: c.ActorID, Fields: map[string]string{"state": c.To, "closeReason": c.CloseReason}}

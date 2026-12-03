@@ -3,7 +3,7 @@
     "/api/v1/repositories/{repositoryId}/issues": {
       "get": {
         "operationId": "listIssues",
-        "summary": "List issues for a current repository member in descending shared-number order",
+        "summary": "List readable repository issues in descending shared-number order",
         "security": [
           {
             "bearerAuth": []
@@ -174,7 +174,7 @@
     "/api/v1/repositories/{repositoryId}/issues/{id}": {
       "get": {
         "operationId": "getIssue",
-        "summary": "Read an issue as a current repository member",
+        "summary": "Read an issue subject to repository visibility and the current audience",
         "security": [
           {
             "bearerAuth": []
@@ -406,10 +406,15 @@
             "type": "boolean",
             "description": "Whether the authenticated actor may edit the content. Writes recheck authorization."
           },
-          "assigneeId": {
-            "type": "string",
-            "pattern": "^($|[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$",
-            "description": "Repository reader user ID. Omit to preserve assignment; an empty string clears it."
+          "assigneeIds": {
+            "type": "array",
+            "maxItems": 10,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            },
+            "description": "Sorted eligible assignee IDs. Omitted from the public audience projection."
           },
           "closeReason": {
             "type": "string",
@@ -489,10 +494,15 @@
             "nullable": true,
             "description": "Same repository milestone; omitted on update preserves, null clears"
           },
-          "assigneeId": {
-            "type": "string",
-            "pattern": "^($|[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$",
-            "description": "Repository reader user ID. Omit to preserve assignment; an empty string clears it."
+          "assigneeIds": {
+            "type": "array",
+            "maxItems": 10,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            },
+            "description": "Replace the set of assignees. Omit to keep the current set or send [] to clear it."
           },
           "closeReason": {
             "type": "string",

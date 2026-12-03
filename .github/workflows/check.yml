@@ -29,16 +29,35 @@ jobs:
           go-version: "1.27.4"
           cache-dependency-path: backend/go.sum
       - run: npm install --global pnpm@12.18.0
-      - run: pnpm install --frozen-lockfile
+      - id: dependencies
+        run: pnpm install --frozen-lockfile
       - name: Install browser integration tools
         run: |
           python3 -m venv "$RUNNER_TEMP/browser"
           "$RUNNER_TEMP/browser/bin/pip" install playwright==1.62.0
           "$RUNNER_TEMP/browser/bin/playwright" install --with-deps chromium
           echo "$RUNNER_TEMP/browser/bin" >> "$GITHUB_PATH"
-      - name: Run repository verification
+      - name: Verify engineering
+        id: engineering
+        run: pnpm verify engineering
+      - name: Verify release contracts
+        id: contracts
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         env:
-          SUPPORTED_SHA: ${{ vars.SUPPORTED_CONTRACT_SHA }}
-          WORKER_SHA: ${{ vars.SUPPORTED_WORKER_CONTRACT_SHA }}
-          EVENT_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: pnpm verify
+          CONTRACT_SUPPORT_WINDOW: ${{ vars.CONTRACT_SUPPORT_WINDOW }}
+        run: pnpm verify contracts
+      - name: Retain verification evidence
+        if: ${{ always() && (steps.engineering.outcome != 'skipped' || steps.contracts.outcome != 'skipped') }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: verification-${{ github.run_id }}-${{ github.run_attempt }}
+          include-hidden-files: true
+          if-no-files-found: error
+          path: |
+            .artifacts/checks/*/command
+            .artifacts/checks/*/support-window.json
+            .artifacts/checks/*/public-*.json
+            .artifacts/checks/*/worker-*.json
+            .artifacts/checks/*/result
+            .artifacts/checks/*/sources-before.json
+            .artifacts/checks/*/sources-after.json

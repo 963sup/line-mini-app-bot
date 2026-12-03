@@ -1,4 +1,4 @@
-import { useDisplayTime } from "@/identity/DisplayPreferences";
+import { CommentByline } from "@/shared/CommentByline";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useDiscardChanges } from "@/shared/useDiscardChanges";
 import { useRepositoryGuard } from "../repository/NavigationGuard";
@@ -27,7 +27,6 @@ export function Comments({
   canParticipate: boolean;
   onWriteStateChange: (blocked: boolean) => boolean;
 }) {
-  const displayTime = useDisplayTime();
   const { user, request } = useSession();
   const { run: readRun, cancel: cancelRead } = useLatestRequest(),
     write = useLatestRequest();
@@ -268,12 +267,7 @@ export function Comments({
           <Item key={item.id} variant="outline" role="listitem">
             <ItemContent>
               <ItemTitle>
-                {item.author && (
-                  <>
-                    {item.author.displayName} (@{item.author.handle}) ·{" "}
-                  </>
-                )}
-                {displayTime(item.createdAt)}
+                <CommentByline author={item.author} createdAt={item.createdAt} />
               </ItemTitle>
               <p className="whitespace-pre-wrap break-words">{item.body}</p>
               {item.canEdit && (

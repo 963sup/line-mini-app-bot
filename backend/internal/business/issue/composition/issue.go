@@ -17,10 +17,11 @@ import (
 )
 
 type Dependencies struct {
-	Byline           func(*firestore.Transaction, string, string) (*identity.Attribution, error)
-	ResolveScope     func(context.Context, string, string) (repository.ContentScope, error)
-	AllowsRepository func(*firestore.Transaction, string, string, string, auth.RepositoryPermission) (bool, error)
-	Numbering        interface {
+	OrganizationMember func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
+	Byline             func(*firestore.Transaction, string, string) (*identity.Attribution, error)
+	ResolveScope       func(context.Context, string, string) (repository.ContentScope, error)
+	AllowsRepository   func(*firestore.Transaction, string, string, string, auth.RepositoryPermission) (bool, error)
+	Numbering          interface {
 		CreateNumberedResource(context.Context, repository.NumberedCreation, func(context.Context, *firestore.Transaction, repository.NumberedResource) error) (repository.NumberedResource, error)
 	}
 	Labels interface {
@@ -40,7 +41,7 @@ func (r scopeResolver) ContentScope(ctx context.Context, actor, id string) (repo
 func New(client *firestore.Client, channel string, d Dependencies) issue.Operations {
 	return app.New(scopeResolver(d.ResolveScope), &storage.Store{
 		Client: client, Byline: d.Byline, ChannelID: channel, AllowsRepository: d.AllowsRepository,
-		Numbers: d.Numbering, Labels: d.Labels, Milestones: d.Milestones,
+		OrganizationMember: d.OrganizationMember, Numbers: d.Numbering, Labels: d.Labels, Milestones: d.Milestones,
 	})
 }
 

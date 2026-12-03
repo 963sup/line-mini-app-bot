@@ -33,7 +33,7 @@ func Normalize(c issue.Content) (issue.Content, error) {
 
 // RequiresTriage identifies protected fields against the transaction's current issue.
 func RequiresTriage(input issue.Update, current issue.Issue, actor string) bool {
-	return input.AssigneeID != nil && *input.AssigneeID != current.AssigneeID ||
+	return input.AssigneeIDs != nil ||
 		input.LabelIDs != nil || input.MilestoneID != nil ||
 		!current.CanEdit(actor) && (input.State != current.State || input.CloseReason != nil)
 }
@@ -43,15 +43,16 @@ func ApplyAuthorizedUpdate(current issue.Issue, actor string, input issue.Update
 		return issue.Issue{}, ErrForbidden
 	}
 	author := current.CanEdit(actor)
-	assignment := current.AssigneeID
-	if input.AssigneeID != nil {
-		assignment = *input.AssigneeID
-		if assignment != "" && !identity.ValidUserID(assignment) {
-			return issue.Issue{}, ErrInput
+	assignment := current.AssigneeIDs
+	if input.AssigneeIDs != nil {
+		var err error
+		assignment, err = NormalizeAssignees(*input.AssigneeIDs)
+		if err != nil {
+			return issue.Issue{}, err
 		}
 	}
 	lifecycle := current.State != input.State || input.CloseReason != nil
-	if actor == "" || (!author && (input.Title != current.Title || input.Body != current.Body || (!lifecycle && input.AssigneeID == nil && input.LabelIDs == nil && input.MilestoneID == nil))) {
+	if actor == "" || (!author && (input.Title != current.Title || input.Body != current.Body || (!lifecycle && input.AssigneeIDs == nil && input.LabelIDs == nil && input.MilestoneID == nil))) {
 		return issue.Issue{}, ErrForbidden
 	}
 	content, err := Normalize(input.Content)
@@ -91,16 +92,31 @@ func ApplyAuthorizedUpdate(current issue.Issue, actor string, input issue.Update
 			return issue.Issue{}, ErrInput
 		}
 	}
-	if assignment == current.AssigneeID && reason == current.CloseReason && milestoneID == current.MilestoneID && current.Title == content.Title && current.Body == content.Body && current.State == input.State && slices.Equal(current.LabelIDs, ids) {
+	if slices.Equal(assignment, current.AssigneeIDs) && reason == current.CloseReason && milestoneID == current.MilestoneID && current.Title == content.Title && current.Body == content.Body && current.State == input.State && slices.Equal(current.LabelIDs, ids) {
 		return current, nil
 	}
 	if current.Version >= repository.MaxResourceNumber {
 		return issue.Issue{}, ErrConflict
 	}
 	current.Title, current.Body, current.State = content.Title, content.Body, input.State
-	current.AssigneeID, current.CloseReason = assignment, reason
+	current.AssigneeIDs, current.CloseReason = assignment, reason
 	current.MilestoneID = milestoneID
 	current.LabelIDs = append([]string{}, ids...)
 	current.Version++
 	return current, nil
+}
+
+// NormalizeAssignees validates the complete replacement and returns stable user ID order.
+func NormalizeAssignees(ids []string) ([]string, error) {
+	if len(ids) > 10 {
+		return nil, ErrInput
+	}
+	sorted := append([]string{}, ids...)
+	slices.Sort(sorted)
+	for i, id := range sorted {
+		if !identity.ValidUserID(id) || i > 0 && sorted[i-1] == id {
+			return nil, ErrInput
+		}
+	}
+	return sorted, nil
 }

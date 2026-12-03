@@ -14,5 +14,5 @@
 
 ## Verify and release
 
-- Select and run the checks in the [verification workflow](docs/workflows/verification.md#%E9%81%B8%E6%93%87%E6%AA%A2%E6%9F%A5).
+- Record acceptance against the [known-issue closure criteria](docs/workflows/verification.md#已知問題結案). Select and run the checks in the [verification workflow](docs/workflows/verification.md#%E9%81%B8%E6%93%87%E6%AA%A2%E6%9F%A5).
 - Follow the [governance standards](docs/standards/governance.md) for GitHub writes and production operations. Follow the [release workflow](docs/workflows/release.md#%E5%9C%A8-main-%E9%96%8B%E7%99%BC%E8%88%87%E6%8E%A8%E9%80%81) when pushing or deploying.

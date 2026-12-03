@@ -25,9 +25,10 @@ func ValidOwnerID(id string) bool { return identity.ValidUserID(id) || organizat
 // ContentScope describes access observed when resolving a repository for an actor.
 // Each content writer must check the actor and repository owner in its transaction.
 type ContentScope struct {
-	ID, OwnerID      string
-	CanReadProtected bool
-	CanTriage        bool
+	ID, OwnerID       string
+	OrganizationOwned bool
+	CanReadProtected  bool
+	CanTriage         bool
 }
 
 type DiscoveryItem struct{ ID, Name string }

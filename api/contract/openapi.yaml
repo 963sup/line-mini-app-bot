@@ -131,6 +131,9 @@
     "/api/v1/repositories/{repositoryId}/issues/{id}": {
       "$ref": "./issue/issues.yaml#/paths/~1api~1v1~1repositories~1{repositoryId}~1issues~1{id}"
     },
+    "/api/v1/repositories/{repositoryId}/issues/{id}/comments": {
+      "$ref": "./issue/comments.yaml#/paths/~1api~1v1~1repositories~1{repositoryId}~1issues~1{id}~1comments"
+    },
     "/api/v1/repositories/{repositoryId}/discussions": {
       "$ref": "./discussion/discussions.yaml#/paths/~1api~1v1~1repositories~1{repositoryId}~1discussions"
     },
@@ -652,6 +655,15 @@
       },
       "WeatherForecast": {
         "$ref": "./weather/forecasts.yaml#/components/schemas/WeatherForecast"
+      },
+      "IssueComment": {
+        "$ref": "./issue/comments.yaml#/components/schemas/IssueComment"
+      },
+      "IssueCommentCreation": {
+        "$ref": "./issue/comments.yaml#/components/schemas/IssueCommentCreation"
+      },
+      "IssueCommentPage": {
+        "$ref": "./issue/comments.yaml#/components/schemas/IssueCommentPage"
       }
     },
     "securitySchemes": {

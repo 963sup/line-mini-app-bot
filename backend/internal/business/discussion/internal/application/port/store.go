@@ -21,7 +21,7 @@ type (
 		List(context.Context, repository.ContentScope, string, discussion.Filter) (discussion.Page, error)
 		Get(context.Context, repository.ContentScope, string, string) (discussion.Discussion, error)
 		Create(context.Context, repository.ContentScope, string, string, discussion.Content) (discussion.Discussion, error)
-		RunUpdate(ctx context.Context, scope repository.ContentScope, id string, update func(UpdateWork) (discussion.Discussion, error)) (discussion.Discussion, error)
+		RunUpdate(ctx context.Context, scope repository.ContentScope, actor, id string, update func(UpdateWork) (discussion.Discussion, error)) (discussion.Discussion, error)
 		ListComments(context.Context, repository.ContentScope, string, string, string) (discussion.CommentPage, error)
 		CreateComment(context.Context, repository.ContentScope, string, string, string, string) (discussion.Comment, error)
 		UpdateComment(context.Context, repository.ContentScope, string, string, string, string, int64) (discussion.Comment, error)
