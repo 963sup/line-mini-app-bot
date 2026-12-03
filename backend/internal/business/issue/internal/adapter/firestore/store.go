@@ -367,7 +367,7 @@ func (w updateWork) CheckAssignee(actor, target string) error {
 	if err != nil || allowed {
 		return err
 	}
-	if w.scope.OwnerType == auth.Organization {
+	if w.scope.OrganizationOwned {
 		if w.store.OrganizationMember == nil {
 			return issueport.ErrUnavailable
 		}

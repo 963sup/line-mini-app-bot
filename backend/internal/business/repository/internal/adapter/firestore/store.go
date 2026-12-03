@@ -225,7 +225,7 @@ func (s *Store) Scope(ctx context.Context, actor, id string, permission authrole
 			return nil
 		}, firestore.ReadOnly)
 	})
-	return repository.ContentScope{ID: r.ID, OwnerID: r.OwnerID, OwnerType: authroles.OwnerType(r.OwnerType), CanReadProtected: r.ViewerPermissions.Allows(authroles.ViewRepository), CanTriage: r.ViewerPermissions.Allows(authroles.TriageIssues)}, nil
+	return repository.ContentScope{ID: r.ID, OwnerID: r.OwnerID, OrganizationOwned: r.OwnerType == repositoryentity.OwnerOrganization, CanReadProtected: r.ViewerPermissions.Allows(authroles.ViewRepository), CanTriage: r.ViewerPermissions.Allows(authroles.TriageIssues)}, nil
 }
 
 func (s *Store) visible(ctx context.Context, actor, id string, permission authroles.RepositoryPermission, includeGroup bool) (result repositoryentity.Repository, err error) {

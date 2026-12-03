@@ -146,7 +146,7 @@ func TestDependencyBoundaries(t *testing.T) {
 				"attendanceCorrectionReceipts", "attendanceCorrectionRequests", "attendanceGroups",
 				"attendanceRawEvents", "attendanceReviewers", "attendanceStates", "leaveLaunches", "leaveRequests", "punchRequests":
 				owner = "attendance"
-			case "issues":
+			case "issues", "issueComments", "issueCommentCreationReceipts":
 				owner = "issue"
 			case "discussions", "comments", "commentCreationReceipts":
 				owner = "discussion"

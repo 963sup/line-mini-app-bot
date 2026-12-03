@@ -101,7 +101,7 @@ func (s *Store) ListComments(ctx context.Context, scope repository.ContentScope,
 			return result, issue.ErrInput
 		}
 	}
-	q := s.issueRef(scope, id).Collection("comments").OrderBy("createdAt", firestore.Asc).OrderBy(firestore.DocumentID, firestore.Asc)
+	q := s.issueRef(scope, id).Collection("issueComments").OrderBy("createdAt", firestore.Asc).OrderBy(firestore.DocumentID, firestore.Asc)
 	if c.ID != "" {
 		q = q.StartAfter(c.At, c.ID)
 	}
@@ -160,7 +160,7 @@ func (s *Store) CreateComment(ctx context.Context, scope repository.ContentScope
 	newID, now := hex.EncodeToString(random[:]), time.Now().UTC().Truncate(time.Microsecond)
 	payloadHash := firestorekey.Encode("issue-comment-create-v1", body)
 	parent := s.issueRef(scope, id)
-	receipt := parent.Collection("commentCreationReceipts").Doc(firestorekey.Encode("issue-comment-create", actor, key))
+	receipt := parent.Collection("issueCommentCreationReceipts").Doc(firestorekey.Encode("issue-comment-create", actor, key))
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		result = issue.Comment{}
 		if err := s.checkThread(tx, scope, actor, id, auth.OpenIssue); err != nil {
@@ -178,7 +178,7 @@ func (s *Store) CreateComment(ctx context.Context, scope repository.ContentScope
 			if prior.PayloadHash != payloadHash {
 				return issue.ErrCreationConflict
 			}
-			snap, err := tx.Get(parent.Collection("comments").Doc(prior.CommentID))
+			snap, err := tx.Get(parent.Collection("issueComments").Doc(prior.CommentID))
 			result, err = decodeComment(snap, err, scope.ID, id)
 			if err == issue.ErrNotFound {
 				return issueport.ErrUnavailable
@@ -198,7 +198,7 @@ func (s *Store) CreateComment(ctx context.Context, scope repository.ContentScope
 		if err := s.projectComment(ctx, tx, actor, &result); err != nil {
 			return err
 		}
-		if err := tx.Create(parent.Collection("comments").Doc(newID), encodeComment(result)); err != nil {
+		if err := tx.Create(parent.Collection("issueComments").Doc(newID), encodeComment(result)); err != nil {
 			return err
 		}
 		return tx.Create(receipt, commentReceipt{1, payloadHash, newID})
@@ -210,7 +210,7 @@ func (s *Store) CreateComment(ctx context.Context, scope repository.ContentScope
 }
 
 func (s *Store) hasIssueComment(tx *firestore.Transaction, parent *firestore.DocumentRef, actor string) (bool, error) {
-	docs, err := tx.Documents(parent.Collection("comments").Where("authorId", "==", actor).Limit(1)).GetAll()
+	docs, err := tx.Documents(parent.Collection("issueComments").Where("authorId", "==", actor).Limit(1)).GetAll()
 	if err != nil || len(docs) == 0 {
 		return false, err
 	}
