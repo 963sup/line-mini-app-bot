@@ -1,6 +1,6 @@
 import type { components } from "@repo/api-client";
 import { aborted } from "../http/lifecycle";
-export type Position = NonNullable<components["schemas"]["NullablePosition"]>;
+export type Position = Omit<components["schemas"]["PunchRequest"], "requestId">;
 export function locate(signal: AbortSignal): Promise<Position> {
   return new Promise((resolve, reject) => {
     if (!window.isSecureContext || !navigator.geolocation) {
