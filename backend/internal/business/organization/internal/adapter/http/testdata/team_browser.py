@@ -27,19 +27,26 @@ with sync_playwright() as playwright:
     page.goto(base + "/miniapp?menu=teams")
     page.goto(base + "/miniapp?organization=" + org)
     page.get_by_role("tab", name="團隊", exact=True).click()
-    page.get_by_label("團隊名稱", exact=True).fill("Browser team")
-    page.locator("input[name=maintainer]").fill(actor)
-    with page.expect_response(lambda r: r.request.method=="POST" and r.url.endswith("/teams")) as created:
-        page.get_by_role("button",name="建立團隊",exact=True).click()
+    teams_url = f"{base}/api/v1/organizations/{org}/teams"
+    create = page.get_by_role("form", name="建立團隊", exact=True)
+    create.get_by_label("團隊名稱", exact=True).fill("Browser team")
+    create.get_by_label("初始維護者的平台使用者 ID", exact=True).fill(actor)
+    with page.expect_response(lambda r: r.request.method == "GET" and r.url == teams_url) as refreshed:
+        with page.expect_response(lambda r: r.request.method == "POST" and r.url == teams_url) as created:
+            create.get_by_role("button", name="建立團隊", exact=True).click()
     assert created.value.status == 200, created.value.text()
     team_id = created.value.json()["teamId"]
     assert str(UUID(team_id)) == team_id
     assert "groupId" not in created.value.request.post_data_json
-    page.locator('input[name="bindingTeam"]').fill(team_id)
-    page.locator('input[name="bindingGroup"]').fill(group)
-    with page.expect_response(lambda r:r.request.method=="PUT" and r.url.endswith("/line-binding")) as linked:
-        page.get_by_role("button",name="更新聊天室連結",exact=True).click()
+    assert refreshed.value.ok and any(t["teamId"] == team_id for t in refreshed.value.json()["teams"])
+    bind = page.get_by_role("form", name="更新聊天室連結", exact=True)
+    bind.get_by_label("要變更連結的團隊 ID", exact=True).fill(team_id)
+    bind.get_by_label("要連結或解除的 LINE 群組 ID", exact=True).fill(group)
+    with page.expect_response(lambda r: r.request.method == "GET" and r.url == teams_url) as refreshed:
+        with page.expect_response(lambda r: r.request.method == "PUT" and r.url == f"{base}/api/v1/teams/{team_id}/line-binding") as linked:
+            bind.get_by_role("button", name="更新聊天室連結", exact=True).click()
     assert linked.value.status == 204, linked.value.text()
+    assert refreshed.value.ok and any(t["teamId"] == team_id for t in refreshed.value.json()["teams"])
     page.locator('input[name="lookupTeam"]').fill(team_id)
     with page.expect_response(lambda response: response.request.method == "GET" and response.url.endswith("/teams/" + team_id + "/line-binding")) as binding:
         page.get_by_role("button", name="查詢團隊連結").click()
