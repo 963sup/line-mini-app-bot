@@ -1,0 +1,434 @@
+{
+  "paths": {
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/grants": {
+      "get": {
+        "operationId": "listProjectGrants",
+        "summary": "listProjectGrants",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "./projects.yaml#/components/parameters/ProjectOwnerTypePath"
+          },
+          {
+            "$ref": "./projects.yaml#/components/parameters/ProjectOwnerIdPath"
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current project access settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectAccessSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./projects.yaml#/components/responses/ProjectError"
+          },
+          "401": {
+            "$ref": "./projects.yaml#/components/responses/ProjectError"
+          },
+          "403": {
+            "$ref": "./projects.yaml#/components/responses/ProjectError"
+          },
+          "404": {
+            "$ref": "./projects.yaml#/components/responses/ProjectError"
+          },
+          "409": {
+            "$ref": "./projects.yaml#/components/responses/ProjectError"
+          },
+          "503": {
+            "$ref": "./projects.yaml#/components/responses/ProjectError"
+          }
+        }
+      }
+    },
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/grants/{subjectType}/{subjectId}": {
+      "put": {
+        "operationId": "setProjectGrant",
+        "summary": "setProjectGrant",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "./projects.yaml#/components/parameters/ProjectOwnerTypePath"
+          },
+          {
+            "$ref": "./projects.yaml#/components/parameters/ProjectOwnerIdPath"
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          },
+          {
+            "in": "path",
+            "required": true,
+            "name": "subjectType",
+            "schema": {
+              "$ref": "#/components/schemas/ProjectGrantSubjectType"
+            }
+          },
+          {
+            "in": "path",
+            "required": true,
+            "name": "subjectId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "x-go-type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "./projects.yaml#/components/responses/ProjectError"
+          },
+          "401": {
+            "$ref": "./projects.yaml#/components/responses/ProjectError"
+          },
+          "403": {
+            "$ref": "./projects.yaml#/components/responses/ProjectError"
+          },
+          "404": {
+            "$ref": "./projects.yaml#/components/responses/ProjectError"
+          },
+          "409": {
+            "$ref": "./projects.yaml#/components/responses/ProjectError"
+          },
+          "503": {
+            "$ref": "./projects.yaml#/components/responses/ProjectError"
+          },
+          "204": {
+            "description": "Project access change committed"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectGrantAssignment"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeProjectGrant",
+        "summary": "removeProjectGrant",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "./projects.yaml#/components/parameters/ProjectOwnerTypePath"
+          },
+          {
+            "$ref": "./projects.yaml#/components/parameters/ProjectOwnerIdPath"
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          },
+          {
+            "in": "path",
+            "required": true,
+            "name": "subjectType",
+            "schema": {
+              "$ref": "#/components/schemas/ProjectGrantSubjectType"
+            }
+          },
+          {
+            "in": "path",
+            "required": true,
+            "name": "subjectId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "x-go-type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expectedVersion",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "./projects.yaml#/components/responses/ProjectError"
+          },
+          "401": {
+            "$ref": "./projects.yaml#/components/responses/ProjectError"
+          },
+          "403": {
+            "$ref": "./projects.yaml#/components/responses/ProjectError"
+          },
+          "404": {
+            "$ref": "./projects.yaml#/components/responses/ProjectError"
+          },
+          "409": {
+            "$ref": "./projects.yaml#/components/responses/ProjectError"
+          },
+          "503": {
+            "$ref": "./projects.yaml#/components/responses/ProjectError"
+          },
+          "204": {
+            "description": "Project access change committed"
+          }
+        }
+      }
+    },
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/access": {
+      "put": {
+        "operationId": "setProjectAccess",
+        "summary": "setProjectAccess",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "./projects.yaml#/components/parameters/ProjectOwnerTypePath"
+          },
+          {
+            "$ref": "./projects.yaml#/components/parameters/ProjectOwnerIdPath"
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "./projects.yaml#/components/responses/ProjectError"
+          },
+          "401": {
+            "$ref": "./projects.yaml#/components/responses/ProjectError"
+          },
+          "403": {
+            "$ref": "./projects.yaml#/components/responses/ProjectError"
+          },
+          "404": {
+            "$ref": "./projects.yaml#/components/responses/ProjectError"
+          },
+          "409": {
+            "$ref": "./projects.yaml#/components/responses/ProjectError"
+          },
+          "503": {
+            "$ref": "./projects.yaml#/components/responses/ProjectError"
+          },
+          "204": {
+            "description": "Project access change committed"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectAccessUpdate"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ProjectBaseRole": {
+        "type": "string",
+        "enum": [
+          "none",
+          "read",
+          "write"
+        ]
+      },
+      "ProjectRole": {
+        "type": "string",
+        "enum": [
+          "read",
+          "write",
+          "admin"
+        ]
+      },
+      "ProjectGrantSubjectType": {
+        "type": "string",
+        "enum": [
+          "user",
+          "team"
+        ]
+      },
+      "ProjectGrant": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "subjectType",
+          "subjectId",
+          "role"
+        ],
+        "properties": {
+          "subjectType": {
+            "$ref": "#/components/schemas/ProjectGrantSubjectType"
+          },
+          "subjectId": {
+            "type": "string",
+            "format": "uuid",
+            "x-go-type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/ProjectRole"
+          }
+        }
+      },
+      "ProjectAccessSettings": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "visibility",
+          "baseRole",
+          "grants",
+          "version"
+        ],
+        "properties": {
+          "visibility": {
+            "$ref": "./projects.yaml#/components/schemas/ProjectVisibility"
+          },
+          "baseRole": {
+            "$ref": "#/components/schemas/ProjectBaseRole"
+          },
+          "grants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectGrant"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "ProjectGrantAssignment": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "expectedVersion"
+        ],
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/ProjectRole"
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "ProjectAccessUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "visibility",
+          "baseRole",
+          "expectedVersion"
+        ],
+        "properties": {
+          "visibility": {
+            "$ref": "./projects.yaml#/components/schemas/ProjectVisibility"
+          },
+          "baseRole": {
+            "$ref": "#/components/schemas/ProjectBaseRole"
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      }
+    }
+  }
+}

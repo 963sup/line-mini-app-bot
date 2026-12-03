@@ -100,38 +100,46 @@ func (s *Store) ListComments(ctx context.Context, scope repository.ContentScope,
 	if c.ID != "" {
 		q = q.StartAfter(c.At, c.ID)
 	}
-	var docs []*firestore.DocumentSnapshot
+
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		if err := s.checkThread(tx, scope, actor, id, auth.ViewRepository); err != nil {
+		if err := s.checkThread(tx, scope, actor, id, auth.ViewRepositoryCollaboration); err != nil {
 			return err
 		}
-		snapshots, err := tx.Documents(q.Limit(21)).GetAll()
-		docs = snapshots
-		return err
+		docs, err := tx.Documents(q.Limit(21)).GetAll()
+		if err != nil {
+			return err
+		}
+		result = discussion.CommentPage{Items: []discussion.Comment{}}
+		more := len(docs) > 20
+		if more {
+			docs = docs[:20]
+		}
+		for _, snap := range docs {
+			item, err := decodeComment(snap, nil, scope.ID, id)
+			if err != nil {
+				return err
+			}
+			item.AudienceOnly = !scope.CanReadProtected
+			if s.Byline != nil {
+				item.Author, err = s.Byline(tx, actor, item.AuthorID)
+				if err != nil {
+					return err
+				}
+				repository.RecordByline(ctx, item.AuthorID, item.Author)
+			}
+			result.Items = append(result.Items, item)
+			c = commentCursor{Scope: scopeKey, ID: item.ID, At: item.CreatedAt}
+		}
+		if more {
+			b, err := json.Marshal(c)
+			if err != nil {
+				return err
+			}
+			result.NextCursor = base64.RawURLEncoding.EncodeToString(b)
+		}
+		return nil
 	}, firestore.ReadOnly)
-	if err != nil {
-		return result, err
-	}
-	more := len(docs) > 20
-	if more {
-		docs = docs[:20]
-	}
-	for _, snap := range docs {
-		item, err := decodeComment(snap, nil, scope.ID, id)
-		if err != nil {
-			return discussion.CommentPage{}, err
-		}
-		result.Items = append(result.Items, item)
-		c = commentCursor{Scope: scopeKey, ID: item.ID, At: item.CreatedAt}
-	}
-	if more {
-		b, err := json.Marshal(c)
-		if err != nil {
-			return discussion.CommentPage{}, err
-		}
-		result.NextCursor = base64.RawURLEncoding.EncodeToString(b)
-	}
-	return result, nil
+	return result, err
 }
 
 type commentReceipt struct {
@@ -218,7 +226,7 @@ func (s *Store) UpdateComment(ctx context.Context, scope repository.ContentScope
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		result = discussion.Comment{}
-		if err := s.checkThread(tx, scope, actor, id, auth.ViewRepository); err != nil {
+		if err := s.checkThread(tx, scope, actor, id, auth.EditOwnRepositoryContent); err != nil {
 			return err
 		}
 		snap, err := tx.Get(ref)

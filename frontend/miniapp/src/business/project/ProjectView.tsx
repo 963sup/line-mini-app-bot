@@ -25,6 +25,7 @@ import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Textarea } from "@/shared/ui/textarea";
 import { Field, FieldGroup, FieldLabel, FieldSet } from "@/shared/ui/field";
+import { ProjectAccessEditor } from "./ProjectAccessEditor";
 import { SettingsEditor } from "./SettingsEditor";
 import { ProjectItems } from "./ProjectItems";
 import { SourcePicker } from "./SourcePicker";
@@ -618,6 +619,13 @@ export function ProjectView({
             </form>
           )}
         </PagePanel>
+      )}
+      {selected?.canManage && !dirty && !busy && (
+        <ProjectAccessEditor
+          key={`access:${selected.id}:${selected.version}`}
+          path={{ ownerType, ownerId, id: selected.id }}
+          onChanged={() => open(selected.id)}
+        />
       )}
       {selected && (
         <ProjectItems

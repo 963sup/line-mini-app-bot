@@ -4,6 +4,7 @@ package composition
 import (
 	"cloud.google.com/go/firestore"
 	"context"
+	"github.com/963sup/line-mini-app-bot/internal/business/identity"
 	accountsdb "github.com/963sup/line-mini-app-bot/internal/business/identity/internal/adapter/firestore"
 	identityhttp "github.com/963sup/line-mini-app-bot/internal/business/identity/internal/adapter/http"
 	identityline "github.com/963sup/line-mini-app-bot/internal/business/identity/internal/adapter/line"
@@ -30,10 +31,20 @@ func (a *Authenticator) BindAccounts(resolve func(context.Context, string) (stri
 	}
 }
 
+func (a *Authenticator) BindProfiles(client *firestore.Client) {
+	if client != nil {
+		a.handler.Profiles = accountsdb.Accounts{Client: client}
+	}
+}
+
 func (a *Authenticator) Register(mux *http.ServeMux) { a.handler.Register(mux) }
 
 func (a *Authenticator) Authenticate(w http.ResponseWriter, r *http.Request) (string, string, bool) {
 	return a.handler.Authenticate(w, r)
+}
+
+func (a *Authenticator) AuthenticateOptional(w http.ResponseWriter, r *http.Request) (string, string, bool) {
+	return a.handler.AuthenticateOptional(w, r)
 }
 
 type Sessions struct{ service *session.Service }
@@ -72,4 +83,13 @@ func NewLINEGroupMembership(accounts *Accounts, remote interface {
 		lookup.lookup.Accounts = &accounts.accounts
 	}
 	return lookup
+}
+
+// BylineLookup resolves current profile consent and account state in the content read transaction.
+func BylineLookup(client *firestore.Client) func(*firestore.Transaction, string, string) (*identity.Attribution, error) {
+	return (accountsdb.Accounts{Client: client}).Byline
+}
+
+func VisibleProfileAccountLookup(client *firestore.Client) func(*firestore.Transaction, string, string) (string, error) {
+	return (accountsdb.Accounts{Client: client}).VisibleProfileAccount
 }

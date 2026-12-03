@@ -13,6 +13,17 @@ type Link struct {
 
 // Scope supplies display and lifecycle facts without exposing the enterprise document.
 type Scope struct {
-	Name     string
-	Disabled bool
+	PrivateProjectsOnly bool
+	Name                string
+	Disabled            bool
+}
+
+type OrganizationAffiliation struct {
+	Attached bool
+	Revision int64
+}
+
+type AffiliationChange struct {
+	Attached         bool
+	ExpectedRevision int64
 }

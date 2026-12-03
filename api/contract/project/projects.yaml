@@ -38,13 +38,11 @@
           "id",
           "title",
           "body",
-          "creatorId",
           "version",
           "createdAt",
           "updatedAt",
           "issueCount",
           "completedIssueCount",
-          "ownerId",
           "canEdit"
         ],
         "properties": {
@@ -63,7 +61,8 @@
           },
           "creatorId": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "x-go-type-skip-optional-pointer": true
           },
           "version": {
             "type": "integer",
@@ -115,6 +114,13 @@
           },
           "settings": {
             "$ref": "#/components/schemas/ProjectSettings"
+          },
+          "canManage": {
+            "type": "boolean",
+            "x-go-type-skip-optional-pointer": true
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/ProjectVisibility"
           }
         }
       },
@@ -226,6 +232,13 @@
       },
       "ProjectOwnerId": {
         "$ref": "../common/ownership.yaml#/components/schemas/OwnerId"
+      },
+      "ProjectVisibility": {
+        "type": "string",
+        "enum": [
+          "private",
+          "public"
+        ]
       }
     },
     "responses": {

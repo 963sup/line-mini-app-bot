@@ -34,16 +34,16 @@ type enterpriseDocument struct {
 }
 
 type Store struct {
-	WriteRole          func(*firestore.Transaction, *firestore.DocumentRef, string, string, string) error
-	OtherOwner         func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
-	Role               func(*firestore.Transaction, *firestore.DocumentRef, string, string) (string, error)
-	ParentIDs          func(*firestore.Transaction, *firestore.DocumentRef, string, string) ([]string, error)
-	OpenEnterprise     func(*firestore.Transaction, *firestore.DocumentRef, string, string) error
-	DB                 *firestore.Client
-	Channel            string
-	AttachOrganization func(tx *firestore.Transaction, root *firestore.DocumentRef, actor, organizationID, enterpriseID string) error
-	Organizations      func(*firestore.Transaction, *firestore.DocumentRef, string, string, bool) ([]enterprisecontract.Link, []enterprisecontract.Link, error)
-	Teams              func(*firestore.Transaction, *firestore.DocumentRef, string, string, bool, []enterprisecontract.Link) ([]enterprisecontract.Link, error)
+	WriteRole      func(*firestore.Transaction, *firestore.DocumentRef, string, string, string) error
+	OtherOwner     func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
+	Role           func(*firestore.Transaction, *firestore.DocumentRef, string, string) (string, error)
+	ParentIDs      func(*firestore.Transaction, *firestore.DocumentRef, string, string) ([]string, error)
+	OpenEnterprise func(*firestore.Transaction, *firestore.DocumentRef, string, string) error
+	DB             *firestore.Client
+	Channel        string
+	Affiliation    func(tx *firestore.Transaction, root *firestore.DocumentRef, actor, organizationID, enterpriseID string, change *enterprisecontract.AffiliationChange) (*enterprisecontract.OrganizationAffiliation, error)
+	Organizations  func(*firestore.Transaction, *firestore.DocumentRef, string, string, bool) ([]enterprisecontract.Link, []enterprisecontract.Link, error)
+	Teams          func(*firestore.Transaction, *firestore.DocumentRef, string, string, bool, []enterprisecontract.Link) ([]enterprisecontract.Link, error)
 }
 
 type grant struct {
@@ -201,18 +201,18 @@ func (s Store) Enterprise(ctx context.Context, user, id string) (*enterprisedto.
 	})
 }
 
-func (s Store) RunOrganizationLink(ctx context.Context, id, organization string, apply func(port.OrganizationLink) (*enterprisecontract.Link, error)) (*enterprisecontract.Link, error) {
+func (s Store) RunOrganizationLink(ctx context.Context, id, organization string, apply func(port.OrganizationLink) (*enterprisecontract.OrganizationAffiliation, error)) (*enterprisecontract.OrganizationAffiliation, error) {
 	if uuid.Validate(id) != nil || uuid.Validate(organization) != nil {
 		return nil, enterprise.ErrInvalid
 	}
-	return firestoretx.RunChannel(ctx, s.DB, s.Channel, enterprise.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*enterprisecontract.Link, error) {
+	return firestoretx.RunChannel(ctx, s.DB, s.Channel, enterprise.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*enterprisecontract.OrganizationAffiliation, error) {
 		return apply(organizationLink{
 			enterpriseWork: enterpriseWork{store: s, tx: tx, ref: root.Collection("enterprises").Doc(id)},
-			attach: func(actor string) error {
-				if s.AttachOrganization == nil {
-					return errors.New("organization attachment unavailable")
+			affiliation: func(actor string, change *enterprisecontract.AffiliationChange) (*enterprisecontract.OrganizationAffiliation, error) {
+				if s.Affiliation == nil {
+					return nil, errors.New("organization attachment unavailable")
 				}
-				return s.AttachOrganization(tx, root, actor, organization, id)
+				return s.Affiliation(tx, root, actor, organization, id, change)
 			},
 		})
 	})
@@ -230,15 +230,17 @@ func (w enterpriseWork) Enterprise(actor string) (port.EnterpriseFacts, error) {
 		return port.EnterpriseFacts{}, err
 	}
 	role, err := w.store.actorRole(w.tx, w.ref.Parent.Parent, w.ref.ID, actor, ent)
-	return port.EnterpriseFacts{Name: ent.Name, Active: !ent.Disabled, ActorIsOwner: role == "owner"}, err
+	return port.EnterpriseFacts{Active: !ent.Disabled, ActorIsOwner: role == "owner"}, err
 }
 
 type organizationLink struct {
 	enterpriseWork
-	attach func(actor string) error
+	affiliation func(actor string, change *enterprisecontract.AffiliationChange) (*enterprisecontract.OrganizationAffiliation, error)
 }
 
-func (w organizationLink) AttachForOwner(actor string) error { return w.attach(actor) }
+func (w organizationLink) AffiliationForOwner(actor string, change *enterprisecontract.AffiliationChange) (*enterprisecontract.OrganizationAffiliation, error) {
+	return w.affiliation(actor, change)
+}
 
 func (s Store) SetMemberRole(ctx context.Context, c command.MemberChange) error {
 	if !c.Valid() || !identity.ValidUserID(c.Target) || uuid.Validate(c.EnterpriseID) != nil {
@@ -249,7 +251,9 @@ func (s Store) SetMemberRole(ctx context.Context, c command.MemberChange) error 
 	}
 	root := s.DB.Collection("channels").Doc(s.Channel)
 	ref := root.Collection("enterprises").Doc(c.EnterpriseID)
-	return s.DB.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+	var denied bool
+	err := s.DB.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		denied = false
 		ent, err := firestoretx.Read[enterpriseDocument](tx, ref)
 		if status.Code(err) == codes.NotFound {
 			return enterprise.ErrNotFound
@@ -265,7 +269,14 @@ func (s Store) SetMemberRole(ctx context.Context, c command.MemberChange) error 
 			return err
 		}
 		if role != "owner" {
-			return enterprise.ErrNotFound
+			denied = true
+			rejection := ref.Collection("governanceDenials").Doc(firestorekey.Encode(c.Actor, c.RequestID, "set_enterprise_member_role"))
+			if _, err := tx.Get(rejection); err == nil {
+				return nil
+			} else if status.Code(err) != codes.NotFound {
+				return err
+			}
+			return tx.Create(rejection, map[string]any{"actorUserId": c.Actor, "action": "set_enterprise_member_role", "requestId": c.RequestID, "at": firestore.ServerTimestamp})
 		}
 		receipt := root.Collection("membershipAudits").Doc(firestorekey.Encode("enterprise_role", c.EnterpriseID, c.Actor, c.RequestID))
 		fingerprint := firestorekey.JSONDigest(c)
@@ -301,8 +312,12 @@ func (s Store) SetMemberRole(ctx context.Context, c command.MemberChange) error 
 		if err := tx.Update(ref, []firestore.Update{{Path: "membershipVersion", Value: firestore.Increment(1)}}); err != nil {
 			return err
 		}
-		return tx.Create(receipt, map[string]any{"resourceType": "enterprise", "resourceId": c.EnterpriseID, "actorUserId": c.Actor, "targetUserId": c.Target, "action": "set_enterprise_member_role", "role": c.Role, "fingerprint": fingerprint, "version": ent.MembershipVersion + 1, "at": firestore.ServerTimestamp})
+		return tx.Create(receipt, map[string]any{"resourceType": "enterprise", "resourceId": c.EnterpriseID, "actorUserId": c.Actor, "targetUserId": c.Target, "action": "set_enterprise_member_role", "requestId": c.RequestID, "role": c.Role, "fingerprint": fingerprint, "version": ent.MembershipVersion + 1, "at": firestore.ServerTimestamp})
 	})
+	if err == nil && denied {
+		return enterprise.ErrNotFound
+	}
+	return err
 }
 
 // MembershipScope reads the resource facts used for qualification in the caller's transaction.
@@ -313,8 +328,9 @@ func MembershipScope(tx *firestore.Transaction, root *firestore.DocumentRef, id 
 
 func ResourceScope(tx *firestore.Transaction, root *firestore.DocumentRef, id string) (enterprisecontract.Scope, error) {
 	var row struct {
-		Name     string `firestore:"name"`
-		Disabled bool   `firestore:"disabled"`
+		PrivateProjectsOnly bool   `firestore:"privateProjectsOnly"`
+		Name                string `firestore:"name"`
+		Disabled            bool   `firestore:"disabled"`
 	}
 	doc, err := tx.Get(root.Collection("enterprises").Doc(id))
 	if err != nil {
@@ -323,5 +339,5 @@ func ResourceScope(tx *firestore.Transaction, root *firestore.DocumentRef, id st
 	if err := doc.DataTo(&row); err != nil {
 		return enterprisecontract.Scope{}, err
 	}
-	return enterprisecontract.Scope{Name: row.Name, Disabled: row.Disabled}, nil
+	return enterprisecontract.Scope{Name: row.Name, Disabled: row.Disabled, PrivateProjectsOnly: row.PrivateProjectsOnly}, nil
 }

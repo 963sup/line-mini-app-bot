@@ -40,7 +40,7 @@ Membership 保存資源範圍內的成員資格與邀請。各領域依當前資
 ## 操作、流程與授權
 
 - **Behavior**。查詢、異動成員資格，按規則建立或接受邀請。
-- **Workflow**。從組織或團隊入口管理名單。邀請從 LINE 入口進入。
+- **Workflow**。從組織或團隊入口管理名單。組織「邀請」分頁與 LINE 私聊均可發邀，受邀者從首頁「回覆邀請」或私聊處理。
 - **Authorization**。名單與資格異動依資源權限，現任組織 Owner 須先移轉才能退出。
 
 ### 操作與責任邊界
@@ -113,7 +113,7 @@ flowchart LR
 
 ### 操作與呼叫端清冊
 
-`membership` 的公開操作涵蓋組織成員名單、退出、移除，以及團隊成員查閱與設定。組織邀請另由 `lineDispatch` 的早期指令進入。
+`membership` 的公開操作涵蓋組織成員名單、退出、移除，以及團隊成員查閱與設定。組織邀請由 Membership HTTP 路由或 `lineDispatch` 的早期指令進入。
 
 能力鍵為 `membership`。[契約清冊](../../api/contract/capabilities.json)
 
@@ -129,9 +129,9 @@ flowchart LR
 | 邀請重送與退出後再加入 | 相同邀請重送不重複建立資格或稽核。退出後只接受仍符合條件的邀請。 | [測試原始碼](../../backend/internal/business/membership/internal/adapter/firestore/invitations_test.go)中的 `TestAcceptRedeliveryPreservesMembershipAndAudit`、`TestFormalInvitationDepartureAndRejoin` |
 | 團隊成員名單與設定     | 有資格者可查閱及設定。撤權後相同請求拒絕，成員狀態保持原值。     | [TestTeamMemberHTTPRechecksRevokedParentQualification](../../backend/internal/bootstrap/team_members_test.go) 從公開路由核對名單、設定、撤權後 404 與成員狀態讀回。                                     |
 
-## 第二階段目標：邀請入口
+## 邀請入口
 
-現況、前置依賴與驗收條件見[開發清單](model/delivery_plan.md)。下列操作為第二階段目標。
+現況、前置依賴與驗收條件見[開發清單](model/delivery_plan.md)。
 
 新邀請有 targetUserId、issuerId、scope、role、issuedAt、expiresAt 與狀態。HTTP 接受者取自 Session，LINE 接受者取自已驗簽事件。新的人員邀請須綁定可解析帳號，採 GitHub 的七日接受期限；重送不延長，到期後重發建立新識別。持有邀請識別本身不構成入會資格。取消不影響已建立資格。
 

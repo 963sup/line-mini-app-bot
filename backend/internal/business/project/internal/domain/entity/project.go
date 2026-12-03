@@ -18,7 +18,7 @@ func ValidTypedOwner(kind, id string) bool {
 
 var ErrInput = errors.New("invalid project input")
 
-var ErrForbidden = errors.New("only creator may edit")
+var ErrForbidden = errors.New("project permission denied")
 
 var ErrConflict = errors.New("version conflict")
 
@@ -71,6 +71,11 @@ func (s Settings) Valid() bool {
 }
 
 type Project struct {
+	Grants                                                   []Grant
+	Visibility                                               string
+	BaseRole                                                 Role
+	ViewerRole                                               Role
+	ViewerID                                                 string
 	Settings                                                 Settings
 	ID, DefaultRepositoryID, OwnerID, Title, Body, CreatorID string
 	LinkedRepositoryIDs                                      []string
@@ -80,7 +85,9 @@ type Project struct {
 	IssueCount, CompletedIssueCount                          int64
 }
 
-func (v Project) CanEdit(actor string) bool { return actor != "" && actor == v.CreatorID }
+func (v Project) CanEdit(actor string) bool {
+	return actor != "" && actor == v.ViewerID && v.ViewerRole.CanWrite()
+}
 
 type Content struct{ Title, Body, SourceRepositoryID, CopyOwnerType, CopyOwnerID, CopyProjectID string }
 

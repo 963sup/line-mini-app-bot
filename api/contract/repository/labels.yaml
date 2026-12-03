@@ -3,14 +3,15 @@
     "/api/v1/repositories/{repositoryId}/labels": {
       "get": {
         "operationId": "listLabels",
-        "summary": "List the role-visible label catalog",
+        "summary": "List the label catalog for a repository readable by the current audience",
         "security": [
           {
             "bearerAuth": []
           },
           {
             "sessionCookie": []
-          }
+          },
+          {}
         ],
         "parameters": [
           {

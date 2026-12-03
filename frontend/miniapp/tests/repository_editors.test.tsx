@@ -21,8 +21,7 @@ const item = (overrides = {}) => ({
   dueDate: "2026-12-01",
   state: "open",
   canEdit: true,
-  creatorId: "A",
-  authorId: "A",
+  author: { handle: "alice", displayName: "Alice" },
   version: 2,
   labelIds: [],
   milestoneId: null,
@@ -471,7 +470,7 @@ test("object create retains its original retry after unknown then forbidden unde
 const comment = (overrides = {}) => ({
   id: "c".repeat(32),
   canEdit: true,
-  authorId: "A",
+  author: { handle: "alice", displayName: "Alice" },
   body: "原留言",
   version: 1,
   createdAt: "2026-11-01T00:00:00Z",
@@ -647,7 +646,7 @@ test("Wiki creation retries the same request and conflicting edits preserve the 
       title: "巡檢",
       body: "原文",
       version,
-      authorId: "A",
+      author: { handle: "alice", displayName: "Alice" },
       updatedAt: "2026-11-19T00:00:00Z",
     });
   const f = await fixture(async (req) => {
@@ -1274,6 +1273,55 @@ for (const action of ["author", "triage", "reader"] as const) {
   });
 }
 
+test("organization owner filters repository collaborators and clears stale results", async () => {
+  const member = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const guest = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const f = await fixture(
+    async (req) => {
+      const url = new URL(req.url);
+      const row = (userId: string) => ({ userId, role: "write", version: "a".repeat(64) });
+      if (url.pathname.endsWith("/collaborations"))
+        return Response.json({ items: [row(member), row(guest)] });
+      if (url.pathname === `/api/v1/repositories/${rid}/invitations`) {
+        assert.equal(req.method, "POST");
+        assert.match(req.headers.get("Idempotency-Key") ?? "", /^[0-9a-f-]{36}$/);
+        assert.deepEqual(await req.json(), { handle: "external-engineer", role: "read" });
+        return Response.json({ code: "x".repeat(43) });
+      }
+      if (url.pathname === `/api/v1/organizations/${rid}/outside-collaborators`) {
+        assert.equal(url.searchParams.get("repositoryId"), rid);
+        return Response.json({ items: [row(guest)] });
+      }
+    },
+    false,
+    false,
+    false,
+    undefined,
+    false,
+    true,
+  );
+  try {
+    await f.click("管理協作者");
+    assert.match(document.body.textContent!, new RegExp(member));
+    await act(async () => {
+      const select = [...document.querySelectorAll("select")].find((el) =>
+        [...el.options].some((o) => o.value === "outside"),
+      )!;
+      select.value = "outside";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      await flush();
+    });
+    assert.doesNotMatch(document.body.textContent!, new RegExp(member));
+    assert.match(document.body.textContent!, new RegExp(guest));
+    await f.fill("受邀者公開帳號名稱", "external-engineer");
+    await f.click("建立具名邀請");
+    assert.match(document.body.textContent!, /邀請碼 x{43}/);
+    assert.doesNotMatch(document.body.textContent!, new RegExp(member));
+  } finally {
+    await f.dispose();
+  }
+});
+
 test("repository collaboration overview lists, grants, changes and revokes through the generated client", async () => {
   const userId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
   const paths = `/api/v1/repositories/${rid}/collaborations`;
@@ -1300,8 +1348,8 @@ test("repository collaboration overview lists, grants, changes and revokes throu
       if (path === `${paths}/${userId}` && req.method === "PATCH") {
         const body = await req.json();
         assert.equal(body.expectedVersion, "a".repeat(64));
-        assert.equal(body.role, "maintain");
-        row = { userId, role: "maintain", version: "b".repeat(64) };
+        assert.equal(body.role, "admin");
+        row = { userId, role: "admin", version: "b".repeat(64) };
         return new Response(null, { status: 204 });
       }
       if (path === `${paths}/${userId}/revoke` && req.method === "POST") {
@@ -1334,10 +1382,10 @@ test("repository collaboration overview lists, grants, changes and revokes throu
     const role = document.querySelector<HTMLSelectElement>("li select[name=role]")!;
     assert.deepEqual(
       [...role.options].map((option) => option.value),
-      ["read", "triage", "moderate", "write", "maintain"],
+      ["read", "triage", "moderate", "write", "maintain", "admin"],
     );
     await act(async () => {
-      role.value = "maintain";
+      role.value = "admin";
       role.form!.requestSubmit();
       await flush();
     });
@@ -1363,7 +1411,7 @@ test("repository collaboration withholds management and clears a previously load
   const handle = async (req: Request) => {
     if (!new URL(req.url).pathname.endsWith("/collaborations")) return;
     if (++reads === 1)
-      return Response.json({ items: [{ userId, role: "admin", version: "legacy" }] });
+      return Response.json({ items: [{ userId, role: "admin", version: "a".repeat(64) }] });
     return Response.json(
       { error: { code: "not_found", message: "找不到此空間。" } },
       { status: 404 },

@@ -3,6 +3,7 @@ package labelhttp
 import (
 	"context"
 	"errors"
+	"github.com/963sup/line-mini-app-bot/internal/business/repository"
 	"mime"
 	"net/http"
 	"time"
@@ -50,7 +51,7 @@ func Register(mux *http.ServeMux, service *labelapp.Service, auth Authenticator)
 		})(next)
 		return http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "no-store")
-			user, name, ok := auth.Authenticate(w, r)
+			user, name, ok := httptransport.AuthenticatePublicRead(auth, w, r)
 			if !ok {
 				return
 			}
@@ -79,7 +80,7 @@ func Register(mux *http.ServeMux, service *labelapp.Service, auth Authenticator)
 			}
 			ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 			defer cancel()
-			validate.ServeHTTP(w, r.WithContext(authentication.WithPrincipal(ctx, authentication.Principal{ID: user, Name: name})))
+			httptransport.ServePublicRead(w, r, authentication.WithPrincipal(ctx, authentication.Principal{ID: user, Name: name}), auth, user, repository.WithDisclosure, validate)
 		}))
 	})
 }

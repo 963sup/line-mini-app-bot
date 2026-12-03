@@ -16,6 +16,7 @@ import (
 var creationKey = regexp.MustCompile(`^[A-Za-z0-9_-]{16,128}$`)
 
 type Service struct {
+	ChangeAccess          func(context.Context, projectApplicationPort.Scope, string, projectDomainEntity.AccessChange) error
 	AuthorizeOrganization func(context.Context, string, string) error
 
 	Sources projectApplicationPort.Sources
@@ -44,28 +45,55 @@ func (s *Service) authorizeOwnerScope(ctx context.Context, actor, ownerType, id 
 	return scope, projectcontract.ErrNotFound
 }
 
-func (s *Service) progress(ctx context.Context, r projectApplicationPort.Scope, p *projectDomainEntity.Project) error {
-	if p.DefaultRepositoryID == "" {
-		p.SourceAvailable = false
-		return nil
+func (s *Service) projectScope(actor, ownerType, id string) (projectApplicationPort.Scope, error) {
+	if s == nil || s.Sources == nil || s.Store == nil {
+		return projectApplicationPort.Scope{}, projectDomainEntity.ErrUnavailable
 	}
-	_, err := s.Sources.Authorize(ctx, r.Actor, p.DefaultRepositoryID, r.OwnerType, r.OwnerID)
-	if err != nil {
+	if !projectDomainEntity.ValidTypedOwner(ownerType, id) {
+		return projectApplicationPort.Scope{}, projectcontract.ErrNotFound
+	}
+	return projectApplicationPort.Scope{OwnerType: ownerType, OwnerID: id, Actor: actor}, nil
+}
+
+func (s *Service) progress(ctx context.Context, r projectApplicationPort.Scope, p *projectDomainEntity.Project) error {
+	defaultID := p.DefaultRepositoryID
+	p.SourceAvailable = false
+	p.IssueCount, p.CompletedIssueCount = 0, 0
+	if defaultID != "" {
+		_, err := s.Sources.Authorize(ctx, r.Actor, defaultID, r.OwnerType, r.OwnerID)
+		if err == nil {
+			err = s.Store.Progress(ctx, r, p)
+			if err != nil && !errors.Is(err, projectDomainEntity.ErrSourceUnavailable) {
+				return err
+			}
+		}
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			return err
 		}
-		p.SourceAvailable = false
-		p.IssueCount, p.CompletedIssueCount = 0, 0
-		return nil
+		p.SourceAvailable = err == nil
+		if !p.SourceAvailable {
+			p.DefaultRepositoryID = ""
+			p.IssueCount, p.CompletedIssueCount = 0, 0
+		}
 	}
-	p.SourceAvailable = true
-	err = s.Store.Progress(ctx, r, p)
-	if errors.Is(err, projectDomainEntity.ErrSourceUnavailable) && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
-		p.SourceAvailable = false
-		p.IssueCount, p.CompletedIssueCount = 0, 0
-		return nil
+	links := p.LinkedRepositoryIDs
+	p.LinkedRepositoryIDs = []string{}
+	for _, id := range links {
+		if id == defaultID {
+			if p.SourceAvailable {
+				p.LinkedRepositoryIDs = append(p.LinkedRepositoryIDs, id)
+			}
+			continue
+		}
+		if _, err := s.Sources.Authorize(ctx, r.Actor, id, "", ""); err != nil {
+			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				return err
+			}
+			continue
+		}
+		p.LinkedRepositoryIDs = append(p.LinkedRepositoryIDs, id)
 	}
-	return err
+	return nil
 }
 
 // committed returns the write outcome even when optional progress cannot be read.
@@ -74,6 +102,8 @@ func (s *Service) committed(ctx context.Context, r projectApplicationPort.Scope,
 		return p, err
 	}
 	if err := s.progress(ctx, r, &p); err != nil {
+		p.DefaultRepositoryID = ""
+		p.LinkedRepositoryIDs = []string{}
 		p.SourceAvailable = false
 		p.IssueCount, p.CompletedIssueCount = 0, 0
 	}
@@ -81,7 +111,7 @@ func (s *Service) committed(ctx context.Context, r projectApplicationPort.Scope,
 }
 
 func (s *Service) List(ctx context.Context, actor, ownerType, ownerID, cursor string) (projectApplicationDto.Page, error) {
-	r, e := s.authorizeOwnerScope(ctx, actor, ownerType, ownerID)
+	r, e := s.projectScope(actor, ownerType, ownerID)
 	if e != nil {
 		return projectApplicationDto.Page{}, e
 	}
@@ -101,7 +131,7 @@ func (s *Service) List(ctx context.Context, actor, ownerType, ownerID, cursor st
 }
 
 func (s *Service) Get(ctx context.Context, actor, ownerType, ownerID, id string) (projectDomainEntity.Project, error) {
-	r, e := s.authorizeOwnerScope(ctx, actor, ownerType, ownerID)
+	r, e := s.projectScope(actor, ownerType, ownerID)
 	if e != nil {
 		return projectDomainEntity.Project{}, e
 	}
@@ -143,7 +173,7 @@ func (s *Service) Create(ctx context.Context, actor, ownerType, ownerID, key str
 }
 
 func (s *Service) Update(ctx context.Context, actor, ownerType, ownerID, id string, input projectDomainEntity.Update) (projectDomainEntity.Project, error) {
-	r, e := s.authorizeOwnerScope(ctx, actor, ownerType, ownerID)
+	r, e := s.projectScope(actor, ownerType, ownerID)
 	if e != nil {
 		return projectDomainEntity.Project{}, e
 	}
@@ -226,7 +256,7 @@ func updateProject(work projectApplicationPort.UpdateWork, actor string, input p
 }
 
 func (s *Service) ListItems(ctx context.Context, actor, ownerType, ownerID, id, cursor string) (projectDomainEntity.ItemPage, error) {
-	r, e := s.authorizeOwnerScope(ctx, actor, ownerType, ownerID)
+	r, e := s.projectScope(actor, ownerType, ownerID)
 	if e != nil {
 		return projectDomainEntity.ItemPage{}, e
 	}
@@ -248,7 +278,7 @@ func (s *Service) ListItems(ctx context.Context, actor, ownerType, ownerID, id, 
 }
 
 func (s *Service) ChangeItem(ctx context.Context, actor, ownerType, ownerID, id, target string, add bool, version int64) (projectDomainEntity.Project, error) {
-	r, e := s.authorizeOwnerScope(ctx, actor, ownerType, ownerID)
+	r, e := s.projectScope(actor, ownerType, ownerID)
 	if e != nil {
 		return projectDomainEntity.Project{}, e
 	}
@@ -274,4 +304,28 @@ func (s *Service) LookupVisibleOwnerID(ctx context.Context, actor, ownerType, ow
 		return "", err
 	}
 	return item.OwnerID, nil
+}
+
+func (s *Service) ManageAccess(ctx context.Context, actor, kind, owner, id string, change *projectDomainEntity.AccessChange) (projectDomainEntity.Project, error) {
+	r, err := s.projectScope(actor, kind, owner)
+	if err != nil {
+		return projectDomainEntity.Project{}, err
+	}
+	if !projectDomainEntity.ValidID(id) {
+		return projectDomainEntity.Project{}, projectcontract.ErrNotFound
+	}
+	if change != nil {
+		if s.ChangeAccess == nil {
+			return projectDomainEntity.Project{}, projectDomainEntity.ErrUnavailable
+		}
+		return projectDomainEntity.Project{}, s.ChangeAccess(ctx, r, id, *change)
+	}
+	p, err := s.Store.Get(ctx, r, id)
+	if err != nil {
+		return projectDomainEntity.Project{}, err
+	}
+	if p.ViewerRole != projectDomainEntity.Admin {
+		return projectDomainEntity.Project{}, projectDomainEntity.ErrForbidden
+	}
+	return p, nil
 }

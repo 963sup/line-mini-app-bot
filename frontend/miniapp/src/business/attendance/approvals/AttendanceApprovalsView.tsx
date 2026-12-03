@@ -1,3 +1,4 @@
+import { useDisplayTime } from "@/identity/DisplayPreferences";
 import { FieldSet } from "@/shared/ui/field";
 import { Badge } from "@/shared/ui/badge";
 import { Item, ItemContent, ItemTitle } from "@/shared/ui/item";
@@ -11,9 +12,9 @@ import { useCallback, useRef, useState } from "react";
 import type { components } from "@repo/api-client";
 import { useSession } from "../../../identity/Session";
 import { useLatestRequest, errorMessage } from "../../../shared/http/lifecycle";
-import { displayTime } from "../../../shared/time/time";
 import { Requests, correctionStatus } from "../corrections/Requests";
 export function AttendanceApprovalsView() {
+  const displayTime = useDisplayTime();
   const { user, request } = useSession(),
     read = useLatestRequest(),
     decisionRequest = useLatestRequest(),

@@ -1,10 +1,10 @@
+import { useDisplayTime } from "@/identity/DisplayPreferences";
 import { ReadFeedback } from "@/shared/ReadFeedback";
 import React, { useCallback, useEffect, useState } from "react";
 import type { components } from "@repo/api-client";
 import { useSession } from "@/identity/Session";
 import { useLatestRequest, errorMessage } from "@/shared/http/lifecycle";
 import { PagePanel } from "@/shared/PagePanel";
-import { displayTime } from "@/shared/time/time";
 import { Card, CardHeader, CardDescription, CardContent } from "@/shared/ui/card";
 import { Skeleton } from "@/shared/ui/skeleton";
 
@@ -17,6 +17,7 @@ const metrics = [
   ["projects", "以本庫為初始來源的專案"],
 ] as const;
 export function RepositoryInsightsView({ repositoryId }: { repositoryId: string }) {
+  const displayTime = useDisplayTime();
   const { user, request } = useSession(),
     { run, cancel } = useLatestRequest();
   const [data, setData] = useState<components["schemas"]["RepositoryStatistics"] | null>(null),

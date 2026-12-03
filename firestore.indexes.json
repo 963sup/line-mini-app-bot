@@ -1,6 +1,15 @@
 {
   "indexes": [
     {
+      "collectionGroup": "membershipAudits",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "resourceType", "order": "ASCENDING" },
+        { "fieldPath": "resourceId", "order": "ASCENDING" },
+        { "fieldPath": "at", "order": "DESCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "changes",
       "queryScope": "COLLECTION_GROUP",
       "fields": [

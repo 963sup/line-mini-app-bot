@@ -10,7 +10,7 @@ import (
 )
 
 func Repositories(discovery interface {
-	ListDiscoverable(context.Context, string, string) (repocontract.DiscoveryPage, error)
+	ListPublicRepositories(context.Context, string, string) (repocontract.DiscoveryPage, error)
 }) search.Service {
-	return search.Service{Repositories: repository.Source{Discover: discovery.ListDiscoverable}}
+	return search.Service{Repositories: repository.Source{Discover: discovery.ListPublicRepositories}}
 }

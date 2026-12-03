@@ -35,13 +35,31 @@ func (h Handler) GetEnterprise(w http.ResponseWriter, r *http.Request, enterpris
 	})
 }
 
-func (h Handler) AttachEnterpriseOrganization(w http.ResponseWriter, r *http.Request, enterpriseID string) {
+func (h Handler) GetEnterpriseOrganizationAffiliation(w http.ResponseWriter, r *http.Request, enterpriseID, organizationID string) {
+	h.organizationAffiliation(w, r, enterpriseID, organizationID, false)
+}
+func (h Handler) SetEnterpriseOrganizationAffiliation(w http.ResponseWriter, r *http.Request, enterpriseID, organizationID string) {
+	h.organizationAffiliation(w, r, enterpriseID, organizationID, true)
+}
+func (h Handler) organizationAffiliation(w http.ResponseWriter, r *http.Request, enterpriseID, organizationID string, write bool) {
+	w.Header().Set("Cache-Control", "no-store")
 	h.ErrorResponses.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
-		var input publicapi.SelectOrganizationRequest
-		if err := governancehttp.Decode(r, w, &input); err != nil {
+		var change *enterprisecontract.AffiliationChange
+		if write {
+			var input publicapi.EnterpriseOrganizationAffiliationChange
+			if err := governancehttp.Decode(r, w, &input); err != nil {
+				return nil, err
+			}
+			if input.ExpectedRevision == nil || input.Attached == nil {
+				return nil, enterprise.ErrInvalid
+			}
+			change = &enterprisecontract.AffiliationChange{Attached: *input.Attached, ExpectedRevision: *input.ExpectedRevision}
+		}
+		state, err := command.OrganizationAffiliation(ctx, h.Store, user, enterpriseID, organizationID, change)
+		if err != nil {
 			return nil, err
 		}
-		return enterpriseLinkResponse(command.AttachOrganization(ctx, h.Store, user, enterpriseID, input.OrganizationId))
+		return publicapi.EnterpriseOrganizationAffiliation{Revision: state.Revision, Attached: state.Attached}, nil
 	})
 }
 

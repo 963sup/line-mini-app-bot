@@ -3,12 +3,14 @@ package milestone
 
 import (
 	"errors"
+	"github.com/963sup/line-mini-app-bot/internal/business/identity"
 	"time"
 )
 
 var ErrNotFound = errors.New("milestones not found")
 
 type Milestone struct {
+	Author                                   *identity.Attribution
 	CanEdit                                  bool
 	ID, RepositoryID, Title, Body, CreatorID string
 	Version                                  int64

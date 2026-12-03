@@ -102,13 +102,18 @@ func TestMiniAppAndInvitationShareAccount(t *testing.T) {
 	store := newMembershipStore(client, channel)
 	root := client.Collection("channels").Doc(channel)
 	orgStore := orgcomposition.New(client, channel, orgcomposition.Dependencies{OpenOrganization: membershipdb.OpenOrganization})
-	resource, err := orgStore.Create(ctx, "owner", "Org")
+	owner := uuid.NewString()
+	if _, err := client.Collection("users").Doc(owner).Set(ctx, map[string]string{"state": "active"}); err != nil {
+		t.Fatal(err)
+	}
+	resource, err := orgStore.Create(ctx, owner, "Org")
 	if err != nil {
 		t.Fatal(err)
 	}
 	org := root.Collection("organizations").Doc(resource)
 	service := store.InvitationsWithCode(func(string, string) string { return base64.RawURLEncoding.EncodeToString(make([]byte, 32)) })
-	code, err := service.Invite(ctx, "owner", "invite", org.ID)
+	handle := publishInvitee(t, client, accountID)
+	code, err := service.Invite(ctx, owner, "invite", org.ID, handle)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -418,4 +423,16 @@ func TestGroupMembershipResolvesOnlyActiveProviderBinding(t *testing.T) {
 			}
 		})
 	}
+}
+
+func publishInvitee(t *testing.T, db *firestore.Client, user string) string {
+	t.Helper()
+	handle := "p-" + uuid.NewString()
+	if _, err := db.Collection("users").Doc(user).Update(t.Context(), []firestore.Update{{Path: "profile", Value: map[string]any{"handle": handle, "displayName": "Invitee", "visible": true, "revision": 1}}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Collection("profileHandles").Doc(handle).Create(t.Context(), map[string]string{"userId": user}); err != nil {
+		t.Fatal(err)
+	}
+	return handle
 }

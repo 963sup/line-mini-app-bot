@@ -9,8 +9,8 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/business/enterprise/internal/application/port"
 )
 
-func AttachOrganization(ctx context.Context, store port.Store, actor, id, organizationID string) (*enterprisedto.Link, error) {
-	return store.RunOrganizationLink(ctx, id, organizationID, func(work port.OrganizationLink) (*enterprisedto.Link, error) {
+func OrganizationAffiliation(ctx context.Context, store port.Store, actor, id, organizationID string, change *enterprisedto.AffiliationChange) (*enterprisedto.OrganizationAffiliation, error) {
+	return store.RunOrganizationLink(ctx, id, organizationID, func(work port.OrganizationLink) (*enterprisedto.OrganizationAffiliation, error) {
 		ent, err := work.Enterprise(actor)
 		if err != nil {
 			return nil, err
@@ -18,9 +18,6 @@ func AttachOrganization(ctx context.Context, store port.Store, actor, id, organi
 		if !ent.Active || !ent.ActorIsOwner {
 			return nil, enterprise.ErrNotFound
 		}
-		if err := work.AttachForOwner(actor); err != nil {
-			return nil, err
-		}
-		return &enterprisedto.Link{ID: id, Name: ent.Name}, nil
+		return work.AffiliationForOwner(actor, change)
 	})
 }

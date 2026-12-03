@@ -46,15 +46,36 @@ func (e APIErrorErrorConflictReason) Valid() bool {
 	}
 }
 
+// Defines values for AccountPreferencesLocale.
+const (
+	AccountPreferencesLocaleEnUS AccountPreferencesLocale = "en-US"
+	AccountPreferencesLocaleZhTW AccountPreferencesLocale = "zh-TW"
+)
+
+// Valid indicates whether the value is a known member of the AccountPreferencesLocale enum.
+func (e AccountPreferencesLocale) Valid() bool {
+	switch e {
+	case AccountPreferencesLocaleEnUS:
+		return true
+	case AccountPreferencesLocaleZhTW:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AuditHistoryStatus.
 const (
-	AuditHistoryStatusUnavailable AuditHistoryStatus = "unavailable"
+	ScopeAuditHistoryStatusAvailable   AuditHistoryStatus = "available"
+	ScopeAuditHistoryStatusUnavailable AuditHistoryStatus = "unavailable"
 )
 
 // Valid indicates whether the value is a known member of the AuditHistoryStatus enum.
 func (e AuditHistoryStatus) Valid() bool {
 	switch e {
-	case AuditHistoryStatusUnavailable:
+	case ScopeAuditHistoryStatusAvailable:
+		return true
+	case ScopeAuditHistoryStatusUnavailable:
 		return true
 	default:
 		return false
@@ -475,6 +496,87 @@ func (e ObjectUpdateStatus) Valid() bool {
 	}
 }
 
+// Defines values for OrganizationBaseRole.
+const (
+	OrganizationBaseRoleAdmin OrganizationBaseRole = "admin"
+	OrganizationBaseRoleNone  OrganizationBaseRole = "none"
+	OrganizationBaseRoleRead  OrganizationBaseRole = "read"
+	OrganizationBaseRoleWrite OrganizationBaseRole = "write"
+)
+
+// Valid indicates whether the value is a known member of the OrganizationBaseRole enum.
+func (e OrganizationBaseRole) Valid() bool {
+	switch e {
+	case OrganizationBaseRoleAdmin:
+		return true
+	case OrganizationBaseRoleNone:
+		return true
+	case OrganizationBaseRoleRead:
+		return true
+	case OrganizationBaseRoleWrite:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PreferencesPatchLocale.
+const (
+	PreferencesPatchLocaleEnUS PreferencesPatchLocale = "en-US"
+	PreferencesPatchLocaleZhTW PreferencesPatchLocale = "zh-TW"
+)
+
+// Valid indicates whether the value is a known member of the PreferencesPatchLocale enum.
+func (e PreferencesPatchLocale) Valid() bool {
+	switch e {
+	case PreferencesPatchLocaleEnUS:
+		return true
+	case PreferencesPatchLocaleZhTW:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectBaseRole.
+const (
+	ProjectBaseRoleNone  ProjectBaseRole = "none"
+	ProjectBaseRoleRead  ProjectBaseRole = "read"
+	ProjectBaseRoleWrite ProjectBaseRole = "write"
+)
+
+// Valid indicates whether the value is a known member of the ProjectBaseRole enum.
+func (e ProjectBaseRole) Valid() bool {
+	switch e {
+	case ProjectBaseRoleNone:
+		return true
+	case ProjectBaseRoleRead:
+		return true
+	case ProjectBaseRoleWrite:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectGrantSubjectType.
+const (
+	ProjectGrantSubjectTypeTeam ProjectGrantSubjectType = "team"
+	ProjectGrantSubjectTypeUser ProjectGrantSubjectType = "user"
+)
+
+// Valid indicates whether the value is a known member of the ProjectGrantSubjectType enum.
+func (e ProjectGrantSubjectType) Valid() bool {
+	switch e {
+	case ProjectGrantSubjectTypeTeam:
+		return true
+	case ProjectGrantSubjectTypeUser:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProjectItemState.
 const (
 	ProjectItemStateCompleted  ProjectItemState = "completed"
@@ -519,19 +621,19 @@ func (e ProjectItemStatus) Valid() bool {
 
 // Defines values for ProjectReferenceInspectionMode.
 const (
-	HistoryOnly   ProjectReferenceInspectionMode = "history_only"
-	None          ProjectReferenceInspectionMode = "none"
-	SubmitIfEmpty ProjectReferenceInspectionMode = "submit_if_empty"
+	ProjectReferenceInspectionModeHistoryOnly   ProjectReferenceInspectionMode = "history_only"
+	ProjectReferenceInspectionModeNone          ProjectReferenceInspectionMode = "none"
+	ProjectReferenceInspectionModeSubmitIfEmpty ProjectReferenceInspectionMode = "submit_if_empty"
 )
 
 // Valid indicates whether the value is a known member of the ProjectReferenceInspectionMode enum.
 func (e ProjectReferenceInspectionMode) Valid() bool {
 	switch e {
-	case HistoryOnly:
+	case ProjectReferenceInspectionModeHistoryOnly:
 		return true
-	case None:
+	case ProjectReferenceInspectionModeNone:
 		return true
-	case SubmitIfEmpty:
+	case ProjectReferenceInspectionModeSubmitIfEmpty:
 		return true
 	default:
 		return false
@@ -580,6 +682,45 @@ func (e ProjectReferenceAdditionSourceType) Valid() bool {
 	}
 }
 
+// Defines values for ProjectRole.
+const (
+	ProjectRoleAdmin ProjectRole = "admin"
+	ProjectRoleRead  ProjectRole = "read"
+	ProjectRoleWrite ProjectRole = "write"
+)
+
+// Valid indicates whether the value is a known member of the ProjectRole enum.
+func (e ProjectRole) Valid() bool {
+	switch e {
+	case ProjectRoleAdmin:
+		return true
+	case ProjectRoleRead:
+		return true
+	case ProjectRoleWrite:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectVisibility.
+const (
+	ProjectVisibilityPrivate ProjectVisibility = "private"
+	ProjectVisibilityPublic  ProjectVisibility = "public"
+)
+
+// Valid indicates whether the value is a known member of the ProjectVisibility enum.
+func (e ProjectVisibility) Valid() bool {
+	switch e {
+	case ProjectVisibilityPrivate:
+		return true
+	case ProjectVisibilityPublic:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RepositoryOwnerType.
 const (
 	RepositoryOwnerTypeORGANIZATION RepositoryOwnerType = "ORGANIZATION"
@@ -601,7 +742,7 @@ func (e RepositoryOwnerType) Valid() bool {
 // Defines values for RepositoryStatus.
 const (
 	RepositoryStatusACTIVE   RepositoryStatus = "ACTIVE"
-	RepositoryStatusINACTIVE RepositoryStatus = "INACTIVE"
+	RepositoryStatusARCHIVED RepositoryStatus = "ARCHIVED"
 )
 
 // Valid indicates whether the value is a known member of the RepositoryStatus enum.
@@ -609,7 +750,7 @@ func (e RepositoryStatus) Valid() bool {
 	switch e {
 	case RepositoryStatusACTIVE:
 		return true
-	case RepositoryStatusINACTIVE:
+	case RepositoryStatusARCHIVED:
 		return true
 	default:
 		return false
@@ -648,6 +789,7 @@ func (e RepositoryCollaborationRole) Valid() bool {
 
 // Defines values for RepositoryCollaborationGrantRole.
 const (
+	RepositoryCollaborationGrantRoleAdmin    RepositoryCollaborationGrantRole = "admin"
 	RepositoryCollaborationGrantRoleMaintain RepositoryCollaborationGrantRole = "maintain"
 	RepositoryCollaborationGrantRoleModerate RepositoryCollaborationGrantRole = "moderate"
 	RepositoryCollaborationGrantRoleRead     RepositoryCollaborationGrantRole = "read"
@@ -658,6 +800,8 @@ const (
 // Valid indicates whether the value is a known member of the RepositoryCollaborationGrantRole enum.
 func (e RepositoryCollaborationGrantRole) Valid() bool {
 	switch e {
+	case RepositoryCollaborationGrantRoleAdmin:
+		return true
 	case RepositoryCollaborationGrantRoleMaintain:
 		return true
 	case RepositoryCollaborationGrantRoleModerate:
@@ -675,6 +819,7 @@ func (e RepositoryCollaborationGrantRole) Valid() bool {
 
 // Defines values for RepositoryCollaborationRoleChangeRole.
 const (
+	RepositoryCollaborationRoleChangeRoleAdmin    RepositoryCollaborationRoleChangeRole = "admin"
 	RepositoryCollaborationRoleChangeRoleMaintain RepositoryCollaborationRoleChangeRole = "maintain"
 	RepositoryCollaborationRoleChangeRoleModerate RepositoryCollaborationRoleChangeRole = "moderate"
 	RepositoryCollaborationRoleChangeRoleRead     RepositoryCollaborationRoleChangeRole = "read"
@@ -685,6 +830,8 @@ const (
 // Valid indicates whether the value is a known member of the RepositoryCollaborationRoleChangeRole enum.
 func (e RepositoryCollaborationRoleChangeRole) Valid() bool {
 	switch e {
+	case RepositoryCollaborationRoleChangeRoleAdmin:
+		return true
 	case RepositoryCollaborationRoleChangeRoleMaintain:
 		return true
 	case RepositoryCollaborationRoleChangeRoleModerate:
@@ -694,6 +841,162 @@ func (e RepositoryCollaborationRoleChangeRole) Valid() bool {
 	case RepositoryCollaborationRoleChangeRoleTriage:
 		return true
 	case RepositoryCollaborationRoleChangeRoleWrite:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RepositoryInvitationTargetRole.
+const (
+	RepositoryInvitationTargetRoleAdmin    RepositoryInvitationTargetRole = "admin"
+	RepositoryInvitationTargetRoleMaintain RepositoryInvitationTargetRole = "maintain"
+	RepositoryInvitationTargetRoleModerate RepositoryInvitationTargetRole = "moderate"
+	RepositoryInvitationTargetRoleRead     RepositoryInvitationTargetRole = "read"
+	RepositoryInvitationTargetRoleTriage   RepositoryInvitationTargetRole = "triage"
+	RepositoryInvitationTargetRoleWrite    RepositoryInvitationTargetRole = "write"
+)
+
+// Valid indicates whether the value is a known member of the RepositoryInvitationTargetRole enum.
+func (e RepositoryInvitationTargetRole) Valid() bool {
+	switch e {
+	case RepositoryInvitationTargetRoleAdmin:
+		return true
+	case RepositoryInvitationTargetRoleMaintain:
+		return true
+	case RepositoryInvitationTargetRoleModerate:
+		return true
+	case RepositoryInvitationTargetRoleRead:
+		return true
+	case RepositoryInvitationTargetRoleTriage:
+		return true
+	case RepositoryInvitationTargetRoleWrite:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RepositoryTeamGrantChangeRole.
+const (
+	RepositoryTeamGrantChangeRoleAdmin    RepositoryTeamGrantChangeRole = "admin"
+	RepositoryTeamGrantChangeRoleMaintain RepositoryTeamGrantChangeRole = "maintain"
+	RepositoryTeamGrantChangeRoleModerate RepositoryTeamGrantChangeRole = "moderate"
+	RepositoryTeamGrantChangeRoleRead     RepositoryTeamGrantChangeRole = "read"
+	RepositoryTeamGrantChangeRoleTriage   RepositoryTeamGrantChangeRole = "triage"
+	RepositoryTeamGrantChangeRoleWrite    RepositoryTeamGrantChangeRole = "write"
+)
+
+// Valid indicates whether the value is a known member of the RepositoryTeamGrantChangeRole enum.
+func (e RepositoryTeamGrantChangeRole) Valid() bool {
+	switch e {
+	case RepositoryTeamGrantChangeRoleAdmin:
+		return true
+	case RepositoryTeamGrantChangeRoleMaintain:
+		return true
+	case RepositoryTeamGrantChangeRoleModerate:
+		return true
+	case RepositoryTeamGrantChangeRoleRead:
+		return true
+	case RepositoryTeamGrantChangeRoleTriage:
+		return true
+	case RepositoryTeamGrantChangeRoleWrite:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RepositoryTeamGrantOptionRole.
+const (
+	RepositoryTeamGrantOptionRoleAdmin    RepositoryTeamGrantOptionRole = "admin"
+	RepositoryTeamGrantOptionRoleMaintain RepositoryTeamGrantOptionRole = "maintain"
+	RepositoryTeamGrantOptionRoleModerate RepositoryTeamGrantOptionRole = "moderate"
+	RepositoryTeamGrantOptionRoleRead     RepositoryTeamGrantOptionRole = "read"
+	RepositoryTeamGrantOptionRoleTriage   RepositoryTeamGrantOptionRole = "triage"
+	RepositoryTeamGrantOptionRoleWrite    RepositoryTeamGrantOptionRole = "write"
+)
+
+// Valid indicates whether the value is a known member of the RepositoryTeamGrantOptionRole enum.
+func (e RepositoryTeamGrantOptionRole) Valid() bool {
+	switch e {
+	case RepositoryTeamGrantOptionRoleAdmin:
+		return true
+	case RepositoryTeamGrantOptionRoleMaintain:
+		return true
+	case RepositoryTeamGrantOptionRoleModerate:
+		return true
+	case RepositoryTeamGrantOptionRoleRead:
+		return true
+	case RepositoryTeamGrantOptionRoleTriage:
+		return true
+	case RepositoryTeamGrantOptionRoleWrite:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RepositoryTeamGrantSourceRole.
+const (
+	RepositoryTeamGrantSourceRoleAdmin    RepositoryTeamGrantSourceRole = "admin"
+	RepositoryTeamGrantSourceRoleMaintain RepositoryTeamGrantSourceRole = "maintain"
+	RepositoryTeamGrantSourceRoleModerate RepositoryTeamGrantSourceRole = "moderate"
+	RepositoryTeamGrantSourceRoleRead     RepositoryTeamGrantSourceRole = "read"
+	RepositoryTeamGrantSourceRoleTriage   RepositoryTeamGrantSourceRole = "triage"
+	RepositoryTeamGrantSourceRoleWrite    RepositoryTeamGrantSourceRole = "write"
+)
+
+// Valid indicates whether the value is a known member of the RepositoryTeamGrantSourceRole enum.
+func (e RepositoryTeamGrantSourceRole) Valid() bool {
+	switch e {
+	case RepositoryTeamGrantSourceRoleAdmin:
+		return true
+	case RepositoryTeamGrantSourceRoleMaintain:
+		return true
+	case RepositoryTeamGrantSourceRoleModerate:
+		return true
+	case RepositoryTeamGrantSourceRoleRead:
+		return true
+	case RepositoryTeamGrantSourceRoleTriage:
+		return true
+	case RepositoryTeamGrantSourceRoleWrite:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RepositoryVisibility.
+const (
+	RepositoryVisibilityInternal RepositoryVisibility = "internal"
+	RepositoryVisibilityPrivate  RepositoryVisibility = "private"
+	RepositoryVisibilityPublic   RepositoryVisibility = "public"
+)
+
+// Valid indicates whether the value is a known member of the RepositoryVisibility enum.
+func (e RepositoryVisibility) Valid() bool {
+	switch e {
+	case RepositoryVisibilityInternal:
+		return true
+	case RepositoryVisibilityPrivate:
+		return true
+	case RepositoryVisibilityPublic:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TeamAuditHistoryStatus.
+const (
+	AuditHistoryStatusUnavailable TeamAuditHistoryStatus = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the TeamAuditHistoryStatus enum.
+func (e TeamAuditHistoryStatus) Valid() bool {
+	switch e {
+	case AuditHistoryStatusUnavailable:
 		return true
 	default:
 		return false
@@ -966,6 +1269,16 @@ type APIError struct {
 // APIErrorErrorConflictReason Optional reason for a Wiki conflict. The top-level error code remains conflict.
 type APIErrorErrorConflictReason string
 
+// AccountPreferences defines model for AccountPreferences.
+type AccountPreferences struct {
+	Locale   AccountPreferencesLocale `json:"locale"`
+	Revision int64                    `json:"revision"`
+	TimeZone string                   `json:"timeZone"`
+}
+
+// AccountPreferencesLocale defines model for AccountPreferences.Locale.
+type AccountPreferencesLocale string
+
 // AttendanceDailyHeadcount defines model for AttendanceDailyHeadcount.
 type AttendanceDailyHeadcount struct {
 	AsOf  time.Time `json:"asOf"`
@@ -994,8 +1307,50 @@ type AttendanceRecord struct {
 	WorktimeStatus *string `json:"WorktimeStatus,omitempty"`
 }
 
+// AuditEvent defines model for AuditEvent.
+type AuditEvent struct {
+	Action               string    `json:"action"`
+	Actor                string    `json:"actor"`
+	At                   time.Time `json:"at"`
+	EnterpriseId         *string   `json:"enterpriseId,omitempty"`
+	Id                   string    `json:"id"`
+	PreviousEnterpriseId *string   `json:"previousEnterpriseId,omitempty"`
+	PreviousRole         *string   `json:"previousRole,omitempty"`
+	PreviousVisibility   *string   `json:"previousVisibility,omitempty"`
+	RequestId            *string   `json:"requestId,omitempty"`
+	Resource             string    `json:"resource"`
+	Result               string    `json:"result"`
+	Revision             *int64    `json:"revision,omitempty"`
+	Role                 *string   `json:"role,omitempty"`
+	ScopeId              string    `json:"scopeId"`
+	ScopeType            string    `json:"scopeType"`
+	Visibility           *string   `json:"visibility,omitempty"`
+}
+
+// AuditExport defines model for AuditExport.
+type AuditExport struct {
+	Count     int       `json:"count"`
+	ExpiresAt time.Time `json:"expiresAt"`
+	Id        string    `json:"id"`
+	Watermark time.Time `json:"watermark"`
+}
+
+// AuditExportRange defines model for AuditExportRange.
+type AuditExportRange struct {
+	Action    *string   `json:"action,omitempty"`
+	From      time.Time `json:"from"`
+	RequestId *string   `json:"requestId,omitempty"`
+	Until     time.Time `json:"until"`
+}
+
 // AuditHistoryStatus Availability of the audit history reader for this visible scope. Unavailable does not mean there have been no changes.
 type AuditHistoryStatus string
+
+// AuditPage defines model for AuditPage.
+type AuditPage struct {
+	Events     []AuditEvent `json:"events"`
+	NextCursor *string      `json:"nextCursor,omitempty"`
+}
 
 // Calculation defines model for Calculation.
 type Calculation struct {
@@ -1131,8 +1486,8 @@ type CurrentUser struct {
 
 // Discussion defines model for Discussion.
 type Discussion struct {
-	AuthorId string `json:"authorId"`
-	Body     string `json:"body"`
+	Author *PublicAttribution `json:"author,omitempty"`
+	Body   string             `json:"body"`
 
 	// CanEdit Whether the authenticated actor may edit the content. Writes recheck authorization.
 	CanEdit   bool      `json:"canEdit"`
@@ -1150,8 +1505,8 @@ type Discussion struct {
 
 // DiscussionComment defines model for DiscussionComment.
 type DiscussionComment struct {
-	AuthorId string `json:"authorId"`
-	Body     string `json:"body"`
+	Author *PublicAttribution `json:"author,omitempty"`
+	Body   string             `json:"body"`
 
 	// CanEdit Whether the authenticated actor may edit the content. Writes recheck authorization.
 	CanEdit      bool      `json:"canEdit"`
@@ -1231,15 +1586,27 @@ type Enterprise struct {
 
 // EnterpriseLink defines model for EnterpriseLink.
 type EnterpriseLink struct {
-	// AuditHistoryStatus Availability of the audit history reader for this visible scope. Unavailable does not mean there have been no changes.
-	AuditHistoryStatus *AuditHistoryStatus `json:"auditHistoryStatus,omitempty"`
-	Id                 string              `json:"id"`
-	Name               string              `json:"name"`
+	// AuditHistoryStatus Team audit history availability.
+	AuditHistoryStatus *TeamAuditHistoryStatus `json:"auditHistoryStatus,omitempty"`
+	Id                 string                  `json:"id"`
+	Name               string                  `json:"name"`
 }
 
 // EnterpriseMembershipState defines model for EnterpriseMembershipState.
 type EnterpriseMembershipState struct {
 	Version int64 `json:"version"`
+}
+
+// EnterpriseOrganizationAffiliation defines model for EnterpriseOrganizationAffiliation.
+type EnterpriseOrganizationAffiliation struct {
+	Attached bool  `json:"attached"`
+	Revision int64 `json:"revision"`
+}
+
+// EnterpriseOrganizationAffiliationChange defines model for EnterpriseOrganizationAffiliationChange.
+type EnterpriseOrganizationAffiliationChange struct {
+	Attached         *bool  `json:"attached"`
+	ExpectedRevision *int64 `json:"expectedRevision"`
 }
 
 // EnterpriseRoleChange defines model for EnterpriseRoleChange.
@@ -1326,11 +1693,22 @@ type Interval struct {
 	Start time.Time `json:"Start"`
 }
 
+// InvitationHandle defines model for InvitationHandle.
+type InvitationHandle struct {
+	Handle string `json:"handle"`
+}
+
+// InvitationSecret defines model for InvitationSecret.
+type InvitationSecret struct {
+	Code string `json:"code"`
+}
+
 // Issue defines model for Issue.
 type Issue struct {
 	// AssigneeId Repository reader user ID. Omit to preserve assignment; an empty string clears it.
-	AssigneeId *string `json:"assigneeId,omitempty"`
-	Body       string  `json:"body"`
+	AssigneeId *string            `json:"assigneeId,omitempty"`
+	Author     *PublicAttribution `json:"author,omitempty"`
+	Body       string             `json:"body"`
 
 	// CanEdit Whether the authenticated actor may edit the content. Writes recheck authorization.
 	CanEdit bool `json:"canEdit"`
@@ -1338,7 +1716,6 @@ type Issue struct {
 	// CloseReason Reason for closing. Absent for legacy closures without a recorded reason.
 	CloseReason *string   `json:"closeReason,omitempty"`
 	CreatedAt   time.Time `json:"createdAt"`
-	CreatorId   string    `json:"creatorId"`
 	Id          string    `json:"id"`
 
 	// LabelIds Same-repository label IDs. Update omission preserves existing references; [] clears them. Updates require repository contribution rights and expectedVersion.
@@ -1537,7 +1914,8 @@ type LeaveSubmissionKind string
 
 // Milestone defines model for Milestone.
 type Milestone struct {
-	Body string `json:"body"`
+	Author *PublicAttribution `json:"author,omitempty"`
+	Body   string             `json:"body"`
 
 	// CanEdit Whether the authenticated actor may edit the content. Writes recheck authorization.
 	CanEdit             bool  `json:"canEdit"`
@@ -1546,7 +1924,6 @@ type Milestone struct {
 	// CompletionPercent Rounded percent of closed issues, including those closed as not planned. Omitted when there are no issues.
 	CompletionPercent *int      `json:"completionPercent,omitempty"`
 	CreatedAt         time.Time `json:"createdAt"`
-	CreatorId         string    `json:"creatorId"`
 
 	// DueDate Calendar date YYYY-MM-DD or empty; no timezone conversion
 	DueDate      string         `json:"dueDate"`
@@ -1926,6 +2303,21 @@ type Organization struct {
 	OrganizationId string `json:"organizationId"`
 }
 
+// OrganizationBasePermission defines model for OrganizationBasePermission.
+type OrganizationBasePermission struct {
+	Role    OrganizationBaseRole `json:"role"`
+	Version int64                `json:"version"`
+}
+
+// OrganizationBasePermissionUpdate defines model for OrganizationBasePermissionUpdate.
+type OrganizationBasePermissionUpdate struct {
+	ExpectedVersion int64                `json:"expectedVersion"`
+	Role            OrganizationBaseRole `json:"role"`
+}
+
+// OrganizationBaseRole defines model for OrganizationBaseRole.
+type OrganizationBaseRole string
+
 // OrganizationContext defines model for OrganizationContext.
 type OrganizationContext struct {
 	CanCreateEnterprise bool                  `json:"canCreateEnterprise"`
@@ -1976,10 +2368,10 @@ type OrganizationOwners struct {
 
 // OrganizationTeamOption defines model for OrganizationTeamOption.
 type OrganizationTeamOption struct {
-	// AuditHistoryStatus Availability of the audit history reader for this visible scope. Unavailable does not mean there have been no changes.
-	AuditHistoryStatus AuditHistoryStatus `json:"auditHistoryStatus"`
-	ManagementScope    string             `json:"managementScope"`
-	Name               string             `json:"name"`
+	// AuditHistoryStatus Team audit history availability.
+	AuditHistoryStatus TeamAuditHistoryStatus `json:"auditHistoryStatus"`
+	ManagementScope    string                 `json:"managementScope"`
+	Name               string                 `json:"name"`
 
 	// TeamId Independent Team UUID.
 	TeamId string `json:"teamId"`
@@ -1990,6 +2382,15 @@ type OrganizationTeamsResponse struct {
 	// CanBindTeam Whether the actor may activate a Team for this organization. The write also checks the selected group.
 	CanBindTeam bool                     `json:"canBindTeam"`
 	Teams       []OrganizationTeamOption `json:"teams"`
+}
+
+// OwnProfile defines model for OwnProfile.
+type OwnProfile struct {
+	Bio         string `json:"bio"`
+	DisplayName string `json:"displayName"`
+	Handle      string `json:"handle"`
+	Revision    int64  `json:"revision"`
+	Visible     bool   `json:"visible"`
 }
 
 // OwnerId defines model for OwnerId.
@@ -2007,6 +2408,18 @@ type OwnerProjectCreation struct {
 	Title               string  `json:"title"`
 }
 
+// PendingInvitation defines model for PendingInvitation.
+type PendingInvitation struct {
+	ExpiresAt time.Time `json:"expiresAt"`
+	Id        string    `json:"id"`
+	Target    string    `json:"target"`
+}
+
+// PendingInvitations defines model for PendingInvitations.
+type PendingInvitations struct {
+	Invitations []PendingInvitation `json:"invitations"`
+}
+
 // PopplerDocument defines model for PopplerDocument.
 type PopplerDocument struct {
 	Data     []byte `json:"data"`
@@ -2018,28 +2431,67 @@ type PopplerText struct {
 	Text string `json:"text"`
 }
 
+// PreferencesPatch defines model for PreferencesPatch.
+type PreferencesPatch struct {
+	ExpectedRevision int64                   `json:"expectedRevision"`
+	Locale           *PreferencesPatchLocale `json:"locale,omitempty"`
+	TimeZone         *string                 `json:"timeZone,omitempty"`
+}
+
+// PreferencesPatchLocale defines model for PreferencesPatch.Locale.
+type PreferencesPatchLocale string
+
+// ProfileUpdate defines model for ProfileUpdate.
+type ProfileUpdate struct {
+	Bio              string `json:"bio"`
+	DisplayName      string `json:"displayName"`
+	ExpectedRevision int64  `json:"expectedRevision"`
+	Handle           string `json:"handle"`
+	Visible          bool   `json:"visible"`
+}
+
 // Project defines model for Project.
 type Project struct {
 	Body string `json:"body"`
 
 	// CanEdit Whether the authenticated actor may edit the content. Writes recheck authorization.
 	CanEdit             bool             `json:"canEdit"`
+	CanManage           bool             `json:"canManage,omitempty"`
 	CompletedIssueCount int64            `json:"completedIssueCount"`
 	CreatedAt           time.Time        `json:"createdAt"`
-	CreatorId           string           `json:"creatorId"`
+	CreatorId           string           `json:"creatorId,omitempty"`
 	DefaultRepositoryId *string          `json:"defaultRepositoryId,omitempty"`
 	Id                  string           `json:"id"`
 	IssueCount          int64            `json:"issueCount"`
 	LinkedRepositoryIds *[]string        `json:"linkedRepositoryIds,omitempty"`
-	OwnerId             OwnerId          `json:"ownerId"`
+	OwnerId             *OwnerId         `json:"ownerId,omitempty"`
 	Settings            *ProjectSettings `json:"settings,omitempty"`
 
 	// SourceAvailable False means source counts/details are unavailable; numeric count fields must not be shown as observed zero.
-	SourceAvailable *bool     `json:"sourceAvailable,omitempty"`
-	Title           string    `json:"title"`
-	UpdatedAt       time.Time `json:"updatedAt"`
-	Version         int64     `json:"version"`
+	SourceAvailable *bool              `json:"sourceAvailable,omitempty"`
+	Title           string             `json:"title"`
+	UpdatedAt       time.Time          `json:"updatedAt"`
+	Version         int64              `json:"version"`
+	Visibility      *ProjectVisibility `json:"visibility,omitempty"`
 }
+
+// ProjectAccessSettings defines model for ProjectAccessSettings.
+type ProjectAccessSettings struct {
+	BaseRole   ProjectBaseRole   `json:"baseRole"`
+	Grants     []ProjectGrant    `json:"grants"`
+	Version    int64             `json:"version"`
+	Visibility ProjectVisibility `json:"visibility"`
+}
+
+// ProjectAccessUpdate defines model for ProjectAccessUpdate.
+type ProjectAccessUpdate struct {
+	BaseRole        ProjectBaseRole   `json:"baseRole"`
+	ExpectedVersion int64             `json:"expectedVersion"`
+	Visibility      ProjectVisibility `json:"visibility"`
+}
+
+// ProjectBaseRole defines model for ProjectBaseRole.
+type ProjectBaseRole string
 
 // ProjectField defines model for ProjectField.
 type ProjectField struct {
@@ -2047,6 +2499,22 @@ type ProjectField struct {
 	Name    string   `json:"name"`
 	Options []string `json:"options"`
 }
+
+// ProjectGrant defines model for ProjectGrant.
+type ProjectGrant struct {
+	Role        ProjectRole             `json:"role"`
+	SubjectId   string                  `json:"subjectId"`
+	SubjectType ProjectGrantSubjectType `json:"subjectType"`
+}
+
+// ProjectGrantAssignment defines model for ProjectGrantAssignment.
+type ProjectGrantAssignment struct {
+	ExpectedVersion int64       `json:"expectedVersion"`
+	Role            ProjectRole `json:"role"`
+}
+
+// ProjectGrantSubjectType defines model for ProjectGrantSubjectType.
+type ProjectGrantSubjectType string
 
 // ProjectItem defines model for ProjectItem.
 type ProjectItem struct {
@@ -2130,6 +2598,9 @@ type ProjectReferenceState struct {
 	Present bool `json:"present"`
 }
 
+// ProjectRole defines model for ProjectRole.
+type ProjectRole string
+
 // ProjectSettings defines model for ProjectSettings.
 type ProjectSettings struct {
 	Fields []ProjectField `json:"fields"`
@@ -2155,6 +2626,22 @@ type ProjectView struct {
 	FieldId string `json:"fieldId"`
 	Id      string `json:"id"`
 	Name    string `json:"name"`
+}
+
+// ProjectVisibility defines model for ProjectVisibility.
+type ProjectVisibility string
+
+// PublicAttribution defines model for PublicAttribution.
+type PublicAttribution struct {
+	DisplayName string `json:"displayName"`
+	Handle      string `json:"handle"`
+}
+
+// PublicProfile defines model for PublicProfile.
+type PublicProfile struct {
+	Bio         string `json:"bio"`
+	DisplayName string `json:"displayName"`
+	Handle      string `json:"handle"`
 }
 
 // PunchPreflightRequest defines model for PunchPreflightRequest.
@@ -2190,6 +2677,8 @@ type RecordPage struct {
 // Repository defines model for Repository.
 type Repository struct {
 	Address                     *RepositoryAddress `json:"address,omitempty"`
+	ArchiveReason               *string            `json:"archiveReason,omitempty"`
+	CanChangeArchive            *bool              `json:"canChangeArchive,omitempty"`
 	CanEditAddress              *bool              `json:"canEditAddress,omitempty"`
 	CanManageBinding            *bool              `json:"canManageBinding,omitempty"`
 	CanManageLabels             *bool              `json:"canManageLabels,omitempty"`
@@ -2234,9 +2723,21 @@ type RepositoryAddressUpdate struct {
 	ExpectedVersion int64             `json:"expectedVersion"`
 }
 
+// RepositoryArchiveChange defines model for RepositoryArchiveChange.
+type RepositoryArchiveChange struct {
+	Archived        *bool `json:"archived"`
+	ExpectedVersion int64 `json:"expectedVersion"`
+
+	// FullName Exact ownerId/slug displayed for confirmation.
+	FullName string `json:"fullName"`
+
+	// Reason Required on archive, empty on unarchive.
+	Reason string `json:"reason"`
+}
+
 // RepositoryCollaboration defines model for RepositoryCollaboration.
 type RepositoryCollaboration struct {
-	// Role Existing organization grants may contain the historical admin role.
+	// Role Organization repositories support delegated administrators. Personal repositories support write access.
 	Role   RepositoryCollaborationRole `json:"role"`
 	UserId string                      `json:"userId"`
 
@@ -2244,7 +2745,7 @@ type RepositoryCollaboration struct {
 	Version string `json:"version"`
 }
 
-// RepositoryCollaborationRole Existing organization grants may contain the historical admin role.
+// RepositoryCollaborationRole Organization repositories support delegated administrators. Personal repositories support write access.
 type RepositoryCollaborationRole string
 
 // RepositoryCollaborationGrant defines model for RepositoryCollaborationGrant.
@@ -2290,11 +2791,27 @@ type RepositoryCollaborationRoleChange struct {
 // RepositoryCollaborationRoleChangeRole Personal repositories accept write only.
 type RepositoryCollaborationRoleChangeRole string
 
+// RepositoryInvitationTarget defines model for RepositoryInvitationTarget.
+type RepositoryInvitationTarget struct {
+	Handle string                         `json:"handle"`
+	Role   RepositoryInvitationTargetRole `json:"role"`
+}
+
+// RepositoryInvitationTargetRole defines model for RepositoryInvitationTarget.Role.
+type RepositoryInvitationTargetRole string
+
 // RepositoryNameUpdate defines model for RepositoryNameUpdate.
 type RepositoryNameUpdate struct {
 	ExpectedVersion int64          `json:"expectedVersion"`
 	Name            string         `json:"name"`
 	Slug            RepositorySlug `json:"slug"`
+}
+
+// RepositoryOverview defines model for RepositoryOverview.
+type RepositoryOverview struct {
+	Id   string         `json:"id"`
+	Name string         `json:"name"`
+	Slug RepositorySlug `json:"slug"`
 }
 
 // RepositoryPage defines model for RepositoryPage.
@@ -2343,6 +2860,58 @@ type RepositoryStatistics struct {
 	Projects         int64     `json:"projects"`
 }
 
+// RepositoryTeamGrantChange defines model for RepositoryTeamGrantChange.
+type RepositoryTeamGrantChange struct {
+	Role RepositoryTeamGrantChangeRole `json:"role"`
+}
+
+// RepositoryTeamGrantChangeRole defines model for RepositoryTeamGrantChange.Role.
+type RepositoryTeamGrantChangeRole string
+
+// RepositoryTeamGrantOption defines model for RepositoryTeamGrantOption.
+type RepositoryTeamGrantOption struct {
+	Name   string                         `json:"name"`
+	Role   *RepositoryTeamGrantOptionRole `json:"role,omitempty"`
+	TeamId string                         `json:"teamId"`
+}
+
+// RepositoryTeamGrantOptionRole defines model for RepositoryTeamGrantOption.Role.
+type RepositoryTeamGrantOptionRole string
+
+// RepositoryTeamGrantOptions defines model for RepositoryTeamGrantOptions.
+type RepositoryTeamGrantOptions struct {
+	Items []RepositoryTeamGrantOption `json:"items"`
+}
+
+// RepositoryTeamGrantSource defines model for RepositoryTeamGrantSource.
+type RepositoryTeamGrantSource struct {
+	Inherited bool                          `json:"inherited"`
+	Role      RepositoryTeamGrantSourceRole `json:"role"`
+	TeamId    string                        `json:"teamId"`
+}
+
+// RepositoryTeamGrantSourceRole defines model for RepositoryTeamGrantSource.Role.
+type RepositoryTeamGrantSourceRole string
+
+// RepositoryVisibility defines model for RepositoryVisibility.
+type RepositoryVisibility string
+
+// RepositoryVisibilitySettings defines model for RepositoryVisibilitySettings.
+type RepositoryVisibilitySettings struct {
+	// EnterpriseAudienceRevision Positive revision of the active enterprise affiliation for which this actor qualifies. Zero when internal visibility is unavailable.
+	EnterpriseAudienceRevision int64                `json:"enterpriseAudienceRevision"`
+	Version                    int64                `json:"version"`
+	Visibility                 RepositoryVisibility `json:"visibility"`
+}
+
+// RepositoryVisibilityUpdate defines model for RepositoryVisibilityUpdate.
+type RepositoryVisibilityUpdate struct {
+	// ExpectedEnterpriseAudienceRevision Enterprise audience revision observed with the repository visibility settings.
+	ExpectedEnterpriseAudienceRevision *int64               `json:"expectedEnterpriseAudienceRevision"`
+	ExpectedVersion                    int64                `json:"expectedVersion"`
+	Visibility                         RepositoryVisibility `json:"visibility"`
+}
+
 // ResolvedRepositoryResource defines model for ResolvedRepositoryResource.
 type ResolvedRepositoryResource struct {
 	CanonicalUrl string `json:"canonicalUrl"`
@@ -2389,6 +2958,14 @@ type StoredRecord struct {
 	SourceEventIDs   *[]string         `json:"SourceEventIDs"`
 }
 
+// TeamAncestors defines model for TeamAncestors.
+type TeamAncestors struct {
+	TeamIds []string `json:"teamIds"`
+}
+
+// TeamAuditHistoryStatus Team audit history availability.
+type TeamAuditHistoryStatus string
+
 // TeamManagement defines model for TeamManagement.
 type TeamManagement struct {
 	// GroupId Optional. To link during creation, the actor must be the nominated setup operator and a current group member. If supplied on replay, it must match the bound chat.
@@ -2422,6 +2999,25 @@ type TeamMemberChange struct {
 // TeamMemberChangeRole defines model for TeamMemberChange.Role.
 type TeamMemberChangeRole string
 
+// TeamParentChange defines model for TeamParentChange.
+type TeamParentChange struct {
+	ParentTeamId string `json:"parentTeamId"`
+}
+
+// TeamRepositoriesPage defines model for TeamRepositoriesPage.
+type TeamRepositoriesPage struct {
+	Items      []TeamRepositoryAccess `json:"items"`
+	NextCursor string                 `json:"nextCursor"`
+}
+
+// TeamRepositoryAccess defines model for TeamRepositoryAccess.
+type TeamRepositoryAccess struct {
+	CanRemove bool                        `json:"canRemove"`
+	Id        string                      `json:"id"`
+	Name      string                      `json:"name"`
+	Sources   []RepositoryTeamGrantSource `json:"sources"`
+}
+
 // TeamRoster defines model for TeamRoster.
 type TeamRoster struct {
 	CanManageMaintainers bool         `json:"canManageMaintainers"`
@@ -2449,21 +3045,21 @@ type WikiHistory struct {
 
 // WikiPage defines model for WikiPage.
 type WikiPage struct {
-	AuthorId  string    `json:"authorId"`
-	Body      string    `json:"body"`
-	Id        string    `json:"id"`
-	Title     string    `json:"title"`
-	UpdatedAt time.Time `json:"updatedAt"`
-	Version   int64     `json:"version"`
+	Author    *PublicAttribution `json:"author,omitempty"`
+	Body      string             `json:"body"`
+	Id        string             `json:"id"`
+	Title     string             `json:"title"`
+	UpdatedAt time.Time          `json:"updatedAt"`
+	Version   int64              `json:"version"`
 }
 
 // WikiSummary defines model for WikiSummary.
 type WikiSummary struct {
-	AuthorId  string    `json:"authorId"`
-	Id        string    `json:"id"`
-	Title     string    `json:"title"`
-	UpdatedAt time.Time `json:"updatedAt"`
-	Version   int64     `json:"version"`
+	Author    *PublicAttribution `json:"author,omitempty"`
+	Id        string             `json:"id"`
+	Title     string             `json:"title"`
+	UpdatedAt time.Time          `json:"updatedAt"`
+	Version   int64              `json:"version"`
 }
 
 // WikiUpdate defines model for WikiUpdate.
@@ -2640,6 +3236,16 @@ type GetAttendanceRecordParams struct {
 	Group string `form:"group" json:"group"`
 }
 
+// ListEnterpriseAuditLogParams defines parameters for ListEnterpriseAuditLog.
+type ListEnterpriseAuditLogParams struct {
+	Action    *string    `form:"action,omitempty" json:"action,omitempty"`
+	RequestId *string    `form:"requestId,omitempty" json:"requestId,omitempty"`
+	From      *time.Time `form:"from,omitempty" json:"from,omitempty"`
+	Until     *time.Time `form:"until,omitempty" json:"until,omitempty"`
+	Limit     *int       `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor    *string    `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // SearchExploreParams defines parameters for SearchExplore.
 type SearchExploreParams struct {
 	// Type Resource type.
@@ -2672,6 +3278,11 @@ type SetGroupBindingRequestJSONBodyAction string
 
 // SetGroupBindingRequestJSONBodyKind defines parameters for SetGroupBindingRequest.
 type SetGroupBindingRequestJSONBodyKind string
+
+// AcceptInvitationParams defines parameters for AcceptInvitation.
+type AcceptInvitationParams struct {
+	IdempotencyKey string `json:"Idempotency-Key"`
+}
 
 // ListJournalsParams defines parameters for ListJournals.
 type ListJournalsParams struct {
@@ -2708,6 +3319,21 @@ type CreatePersonalObjectTemplateParams struct {
 	XCSRFToken *string `json:"X-CSRF-Token,omitempty"`
 }
 
+// ListOrganizationAuditLogParams defines parameters for ListOrganizationAuditLog.
+type ListOrganizationAuditLogParams struct {
+	Action    *string    `form:"action,omitempty" json:"action,omitempty"`
+	RequestId *string    `form:"requestId,omitempty" json:"requestId,omitempty"`
+	From      *time.Time `form:"from,omitempty" json:"from,omitempty"`
+	Until     *time.Time `form:"until,omitempty" json:"until,omitempty"`
+	Limit     *int       `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor    *string    `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// CreateOrganizationInvitationParams defines parameters for CreateOrganizationInvitation.
+type CreateOrganizationInvitationParams struct {
+	IdempotencyKey string `json:"Idempotency-Key"`
+}
+
 // RemoveOrganizationMemberParams defines parameters for RemoveOrganizationMember.
 type RemoveOrganizationMemberParams struct {
 	IdempotencyKey string `json:"Idempotency-Key"`
@@ -2716,6 +3342,12 @@ type RemoveOrganizationMemberParams struct {
 // LeaveOrganizationParams defines parameters for LeaveOrganization.
 type LeaveOrganizationParams struct {
 	IdempotencyKey string `json:"Idempotency-Key"`
+}
+
+// ListOrganizationOutsideCollaboratorsParams defines parameters for ListOrganizationOutsideCollaborators.
+type ListOrganizationOutsideCollaboratorsParams struct {
+	RepositoryId string  `form:"repositoryId" json:"repositoryId"`
+	Cursor       *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // DemoteOrganizationOwnerParams defines parameters for DemoteOrganizationOwner.
@@ -2745,6 +3377,22 @@ type CreateOwnerProjectParams struct {
 // UpdateOwnerProjectParams defines parameters for UpdateOwnerProject.
 type UpdateOwnerProjectParams struct {
 	// XCSRFToken Required for Cookie Session writes; validated by the existing session authenticator.
+	XCSRFToken *string `json:"X-CSRF-Token,omitempty"`
+}
+
+// SetProjectAccessParams defines parameters for SetProjectAccess.
+type SetProjectAccessParams struct {
+	XCSRFToken *string `json:"X-CSRF-Token,omitempty"`
+}
+
+// RemoveProjectGrantParams defines parameters for RemoveProjectGrant.
+type RemoveProjectGrantParams struct {
+	ExpectedVersion int64   `form:"expectedVersion" json:"expectedVersion"`
+	XCSRFToken      *string `json:"X-CSRF-Token,omitempty"`
+}
+
+// SetProjectGrantParams defines parameters for SetProjectGrant.
+type SetProjectGrantParams struct {
 	XCSRFToken *string `json:"X-CSRF-Token,omitempty"`
 }
 
@@ -2833,6 +3481,16 @@ type SetRepositoryLineBindingJSONBody struct {
 // SetRepositoryLineBindingJSONBodyAction defines parameters for SetRepositoryLineBinding.
 type SetRepositoryLineBindingJSONBodyAction string
 
+// RemoveRepositoryTeamGrantParams defines parameters for RemoveRepositoryTeamGrant.
+type RemoveRepositoryTeamGrantParams struct {
+	IdempotencyKey string `json:"Idempotency-Key"`
+}
+
+// SetRepositoryTeamGrantParams defines parameters for SetRepositoryTeamGrant.
+type SetRepositoryTeamGrantParams struct {
+	IdempotencyKey string `json:"Idempotency-Key"`
+}
+
 // ListDiscussionsParams defines parameters for ListDiscussions.
 type ListDiscussionsParams struct {
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -2870,6 +3528,11 @@ type CreateDiscussionCommentParams struct {
 type UpdateDiscussionCommentParams struct {
 	// XCSRFToken Required for Cookie Session writes; existing session validation applies.
 	XCSRFToken *string `json:"X-CSRF-Token,omitempty"`
+}
+
+// CreateRepositoryInvitationParams defines parameters for CreateRepositoryInvitation.
+type CreateRepositoryInvitationParams struct {
+	IdempotencyKey string `json:"Idempotency-Key"`
 }
 
 // ListIssuesParams defines parameters for ListIssues.
@@ -3062,6 +3725,11 @@ type SetTeamLineBindingJSONBody struct {
 	RequestId openapi_types.UUID `json:"requestId"`
 }
 
+// ListTeamRepositoriesParams defines parameters for ListTeamRepositories.
+type ListTeamRepositoriesParams struct {
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ExtractPopplerTextParams defines parameters for ExtractPopplerText.
 type ExtractPopplerTextParams struct {
 	// XCSRFToken Required for cookie sessions.
@@ -3089,20 +3757,35 @@ type PreflightAttendancePunchJSONRequestBody = PunchPreflightRequest
 // CreateEnterpriseJSONRequestBody defines body for CreateEnterprise for application/json ContentType.
 type CreateEnterpriseJSONRequestBody = CreateOrganizationRequest
 
+// CreateEnterpriseAuditExportJSONRequestBody defines body for CreateEnterpriseAuditExport for application/json ContentType.
+type CreateEnterpriseAuditExportJSONRequestBody = AuditExportRange
+
 // SetEnterpriseMemberRoleJSONRequestBody defines body for SetEnterpriseMemberRole for application/json ContentType.
 type SetEnterpriseMemberRoleJSONRequestBody = EnterpriseRoleChange
 
-// AttachEnterpriseOrganizationJSONRequestBody defines body for AttachEnterpriseOrganization for application/json ContentType.
-type AttachEnterpriseOrganizationJSONRequestBody = SelectOrganizationRequest
+// SetEnterpriseOrganizationAffiliationJSONRequestBody defines body for SetEnterpriseOrganizationAffiliation for application/json ContentType.
+type SetEnterpriseOrganizationAffiliationJSONRequestBody = EnterpriseOrganizationAffiliationChange
 
 // SetGroupBindingRequestJSONRequestBody defines body for SetGroupBindingRequest for application/json ContentType.
 type SetGroupBindingRequestJSONRequestBody SetGroupBindingRequestJSONBody
+
+// AcceptInvitationJSONRequestBody defines body for AcceptInvitation for application/json ContentType.
+type AcceptInvitationJSONRequestBody = InvitationSecret
+
+// DeclineInvitationJSONRequestBody defines body for DeclineInvitation for application/json ContentType.
+type DeclineInvitationJSONRequestBody = InvitationSecret
 
 // CreateJournalJSONRequestBody defines body for CreateJournal for application/json ContentType.
 type CreateJournalJSONRequestBody = JournalCreation
 
 // SelectOrganizationJSONRequestBody defines body for SelectOrganization for application/json ContentType.
 type SelectOrganizationJSONRequestBody = SelectOrganizationRequest
+
+// UpdateOwnPreferencesJSONRequestBody defines body for UpdateOwnPreferences for application/json ContentType.
+type UpdateOwnPreferencesJSONRequestBody = PreferencesPatch
+
+// PutOwnProfileJSONRequestBody defines body for PutOwnProfile for application/json ContentType.
+type PutOwnProfileJSONRequestBody = ProfileUpdate
 
 // PrepareObjectTemplateDraftJSONRequestBody defines body for PrepareObjectTemplateDraft for application/json ContentType.
 type PrepareObjectTemplateDraftJSONRequestBody = ObjectTemplateDraftRequest
@@ -3113,11 +3796,26 @@ type CreatePersonalObjectTemplateJSONRequestBody = ObjectTemplateCreation
 // CreateOrganizationJSONRequestBody defines body for CreateOrganization for application/json ContentType.
 type CreateOrganizationJSONRequestBody = CreateOrganizationRequest
 
+// CreateOrganizationAuditExportJSONRequestBody defines body for CreateOrganizationAuditExport for application/json ContentType.
+type CreateOrganizationAuditExportJSONRequestBody = AuditExportRange
+
+// SetOrganizationBasePermissionJSONRequestBody defines body for SetOrganizationBasePermission for application/json ContentType.
+type SetOrganizationBasePermissionJSONRequestBody = OrganizationBasePermissionUpdate
+
+// CreateOrganizationInvitationJSONRequestBody defines body for CreateOrganizationInvitation for application/json ContentType.
+type CreateOrganizationInvitationJSONRequestBody = InvitationHandle
+
 // CreateOwnerProjectJSONRequestBody defines body for CreateOwnerProject for application/json ContentType.
 type CreateOwnerProjectJSONRequestBody = OwnerProjectCreation
 
 // UpdateOwnerProjectJSONRequestBody defines body for UpdateOwnerProject for application/json ContentType.
 type UpdateOwnerProjectJSONRequestBody = ProjectUpdate
+
+// SetProjectAccessJSONRequestBody defines body for SetProjectAccess for application/json ContentType.
+type SetProjectAccessJSONRequestBody = ProjectAccessUpdate
+
+// SetProjectGrantJSONRequestBody defines body for SetProjectGrant for application/json ContentType.
+type SetProjectGrantJSONRequestBody = ProjectGrantAssignment
 
 // AddOwnerProjectItemJSONRequestBody defines body for AddOwnerProjectItem for application/json ContentType.
 type AddOwnerProjectItemJSONRequestBody = ProjectItemAddition
@@ -3134,6 +3832,9 @@ type UpdateRepositoryAddressJSONRequestBody = RepositoryAddressUpdate
 // CreateRepositoryJSONRequestBody defines body for CreateRepository for application/json ContentType.
 type CreateRepositoryJSONRequestBody CreateRepositoryJSONBody
 
+// SetRepositoryArchiveJSONRequestBody defines body for SetRepositoryArchive for application/json ContentType.
+type SetRepositoryArchiveJSONRequestBody = RepositoryArchiveChange
+
 // GrantRepositoryCollaborationJSONRequestBody defines body for GrantRepositoryCollaboration for application/json ContentType.
 type GrantRepositoryCollaborationJSONRequestBody = RepositoryCollaborationGrant
 
@@ -3149,6 +3850,12 @@ type SetRepositoryLineBindingJSONRequestBody SetRepositoryLineBindingJSONBody
 // RenameRepositoryJSONRequestBody defines body for RenameRepository for application/json ContentType.
 type RenameRepositoryJSONRequestBody = RepositoryNameUpdate
 
+// SetRepositoryTeamGrantJSONRequestBody defines body for SetRepositoryTeamGrant for application/json ContentType.
+type SetRepositoryTeamGrantJSONRequestBody = RepositoryTeamGrantChange
+
+// UpdateRepositoryVisibilityJSONRequestBody defines body for UpdateRepositoryVisibility for application/json ContentType.
+type UpdateRepositoryVisibilityJSONRequestBody = RepositoryVisibilityUpdate
+
 // CreateDiscussionJSONRequestBody defines body for CreateDiscussion for application/json ContentType.
 type CreateDiscussionJSONRequestBody = DiscussionCreation
 
@@ -3160,6 +3867,9 @@ type CreateDiscussionCommentJSONRequestBody = DiscussionCommentCreation
 
 // UpdateDiscussionCommentJSONRequestBody defines body for UpdateDiscussionComment for application/json ContentType.
 type UpdateDiscussionCommentJSONRequestBody = DiscussionCommentUpdate
+
+// CreateRepositoryInvitationJSONRequestBody defines body for CreateRepositoryInvitation for application/json ContentType.
+type CreateRepositoryInvitationJSONRequestBody = RepositoryInvitationTarget
 
 // CreateIssueJSONRequestBody defines body for CreateIssue for application/json ContentType.
 type CreateIssueJSONRequestBody = IssueCreation
@@ -3217,6 +3927,9 @@ type SetTeamManagementJSONRequestBody = TeamManagement
 
 // SetTeamMemberJSONRequestBody defines body for SetTeamMember for application/json ContentType.
 type SetTeamMemberJSONRequestBody = TeamMemberChange
+
+// SetTeamParentJSONRequestBody defines body for SetTeamParent for application/json ContentType.
+type SetTeamParentJSONRequestBody = TeamParentChange
 
 // ExtractPopplerTextJSONRequestBody defines body for ExtractPopplerText for application/json ContentType.
 type ExtractPopplerTextJSONRequestBody = PopplerDocument
@@ -3293,15 +4006,27 @@ type ServerInterface interface {
 	// GetEnterprise getEnterprise
 	// (GET /api/v1/enterprises/{enterpriseId})
 	GetEnterprise(w http.ResponseWriter, r *http.Request, enterpriseId string)
+	// DownloadEnterpriseAuditExport Download a scoped audit snapshot
+	// (GET /api/v1/enterprises/{enterpriseId}/audit-exports/{exportId})
+	DownloadEnterpriseAuditExport(w http.ResponseWriter, r *http.Request, enterpriseId string, exportId string)
+	// CreateEnterpriseAuditExport Create a scoped audit snapshot
+	// (PUT /api/v1/enterprises/{enterpriseId}/audit-exports/{exportId})
+	CreateEnterpriseAuditExport(w http.ResponseWriter, r *http.Request, enterpriseId string, exportId string)
+	// ListEnterpriseAuditLog Read committed enterprise governance events as a current owner
+	// (GET /api/v1/enterprises/{enterpriseId}/audit-log)
+	ListEnterpriseAuditLog(w http.ResponseWriter, r *http.Request, enterpriseId string, params ListEnterpriseAuditLogParams)
 	// GetEnterpriseMembershipState Read the governance revision as a formal enterprise owner
 	// (GET /api/v1/enterprises/{enterpriseId}/membership)
 	GetEnterpriseMembershipState(w http.ResponseWriter, r *http.Request, enterpriseId string)
 	// SetEnterpriseMemberRole Set or revoke a direct enterprise membership
 	// (PUT /api/v1/enterprises/{enterpriseId}/membership)
 	SetEnterpriseMemberRole(w http.ResponseWriter, r *http.Request, enterpriseId string)
-	// AttachEnterpriseOrganization attachEnterpriseOrganization
-	// (POST /api/v1/enterprises/{enterpriseId}/organizations)
-	AttachEnterpriseOrganization(w http.ResponseWriter, r *http.Request, enterpriseId string)
+	// GetEnterpriseOrganizationAffiliation Read the organization affiliation with the enterprise
+	// (GET /api/v1/enterprises/{enterpriseId}/organizations/{organizationId}/affiliation)
+	GetEnterpriseOrganizationAffiliation(w http.ResponseWriter, r *http.Request, enterpriseId string, organizationId string)
+	// SetEnterpriseOrganizationAffiliation Set the organization affiliation with the enterprise
+	// (PUT /api/v1/enterprises/{enterpriseId}/organizations/{organizationId}/affiliation)
+	SetEnterpriseOrganizationAffiliation(w http.ResponseWriter, r *http.Request, enterpriseId string, organizationId string)
 	// SearchExplore Search visible resources by display name
 	// (GET /api/v1/explore)
 	SearchExplore(w http.ResponseWriter, r *http.Request, params SearchExploreParams)
@@ -3320,6 +4045,12 @@ type ServerInterface interface {
 	// SetGroupBindingRequest Request or approve room-side consent for one resource
 	// (PUT /api/v1/groups/{id}/binding-requests/{requestId})
 	SetGroupBindingRequest(w http.ResponseWriter, r *http.Request, id string, requestId string)
+	// AcceptInvitation acceptInvitation
+	// (POST /api/v1/invitations/accept)
+	AcceptInvitation(w http.ResponseWriter, r *http.Request, params AcceptInvitationParams)
+	// DeclineInvitation declineInvitation
+	// (POST /api/v1/invitations/decline)
+	DeclineInvitation(w http.ResponseWriter, r *http.Request)
 	// ListJournals List readable journals for Feed and Dashboard
 	// (GET /api/v1/journals)
 	ListJournals(w http.ResponseWriter, r *http.Request, params ListJournalsParams)
@@ -3338,6 +4069,18 @@ type ServerInterface interface {
 	// SelectOrganization Select current organization
 	// (PUT /api/v1/me/organization-context)
 	SelectOrganization(w http.ResponseWriter, r *http.Request)
+	// GetOwnPreferences GetOwnPreferences
+	// (GET /api/v1/me/preferences)
+	GetOwnPreferences(w http.ResponseWriter, r *http.Request)
+	// UpdateOwnPreferences UpdateOwnPreferences
+	// (PATCH /api/v1/me/preferences)
+	UpdateOwnPreferences(w http.ResponseWriter, r *http.Request)
+	// GetOwnProfile GetOwnProfile
+	// (GET /api/v1/me/profile)
+	GetOwnProfile(w http.ResponseWriter, r *http.Request)
+	// PutOwnProfile PutOwnProfile
+	// (PUT /api/v1/me/profile)
+	PutOwnProfile(w http.ResponseWriter, r *http.Request)
 	// GetMiniAppConfig MiniAppConfig
 	// (GET /api/v1/miniapp/config)
 	GetMiniAppConfig(w http.ResponseWriter, r *http.Request)
@@ -3353,12 +4096,36 @@ type ServerInterface interface {
 	// CreateOrganization createOrganization
 	// (POST /api/v1/organizations)
 	CreateOrganization(w http.ResponseWriter, r *http.Request)
+	// DownloadOrganizationAuditExport Download a scoped audit snapshot
+	// (GET /api/v1/organizations/{organizationId}/audit-exports/{exportId})
+	DownloadOrganizationAuditExport(w http.ResponseWriter, r *http.Request, organizationId string, exportId string)
+	// CreateOrganizationAuditExport Create a scoped audit snapshot
+	// (PUT /api/v1/organizations/{organizationId}/audit-exports/{exportId})
+	CreateOrganizationAuditExport(w http.ResponseWriter, r *http.Request, organizationId string, exportId string)
+	// ListOrganizationAuditLog Read committed organization governance events as a current owner
+	// (GET /api/v1/organizations/{organizationId}/audit-log)
+	ListOrganizationAuditLog(w http.ResponseWriter, r *http.Request, organizationId string, params ListOrganizationAuditLogParams)
+	// GetOrganizationBasePermission Read the organization repository base permission
+	// (GET /api/v1/organizations/{organizationId}/base-permission)
+	GetOrganizationBasePermission(w http.ResponseWriter, r *http.Request, organizationId string)
+	// SetOrganizationBasePermission Set the organization repository base permission
+	// (PUT /api/v1/organizations/{organizationId}/base-permission)
+	SetOrganizationBasePermission(w http.ResponseWriter, r *http.Request, organizationId string)
 	// RemoveEnterpriseTeam removeEnterpriseTeam
 	// (DELETE /api/v1/organizations/{organizationId}/enterprise-teams/{teamId})
 	RemoveEnterpriseTeam(w http.ResponseWriter, r *http.Request, organizationId string, teamId string)
 	// AssignEnterpriseTeam assignEnterpriseTeam
 	// (PUT /api/v1/organizations/{organizationId}/enterprise-teams/{teamId})
 	AssignEnterpriseTeam(w http.ResponseWriter, r *http.Request, organizationId string, teamId string)
+	// ListOrganizationInvitations listOrganizationInvitations
+	// (GET /api/v1/organizations/{organizationId}/invitations)
+	ListOrganizationInvitations(w http.ResponseWriter, r *http.Request, organizationId string)
+	// CreateOrganizationInvitation createOrganizationInvitation
+	// (POST /api/v1/organizations/{organizationId}/invitations)
+	CreateOrganizationInvitation(w http.ResponseWriter, r *http.Request, organizationId string, params CreateOrganizationInvitationParams)
+	// CancelOrganizationInvitation cancelOrganizationInvitation
+	// (DELETE /api/v1/organizations/{organizationId}/invitations/{invitationId})
+	CancelOrganizationInvitation(w http.ResponseWriter, r *http.Request, organizationId string, invitationId string)
 	// ListOrganizationMembers listOrganizationMembers
 	// (GET /api/v1/organizations/{organizationId}/members)
 	ListOrganizationMembers(w http.ResponseWriter, r *http.Request, organizationId string)
@@ -3368,6 +4135,9 @@ type ServerInterface interface {
 	// LeaveOrganization leaveOrganization
 	// (DELETE /api/v1/organizations/{organizationId}/membership)
 	LeaveOrganization(w http.ResponseWriter, r *http.Request, organizationId string, params LeaveOrganizationParams)
+	// ListOrganizationOutsideCollaborators List active outside collaborators for an organization-owned repository
+	// (GET /api/v1/organizations/{organizationId}/outside-collaborators)
+	ListOrganizationOutsideCollaborators(w http.ResponseWriter, r *http.Request, organizationId string, params ListOrganizationOutsideCollaboratorsParams)
 	// GetOrganizationOwners Read organization owner governance
 	// (GET /api/v1/organizations/{organizationId}/owners)
 	GetOrganizationOwners(w http.ResponseWriter, r *http.Request, organizationId string)
@@ -3392,6 +4162,18 @@ type ServerInterface interface {
 	// UpdateOwnerProject Owner-scoped Project; source Repository only supplies authorized read references
 	// (PATCH /api/v1/owners/{ownerType}/{ownerId}/projects/{id})
 	UpdateOwnerProject(w http.ResponseWriter, r *http.Request, ownerType ProjectOwnerTypePath, ownerId ProjectOwnerIdPath, id string, params UpdateOwnerProjectParams)
+	// SetProjectAccess setProjectAccess
+	// (PUT /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/access)
+	SetProjectAccess(w http.ResponseWriter, r *http.Request, ownerType ProjectOwnerTypePath, ownerId ProjectOwnerIdPath, id string, params SetProjectAccessParams)
+	// ListProjectGrants listProjectGrants
+	// (GET /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/grants)
+	ListProjectGrants(w http.ResponseWriter, r *http.Request, ownerType ProjectOwnerTypePath, ownerId ProjectOwnerIdPath, id string)
+	// RemoveProjectGrant removeProjectGrant
+	// (DELETE /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/grants/{subjectType}/{subjectId})
+	RemoveProjectGrant(w http.ResponseWriter, r *http.Request, ownerType ProjectOwnerTypePath, ownerId ProjectOwnerIdPath, id string, subjectType ProjectGrantSubjectType, subjectId string, params RemoveProjectGrantParams)
+	// SetProjectGrant setProjectGrant
+	// (PUT /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/grants/{subjectType}/{subjectId})
+	SetProjectGrant(w http.ResponseWriter, r *http.Request, ownerType ProjectOwnerTypePath, ownerId ProjectOwnerIdPath, id string, subjectType ProjectGrantSubjectType, subjectId string, params SetProjectGrantParams)
 	// ListOwnerProjectItems Owner-scoped Project; source Repository only supplies authorized read references
 	// (GET /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/items)
 	ListOwnerProjectItems(w http.ResponseWriter, r *http.Request, ownerType ProjectOwnerTypePath, ownerId ProjectOwnerIdPath, id string, params ListOwnerProjectItemsParams)
@@ -3425,6 +4207,9 @@ type ServerInterface interface {
 	// ResolveRepositoryResource Resolve an authorized numbered repository resource and its canonical browser URL
 	// (GET /api/v1/owners/{ownerType}/{ownerKey}/repositories/{slug}/{kind}/{number})
 	ResolveRepositoryResource(w http.ResponseWriter, r *http.Request, ownerType string, ownerKey OwnerId, slug RepositorySlug, kind string, number string)
+	// GetPublicProfile GetPublicProfile
+	// (GET /api/v1/profiles/{handle})
+	GetPublicProfile(w http.ResponseWriter, r *http.Request, handle string)
 	// ListRepositories List active repository candidates visible to the actor under the current repository role
 	// (GET /api/v1/repositories)
 	ListRepositories(w http.ResponseWriter, r *http.Request, params ListRepositoriesParams)
@@ -3437,16 +4222,19 @@ type ServerInterface interface {
 	// CreateRepository Create an independently owned repository
 	// (PUT /api/v1/repositories/{id})
 	CreateRepository(w http.ResponseWriter, r *http.Request, id string)
-	// ListRepositoryCollaborations List explicit repository collaborators as the current formal owner
+	// SetRepositoryArchive Archive or unarchive an eligible repository
+	// (PUT /api/v1/repositories/{id}/archive)
+	SetRepositoryArchive(w http.ResponseWriter, r *http.Request, id string)
+	// ListRepositoryCollaborations List explicit repository collaborators as a repository administrator
 	// (GET /api/v1/repositories/{id}/collaborations)
 	ListRepositoryCollaborations(w http.ResponseWriter, r *http.Request, id string, params ListRepositoryCollaborationsParams)
-	// GrantRepositoryCollaboration Grant a role to an active account as the current formal owner
+	// GrantRepositoryCollaboration Grant a role to an active account as a repository administrator
 	// (POST /api/v1/repositories/{id}/collaborations)
 	GrantRepositoryCollaboration(w http.ResponseWriter, r *http.Request, id string)
-	// ChangeRepositoryCollaborationRole Change a current collaborator role as the formal owner
+	// ChangeRepositoryCollaborationRole Change a current collaborator role as a repository administrator
 	// (PATCH /api/v1/repositories/{id}/collaborations/{userId})
 	ChangeRepositoryCollaborationRole(w http.ResponseWriter, r *http.Request, id string, userId string)
-	// RevokeRepositoryCollaboration Revoke a current grant as the formal owner
+	// RevokeRepositoryCollaboration Revoke a current grant as a repository administrator
 	// (POST /api/v1/repositories/{id}/collaborations/{userId}/revoke)
 	RevokeRepositoryCollaboration(w http.ResponseWriter, r *http.Request, id string, userId string)
 	// GetRepositoryLineBinding Read the linked chat as the current resource manager
@@ -3458,6 +4246,24 @@ type ServerInterface interface {
 	// RenameRepository Rename an active repository and retain its old URL as an alias
 	// (PATCH /api/v1/repositories/{id}/name)
 	RenameRepository(w http.ResponseWriter, r *http.Request, id string)
+	// GetRepositoryOverview Read the repository's collaboration overview using its current visibility
+	// (GET /api/v1/repositories/{id}/overview)
+	GetRepositoryOverview(w http.ResponseWriter, r *http.Request, id string)
+	// ListRepositoryTeamGrantOptions List current direct team grants and eligible organization teams for a repository administrator
+	// (GET /api/v1/repositories/{id}/team-grants)
+	ListRepositoryTeamGrantOptions(w http.ResponseWriter, r *http.Request, id string)
+	// RemoveRepositoryTeamGrant Remove a direct repository team grant
+	// (DELETE /api/v1/repositories/{id}/team-grants/{teamId})
+	RemoveRepositoryTeamGrant(w http.ResponseWriter, r *http.Request, id string, teamId string, params RemoveRepositoryTeamGrantParams)
+	// SetRepositoryTeamGrant Set a direct repository team grant
+	// (PUT /api/v1/repositories/{id}/team-grants/{teamId})
+	SetRepositoryTeamGrant(w http.ResponseWriter, r *http.Request, id string, teamId string, params SetRepositoryTeamGrantParams)
+	// GetRepositoryVisibility Read repository visibility as its formal owner
+	// (GET /api/v1/repositories/{id}/visibility)
+	GetRepositoryVisibility(w http.ResponseWriter, r *http.Request, id string)
+	// UpdateRepositoryVisibility Change repository visibility as its formal owner
+	// (PATCH /api/v1/repositories/{id}/visibility)
+	UpdateRepositoryVisibility(w http.ResponseWriter, r *http.Request, id string)
 	// ListDiscussions List member-visible discussions in descending shared-number order
 	// (GET /api/v1/repositories/{repositoryId}/discussions)
 	ListDiscussions(w http.ResponseWriter, r *http.Request, repositoryId string, params ListDiscussionsParams)
@@ -3479,6 +4285,9 @@ type ServerInterface interface {
 	// UpdateDiscussionComment Only this comment author may edit, using expected version
 	// (PATCH /api/v1/repositories/{repositoryId}/discussions/{id}/comments/{commentId})
 	UpdateDiscussionComment(w http.ResponseWriter, r *http.Request, repositoryId string, id string, commentId string, params UpdateDiscussionCommentParams)
+	// CreateRepositoryInvitation Invite a named account to collaborate on a repository
+	// (POST /api/v1/repositories/{repositoryId}/invitations)
+	CreateRepositoryInvitation(w http.ResponseWriter, r *http.Request, repositoryId string, params CreateRepositoryInvitationParams)
 	// ListIssues List issues for a current repository member in descending shared-number order
 	// (GET /api/v1/repositories/{repositoryId}/issues)
 	ListIssues(w http.ResponseWriter, r *http.Request, repositoryId string, params ListIssuesParams)
@@ -3491,7 +4300,7 @@ type ServerInterface interface {
 	// UpdateIssue Update issue with optimistic concurrency. Triage is required for assignment, classification and lifecycle changes to another author’s issue
 	// (PATCH /api/v1/repositories/{repositoryId}/issues/{id})
 	UpdateIssue(w http.ResponseWriter, r *http.Request, repositoryId string, id string, params UpdateIssueParams)
-	// ListLabels List the role-visible label catalog
+	// ListLabels List the label catalog for a repository readable by the current audience
 	// (GET /api/v1/repositories/{repositoryId}/labels)
 	ListLabels(w http.ResponseWriter, r *http.Request, repositoryId string, params ListLabelsParams)
 	// CreateLabel Create a unique-name repository label with Moderate or higher access
@@ -3578,6 +4387,9 @@ type ServerInterface interface {
 	// RefreshSession Renew a valid browser session within its absolute lifetime
 	// (POST /api/v1/session/refresh)
 	RefreshSession(w http.ResponseWriter, r *http.Request, params RefreshSessionParams)
+	// ListTeamAncestors List the active ancestors of an organization team, nearest first
+	// (GET /api/v1/teams/{teamId}/ancestors)
+	ListTeamAncestors(w http.ResponseWriter, r *http.Request, teamId string)
 	// GetTeamLineBinding Read the linked chat as the current resource manager
 	// (GET /api/v1/teams/{teamId}/line-binding)
 	GetTeamLineBinding(w http.ResponseWriter, r *http.Request, teamId string)
@@ -3593,6 +4405,15 @@ type ServerInterface interface {
 	// SetTeamMember Grant, change or revoke formal Team membership
 	// (PUT /api/v1/teams/{teamId}/members/{userId})
 	SetTeamMember(w http.ResponseWriter, r *http.Request, teamId string, userId string)
+	// RemoveTeamParent Move a team to the root of its organization hierarchy
+	// (DELETE /api/v1/teams/{teamId}/parent)
+	RemoveTeamParent(w http.ResponseWriter, r *http.Request, teamId string)
+	// SetTeamParent Set a team's parent in the same organization as an organization owner
+	// (PUT /api/v1/teams/{teamId}/parent)
+	SetTeamParent(w http.ResponseWriter, r *http.Request, teamId string)
+	// ListTeamRepositories List effective repository grant sources for an organization team
+	// (GET /api/v1/teams/{teamId}/repositories)
+	ListTeamRepositories(w http.ResponseWriter, r *http.Request, teamId string, params ListTeamRepositoriesParams)
 	// ExtractPopplerText Extract standardized PDF text without saving
 	// (POST /api/v1/tools/poppler/extractions)
 	ExtractPopplerText(w http.ResponseWriter, r *http.Request, params ExtractPopplerTextParams)
@@ -4485,6 +5306,183 @@ func (siw *ServerInterfaceWrapper) GetEnterprise(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// DownloadEnterpriseAuditExport operation middleware
+func (siw *ServerInterfaceWrapper) DownloadEnterpriseAuditExport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "enterpriseId" -------------
+	var enterpriseId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "enterpriseId", r.PathValue("enterpriseId"), &enterpriseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "enterpriseId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "exportId" -------------
+	var exportId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "exportId", r.PathValue("exportId"), &exportId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "exportId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DownloadEnterpriseAuditExport(w, r, enterpriseId, exportId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateEnterpriseAuditExport operation middleware
+func (siw *ServerInterfaceWrapper) CreateEnterpriseAuditExport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "enterpriseId" -------------
+	var enterpriseId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "enterpriseId", r.PathValue("enterpriseId"), &enterpriseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "enterpriseId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "exportId" -------------
+	var exportId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "exportId", r.PathValue("exportId"), &exportId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "exportId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateEnterpriseAuditExport(w, r, enterpriseId, exportId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListEnterpriseAuditLog operation middleware
+func (siw *ServerInterfaceWrapper) ListEnterpriseAuditLog(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "enterpriseId" -------------
+	var enterpriseId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "enterpriseId", r.PathValue("enterpriseId"), &enterpriseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "enterpriseId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListEnterpriseAuditLogParams
+
+	// ------------- Optional query parameter "action" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "action", r.URL.Query(), &params.Action, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "action"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "action", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "requestId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "requestId", r.URL.Query(), &params.RequestId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "requestId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "requestId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "until" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "until", r.URL.Query(), &params.Until, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "until"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "until", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListEnterpriseAuditLog(w, r, enterpriseId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetEnterpriseMembershipState operation middleware
 func (siw *ServerInterfaceWrapper) GetEnterpriseMembershipState(w http.ResponseWriter, r *http.Request) {
 
@@ -4537,8 +5535,8 @@ func (siw *ServerInterfaceWrapper) SetEnterpriseMemberRole(w http.ResponseWriter
 	handler.ServeHTTP(w, r)
 }
 
-// AttachEnterpriseOrganization operation middleware
-func (siw *ServerInterfaceWrapper) AttachEnterpriseOrganization(w http.ResponseWriter, r *http.Request) {
+// GetEnterpriseOrganizationAffiliation operation middleware
+func (siw *ServerInterfaceWrapper) GetEnterpriseOrganizationAffiliation(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -4552,8 +5550,52 @@ func (siw *ServerInterfaceWrapper) AttachEnterpriseOrganization(w http.ResponseW
 		return
 	}
 
+	// ------------- Path parameter "organizationId" -------------
+	var organizationId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "organizationId", r.PathValue("organizationId"), &organizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "organizationId", Err: err})
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.AttachEnterpriseOrganization(w, r, enterpriseId)
+		siw.Handler.GetEnterpriseOrganizationAffiliation(w, r, enterpriseId, organizationId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetEnterpriseOrganizationAffiliation operation middleware
+func (siw *ServerInterfaceWrapper) SetEnterpriseOrganizationAffiliation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "enterpriseId" -------------
+	var enterpriseId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "enterpriseId", r.PathValue("enterpriseId"), &enterpriseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "enterpriseId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "organizationId" -------------
+	var organizationId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "organizationId", r.PathValue("organizationId"), &organizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "organizationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetEnterpriseOrganizationAffiliation(w, r, enterpriseId, organizationId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4768,6 +5810,65 @@ func (siw *ServerInterfaceWrapper) SetGroupBindingRequest(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// AcceptInvitation operation middleware
+func (siw *ServerInterfaceWrapper) AcceptInvitation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AcceptInvitationParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AcceptInvitation(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeclineInvitation operation middleware
+func (siw *ServerInterfaceWrapper) DeclineInvitation(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeclineInvitation(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListJournals operation middleware
 func (siw *ServerInterfaceWrapper) ListJournals(w http.ResponseWriter, r *http.Request) {
 
@@ -4966,6 +6067,62 @@ func (siw *ServerInterfaceWrapper) SelectOrganization(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetOwnPreferences operation middleware
+func (siw *ServerInterfaceWrapper) GetOwnPreferences(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOwnPreferences(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateOwnPreferences operation middleware
+func (siw *ServerInterfaceWrapper) UpdateOwnPreferences(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateOwnPreferences(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetOwnProfile operation middleware
+func (siw *ServerInterfaceWrapper) GetOwnProfile(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOwnProfile(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutOwnProfile operation middleware
+func (siw *ServerInterfaceWrapper) PutOwnProfile(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutOwnProfile(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMiniAppConfig operation middleware
 func (siw *ServerInterfaceWrapper) GetMiniAppConfig(w http.ResponseWriter, r *http.Request) {
 
@@ -5132,6 +6289,235 @@ func (siw *ServerInterfaceWrapper) CreateOrganization(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// DownloadOrganizationAuditExport operation middleware
+func (siw *ServerInterfaceWrapper) DownloadOrganizationAuditExport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "organizationId" -------------
+	var organizationId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "organizationId", r.PathValue("organizationId"), &organizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "organizationId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "exportId" -------------
+	var exportId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "exportId", r.PathValue("exportId"), &exportId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "exportId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DownloadOrganizationAuditExport(w, r, organizationId, exportId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateOrganizationAuditExport operation middleware
+func (siw *ServerInterfaceWrapper) CreateOrganizationAuditExport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "organizationId" -------------
+	var organizationId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "organizationId", r.PathValue("organizationId"), &organizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "organizationId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "exportId" -------------
+	var exportId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "exportId", r.PathValue("exportId"), &exportId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "exportId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateOrganizationAuditExport(w, r, organizationId, exportId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListOrganizationAuditLog operation middleware
+func (siw *ServerInterfaceWrapper) ListOrganizationAuditLog(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "organizationId" -------------
+	var organizationId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "organizationId", r.PathValue("organizationId"), &organizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "organizationId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListOrganizationAuditLogParams
+
+	// ------------- Optional query parameter "action" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "action", r.URL.Query(), &params.Action, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "action"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "action", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "requestId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "requestId", r.URL.Query(), &params.RequestId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "requestId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "requestId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "until" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "until", r.URL.Query(), &params.Until, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "until"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "until", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListOrganizationAuditLog(w, r, organizationId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetOrganizationBasePermission operation middleware
+func (siw *ServerInterfaceWrapper) GetOrganizationBasePermission(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "organizationId" -------------
+	var organizationId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "organizationId", r.PathValue("organizationId"), &organizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "organizationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOrganizationBasePermission(w, r, organizationId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetOrganizationBasePermission operation middleware
+func (siw *ServerInterfaceWrapper) SetOrganizationBasePermission(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "organizationId" -------------
+	var organizationId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "organizationId", r.PathValue("organizationId"), &organizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "organizationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetOrganizationBasePermission(w, r, organizationId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RemoveEnterpriseTeam operation middleware
 func (siw *ServerInterfaceWrapper) RemoveEnterpriseTeam(w http.ResponseWriter, r *http.Request) {
 
@@ -5193,6 +6579,121 @@ func (siw *ServerInterfaceWrapper) AssignEnterpriseTeam(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AssignEnterpriseTeam(w, r, organizationId, teamId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListOrganizationInvitations operation middleware
+func (siw *ServerInterfaceWrapper) ListOrganizationInvitations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "organizationId" -------------
+	var organizationId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "organizationId", r.PathValue("organizationId"), &organizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "organizationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListOrganizationInvitations(w, r, organizationId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateOrganizationInvitation operation middleware
+func (siw *ServerInterfaceWrapper) CreateOrganizationInvitation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "organizationId" -------------
+	var organizationId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "organizationId", r.PathValue("organizationId"), &organizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "organizationId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateOrganizationInvitationParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateOrganizationInvitation(w, r, organizationId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelOrganizationInvitation operation middleware
+func (siw *ServerInterfaceWrapper) CancelOrganizationInvitation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "organizationId" -------------
+	var organizationId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "organizationId", r.PathValue("organizationId"), &organizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "organizationId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "invitationId" -------------
+	var invitationId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "invitationId", r.PathValue("invitationId"), &invitationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "invitationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelOrganizationInvitation(w, r, organizationId, invitationId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5336,6 +6837,61 @@ func (siw *ServerInterfaceWrapper) LeaveOrganization(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.LeaveOrganization(w, r, organizationId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListOrganizationOutsideCollaborators operation middleware
+func (siw *ServerInterfaceWrapper) ListOrganizationOutsideCollaborators(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "organizationId" -------------
+	var organizationId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "organizationId", r.PathValue("organizationId"), &organizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "organizationId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListOrganizationOutsideCollaboratorsParams
+
+	// ------------- Required query parameter "repositoryId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "repositoryId", r.URL.Query(), &params.RepositoryId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "repositoryId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repositoryId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListOrganizationOutsideCollaborators(w, r, organizationId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5735,6 +7291,303 @@ func (siw *ServerInterfaceWrapper) UpdateOwnerProject(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateOwnerProject(w, r, ownerType, ownerId, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetProjectAccess operation middleware
+func (siw *ServerInterfaceWrapper) SetProjectAccess(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ownerType" -------------
+	var ownerType ProjectOwnerTypePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ownerType", r.PathValue("ownerType"), &ownerType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ownerType", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ownerId" -------------
+	var ownerId ProjectOwnerIdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ownerId", r.PathValue("ownerId"), &ownerId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ownerId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SetProjectAccessParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-CSRF-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Token")]; found {
+		var XCSRFToken string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Token", valueList[0], &XCSRFToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Token", Err: err})
+			return
+		}
+
+		params.XCSRFToken = &XCSRFToken
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetProjectAccess(w, r, ownerType, ownerId, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListProjectGrants operation middleware
+func (siw *ServerInterfaceWrapper) ListProjectGrants(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ownerType" -------------
+	var ownerType ProjectOwnerTypePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ownerType", r.PathValue("ownerType"), &ownerType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ownerType", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ownerId" -------------
+	var ownerId ProjectOwnerIdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ownerId", r.PathValue("ownerId"), &ownerId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ownerId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListProjectGrants(w, r, ownerType, ownerId, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveProjectGrant operation middleware
+func (siw *ServerInterfaceWrapper) RemoveProjectGrant(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ownerType" -------------
+	var ownerType ProjectOwnerTypePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ownerType", r.PathValue("ownerType"), &ownerType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ownerType", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ownerId" -------------
+	var ownerId ProjectOwnerIdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ownerId", r.PathValue("ownerId"), &ownerId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ownerId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "subjectType" -------------
+	var subjectType ProjectGrantSubjectType
+
+	err = runtime.BindStyledParameterWithOptions("simple", "subjectType", r.PathValue("subjectType"), &subjectType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subjectType", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "subjectId" -------------
+	var subjectId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "subjectId", r.PathValue("subjectId"), &subjectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subjectId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RemoveProjectGrantParams
+
+	// ------------- Required query parameter "expectedVersion" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "expectedVersion", r.URL.Query(), &params.ExpectedVersion, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "expectedVersion"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "expectedVersion", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-CSRF-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Token")]; found {
+		var XCSRFToken string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Token", valueList[0], &XCSRFToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Token", Err: err})
+			return
+		}
+
+		params.XCSRFToken = &XCSRFToken
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveProjectGrant(w, r, ownerType, ownerId, id, subjectType, subjectId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetProjectGrant operation middleware
+func (siw *ServerInterfaceWrapper) SetProjectGrant(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ownerType" -------------
+	var ownerType ProjectOwnerTypePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ownerType", r.PathValue("ownerType"), &ownerType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ownerType", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ownerId" -------------
+	var ownerId ProjectOwnerIdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ownerId", r.PathValue("ownerId"), &ownerId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ownerId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "subjectType" -------------
+	var subjectType ProjectGrantSubjectType
+
+	err = runtime.BindStyledParameterWithOptions("simple", "subjectType", r.PathValue("subjectType"), &subjectType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subjectType", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "subjectId" -------------
+	var subjectId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "subjectId", r.PathValue("subjectId"), &subjectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subjectId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SetProjectGrantParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-CSRF-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Token")]; found {
+		var XCSRFToken string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Token", valueList[0], &XCSRFToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Token", Err: err})
+			return
+		}
+
+		params.XCSRFToken = &XCSRFToken
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetProjectGrant(w, r, ownerType, ownerId, id, subjectType, subjectId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6528,6 +8381,32 @@ func (siw *ServerInterfaceWrapper) ResolveRepositoryResource(w http.ResponseWrit
 	handler.ServeHTTP(w, r)
 }
 
+// GetPublicProfile operation middleware
+func (siw *ServerInterfaceWrapper) GetPublicProfile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "handle" -------------
+	var handle string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "handle", r.PathValue("handle"), &handle, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "handle", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPublicProfile(w, r, handle)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListRepositories operation middleware
 func (siw *ServerInterfaceWrapper) ListRepositories(w http.ResponseWriter, r *http.Request) {
 
@@ -6643,6 +8522,32 @@ func (siw *ServerInterfaceWrapper) CreateRepository(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateRepository(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetRepositoryArchive operation middleware
+func (siw *ServerInterfaceWrapper) SetRepositoryArchive(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetRepositoryArchive(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6859,6 +8764,236 @@ func (siw *ServerInterfaceWrapper) RenameRepository(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RenameRepository(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRepositoryOverview operation middleware
+func (siw *ServerInterfaceWrapper) GetRepositoryOverview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRepositoryOverview(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRepositoryTeamGrantOptions operation middleware
+func (siw *ServerInterfaceWrapper) ListRepositoryTeamGrantOptions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRepositoryTeamGrantOptions(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveRepositoryTeamGrant operation middleware
+func (siw *ServerInterfaceWrapper) RemoveRepositoryTeamGrant(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "teamId" -------------
+	var teamId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "teamId", r.PathValue("teamId"), &teamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "teamId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RemoveRepositoryTeamGrantParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveRepositoryTeamGrant(w, r, id, teamId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetRepositoryTeamGrant operation middleware
+func (siw *ServerInterfaceWrapper) SetRepositoryTeamGrant(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "teamId" -------------
+	var teamId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "teamId", r.PathValue("teamId"), &teamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "teamId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SetRepositoryTeamGrantParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetRepositoryTeamGrant(w, r, id, teamId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRepositoryVisibility operation middleware
+func (siw *ServerInterfaceWrapper) GetRepositoryVisibility(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRepositoryVisibility(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateRepositoryVisibility operation middleware
+func (siw *ServerInterfaceWrapper) UpdateRepositoryVisibility(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateRepositoryVisibility(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7282,6 +9417,60 @@ func (siw *ServerInterfaceWrapper) UpdateDiscussionComment(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateDiscussionComment(w, r, repositoryId, id, commentId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateRepositoryInvitation operation middleware
+func (siw *ServerInterfaceWrapper) CreateRepositoryInvitation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "repositoryId" -------------
+	var repositoryId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repositoryId", r.PathValue("repositoryId"), &repositoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repositoryId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateRepositoryInvitationParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateRepositoryInvitation(w, r, repositoryId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -9040,6 +11229,32 @@ func (siw *ServerInterfaceWrapper) RefreshSession(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ListTeamAncestors operation middleware
+func (siw *ServerInterfaceWrapper) ListTeamAncestors(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "teamId" -------------
+	var teamId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "teamId", r.PathValue("teamId"), &teamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "teamId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTeamAncestors(w, r, teamId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetTeamLineBinding operation middleware
 func (siw *ServerInterfaceWrapper) GetTeamLineBinding(w http.ResponseWriter, r *http.Request) {
 
@@ -9170,6 +11385,100 @@ func (siw *ServerInterfaceWrapper) SetTeamMember(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetTeamMember(w, r, teamId, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveTeamParent operation middleware
+func (siw *ServerInterfaceWrapper) RemoveTeamParent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "teamId" -------------
+	var teamId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "teamId", r.PathValue("teamId"), &teamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "teamId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveTeamParent(w, r, teamId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetTeamParent operation middleware
+func (siw *ServerInterfaceWrapper) SetTeamParent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "teamId" -------------
+	var teamId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "teamId", r.PathValue("teamId"), &teamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "teamId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetTeamParent(w, r, teamId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListTeamRepositories operation middleware
+func (siw *ServerInterfaceWrapper) ListTeamRepositories(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "teamId" -------------
+	var teamId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "teamId", r.PathValue("teamId"), &teamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "teamId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListTeamRepositoriesParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTeamRepositories(w, r, teamId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -9340,6 +11649,15 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/repositories/{id}/visibility", wrapper.GetRepositoryVisibility)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/repositories/{id}/visibility", wrapper.UpdateRepositoryVisibility)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/repositories/{id}/team-grants", wrapper.ListRepositoryTeamGrantOptions)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/teams/{teamId}/repositories", wrapper.ListTeamRepositories)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/repositories/{id}/team-grants/{teamId}", wrapper.RemoveRepositoryTeamGrant)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/repositories/{id}/team-grants/{teamId}", wrapper.SetRepositoryTeamGrant)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/teams/{teamId}/parent", wrapper.RemoveTeamParent)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/teams/{teamId}/parent", wrapper.SetTeamParent)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/teams/{teamId}/ancestors", wrapper.ListTeamAncestors)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/miniapp/config", wrapper.GetMiniAppConfig)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/me", wrapper.GetCurrentUser)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/attendance/groups", wrapper.ListAttendanceGroups)
@@ -9368,6 +11686,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/repositories", wrapper.ListRepositories)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/owners/{ownerType}/{ownerKey}/repositories/{slug}/{kind}/{number}", wrapper.ResolveRepositoryResource)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/owners/{ownerType}/{ownerKey}/repositories/{slug}", wrapper.ResolveRepository)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/repositories/{id}/overview", wrapper.GetRepositoryOverview)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/repositories/{id}/name", wrapper.RenameRepository)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/repositories/{id}", wrapper.GetRepository)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/repositories/{id}", wrapper.UpdateRepositoryAddress)
@@ -9429,6 +11748,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/me/organization-context", wrapper.GetOrganizationContext)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/me/organization-context", wrapper.SelectOrganization)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/organizations", wrapper.CreateOrganization)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/organizations/{organizationId}/base-permission", wrapper.GetOrganizationBasePermission)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/organizations/{organizationId}/base-permission", wrapper.SetOrganizationBasePermission)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/organizations/{organizationId}/owners", wrapper.GetOrganizationOwners)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/organizations/{organizationId}/owners/{memberId}", wrapper.DemoteOrganizationOwner)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/organizations/{organizationId}/owners/{memberId}", wrapper.PromoteOrganizationOwner)
@@ -9441,7 +11762,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/organizations/{organizationId}/enterprise-teams/{teamId}", wrapper.AssignEnterpriseTeam)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/enterprises", wrapper.CreateEnterprise)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/enterprises/{enterpriseId}", wrapper.GetEnterprise)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/enterprises/{enterpriseId}/organizations", wrapper.AttachEnterpriseOrganization)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/enterprises/{enterpriseId}/organizations/{organizationId}/affiliation", wrapper.GetEnterpriseOrganizationAffiliation)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/enterprises/{enterpriseId}/organizations/{organizationId}/affiliation", wrapper.SetEnterpriseOrganizationAffiliation)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/repositories/{repositoryId}/objects/candidates", wrapper.ExtractObjectCandidates)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/tools/poppler/extractions", wrapper.ExtractPopplerText)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/repositories/{repositoryId}/object-templates", wrapper.ListObjectTemplates)
@@ -9463,6 +11785,29 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/teams/{teamId}/members/{userId}", wrapper.SetTeamMember)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/teams/{teamId}/members", wrapper.ListTeamMembers)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/groups/{id}/binding-requests/{requestId}", wrapper.SetGroupBindingRequest)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/organizations/{organizationId}/outside-collaborators", wrapper.ListOrganizationOutsideCollaborators)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/organizations/{organizationId}/invitations", wrapper.ListOrganizationInvitations)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/organizations/{organizationId}/invitations", wrapper.CreateOrganizationInvitation)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/organizations/{organizationId}/invitations/{invitationId}", wrapper.CancelOrganizationInvitation)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/invitations/accept", wrapper.AcceptInvitation)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/invitations/decline", wrapper.DeclineInvitation)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/organizations/{organizationId}/audit-log", wrapper.ListOrganizationAuditLog)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/enterprises/{enterpriseId}/audit-log", wrapper.ListEnterpriseAuditLog)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/repositories/{repositoryId}/invitations", wrapper.CreateRepositoryInvitation)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/repositories/{id}/archive", wrapper.SetRepositoryArchive)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/me/profile", wrapper.GetOwnProfile)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/me/profile", wrapper.PutOwnProfile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/profiles/{handle}", wrapper.GetPublicProfile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/me/preferences", wrapper.GetOwnPreferences)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/me/preferences", wrapper.UpdateOwnPreferences)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/grants", wrapper.ListProjectGrants)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/grants/{subjectType}/{subjectId}", wrapper.RemoveProjectGrant)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/grants/{subjectType}/{subjectId}", wrapper.SetProjectGrant)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/access", wrapper.SetProjectAccess)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/organizations/{organizationId}/audit-exports/{exportId}", wrapper.DownloadOrganizationAuditExport)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/organizations/{organizationId}/audit-exports/{exportId}", wrapper.CreateOrganizationAuditExport)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/enterprises/{enterpriseId}/audit-exports/{exportId}", wrapper.DownloadEnterpriseAuditExport)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/enterprises/{enterpriseId}/audit-exports/{exportId}", wrapper.CreateEnterpriseAuditExport)
 
 	return m
 }
@@ -9472,347 +11817,413 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"AfOkpiIavB5sD27Ob/7TAA==",
+	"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",
+	"vn369v8NAA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

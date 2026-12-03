@@ -27,6 +27,7 @@ func TestRepositoryCollaborationLifecycle(t *testing.T) {
 	t.Cleanup(func() { _ = client.Close() })
 	store := &Store{Client: client, ChannelID: client.Collection("channels").NewDoc().ID}
 
+	store.ActiveAccount = func(*firestore.Transaction, string) (bool, error) { return true, nil }
 	owner := "11111111-1111-4111-8111-111111111111"
 	guest := "22222222-2222-4222-8222-222222222222"
 	first, other := strings.Repeat("a", 32), strings.Repeat("b", 32)
@@ -63,13 +64,13 @@ func TestRepositoryCollaborationLifecycle(t *testing.T) {
 	}
 	assertPermission(first, owner, auth.ViewRepository, false)
 	assertVisible(false)
-	if err := store.SetCollaboration(ctx, first, guest, guest, auth.RoleWrite); !errors.Is(err, repository.ErrNotFound) {
+	if err := store.ChangeCollaboration(ctx, first, guest, repository.CollaborationChange{Action: repository.GrantCollaboration, Target: guest, Role: auth.RoleWrite, RequestID: guest}); !errors.Is(err, repository.ErrNotFound) {
 		t.Fatalf("unprivileged grant returned %v", err)
 	}
-	if err := store.SetCollaboration(ctx, first, owner, guest, auth.RoleAdmin); !errors.Is(err, repository.ErrInput) {
+	if err := store.ChangeCollaboration(ctx, first, owner, repository.CollaborationChange{Action: repository.GrantCollaboration, Target: guest, Role: auth.RoleAdmin, RequestID: guest}); !errors.Is(err, repository.ErrInput) {
 		t.Fatalf("personal admin grant returned %v", err)
 	}
-	if err := store.SetCollaboration(ctx, first, owner, guest, auth.RoleWrite); err != nil {
+	if err := SeedTestCollaboration(t, ctx, store.Client, store.ChannelID, first, guest, auth.RoleWrite); err != nil {
 		t.Fatal(err)
 	}
 	assertPermission(first, owner, auth.TriageIssues, true)
@@ -78,7 +79,7 @@ func TestRepositoryCollaborationLifecycle(t *testing.T) {
 	assertPermission(first, owner, auth.ManageRepositoryAccess, false)
 	assertPermission(other, owner, auth.ViewRepository, false)
 	assertPermission(first, guest, auth.ViewRepository, false)
-	if err := store.SetCollaboration(ctx, first, owner, guest, ""); err != nil {
+	if err := SeedTestCollaboration(t, ctx, store.Client, store.ChannelID, first, guest, ""); err != nil {
 		t.Fatal(err)
 	}
 	assertPermission(first, owner, auth.ViewRepository, false)
@@ -104,7 +105,7 @@ func TestRepositoryCollaborationLifecycle(t *testing.T) {
 		{auth.RoleTriage, true, false},
 		{auth.RoleModerate, true, true},
 	} {
-		if err := store.SetCollaboration(ctx, orgRepo, owner, guest, grant.role); err != nil {
+		if err := SeedTestCollaboration(t, ctx, store.Client, store.ChannelID, orgRepo, guest, grant.role); err != nil {
 			t.Fatal(err)
 		}
 		assertPermission(orgRepo, orgID, auth.ViewRepository, true)

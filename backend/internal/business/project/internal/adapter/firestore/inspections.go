@@ -61,11 +61,8 @@ func (s *Store) Inspections(ctx context.Context, r projectApplicationPort.Scope,
 	now := time.Now().UTC()
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		result = []projectDomainEntity.InspectionSubmission{}
-		if err := s.checkProjectOwner(tx, r, root); err != nil {
-			return err
-		}
 		snap, err := tx.Get(project)
-		if _, err = decodeProject(snap, err, r); err != nil {
+		if _, err = s.readProject(tx, snap, err, r); err != nil {
 			return err
 		}
 		snap, err = tx.Get(item)

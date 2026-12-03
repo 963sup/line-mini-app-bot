@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization"
+	"github.com/963sup/line-mini-app-bot/internal/business/identity"
 	"github.com/963sup/line-mini-app-bot/internal/business/milestone"
 	"strconv"
 	"time"
@@ -21,6 +22,7 @@ import (
 )
 
 type Store struct {
+	Byline           func(*firestore.Transaction, string, string) (*identity.Attribution, error)
 	Client           *firestore.Client
 	ChannelID        string
 	AllowsRepository func(*firestore.Transaction, string, string, string, auth.RepositoryPermission) (bool, error)
@@ -93,6 +95,13 @@ func (s *Store) GetMilestone(ctx context.Context, r repository.ContentScope, act
 		if e != nil {
 			return e
 		}
+		if s.Byline != nil {
+			result.Author, e = s.Byline(tx, actor, result.CreatorID)
+			if e != nil {
+				return e
+			}
+			repository.RecordByline(ctx, result.CreatorID, result.Author)
+		}
 		result.CanEdit = canEdit
 		return s.loadMilestoneIssueCounts(tx, r, &result)
 	})
@@ -130,6 +139,13 @@ func (s *Store) ListMilestones(ctx context.Context, r repository.ContentScope, a
 			}
 			if e := s.loadMilestoneIssueCounts(tx, r, &i); e != nil {
 				return e
+			}
+			if s.Byline != nil {
+				i.Author, e = s.Byline(tx, actor, i.CreatorID)
+				if e != nil {
+					return e
+				}
+				repository.RecordByline(ctx, i.CreatorID, i.Author)
 			}
 			i.CanEdit = canEdit
 			result.Items = append(result.Items, i)
@@ -262,7 +278,7 @@ func (s *Store) UpdateMilestone(ctx context.Context, r repository.ContentScope, 
 
 func (s *Store) readMilestones(ctx context.Context, r repository.ContentScope, actor string, read func(*firestore.Transaction, bool) error) error {
 	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		allowed, err := s.AllowsRepository(tx, r.ID, r.OwnerID, actor, auth.ViewRepository)
+		allowed, err := s.AllowsRepository(tx, r.ID, r.OwnerID, actor, auth.ViewRepositoryCollaboration)
 		if err != nil {
 			return err
 		}

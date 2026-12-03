@@ -12,6 +12,7 @@ import (
 	"errors"
 	"mime"
 	"net/http"
+	"reflect"
 	"strconv"
 	"time"
 
@@ -25,11 +26,16 @@ type Authenticator interface {
 }
 
 func view(r repositoryentity.Repository) publicapi.Repository {
-	labels, discussions := r.ViewerRole.Allows(authroles.ManageLabels), r.ViewerRole.Allows(authroles.ParticipateInDiscussions)
-	address, binding := r.ViewerRole.Allows(authroles.MaintainRepository), r.ViewerRole.Allows(authroles.ManageRepositoryAccess)
-	triage, milestones := r.ViewerRole.Allows(authroles.TriageIssues), r.ViewerRole.Allows(authroles.ManageMilestones)
-	writeContent := r.ViewerRole.Allows(authroles.WriteRepositoryContent)
+	labels, discussions := r.ViewerPermissions.Allows(authroles.ManageLabels), r.ViewerPermissions.Allows(authroles.ParticipateInDiscussions)
+	address, binding := r.ViewerPermissions.Allows(authroles.MaintainRepository), r.ViewerPermissions.Allows(authroles.ManageRepositoryAccess)
+	triage, milestones := r.ViewerPermissions.Allows(authroles.TriageIssues), r.ViewerPermissions.Allows(authroles.ManageMilestones)
+	writeContent := r.ViewerPermissions.Allows(authroles.WriteRepositoryContent)
 	response := publicapi.Repository{CanWriteContent: &writeContent, CanManageLabels: &labels, CanParticipateInDiscussions: &discussions, CanEditAddress: &address, CanManageBinding: &binding, CanTriageIssues: &triage, CanManageMilestones: &milestones, Id: r.ID, OwnerType: publicapi.RepositoryOwnerType(r.OwnerType), OwnerId: r.OwnerID, Name: r.Name, Slug: r.Slug, Status: publicapi.RepositoryStatus(r.Status), Version: r.Version, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+	canArchive := r.ViewerPermissions.Allows(authroles.ChangeRepositoryArchive)
+	response.CanChangeArchive = &canArchive
+	if r.ArchiveReason != "" {
+		response.ArchiveReason = &r.ArchiveReason
+	}
 	if r.Address != nil {
 		response.Address = &publicapi.RepositoryAddress{CountryCode: r.Address.CountryCode, PostalCode: r.Address.PostalCode, AddressLine: r.Address.AddressLine}
 	}
@@ -101,6 +107,38 @@ func (s *repositoryServer) RenameRepository(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+func (s *repositoryServer) SetRepositoryArchive(w http.ResponseWriter, r *http.Request, id string) {
+	w.Header().Set("Cache-Control", "no-store")
+	actor, _, ok := s.auth.Authenticate(w, r)
+	if !ok {
+		return
+	}
+	if s.service == nil || s.service.Governance == nil {
+		writeError(w, repositoryentity.ErrUnavailable)
+		return
+	}
+	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || media != "application/json" {
+		httptransport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+	var input publicapi.RepositoryArchiveChange
+	if !httptransport.ReadJSON(w, r, &input, "封存內容無效。") {
+		return
+	}
+	if input.Archived == nil {
+		writeError(w, repositoryentity.ErrInput)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
+	defer cancel()
+	updated, err := s.service.Governance.SetArchive(ctx, actor, id, repositoryentity.ArchiveChange{Archived: *input.Archived, FullName: input.FullName, Reason: input.Reason, Version: input.ExpectedVersion})
+	if !writeError(w, err) {
+		httptransport.WriteJSON(w, 200, view(updated))
+	}
+}
+
 type repositoryServer struct {
 	service *repoapp.Service
 	auth    Authenticator
@@ -124,6 +162,31 @@ func (s *repositoryServer) GetRepository(w http.ResponseWriter, r *http.Request,
 	s.read(w, r, id, "", nil, true)
 }
 
+func (s *repositoryServer) GetRepositoryOverview(w http.ResponseWriter, r *http.Request, id string) {
+	w.Header().Set("Cache-Control", "no-store")
+	actor, _, ok := httptransport.AuthenticatePublicRead(s.auth, w, r)
+	if !ok {
+		return
+	}
+	if s.service == nil || s.service.Governance == nil {
+		writeError(w, repositoryentity.ErrUnavailable)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
+	defer cancel()
+	repository, err := s.service.Governance.GetOverview(ctx, actor, id)
+	if !writeError(w, err) {
+		guarded := httptransport.GuardReadDelivery(w, actor, func() (string, string, bool) { return httptransport.AuthenticatePublicRead(s.auth, w, r) }, func() (bool, error) {
+			current, e := s.service.Governance.GetOverview(ctx, actor, id)
+			if errors.Is(e, repositoryentity.ErrNotFound) {
+				return false, nil
+			}
+			return current.ID == repository.ID && current.Slug == repository.Slug && current.Name == repository.Name, e
+		})
+		httptransport.WriteJSON(guarded, http.StatusOK, publicapi.RepositoryOverview{Id: repository.ID, Name: repository.Name, Slug: repository.Slug})
+	}
+}
+
 func (s *repositoryServer) ResolveRepository(w http.ResponseWriter, r *http.Request, ownerType publicapi.ResolveRepositoryParamsOwnerType, ownerKey publicapi.OwnerId, slug publicapi.RepositorySlug) {
 	w.Header().Set("Cache-Control", "no-store")
 	actor, _, ok := s.auth.Authenticate(w, r)
@@ -141,10 +204,10 @@ func (s *repositoryServer) ResolveRepository(w http.ResponseWriter, r *http.Requ
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 	defer cancel()
-	repository, err := s.service.Governance.ResolveRepository(ctx, actor, kind, ownerKey, slug)
-	if !writeError(w, err) {
-		httptransport.WriteJSON(w, 200, view(repository))
-	}
+	writeProtectedRead(w, r, s.auth, actor, func() (publicapi.Repository, error) {
+		repository, err := s.service.Governance.ResolveRepository(ctx, actor, kind, ownerKey, slug)
+		return view(repository), err
+	})
 }
 
 func repositoryOwnerPathType(ownerType string) repositoryentity.OwnerType {
@@ -160,7 +223,7 @@ func repositoryOwnerPathType(ownerType string) repositoryentity.OwnerType {
 
 func (s *repositoryServer) ResolveRepositoryResource(w http.ResponseWriter, r *http.Request, ownerType string, ownerKey publicapi.OwnerId, slug publicapi.RepositorySlug, kind string, number string) {
 	w.Header().Set("Cache-Control", "no-store")
-	actor, _, ok := s.auth.Authenticate(w, r)
+	actor, _, ok := httptransport.AuthenticatePublicRead(s.auth, w, r)
 	if !ok {
 		return
 	}
@@ -191,7 +254,14 @@ func (s *repositoryServer) ResolveRepositoryResource(w http.ResponseWriter, r *h
 	defer cancel()
 	ref, err := s.service.Governance.ResolveResourceLocation(ctx, actor, owner, ownerKey, slug, resourceKind, n)
 	if !writeError(w, err) {
-		httptransport.WriteJSON(w, 200, publicapi.ResolvedRepositoryResource{
+		guarded := httptransport.GuardReadDelivery(w, actor, func() (string, string, bool) { return httptransport.AuthenticatePublicRead(s.auth, w, r) }, func() (bool, error) {
+			current, e := s.service.Governance.ResolveResourceLocation(ctx, actor, owner, ownerKey, slug, resourceKind, n)
+			if errors.Is(e, repositoryentity.ErrNotFound) {
+				return false, nil
+			}
+			return current == ref, e
+		})
+		httptransport.WriteJSON(guarded, 200, publicapi.ResolvedRepositoryResource{
 			RepositoryId: ref.RepositoryID,
 			Id:           ref.ResourceID,
 			CanonicalUrl: ownerPrefix + ownerKey + "/" + ref.Slug + "/" + kind + "/" + number,
@@ -219,11 +289,10 @@ func (s *repositoryServer) read(w http.ResponseWriter, r *http.Request, id, curs
 			writeError(w, repositoryentity.ErrNotFound)
 			return
 		}
-		value, err := service.Get(ctx, user, id)
-		if writeError(w, err) {
-			return
-		}
-		httptransport.WriteJSON(w, 200, view(value))
+		writeProtectedRead(w, r, auth, user, func() (publicapi.Repository, error) {
+			value, err := service.Get(ctx, user, id)
+			return view(value), err
+		})
 		return
 	}
 	values := r.URL.Query()["cursor"]
@@ -239,15 +308,32 @@ func (s *repositoryServer) read(w http.ResponseWriter, r *http.Request, id, curs
 		}
 		ownerID = *owner
 	}
-	page, err := service.List(ctx, user, cursor, ownerID)
+	writeProtectedRead(w, r, auth, user, func() (publicapi.RepositoryPage, error) {
+		page, err := service.List(ctx, user, cursor, ownerID)
+		if err != nil {
+			return publicapi.RepositoryPage{}, err
+		}
+		items := make([]publicapi.Repository, 0, len(page.Items))
+		for _, item := range page.Items {
+			items = append(items, view(item))
+		}
+		return publicapi.RepositoryPage{Items: items, NextCursor: page.NextCursor}, nil
+	})
+}
+
+func writeProtectedRead[T any](w http.ResponseWriter, r *http.Request, auth Authenticator, actor string, read func() (T, error)) {
+	value, err := read()
 	if writeError(w, err) {
 		return
 	}
-	items := make([]publicapi.Repository, 0, len(page.Items))
-	for _, item := range page.Items {
-		items = append(items, view(item))
-	}
-	httptransport.WriteJSON(w, 200, publicapi.RepositoryPage{Items: items, NextCursor: page.NextCursor})
+	guarded := httptransport.GuardReadDelivery(w, actor, func() (string, string, bool) { return auth.Authenticate(w, r) }, func() (bool, error) {
+		current, err := read()
+		if errors.Is(err, repositoryentity.ErrNotFound) {
+			return false, nil
+		}
+		return reflect.DeepEqual(value, current), err
+	})
+	httptransport.WriteJSON(guarded, http.StatusOK, value)
 }
 
 func writeError(w http.ResponseWriter, err error) bool {
@@ -261,6 +347,8 @@ func writeError(w http.ResponseWriter, err error) bool {
 		httptransport.WriteServiceError(w, 400, "invalid_cursor", "分頁已失效，請重新查詢。", err)
 	case errors.Is(err, repositoryentity.ErrInput):
 		httptransport.WriteServiceError(w, 400, "invalid_input", "儲存庫操作內容無效。", err)
+	case errors.Is(err, repositoryentity.ErrInvitationRequired):
+		httptransport.WriteServiceError(w, 409, "invitation_required", "請使用具名邀請，待對方接受後開通庫權。", err)
 	case errors.Is(err, repositoryentity.ErrSlugTaken):
 		httptransport.WriteResourceError(w, 409, "repository_slug_taken", "此擁有者已使用這個網址名稱。", err, false)
 	case errors.Is(err, repositoryentity.ErrConflict):

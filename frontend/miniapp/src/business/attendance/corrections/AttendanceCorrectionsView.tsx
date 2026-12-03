@@ -1,3 +1,4 @@
+import { useDisplayTime } from "@/identity/DisplayPreferences";
 import { listMemberGroupOptions } from "../memberGroupOptions";
 import { FormField } from "@/shared/FormField";
 import { PagePanel } from "@/shared/PagePanel";
@@ -12,12 +13,13 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { components } from "@repo/api-client";
 import { useSession } from "../../../identity/Session";
 import { rejectedAttempt, useLatestRequest, errorMessage } from "../../../shared/http/lifecycle";
-import { taiwan, displayTime, timestamp } from "../../../shared/time/time";
+import { taiwan, timestamp } from "../../../shared/time/time";
 import { Requests } from "./Requests";
 type S = components["schemas"];
 type Mode = "missing-punch" | "correction";
 
 export function AttendanceCorrectionsView({ mode }: { mode: Mode }) {
+  const displayTime = useDisplayTime();
   const { user, request } = useSession(),
     recordRead = useLatestRequest(),
     submissionRequest = useLatestRequest(),

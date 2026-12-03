@@ -55,16 +55,15 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	const projectOwner = "11223344-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	const projectMember = "22334455-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	const sourceOwner = "33445566-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
-	repos := projectRepositoryStore(client, root.ID)
 	gid, rid := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", strings.Repeat("b", 32)
 	if _, e = membershiptest.Organization(ctx, root.Collection("organizations").Doc(gid), projectOwner, projectMember); e != nil {
 		t.Fatal(e)
 	}
 	repository := root.Collection("repositories").Doc(rid)
-	if _, e = repository.Set(ctx, map[string]any{"id": rid, "slug": "fixture-" + rid, "ownerType": "ORGANIZATION", "ownerId": gid, "status": "ACTIVE", "version": int64(1)}); e != nil {
+	if _, e = repository.Set(ctx, map[string]any{"id": rid, "slug": "fixture-" + rid, "visibility": "private", "ownerType": "ORGANIZATION", "ownerId": gid, "status": "ACTIVE", "version": int64(1)}); e != nil {
 		t.Fatal(e)
 	}
-	if e := repos.SetCollaboration(ctx, rid, projectOwner, projectMember, "read"); e != nil {
+	if e := SeedTestCollaboration(t, ctx, client, root.ID, rid, projectMember, "read"); e != nil {
 		t.Fatal(e)
 	}
 	oid, sid, iid, did := strings.Repeat("c", 32), strings.Repeat("d", 32), strings.Repeat("e", 32), strings.Repeat("f", 32)
@@ -82,11 +81,14 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 		}
 	}
 	access := &sourceAccess{root: root}
-	store := &projectdb.Store{Sources: projectSourceReaders(client, root.ID), Client: client, ChannelID: root.ID, OrganizationVisible: (orgcomposition.New(nil, "", orgcomposition.Dependencies{OrganizationMember: (membershipdb.New(nil, "", membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope})).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs})).VisibleTo}
+	store := &projectdb.Store{Access: projectAccessFixture(t, client, projectOwner, projectMember, sourceOwner), Sources: projectSourceReaders(client, root.ID), Client: client, ChannelID: root.ID, OrganizationVisible: (orgcomposition.New(nil, "", orgcomposition.Dependencies{OrganizationMember: (membershipdb.New(nil, "", membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope})).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs})).VisibleTo}
 	svc := &projectapp.Service{AuthorizeOrganization: store.AuthorizeOrganization, Sources: access, Store: store}
 	project, e := svc.Create(ctx, projectOwner, "organization", gid, "typed-reference-project", projectDomainEntity.Content{Title: "Existing project", SourceRepositoryID: rid})
 	if e != nil {
 		t.Fatal(e)
+	}
+	if _, err := root.Collection("organizations").Doc(gid).Collection("projects").Doc(project.ID).Update(ctx, []firestore.Update{{Path: "baseRole", Value: "read"}}); err != nil {
+		t.Fatal(err)
 	}
 	project, e = svc.ChangeItem(ctx, projectOwner, "organization", gid, project.ID, iid, true, project.Version)
 	if e != nil {
@@ -182,7 +184,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 		t.Fatal("foreign source")
 	}
 
-	// Old issue-only pagination advances on raw mixed rows, including short/empty pages.
+	// Issue-only pagination must not reveal the number of object references.
 	for n := range 21 {
 		sourceID := fmt.Sprintf("%032x", n+1)
 		if _, e = repository.Collection("objects").Doc(sourceID).Set(ctx, map[string]any{"schemaVersion": 1, "id": sourceID, "repositoryId": rid, "name": "Extra", "type": "non_work", "quantity": "1", "unit": "SET", "status": "not_started"}); e != nil {
@@ -193,35 +195,18 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
-	cursor := ""
-	issueSeen := 0
-	for pages := 0; ; pages++ {
-		if pages > 3 {
-			t.Fatal("legacy cursor loop")
-		}
-		old, e := svc.ListItems(ctx, projectOwner, "organization", gid, project.ID, cursor)
-		if e != nil {
-			t.Fatal(e)
-		}
-		for _, i := range old.Items {
-			if i.IssueID != iid {
-				t.Fatal("nonissue in legacy list")
-			}
-			issueSeen++
-		}
-		if old.NextCursor == "" {
-			break
-		}
-		if old.NextCursor == cursor {
-			t.Fatal("nonadvancing cursor")
-		}
-		cursor = old.NextCursor
+	access.denied = true
+	hiddenPage, err := svc.ListReferences(ctx, projectMember, "organization", gid, project.ID, "")
+	if err != nil || len(hiddenPage.Items) != 0 || hiddenPage.NextCursor != "" {
+		t.Fatalf("more than a page of revoked sources exposed rows or continuation: %+v, %v", hiddenPage, err)
 	}
-	if issueSeen != 1 {
-		t.Fatal("legacy issue lost/duplicated", issueSeen)
+	access.denied = false
+	oldPage, err := svc.ListItems(ctx, projectOwner, "organization", gid, project.ID, "")
+	if err != nil || len(oldPage.Items) != 1 || oldPage.Items[0].IssueID != iid || oldPage.NextCursor != "" {
+		t.Fatalf("unrelated references affected issue-only pagination: %+v, %v", oldPage, err)
 	}
 	// Remove pagination fixtures while keeping the four original references.
-	cursor = ""
+	cursor := ""
 	for {
 		page, e := svc.ListReferences(ctx, projectOwner, "organization", gid, project.ID, cursor)
 		if e != nil {
@@ -248,7 +233,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 		t.Fatal(e)
 	}
 	for _, ref := range page.Items {
-		if ref.SourceType == "object" && ref.SourceID == oid && !ref.SourceUnavailable {
+		if ref.SourceType == "object" && ref.SourceID == oid {
 			t.Fatal("corrupt source progress exposed", ref)
 		}
 	}
@@ -263,7 +248,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 		t.Fatal(e)
 	}
 	for _, ref := range page.Items {
-		if ref.SourceType == "discussion" && (!ref.SourceUnavailable || ref.SourceTitle != "") {
+		if ref.SourceType == "discussion" {
 			t.Fatal("missing source leak", ref)
 		}
 	}
@@ -275,13 +260,13 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	if _, e = membershiptest.Organization(ctx, sourceOrg, sourceOwner, projectOwner); e != nil {
 		t.Fatal(e)
 	}
-	if _, e = second.Set(ctx, map[string]any{"id": secondID, "slug": "fixture-" + secondID, "ownerType": "ORGANIZATION", "ownerId": otherOwner, "status": "ACTIVE", "version": 1}); e != nil {
+	if _, e = second.Set(ctx, map[string]any{"id": secondID, "slug": "fixture-" + secondID, "visibility": "private", "ownerType": "ORGANIZATION", "ownerId": otherOwner, "status": "ACTIVE", "version": 1}); e != nil {
 		t.Fatal(e)
 	}
 	if _, e = second.Collection("issues").Doc(iid).Set(ctx, map[string]any{"schemaVersion": 1, "id": iid, "repositoryId": secondID, "title": "Second group issue", "state": "open"}); e != nil {
 		t.Fatal(e)
 	}
-	if e := repos.SetCollaboration(ctx, secondID, sourceOwner, projectOwner, "read"); e != nil {
+	if e := SeedTestCollaboration(t, ctx, client, root.ID, secondID, projectOwner, "read"); e != nil {
 		t.Fatal(e)
 	}
 	secondRef := projectDomainEntity.Reference{SourceRepositoryID: secondID, SourceType: "issue", SourceID: iid}
@@ -293,7 +278,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 		t.Fatal(e)
 	}
 	// Exercise the transaction contract independently of the outer access stub.
-	if e = repos.SetCollaboration(ctx, secondID, sourceOwner, projectOwner, ""); e != nil {
+	if e = SeedTestCollaboration(t, ctx, client, root.ID, secondID, projectOwner, ""); e != nil {
 		t.Fatal(e)
 	}
 	if _, e = svc.AddReference(ctx, projectOwner, "organization", gid, project.ID, secondRef, project.Version); !errors.Is(e, projectcontract.ErrNotFound) {
@@ -304,7 +289,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	if e != nil || snapshot.Data()["version"] != project.Version {
 		t.Fatal("rejected reference changed project", e)
 	}
-	if e = repos.SetCollaboration(ctx, secondID, sourceOwner, projectOwner, "read"); e != nil {
+	if e = SeedTestCollaboration(t, ctx, client, root.ID, secondID, projectOwner, "read"); e != nil {
 		t.Fatal(e)
 	}
 	project, e = svc.AddReference(ctx, projectOwner, "organization", gid, project.ID, secondRef, project.Version)
@@ -362,7 +347,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	if inspectionItem == nil {
 		t.Fatal("missing inspection target")
 	}
-	if e = repos.SetCollaboration(ctx, secondID, sourceOwner, projectOwner, ""); e != nil {
+	if e = SeedTestCollaboration(t, ctx, client, root.ID, secondID, projectOwner, ""); e != nil {
 		t.Fatal(e)
 	}
 	text := "inspection"
@@ -381,7 +366,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if e = repos.SetCollaboration(ctx, secondID, sourceOwner, projectOwner, "read"); e != nil {
+	if e = SeedTestCollaboration(t, ctx, client, root.ID, secondID, projectOwner, "read"); e != nil {
 		t.Fatal(e)
 	}
 	project, e = svc.Update(ctx, projectOwner, "organization", gid, project.ID, projectDomainEntity.Update{Content: projectDomainEntity.Content{Title: project.Title, Body: project.Body}, ExpectedVersion: project.Version, ItemID: secondItem, ItemStatus: "done"})
@@ -415,7 +400,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 		t.Fatal(e)
 	}
 	for _, ref := range page.Items {
-		if ref.ID == secondItem && (!ref.SourceUnavailable || ref.SourceTitle != "") {
+		if ref.ID == secondItem {
 			t.Fatal("unlinked preview", ref)
 		}
 	}
@@ -465,13 +450,8 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 		t.Fatal("revoked inspection readable", e)
 	}
 	page, e = svc.ListReferences(ctx, projectOwner, "organization", gid, project.ID, "")
-	if e != nil || len(page.Items) != 4 {
-		t.Fatal(page, e)
-	}
-	for _, ref := range page.Items {
-		if !ref.SourceUnavailable || ref.SourceTitle != "" || ref.SourceState != "" || ref.Quantity != "" {
-			t.Fatal("revoked preview leak", ref)
-		}
+	if e != nil || len(page.Items) != 0 || page.NextCursor != "" {
+		t.Fatal("revoked reference identity or pagination disclosed", page, e)
 	}
 	if _, e = svc.AddReference(ctx, projectOwner, "organization", gid, project.ID, refs[0], project.Version); !errors.Is(e, projectcontract.ErrNotFound) {
 		t.Fatal("revoked duplicate", e)

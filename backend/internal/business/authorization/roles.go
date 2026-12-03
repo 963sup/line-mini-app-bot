@@ -5,6 +5,7 @@ package authorization
 type RepositoryRole string
 
 const (
+	RoleNone     RepositoryRole = "none"
 	RoleRead     RepositoryRole = "read"
 	RoleTriage   RepositoryRole = "triage"
 	RoleModerate RepositoryRole = "moderate"
@@ -12,6 +13,10 @@ const (
 	RoleMaintain RepositoryRole = "maintain"
 	RoleAdmin    RepositoryRole = "admin"
 )
+
+func (role RepositoryRole) ValidOrganizationBase() bool {
+	return role == RoleNone || role == RoleRead || role == RoleWrite || role == RoleAdmin
+}
 
 type RepositoryPermission uint8
 
@@ -25,7 +30,42 @@ const (
 	OpenIssue
 	ParticipateInDiscussions
 	ManageLabels
+	ViewRepositoryCollaboration
+	ViewRepositoryOverview
+	EditOwnRepositoryContent
+	ChangeRepositoryArchive
 )
+
+// RepositoryPermissions is the union of actions allowed by current repository grants.
+type RepositoryPermissions uint16
+
+func (permissions RepositoryPermissions) Allows(permission RepositoryPermission) bool {
+	return permission > 0 && permission <= ChangeRepositoryArchive && permissions&(1<<permission) != 0
+}
+
+func (permissions RepositoryPermissions) Without(permission RepositoryPermission) RepositoryPermissions {
+	return permissions &^ (1 << permission)
+}
+
+// RepositoryAudiencePermissions covers the overview, numbered resource locations, and
+// collaboration content that omits protected data.
+func RepositoryAudiencePermissions() RepositoryPermissions {
+	return 1<<ViewRepositoryOverview | 1<<ViewRepositoryCollaboration
+}
+
+func (p RepositoryPermissions) Archived() RepositoryPermissions {
+	return p & (1<<ViewRepository | 1<<ViewRepositoryOverview | 1<<ViewRepositoryCollaboration | 1<<ChangeRepositoryArchive)
+}
+
+func (role RepositoryRole) Permissions() RepositoryPermissions {
+	var permissions RepositoryPermissions
+	for permission := ViewRepository; permission <= ChangeRepositoryArchive; permission++ {
+		if role.Allows(permission) {
+			permissions |= 1 << permission
+		}
+	}
+	return permissions
+}
 
 func (role RepositoryRole) level() int {
 	switch role {
@@ -54,7 +94,7 @@ func (role RepositoryRole) Allows(permission RepositoryPermission) bool {
 	switch permission {
 	case ParticipateInDiscussions:
 		return role.Valid() && role != RoleModerate
-	case ViewRepository, OpenIssue:
+	case ViewRepository, ViewRepositoryCollaboration, ViewRepositoryOverview, OpenIssue, EditOwnRepositoryContent:
 		minimum = RoleRead
 	case TriageIssues:
 		minimum = RoleTriage
@@ -64,7 +104,7 @@ func (role RepositoryRole) Allows(permission RepositoryPermission) bool {
 		minimum = RoleWrite
 	case MaintainRepository:
 		minimum = RoleMaintain
-	case ManageRepositoryAccess:
+	case ManageRepositoryAccess, ChangeRepositoryArchive:
 		minimum = RoleAdmin
 	default:
 		return false

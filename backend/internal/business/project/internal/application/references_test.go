@@ -23,7 +23,10 @@ type referenceStore struct {
 
 func (s *referenceStore) ListReferences(_ context.Context, _ projectApplicationPort.Scope, _, _, _ string, hydrate bool) (projectApplicationDto.ReferencePage, error) {
 	s.hydrate = hydrate
-	return projectApplicationDto.ReferencePage{Items: []projectDomainEntity.Reference{{SourceType: "object", SourceUnavailable: !hydrate}}}, nil
+	if !hydrate {
+		return projectApplicationDto.ReferencePage{Items: []projectDomainEntity.Reference{}}, nil
+	}
+	return projectApplicationDto.ReferencePage{Items: []projectDomainEntity.Reference{{SourceType: "object"}}}, nil
 }
 
 func (s *referenceStore) ChangeReference(context.Context, projectApplicationPort.Scope, string, string, projectDomainEntity.Reference, bool, int64) (projectDomainEntity.Project, error) {
@@ -46,11 +49,11 @@ func TestReferenceIdentityAndIndependentAuthorization(t *testing.T) {
 		t.Fatal("child binding")
 	}
 	gid := "11111111-1111-4111-8111-111111111111"
-	st := &referenceStore{store: store{item: projectDomainEntity.Project{ID: id, OwnerID: gid, DefaultRepositoryID: id, CreatorID: "owner", Version: 1}}}
+	st := &referenceStore{store: store{item: projectDomainEntity.Project{ID: id, OwnerID: gid, DefaultRepositoryID: id, ViewerID: "owner", ViewerRole: projectDomainEntity.Write, CreatorID: "owner", Version: 1}}}
 	src := &sources{denied: true, space: gid}
 	svc := &projectapp.Service{AuthorizeOrganization: (&organizationAccess{}).authorize, Sources: src, Store: st}
 	page, e := svc.ListReferences(context.Background(), "owner", "organization", gid, id, "")
-	if e != nil || st.hydrate || !page.Items[0].SourceUnavailable {
+	if e != nil || st.hydrate || len(page.Items) != 0 {
 		t.Fatal(page, e)
 	}
 	if _, e = svc.AddReference(context.Background(), "owner", "organization", gid, id, projectDomainEntity.Reference{SourceType: "object", SourceID: id}, 1); !errors.Is(e, projectcontract.ErrNotFound) || st.changes != 0 {

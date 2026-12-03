@@ -44,7 +44,11 @@ func (h Handler) serve(w http.ResponseWriter, r *http.Request, ready bool, opera
 		httptransport.WriteAPIError(w, 400, "invalid_input", "請確認成員、角色及資格版本。")
 	case errors.Is(err, membershipdomain.ErrQualificationConflict), errors.Is(err, membershipapp.ErrDepartureConflict):
 		httptransport.WriteAPIError(w, 409, "conflict", "操作已變更，請重新整理後再試。")
-	case errors.Is(err, membership.ErrForbidden):
+	case errors.Is(err, membershipapp.ErrPendingInvitation):
+		httptransport.WriteAPIError(w, 409, "invitation_pending", "已有待處理的邀請。")
+	case errors.Is(err, membershipapp.ErrAlreadyMember):
+		httptransport.WriteAPIError(w, 409, "already_member", "對方已是組織成員。")
+	case errors.Is(err, membership.ErrForbidden), errors.Is(err, membershipapp.ErrUnavailableInvitation):
 		httptransport.WriteAPIError(w, 404, "not_found", "找不到組織或成員，或你已無操作權限。")
 	case err != nil:
 		httptransport.WriteServiceError(w, 503, "unavailable", "暫時無法完成操作。", err)
@@ -62,9 +66,12 @@ func (h Handler) ListOrganizationMembers(w http.ResponseWriter, r *http.Request,
 			return nil, err
 		}
 		result := publicapi.OrganizationMembers{
-			AuditHistoryStatus: publicapi.AuditHistoryStatusUnavailable,
+			AuditHistoryStatus: publicapi.ScopeAuditHistoryStatusUnavailable,
 			OrganizationName:   roster.Name, CanLeave: roster.CanLeave, CanRemove: roster.CanRemove, IsOwner: roster.IsOwner,
 			Members: make([]publicapi.OrganizationMember, 0, len(roster.People)),
+		}
+		if roster.IsOwner {
+			result.AuditHistoryStatus = publicapi.ScopeAuditHistoryStatusAvailable
 		}
 		for _, person := range roster.People {
 			result.Members = append(result.Members, publicapi.OrganizationMember{MemberId: person.ID, Owner: person.Owner, Self: person.Self, CanRemove: person.CanRemove})

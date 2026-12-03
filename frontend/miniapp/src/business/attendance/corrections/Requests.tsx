@@ -1,3 +1,4 @@
+import { useDisplayTime } from "@/identity/DisplayPreferences";
 import { FieldSet } from "@/shared/ui/field";
 import {
   Item,
@@ -17,7 +18,6 @@ import { useState, useCallback, useEffect } from "react";
 import type { components } from "@repo/api-client";
 import { useSession } from "../../../identity/Session";
 import { useLatestRequest, errorMessage } from "../../../shared/http/lifecycle";
-import { displayTime } from "../../../shared/time/time";
 type S = components["schemas"];
 const statusLabels = {
   pending: "待審核",
@@ -46,6 +46,7 @@ export function Requests({
   onClearReview?: () => void;
   onSelect?: (item: S["CorrectionReview"]) => void;
 }) {
+  const displayTime = useDisplayTime();
   const { user, request } = useSession(),
     { run: runRead, cancel: cancelRead } = useLatestRequest(),
     mutation = useLatestRequest();

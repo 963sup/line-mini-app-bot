@@ -39,6 +39,7 @@ type teamDocument struct {
 	Name              string `firestore:"name"`
 	Scope             string `firestore:"managementScope"`
 	Manager           string `firestore:"managementId"`
+	ParentTeamID      string `firestore:"parentTeamId"`
 }
 type roomDocument struct {
 	TeamID           string `firestore:"teamId"`
@@ -54,6 +55,7 @@ type Store struct {
 
 	EnterpriseRole       func(*firestore.Transaction, *firestore.DocumentRef, string, string) (string, error)
 	OrganizationOwner    func(*firestore.Transaction, *firestore.DocumentRef, string) ([]string, error)
+	ActiveAccount        func(*firestore.Transaction, string) (bool, error)
 	DB                   *firestore.Client
 	Channel              string
 	OrganizationMember   func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)

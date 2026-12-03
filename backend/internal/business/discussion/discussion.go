@@ -4,6 +4,7 @@ package discussion
 import (
 	"context"
 	"errors"
+	"github.com/963sup/line-mini-app-bot/internal/business/identity"
 	"time"
 )
 
@@ -16,6 +17,8 @@ var (
 )
 
 type Discussion struct {
+	AudienceOnly                            bool
+	Author                                  *identity.Attribution
 	ID, RepositoryID, Title, Body, AuthorID string
 	Number, Version                         int64
 	CreatedAt, UpdatedAt                    time.Time
@@ -25,6 +28,8 @@ type Discussion struct {
 func (v Discussion) CanEdit(actor string) bool { return actor != "" && actor == v.AuthorID }
 
 type Comment struct {
+	AudienceOnly                                   bool
+	Author                                         *identity.Attribution
 	ID, RepositoryID, DiscussionID, Body, AuthorID string
 	Version                                        int64
 	CreatedAt, UpdatedAt                           time.Time

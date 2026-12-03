@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/963sup/line-mini-app-bot/internal/business/identity/internal/application"
 	"net/http"
 	"strings"
 
@@ -15,6 +16,7 @@ import (
 )
 
 type Authenticator struct {
+	Profiles          application.Profiles
 	ChannelID, LIFFID string
 	Verifier          authentication.Verifier
 	Sessions          *session.Service
@@ -32,6 +34,15 @@ func (a *Authenticator) Authenticate(w http.ResponseWriter, r *http.Request) (st
 	}
 	user, ok := a.verifyBearer(w, r)
 	return a.actor(w, r, user, ok)
+}
+
+func (a *Authenticator) AuthenticateOptional(w http.ResponseWriter, r *http.Request) (string, string, bool) {
+	w.Header().Set("Cache-Control", "no-store")
+	if _, ok := authentication.FromContext(r.Context()); !ok &&
+		len(r.CookiesNamed(sessionCookie)) == 0 && len(r.Header.Values("Authorization")) == 0 {
+		return "", "", true
+	}
+	return a.Authenticate(w, r)
 }
 
 // actor converts a verified external principal at the transport boundary.

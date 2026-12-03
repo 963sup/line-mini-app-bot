@@ -42,11 +42,23 @@
         "type": "string",
         "description": "Availability of the audit history reader for this visible scope. Unavailable does not mean there have been no changes.",
         "enum": [
+          "unavailable",
+          "available"
+        ],
+        "x-enum-varnames": [
+          "ScopeAuditHistoryStatusUnavailable",
+          "ScopeAuditHistoryStatusAvailable"
+        ]
+      },
+      "TeamAuditHistoryStatus": {
+        "type": "string",
+        "enum": [
           "unavailable"
         ],
         "x-enum-varnames": [
           "AuditHistoryStatusUnavailable"
-        ]
+        ],
+        "description": "Team audit history availability."
       }
     },
     "securitySchemes": {

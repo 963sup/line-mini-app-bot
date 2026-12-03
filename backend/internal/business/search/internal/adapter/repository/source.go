@@ -14,7 +14,7 @@ type Source struct {
 
 var _ searchquery.RepositorySource = Source{}
 
-func (s Source) ListDiscoverable(ctx context.Context, actor, cursor string) (searchquery.Page, error) {
+func (s Source) ListPublicRepositories(ctx context.Context, actor, cursor string) (searchquery.Page, error) {
 	page, err := s.Discover(ctx, actor, cursor)
 	if errors.Is(err, repocontract.ErrCursor) {
 		return searchquery.Page{}, searchquery.ErrInput

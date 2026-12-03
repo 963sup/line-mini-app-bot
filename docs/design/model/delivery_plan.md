@@ -54,27 +54,27 @@ GitHub 基準選用 GitHub.com 與 Enterprise Cloud 的官方產品文件，固�
 
 ### P0
 
-| 編號與項目       | 責任與設計決策                                  | 現行實作／缺口                                                            | 前置項        | 開發驗收條件                                                                                                                        |
-| ---------------- | ----------------------------------------------- | ------------------------------------------------------------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| D01 儲存庫所有權 | [repository 決策](../repository.md#d01)         | User／Organization 歸屬、穩定庫 ID、必要 slug 與正式名稱索引已接線。      | 無            | 省略 slug 拒絕且零寫入。同 Owner 同 slug 並發僅一筆成功。異 Owner 同 slug 可並存，換聊天室不改歸屬。                                |
-| D02 組織擁有者   | [organization 決策](../organization.md#d02)     | 正常治理與失效保護已接線。例外權屬復原等待外部信任來源。                  | 無            | 兩位 Owner 同時降級對方至多一方成功。降級不移除成員資格。最後一位失效後凍結治理，獨立資源授權照常重驗。                             |
-| D04 儲存庫可見性 | [repository 決策](../repository.md#d04)         | discoverable 控制摘要，詳情另驗庫權。                                     | D01、D02      | 匿名可讀 public 的 Issue，無法讀同庫出勤或群聊。internal 允許同企業另一組織的成員，拒絕只有外部資格者；撤權後清單與舊網址同步生效。 |
-| D05 組織基礎權限 | [authorization 決策](../authorization.md#d05)   | 庫權已支援明示角色，普通組織成員沒有隱含庫讀權。                          | D01、D02      | 一般成員因 read 得讀取，外部人仍被拒；移除基礎權後獨立 Write 授權仍有效，private 庫僅有 Moderate 時不獲討論參與權。                 |
-| D06 團隊階層     | [team 決策](../team.md#d06)                     | 管理上層及企業指派已有世代驗證，缺組織內父子關係。                        | D02           | 把上級移到孫隊下遭拒；移出子樹後重讀父隊庫立即失權，仍可用自己的直接授權。                                                          |
-| D07 團隊儲存庫   | [repository 決策](../repository.md#d07)         | 現有 enterprise-team 指派到組織，並非對庫授權。                           | D05、D06      | 同隊可有兩庫不同角色；移除父隊 grant 不刪子隊直接 grant；跨組織、個人庫拒絕建立此關係。                                             |
-| D08 外部協作者   | [repository 決策](../repository.md#d08)         | 直接庫授權、撤回與治理畫面均已有，缺組織外部協作者視圖。                  | D02、D05、D11 | 外部人收到 A 庫邀請仍無讀權，接受後可讀 A 的私有內容但不能讀 B，取消邀請與接受並發只一個終態。                                      |
-| D09 專案權限     | [project 決策](../project.md#d09)               | Owner 路徑與來源讀權已有；現行 CanEdit 比對 CreatorID。                   | D02、D04、D06 | 專案 admin 無來源權看不到標題也不能送件；建立者退出後，組織 Owner 可維護，歷史 CreatorID 不變。                                     |
-| D10 多儲存庫專案 | [project 決策](../project.md#d10)               | 已具 linkedRepositoryIDs、逐筆來源及獨立撤權，主要為回歸。                | D01           | 同一專案引用 A/B 同號 Issue 可區分，撤 A 權後仍可查 B；複製後沒有原連結及引用。                                                     |
-| D11 成員邀請     | [membership 決策](../membership.md#d11)         | 已有私聊發邀、24 小時效期、接受與撤銷；缺 MINI App 邀請管理。             | D02           | 取消與兌換競爭只有一種終態；過期、舊世代、離開前簽發的邀請無法重開權；回應遺失不重複加人。                                          |
-| D13 資源網址     | [Application Shell 決策](resource_model.md#d13) | 共用資源編號與 ID 已有，頁面仍有 query 導覽。                             | D01           | 改名後有權者從 LINE 舊連結抵同一 Issue；無權者得相同不存在畫面，不獲新位置；跨庫同號不混淆。                                        |
-| D15 稽核日誌     | [audit_log 決策](../audit_log.md#d15)           | 已有 Membership 與 collaborationAudits 等領域收據，缺組織／企業授權查詢。 | D02           | 驗 180 日查詢界線、重送去重、scope 變更、保全期及清除恢復水位。拒絕不能成為成功改動，匯出不可繞過當前讀權。                         |
+| 編號與項目       | 責任與設計決策                                  | 現行實作／缺口                                                                                | 前置項        | 開發驗收條件                                                                                                                        |
+| ---------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| D01 儲存庫所有權 | [repository 決策](../repository.md#d01)         | User／Organization 歸屬、穩定庫 ID、必要 slug 與正式名稱索引已接線。                          | 無            | 省略 slug 拒絕且零寫入。同 Owner 同 slug 並發僅一筆成功。異 Owner 同 slug 可並存，換聊天室不改歸屬。                                |
+| D02 組織擁有者   | [organization 決策](../organization.md#d02)     | 正常治理與失效保護已接線。例外權屬復原等待外部信任來源。                                      | 無            | 兩位 Owner 同時降級對方至多一方成功。降級不移除成員資格。最後一位失效後凍結治理，獨立資源授權照常重驗。                             |
+| D04 儲存庫可見性 | [repository 決策](../repository.md#d04)         | 三態可見性、五個協作領域、公開署名規則與企業關聯世代已接線。跨入口回歸見最新檢查點。          | D01、D02      | 匿名可讀 public 的 Issue，無法讀同庫出勤或群聊。internal 允許同企業另一組織的成員，拒絕只有外部資格者；撤權後清單與舊網址同步生效。 |
+| D05 組織基礎權限 | [authorization 決策](../authorization.md#d05)   | 已接通組織基礎角色與直接授權的動作聯集。團隊來源隨 D06、D07 驗收。                            | D01、D02      | 一般成員因 read 得讀取，外部人仍被拒；移除基礎權後獨立 Write 授權仍有效，private 庫僅有 Moderate 時不獲討論參與權。                 |
+| D06 團隊階層     | [team 決策](../team.md#d06)                     | 同組織父子關係、祖先查詢與 D07 繼承庫權已接線及驗證。                                         | D02           | 把上級移到孫隊下遭拒；移出子樹後重讀父隊庫立即失權，仍可用自己的直接授權。                                                          |
+| D07 團隊儲存庫   | [repository 決策](../repository.md#d07)         | 已接通直接與繼承庫權、管理介面及交易收據。                                                    | D05、D06      | 同隊可有兩庫不同角色；移除父隊 grant 不刪子隊直接 grant；跨組織、個人庫拒絕建立此關係。                                             |
+| D08 外部協作者   | [repository 決策](../repository.md#d08)         | 外部名單由組織會員與當前直接 grant 推導。具名庫邀請於接受交易建立 grant，管理授權待完整驗收。 | D02、D05、D11 | 外部人收到 A 庫邀請仍無讀權，接受後可讀 A 的私有內容但不能讀 B，取消邀請與接受並發只一個終態。                                      |
+| D09 專案權限     | [project 決策](../project.md#d09)               | 來源撤權後遮蔽引用、計數及游標已驗證。Project 本身的 access 仍在整合。                        | D02、D04、D06 | 專案 admin 無來源權看不到標題也不能送件；建立者退出後，組織 Owner 可維護，歷史 CreatorID 不變。                                     |
+| D10 多儲存庫專案 | [project 決策](../project.md#d10)               | 已具 linkedRepositoryIDs、逐筆來源及獨立撤權，主要為回歸。                                    | D01           | 同一專案引用 A/B 同號 Issue 可區分，撤 A 權後仍可查 B；複製後沒有原連結及引用。                                                     |
+| D11 成員邀請     | [membership 決策](../membership.md#d11)         | 具名七日邀請已接入 LINE 與 MINI App；接受、拒絕、撤銷、期限及簽發者資格由 Membership 核對。   | D02           | 取消與兌換競爭只有一種終態；過期、舊世代、離開前簽發的邀請無法重開權；回應遺失不重複加人。                                          |
+| D13 資源網址     | [Application Shell 決策](resource_model.md#d13) | 共用資源編號與 ID 已有，頁面仍有 query 導覽。                                                 | D01           | 改名後有權者從 LINE 舊連結抵同一 Issue；無權者得相同不存在畫面，不獲新位置；跨庫同號不混淆。                                        |
+| D15 稽核日誌     | [audit_log 決策](../audit_log.md#d15)           | 已接組織／企業 Owner 查詢 API 與介面。受控匯出、保全及實體保存待驗。                          | D02           | 驗 180 日查詢界線、重送去重、scope 變更、保全期及清除恢復水位。拒絕不能成為成功改動，匯出不可繞過當前讀權。                         |
 
 ### P1
 
 | 編號與項目         | 責任與設計決策                                  | 現行實作／缺口                                                                    | 前置項                                      | 開發驗收條件                                                                                                                 |
 | ------------------ | ----------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | D03 組織可見性     | [organization 決策](../organization.md#d03)     | 已有成員名單與目前組織情境，缺對外組織介紹及個人公開資格選擇。                    | D02                                         | 開放簡介後第三人可讀名稱，無法讀管理名單；本人撤回列名後續頁與直連均隱藏。                                                   |
-| D12 儲存庫生命週期 | [repository 決策](../repository.md#d12)         | 已區分啟用與聊天室連線，缺改名、跨 Owner 接受移轉、封存及刪除流程。               | D01、D02、D04、D07、D08、D13、D15           | 不必先封存即可刪除。還原截止前可回復原 ID，截止時拒絕；移轉保留合規直接授權，舊組織基礎權、團隊與 LINE 綁定不隨行。          |
+| D12 儲存庫生命週期 | [repository 決策](../repository.md#d12)         | 改名與歷史別名已驗證，封存及解除封存已接線。移轉、刪除與還原仍待完成。            | D01、D02、D04、D07、D08、D13、D15           | 不必先封存即可刪除。還原截止前可回復原 ID，截止時拒絕；移轉保留合規直接授權，舊組織基礎權、團隊與 LINE 綁定不隨行。          |
 | D14 全域導覽       | [Application Shell 決策](resource_model.md#d14) | 已有 Shell、側欄與多頁入口，部分組織／庫情境依查詢參數。                          | D13                                         | 由搜尋進庫再返回保留原篩選；A 組織的慢回應不出現在 B，直接輸入管理網址仍須驗權。                                             |
 | D16 組織建立       | [organization 決策](../organization.md#d16)     | 已有 createOrganization 與私聊入口，MINI App 需要可發現的建立流程。               | D02、D14                                    | 中斷後以原操作身份恢復同一組織；建庫前先能看到自己是 Owner；選取失敗仍能重開已建組織。                                       |
 | D17 企業建立       | [enterprise 決策](../enterprise.md#d17)         | 已有 Enterprise 表單、createEnterprise 與 entitlement，不重造開通。               | D14                                         | 同一資格重送只產生一個企業；失去資格時 API 拒絕，UI 顯示原因並保留輸入。                                                     |
@@ -84,8 +84,8 @@ GitHub 基準選用 GitHub.com 與 Enterprise Cloud 的官方產品文件，固�
 | D21 團隊設定       | [team 決策](../team.md#d21)                     | 已有成員、管理上層和 LINE 綁定操作；缺階層與授權來源呈現。                        | D06、D07、D18                               | Maintainer 可管一般成員，不能從設定提升自身庫權；只繼承的庫清楚標示來源且不能在子隊撤除。                                    |
 | D22 儲存庫設定     | [repository 決策](../repository.md#d22)         | 已有地址、綁定及協作者；缺一般資料、曝光、功能開關與危險操作整合。                | D04、D07、D08、D12                          | 有 Maintain 的外部人可改地址、簡介與 Wiki 開關，不能移轉庫；關閉 Wiki 後舊編輯拒絕，復開原歷史可查。                         |
 | D23 專案設定       | [project 決策](../project.md#d23)               | 已有欄位、檢視及跨 Owner 複製；缺結案、重開與刪除生命週期。                       | D09、D10                                    | 已結案可重開；有送件證據拒刪，其餘經確認可永久刪且不刪來源；副本的欄位與權限獨立。                                           |
-| D24 個人檔案       | [identity 決策](../identity.md#d24)             | 已有本人 ID／顯示名稱，公開 handle、檔案投影待接線。                              | D13                                         | 同名可藉 handle 區分；大小寫重名拒絕，撤回後直連、搜尋均隱藏；不回 LINE subject。                                            |
-| D25 帳戶設定       | [identity 決策](../identity.md#d25)             | 已有個人設定及 Session，缺一致的本人偏好讀寫。                                    | D24                                         | 偽造 userId 無法改他人偏好；改時區只改顯示，不挪動原出勤瞬間；版本衝突保留表單。                                             |
+| D24 個人檔案       | [identity 決策](../identity.md#d24)             | 已接通唯一 handle、歷史名稱、可撤回的檔案投影與顯示設定。                         | D13                                         | 同名可藉 handle 區分；大小寫重名拒絕，撤回後直連、搜尋均隱藏；不回 LINE subject。                                            |
+| D25 帳戶設定       | [identity 決策](../identity.md#d25)             | 本人偏好已接入 API 與畫面，時區與語系設定已驗證帳戶隔離及版本衝突。               | D24                                         | 偽造 userId 無法改他人偏好；改時區只改顯示，不挪動原出勤瞬間；版本衝突保留表單。                                             |
 | D26 首頁           | [Application Shell 決策](resource_model.md#d26) | 已有 HomeView 與多種資源入口，缺一致的個人工作總覽。                              | D14                                         | 新帳號顯示可執行的首步；庫撤權後從最近項目消失；一個來源逾時仍可進入其他資源。                                               |
 | D27 儀表板         | [Application Shell 決策](resource_model.md#d27) | dashboard 呼叫 JournalWorkspace 的查詢圖表分支，撰寫由 onCloseComposer 分支啟動。 | D14                                         | 在 dashboard 檢視、切日及續頁不發 createJournal；只有使用者進入撰寫並提交才產生一筆日誌。                                    |
 | D28 出勤補正審核   | [attendance 決策](../attendance.md#d28)         | 已有 review 頁與群組獨立審核者決策，需明確操作名稱及回歸。                        | D14                                         | 本人或錯群不能核准；同核准重送一次生效，相反決定被拒；請假登記不進補正佇列。                                                 |
@@ -185,6 +185,61 @@ GitHub 基準選用 GitHub.com 與 Enterprise Cloud 的官方產品文件，固�
 | D36                    | 既有行為通過本機回歸。新增跨領域驗收確認一開一關顯示一半，解除指派後分母下降，里程碑狀態與版次獨立。                                                                                | 相關 Issue 模型收斂後重跑。                                                  |
 
 P0 尚待完成 D04、D05、D06、D07、D08、D09、D11 和 D15。公開可見性工作先追蹤 Repository 正式決策、各協作內容讀取埠以及受保護投影，再同步調整公開契約、Firestore 和 Shell。組織庫基礎權限、團隊階層、邀請與治理稽核依各自已滿足的前置條件推進。
+
+### P0 基礎權限檢查點
+
+工作從 `85c17eea` 的乾淨工作樹開始。D05 已接通 Organization 擁有的 `baseRole` 與版次、Owner 設定 API、MINI App 管理頁及交易內庫權決策。Repository 合併資格有效的角色所允許的動作，組織資格與直接庫權各自判定。操作者的帳戶狀態由 Identity 提供。基礎權限異動的成功事實與設定同交易提交，供 D15 的稽核查詢使用。[Organization 交易](../../../backend/internal/business/organization/internal/adapter/firestore/base_permission.go) · [Repository 決策](../../../backend/internal/business/repository/internal/adapter/firestore/collaboration.go)
+
+`TestOrganizationBasePermissionHTTPAuthorization` 已在 Firestore Emulator 驗證普通成員讀取及列表、外部 Write 授權、個人庫隔離、Moderate 與基礎 Read 的 Discussion 參與聯集、成員退出、帳戶停用及基礎權撤除。同版次兩筆並發修改只提交一筆，重送保留單一成功事實，拒絕及撤權後重送維持原討論筆數。[HTTP 與交易驗收](../../../backend/internal/bootstrap/repository_base_permission_test.go)
+
+以 `cbf7f5a3` 為契約檢查基準，全庫驗證通過 218 個前端測試、210 個 Go 套件及 957 個 Go 測試與子測試。本輪新增的 Chromium 子案例另以同一版靜態匯出及隔離 Firestore Emulator 重跑，觀察確認對話、提交、重新整理後讀回角色。基礎權限 HTTP 矩陣通過 `-race`，變更的 Go 檔案通過 gopls 診斷。[Chromium 案例](../../../backend/internal/bootstrap/testdata/repository_base_permission_browser.py)
+
+協作讀取與穩定資源網址解析已採獨立動作。工程物件使用受保護的庫範圍，庫詳情與 Project 來源仍使用其當前庫權。D04 接續更新可見性欄位及交易讀權，為公開投影移除內部帳戶識別，並驗證地址、群組、工程物件、專案驗收與統計等受保護讀取。匿名入口、有效企業組織資格及 Explore 候選重驗須和正式可見性一起驗收。D05 的團隊來源仍須由 D06、D07 接入同一決策。D08、D09、D11、D15 及 P1～P4 沿用各自前置條件。
+
+### P0 可見性與團隊階層檢查點
+
+Repository 建立時保存 private。公開總覽、編號網址解析與 Explore 依目前資料及授權判定，總覽只回傳 ID、名稱及 slug。Internal 用同企業下有效組織資格判斷範圍，直接庫權獨立保留。Explore 搜尋正式 public 欄位並重驗候選。D04 尚需交付協作內容的公開署名、匿名讀取、可見性設定及異動驗收。[可見性矩陣](../../../backend/internal/bootstrap/repository_visibility_test.go) · [總覽操作](../../../backend/internal/bootstrap/testdata/repository_visibility_browser.py)
+
+Team 提供同組織的父隊設定、解除與祖先查詢，MINI App 團隊頁可操作。異動在同一交易寫入團隊及組織拓撲版本。驗收涵蓋跨組織、企業團隊、停用團隊、成員與 Owner 的作用範圍，以及相反搬移的併發競爭。D06 的庫權繼承仍須與 D07 和 D05 的來源聯集一起驗收。[階層異動](../../../backend/internal/business/team/internal/adapter/firestore/hierarchy.go) · [階層驗收](../../../backend/internal/bootstrap/team_hierarchy_test.go)
+
+### P0 團隊庫權檢查點
+
+D07 已接通同組織 Team 的直接庫權、父隊繼承、Repository 管理介面、Team 庫權來源查詢及同筆交易的治理收據。D05 從 Repository 的既有決策合併個人、組織及團隊授權動作。Membership 驗證團隊關係對應的當前組織資格與世代，Team 讀取當前階層，Repository 保存唯一授權關係。團隊庫權查詢及一般庫清單的游標以可讀項目定位。[D07 實作](../../../backend/internal/business/repository/internal/adapter/firestore/team_grants.go) · [跨領域驗收](../../../backend/internal/bootstrap/repository_team_grants_test.go)
+
+驗收矩陣涵蓋直接與繼承來源、組織基礎權聯集、跨組織拒絕、Repository Admin 與 Team Maintainer 界線、冪等命令、撤除與重掛接。正式環境及 D04 匿名協作內容的跨情境回歸仍未驗收。
+
+### P0 可見性設定與匿名標籤檢查點
+
+D04 已接通 Owner 的可見性設定、Repository revision 預期比對、重送與交易變更收據。匿名總覽可顯示按當前授權讀取的標籤，標籤回應不包含作者帳戶欄位。已登入與匿名請求共用 Repository 決策，標籤寫入仍須有效帳戶與操作權限。[可見性交易](../../../backend/internal/business/repository/internal/adapter/firestore/visibility.go) · [HTTP 與瀏覽器驗收](../../../backend/internal/bootstrap/repository_visibility_test.go)
+
+D04 仍待其他公開協作內容、公開署名、企業關聯世代及跨入口完整驗收。
+
+### P0 跨領域整合工作樹檢查點
+
+接續 `85c17eea` 的 main 工作樹。前次驗收日誌為 `.artifacts/p0-visibility-settings-verify.log`，其中 Go 結果為 210 個套件及 965 個測試與子測試。下表追蹤後續未提交變更。既有 57 項決策及六批相依表繼續適用。
+
+| 決策 | 工作樹及可重現證據                                                                                                                                                                                                                                                                                       | 尚待驗收                                                  |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| D04  | Issue、Discussion、Milestone、Wiki 與 Label 共用協作讀權。可揭露署名由 Identity 決定，匿名省略。API／Firestore／Chromium／Race 測試涵蓋列表、詳情、留言、修訂、舊網址、失效 Session、匿名寫入拒絕與工程物件隔離。企業關聯 GET/PUT 在同一交易檢查兩端 Owner 及 revision，同企業與跨企業重掛皆須重新確認。 | 以最後整合工作樹核對全庫矩陣、Explore、聚合及受保護資料。 |
+| D08  | 以既有直接 grant 與組織成員關係計算外部協作者。具名邀請接受、授權與撤權經 API 及 Emulator 驗證。                                                                                                                                                                                                         | 管理者委派邊界、多來源治理及全庫回歸。                    |
+| D09  | 專案回應與引用分頁在計算數量、游標前排除已撤權來源。Emulator 及 HTTP 授權矩陣驗證單一來源撤權。                                                                                                                                                                                                          | Project 自身的角色、可見性與管理介面整合。                |
+| D11  | Membership 負責具名邀請、七日效期、拒絕與接受。組織邀請已以 Chromium 雙角色操作走過建立與接受。                                                                                                                                                                                                          | 失效資格、治理副作用、全庫回歸及真實 LINE。               |
+| D15  | 組織及企業 Owner 可經 API 與 MINI App 查詢受限時間、作用域及關聯世代的治理收據。Emulator 與 Chromium 涵蓋撤權、重掛、篩選及分頁。                                                                                                                                                                        | 各治理來源的拒絕事實、受控匯出、實體保存及正式政策。      |
+| D12  | 封存／解除封存的初步交易與 API 測試驗證唯讀、歷史網址與恢復寫入。                                                                                                                                                                                                                                        | 移轉、刪除、還原、跨域影響及完整生命週期驗收。            |
+
+本輪 `.artifacts/p0-public-collaboration-matrix.log` 記錄 `TestIssueDisclosureBeforeDelivery` 與 `TestRepositoryVisibilityHTTPAuthorization` 的 Firestore Emulator、Chromium 及 Race Detector 結果。交付前撤回署名或改為 private 時，後端會拒絕送出原回應。前端以當次後端授權取得資料，匿名舊網址通過解析後更新為正式網址。與基準提交不相容的公開操作須依本輪覆核表逐項批准，見 `.artifacts/api-compat-review-85c17eea.md`。下一個門檻是完整工作樹的 `pnpm verify`、來源雜湊及 57 項相依表復核。D02 例外復原維持 `BLOCKED_EXTERNAL_TRUST_SOURCE`。本檢查點未放行 P0、正式 LINE 或正式環境。
+
+本次前端套件完整重跑為 224/224，見 `.artifacts/p0-full-frontend.log`。Go build、vet 及前端型別檢查已各自通過。API inventory 通過 153 個操作，全庫 verify 在公開契約相容性門檻停止。全套 Go 執行曾在邀請撤回測試、已登入者歷史網址及架構邊界失敗；邀請與網址已修正後分別以實際 HTTP／Emulator／Chromium 重跑通過。Audit 游標已由資料 Adapter 處理，協作者測試資料寫入已移回 Repository Adapter，架構邊界全套重跑通過。全套 Go／Firestore／Chromium 重跑記錄於 `.artifacts/p0-full-go-final.log`，結果檢查器確認 214 個套件、984 個測試與子測試通過，沒有跳過的測試案例。D09 額外的 Project access 開發另存 `.artifacts/d09-project-access-candidate.tar.gz`；該隔離候選尚未併入主工作樹。
+
+D24／D25 已接通 Profile、帳戶顯示偏好與介面，`TestProfileAndPreferencesHTTP` 已在 Firestore、Chromium 及 Race Detector 驗證公開同意、歷史 handle、撤回、版本衝突與帳戶隔離。D15 的組織基礎權限及企業角色拒絕可追溯，受控匯出、保全與物理保存尚待驗收。
+
+### 契約逐項覆核與整合中的工作樹
+
+基準仍為 `85c17eea10392a9322164a3795a4506f6ffb724f`。原 36 筆操作前後指紋在 `.artifacts/api-compat-review-85c17eea.md`。契約檢查現會比對 public 與 worker 兩個受眾後彙報待審項目，列出操作的前後指紋。安全機制名稱及 Schema 常值物件中與文件關鍵字同名的欄位也納入比較。腳本型別檢查及相容性單元測試通過。
+
+D04 的 D24 署名受眾限登入者，須經作者同意並於交付前重驗。逐項覆核另發現儲存庫回應交付前重驗、資源定位 403 契約及團隊稽核狀態列舉仍須修正。D09 候選已開始選擇性整合，D08、D11 委派及 D15 匯出正在接入。中途全庫驗證的 `.artifacts/contract-governance-verify.log` 記錄兩項失敗：稽核匯出 handler 尚未就緒及 Project owner ID 引用不符正式 Schema。待整合後須重新生成、逐項比較指紋並重新執行完整驗證。先前通過的套件數與測試數僅適用於上一個快照。
+
+原 36 項已逐項靜態覆核，依最高影響分類為 A 11、B 2、C 6、D 17、E 0。操作、呼叫端、契約及欄位差異見 `.artifacts/api-compat-detailed-review-85c17eea.md`。後續整合快照的 `.artifacts/contract-current-fingerprints.log` 有 43 項 public 待審操作，worker 未回報待審差異。相容性單元測試 8/8 通過。這些結果按快照記錄，修正後仍須重新核對，獨立批准尚待處理。
 
 ### 相依能力的放行
 

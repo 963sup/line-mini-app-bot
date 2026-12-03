@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"encoding/json"
 	"fmt"
+	repocomposition "github.com/963sup/line-mini-app-bot/internal/business/repository/composition"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -37,6 +38,7 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 	const creator = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	const reader = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
 	const foreignActor = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+	seedRepositoryTestAccounts(t, db, owner, creator, reader, foreignActor)
 	members := newMembershipStore(db, root.ID)
 	organizations := orgcomposition.New(db, root.ID, orgcomposition.Dependencies{OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs, OrganizationMember: members.OrganizationMember})
 	org, err := organizations.Create(ctx, owner, "Project owner")
@@ -68,7 +70,7 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 	}
 	setRole := func(t *testing.T, actor string, role authorization.RepositoryRole) {
 		t.Helper()
-		if err := repos.SetCollaboration(ctx, rid, owner, actor, role); err != nil {
+		if err := repocomposition.SeedTestCollaboration(t, ctx, repos.client, repos.channel, rid, actor, role); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -109,12 +111,55 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 		}
 		return w.Body.String()
 	}
+	t.Run("project roles do not grant source access", func(t *testing.T) {
+		var p publicapi.Project
+		call(t, creator, http.MethodPost, base, fmt.Sprintf(`{"title":"Project governance","body":"","defaultRepositoryId":%q}`, rid), "governance-project-key", http.StatusOK, &p)
+		path := base + "/" + p.Id
+		call(t, reader, http.MethodGet, path, "", "", http.StatusNotFound, nil)
+		call(t, creator, http.MethodGet, path+"/grants", "", "", http.StatusForbidden, nil)
+		var settings publicapi.ProjectAccessSettings
+		call(t, owner, http.MethodGet, path+"/grants", "", "", http.StatusOK, &settings)
+		if settings.Visibility != "private" || settings.BaseRole != "none" || len(settings.Grants) != 1 {
+			t.Fatal(settings)
+		}
+		key := path + "/grants/user/" + foreignActor
+		call(t, owner, http.MethodPut, key, `{"role":"admin","expectedVersion":1}`, "", http.StatusNoContent, nil)
+		call(t, owner, http.MethodPut, key, `{"role":"admin","expectedVersion":1}`, "", http.StatusNoContent, nil)
+		var admin publicapi.Project
+		call(t, foreignActor, http.MethodGet, path, "", "", http.StatusOK, &admin)
+		if !admin.CanManage || !admin.CanEdit || admin.DefaultRepositoryId != nil || admin.IssueCount != 0 || (admin.LinkedRepositoryIds != nil && len(*admin.LinkedRepositoryIds) != 0) {
+			t.Fatal(admin)
+		}
+		call(t, foreignActor, http.MethodPost, path+"/references", fmt.Sprintf(`{"sourceType":"issue","sourceId":%q,"expectedVersion":2}`, localIssue.ID), "", http.StatusNotFound, nil)
+		call(t, owner, http.MethodPut, path+"/access", `{"visibility":"private","baseRole":"read","expectedVersion":2}`, "", http.StatusNoContent, nil)
+		var member publicapi.Project
+		call(t, reader, http.MethodGet, path, "", "", http.StatusOK, &member)
+		if member.CanManage || member.CanEdit {
+			t.Fatal(member)
+		}
+		setMember(t, creator, "removed")
+		call(t, creator, http.MethodGet, path, "", "", http.StatusNotFound, nil)
+		setMember(t, creator, "active")
+		call(t, owner, http.MethodDelete, key+"?expectedVersion=3", "", "", http.StatusNoContent, nil)
+		call(t, foreignActor, http.MethodGet, path, "", "", http.StatusNotFound, nil)
+		call(t, owner, http.MethodPut, path+"/access", `{"visibility":"public","baseRole":"none","expectedVersion":4}`, "", http.StatusNoContent, nil)
+		var public publicapi.Project
+		call(t, "", http.MethodGet, path, "", "", http.StatusOK, &public)
+		if public.CreatorId != "" || public.DefaultRepositoryId != nil || public.CanEdit || public.CanManage {
+			t.Fatal(public)
+		}
+		call(t, owner, http.MethodPut, path+"/access", `{"visibility":"private","baseRole":"none","expectedVersion":5}`, "", http.StatusNoContent, nil)
+		call(t, "", http.MethodGet, path, "", "", http.StatusNotFound, nil)
+	})
 	create := func(t *testing.T, key string) publicapi.Project {
 		t.Helper()
 		var project publicapi.Project
 		call(t, creator, http.MethodPost, base, fmt.Sprintf(`{"title":"Test Project","body":"","defaultRepositoryId":%q}`, rid), key, http.StatusOK, &project)
-		if project.Id == "" || project.OwnerId != org || project.Version != 1 {
+		if project.Id == "" || project.OwnerId == nil || *project.OwnerId != org || project.Version != 1 {
 			t.Fatalf("unexpected Project: %+v", project)
+		}
+		if _, err := root.Collection("organizations").Doc(org).Collection("projects").Doc(project.Id).Update(ctx, []firestore.Update{{Path: "baseRole", Value: "read"}}); err != nil {
+			t.Fatal(err)
 		}
 		return project
 	}
@@ -211,7 +256,7 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 				call(t, creator, http.MethodPost, base, body, key, http.StatusOK, &created)
 				stable := versions(t)
 				call(t, creator, http.MethodPost, base, body, key, http.StatusOK, &replay)
-				if created.Id == "" || replay.Id != created.Id || created.OwnerId != org || created.CreatorId != creator || created.DefaultRepositoryId != nil || len(stable) != len(before)+2 {
+				if created.Id == "" || replay.Id != created.Id || created.OwnerId == nil || *created.OwnerId != org || created.CreatorId != creator || created.DefaultRepositoryId != nil || len(stable) != len(before)+2 {
 					t.Fatalf("project or receipt scope: %+v", created)
 				}
 				if source != nil {
@@ -236,7 +281,7 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 		if err := repos.CreateRepository(ctx, owner, secondary, "Second project source", "ORGANIZATION", org, "fixture-"+secondary); err != nil {
 			t.Fatal(err)
 		}
-		if err := repos.SetCollaboration(ctx, secondary, owner, creator, "read"); err != nil {
+		if err := repocomposition.SeedTestCollaboration(t, ctx, repos.client, repos.channel, secondary, creator, "read"); err != nil {
 			t.Fatal(err)
 		}
 		secondIssue, err := issues.Create(ctx, owner, secondary, "project-issue-fixture", issue.Content{Title: "Second repository issue"})
@@ -267,22 +312,9 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 		setRole(t, creator, "")
 		t.Cleanup(func() { setRole(t, creator, "write") })
 		body := call(t, creator, http.MethodGet, path+"/references", "", "", http.StatusOK, &page)
-		if strings.Contains(body, localIssue.Title) || len(page.Items) != 2 {
-			t.Fatalf("revoked title leaked or available source was lost: %s", body)
-		}
-		for _, ref := range page.Items {
-			switch ref.Id {
-			case a.Id:
-				if !ref.SourceUnavailable || ref.SourceTitle != "" || ref.SourceState != "" {
-					t.Fatalf("revoked reference disclosed source content: %+v", ref)
-				}
-			case b.Id:
-				if ref.SourceUnavailable || ref.SourceTitle != secondIssue.Title {
-					t.Fatalf("independently authorized source was lost: %+v", ref)
-				}
-			default:
-				t.Fatalf("unexpected reference: %+v", ref)
-			}
+		if strings.Contains(body, localIssue.Title) || strings.Contains(body, a.Id) || len(page.Items) != 1 ||
+			page.Items[0].Id != b.Id || page.Items[0].SourceUnavailable || page.Items[0].SourceTitle != secondIssue.Title {
+			t.Fatalf("revoked reference disclosed or available source lost: %s", body)
 		}
 		var copy publicapi.Project
 		call(t, creator, http.MethodPost, base,
@@ -300,7 +332,7 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 		if err := repos.CreateRepository(ctx, owner, secondary, "Secondary source", "ORGANIZATION", org, "fixture-"+secondary); err != nil {
 			t.Fatal(err)
 		}
-		if err := repos.SetCollaboration(ctx, secondary, owner, creator, "read"); err != nil {
+		if err := repocomposition.SeedTestCollaboration(t, ctx, repos.client, repos.channel, secondary, creator, "read"); err != nil {
 			t.Fatal(err)
 		}
 		for _, action := range []string{"body", "settings", "link", "unlink", "progress"} {
@@ -338,11 +370,11 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 				call(t, foreignActor, http.MethodPatch, path, payload(p.Version), "", http.StatusNotFound, nil)
 				if action == "link" {
 					call(t, creator, http.MethodPatch, path, strings.Replace(payload(p.Version), secondary, foreignRID, 1), "", http.StatusNotFound, nil)
-					if err := repos.SetCollaboration(ctx, secondary, owner, creator, ""); err != nil {
+					if err := repocomposition.SeedTestCollaboration(t, ctx, repos.client, repos.channel, secondary, creator, ""); err != nil {
 						t.Fatal(err)
 					}
 					call(t, creator, http.MethodPatch, path, payload(p.Version), "", http.StatusNotFound, nil)
-					if err := repos.SetCollaboration(ctx, secondary, owner, creator, "read"); err != nil {
+					if err := repocomposition.SeedTestCollaboration(t, ctx, repos.client, repos.channel, secondary, creator, "read"); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -355,7 +387,7 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 				}
 				var updated publicapi.Project
 				call(t, creator, http.MethodPatch, path, payload(p.Version), "", http.StatusOK, &updated)
-				if updated.Version != p.Version+1 || updated.CreatorId != creator || updated.OwnerId != org || len(documents(t, projectRef.Collection("changes"))) != changes+1 {
+				if updated.Version != p.Version+1 || updated.CreatorId != creator || updated.OwnerId == nil || *updated.OwnerId != org || len(documents(t, projectRef.Collection("changes"))) != changes+1 {
 					t.Fatalf("update failed to advance the project and history together: %+v", updated)
 				}
 				switch action {
@@ -453,7 +485,7 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 					call(t, reader, http.MethodGet, path, "", "", http.StatusNotFound, nil)
 				} else {
 					call(t, reader, http.MethodGet, path, "", "", http.StatusOK, &page)
-					if len(page.Items) != 1 || !page.Items[0].SourceUnavailable || page.Items[0].SourceTitle != "" {
+					if len(page.Items) != 0 {
 						t.Fatalf("source permission loss must redact the projection: %+v", page)
 					}
 				}

@@ -26,7 +26,7 @@ func InvitationCode(channel, secret, actor, event string) string {
 
 func Handler(service *membershipapp.Service) linetransport.Handler {
 	return linetransport.Handler{
-		Owner: "membership", Commands: []string{"邀請加入", "接受邀請", "撤銷邀請"},
+		Owner: "membership", Commands: []string{"邀請加入", "接受邀請", "拒絕邀請", "撤銷邀請"},
 		Failure: "membership temporarily unavailable", RetryOnSendFailure: true,
 		Handle: func(ctx context.Context, event webhook.EventInterface) (linetransport.Reply, bool, error) {
 			m, ok := event.(webhook.MessageEvent)
@@ -43,15 +43,15 @@ func Handler(service *membershipapp.Service) linetransport.Handler {
 				return linetransport.Reply{}, false, nil
 			}
 			switch args[0] {
-			case "邀請加入", "接受邀請", "撤銷邀請":
+			case "邀請加入", "接受邀請", "拒絕邀請", "撤銷邀請":
 			default:
 				return linetransport.Reply{}, false, nil
 			}
 			reply := func(text string) (linetransport.Reply, bool, error) {
 				return linetransport.Reply{Token: m.ReplyToken, Message: &messaging_api.TextMessage{Text: text}}, true, nil
 			}
-			if len(args) != 2 {
-				return reply("請輸入「邀請加入 組織ID」、「接受邀請 邀請碼」或「撤銷邀請 邀請碼」。")
+			if (args[0] == "邀請加入" && len(args) != 3) || (args[0] != "邀請加入" && len(args) != 2) {
+				return reply("請輸入「邀請加入 組織ID 帳戶名稱」、「接受邀請 邀請碼」、「拒絕邀請 邀請碼」或「撤銷邀請 邀請碼」。")
 			}
 			if service == nil {
 				return reply("邀請服務目前無法使用。")
@@ -66,14 +66,19 @@ func Handler(service *membershipapp.Service) linetransport.Handler {
 			switch args[0] {
 			case "邀請加入":
 				var code string
-				code, err = service.Invite(ctx, source.UserId, m.WebhookEventId, args[1])
+				code, err = service.Invite(ctx, source.UserId, m.WebhookEventId, args[1], args[2])
 				if err == nil {
-					return reply("將下面這行私訊給對方，請對方傳給官方帳號。邀請 24 小時有效，任何拿到碼的人都可能先使用。\n\n接受邀請 " + code)
+					return reply("將下面這行私訊給對方，請對方傳給官方帳號。邀請七日有效，限指定帳戶接受。\n\n接受邀請 " + code)
 				}
 			case "接受邀請":
 				err = service.Accept(ctx, source.UserId, m.WebhookEventId, args[1])
 				if err == nil {
-					return reply("已加入組織。")
+					return reply("已接受邀請。")
+				}
+			case "拒絕邀請":
+				err = service.Decline(ctx, source.UserId, args[1])
+				if err == nil {
+					return reply("已拒絕邀請。")
 				}
 			case "撤銷邀請":
 				err = service.Revoke(ctx, source.UserId, args[1])
@@ -82,8 +87,10 @@ func Handler(service *membershipapp.Service) linetransport.Handler {
 				}
 			}
 			switch {
+			case errors.Is(err, membershipapp.ErrPendingInvitation):
+				return reply("這個帳戶已有待處理的邀請。")
 			case errors.Is(err, membershipapp.ErrAlreadyMember):
-				return reply("你已經是這個組織的成員。")
+				return reply("受邀帳戶已經是這個組織的成員。")
 			case errors.Is(err, membership.ErrForbidden), errors.Is(err, membershipapp.ErrUnavailableInvitation):
 				return reply("這筆邀請無法操作，請向組織擁有者確認。")
 			default:

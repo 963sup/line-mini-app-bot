@@ -278,5 +278,15 @@
     "operation": "GET /api/v1/organizations/{organizationId}/members",
     "before": "d1e73b9813ab3fb59c2887f4fcb5ffa8990958369b20e5a7f319896eda7fbe10",
     "after": "a75ece2a3588ba35d4b9984fdfc8b486c14457b86269bde51c2774faace47993"
+  },
+  {
+    "operation": "GET /api/v1/repositories/{repositoryId}/labels",
+    "before": "63c1350a2643ab19179759b5c01b059608612eacc79b017282479f6e0b2a8a60",
+    "after": "7f9ebc164b664227e742616117f37b33084922823dd91c43499cf01c3b890b69"
+  },
+  {
+    "operation": "POST /api/v1/enterprises/{enterpriseId}/organizations",
+    "before": "b7981d22913c1a7e566ec850a0f3955cbd3dc811e0019cf550c962a4f893aed4",
+    "after": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   }
 ]

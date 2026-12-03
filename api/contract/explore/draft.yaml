@@ -95,6 +95,26 @@
               }
             }
           },
+          "403": {
+            "description": "The authenticated actor changed before delivery.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The discovery page is no longer visible in its original form.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
+                }
+              }
+            }
+          },
           "503": {
             "description": "unavailable: discovery source unavailable.",
             "content": {
@@ -113,18 +133,40 @@
     "schemas": {
       "ExploreItem": {
         "type": "object",
-        "required": ["type", "id", "displayName"],
+        "required": [
+          "type",
+          "id",
+          "displayName"
+        ],
         "properties": {
-          "type": { "type": "string", "enum": ["repository"] },
-          "id": { "type": "string", "minLength": 1 },
-          "displayName": { "type": "string" }
+          "type": {
+            "type": "string",
+            "enum": [
+              "repository"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "displayName": {
+            "type": "string"
+          }
         }
       },
       "ExplorePage": {
         "type": "object",
-        "required": ["items", "nextCursor"],
+        "required": [
+          "items",
+          "nextCursor"
+        ],
         "properties": {
-          "items": { "type": "array", "items": { "$ref": "#/components/schemas/ExploreItem" } },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExploreItem"
+            }
+          },
           "nextCursor": {
             "type": "string",
             "description": "Empty string at end. Otherwise continue even if items is empty."

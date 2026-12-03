@@ -116,6 +116,7 @@ func runServer(listen func(*http.ServeMux) error) (resultErr error) {
 		return err
 	}
 	auth.BindAccounts(accounts.Resolve, sessions)
+	auth.BindProfiles(db)
 	auth.Register(mux)
 	appURL := miniAppURL(auth.LIFFID())
 	lineConfig := messagingEnvironment()
@@ -155,7 +156,7 @@ func runServer(listen func(*http.ServeMux) error) (resultErr error) {
 	memberships := newMembershipStore(db, lineConfig.channel, identitycomposition.ActiveAccountLookup(db))
 	var repositoryOwners *orgcomposition.Organization
 	if sessions != nil && lineConfig.channel != "" {
-		ownerContext := orgcomposition.New(db, lineConfig.channel, orgcomposition.Dependencies{ParentIDs: membershipdb.ParentIDs, OrganizationMember: memberships.OrganizationMember, ActiveAccount: identitycomposition.ActiveAccountLookup(db)})
+		ownerContext := orgcomposition.New(db, lineConfig.channel, orgcomposition.Dependencies{EnterpriseScope: enterprisecomposition.ResourceScope, ParentIDs: membershipdb.ParentIDs, OrganizationMember: memberships.OrganizationMember, ActiveAccount: identitycomposition.ActiveAccountLookup(db)})
 		repositoryOwners = ownerContext
 	}
 	var verifyRepositoryMember func(context.Context, string, string) (bool, error)
@@ -197,17 +198,22 @@ func runServer(listen func(*http.ServeMux) error) (resultErr error) {
 		teamEntry = teamcomposition.New(db, channel, teamcomposition.Dependencies{
 			OrganizationScope: orgcomposition.ResourceScope, EnterpriseScope: enterprisecomposition.ResourceScope, DirectNomination: authorizationdb.DirectNomination, ConsumeBinding: authorizationdb.ConsumeBinding,
 			EnterpriseRole: memberships.EnterpriseRole, OrganizationOwner: organizationEntry.FormalOwners,
+			ActiveAccount:      identitycomposition.ActiveAccountLookup(db),
 			OrganizationMember: memberships.OrganizationMember,
 			TeamMember:         memberships.TeamMember,
 			OpenMembership:     memberships.OpenTeamMembership, RequireParentManager: memberships.RequireTeamParentManager,
 		})
 		enterpriseLinks = enterprisecomposition.ResourceLinks{
-			AttachOrganization: organizationEntry.AttachEnterprise, Organizations: organizationEntry.EnterpriseOrganizations, Teams: teamEntry.EnterpriseTeams,
+			Affiliation: organizationEntry.EnterpriseAffiliation, Organizations: organizationEntry.EnterpriseOrganizations, Teams: teamEntry.EnterpriseTeams,
 		}
 		membershipEntry = memberships
+		if repositoryStore != nil {
+			memberships.BindRepositoryInvitations(repositoryStore.RepositoryInvitationAuthority, repositoryStore.AcceptRepositoryInvitation, repositoryStore.HasAcceptedRepositoryInvitation)
+		}
 		invitations = memberships.Invitations(lineConfig.secret)
 	}
 	orgcomposition.Register(mux, auth, governanceErrors, organizationEntry)
+	registerAudit(mux, auth, db, lineConfig.channel, organizationEntry, membershipEntry)
 	membershipdb.RegisterHTTP(mux, auth, membershipEntry, invitations, team.CanManageMember)
 	enterprisecomposition.Register(mux, auth, governanceErrors, enterpriseEntry, enterpriseLinks)
 	teamcomposition.Register(mux, auth, governanceErrors, teamEntry, verifyRoomMember)

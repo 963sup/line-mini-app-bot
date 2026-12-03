@@ -1,5 +1,7 @@
 package entity
 
+import "slices"
+
 import "github.com/963sup/line-mini-app-bot/internal/business/organization"
 
 type Organization struct {
@@ -10,17 +12,16 @@ type Organization struct {
 	Disabled bool
 }
 
-// AttachForOwner receives the owner resolved from the resource's current authority.
-func (o Organization) AttachForOwner(actor, owner, enterpriseID string) (Organization, error) {
-	if o.Disabled || actor == "" || actor != owner {
-		return o, organization.ErrNotFound
+// CheckAffiliationOwner validates both reads and changes of the enterprise relation.
+func (o Organization) CheckAffiliationOwner(actor string, owners []string, enterpriseID string) error {
+	if o.Disabled || actor == "" || !slices.Contains(owners, actor) {
+		return organization.ErrNotFound
 	}
 	if enterpriseID == "" {
-		return o, organization.ErrInvalid
+		return organization.ErrInvalid
 	}
 	if o.EnterpriseID != "" && o.EnterpriseID != enterpriseID {
-		return o, organization.ErrConflict
+		return organization.ErrConflict
 	}
-	o.EnterpriseID = enterpriseID
-	return o, nil
+	return nil
 }

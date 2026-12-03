@@ -141,7 +141,7 @@ Emulator 案例已涵蓋同一外部身分並行首次登入、同 subject 不�
 
 ## 第二階段目標：檔案與偏好
 
-現況、前置依賴與驗收條件見[開發清單](model/delivery_plan.md)。下列操作為第二階段目標。
+現況、前置依賴與驗收條件見[開發清單](model/delivery_plan.md)。現行 MINI App 可從「個人設定」更新檔案與顯示偏好。
 
 公開 handle 採小寫 ASCII 英數與單一連字號分段，1 至 39 字元。所有路由固定段、保留別名禁止註冊。交易同時寫唯一名稱索引與 profile revision。私人帳號的舊名也不得被另一人取得。無舊偏好時沿用目前 UI 語系與顯示時區，新增設定採允許清單。
 
@@ -151,7 +151,7 @@ Emulator 案例已涵蓋同一外部身分並行首次登入、同 subject 不�
 
 **合理調整。** GitHub 的個人檔案與貢獻曝光有隱私設定。LINE 的工作身分可能連到真實姓名，因此公開檔案需本人同意，受眾限登入者；帳號別名保留是避免工作連結被新帳號接管的取捨。
 
-`PUT me/profile`。`GET profiles/{handle}`。公開 key 解析後重驗可見性。[GitHub 產品參照](https://docs.github.com/en/account-and-profile/how-tos/profile-customization/setting-your-profile-to-private)
+`GET／PUT me/profile` 讀寫本人檔案。`GET profiles/{handle}` 以目前名稱或保留別名定位，重新核對讀者、帳號狀態和公開同意。[GitHub 產品參照](https://docs.github.com/en/account-and-profile/how-tos/profile-customization/setting-your-profile-to-private)
 
 ### D25
 
@@ -160,3 +160,9 @@ Emulator 案例已涵蓋同一外部身分並行首次登入、同 subject 不�
 **等價轉譯。** 以本人身分管理偏好。語系與時區只影響呈現；出勤的業務時區與帳款計算維持來源規則。通知偏好由訂閱模型提供。
 
 `GET／PATCH me/preferences`。省略保留原值，無效值整次不提交。[GitHub 產品參照](https://docs.github.com/en/account-and-profile/tutorials/personalize-your-profile)
+
+### 本機驗收
+
+Identity 在 Firestore 交易內保存名稱索引、本人檔案及版本紀錄。協作讀取以內部帳號鍵查詢目前署名；已登入讀者只會得到同意公開且仍有效帳號的 handle 與顯示名稱。匿名讀者取得的協作內容省略署名。歷史修訂採用當前公開名稱。已序列化而尚未開始傳送的協作回應，會在寫出前再次驗證憑證、庫權與所含署名；撤回後須重新讀取。[名稱與同意測試](../../backend/internal/business/identity/internal/adapter/firestore/profile_test.go) · [交付前撤權測試](../../backend/internal/bootstrap/repository_disclosure_test.go)
+
+日期與時間顯示可選繁體中文或英文格式，以及有效的 IANA 時區，預設採台北時間。版本衝突保留表單內容。Firestore Emulator、實際 HTTP 及 Chromium 驗收涵蓋開放檔案、別名取回、隱私撤回、偏好重整與兩個分頁同時修改。[API 驗收](../../backend/internal/bootstrap/profile_test.go) · [瀏覽器旅程](../../backend/internal/bootstrap/testdata/profile_browser.py)

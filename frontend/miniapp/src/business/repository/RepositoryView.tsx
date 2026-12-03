@@ -1,4 +1,8 @@
+import { useDisplayTime } from "@/identity/DisplayPreferences";
 import { CreateRepository, RepositoryChat, RepositoryNameEditor } from "./Governance";
+import { TeamGrantEditor } from "./TeamGrantEditor";
+import { ArchiveEditor } from "./ArchiveEditor";
+import { VisibilityEditor } from "./VisibilityEditor";
 import { Collaborations } from "./Collaborations";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -19,7 +23,6 @@ import { QuantityHistory } from "../object/QuantityHistory";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import { useRepositories } from "./RepositoryContext";
 import { navigation } from "./navigation";
-import { displayTime } from "../../shared/time/time";
 import { errorMessage, rejectedAttempt, useLatestRequest } from "../../shared/http/lifecycle";
 import type { components } from "@repo/api-client";
 const Objects = dynamic(() => import("../object/ObjectView").then((module) => module.ObjectView), {
@@ -197,6 +200,7 @@ export function RepositoryView() {
 }
 
 function Content() {
+  const displayTime = useDisplayTime();
   const repositories = useRepositories();
   const { selected, selectedID, detailBusy, detailStatus, reloadDetail, acceptDetail, canLoad } =
     repositories;
@@ -353,7 +357,13 @@ function Content() {
                       <dt>擁有者類型</dt>
                       <dd>{selected.ownerType === "ORGANIZATION" ? "組織" : "使用者"}</dd>
                       <dt>狀態</dt>
-                      <dd>{selected.status === "ACTIVE" ? "啟用" : "停用"}</dd>
+                      <dd>{selected.status === "ACTIVE" ? "啟用" : "已封存"}</dd>
+                      {selected.archiveReason && (
+                        <>
+                          <dt>封存原因</dt>
+                          <dd>{selected.archiveReason}</dd>
+                        </>
+                      )}
                       <dt>版本</dt>
                       <dd>{selected.version}</dd>
                       <dt>建立時間</dt>
@@ -385,6 +395,13 @@ function Content() {
                       </Button>
                     </div>
                   </PagePanel>
+                  {selected.canChangeArchive && (
+                    <ArchiveEditor
+                      key={selected.id + "-" + selected.version}
+                      repository={selected}
+                      onChanged={acceptDetail}
+                    />
+                  )}
                   {selected.canManageBinding && (
                     <div className="grid gap-4">
                       <RepositoryNameEditor
@@ -393,9 +410,21 @@ function Content() {
                         onChanged={reloadDetail}
                       />
                       <RepositoryChat id={selected.id} onChanged={reloadDetail} />
+                      <VisibilityEditor
+                        key={selected.id}
+                        id={selected.id}
+                        onChanged={(version) => acceptDetail({ ...selected, version })}
+                      />
                     </div>
                   )}
+                  {selected.canManageBinding && selected.ownerType === "ORGANIZATION" && (
+                    <TeamGrantEditor key={selected.id} id={selected.id} />
+                  )}
                   <Collaborations
+                    key={`collaborations-${selected.id}`}
+                    organizationId={
+                      selected.ownerType === "ORGANIZATION" ? selected.ownerId : undefined
+                    }
                     id={selected.id}
                     personal={selected.ownerType === "USER"}
                     onDenied={reloadDetail}

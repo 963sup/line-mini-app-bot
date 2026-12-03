@@ -6,15 +6,28 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 )
 
+type AuditServer interface {
+	CreateOrganizationAuditExport(w http.ResponseWriter, r *http.Request, organizationId string, exportId string)
+	DownloadOrganizationAuditExport(w http.ResponseWriter, r *http.Request, organizationId string, exportId string)
+	CreateEnterpriseAuditExport(w http.ResponseWriter, r *http.Request, enterpriseId string, exportId string)
+	DownloadEnterpriseAuditExport(w http.ResponseWriter, r *http.Request, enterpriseId string, exportId string)
+	ListOrganizationAuditLog(w http.ResponseWriter, r *http.Request, organizationId string, params publicapi.ListOrganizationAuditLogParams)
+	ListEnterpriseAuditLog(w http.ResponseWriter, r *http.Request, enterpriseId string, params publicapi.ListEnterpriseAuditLogParams)
+}
+
 type EnterpriseServer interface {
 	GetEnterpriseMembershipState(w http.ResponseWriter, r *http.Request, enterpriseId string)
 	SetEnterpriseMemberRole(w http.ResponseWriter, r *http.Request, enterpriseId string)
-	AttachEnterpriseOrganization(w http.ResponseWriter, r *http.Request, enterpriseId string)
+	GetEnterpriseOrganizationAffiliation(w http.ResponseWriter, r *http.Request, enterpriseId string, organizationId string)
+	SetEnterpriseOrganizationAffiliation(w http.ResponseWriter, r *http.Request, enterpriseId string, organizationId string)
 	GetEnterprise(w http.ResponseWriter, r *http.Request, enterpriseId string)
 	CreateEnterprise(w http.ResponseWriter, r *http.Request)
 }
 
 type TeamServer interface {
+	SetTeamParent(w http.ResponseWriter, r *http.Request, teamId string)
+	RemoveTeamParent(w http.ResponseWriter, r *http.Request, teamId string)
+	ListTeamAncestors(w http.ResponseWriter, r *http.Request, teamId string)
 	GetGroupTeam(w http.ResponseWriter, r *http.Request, groupId string)
 	SetTeamLineBinding(w http.ResponseWriter, r *http.Request, teamId string)
 	GetTeamLineBinding(w http.ResponseWriter, r *http.Request, teamId string)
@@ -25,6 +38,8 @@ type TeamServer interface {
 }
 
 type OrganizationServer interface {
+	GetOrganizationBasePermission(w http.ResponseWriter, r *http.Request, organizationId string)
+	SetOrganizationBasePermission(w http.ResponseWriter, r *http.Request, organizationId string)
 	GetOrganizationOwners(w http.ResponseWriter, r *http.Request, organizationId string)
 	PromoteOrganizationOwner(w http.ResponseWriter, r *http.Request, organizationId string, memberId string, params publicapi.PromoteOrganizationOwnerParams)
 	DemoteOrganizationOwner(w http.ResponseWriter, r *http.Request, organizationId string, memberId string, params publicapi.DemoteOrganizationOwnerParams)
@@ -34,6 +49,12 @@ type OrganizationServer interface {
 }
 
 type MembershipServer interface {
+	CreateRepositoryInvitation(w http.ResponseWriter, r *http.Request, repositoryId string, params publicapi.CreateRepositoryInvitationParams)
+	ListOrganizationInvitations(w http.ResponseWriter, r *http.Request, organizationId string)
+	CreateOrganizationInvitation(w http.ResponseWriter, r *http.Request, organizationId string, params publicapi.CreateOrganizationInvitationParams)
+	CancelOrganizationInvitation(w http.ResponseWriter, r *http.Request, organizationId string, invitationId string)
+	AcceptInvitation(w http.ResponseWriter, r *http.Request, params publicapi.AcceptInvitationParams)
+	DeclineInvitation(w http.ResponseWriter, r *http.Request)
 	ListTeamMembers(w http.ResponseWriter, r *http.Request, teamId string)
 	SetTeamMember(w http.ResponseWriter, r *http.Request, teamId string, userId string)
 	ListOrganizationMembers(w http.ResponseWriter, r *http.Request, organizationId string)
@@ -46,6 +67,7 @@ type PDFTextExtractionServer interface {
 }
 
 type contractServer struct {
+	AuditServer
 	PDFTextExtractionServer
 	EnterpriseServer
 	TeamServer
@@ -73,6 +95,12 @@ var _ publicapi.ServerInterface = contractServer{}
 
 // IdentityServer is the generated operation subset owned by this capability.
 type IdentityServer interface {
+	GetOwnProfile(w http.ResponseWriter, r *http.Request)
+	PutOwnProfile(w http.ResponseWriter, r *http.Request)
+	GetPublicProfile(w http.ResponseWriter, r *http.Request, handle string)
+	GetOwnPreferences(w http.ResponseWriter, r *http.Request)
+	UpdateOwnPreferences(w http.ResponseWriter, r *http.Request)
+
 	GetMiniAppConfig(w http.ResponseWriter, r *http.Request)
 	GetCurrentUser(w http.ResponseWriter, r *http.Request)
 	CreateSession(w http.ResponseWriter, r *http.Request, params publicapi.CreateSessionParams)
@@ -82,6 +110,13 @@ type IdentityServer interface {
 
 // RepositoryServer is the generated operation subset owned by this capability.
 type RepositoryServer interface {
+	GetRepositoryVisibility(w http.ResponseWriter, r *http.Request, id string)
+	UpdateRepositoryVisibility(w http.ResponseWriter, r *http.Request, id string)
+	ListRepositoryTeamGrantOptions(w http.ResponseWriter, r *http.Request, id string)
+	ListTeamRepositories(w http.ResponseWriter, r *http.Request, teamId string, params publicapi.ListTeamRepositoriesParams)
+	SetRepositoryTeamGrant(w http.ResponseWriter, r *http.Request, id string, teamId string, params publicapi.SetRepositoryTeamGrantParams)
+	RemoveRepositoryTeamGrant(w http.ResponseWriter, r *http.Request, id string, teamId string, params publicapi.RemoveRepositoryTeamGrantParams)
+	GetRepositoryOverview(w http.ResponseWriter, r *http.Request, id string)
 	GetGroupRepository(w http.ResponseWriter, r *http.Request, groupId string)
 	CreateRepository(w http.ResponseWriter, r *http.Request, id string)
 	SetRepositoryLineBinding(w http.ResponseWriter, r *http.Request, id string)
@@ -90,8 +125,10 @@ type RepositoryServer interface {
 	GetRepository(w http.ResponseWriter, r *http.Request, id string)
 	ResolveRepository(w http.ResponseWriter, r *http.Request, ownerType publicapi.ResolveRepositoryParamsOwnerType, ownerKey publicapi.OwnerId, slug publicapi.RepositorySlug)
 	ResolveRepositoryResource(w http.ResponseWriter, r *http.Request, ownerType string, ownerKey publicapi.OwnerId, slug publicapi.RepositorySlug, kind string, number string)
+	SetRepositoryArchive(w http.ResponseWriter, r *http.Request, id string)
 	RenameRepository(w http.ResponseWriter, r *http.Request, id string)
 	UpdateRepositoryAddress(w http.ResponseWriter, r *http.Request, id string)
+	ListOrganizationOutsideCollaborators(w http.ResponseWriter, r *http.Request, organizationId string, params publicapi.ListOrganizationOutsideCollaboratorsParams)
 	ListRepositoryCollaborations(w http.ResponseWriter, r *http.Request, id string, params publicapi.ListRepositoryCollaborationsParams)
 	GrantRepositoryCollaboration(w http.ResponseWriter, r *http.Request, id string)
 	ChangeRepositoryCollaborationRole(w http.ResponseWriter, r *http.Request, id string, userId string)
@@ -169,6 +206,10 @@ type GroupServer interface {
 	GetGroup(w http.ResponseWriter, r *http.Request, id string)
 }
 type OwnerProjectServer interface {
+	SetProjectAccess(w http.ResponseWriter, r *http.Request, ownerType publicapi.ProjectOwnerTypePath, ownerId publicapi.ProjectOwnerIdPath, id string, params publicapi.SetProjectAccessParams)
+	ListProjectGrants(w http.ResponseWriter, r *http.Request, ownerType publicapi.ProjectOwnerTypePath, ownerId publicapi.ProjectOwnerIdPath, id string)
+	SetProjectGrant(w http.ResponseWriter, r *http.Request, ownerType publicapi.ProjectOwnerTypePath, ownerId publicapi.ProjectOwnerIdPath, id string, subjectType publicapi.ProjectGrantSubjectType, subjectId string, params publicapi.SetProjectGrantParams)
+	RemoveProjectGrant(w http.ResponseWriter, r *http.Request, ownerType publicapi.ProjectOwnerTypePath, ownerId publicapi.ProjectOwnerIdPath, id string, subjectType publicapi.ProjectGrantSubjectType, subjectId string, params publicapi.RemoveProjectGrantParams)
 	GetProjectReferenceState(w http.ResponseWriter, r *http.Request, ownerType publicapi.ProjectOwnerTypePath, ownerId publicapi.ProjectOwnerIdPath, id string, params publicapi.GetProjectReferenceStateParams)
 	ListInspectionSubmissions(w http.ResponseWriter, r *http.Request, ownerType publicapi.ProjectOwnerTypePath, ownerId publicapi.ProjectOwnerIdPath, id string, itemId string)
 	SubmitInspection(w http.ResponseWriter, r *http.Request, ownerType publicapi.ProjectOwnerTypePath, ownerId publicapi.ProjectOwnerIdPath, id string, itemId string, params publicapi.SubmitInspectionParams)

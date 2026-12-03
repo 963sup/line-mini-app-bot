@@ -43,7 +43,7 @@ func TestUpdateAddressPersistsOnceAndRejectsStaleVersion(t *testing.T) {
 		Status: "ACTIVE", Version: 1, CreatedAt: now, UpdatedAt: now,
 	}
 	if _, err := store.repositoryRef(current.ID).Set(ctx, document{
-		ID: current.ID, Slug: "fixture-" + current.ID, OwnerType: string(current.OwnerType), OwnerID: current.OwnerID, Status: current.Status, Version: current.Version,
+		ID: current.ID, Slug: "fixture-" + current.ID, Visibility: repositoryentity.Private, OwnerType: string(current.OwnerType), OwnerID: current.OwnerID, Status: current.Status, Version: current.Version,
 		CreatedAt: current.CreatedAt, UpdatedAt: current.UpdatedAt,
 	}); err != nil {
 		t.Fatal(err)
@@ -110,7 +110,7 @@ func TestGroupObservationSeparatesOwnerAndBindingLifecycle(t *testing.T) {
 		t.Fatal("observation created a repository", repos, err)
 	}
 	rid := strings.Repeat("b", 32)
-	if _, err = store.repositoryRef(rid).Set(ctx, document{ID: rid, Slug: "fixture-" + rid, OwnerID: owner, OwnerType: "USER", Status: "ACTIVE", Version: 1}); err != nil {
+	if _, err = store.repositoryRef(rid).Set(ctx, document{ID: rid, Visibility: repositoryentity.Private, Slug: "fixture-" + rid, OwnerID: owner, OwnerType: "USER", Status: "ACTIVE", Version: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = store.lineBindingRef(group).Update(ctx, []firestore.Update{{Path: "repositoryId", Value: rid}}); err != nil {
@@ -180,7 +180,7 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 	service := repoapp.Service{Store: store, AddressWriter: store}
 	const rid = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	repo := root.Collection("repositories").Doc(rid)
-	if _, err := repo.Set(ctx, document{ID: rid, Slug: "fixture-" + rid, OwnerID: org.ID, OwnerType: "ORGANIZATION", Version: 1, Status: "ACTIVE"}); err != nil {
+	if _, err := repo.Set(ctx, document{ID: rid, Visibility: repositoryentity.Private, Slug: "fixture-" + rid, OwnerID: org.ID, OwnerType: "ORGANIZATION", Version: 1, Status: "ACTIVE"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := membershiptest.Organization(ctx, org, user); err != nil {
@@ -233,7 +233,7 @@ func TestRepositoryWritesUseCurrentOrganizationQualification(t *testing.T) {
 	if _, err := labelStore.Rename(ctx, member, current.ID, label.ID, "工程", "協作"); !errors.Is(err, labelcontract.ErrNotFound) {
 		t.Fatalf("membership alone authorized label write: %v", err)
 	}
-	if err := store.SetCollaboration(ctx, rid, user, member, "write"); err != nil {
+	if err := SeedTestCollaboration(t, ctx, store.Client, store.ChannelID, rid, member, "write"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := labelStore.Rename(ctx, member, current.ID, label.ID, "工程", "協作"); err != nil {

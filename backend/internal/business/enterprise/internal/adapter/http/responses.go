@@ -30,12 +30,16 @@ func enterpriseResponse(value *enterprisedto.Detail, err error) (any, error) {
 		return nil, err
 	}
 	teams := enterpriseLinks(value.Teams)
-	status := publicapi.AuditHistoryStatusUnavailable
+	teamStatus := publicapi.AuditHistoryStatusUnavailable
 	for i := range teams {
-		teams[i].AuditHistoryStatus = &status
+		teams[i].AuditHistoryStatus = &teamStatus
+	}
+	auditStatus := publicapi.ScopeAuditHistoryStatusUnavailable
+	if value.CanManage {
+		auditStatus = publicapi.ScopeAuditHistoryStatusAvailable
 	}
 	return publicapi.Enterprise{
-		AuditHistoryStatus: status,
+		AuditHistoryStatus: auditStatus,
 		Id:                 value.ID, Name: value.Name, CanManage: value.CanManage, CanManageTeams: value.CanManageTeams,
 		Organizations: enterpriseLinks(value.Organizations), AssignableOrganizations: enterpriseLinks(value.AssignableOrganizations), Teams: teams,
 	}, nil

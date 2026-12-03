@@ -4,7 +4,7 @@ import sys
 from urllib.parse import parse_qs, urlparse
 from playwright.sync_api import expect, sync_playwright
 
-base, actor, organization = sys.argv[1:]
+base, actor, organization, collaborator = sys.argv[1:]
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=shutil.which("chromium"), args=["--no-sandbox"])
     page = browser.new_page()
@@ -68,6 +68,25 @@ with sync_playwright() as playwright:
     field("檢視名稱").fill("Triage")
     button("儲存內容").click()
     expect(page.get_by_text("已更新專案。", exact=True)).to_be_visible()
+    project_url = personal_projects + "/" + committed_ids[0]
+    collaborator_headers = {"X-Test-Actor": collaborator}
+    assert page.request.get(project_url, headers=collaborator_headers).status == 404
+    page.reload()
+    field("帳戶或團隊 ID").fill(collaborator)
+    field("專案角色").select_option("read")
+    grant_path = project_url + "/grants/user/" + collaborator
+    with page.expect_response(lambda r: r.url == grant_path and r.request.method == "PUT") as added:
+        button("設定協作者角色").click()
+    assert added.value.ok, (added.value.status, added.value.text())
+    grant_list = page.get_by_role("list", name="已授權的協作者")
+    expect(grant_list).to_contain_text(collaborator)
+    granted = page.request.get(project_url, headers=collaborator_headers)
+    assert granted.ok and not granted.json()["canEdit"]
+    with page.expect_response(lambda r: r.url.startswith(grant_path) and r.request.method == "DELETE") as removed:
+        grant_list.get_by_role("button", name="撤除授權").click()
+    assert removed.value.ok, (removed.value.status, removed.value.text())
+    expect(grant_list).to_have_count(0)
+    assert page.request.get(project_url, headers=collaborator_headers).status == 404
     field("複製到另一個擁有者").select_option("organization:" + organization)
     field("標題", exact=True).fill("Audit")
     button("建立專案").click()

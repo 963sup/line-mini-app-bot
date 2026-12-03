@@ -3,6 +3,7 @@ package wikihttp
 import (
 	"context"
 	"errors"
+	"github.com/963sup/line-mini-app-bot/internal/business/repository"
 	"mime"
 	"net/http"
 	"time"
@@ -49,7 +50,7 @@ func Register(mux *http.ServeMux, service *wikiapp.Service, auth Authenticator) 
 		})(next)
 		return http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "no-store")
-			user, name, ok := auth.Authenticate(w, r)
+			user, name, ok := httptransport.AuthenticatePublicRead(auth, w, r)
 			if !ok {
 				return
 			}
@@ -78,7 +79,7 @@ func Register(mux *http.ServeMux, service *wikiapp.Service, auth Authenticator) 
 			}
 			ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 			defer cancel()
-			validate.ServeHTTP(w, r.WithContext(authentication.WithPrincipal(ctx, authentication.Principal{ID: user, Name: name})))
+			httptransport.ServePublicRead(w, r, authentication.WithPrincipal(ctx, authentication.Principal{ID: user, Name: name}), auth, user, repository.WithDisclosure, validate)
 		}))
 	})
 }
@@ -120,7 +121,7 @@ func writeError(w http.ResponseWriter, e error) bool {
 }
 
 func page(p wikimodel.Page) publicapi.WikiPage {
-	return publicapi.WikiPage{Id: p.ID, Title: p.Title, Body: p.Body, Version: p.Version, AuthorId: p.AuthorID, UpdatedAt: p.UpdatedAt}
+	return publicapi.WikiPage{Id: p.ID, Title: p.Title, Body: p.Body, Version: p.Version, Author: (*publicapi.PublicAttribution)(p.Author), UpdatedAt: p.UpdatedAt}
 }
 
 func (s *wikiServer) GetWikiPage(w http.ResponseWriter, r *http.Request, rid, id string) {
@@ -150,7 +151,7 @@ func (s *wikiServer) list(w http.ResponseWriter, r *http.Request, rid, id string
 	if id == "" {
 		out := publicapi.WikiDirectory{Items: []publicapi.WikiSummary{}, NextCursor: next}
 		for _, p := range items {
-			out.Items = append(out.Items, publicapi.WikiSummary{Id: p.ID, Title: p.Title, Version: p.Version, UpdatedAt: p.UpdatedAt, AuthorId: p.AuthorID})
+			out.Items = append(out.Items, publicapi.WikiSummary{Id: p.ID, Title: p.Title, Version: p.Version, UpdatedAt: p.UpdatedAt, Author: (*publicapi.PublicAttribution)(p.Author)})
 		}
 		httptransport.WriteJSON(w, 200, out)
 		return

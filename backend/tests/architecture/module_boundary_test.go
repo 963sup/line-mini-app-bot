@@ -17,7 +17,7 @@ func TestPublicModuleBoundaries(t *testing.T) {
 	modules := []struct {
 		name                  string
 		contract, composition bool
-	}{{"attendance", false, true}, {"authorization", true, true}, {"discussion", true, true}, {"enterprise", true, true}, {"explore", true, true}, {"identity", true, true}, {"issue", true, true}, {"journal", true, true}, {"label", true, true}, {"membership", true, true}, {"milestone", true, true}, {"object", true, true}, {"organization", true, true}, {"project", true, true}, {"repository", true, true}, {"search", true, true}, {"summary", true, true}, {"team", true, true}, {"topic", true, false}, {"weather", true, false}, {"wiki", false, true}}
+	}{{"attendance", false, true}, {"audit", true, true}, {"authorization", true, true}, {"discussion", true, true}, {"enterprise", true, true}, {"explore", true, true}, {"identity", true, true}, {"issue", true, true}, {"journal", true, true}, {"label", true, true}, {"membership", true, true}, {"milestone", true, true}, {"object", true, true}, {"organization", true, true}, {"project", true, true}, {"repository", true, true}, {"search", true, true}, {"summary", true, true}, {"team", true, true}, {"topic", true, false}, {"weather", true, false}, {"wiki", false, true}}
 	business := filepath.Join("..", "..", "internal", "business")
 	entries, err := os.ReadDir(business)
 	if err != nil {

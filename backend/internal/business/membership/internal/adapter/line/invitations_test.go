@@ -13,7 +13,7 @@ func TestInvitationCommandScopeOnRedelivery(t *testing.T) {
 		e := webhook.MessageEvent{
 			Mode: "active", WebhookEventId: "event", ReplyToken: "reply",
 			Source:          webhook.UserSource{UserId: "owner"},
-			Message:         webhook.TextMessageContent{Text: "邀請加入 org"},
+			Message:         webhook.TextMessageContent{Text: "邀請加入 org member"},
 			DeliveryContext: &webhook.DeliveryContext{IsRedelivery: redelivery},
 		}
 		reply, handled, err := h.Handle(t.Context(), e)

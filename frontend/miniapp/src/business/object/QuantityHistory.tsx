@@ -1,3 +1,4 @@
+import { useDisplayTime } from "@/identity/DisplayPreferences";
 import { useCallback, useEffect, useState } from "react";
 import type { components } from "@repo/api-client";
 import { useSession } from "@/identity/Session";
@@ -5,12 +6,12 @@ import { useLatestRequest, errorMessage, isTemporaryReadError } from "@/shared/h
 import { PagePanel } from "@/shared/PagePanel";
 import { ReadFeedback } from "@/shared/ReadFeedback";
 import { Button } from "@/shared/ui/button";
-import { displayTime } from "@/shared/time/time";
 
 const amount = (quantity: string, unit: string) =>
   quantity ? [quantity, unit].filter(Boolean).join(" ") : "未填";
 
 export function QuantityHistory({ repositoryId }: { repositoryId: string }) {
+  const displayTime = useDisplayTime();
   const { request, user, epoch } = useSession();
   const { run, cancel } = useLatestRequest();
   const [items, setItems] = useState<components["schemas"]["ObjectQuantityChange"][]>([]);

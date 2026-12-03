@@ -54,7 +54,7 @@ func (m *referenceMemory) ReferencePresent(context.Context, projectApplicationPo
 
 func TestReferencePostHasIdentityRetryWithoutCreationHeader(t *testing.T) {
 	gid, rid, pid := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", strings.Repeat("b", 32), strings.Repeat("c", 32)
-	m := &referenceMemory{project: projectDomainEntity.Project{ID: pid, DefaultRepositoryID: rid, OwnerID: gid, CreatorID: "owner", Title: "Project", Version: 1}}
+	m := &referenceMemory{project: projectDomainEntity.Project{ID: pid, DefaultRepositoryID: rid, OwnerID: gid, ViewerID: "owner", ViewerRole: projectDomainEntity.Write, CreatorID: "owner", Title: "Project", Version: 1}}
 	svc := &projectapp.Service{AuthorizeOrganization: func(context.Context, string, string) error { return nil }, Sources: referenceSources{}, Store: m}
 	mux := http.NewServeMux()
 	Register(mux, svc, referenceAuth{})

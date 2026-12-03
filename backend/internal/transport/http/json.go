@@ -21,10 +21,33 @@ func ReadJSON(w http.ResponseWriter, r *http.Request, target any, invalidMessage
 	return true
 }
 
+type guardedJSON struct {
+	http.ResponseWriter
+	verify func() bool
+}
+
+// GuardJSON checks a successful response after serialization and immediately before writing headers.
+func GuardJSON(w http.ResponseWriter, verify func() bool) http.ResponseWriter {
+	return &guardedJSON{w, verify}
+}
+
 func WriteJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
+	if guarded, ok := w.(*guardedJSON); ok && status >= 200 && status < 300 {
+		data, err := json.Marshal(value)
+		if err != nil {
+			WriteAPIError(guarded.ResponseWriter, 500, "internal_error", "回應無法輸出。")
+			return
+		}
+		if !guarded.verify() {
+			return
+		}
+		w.WriteHeader(status)
+		_, _ = w.Write(append(data, '\n'))
+		return
+	}
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(value)
 }
@@ -38,7 +61,14 @@ func WriteRequestError(w http.ResponseWriter, status int, code, message string, 
 	writeError(w, status, code, message, &retrySameRequest)
 }
 
+// A failed delivery check after a successful creation must preserve the client's retry key.
+type committedCreationResponse struct{ http.ResponseWriter }
+
 func writeError(w http.ResponseWriter, status int, code, message string, retrySameRequest *bool) {
+	if _, committed := w.(committedCreationResponse); committed {
+		retry := true
+		retrySameRequest = &retry
+	}
 	type detail struct {
 		RetrySameRequest *bool  `json:"retrySameRequest,omitempty"`
 		Code             string `json:"code"`

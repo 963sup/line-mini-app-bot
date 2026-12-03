@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/963sup/line-mini-app-bot/internal/business/discussion"
+	"github.com/963sup/line-mini-app-bot/internal/business/repository"
 	"mime"
 	"net/http"
 	"time"
@@ -46,7 +47,7 @@ func Register(mux *http.ServeMux, service discussion.Operations, auth Authentica
 		})(next)
 		return http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "no-store")
-			user, name, ok := auth.Authenticate(w, r)
+			user, name, ok := httptransport.AuthenticatePublicRead(auth, w, r)
 			if !ok {
 				return
 			}
@@ -75,14 +76,14 @@ func Register(mux *http.ServeMux, service discussion.Operations, auth Authentica
 			}
 			ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 			defer cancel()
-			validate.ServeHTTP(w, r.WithContext(authentication.WithPrincipal(ctx, authentication.Principal{ID: user, Name: name})))
+			httptransport.ServePublicRead(w, r, authentication.WithPrincipal(ctx, authentication.Principal{ID: user, Name: name}), auth, user, repository.WithDisclosure, validate)
 		}))
 	})
 }
 
 func view(i discussion.Discussion, actor string) publicapi.Discussion {
 	ids := append([]string{}, i.LabelIDs...)
-	return publicapi.Discussion{CanEdit: i.CanEdit(actor), Id: i.ID, RepositoryId: i.RepositoryID, Number: i.Number, Title: i.Title, Body: i.Body, AuthorId: i.AuthorID, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt, LabelIds: &ids}
+	return publicapi.Discussion{CanEdit: !i.AudienceOnly && i.CanEdit(actor), Id: i.ID, RepositoryId: i.RepositoryID, Number: i.Number, Title: i.Title, Body: i.Body, Author: (*publicapi.PublicAttribution)(i.Author), Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt, LabelIds: &ids}
 }
 
 func writeError(w http.ResponseWriter, err error) bool {
@@ -155,7 +156,7 @@ func (s *discussionServer) UpdateDiscussion(w http.ResponseWriter, r *http.Reque
 }
 
 func commentView(c discussion.Comment, actor string) publicapi.DiscussionComment {
-	return publicapi.DiscussionComment{CanEdit: c.CanEdit(actor), Id: c.ID, RepositoryId: c.RepositoryID, DiscussionId: c.DiscussionID, Body: c.Body, AuthorId: c.AuthorID, Version: c.Version, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt}
+	return publicapi.DiscussionComment{CanEdit: !c.AudienceOnly && c.CanEdit(actor), Id: c.ID, RepositoryId: c.RepositoryID, DiscussionId: c.DiscussionID, Body: c.Body, Author: (*publicapi.PublicAttribution)(c.Author), Version: c.Version, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt}
 }
 
 func (s *discussionServer) ListDiscussionComments(w http.ResponseWriter, r *http.Request, repositoryID string, id string, params publicapi.ListDiscussionCommentsParams) {

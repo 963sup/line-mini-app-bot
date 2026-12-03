@@ -11,6 +11,24 @@
     }
   ],
   "paths": {
+    "/api/v1/repositories/{id}/visibility": {
+      "$ref": "./repository/repositories.yaml#/paths/~1api~1v1~1repositories~1{id}~1visibility"
+    },
+    "/api/v1/repositories/{id}/team-grants": {
+      "$ref": "./repository/repositories.yaml#/paths/~1api~1v1~1repositories~1{id}~1team-grants"
+    },
+    "/api/v1/teams/{teamId}/repositories": {
+      "$ref": "./repository/repositories.yaml#/paths/~1api~1v1~1teams~1{teamId}~1repositories"
+    },
+    "/api/v1/repositories/{id}/team-grants/{teamId}": {
+      "$ref": "./repository/repositories.yaml#/paths/~1api~1v1~1repositories~1{id}~1team-grants~1{teamId}"
+    },
+    "/api/v1/teams/{teamId}/parent": {
+      "$ref": "./team/teams.yaml#/paths/~1api~1v1~1teams~1{teamId}~1parent"
+    },
+    "/api/v1/teams/{teamId}/ancestors": {
+      "$ref": "./team/teams.yaml#/paths/~1api~1v1~1teams~1{teamId}~1ancestors"
+    },
     "/api/v1/miniapp/config": {
       "$ref": "./identity/identity.yaml#/paths/~1api~1v1~1miniapp~1config"
     },
@@ -85,6 +103,9 @@
     },
     "/api/v1/owners/{ownerType}/{ownerKey}/repositories/{slug}": {
       "$ref": "./repository/repositories.yaml#/paths/~1api~1v1~1owners~1{ownerType}~1{ownerKey}~1repositories~1{slug}"
+    },
+    "/api/v1/repositories/{id}/overview": {
+      "$ref": "./repository/repositories.yaml#/paths/~1api~1v1~1repositories~1{id}~1overview"
     },
     "/api/v1/repositories/{id}/name": {
       "$ref": "./repository/repositories.yaml#/paths/~1api~1v1~1repositories~1{id}~1name"
@@ -200,6 +221,9 @@
     "/api/v1/organizations": {
       "$ref": "./organization/context.yaml#/paths/~1api~1v1~1organizations"
     },
+    "/api/v1/organizations/{organizationId}/base-permission": {
+      "$ref": "./organization/context.yaml#/paths/~1api~1v1~1organizations~1{organizationId}~1base-permission"
+    },
     "/api/v1/organizations/{organizationId}/owners": {
       "$ref": "./organization/context.yaml#/paths/~1api~1v1~1organizations~1{organizationId}~1owners"
     },
@@ -230,8 +254,8 @@
     "/api/v1/enterprises/{enterpriseId}": {
       "$ref": "./enterprise/enterprises.yaml#/paths/~1api~1v1~1enterprises~1{enterpriseId}"
     },
-    "/api/v1/enterprises/{enterpriseId}/organizations": {
-      "$ref": "./enterprise/enterprises.yaml#/paths/~1api~1v1~1enterprises~1{enterpriseId}~1organizations"
+    "/api/v1/enterprises/{enterpriseId}/organizations/{organizationId}/affiliation": {
+      "$ref": "./enterprise/enterprises.yaml#/paths/~1api~1v1~1enterprises~1{enterpriseId}~1organizations~1{organizationId}~1affiliation"
     },
     "/api/v1/repositories/{repositoryId}/objects/candidates": {
       "$ref": "./object/objects.yaml#/paths/~1api~1v1~1repositories~1{repositoryId}~1objects~1candidates"
@@ -280,6 +304,57 @@
     },
     "/api/v1/groups/{id}/binding-requests/{requestId}": {
       "$ref": "./group/groups.yaml#/paths/~1api~1v1~1groups~1{id}~1binding-requests~1{requestId}"
+    },
+    "/api/v1/organizations/{organizationId}/outside-collaborators": {
+      "$ref": "./repository/repositories.yaml#/paths/~1api~1v1~1organizations~1{organizationId}~1outside-collaborators"
+    },
+    "/api/v1/organizations/{organizationId}/invitations": {
+      "$ref": "./organization/membership.yaml#/paths/~1api~1v1~1organizations~1{organizationId}~1invitations"
+    },
+    "/api/v1/organizations/{organizationId}/invitations/{invitationId}": {
+      "$ref": "./organization/membership.yaml#/paths/~1api~1v1~1organizations~1{organizationId}~1invitations~1{invitationId}"
+    },
+    "/api/v1/invitations/accept": {
+      "$ref": "./organization/membership.yaml#/paths/~1api~1v1~1invitations~1accept"
+    },
+    "/api/v1/invitations/decline": {
+      "$ref": "./organization/membership.yaml#/paths/~1api~1v1~1invitations~1decline"
+    },
+    "/api/v1/organizations/{organizationId}/audit-log": {
+      "$ref": "./audit/log.yaml#/paths/~1api~1v1~1organizations~1{organizationId}~1audit-log"
+    },
+    "/api/v1/enterprises/{enterpriseId}/audit-log": {
+      "$ref": "./audit/log.yaml#/paths/~1api~1v1~1enterprises~1{enterpriseId}~1audit-log"
+    },
+    "/api/v1/repositories/{repositoryId}/invitations": {
+      "$ref": "./organization/membership.yaml#/paths/~1api~1v1~1repositories~1{repositoryId}~1invitations"
+    },
+    "/api/v1/repositories/{id}/archive": {
+      "$ref": "./repository/repositories.yaml#/paths/~1api~1v1~1repositories~1{id}~1archive"
+    },
+    "/api/v1/me/profile": {
+      "$ref": "./identity/identity.yaml#/paths/~1api~1v1~1me~1profile"
+    },
+    "/api/v1/profiles/{handle}": {
+      "$ref": "./identity/identity.yaml#/paths/~1api~1v1~1profiles~1{handle}"
+    },
+    "/api/v1/me/preferences": {
+      "$ref": "./identity/identity.yaml#/paths/~1api~1v1~1me~1preferences"
+    },
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/grants": {
+      "$ref": "./project/access.yaml#/paths/~1api~1v1~1owners~1{ownerType}~1{ownerId}~1projects~1{id}~1grants"
+    },
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/grants/{subjectType}/{subjectId}": {
+      "$ref": "./project/access.yaml#/paths/~1api~1v1~1owners~1{ownerType}~1{ownerId}~1projects~1{id}~1grants~1{subjectType}~1{subjectId}"
+    },
+    "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/access": {
+      "$ref": "./project/access.yaml#/paths/~1api~1v1~1owners~1{ownerType}~1{ownerId}~1projects~1{id}~1access"
+    },
+    "/api/v1/organizations/{organizationId}/audit-exports/{exportId}": {
+      "$ref": "./audit/log.yaml#/paths/~1api~1v1~1organizations~1{organizationId}~1audit-exports~1{exportId}"
+    },
+    "/api/v1/enterprises/{enterpriseId}/audit-exports/{exportId}": {
+      "$ref": "./audit/log.yaml#/paths/~1api~1v1~1enterprises~1{enterpriseId}~1audit-exports~1{exportId}"
     }
   },
   "components": {
@@ -511,6 +586,39 @@
       },
       "AuditHistoryStatus": {
         "$ref": "./common/transport.yaml#/components/schemas/AuditHistoryStatus"
+      },
+      "AuditEvent": {
+        "$ref": "./audit/log.yaml#/components/schemas/AuditEvent"
+      },
+      "AuditPage": {
+        "$ref": "./audit/log.yaml#/components/schemas/AuditPage"
+      },
+      "ProjectVisibility": {
+        "$ref": "./project/projects.yaml#/components/schemas/ProjectVisibility"
+      },
+      "ProjectBaseRole": {
+        "$ref": "./project/access.yaml#/components/schemas/ProjectBaseRole"
+      },
+      "ProjectRole": {
+        "$ref": "./project/access.yaml#/components/schemas/ProjectRole"
+      },
+      "ProjectGrantSubjectType": {
+        "$ref": "./project/access.yaml#/components/schemas/ProjectGrantSubjectType"
+      },
+      "ProjectGrant": {
+        "$ref": "./project/access.yaml#/components/schemas/ProjectGrant"
+      },
+      "ProjectAccessSettings": {
+        "$ref": "./project/access.yaml#/components/schemas/ProjectAccessSettings"
+      },
+      "ProjectGrantAssignment": {
+        "$ref": "./project/access.yaml#/components/schemas/ProjectGrantAssignment"
+      },
+      "ProjectAccessUpdate": {
+        "$ref": "./project/access.yaml#/components/schemas/ProjectAccessUpdate"
+      },
+      "TeamAuditHistoryStatus": {
+        "$ref": "./common/transport.yaml#/components/schemas/TeamAuditHistoryStatus"
       }
     },
     "securitySchemes": {

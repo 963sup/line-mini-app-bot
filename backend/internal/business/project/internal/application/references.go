@@ -10,7 +10,7 @@ import (
 )
 
 func (s *Service) loadProjectWithSourceScope(ctx context.Context, actor, ownerType, ownerID, pid string) (projectApplicationPort.Scope, projectDomainEntity.Project, error) {
-	r, e := s.authorizeOwnerScope(ctx, actor, ownerType, ownerID)
+	r, e := s.projectScope(actor, ownerType, ownerID)
 	if e != nil {
 		return projectApplicationPort.Scope{}, projectDomainEntity.Project{}, e
 	}

@@ -9,24 +9,22 @@ import (
 )
 
 type DiscoveryStore interface {
-	DiscoverableCandidates(context.Context, string) (repositorydto.Page, error)
+	PublicRepositoryPage(context.Context, string, string) (repositorydto.Page, error)
 }
 
 type Discovery struct{ Store DiscoveryStore }
 
-func (d Discovery) ListDiscoverable(ctx context.Context, actor, cursor string) (repository.DiscoveryPage, error) {
+func (d Discovery) ListPublicRepositories(ctx context.Context, actor, cursor string) (repository.DiscoveryPage, error) {
 	if actor == "" || d.Store == nil {
 		return repository.DiscoveryPage{}, repositoryentity.ErrUnavailable
 	}
-	page, err := d.Store.DiscoverableCandidates(ctx, cursor)
+	page, err := d.Store.PublicRepositoryPage(ctx, actor, cursor)
 	if err != nil {
 		return repository.DiscoveryPage{}, err
 	}
 	result := repository.DiscoveryPage{NextCursor: page.NextCursor}
 	for _, item := range page.Items {
-		if item.Status == "ACTIVE" {
-			result.Items = append(result.Items, repository.DiscoveryItem{ID: item.ID, Name: item.Name})
-		}
+		result.Items = append(result.Items, repository.DiscoveryItem{ID: item.ID, Name: item.Name})
 	}
 	return result, nil
 }

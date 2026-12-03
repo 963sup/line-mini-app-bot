@@ -285,7 +285,13 @@ export function RepositoryWikiView({
               {history.map((p) => (
                 <AccordionItem key={p.version} value={String(p.version)}>
                   <AccordionTrigger>
-                    第 {p.version} 版 · {p.title} · {p.authorId} · {p.updatedAt}
+                    第 {p.version} 版 · {p.title} ·{" "}
+                    {p.author && (
+                      <>
+                        {p.author.displayName} (@{p.author.handle}) ·{" "}
+                      </>
+                    )}
+                    {p.updatedAt}
                   </AccordionTrigger>
                   <AccordionContent>
                     <Markdown body={p.body} />

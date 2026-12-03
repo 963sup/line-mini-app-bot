@@ -2,7 +2,9 @@ package repositoryhttp
 
 import (
 	"context"
+	"errors"
 	"net/http"
+	"reflect"
 	"time"
 
 	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization"
@@ -12,6 +14,14 @@ import (
 )
 
 func (s *repositoryServer) ListRepositoryCollaborations(w http.ResponseWriter, r *http.Request, id string, params publicapi.ListRepositoryCollaborationsParams) {
+	s.listCollaborators(w, r, id, "", params.Cursor)
+}
+
+func (s *repositoryServer) ListOrganizationOutsideCollaborators(w http.ResponseWriter, r *http.Request, organizationId string, params publicapi.ListOrganizationOutsideCollaboratorsParams) {
+	s.listCollaborators(w, r, params.RepositoryId, organizationId, params.Cursor)
+}
+
+func (s *repositoryServer) listCollaborators(w http.ResponseWriter, r *http.Request, id, organizationID string, cursorParam *string) {
 	w.Header().Set("Cache-Control", "no-store")
 	actor, _, ok := s.auth.Authenticate(w, r)
 	if !ok {
@@ -26,12 +36,22 @@ func (s *repositoryServer) ListRepositoryCollaborations(w http.ResponseWriter, r
 		return
 	}
 	cursor := ""
-	if params.Cursor != nil {
-		cursor = *params.Cursor
+	if cursorParam != nil {
+		cursor = *cursorParam
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 	defer cancel()
-	result, err := s.service.Collaborations.ListCollaborations(ctx, id, actor, cursor)
+	if organizationID != "" && len(r.URL.Query()["repositoryId"]) != 1 {
+		writeError(w, repository.ErrInput)
+		return
+	}
+	read := func() (repository.CollaborationPage, error) {
+		if organizationID != "" {
+			return s.service.Collaborations.ListOutsideCollaborators(ctx, organizationID, id, actor, cursor)
+		}
+		return s.service.Collaborations.ListCollaborations(ctx, id, actor, cursor)
+	}
+	result, err := read()
 	if writeError(w, err) {
 		return
 	}
@@ -39,7 +59,14 @@ func (s *repositoryServer) ListRepositoryCollaborations(w http.ResponseWriter, r
 	for _, item := range result.Items {
 		items = append(items, publicapi.RepositoryCollaboration{UserId: item.UserID, Role: publicapi.RepositoryCollaborationRole(item.Role), Version: item.Version})
 	}
-	httptransport.WriteJSON(w, http.StatusOK, publicapi.RepositoryCollaborationPage{Items: items, NextCursor: result.NextCursor})
+	guarded := httptransport.GuardReadDelivery(w, actor, func() (string, string, bool) { return s.auth.Authenticate(w, r) }, func() (bool, error) {
+		current, err := read()
+		if errors.Is(err, repository.ErrNotFound) {
+			return false, nil
+		}
+		return reflect.DeepEqual(current, result), err
+	})
+	httptransport.WriteJSON(guarded, http.StatusOK, publicapi.RepositoryCollaborationPage{Items: items, NextCursor: result.NextCursor})
 }
 
 func (s *repositoryServer) GrantRepositoryCollaboration(w http.ResponseWriter, r *http.Request, id string) {

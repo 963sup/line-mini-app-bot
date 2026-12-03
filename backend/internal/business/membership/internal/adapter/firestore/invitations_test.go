@@ -38,7 +38,7 @@ func (a memberRequestActor) Authenticate(http.ResponseWriter, *http.Request) (st
 }
 
 func invitationTestStore(db *firestore.Client, channel string) Store {
-	store := Store{DB: db, Channel: channel, OrganizationScope: orgcomposition.MembershipScope}
+	store := Store{ResolveProfile: func(_ *firestore.Transaction, _, handle string) (string, error) { return handle, nil }, ActiveAccount: func(_ *firestore.Transaction, user string) (bool, error) { return user != "", nil }, DB: db, Channel: channel, OrganizationScope: orgcomposition.MembershipScope}
 	owners := orgcomposition.New(db, channel, orgcomposition.Dependencies{OrganizationMember: store.OrganizationMember})
 	store.EffectiveOwners = owners.EffectiveOwners
 	return store
@@ -67,7 +67,7 @@ func TestAcceptRedeliveryPreservesMembershipAndAudit(t *testing.T) {
 	}
 	org := root.Collection("organizations").Doc(resource)
 	service := membershipapp.Service{Store: store, Code: func(_, event string) string { return event }}
-	code, err := service.Invite(ctx, "owner", "issue-event", org.ID)
+	code, err := service.Invite(ctx, "owner", "issue-event", org.ID, "member")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestAcceptRedeliveryPreservesMembershipAndAudit(t *testing.T) {
 		t.Fatal("replayed acceptance changed organization")
 	}
 	audits, err := root.Collection("membershipAudits").Documents(ctx).GetAll()
-	if err != nil || len(audits) != 1 {
+	if err != nil || len(audits) != 2 {
 		t.Fatalf("audit count=%d err=%v", len(audits), err)
 	}
 }
@@ -153,7 +153,7 @@ func TestFormalInvitationDepartureAndRejoin(t *testing.T) {
 		return doc.UpdateTime
 	}
 	for generation, event := range []string{"first", "second"} {
-		code, err := service.Invite(ctx, "owner", event, org.ID)
+		code, err := service.Invite(ctx, "owner", event, org.ID, "member")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -360,7 +360,7 @@ func TestInvitationAuthorizationMatrix(t *testing.T) {
 	snapshot := func(t *testing.T, root *firestore.DocumentRef) map[string]time.Time {
 		t.Helper()
 		out := make(map[string]time.Time)
-		for _, name := range []string{"membershipInvitations", "membershipAudits", "memberships", "organizations", "resourceMembershipStates"} {
+		for _, name := range []string{"membershipInvitations", "membershipInvitationTargets", "membershipAudits", "memberships", "organizations", "resourceMembershipStates"} {
 			docs, err := root.Collection(name).Documents(ctx).GetAll()
 			if err != nil {
 				t.Fatal(err)
@@ -373,7 +373,7 @@ func TestInvitationAuthorizationMatrix(t *testing.T) {
 	}
 	issue := func(t *testing.T, handler http.HandlerFunc, organization, event string) string {
 		t.Helper()
-		msg := call(t, handler, owner, event, "邀請加入 "+organization, false)
+		msg := call(t, handler, owner, event, "邀請加入 "+organization+" "+member, false)
 		_, code, ok := strings.Cut(msg, "\n\n接受邀請 ")
 		if !ok || len(code) != 43 {
 			t.Fatalf("missing private invitation: %s", msg)
@@ -387,10 +387,10 @@ func TestInvitationAuthorizationMatrix(t *testing.T) {
 	t.Run("issue", func(t *testing.T) {
 		root, local, foreign, handler := setup(t)
 		before := snapshot(t, root)
-		if msg := call(t, handler, outsider, "foreign", "邀請加入 "+local, false); !strings.Contains(msg, denied) {
+		if msg := call(t, handler, outsider, "foreign", "邀請加入 "+local+" "+member, false); !strings.Contains(msg, denied) {
 			t.Fatalf("foreign tenant issued a code: %s", msg)
 		}
-		if msg := call(t, handler, owner, "not-private", "邀請加入 "+local, true); msg != "" {
+		if msg := call(t, handler, owner, "not-private", "邀請加入 "+local+" "+member, true); msg != "" {
 			t.Fatalf("issued an invitation in a group: %s", msg)
 		}
 		if !maps.Equal(before, snapshot(t, root)) {
@@ -398,17 +398,17 @@ func TestInvitationAuthorizationMatrix(t *testing.T) {
 		}
 		code := issue(t, handler, local, "issue")
 		stable := snapshot(t, root)
-		if issue(t, handler, local, "issue") != code || len(stable) != len(before)+1 || !maps.Equal(stable, snapshot(t, root)) {
+		if issue(t, handler, local, "issue") != code || len(stable) != len(before)+3 || !maps.Equal(stable, snapshot(t, root)) {
 			t.Fatal("replayed invite created a different record")
 		}
-		if msg := call(t, handler, owner, "issue", "邀請加入 "+foreign, false); !strings.Contains(msg, denied) {
+		if msg := call(t, handler, owner, "issue", "邀請加入 "+foreign+" "+member, false); !strings.Contains(msg, denied) {
 			t.Fatalf("an invitation crossed tenants: %s", msg)
 		}
 		if _, err := root.Collection("organizations").Doc(local).Update(ctx, []firestore.Update{{Path: "disabled", Value: true}}); err != nil {
 			t.Fatal(err)
 		}
 		stable = snapshot(t, root)
-		if msg := call(t, handler, owner, "issue", "邀請加入 "+local, false); !strings.Contains(msg, denied) || !maps.Equal(stable, snapshot(t, root)) {
+		if msg := call(t, handler, owner, "issue", "邀請加入 "+local+" "+member, false); !strings.Contains(msg, denied) || !maps.Equal(stable, snapshot(t, root)) {
 			t.Fatalf("disabled organization produced an invitation: %s", msg)
 		}
 	})
@@ -428,18 +428,39 @@ func TestInvitationAuthorizationMatrix(t *testing.T) {
 		if msg := call(t, handler, member, "group", "接受邀請 "+code, true); msg != "" || !maps.Equal(before, snapshot(t, root)) {
 			t.Fatal("group acceptance wrote before authentic private confirmation")
 		}
-		if msg := call(t, handler, member, "accept", "接受邀請 "+code, false); msg != "已加入組織。" {
+		if msg := call(t, handler, member, "accept", "接受邀請 "+code, false); msg != "已接受邀請。" {
 			t.Fatalf("accept: %s", msg)
 		}
 		stable := snapshot(t, root)
 		if len(stable) != len(before)+2 || stable[relationshipRef(root, "organization", local, member).Path].IsZero() || !stable[relationshipRef(root, "organization", foreign, member).Path].IsZero() {
 			t.Fatal("acceptance did not commit scoped relationship and audit")
 		}
-		if msg := call(t, handler, member, "accept", "接受邀請 "+code, false); msg != "已加入組織。" {
+		if msg := call(t, handler, member, "accept", "接受邀請 "+code, false); msg != "已接受邀請。" {
 			t.Fatalf("same accepting event lost its outcome: %s", msg)
 		}
 		if msg := call(t, handler, outsider, "different-account", "接受邀請 "+code, false); !strings.Contains(msg, denied) || !maps.Equal(stable, snapshot(t, root)) {
 			t.Fatalf("used invitation admitted another account: %s", msg)
+		}
+	})
+
+	t.Run("only_target_can_decline_or_accept", func(t *testing.T) {
+		root, local, _, handler := setup(t)
+		code := issue(t, handler, local, "for-member")
+		before := snapshot(t, root)
+		for _, cmd := range []string{"接受邀請 ", "拒絕邀請 "} {
+			if msg := call(t, handler, outsider, "leaked", cmd+code, false); !strings.Contains(msg, denied) || !maps.Equal(before, snapshot(t, root)) {
+				t.Fatalf("leaked code changed state: %s", msg)
+			}
+		}
+		if msg := call(t, handler, member, "decline", "拒絕邀請 "+code, false); msg != "已拒絕邀請。" {
+			t.Fatal(msg)
+		}
+		stable := snapshot(t, root)
+		if msg := call(t, handler, member, "replay", "拒絕邀請 "+code, false); msg != "已拒絕邀請。" || !maps.Equal(stable, snapshot(t, root)) {
+			t.Fatal(msg)
+		}
+		if msg := call(t, handler, member, "late", "接受邀請 "+code, false); !strings.Contains(msg, denied) || !maps.Equal(stable, snapshot(t, root)) {
+			t.Fatal(msg)
 		}
 	})
 
@@ -454,7 +475,7 @@ func TestInvitationAuthorizationMatrix(t *testing.T) {
 			t.Fatalf("revoke: %s", msg)
 		}
 		stable := snapshot(t, root)
-		if len(stable) != len(before) || maps.Equal(stable, before) {
+		if len(stable) != len(before)+1 || maps.Equal(stable, before) {
 			t.Fatal("revocation changed an unexpected number of rows or failed to save")
 		}
 		if msg := call(t, handler, owner, "revoke", "撤銷邀請 "+code, false); msg != "已撤銷邀請。" {

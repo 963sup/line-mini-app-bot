@@ -10,6 +10,9 @@ func TestRepositoryPermissionMatrix(t *testing.T) {
 		allowed    [6]bool
 	}{
 		{ViewRepository, [6]bool{true, true, true, true, true, true}},
+		{ViewRepositoryCollaboration, [6]bool{true, true, true, true, true, true}},
+		{EditOwnRepositoryContent, [6]bool{true, true, true, true, true, true}},
+		{ChangeRepositoryArchive, [6]bool{false, false, false, false, false, true}},
 		{OpenIssue, [6]bool{true, true, true, true, true, true}},
 		{ParticipateInDiscussions, [6]bool{true, true, false, true, true, true}},
 		{TriageIssues, [6]bool{false, true, true, true, true, true}},
@@ -24,6 +27,9 @@ func TestRepositoryPermissionMatrix(t *testing.T) {
 			want := index >= 2 && tc.allowed[index-2]
 			if got := role.Allows(tc.permission); got != want {
 				t.Errorf("role %q permission %d = %v, want %v", role, tc.permission, got, want)
+			}
+			if got := role.Permissions().Allows(tc.permission); got != want {
+				t.Errorf("role %q permission set %d = %v, want %v", role, tc.permission, got, want)
 			}
 		}
 		if role.Allows(0) || role.Allows(255) {

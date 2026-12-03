@@ -49,7 +49,7 @@ func TestEmulatorSpaceReceiptsScopeAndPagination(t *testing.T) {
 	r := repositoryentity.Repository{ID: strings.Repeat("a", 32), OwnerType: repositoryentity.OwnerUser, OwnerID: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", Status: "ACTIVE"}
 	repos := &repodb.Store{Client: c, ChannelID: s.ChannelID}
 	s.AllowsRepository = repos.AllowsRepository
-	if _, e = s.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "slug": "fixture-" + r.ID, "ownerId": r.OwnerID, "ownerType": r.OwnerType, "version": 1, "status": "ACTIVE"}); e != nil {
+	if _, e = s.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "slug": "fixture-" + r.ID, "ownerId": r.OwnerID, "visibility": "private", "ownerType": r.OwnerType, "version": 1, "status": "ACTIVE"}); e != nil {
 		t.Fatal(e)
 	}
 	var wg sync.WaitGroup
@@ -79,13 +79,13 @@ func TestEmulatorSpaceReceiptsScopeAndPagination(t *testing.T) {
 		t.Fatalf("cross-repo=%v", e)
 	}
 	const reader = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
-	if err := repos.SetCollaboration(ctx, r.ID, r.OwnerID, reader, "write"); err != nil {
+	if err := repodb.SeedTestCollaboration(t, ctx, c, s.ChannelID, r.ID, reader, "write"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Get(ctx, r, reader, results[0].ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := repos.SetCollaboration(ctx, r.ID, r.OwnerID, reader, ""); err != nil {
+	if err := repodb.SeedTestCollaboration(t, ctx, c, s.ChannelID, r.ID, reader, ""); err != nil {
 		t.Fatal(err)
 	}
 	if v, err := s.Get(ctx, r, reader, results[0].ID); !errors.Is(err, spaceentity.ErrNotFound) || v.ID != "" {
@@ -135,7 +135,7 @@ func TestEmulatorSpaceReceiptsScopeAndPagination(t *testing.T) {
 	if _, e = s.List(ctx, other, "actor", p.NextCursor); !errors.Is(e, spaceentity.ErrInput) {
 		t.Fatalf("repo cursor=%v", e)
 	}
-	if err := repos.SetCollaboration(ctx, r.ID, r.OwnerID, reader, "write"); err != nil {
+	if err := repodb.SeedTestCollaboration(t, ctx, c, s.ChannelID, r.ID, reader, "write"); err != nil {
 		t.Fatal(err)
 	}
 	key := "collaborator-space-key"
@@ -143,7 +143,7 @@ func TestEmulatorSpaceReceiptsScopeAndPagination(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := repos.SetCollaboration(ctx, r.ID, r.OwnerID, reader, ""); err != nil {
+	if err := repodb.SeedTestCollaboration(t, ctx, c, s.ChannelID, r.ID, reader, ""); err != nil {
 		t.Fatal(err)
 	}
 	for _, col := range []string{"spaces", "spaceCreationReceipts"} {

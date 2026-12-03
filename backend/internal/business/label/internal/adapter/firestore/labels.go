@@ -144,7 +144,7 @@ func (s *Store) ListLabels(ctx context.Context, scope repository.ContentScope, a
 	}
 	var docs []*firestore.DocumentSnapshot
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		allowed, err := s.AllowsRepository(tx, scope.ID, scope.OwnerID, actor, auth.ViewRepository)
+		allowed, err := s.AllowsRepository(tx, scope.ID, scope.OwnerID, actor, auth.ViewRepositoryCollaboration)
 		if err != nil {
 			return err
 		}

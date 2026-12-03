@@ -1,6 +1,7 @@
 package firestore
 
 import (
+	projectcontract "github.com/963sup/line-mini-app-bot/internal/business/project"
 	projectApplicationPort "github.com/963sup/line-mini-app-bot/internal/business/project/internal/application/port"
 	projectDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/project/internal/domain/entity"
 )
@@ -93,11 +94,19 @@ func (s *Store) Progress(ctx context.Context, r projectApplicationPort.Scope, re
 	r.SourceRepositoryID = result.DefaultRepositoryID
 	parent := s.ownerDoc(r.OwnerType, r.OwnerID)
 	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		if e := s.checkProjectOwner(tx, r, parent); e != nil {
+		snap, e := tx.Get(parent.Collection("projects").Doc(result.ID))
+		if _, e = s.readProject(tx, snap, e, r); e != nil {
 			return e
 		}
 		if e := requireProjectLink(tx, parent.Collection("projects").Doc(result.ID), r.SourceRepositoryID); e != nil {
 			return e
+		}
+		source := projectDomainEntity.Source{ID: r.SourceRepositoryID, OwnerType: r.OwnerType, OwnerID: r.OwnerID}
+		if err := s.checkSourceRepository(tx, r.Actor, source); err != nil {
+			if errors.Is(err, projectcontract.ErrNotFound) {
+				return projectDomainEntity.ErrSourceUnavailable
+			}
+			return err
 		}
 		result.IssueCount = 0
 		result.CompletedIssueCount = 0
@@ -105,7 +114,6 @@ func (s *Store) Progress(ctx context.Context, r projectApplicationPort.Scope, re
 		if e != nil {
 			return e
 		}
-		source := projectDomainEntity.Source{ID: r.SourceRepositoryID, OwnerType: r.OwnerType, OwnerID: r.OwnerID}
 		for _, snap := range snaps {
 			d, e := decodeItem(snap, result.ID)
 			if e != nil {
@@ -114,14 +122,7 @@ func (s *Store) Progress(ctx context.Context, r projectApplicationPort.Scope, re
 			if d.SourceRepositoryID != r.SourceRepositoryID || itemReference(d).SourceType != "issue" {
 				continue
 			}
-			// All matching references share one repository and transaction snapshot.
-			if result.IssueCount == 0 {
-				e = s.checkSourceRepository(tx, r.Actor, source)
-			}
-			var i projectDomainEntity.Item
-			if e == nil {
-				i, e = s.readIssue(tx, source.ID, d.SourceID)
-			}
+			i, e := s.readIssue(tx, source.ID, d.SourceID)
 			if e != nil {
 				if errors.Is(e, context.Canceled) || errors.Is(e, context.DeadlineExceeded) || status.Code(e) == codes.Canceled || status.Code(e) == codes.DeadlineExceeded {
 					return e
@@ -146,23 +147,23 @@ func (s *Store) ListItems(ctx context.Context, r projectApplicationPort.Scope, a
 	scope := []string{s.ChannelID, r.OwnerType, r.OwnerID, actor, pid}
 	root := s.ownerDoc(r.OwnerType, r.OwnerID)
 	parent := root.Collection("projects").Doc(pid)
-	q, e := applyListCursor(parent.Collection("items").OrderBy(firestore.DocumentID, firestore.Asc), token, scope)
+	q, e := applyListCursor(parent.Collection("items").Where("sourceRepositoryId", "==", r.SourceRepositoryID).Where("sourceType", "==", "issue").OrderBy(firestore.DocumentID, firestore.Asc), token, scope)
 	if e != nil {
 		return result, e
 	}
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		result = projectDomainEntity.ItemPage{Items: []projectDomainEntity.Item{}}
-		if e := s.checkProjectOwner(tx, r, root); e != nil {
-			return e
-		}
 		snap, e := tx.Get(parent)
-		if _, e := decodeProject(snap, e, r); e != nil {
+		if _, e := s.readProject(tx, snap, e, r); e != nil {
 			return e
 		}
 		if e := requireProjectLink(tx, parent, r.SourceRepositoryID); e != nil {
 			return e
 		}
-		snaps, e := tx.Documents(q).GetAll()
+		if e := s.checkSourceRepository(tx, actor, projectDomainEntity.Source{ID: r.SourceRepositoryID, OwnerType: r.OwnerType, OwnerID: r.OwnerID}); e != nil {
+			return e
+		}
+		snaps, e := tx.Documents(q.Limit(21)).GetAll()
 		if e != nil {
 			return e
 		}
@@ -209,11 +210,8 @@ func (s *Store) ChangeItem(ctx context.Context, r projectApplicationPort.Scope, 
 	ref := parent.Collection("items").Doc(itemID)
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		if e := s.checkProjectOwner(tx, r, root); e != nil {
-			return e
-		}
 		snap, e := tx.Get(parent)
-		current, e := decodeProject(snap, e, r)
+		current, e := s.readProject(tx, snap, e, r)
 		if e != nil {
 			return e
 		}

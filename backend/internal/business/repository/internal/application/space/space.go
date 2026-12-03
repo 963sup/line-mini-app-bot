@@ -32,7 +32,7 @@ func (s *Service) scope(ctx context.Context, actor, rid string) (repositoryentit
 	if e != nil {
 		return repositoryentity.Repository{}, e
 	}
-	if r.ID != rid || r.Status != "ACTIVE" || !repositoryentity.ValidTypedOwner(r.OwnerType, r.OwnerID) {
+	if r.ID != rid || !r.ReadableState() || !repositoryentity.ValidTypedOwner(r.OwnerType, r.OwnerID) {
 		return repositoryentity.Repository{}, spaceentity.ErrNotFound
 	}
 	return r, nil

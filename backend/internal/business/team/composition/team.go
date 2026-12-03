@@ -27,6 +27,7 @@ type Dependencies struct {
 	DirectNomination     func(*firestore.Transaction, *firestore.DocumentRef, string, string) (func() error, error)
 	EnterpriseRole       func(*firestore.Transaction, *firestore.DocumentRef, string, string) (string, error)
 	OrganizationOwner    func(*firestore.Transaction, *firestore.DocumentRef, string) ([]string, error)
+	ActiveAccount        func(*firestore.Transaction, string) (bool, error)
 	OrganizationMember   func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
 	TeamMember           func(*firestore.Transaction, *firestore.DocumentRef, string, string, string, string) (bool, error)
 	OpenMembership       func(*firestore.Transaction, *firestore.DocumentRef, string, string, string, string, string) error
@@ -39,6 +40,7 @@ func New(db *firestore.Client, channel string, d Dependencies) *Team {
 	return &Team{store: teamdb.Store{DB: db, Channel: channel,
 		OrganizationScope: d.OrganizationScope, EnterpriseScope: d.EnterpriseScope, ConsumeBinding: d.ConsumeBinding,
 		DirectNomination: d.DirectNomination, EnterpriseRole: d.EnterpriseRole, OrganizationOwner: d.OrganizationOwner,
+		ActiveAccount:      d.ActiveAccount,
 		OrganizationMember: d.OrganizationMember, TeamMember: d.TeamMember, OpenMembership: d.OpenMembership,
 		RequireParentManager: d.RequireParentManager,
 	}}
@@ -100,4 +102,20 @@ func (o *Observations) LINEObserver(lookup func(context.Context, string) string)
 
 func (o *Observations) ObserveRoom(ctx context.Context, id, event, status, name string, at time.Time) error {
 	return o.store.Observe(ctx, teamevent.Observation{GroupID: id, EventID: event, Status: status, Name: name, At: at})
+}
+
+func RepositoryTeams(tx *firestore.Transaction, root *firestore.DocumentRef, organizationID string, candidates []string, member func(string) (bool, error)) ([]string, error) {
+	return teamdb.RepositoryTeams(tx, root, organizationID, candidates, member)
+}
+
+func RepositoryTeamScope(tx *firestore.Transaction, root *firestore.DocumentRef, id string) (string, []string, error) {
+	return teamdb.RepositoryTeamScope(tx, root, id)
+}
+
+func RepositoryTeamCandidates(tx *firestore.Transaction, root *firestore.DocumentRef, organizationID string) (map[string]string, error) {
+	return teamdb.RepositoryTeamCandidates(tx, root, organizationID)
+}
+
+func RepositoryDelegationPath(tx *firestore.Transaction, root *firestore.DocumentRef, org, id string) (map[string]string, error) {
+	return teamdb.RepositoryDelegationPath(tx, root, org, id)
 }

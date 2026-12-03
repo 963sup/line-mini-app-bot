@@ -3,6 +3,7 @@ package composition
 
 import (
 	"context"
+	"github.com/963sup/line-mini-app-bot/internal/business/identity"
 	"net/http"
 
 	"cloud.google.com/go/firestore"
@@ -15,6 +16,7 @@ import (
 )
 
 type Dependencies struct {
+	Byline           func(*firestore.Transaction, string, string) (*identity.Attribution, error)
 	ResolveScope     func(context.Context, string, string) (repository.ContentScope, error)
 	AllowsRepository func(*firestore.Transaction, string, string, string, auth.RepositoryPermission) (bool, error)
 	Numbering        interface {
@@ -36,7 +38,7 @@ func (r scopeResolver) ContentScope(ctx context.Context, actor, id string) (repo
 
 func New(client *firestore.Client, channel string, d Dependencies) issue.Operations {
 	return app.New(scopeResolver(d.ResolveScope), &storage.Store{
-		Client: client, ChannelID: channel, AllowsRepository: d.AllowsRepository,
+		Client: client, Byline: d.Byline, ChannelID: channel, AllowsRepository: d.AllowsRepository,
 		Numbers: d.Numbering, Labels: d.Labels, Milestones: d.Milestones,
 	})
 }

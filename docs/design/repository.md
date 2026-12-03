@@ -59,16 +59,16 @@ Repository 擁有工作庫身分、Owner、啟用狀態、聊天室綁定及庫�
 
 由個人庫擁有者或組織庫的現任 Owner 管理。組織 Owner 須仍有有效的組織成員資格。組織成員、Team 指派、LINE 群員與庫角色本身均不產生協作治理資格。所有操作限啟用庫，身分未驗證回 `401`，無治理資格、庫停用或庫不存在均回 `404`。
 
-| 操作     | 狀態與政策                                                                                                 | 交易結果                                                           |
-| -------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| 授予     | 目標為其他有效站內帳號，且目前無授權。個人庫限 Write，組織庫允許 Read、Triage、Moderate、Write、Maintain。 | 建立單一授權與工作庫查詢候選，同時提交稽核。                       |
-| 查詢     | 每頁重驗 Owner。在庫範圍內讀取明示授權，僅回傳帳號 ID、角色與版本。                                        | 唯讀，頁碼游標繫結庫與查詢者。                                     |
-| 變更角色 | 目標帳號須仍有效，授權須存在，版本相符。角色限制與授予相同。                                               | 更新角色及版本並寫稽核。                                           |
-| 撤回     | 授權須存在且版本相符，停用的目標帳號也可撤回。                                                             | 刪除授權並寫稽核。各讀寫入口重新查驗庫權，舊候選索引無法恢復存取。 |
+| 操作     | 狀態與政策                                                                               | 交易結果                                                           |
+| -------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| 授予     | 組織成員的直接授予須確認當前會員資格。外部人與個人庫對象先接受具名邀請。個人庫限 Write。 | 直接授予或接受邀請的交易建立授權及查詢候選，同時提交稽核。         |
+| 查詢     | 每頁重驗 Owner。在庫範圍內讀取明示授權，僅回傳帳號 ID、角色與版本。                      | 唯讀，頁碼游標繫結庫與查詢者。                                     |
+| 變更角色 | 目標帳號須仍有效，授權須存在，版本相符。角色限制與授予相同。                             | 更新角色及版本並寫稽核。                                           |
+| 撤回     | 授權須存在且版本相符，停用的目標帳號也可撤回。                                           | 刪除授權並寫稽核。各讀寫入口重新查驗庫權，舊候選索引無法恢復存取。 |
 
-擁有權由 User 或 Organization 持有。協作授權可以給任何符合上述條件的站內帳號，直接生效且只涵蓋該庫。成員資格與 Ownership 維持各自的生命週期。既有組織庫 Admin 仍按原角色處理聊天室綁定等既有操作，現任 Owner 可降級或撤回該筆授權。上述是現行立即授權行為。目標的 Admin 治理與具名接受流程依 [D07](#d07) 和 [D08](#d08)。
+組織 Owner 可依庫查詢外部協作者。查詢在同一交易讀取有效直接授權、帳戶狀態及當前組織資格。加入或退出組織後，下一次查詢依獨立存在的有效直接授權重新分類。目標的 Admin 治理依 [D05](authorization.md#d05) 與 [D07](#d07)。
 
-在 MINI App 的儲存庫總覽選擇「管理協作者」，取得授權名單後即可管理。授予時使用對方提供的站內帳號 ID，使用者可在「個人設定」查看自己的 ID。介面採用服務端回傳的授權版本，回應遺失時沿用原請求 ID，遇到版本衝突時重新整理名單。後端獨立重驗所有資格。[HTTP 契約](../../api/contract/repository/repositories.yaml) · [GitHub 協作者治理參考](https://docs.github.com/en/rest/collaborators/collaborators)
+在 MINI App 的儲存庫總覽選擇「管理協作者」。組織成員使用站內帳號 ID 接受直接授予。邀請外部人員或個人庫協作者時，輸入對方的公開帳號名稱與角色，由該帳號接受邀請碼。授權變更採用服務端版本；回應遺失時沿用原請求 ID，版本衝突時重新整理。 [HTTP 契約](../../api/contract/repository/repositories.yaml) · [具名邀請契約](../../api/contract/organization/membership.yaml) · [GitHub 協作者治理參考](https://docs.github.com/en/rest/collaborators/collaborators)
 
 ## 業務規則、狀態與例外
 
@@ -245,6 +245,8 @@ flowchart LR
 
 **直接對齊。** 外部協作者以組織為判別範圍，在另一組織有 membership 不影響本組織分類。採指定對象接受邀請，不以知道他人的 LINE 身分或帳號 ID 替對方加入。
 
+具現行儲存庫 Admin 權限的操作者可授予、調整及撤除組織庫的直接角色。外部邀請接受時，同一交易重驗邀請者帳戶、組織 Owner 治理版本及發出邀請所依賴的授權版本。直接授權降級後再升回、父隊關係解除後再掛接、組織基礎權限撤回後再授予，都需要重新發出邀請。協作者清單在交付時重驗目前身分、管理權及回傳頁面。[交易及 API 驗證](../../backend/internal/bootstrap/repository_collaboration_test.go) · [繼承與基礎授權驗證](../../backend/internal/bootstrap/repository_team_grants_test.go)
+
 組織內成員沿用 R/collaborations。外部人的新增操作回 pending invitation，舊立即授權命令在新制範圍拒絕並指向邀請入口，不以 204 假稱已開權。`GET org/outside-collaborators` 按庫分頁。[GitHub 產品參照](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-outside-collaborators/adding-outside-collaborators-to-repositories-in-your-organization)
 
 ### D12
@@ -265,6 +267,8 @@ flowchart LR
 刪除立即釋放當前名稱及別名，ID 與世代的刪除紀錄另存；舊路徑若已被重新占用，不可代替 ID 還原舊庫。還原時只重新註冊仍可使用的名稱，不覆蓋任何後來的名稱綁定。已封存或刪除的庫若有成員資格撤回或企業政策收緊，讀取限制立即生效；禁止一般設定寫入不得阻礙撤權。還原 private 後仍套用當下的有效組織基礎權，須在預覽列出讀者來源。
 
 產品還原窗口採 GitHub 文件的 **90 日**，由刪除當時固定的 UTC 截止時間決定。取消移轉、拒絕或逾期不改歸屬。目的為個人時採 GitHub 一日接受窗口，組織亦採同一窗口以處理兩端治理確認。原個人 Owner 只有在目的方確認其直接協作資格後取得相容角色，原組織的所有人不隨庫取得個人 grant。與 GitHub 相比，工程聊天室代表權與個資揭露同意須重新取得；若原可見性超出目的政策，移轉前須由來源方先縮小到合規範圍。還原不自動重放外部權限，以避免刪除期間已變更的人員／群組資格重新生效。本產品沒有 fork network、release attachments 或 Git refs。測試還原於截止前、恰好截止、重送、保全及清除與還原競爭，並驗證已還原的庫不會被舊工作刪除。[封存](https://docs.github.com/en/repositories/archiving-a-github-repository/archiving-repositories) · [刪除](https://docs.github.com/en/repositories/creating-and-managing-repositories/deleting-a-repository) · [還原](https://docs.github.com/en/repositories/creating-and-managing-repositories/restoring-a-deleted-repository) · [移轉](https://docs.github.com/en/repositories/creating-and-managing-repositories/transferring-a-repository)
+
+現行封存操作採 `PUT /api/v1/repositories/{id}/archive`。具治理權者在儲存庫總覽輸入顯示的完整名稱（Owner ID／slug）、封存原因與目前版本後提交；解除時留空原因。封存狀態在現行授權集合上只保留讀取與封存治理，因此撤權後的私有內容也會立即隱藏。封存、解除與版本化收據同一交易提交，相同操作者的同版重送可取得原結果。[公開契約](../../api/contract/repository/repositories.yaml) · [驗收](../../backend/internal/bootstrap/repository_visibility_test.go)
 
 契約沿用名稱更新與 transfers 子資源，另給 archive、DELETE R、Owner 範圍內 deleted-repositories 清單及 restore 操作。清除由生命週期驅動，不向一般使用者公開 purge 命令。
 

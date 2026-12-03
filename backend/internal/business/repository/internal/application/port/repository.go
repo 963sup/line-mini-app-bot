@@ -24,6 +24,13 @@ type AddressWriter interface {
 }
 
 type Governance interface {
+	SetArchive(context.Context, string, string, repositoryentity.ArchiveChange) (repositoryentity.Repository, error)
+	VisibilitySettings(context.Context, string, string) (repositoryentity.VisibilitySettings, error)
+	ChangeVisibility(context.Context, string, string, repositoryentity.Visibility, int64, int64) (repositoryentity.VisibilitySettings, error)
+	TeamGrantOptions(context.Context, string, string) ([]repositorydto.TeamGrantOption, error)
+	TeamRepositories(context.Context, string, string, string) (repositorydto.TeamRepositoriesPage, error)
+	ChangeTeamGrant(context.Context, repositoryentity.TeamGrantChange) error
+	GetOverview(context.Context, string, string) (repositoryentity.Repository, error)
 	GroupRepository(context.Context, string, string) (string, error)
 	GetLineBinding(context.Context, string, string) (*string, error)
 	CreateRepository(ctx context.Context, actor, id, name string, kind repositoryentity.OwnerType, owner, slug string) error
@@ -34,6 +41,7 @@ type Governance interface {
 }
 
 type Collaborations interface {
+	ListOutsideCollaborators(ctx context.Context, organizationID, repositoryID, actor, cursor string) (repositoryentity.CollaborationPage, error)
 	ListCollaborations(context.Context, string, string, string) (repositoryentity.CollaborationPage, error)
 	ChangeCollaboration(context.Context, string, string, repositoryentity.CollaborationChange) error
 }

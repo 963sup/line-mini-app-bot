@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	searchquery "github.com/963sup/line-mini-app-bot/internal/business/search"
@@ -19,7 +20,7 @@ func (authenticatedActor) Authenticate(http.ResponseWriter, *http.Request) (stri
 
 type firstPageSource struct{ t *testing.T }
 
-func (s firstPageSource) ListDiscoverable(_ context.Context, actor, position string) (searchquery.Page, error) {
+func (s firstPageSource) ListPublicRepositories(_ context.Context, actor, position string) (searchquery.Page, error) {
 	s.t.Helper()
 	if actor != "actor" || position != "" {
 		s.t.Fatalf("unexpected source scope: actor=%q position=%q", actor, position)
@@ -69,5 +70,26 @@ func TestAnonymousExploreStopsBeforeSearch(t *testing.T) {
 	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/explore?type=repository&q=alpha", nil))
 	if response.Code != http.StatusUnauthorized || response.Body.Len() != 0 || response.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("anonymous search: %d %s %v", response.Code, response.Body, response.Header())
+	}
+}
+
+type withdrawnResult struct{ reads int }
+
+func (s *withdrawnResult) ListPublicRepositories(_ context.Context, _, _ string) (searchquery.Page, error) {
+	s.reads++
+	if s.reads == 1 {
+		return searchquery.Page{Items: []searchquery.Item{{ID: "withdrawn", DisplayName: "Alpha"}}}, nil
+	}
+	return searchquery.Page{}, nil
+}
+
+func TestExploreWithholdsPageAfterVisibilityWithdrawal(t *testing.T) {
+	source := &withdrawnResult{}
+	mux := http.NewServeMux()
+	Register(mux, searchquery.Service{Repositories: source}, authenticatedActor{})
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/explore?type=repository&q=alpha", nil))
+	if response.Code != http.StatusNotFound || strings.Contains(response.Body.String(), "withdrawn") || source.reads != 2 {
+		t.Fatalf("withdrawn search result: %d %s (reads %d)", response.Code, response.Body, source.reads)
 	}
 }

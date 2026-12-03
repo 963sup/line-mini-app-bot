@@ -1,6 +1,7 @@
 package organizationdb
 
 import (
+	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization"
 	enterprisedto "github.com/963sup/line-mini-app-bot/internal/business/enterprise"
 	"github.com/963sup/line-mini-app-bot/internal/business/organization"
 	organizationdto "github.com/963sup/line-mini-app-bot/internal/business/organization/internal/application/dto"
@@ -25,9 +26,12 @@ import (
 )
 
 type organizationDocument struct {
-	Name       string `firestore:"name"`
-	Disabled   bool   `firestore:"disabled"`
-	Enterprise string `firestore:"enterpriseId"`
+	BaseRole               auth.RepositoryRole `firestore:"baseRole"`
+	BasePermissionVersion  int64               `firestore:"basePermissionVersion"`
+	Name                   string              `firestore:"name"`
+	Disabled               bool                `firestore:"disabled"`
+	EnterpriseLinkRevision int64               `firestore:"enterpriseLinkRevision"`
+	Enterprise             string              `firestore:"enterpriseId"`
 }
 
 // MembershipScope reads the resource facts used for qualification in the caller's transaction.
@@ -38,7 +42,7 @@ func MembershipScope(tx *firestore.Transaction, root *firestore.DocumentRef, id 
 
 func ResourceScope(tx *firestore.Transaction, root *firestore.DocumentRef, id string) (organization.Scope, error) {
 	doc, err := firestoretx.Read[organizationDocument](tx, root.Collection("organizations").Doc(id))
-	return organization.Scope{Name: doc.Name, EnterpriseID: doc.Enterprise, Disabled: doc.Disabled}, err
+	return organization.Scope{Name: doc.Name, EnterpriseID: doc.Enterprise, EnterpriseLinkRevision: doc.EnterpriseLinkRevision, Disabled: doc.Disabled}, err
 }
 
 type Store struct {
@@ -220,7 +224,7 @@ func (s Store) createOrganization(tx *firestore.Transaction, root *firestore.Doc
 		return nil, organization.ErrInvalid
 	}
 	org := &organizationentity.Organization{ID: id, Name: name}
-	fields := map[string]any{"createdBy": user, "name": name}
+	fields := map[string]any{"createdBy": user, "name": name, "baseRole": auth.RoleNone, "basePermissionVersion": int64(1)}
 	if s.OpenOrganization == nil {
 		return nil, errors.New("organization membership unavailable")
 	}
@@ -310,26 +314,29 @@ func (s Store) FormalOwners(tx *firestore.Transaction, root *firestore.DocumentR
 	return owners, err
 }
 
-// OwnedOrganizations returns candidate owners for repository discovery.
-func (s Store) OwnedOrganizations(ctx context.Context, actor string) ([]string, error) {
-	var owned []string
+// RepositoryOrganizations returns candidate organizations for the actor's repository list.
+func (s Store) RepositoryOrganizations(ctx context.Context, actor string) ([]string, error) {
+	if s.ParentIDs == nil {
+		return nil, nil
+	}
+	var candidates []string
 	err := s.DB.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		root := s.DB.Collection("channels").Doc(s.Channel)
 		ids, err := s.ParentIDs(tx, root, "organization", actor)
 		if err != nil {
 			return err
 		}
-		owned = nil
+		candidates = nil
 		for _, id := range ids {
-			owners, err := s.FormalOwners(tx, root, id)
+			member, err := s.VisibleTo(tx, root, id, actor)
 			if err != nil {
 				return err
 			}
-			if slices.Contains(owners, actor) {
-				owned = append(owned, id)
+			if member {
+				candidates = append(candidates, id)
 			}
 		}
 		return nil
 	}, firestore.ReadOnly)
-	return owned, err
+	return candidates, err
 }

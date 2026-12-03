@@ -26,6 +26,11 @@ func main() {
 				os.Exit(1)
 			}
 			slog.Info("LINE navigation publication verified")
+		case "purge-audit-export":
+			if err := bootstrap.PurgeAuditExport(context.Background(), os.Args[2:]); err != nil {
+				slog.Error("audit export retention failed", "error", err)
+				os.Exit(1)
+			}
 		case "check-firestore":
 			if err := bootstrap.CheckFirestore(context.Background(), os.Args[2:]); err != nil {
 				slog.Error("Firestore check failed", "error", err)

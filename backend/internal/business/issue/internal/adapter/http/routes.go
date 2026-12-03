@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/963sup/line-mini-app-bot/internal/business/issue"
+	"github.com/963sup/line-mini-app-bot/internal/business/repository"
 	"mime"
 	"net/http"
 	"time"
@@ -47,7 +48,7 @@ func Register(mux *http.ServeMux, service issue.Operations, auth Authenticator) 
 		})(next)
 		return http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "no-store")
-			user, name, ok := auth.Authenticate(w, r)
+			user, name, ok := httptransport.AuthenticatePublicRead(auth, w, r)
 			if !ok {
 				return
 			}
@@ -76,7 +77,7 @@ func Register(mux *http.ServeMux, service issue.Operations, auth Authenticator) 
 			}
 			ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 			defer cancel()
-			validate.ServeHTTP(w, r.WithContext(authentication.WithPrincipal(ctx, authentication.Principal{ID: user, Name: name})))
+			httptransport.ServePublicRead(w, r, authentication.WithPrincipal(ctx, authentication.Principal{ID: user, Name: name}), auth, user, repository.WithDisclosure, validate)
 		}))
 	})
 }
@@ -92,7 +93,11 @@ func view(i issue.Issue, actor string) publicapi.Issue {
 	if i.CloseReason != "" {
 		reason = &i.CloseReason
 	}
-	return publicapi.Issue{AssigneeId: &i.AssigneeID, CloseReason: reason, CanEdit: i.CanEdit(actor), MilestoneId: milestone, Id: i.ID, RepositoryId: i.RepositoryID, Number: i.Number, Title: i.Title, Body: i.Body, State: publicapi.IssueState(i.State), CreatorId: i.CreatorID, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt, LabelIds: &ids}
+	var assignee *string
+	if i.CanViewAssignee {
+		assignee = &i.AssigneeID
+	}
+	return publicapi.Issue{AssigneeId: assignee, CloseReason: reason, CanEdit: !i.AudienceOnly && i.CanEdit(actor), MilestoneId: milestone, Id: i.ID, RepositoryId: i.RepositoryID, Number: i.Number, Title: i.Title, Body: i.Body, State: publicapi.IssueState(i.State), Author: (*publicapi.PublicAttribution)(i.Author), Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt, LabelIds: &ids}
 }
 
 func writeError(w http.ResponseWriter, err error) bool {

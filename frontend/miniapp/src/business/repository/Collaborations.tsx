@@ -13,14 +13,14 @@ import { NativeSelect, NativeSelectOption } from "@/shared/ui/native_select";
 
 type Collaboration = components["schemas"]["RepositoryCollaboration"];
 type Role = components["schemas"]["RepositoryCollaborationGrant"]["role"];
-const roles: readonly Role[] = ["read", "triage", "moderate", "write", "maintain"];
+const roles: readonly Role[] = ["read", "triage", "moderate", "write", "maintain", "admin"];
 const roleLabels: Record<Collaboration["role"], string> = {
   read: "讀取",
   triage: "分類",
   moderate: "管理標籤與里程碑",
   write: "寫入",
   maintain: "維護",
-  admin: "既有管理員",
+  admin: "管理員",
 };
 const userIdPattern = "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
 
@@ -47,22 +47,26 @@ function RoleField({ personal, current }: { personal: boolean; current?: Collabo
 export function Collaborations({
   id,
   personal,
+  organizationId,
   onDenied,
 }: {
   id: string;
   personal: boolean;
+  organizationId?: string;
   onDenied: () => void;
 }) {
   const { request } = useSession();
   const { run, cancel } = useLatestRequest();
   const [items, setItems] = useState<Collaboration[]>([]);
   const [cursor, setCursor] = useState<string>();
+  const [outside, setOutside] = useState(false);
   const [opened, setOpened] = useState(false);
   const [read, setRead] = useState<{ cursor?: string }>({});
   const [busy, setBusy] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
   const [denied, setDenied] = useState(false);
+  const [invitationCode, setInvitationCode] = useState("");
   const [notice, setNotice] = useState("");
   const [edit, setEdit] = useState<{ userId: string; revoke: boolean }>();
 
@@ -71,6 +75,7 @@ export function Collaborations({
     setItems([]);
     setCursor(undefined);
     setDenied(true);
+    setInvitationCode("");
     setBusy(false);
     onDenied();
   }
@@ -83,10 +88,18 @@ export function Collaborations({
       (signal) =>
         request(
           (api, signal) =>
-            api.GET("/api/v1/repositories/{id}/collaborations", {
-              signal,
-              params: { path: { id }, query: { cursor: read.cursor } },
-            }),
+            outside && organizationId
+              ? api.GET("/api/v1/organizations/{organizationId}/outside-collaborators", {
+                  signal,
+                  params: {
+                    path: { organizationId },
+                    query: { repositoryId: id, cursor: read.cursor },
+                  },
+                })
+              : api.GET("/api/v1/repositories/{id}/collaborations", {
+                  signal,
+                  params: { path: { id }, query: { cursor: read.cursor } },
+                }),
           { signal },
         ),
       (page) => {
@@ -130,7 +143,7 @@ export function Collaborations({
       },
     );
     return cancel;
-  }, [id, request, read, run, cancel, opened]);
+  }, [id, organizationId, outside, request, read, run, cancel, opened]);
 
   function changed(message: string) {
     setEdit(undefined);
@@ -173,9 +186,36 @@ export function Collaborations({
 
   return (
     <PagePanel heading="協作者">
+      {organizationId && (!denied || outside) && (
+        <FormField>
+          顯示範圍
+          <NativeSelect
+            value={outside ? "outside" : "all"}
+            onChange={(event) => {
+              cancel();
+              setItems([]);
+              setCursor(undefined);
+              setLoaded(false);
+              setEdit(undefined);
+              setDenied(false);
+              setRead({});
+              setOutside(event.target.value === "outside");
+            }}
+          >
+            <NativeSelectOption value="all">全部直接協作者</NativeSelectOption>
+            <NativeSelectOption value="outside">組織外部協作者</NativeSelectOption>
+          </NativeSelect>
+        </FormField>
+      )}
       <ReadFeedback
         busy={busy}
-        message={denied ? "目前無法管理此儲存庫的協作者。" : error}
+        message={
+          denied
+            ? outside
+              ? "目前無法查看組織外部協作者。"
+              : "目前無法管理此儲存庫的協作者。"
+            : error
+        }
         label="正在讀取協作者……"
         onRetry={error && !denied ? () => setRead({ ...read }) : undefined}
       />
@@ -241,36 +281,72 @@ export function Collaborations({
               </Button>
             )}
           </div>
+          {!personal && !outside && (
+            <ResourceAction
+              label="授予協作權"
+              onDenied={hide}
+              onChanged={() => changed("已授予協作權。")}
+              execute={(data, signal) => {
+                if (!data.has("requestId")) data.set("requestId", crypto.randomUUID());
+                return request(
+                  (api, signal) =>
+                    api
+                      .POST("/api/v1/repositories/{id}/collaborations", {
+                        signal,
+                        params: { path: { id } },
+                        body: {
+                          userId: String(data.get("userId")).trim(),
+                          role: data.get("role") as Role,
+                          requestId: String(data.get("requestId")),
+                        },
+                      })
+                      .then(noContent),
+                  { signal },
+                );
+              }}
+            >
+              <FormField>
+                協作者帳號 ID
+                <Input name="userId" required pattern={userIdPattern} maxLength={36} />
+              </FormField>
+              <p className="text-sm text-muted-foreground">請向對方索取個人設定中的帳號 ID。</p>
+              <RoleField personal={personal} />
+            </ResourceAction>
+          )}
           <ResourceAction
-            label="授予協作權"
-            onDenied={hide}
-            onChanged={() => changed("已授予協作權。")}
-            execute={(data, signal) => {
+            label="建立具名邀請"
+            onChanged={() => changed("邀請已建立，請將邀請碼交給受邀者。")}
+            execute={async (data, signal) => {
               if (!data.has("requestId")) data.set("requestId", crypto.randomUUID());
-              return request(
+              const response = await request(
                 (api, signal) =>
-                  api
-                    .POST("/api/v1/repositories/{id}/collaborations", {
-                      signal,
-                      params: { path: { id } },
-                      body: {
-                        userId: String(data.get("userId")).trim(),
-                        role: data.get("role") as Role,
-                        requestId: String(data.get("requestId")),
-                      },
-                    })
-                    .then(noContent),
+                  api.POST("/api/v1/repositories/{repositoryId}/invitations", {
+                    signal,
+                    params: {
+                      path: { repositoryId: id },
+                      header: { "Idempotency-Key": String(data.get("requestId")) },
+                    },
+                    body: {
+                      handle: String(data.get("handle")).trim(),
+                      role: data.get("role") as Role,
+                    },
+                  }),
                 { signal },
               );
+              if (!signal.aborted) setInvitationCode(response.code);
             }}
           >
             <FormField>
-              協作者帳號 ID
-              <Input name="userId" required pattern={userIdPattern} maxLength={36} />
+              受邀者公開帳號名稱
+              <Input name="handle" required />
             </FormField>
-            <p className="text-sm text-muted-foreground">請向對方索取個人設定中的帳號 ID。</p>
             <RoleField personal={personal} />
           </ResourceAction>
+          {invitationCode && (
+            <p className="break-all">
+              邀請碼 <code>{invitationCode}</code>
+            </p>
+          )}
         </>
       )}
       {notice && !denied && <p role="status">{notice}</p>}

@@ -14,7 +14,10 @@ import (
 	projectentity "github.com/963sup/line-mini-app-bot/internal/business/project/internal/domain/entity"
 )
 
+type AccessReaders = projectdb.AccessReaders
+
 type Dependencies struct {
+	Access              AccessReaders
 	OrganizationVisible func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
 	RepositoryAccess    func(*firestore.Transaction, string, string, string, string) (bool, error)
 	Issue               func(*firestore.Transaction, *firestore.DocumentRef, string, string) (string, string, error)
@@ -29,9 +32,9 @@ type Projects struct {
 }
 
 func New(db *firestore.Client, channel string, d Dependencies) *Projects {
-	p := &Projects{store: projectdb.Store{Client: db, ChannelID: channel, OrganizationVisible: d.OrganizationVisible,
+	p := &Projects{store: projectdb.Store{Access: d.Access, Client: db, ChannelID: channel, OrganizationVisible: d.OrganizationVisible,
 		Sources: projectdb.SourceReaders{RepositoryAccess: d.RepositoryAccess, Issue: d.Issue, Discussion: d.Discussion, Object: d.Object}}}
-	p.service = projectapp.Service{Store: &p.store, AuthorizeOrganization: p.store.AuthorizeOrganization, Sources: projectsource.Sources{Lookup: d.LookupRepository}}
+	p.service = projectapp.Service{ChangeAccess: p.store.ChangeAccess, Store: &p.store, AuthorizeOrganization: p.store.AuthorizeOrganization, Sources: projectsource.Sources{Lookup: d.LookupRepository}}
 	return p
 }
 
@@ -52,8 +55,8 @@ func (p *Projects) CheckReference(tx *firestore.Transaction, actor, ownerType, o
 	return p.store.CheckReference(tx, actor, ownerType, ownerID, id)
 }
 
-func (p *Projects) CountRepositoryProjects(tx *firestore.Transaction, ownerType, ownerID, repositoryID string) (int64, error) {
-	return p.store.CountRepositoryProjects(tx, ownerType, ownerID, repositoryID)
+func (p *Projects) CountRepositoryProjects(tx *firestore.Transaction, actor, ownerType, ownerID, repositoryID string) (int64, error) {
+	return p.store.CountRepositoryProjects(tx, actor, ownerType, ownerID, repositoryID)
 }
 
 func (p *Projects) Create(ctx context.Context, actor, ownerType, ownerID, key, title string) (string, error) {

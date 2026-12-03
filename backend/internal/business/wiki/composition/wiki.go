@@ -3,6 +3,7 @@ package composition
 
 import (
 	"context"
+	"github.com/963sup/line-mini-app-bot/internal/business/identity"
 	"net/http"
 
 	"cloud.google.com/go/firestore"
@@ -14,6 +15,7 @@ import (
 )
 
 type Dependencies struct {
+	Byline       func(*firestore.Transaction, string, string) (*identity.Attribution, error)
 	Repositories interface {
 		ContentScope(context.Context, string, string) (repository.ContentScope, error)
 	}
@@ -27,7 +29,7 @@ func Register(mux *http.ServeMux, auth interface {
 	if client != nil && deps.Repositories != nil {
 		service = &wikiapp.Service{
 			Repositories: deps.Repositories,
-			Store:        &wikidb.Store{Client: client, ChannelID: channel, AllowsRepository: deps.AllowsRepository},
+			Store:        &wikidb.Store{Client: client, Byline: deps.Byline, ChannelID: channel, AllowsRepository: deps.AllowsRepository},
 		}
 	}
 	wikihttp.Register(mux, service, auth)

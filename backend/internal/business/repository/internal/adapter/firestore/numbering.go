@@ -216,7 +216,7 @@ func decodeNumber(snap *firestore.DocumentSnapshot, err error, repositoryID stri
 // ResolveResourceLocation checks the current namespace, repository read role,
 // numbered mapping and source existence together before returning any location.
 func (s *Store) ResolveResourceLocation(ctx context.Context, actor string, ownerType repositoryentity.OwnerType, owner, slug, kind string, number int64) (result repositorydto.ResourceLocation, err error) {
-	if !identity.ValidUserID(actor) || !repositoryentity.ValidTypedOwner(ownerType, owner) ||
+	if actor != "" && !identity.ValidUserID(actor) || !repositoryentity.ValidTypedOwner(ownerType, owner) ||
 		!repositoryentity.ValidSlug(slug) || number < 1 || number > repository.MaxResourceNumber ||
 		(kind != "issue" && kind != "discussion") {
 		return result, repositoryentity.ErrNotFound
@@ -225,7 +225,7 @@ func (s *Store) ResolveResourceLocation(ctx context.Context, actor string, owner
 		return result, repositoryentity.ErrUnavailable
 	}
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		current, err := s.resolveVisibleRepository(tx, actor, ownerType, owner, slug)
+		current, err := s.resolveVisibleRepository(tx, actor, ownerType, owner, slug, auth.ViewRepositoryOverview)
 		if err != nil {
 			return err
 		}

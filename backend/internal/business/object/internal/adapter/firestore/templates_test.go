@@ -246,7 +246,7 @@ func TestEmulatorPersonalTemplateAcrossRepositories(t *testing.T) {
 	}
 	r2 := r
 	r2.ID = strings.Repeat("b", 32)
-	if _, err := store.repositoryRef(r2.ID).Set(ctx, map[string]any{"id": r2.ID, "slug": "fixture-" + r2.ID, "ownerType": "ORGANIZATION", "ownerId": r2.OwnerID, "version": 1, "status": "ACTIVE"}); err != nil {
+	if _, err := store.repositoryRef(r2.ID).Set(ctx, map[string]any{"id": r2.ID, "slug": "fixture-" + r2.ID, "visibility": "private", "ownerType": "ORGANIZATION", "ownerId": r2.OwnerID, "version": 1, "status": "ACTIVE"}); err != nil {
 		t.Fatal(err)
 	}
 	root := store.Client.Collection("channels").Doc(store.ChannelID)

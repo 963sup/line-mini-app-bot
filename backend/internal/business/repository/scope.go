@@ -5,7 +5,6 @@ import (
 	"errors"
 	"regexp"
 
-	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization"
 	"github.com/963sup/line-mini-app-bot/internal/business/identity"
 	"github.com/963sup/line-mini-app-bot/internal/business/organization"
 )
@@ -26,8 +25,9 @@ func ValidOwnerID(id string) bool { return identity.ValidUserID(id) || organizat
 // ContentScope describes access observed when resolving a repository for an actor.
 // Each content writer must check the actor and repository owner in its transaction.
 type ContentScope struct {
-	ID, OwnerID string
-	ViewerRole  auth.RepositoryRole
+	ID, OwnerID      string
+	CanReadProtected bool
+	CanTriage        bool
 }
 
 type DiscoveryItem struct{ ID, Name string }

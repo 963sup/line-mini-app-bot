@@ -10,7 +10,8 @@
           },
           {
             "sessionCookie": []
-          }
+          },
+          {}
         ],
         "parameters": [
           {
@@ -180,7 +181,8 @@
           },
           {
             "sessionCookie": []
-          }
+          },
+          {}
         ],
         "parameters": [
           {
@@ -333,7 +335,6 @@
           "title",
           "body",
           "state",
-          "creatorId",
           "version",
           "createdAt",
           "updatedAt",
@@ -370,10 +371,6 @@
               "in_progress",
               "completed"
             ]
-          },
-          "creatorId": {
-            "type": "string",
-            "minLength": 1
           },
           "version": {
             "type": "integer",
@@ -418,6 +415,9 @@
             "type": "string",
             "pattern": "^(completed|not_planned)$",
             "description": "Reason for closing. Absent for legacy closures without a recorded reason."
+          },
+          "author": {
+            "$ref": "../identity/identity.yaml#/components/schemas/PublicAttribution"
           }
         }
       },

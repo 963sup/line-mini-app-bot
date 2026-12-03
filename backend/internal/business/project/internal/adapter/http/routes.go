@@ -52,7 +52,17 @@ func Register(mux *http.ServeMux, service *projectapp.Service, auth Authenticato
 		})(next)
 		return http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "no-store")
-			user, name, ok := auth.Authenticate(w, r)
+			authenticate := auth.Authenticate
+			if r.Method == http.MethodGet || r.Method == http.MethodHead {
+				switch {
+				case strings.HasSuffix(r.URL.Path, "/grants"), strings.HasSuffix(r.URL.Path, "/reference-state"), strings.HasSuffix(r.URL.Path, "/inspection-submissions"):
+				default:
+					authenticate = func(w http.ResponseWriter, r *http.Request) (string, string, bool) {
+						return httptransport.AuthenticatePublicRead(auth, w, r)
+					}
+				}
+			}
+			user, name, ok := authenticate(w, r)
 			if !ok {
 				return
 			}
@@ -67,7 +77,7 @@ func Register(mux *http.ServeMux, service *projectapp.Service, auth Authenticato
 			if !httptransport.ValidateUniqueQuery(w, r) {
 				return
 			}
-			if r.Method == http.MethodPost || r.Method == http.MethodPatch {
+			if r.Method == http.MethodPost || r.Method == http.MethodPatch || r.Method == http.MethodPut {
 				media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 				if err != nil || media != "application/json" {
 					httptransport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
@@ -102,7 +112,17 @@ func view(i projectDomainEntity.Project, actor string) publicapi.Project {
 	for _, v := range i.Settings.Views {
 		settings.Views = append(settings.Views, publicapi.ProjectView{Id: v.ID, Name: v.Name, FieldId: v.FieldID})
 	}
-	return publicapi.Project{Settings: &settings, CanEdit: i.CanEdit(actor), Id: i.ID, Title: i.Title, Body: i.Body, CreatorId: i.CreatorID, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt, IssueCount: i.IssueCount, CompletedIssueCount: i.CompletedIssueCount, OwnerId: i.OwnerID, DefaultRepositoryId: source, LinkedRepositoryIds: &i.LinkedRepositoryIDs, SourceAvailable: &i.SourceAvailable}
+	creator, owner := i.CreatorID, i.OwnerID
+	if actor == "" || i.Visibility == "public" && !i.ViewerRole.CanWrite() {
+		creator = ""
+		if owner != actor {
+			owner = ""
+		}
+	}
+	var ownerID *string
+	if owner!="" {ownerID=&owner}
+	visibility := publicapi.ProjectVisibility(i.Visibility)
+	return publicapi.Project{Visibility: &visibility, CanManage: i.ViewerRole == projectDomainEntity.Admin, Settings: &settings, CanEdit: i.CanEdit(actor), Id: i.ID, Title: i.Title, Body: i.Body, CreatorId: creator, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt, IssueCount: i.IssueCount, CompletedIssueCount: i.CompletedIssueCount, OwnerId: ownerID, DefaultRepositoryId: source, LinkedRepositoryIds: &i.LinkedRepositoryIDs, SourceAvailable: &i.SourceAvailable}
 }
 
 func writeError(w http.ResponseWriter, e error) bool {
@@ -116,7 +136,7 @@ func writeError(w http.ResponseWriter, e error) bool {
 	case errors.Is(e, projectcontract.ErrNotFound):
 		code, status, message = "not_found", 404, "找不到此資源。"
 	case errors.Is(e, projectDomainEntity.ErrForbidden):
-		code, status, message = "forbidden", 403, "只有建立者可以修改。"
+		code, status, message = "forbidden", 403, "目前專案權限不足。"
 	case errors.Is(e, projectDomainEntity.ErrInspectionPending):
 		code, status, message = "conflict", 409, "已有待審送件，請查看驗收紀錄。"
 	case errors.Is(e, projectDomainEntity.ErrInspectionHistory):

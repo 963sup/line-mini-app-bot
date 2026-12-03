@@ -5,6 +5,7 @@ import (
 	"errors"
 	"github.com/963sup/line-mini-app-bot/internal/business/explore"
 	"net/http"
+	"slices"
 	"time"
 
 	searchquery "github.com/963sup/line-mini-app-bot/internal/business/search"
@@ -59,5 +60,9 @@ func (s *server) SearchExplore(w http.ResponseWriter, r *http.Request, params pu
 			Type: publicapi.ExploreItemTypeRepository, Id: item.ID, DisplayName: item.DisplayName,
 		})
 	}
-	httptransport.WriteJSON(w, http.StatusOK, publicapi.ExplorePage{Items: items, NextCursor: page.NextCursor})
+	guarded := httptransport.GuardReadDelivery(w, actor, func() (string, string, bool) { return s.auth.Authenticate(w, r) }, func() (bool, error) {
+		current, e := s.service.Search(ctx, actor, string(params.Type), params.Q, cursor)
+		return current.NextCursor == page.NextCursor && slices.Equal(current.Items, page.Items), e
+	})
+	httptransport.WriteJSON(guarded, http.StatusOK, publicapi.ExplorePage{Items: items, NextCursor: page.NextCursor})
 }

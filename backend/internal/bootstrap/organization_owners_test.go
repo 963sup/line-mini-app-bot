@@ -61,7 +61,8 @@ func TestOrganizationMultiOwnerGovernance(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	oldCode, err := invites.Invite(ctx, first, "original-code", org)
+	handle := publishInvitee(t, db, invitee)
+	oldCode, err := invites.Invite(ctx, first, "original-code", org, handle)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +71,7 @@ func TestOrganizationMultiOwnerGovernance(t *testing.T) {
 	if err := repos.CreateRepository(ctx, first, repo, "Preserved read", "ORGANIZATION", org, "fixture-"+repo); err != nil {
 		t.Fatal(err)
 	}
-	if err := repos.SetCollaboration(ctx, repo, first, reader, "read"); err != nil {
+	if err := repocomposition.SeedTestCollaboration(t, ctx, repos.client, repos.channel, repo, reader, "read"); err != nil {
 		t.Fatal(err)
 	}
 	muxes := map[string]*http.ServeMux{}
@@ -155,11 +156,11 @@ func TestOrganizationMultiOwnerGovernance(t *testing.T) {
 	expect(a.actor, http.MethodPut, command(b.actor, 3), "", http.StatusNoContent)
 	expect(b.actor, http.MethodDelete, base+"/membership", "", http.StatusNoContent)
 	getState(a.actor, 5, 1)
-	newCode, err := invites.Invite(ctx, a.actor, "before-account-freeze", org)
+	newCode, err := invites.Invite(ctx, a.actor, "before-account-freeze", org, handle)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := repos.SetCollaboration(ctx, repo, a.actor, reader, "admin"); err != nil {
+	if err := repocomposition.SeedTestCollaboration(t, ctx, repos.client, repos.channel, repo, reader, "admin"); err != nil {
 		t.Fatal(err)
 	}
 	accountState(a.actor, "disabled")

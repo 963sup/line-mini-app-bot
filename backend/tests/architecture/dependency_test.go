@@ -30,7 +30,7 @@ func TestDependencyBoundaries(t *testing.T) {
 		"business/summary/application/port/summarization":     {"business/summary"},
 		"business/summary/application/summarization":          {"business/summary"},
 		"business/journal":                                    {},
-		"business/repository":                                 {"business/authorization", "business/identity", "business/organization"},
+		"business/repository":                                 {"business/identity", "business/organization"},
 		"business/journal/application/query":                  {"business/journal"},
 		"business/journal/domain/entity":                      {"business/journal"},
 		"business/project":                                    {},
@@ -40,6 +40,7 @@ func TestDependencyBoundaries(t *testing.T) {
 		"business/project/adapter/repository":                 {"business/project/domain/entity", "business/project"},
 		"business/organization":                               {},
 		"business/organization/domain/entity":                 {"business/organization"},
+		"business/organization/application/dto":               {"business/authorization"},
 		"business/membership":                                 {},
 		"business/membership/domain":                          {"business/membership"},
 		"business/membership/application":                     {"business/membership"},
@@ -67,10 +68,10 @@ func TestDependencyBoundaries(t *testing.T) {
 		"business/milestone/application":      {"business/repository", "business/milestone"},
 		"business/milestone/application/port": {"business/repository", "business/milestone"},
 		"business/milestone/domain":           {"business/repository", "business/milestone"},
-		"business/milestone":                  {},
+		"business/milestone":                  {"business/identity"},
 		"business/wiki/application":           {"business/repository"},
 		"business/wiki/application/port":      {"business/repository"},
-		"business/wiki/domain":                {"business/repository"},
+		"business/wiki/domain":                {"business/repository", "business/identity"},
 		"business/project/application":        {"business/authorization", "business/project"},
 		// Organization owns transfers; Membership owns opaque member references.
 
@@ -82,8 +83,8 @@ func TestDependencyBoundaries(t *testing.T) {
 		"business/discussion/application/port":    {"business/authorization", "business/repository", "business/discussion"},
 		"business/discussion/application/command": {"business/authorization", "business/repository", "business/discussion"},
 		"business/discussion/application/query":   {"business/repository", "business/discussion"},
-		"business/discussion":                     {},
-		"business/issue":                          {},
+		"business/discussion":                     {"business/identity"},
+		"business/issue":                          {"business/identity"},
 		"business/object/application":             {"business/repository"},
 		"business/object/application/command":     {"business/repository"},
 		"business/object/application/query":       {"business/repository"},
@@ -160,7 +161,7 @@ func TestDependencyBoundaries(t *testing.T) {
 			case "repositoryLineBindings", "repositoryUsers", "repositorySlugs", "collaborations", "counters", "resourceNumbers",
 				"resourceCreationReceipts", "spaces", "spaceCreationReceipts":
 				owner = "repository"
-			case "organizationPreferences", "ownerChanges":
+			case "organizationPreferences", "ownerChanges", "basePermissionChanges", "enterpriseLinkChanges":
 				owner = "organization"
 			case "bindingRequests", "operatorChanges", "lineGroupSetupOperators":
 				owner = "authorization"

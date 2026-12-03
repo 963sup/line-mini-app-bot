@@ -10,7 +10,8 @@
           },
           {
             "sessionCookie": []
-          }
+          },
+          {}
         ],
         "parameters": [
           {
@@ -151,7 +152,8 @@
           },
           {
             "sessionCookie": []
-          }
+          },
+          {}
         ],
         "parameters": [
           {
@@ -293,7 +295,8 @@
           },
           {
             "sessionCookie": []
-          }
+          },
+          {}
         ],
         "parameters": [
           {
@@ -380,19 +383,18 @@
             "minimum": 1,
             "maximum": 9007199254740991
           },
-          "authorId": {
-            "type": "string"
-          },
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "author": {
+            "$ref": "../identity/identity.yaml#/components/schemas/PublicAttribution"
           }
         },
         "required": [
           "id",
           "title",
           "version",
-          "authorId",
           "updatedAt"
         ]
       },
@@ -415,9 +417,6 @@
             "minimum": 1,
             "maximum": 9007199254740991
           },
-          "authorId": {
-            "type": "string"
-          },
           "updatedAt": {
             "type": "string",
             "format": "date-time"
@@ -425,13 +424,15 @@
           "body": {
             "type": "string",
             "maxLength": 32000
+          },
+          "author": {
+            "$ref": "../identity/identity.yaml#/components/schemas/PublicAttribution"
           }
         },
         "required": [
           "id",
           "title",
           "version",
-          "authorId",
           "updatedAt",
           "body"
         ]

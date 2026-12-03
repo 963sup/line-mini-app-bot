@@ -41,7 +41,7 @@ func (s *Operations) Update(ctx context.Context, actor, repositoryID, id string,
 	}
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	return s.Store.RunUpdate(ctx, r, id, func(work issueport.UpdateWork) (issue.Issue, error) {
-		if err := work.CheckPermission(actor, auth.ViewRepository); err != nil {
+		if err := work.CheckPermission(actor, auth.EditOwnRepositoryContent); err != nil {
 			return issue.Issue{}, err
 		}
 		current, err := work.Current()

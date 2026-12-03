@@ -6,18 +6,19 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const ignored = new Set(["description", "summary", "example", "examples", "externalDocs", "tags"]);
-function normalize(value: unknown, preserveKeys = false): unknown {
-  if (Array.isArray(value)) return value.map((entry) => normalize(entry));
+function normalize(value: unknown, preserveKeys = false, literal = false): unknown {
+  if (Array.isArray(value)) return value.map((entry) => normalize(entry, preserveKeys, literal));
   if (value && typeof value === "object")
     return Object.fromEntries(
       Object.entries(value)
-        .filter(([key]) => preserveKeys || !ignored.has(key))
+        .filter(([key]) => literal || preserveKeys || !ignored.has(key))
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([key, entry]) => [
           key,
           normalize(
             entry,
             [
+              "security",
               "properties",
               "schemas",
               "responses",
@@ -28,6 +29,7 @@ function normalize(value: unknown, preserveKeys = false): unknown {
               "paths",
               "$defs",
             ].includes(key),
+            literal || (!preserveKeys && ["const", "default", "enum"].includes(key)),
           ),
         ]),
     );
@@ -81,13 +83,19 @@ export function incompatibleOperations(
   after: Document,
   approvals: readonly ApprovedChange[] = [],
   onApproval?: (operation: string) => void,
+  onPendingOperation?: (change: ApprovedChange) => void,
 ): string[] {
   const changes: string[] = [];
   const same = (a: unknown, b: unknown) =>
     JSON.stringify(normalize(a)) === JSON.stringify(normalize(b));
   for (const key of ["security", "servers"] as const)
-    if (!same(before[key], after[key])) changes.push(key);
-  if (!same(before.components?.securitySchemes, after.components?.securitySchemes))
+    if (!same({ [key]: before[key] }, { [key]: after[key] })) changes.push(key);
+  if (
+    !same(
+      { securitySchemes: before.components?.securitySchemes },
+      { securitySchemes: after.components?.securitySchemes },
+    )
+  )
     changes.push("securitySchemes");
   for (const [path, item] of Object.entries(before.paths || {})) {
     // A new path-level parameter or server applies to every existing operation.
@@ -113,6 +121,11 @@ export function incompatibleOperations(
         onApproval?.(key);
         continue;
       }
+      onPendingOperation?.({
+        operation: key,
+        before: contractFingerprint(operation),
+        after: contractFingerprint(next),
+      });
       changes.push(key);
     }
   }
@@ -148,6 +161,7 @@ function main() {
   const temporary = mkdtempSync(join(tempRoot, "api-compatibility-"));
   try {
     run("tar", ["-x", "-C", temporary], root, run("git", ["archive", sha, "api/contract"]));
+    const pending: string[] = [];
     for (const entry of contracts) {
       const baseline = join(temporary, "api/contract", `${entry}.yaml`);
       const documents = [
@@ -178,14 +192,24 @@ function main() {
               readFileSync(join(root, "api/contract/approved-public-changes.json"), "utf8"),
             )
           : [];
-      const changes = incompatibleOperations(documents[0], documents[1], approvals, (operation) =>
-        console.log(`Approved public contract transition against ${sha}: ${operation}`),
+      const fingerprints = new Map<string, string>();
+      const changes = incompatibleOperations(
+        documents[0],
+        documents[1],
+        approvals,
+        (operation) =>
+          console.log(`Approved public contract transition against ${sha}: ${operation}`),
+        (change) => fingerprints.set(change.operation, `${change.before} -> ${change.after}`),
       );
       if (changes.length)
-        throw new Error(
-          `Contract changes require compatibility review against ${sha} (${entry}):\n${changes.join("\n")}`,
+        pending.push(
+          `${entry}:\n${changes.map((key) => (fingerprints.has(key) ? `${key}  ${fingerprints.get(key)}` : key)).join("\n")}`,
         );
     }
+    if (pending.length)
+      throw new Error(
+        `Contract changes require compatibility review against ${sha}:\n${pending.join("\n")}`,
+      );
     console.log(
       `PASS: supported ${audience} operation checks passed against ${sha}; additive operations and documentation permitted`,
     );

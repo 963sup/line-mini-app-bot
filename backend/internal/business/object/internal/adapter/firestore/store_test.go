@@ -81,11 +81,11 @@ func emulatorStore(t *testing.T) (context.Context, *Store, repository.ContentSco
 	repositories := repositoryPermissions(store)
 	store.CheckSpaceAssignment = repocomposition.CheckSpaceAssignment
 	store.AllowsRepository = repositories.AllowsRepository
-	if _, err := store.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "slug": "fixture-" + r.ID, "ownerType": "ORGANIZATION", "ownerId": r.OwnerID, "version": 1, "status": "ACTIVE"}); err != nil {
+	if _, err := store.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "slug": "fixture-" + r.ID, "visibility": "private", "ownerType": "ORGANIZATION", "ownerId": r.OwnerID, "version": 1, "status": "ACTIVE"}); err != nil {
 		t.Fatal(err)
 	}
 	for _, actor := range []string{objectContributor, objectOperator, templateAuthor, templateReader} {
-		if err := repositories.SetCollaboration(ctx, r.ID, objectOwner, actor, "write"); err != nil {
+		if err := repocomposition.SeedTestCollaboration(t, ctx, store.Client, store.ChannelID, r.ID, actor, "write"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -120,7 +120,7 @@ func TestCandidateExtractionRechecksRepositoryAccessBeforeProvider(t *testing.T)
 	if err := repos.CreateRepository(ctx, stranger, foreign, "Other tenant", "USER", stranger, "fixture-"+foreign); err != nil {
 		t.Fatal(err)
 	}
-	if err := repos.SetCollaboration(ctx, local.ID, objectOwner, objectOperator, "read"); err != nil {
+	if err := repocomposition.SeedTestCollaboration(t, ctx, store.Client, store.ChannelID, local.ID, objectOperator, "read"); err != nil {
 		t.Fatal(err)
 	}
 	var calls int
@@ -152,7 +152,7 @@ func TestCandidateExtractionRechecksRepositoryAccessBeforeProvider(t *testing.T)
 	call(stranger, local.ID, http.StatusNotFound)
 	call(objectOperator, foreign, http.StatusNotFound)
 	call(objectOperator, local.ID, http.StatusOK)
-	if err := repos.SetCollaboration(ctx, local.ID, objectOwner, objectOperator, ""); err != nil {
+	if err := repocomposition.SeedTestCollaboration(t, ctx, store.Client, store.ChannelID, local.ID, objectOperator, ""); err != nil {
 		t.Fatal(err)
 	}
 	call(objectOperator, local.ID, http.StatusNotFound)
@@ -178,7 +178,7 @@ func TestRevokedObjectReadsRejectPriorScope(t *testing.T) {
 	if _, err := store.Get(ctx, scope, objectOperator, object.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := repositoryPermissions(store).SetCollaboration(ctx, scope.ID, objectOwner, objectOperator, "read"); err != nil {
+	if err := repocomposition.SeedTestCollaboration(t, ctx, store.Client, store.ChannelID, scope.ID, objectOperator, "read"); err != nil {
 		t.Fatal(err)
 	}
 	detail, err := store.Get(ctx, scope, objectOperator, object.ID)
@@ -189,7 +189,7 @@ func TestRevokedObjectReadsRejectPriorScope(t *testing.T) {
 	if err != nil || len(page.Items) != 1 || page.Items[0].ViewerCanEdit {
 		t.Fatalf("downgraded creator list: %+v %v", page, err)
 	}
-	if err := repositoryPermissions(store).SetCollaboration(ctx, scope.ID, objectOwner, objectOperator, ""); err != nil {
+	if err := repocomposition.SeedTestCollaboration(t, ctx, store.Client, store.ChannelID, scope.ID, objectOperator, ""); err != nil {
 		t.Fatal(err)
 	}
 	if item, err := store.Get(ctx, scope, objectOperator, object.ID); !errors.Is(err, objectentity.ErrNotFound) || item.ID != "" {
@@ -273,7 +273,7 @@ func TestEmulatorConcurrentCreationAndReceiptReplay(t *testing.T) {
 	}
 	other := r
 	other.ID = "cccccccccccccccccccccccccccccccc"
-	if _, err := store.repositoryRef(other.ID).Set(ctx, map[string]any{"id": other.ID, "slug": "fixture-" + other.ID, "ownerType": "ORGANIZATION", "ownerId": other.OwnerID, "version": 1, "status": "ACTIVE"}); err != nil {
+	if _, err := store.repositoryRef(other.ID).Set(ctx, map[string]any{"id": other.ID, "slug": "fixture-" + other.ID, "visibility": "private", "ownerType": "ORGANIZATION", "ownerId": other.OwnerID, "version": 1, "status": "ACTIVE"}); err != nil {
 		t.Fatal(err)
 	}
 	independent, err := store.Create(ctx, other, objectOwner, "same-creation-key-0001", content)
@@ -286,8 +286,8 @@ func TestEmulatorContainerAndReceiptFailuresDoNotWrite(t *testing.T) {
 	ctx, store, r := emulatorStore(t)
 	parent := store.repositoryRef(r.ID)
 	for _, mutation := range []map[string]any{
-		{"id": r.ID, "slug": "fixture-" + r.ID, "ownerType": "ORGANIZATION", "ownerId": r.OwnerID, "version": 1, "status": "INACTIVE"},
-		{"id": r.ID, "slug": "fixture-" + r.ID, "ownerType": "USER", "ownerId": "dddddddd-dddd-4ddd-8ddd-dddddddddddd", "version": 1, "status": "ACTIVE"},
+		{"id": r.ID, "slug": "fixture-" + r.ID, "visibility": "private", "ownerType": "ORGANIZATION", "ownerId": r.OwnerID, "version": 1, "status": "INACTIVE"},
+		{"id": r.ID, "slug": "fixture-" + r.ID, "visibility": "private", "ownerType": "USER", "ownerId": "dddddddd-dddd-4ddd-8ddd-dddddddddddd", "version": 1, "status": "ACTIVE"},
 	} {
 		if _, err := parent.Set(ctx, mutation); err != nil {
 			t.Fatal(err)
@@ -299,7 +299,7 @@ func TestEmulatorContainerAndReceiptFailuresDoNotWrite(t *testing.T) {
 			t.Fatal("rejected creation left resource or receipt")
 		}
 	}
-	if _, err := parent.Set(ctx, map[string]any{"id": r.ID, "slug": "fixture-" + r.ID, "ownerType": "ORGANIZATION", "ownerId": r.OwnerID, "version": 1, "status": "ACTIVE"}); err != nil {
+	if _, err := parent.Set(ctx, map[string]any{"id": r.ID, "slug": "fixture-" + r.ID, "visibility": "private", "ownerType": "ORGANIZATION", "ownerId": r.OwnerID, "version": 1, "status": "ACTIVE"}); err != nil {
 		t.Fatal(err)
 	}
 	rec := parent.Collection("objectCreationReceipts").Doc(firestorekey.JSONDigest([]string{objectOwner, "corrupt-receipt-key"}))
@@ -457,7 +457,7 @@ func TestQuantityHistoryReadsCommittedVersions(t *testing.T) {
 	other := *s
 	other.ChannelID = "different-channel"
 	other.AllowsRepository = repositoryPermissions(&other).AllowsRepository
-	if _, err := other.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "slug": "fixture-" + r.ID, "ownerType": "USER", "ownerId": objectOwner, "version": 1, "status": "ACTIVE"}); err != nil {
+	if _, err := other.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "slug": "fixture-" + r.ID, "visibility": "private", "ownerType": "USER", "ownerId": objectOwner, "version": 1, "status": "ACTIVE"}); err != nil {
 		t.Fatal(err)
 	}
 	otherScope := r

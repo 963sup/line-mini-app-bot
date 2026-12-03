@@ -61,7 +61,7 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 	rid := strings.Repeat("b", 32)
 	repo := client.Collection("channels").Doc(channel).Collection("repositories").Doc(rid)
 	owner := "11111111-1111-4111-8111-111111111111"
-	_, e = repo.Set(ctx, map[string]any{"id": rid, "slug": "fixture-" + rid, "ownerType": "ORGANIZATION", "ownerId": owner, "groupId": g, "status": "ACTIVE", "version": int64(1)})
+	_, e = repo.Set(ctx, map[string]any{"id": rid, "slug": "fixture-" + rid, "visibility": "private", "ownerType": "ORGANIZATION", "ownerId": owner, "groupId": g, "status": "ACTIVE", "version": int64(1)})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -266,7 +266,7 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 		t.Fatalf("legacy list failed: %+v %v", page, err)
 	}
 	const reader = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
-	if err := repoStore.SetCollaboration(ctx, rid, journalWriter, reader, "read"); err != nil {
+	if err := repocomposition.SeedTestCollaboration(t, ctx, client, channel, rid, reader, "read"); err != nil {
 		t.Fatal(err)
 	}
 	if value, err := store.Get(ctx, reader, entry.ID); err != nil || value.ID != entry.ID {
@@ -289,7 +289,7 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 	stale.LookupRepository = func(_ context.Context, _, id string) (string, string, string, bool, error) {
 		return id, kind, visibleOwner, true, nil
 	}
-	if err := repoStore.SetCollaboration(ctx, rid, journalWriter, reader, ""); err != nil {
+	if err := repocomposition.SeedTestCollaboration(t, ctx, client, channel, rid, reader, ""); err != nil {
 		t.Fatal(err)
 	}
 	if value, err := stale.Get(ctx, reader, entry.ID); !errors.Is(err, journal.ErrNotFound) || value.ID != "" {

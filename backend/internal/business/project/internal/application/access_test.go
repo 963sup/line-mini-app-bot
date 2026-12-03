@@ -37,20 +37,29 @@ func (s *sources) Authorize(_ context.Context, a, id, kind, owner string) (proje
 }
 
 type store struct {
-	item     projectDomainEntity.Project
-	progress int
+	listAccess func(string, string) error
+	item       projectDomainEntity.Project
+	progress   int
 }
 
-func (s *store) List(context.Context, projectApplicationPort.Scope, string, string) (projectApplicationDto.Page, error) {
+func (s *store) List(_ context.Context, scope projectApplicationPort.Scope, _ string, _ string) (projectApplicationDto.Page, error) {
+	if s.listAccess != nil {
+		if err := s.listAccess(scope.Actor, scope.OwnerID); err != nil {
+			return projectApplicationDto.Page{}, err
+		}
+	}
 	return projectApplicationDto.Page{Items: []projectDomainEntity.Project{s.item}}, nil
 }
 
-func (s *store) Get(context.Context, projectApplicationPort.Scope, string) (projectDomainEntity.Project, error) {
+func (s *store) Get(_ context.Context, scope projectApplicationPort.Scope, _ string) (projectDomainEntity.Project, error) {
+	if scope.OwnerID != s.item.OwnerID || scope.OwnerType == "user" && scope.Actor != scope.OwnerID {
+		return projectDomainEntity.Project{}, projectcontract.ErrNotFound
+	}
 	return s.item, nil
 }
 
 func (s *store) Create(_ context.Context, r projectApplicationPort.Scope, a, k string, c projectDomainEntity.Content) (projectDomainEntity.Project, error) {
-	s.item = projectDomainEntity.Project{ID: strings.Repeat("2", 32), OwnerID: r.OwnerID, DefaultRepositoryID: c.SourceRepositoryID, CreatorID: a, Title: c.Title, Body: c.Body, Version: 1}
+	s.item = projectDomainEntity.Project{ID: strings.Repeat("2", 32), OwnerID: r.OwnerID, DefaultRepositoryID: c.SourceRepositoryID, ViewerID: a, ViewerRole: projectDomainEntity.Write, CreatorID: a, Title: c.Title, Body: c.Body, Version: 1}
 	return s.item, nil
 }
 
@@ -93,14 +102,15 @@ func TestOrganizationProjectMetadataSurvivesSourceDenial(t *testing.T) {
 	pid := strings.Repeat("2", 32)
 	ss := &organizationAccess{}
 	src := &sources{space: gid}
-	st := &store{item: projectDomainEntity.Project{ID: pid, OwnerID: gid, DefaultRepositoryID: rid, CreatorID: "owner", Title: "own metadata", Version: 1}}
+	st := &store{item: projectDomainEntity.Project{ID: pid, OwnerID: gid, DefaultRepositoryID: rid, ViewerID: "owner", ViewerRole: projectDomainEntity.Write, CreatorID: "owner", Title: "own metadata", LinkedRepositoryIDs: []string{rid}, Version: 1}}
+	st.listAccess = func(actor, org string) error { return ss.authorize(ctx, actor, org) }
 	svc := &projectapp.Service{AuthorizeOrganization: ss.authorize, Sources: src, Store: st}
 	if _, err := svc.Create(ctx, "owner", "organization", "55555555-5555-4555-8555-555555555555", "cross-space-key-0001", projectDomainEntity.Content{Title: "must reject foreign source", SourceRepositoryID: rid}); !errors.Is(err, projectcontract.ErrNotFound) {
 		t.Fatalf("organization membership must not authorize another organization source: %v", err)
 	}
 	src.denied = true
 	got, e := svc.Get(ctx, "owner", "organization", gid, pid)
-	if e != nil || got.Title != "own metadata" || got.SourceAvailable || st.progress != 0 {
+	if e != nil || got.Title != "own metadata" || got.SourceAvailable || got.DefaultRepositoryID != "" || len(got.LinkedRepositoryIDs) != 0 || st.progress != 0 {
 		t.Fatalf("own metadata must survive source denial without progress: %+v %v calls=%d", got, e, st.progress)
 	}
 	page, e := svc.List(ctx, "owner", "organization", gid, "")
@@ -146,7 +156,7 @@ func TestSourceHydrationFailurePreservesCanonicalMetadata(t *testing.T) {
 	hydration := errors.Join(projectDomainEntity.ErrSourceUnavailable, projectDomainEntity.ErrUnavailable)
 	for _, operation := range []string{"get", "list", "update"} {
 		t.Run(operation, func(t *testing.T) {
-			st := &progressFailureStore{store: store{item: projectDomainEntity.Project{ID: pid, OwnerID: gid, DefaultRepositoryID: rid, CreatorID: "owner", Title: "owned metadata", Version: 1}}, failure: hydration}
+			st := &progressFailureStore{store: store{item: projectDomainEntity.Project{ID: pid, OwnerID: gid, DefaultRepositoryID: rid, ViewerID: "owner", ViewerRole: projectDomainEntity.Write, CreatorID: "owner", Title: "owned metadata", Version: 1}}, failure: hydration}
 			svc := &projectapp.Service{AuthorizeOrganization: (&organizationAccess{}).authorize, Sources: &sources{space: gid}, Store: st}
 			var got projectDomainEntity.Project
 			var err error
@@ -168,7 +178,7 @@ func TestSourceHydrationFailurePreservesCanonicalMetadata(t *testing.T) {
 			}
 		})
 	}
-	st := &progressFailureStore{store: store{item: projectDomainEntity.Project{ID: pid, OwnerID: gid, DefaultRepositoryID: rid, CreatorID: "owner", Title: "before", Version: 1}}, failure: context.DeadlineExceeded}
+	st := &progressFailureStore{store: store{item: projectDomainEntity.Project{ID: pid, OwnerID: gid, DefaultRepositoryID: rid, ViewerID: "owner", ViewerRole: projectDomainEntity.Write, CreatorID: "owner", Title: "before", Version: 1}}, failure: context.DeadlineExceeded}
 	svc := &projectapp.Service{AuthorizeOrganization: (&organizationAccess{}).authorize, Sources: &sources{space: gid}, Store: st}
 	updated, err := svc.Update(ctx, "owner", "organization", gid, pid, projectDomainEntity.Update{Content: projectDomainEntity.Content{Title: "after"}, ExpectedVersion: 1})
 	if err != nil || updated.Version != 2 || st.item.Title != "after" || updated.SourceAvailable || updated.IssueCount != 0 || updated.CompletedIssueCount != 0 {
@@ -228,12 +238,12 @@ func TestOrganizationScopeRequiresCurrentQualification(t *testing.T) {
 	org := "11111111-1111-4111-8111-111111111111"
 	repositoryID := strings.Repeat("f", 32)
 	eligible := true
-	svc := projectapp.Service{Sources: &sources{space: org}, Store: &store{}, AuthorizeOrganization: func(_ context.Context, actor, owner string) error {
+	svc := projectapp.Service{Sources: &sources{space: org}, Store: &store{listAccess: func(actor, owner string) error {
 		if actor != "reader" || owner != org || !eligible {
 			return projectcontract.ErrNotFound
 		}
 		return nil
-	}}
+	}}}
 	if _, err := svc.List(t.Context(), "reader", "organization", org, ""); err != nil {
 		t.Fatalf("permitted organization scope: %v", err)
 	}
@@ -241,6 +251,39 @@ func TestOrganizationScopeRequiresCurrentQualification(t *testing.T) {
 	for _, scope := range []string{org, repositoryID} {
 		if _, err := svc.List(t.Context(), "reader", "organization", scope, ""); !errors.Is(err, projectcontract.ErrNotFound) {
 			t.Fatalf("revoked scope %s: %v", scope, err)
+		}
+	}
+}
+
+type visibleSources map[string]bool
+
+func (visible visibleSources) Authorize(_ context.Context, _, id, _, _ string) (projectDomainEntity.Source, error) {
+	if !visible[id] {
+		return projectDomainEntity.Source{}, projectcontract.ErrNotFound
+	}
+	return projectDomainEntity.Source{ID: id}, nil
+}
+
+func TestProjectShowsOnlyCurrentlyReadableRepositoryLinks(t *testing.T) {
+	owner := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	a, b, pid := strings.Repeat("a", 32), strings.Repeat("b", 32), strings.Repeat("c", 32)
+	grants := visibleSources{a: true, b: true}
+	st := &store{item: projectDomainEntity.Project{
+		ID: pid, OwnerID: owner, DefaultRepositoryID: a, LinkedRepositoryIDs: []string{a, b},
+	}}
+	svc := projectapp.Service{Sources: grants, Store: st}
+	for _, revoked := range []bool{false, true} {
+		grants[a] = !revoked
+		result, err := svc.Get(t.Context(), owner, "user", owner, pid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if revoked {
+			if result.DefaultRepositoryID != "" || result.SourceAvailable || len(result.LinkedRepositoryIDs) != 1 || result.LinkedRepositoryIDs[0] != b {
+				t.Fatalf("after revocation: %+v", result)
+			}
+		} else if result.DefaultRepositoryID != a || !result.SourceAvailable || len(result.LinkedRepositoryIDs) != 2 {
+			t.Fatalf("before revocation: %+v", result)
 		}
 	}
 }

@@ -15,6 +15,8 @@ import (
 )
 
 type ResourceReaders struct {
+	ResolveProfile    func(*firestore.Transaction, string, string) (string, error)
+	ActiveAccount     func(*firestore.Transaction, string) (bool, error)
 	OrganizationScope func(*firestore.Transaction, *firestore.DocumentRef, string) (string, bool, error)
 	RemoveOwner       func(*firestore.Transaction, *firestore.DocumentRef, string, string, string) error
 	EffectiveOwners   func(*firestore.Transaction, *firestore.DocumentRef, string) ([]string, int64, error)
@@ -26,7 +28,7 @@ type Membership struct{ store membershipdb.Store }
 
 func New(db *firestore.Client, channel string, readers ResourceReaders) *Membership {
 	return &Membership{store: membershipdb.Store{DB: db, Channel: channel,
-		OrganizationScope: readers.OrganizationScope, EffectiveOwners: readers.EffectiveOwners, RemoveOwner: readers.RemoveOwner,
+		ResolveProfile: readers.ResolveProfile, ActiveAccount: readers.ActiveAccount, OrganizationScope: readers.OrganizationScope, EffectiveOwners: readers.EffectiveOwners, RemoveOwner: readers.RemoveOwner,
 		EnterpriseScope: readers.EnterpriseScope, TeamParent: readers.TeamParent,
 	}}
 }
@@ -46,8 +48,18 @@ func (m *Membership) InvitationsWithCode(code func(string, string) string) *Invi
 	return &Invitations{service: application.Service{Store: m.store, Code: code}}
 }
 
-func (i *Invitations) Invite(ctx context.Context, actor, event, organization string) (string, error) {
-	return i.service.Invite(ctx, actor, event, organization)
+func (i *Invitations) Invite(ctx context.Context, actor, event, organization, handle string) (string, error) {
+	return i.service.Invite(ctx, actor, event, organization, handle)
+}
+func (i *Invitations) InviteRepository(ctx context.Context, actor, event, repo, handle, role string) (string, error) {
+	return i.service.InviteRepository(ctx, actor, event, repo, handle, role)
+}
+
+// BindRepositoryInvitations connects the grant owner before constructing Invitations.
+func (m *Membership) BindRepositoryInvitations(authority func(*firestore.Transaction, *firestore.DocumentRef, string, string, string, string) (string, error), accept func(*firestore.Transaction, *firestore.DocumentRef, string, string, string, string, string) error, granted func(*firestore.Transaction, *firestore.DocumentRef, string, string, string) (bool, error)) {
+	m.store.RepositoryInvitationAuthority = authority
+	m.store.AcceptRepositoryInvitation = accept
+	m.store.HasAcceptedRepositoryInvitation = granted
 }
 func (i *Invitations) Accept(ctx context.Context, actor, event, code string) error {
 	return i.service.Accept(ctx, actor, event, code)
@@ -87,6 +99,10 @@ func (m *Membership) ChangeTeamMember(ctx context.Context, change TeamMemberChan
 
 func (m *Membership) OrganizationMember(tx *firestore.Transaction, root *firestore.DocumentRef, organizationID, actor string) (bool, error) {
 	return m.store.OrganizationMember(tx, root, organizationID, actor)
+}
+
+func (m *Membership) TeamRole(tx *firestore.Transaction, root *firestore.DocumentRef, teamID, parentKind, parentID, actor string) (string, error) {
+	return m.store.TeamRole(tx, root, teamID, parentKind, parentID, actor)
 }
 
 func (m *Membership) TeamMember(tx *firestore.Transaction, root *firestore.DocumentRef, teamID, parentKind, parentID, actor string) (bool, error) {
@@ -131,4 +147,8 @@ func WriteEnterpriseRole(tx *firestore.Transaction, root *firestore.DocumentRef,
 
 func TeamCandidates(tx *firestore.Transaction, root *firestore.DocumentRef, actor, after string) ([]string, string, error) {
 	return membershipdb.TeamCandidates(tx, root, actor, after)
+}
+
+func (m *Membership) TeamGeneration(tx *firestore.Transaction, root *firestore.DocumentRef, teamID, org, actor string) (int64, error) {
+	return m.store.TeamGeneration(tx, root, teamID, org, actor)
 }

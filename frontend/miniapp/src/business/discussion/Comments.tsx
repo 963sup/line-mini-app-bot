@@ -1,3 +1,4 @@
+import { useDisplayTime } from "@/identity/DisplayPreferences";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useDiscardChanges } from "@/shared/useDiscardChanges";
 import { useRepositoryGuard } from "../repository/NavigationGuard";
@@ -5,7 +6,6 @@ import { ReadFeedback } from "@/shared/ReadFeedback";
 import type { components } from "@repo/api-client";
 import { useSession } from "@/identity/Session";
 import { rejectedAttempt, useLatestRequest, errorMessage } from "@/shared/http/lifecycle";
-import { displayTime } from "@/shared/time/time";
 import { PagePanel } from "@/shared/PagePanel";
 import { FormField } from "@/shared/FormField";
 import { Status } from "@/shared/Status";
@@ -27,6 +27,7 @@ export function Comments({
   canParticipate: boolean;
   onWriteStateChange: (blocked: boolean) => boolean;
 }) {
+  const displayTime = useDisplayTime();
   const { user, request } = useSession();
   const { run: readRun, cancel: cancelRead } = useLatestRequest(),
     write = useLatestRequest();
@@ -267,7 +268,11 @@ export function Comments({
           <Item key={item.id} variant="outline" role="listitem">
             <ItemContent>
               <ItemTitle>
-                {item.authorId === user?.userId ? "本人" : "空間成員"} ·{" "}
+                {item.author && (
+                  <>
+                    {item.author.displayName} (@{item.author.handle}) ·{" "}
+                  </>
+                )}
                 {displayTime(item.createdAt)}
               </ItemTitle>
               <p className="whitespace-pre-wrap break-words">{item.body}</p>

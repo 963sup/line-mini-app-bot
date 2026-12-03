@@ -17,7 +17,7 @@ type commandStore struct {
 	writes     int
 }
 
-func (s *commandStore) RunOrganizationLink(_ context.Context, _, _ string, apply func(port.OrganizationLink) (*enterprisedto.Link, error)) (*enterprisedto.Link, error) {
+func (s *commandStore) RunOrganizationLink(_ context.Context, _, _ string, apply func(port.OrganizationLink) (*enterprisedto.OrganizationAffiliation, error)) (*enterprisedto.OrganizationAffiliation, error) {
 	return apply(commandWork{s})
 }
 
@@ -25,15 +25,15 @@ type commandWork struct{ store *commandStore }
 
 func (w commandWork) Enterprise(string) (port.EnterpriseFacts, error) { return w.store.enterprise, nil }
 
-func (w commandWork) AttachForOwner(actor string) error {
+func (w commandWork) AffiliationForOwner(actor string, change *enterprisedto.AffiliationChange) (*enterprisedto.OrganizationAffiliation, error) {
 	if actor != "actor" {
-		return errors.New("wrong actor")
+		return nil, errors.New("wrong actor")
 	}
 	if w.store.attachErr != nil {
-		return w.store.attachErr
+		return nil, w.store.attachErr
 	}
 	w.store.writes++
-	return nil
+	return &enterprisedto.OrganizationAffiliation{Attached: true, Revision: 1}, nil
 }
 
 func TestEnterpriseCommandsOwnErrorsAndRejectWithoutWrites(t *testing.T) {
@@ -49,8 +49,8 @@ func TestEnterpriseCommandsOwnErrorsAndRejectWithoutWrites(t *testing.T) {
 		{name: "attach organization", active: true, owner: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			store := &commandStore{enterprise: port.EnterpriseFacts{Name: "HQ", Active: tc.active, ActorIsOwner: tc.owner}, attachErr: tc.attachErr}
-			value, err := AttachOrganization(t.Context(), store, "actor", "enterprise", "organization")
+			store := &commandStore{enterprise: port.EnterpriseFacts{Active: tc.active, ActorIsOwner: tc.owner}, attachErr: tc.attachErr}
+			value, err := OrganizationAffiliation(t.Context(), store, "actor", "enterprise", "organization", &enterprisedto.AffiliationChange{Attached: true})
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("got %v, want %v", err, tc.want)
 			}
@@ -58,7 +58,7 @@ func TestEnterpriseCommandsOwnErrorsAndRejectWithoutWrites(t *testing.T) {
 				if value != nil || store.writes != 0 {
 					t.Fatal("denied operation exposed data or wrote state")
 				}
-			} else if value == nil || value.ID != "enterprise" || value.Name != "HQ" || store.writes != 1 {
+			} else if value == nil || !value.Attached || value.Revision != 1 || store.writes != 1 {
 				t.Fatal("successful operation did not commit its own result")
 			}
 		})

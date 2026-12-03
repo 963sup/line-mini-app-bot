@@ -1,3 +1,4 @@
+import { useDisplayTime } from "@/identity/DisplayPreferences";
 import { attendanceLaunchToken } from "../launchToken";
 import { Item, ItemGroup, ItemContent, ItemTitle, ItemDescription } from "@/shared/ui/item";
 import { Badge } from "@/shared/ui/badge";
@@ -14,11 +15,12 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { components } from "@repo/api-client";
 import { useSession } from "../../../identity/Session";
 import { rejectedAttempt, useLatestRequest, errorMessage } from "../../../shared/http/lifecycle";
-import { displayTime, timestamp } from "../../../shared/time/time";
+import { timestamp } from "../../../shared/time/time";
 
 type S = components["schemas"];
 const kinds = { personal: "事假", sick: "病假", annual: "特休", other: "其他" };
 export function AttendanceLeaveView() {
+  const displayTime = useDisplayTime();
   const { user, request } = useSession();
   const read = useLatestRequest(),
     write = useLatestRequest();

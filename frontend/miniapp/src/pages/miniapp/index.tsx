@@ -1,3 +1,4 @@
+import { InvitationResponse } from "@/business/organization/Invitations";
 import { ResourceSection } from "@/navigation/home/ResourceSection";
 import { Shell } from "../../shell/Shell";
 import { HomeView } from "../../navigation/home/HomeView";
@@ -35,6 +36,8 @@ export default function Page() {
         >
           <OrganizationTeams organizationId={id} />
         </OrganizationPage>
+      ) : query.section === "invitations" ? (
+        <InvitationResponse />
       ) : typeof query.section === "string" &&
         ["group-setup", "account", "organizations", "enterprises", "teams"].includes(
           query.section,

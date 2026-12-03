@@ -3,6 +3,7 @@ package firestore
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	"cloud.google.com/go/firestore"
@@ -15,11 +16,14 @@ import (
 )
 
 type collaborationAudit struct {
-	ActorID    string                      `firestore:"actorId"`
-	Change     collaborationChangeDocument `firestore:"change"`
-	BeforeRole auth.RepositoryRole         `firestore:"beforeRole"`
-	NewVersion string                      `firestore:"newVersion"`
-	At         time.Time                   `firestore:"committedAt,serverTimestamp"`
+	ScopeType    string                      `firestore:"scopeType"`
+	ScopeID      string                      `firestore:"scopeId"`
+	RepositoryID string                      `firestore:"repositoryId"`
+	ActorID      string                      `firestore:"actorId"`
+	Change       collaborationChangeDocument `firestore:"change"`
+	BeforeRole   auth.RepositoryRole         `firestore:"beforeRole"`
+	NewVersion   string                      `firestore:"newVersion"`
+	At           time.Time                   `firestore:"committedAt,serverTimestamp"`
 }
 
 type collaborationChangeDocument struct {
@@ -35,7 +39,7 @@ func (s *Store) collaborationOwner(tx *firestore.Transaction, id, actor string) 
 	if err != nil {
 		return current, err
 	}
-	if current.Status != "ACTIVE" {
+	if !current.ReadableState() {
 		return current, repository.ErrNotFound
 	}
 	owners, err := s.formalOwners(tx, current)
@@ -55,13 +59,29 @@ func (s *Store) collaborationOwner(tx *firestore.Transaction, id, actor string) 
 	return current, err
 }
 
+// collaborationManager uses the same effective permissions as the resource's other entry points.
+func (s *Store) collaborationManager(tx *firestore.Transaction, id, actor string) (repository.Repository, []string, error) {
+	current, err := decode(tx.Get(s.repositoryRef(id)))
+	if err != nil {
+		return current, nil, err
+	}
+	if s.ActiveAccount == nil {
+		return current, nil, repository.ErrUnavailable
+	}
+	owners, permissions, err := s.repositoryPermissions(tx, current, actor)
+	if err != nil {
+		return current, nil, err
+	}
+	if !permissions.Allows(auth.ManageRepositoryAccess) && !(current.Status == "ARCHIVED" && permissions.Allows(auth.ChangeRepositoryArchive)) {
+		return current, nil, repository.ErrNotFound
+	}
+	return current, owners, nil
+}
+
 func readCollaboration(snap *firestore.DocumentSnapshot) (repository.Collaboration, error) {
 	var doc collaborationDocument
 	if err := snap.DataTo(&doc); err != nil {
 		return repository.Collaboration{}, err
-	}
-	if doc.Version == "" {
-		doc.Version = repository.LegacyCollaborationVersion
 	}
 	if !identity.ValidUserID(doc.ActorID) || snap.Ref.ID != firestorekey.Digest([]byte(doc.ActorID)) ||
 		!doc.Role.Valid() || !repository.ValidCollaborationVersion(doc.Version) {
@@ -71,6 +91,19 @@ func readCollaboration(snap *firestore.DocumentSnapshot) (repository.Collaborati
 }
 
 func (s *Store) ListCollaborations(ctx context.Context, id, actor, cursor string) (repository.CollaborationPage, error) {
+	return s.listCollaborations(ctx, id, actor, cursor, "")
+}
+
+// ListOutsideCollaborators projects current grants in one organization-owned repository.
+// The owner, organization membership and account status share the page's read snapshot.
+func (s *Store) ListOutsideCollaborators(ctx context.Context, organizationID, id, actor, cursor string) (repository.CollaborationPage, error) {
+	if !repository.ValidTypedOwner(repository.OwnerOrganization, organizationID) {
+		return repository.CollaborationPage{}, repository.ErrNotFound
+	}
+	return s.listCollaborations(ctx, id, actor, cursor, organizationID)
+}
+
+func (s *Store) listCollaborations(ctx context.Context, id, actor, cursor, organizationID string) (repository.CollaborationPage, error) {
 	page := repository.CollaborationPage{}
 	if !repository.ValidID(id) || !identity.ValidUserID(actor) {
 		return page, repository.ErrNotFound
@@ -80,15 +113,25 @@ func (s *Store) ListCollaborations(ctx context.Context, id, actor, cursor string
 	}
 	const pageSize = 50
 	err := s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		if _, err := s.collaborationOwner(tx, id, actor); err != nil {
+		current, owners, err := s.collaborationManager(tx, id, actor)
+		if err != nil {
 			return err
 		}
 		page = repository.CollaborationPage{Items: []repository.Collaboration{}}
 		scope := []string{s.ChannelID, id, actor, "collaborations"}
+		if organizationID != "" {
+			if current.OwnerType != repository.OwnerOrganization || current.OwnerID != organizationID || !slices.Contains(owners, actor) {
+				return repository.ErrNotFound
+			}
+			if s.OrganizationVisible == nil || s.ActiveAccount == nil {
+				return repository.ErrUnavailable
+			}
+			scope = append(scope, "outside", organizationID)
+		}
 		query := s.repositoryRef(id).Collection("collaborations").OrderBy(firestore.DocumentID, firestore.Asc).Limit(pageSize + 1)
 		if cursor != "" {
 			last, ok := firestorekey.DecodeCursor(cursor, scope)
-			if len(cursor) > 1024 || !ok || last == repository.LegacyCollaborationVersion || !repository.ValidCollaborationVersion(last) {
+			if len(cursor) > 1024 || !ok || !repository.ValidCollaborationVersion(last) {
 				return repository.ErrCursor
 			}
 			query = query.StartAfter(last)
@@ -107,9 +150,26 @@ func (s *Store) ListCollaborations(ctx context.Context, id, actor, cursor string
 			if err != nil {
 				return err
 			}
-			if grant.UserID != actor {
-				page.Items = append(page.Items, grant)
+			if grant.UserID == actor {
+				continue
 			}
+			if organizationID != "" {
+				member, err := s.OrganizationVisible(tx, s.channel(), organizationID, grant.UserID)
+				if err != nil {
+					return err
+				}
+				if member {
+					continue
+				}
+				active, err := s.ActiveAccount(tx, grant.UserID)
+				if err != nil {
+					return err
+				}
+				if !active {
+					continue
+				}
+			}
+			page.Items = append(page.Items, grant)
 		}
 		return nil
 	}, firestore.ReadOnly)
@@ -130,13 +190,12 @@ func (s *Store) ChangeCollaboration(ctx context.Context, id, actor string, chang
 		RequestID: change.RequestID, ExpectedVersion: change.ExpectedVersion,
 	}
 	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		current, err := s.collaborationOwner(tx, id, actor)
+		current, owners, err := s.collaborationManager(tx, id, actor)
 		if err != nil {
 			return err
 		}
-		owners, err := s.formalOwners(tx, current)
-		if err != nil {
-			return err
+		if current.Status == "ARCHIVED" && change.Action != repository.RevokeCollaboration {
+			return repository.ErrConflict
 		}
 		if (change.Action != repository.RevokeCollaboration && slices.Contains(owners, change.Target)) || change.Target == actor || !identity.ValidUserID(change.Target) || !change.ValidFor(current.OwnerType) {
 			return repository.ErrInput
@@ -170,7 +229,7 @@ func (s *Store) ChangeCollaboration(ctx context.Context, id, actor string, chang
 		if !change.Matches(before) {
 			return repository.ErrConflict
 		}
-		record := collaborationAudit{ActorID: actor, Change: payload, BeforeRole: before.Role}
+		record := collaborationAudit{ScopeType: strings.ToLower(string(current.OwnerType)), ScopeID: current.OwnerID, RepositoryID: id, ActorID: actor, Change: payload, BeforeRole: before.Role}
 		if change.Action == repository.RevokeCollaboration {
 			if err := tx.Delete(ref); err != nil {
 				return err
@@ -186,12 +245,17 @@ func (s *Store) ChangeCollaboration(ctx context.Context, id, actor string, chang
 			if !active {
 				return repository.ErrInput
 			}
-			index := s.channel().Collection("repositoryUsers").Doc(firestorekey.Digest([]byte(change.Target))).Collection("repositories").Doc(id)
-			if err := tx.Set(index, map[string]any{"repositoryId": id}); err != nil {
-				return err
+			if change.Action == repository.GrantCollaboration {
+				member, err := s.organizationMember(tx, current, change.Target)
+				if err != nil {
+					return err
+				}
+				if !member {
+					return repository.ErrInvitationRequired
+				}
 			}
 			record.NewVersion = receiptID
-			if err := tx.Set(ref, collaborationDocument{ActorID: change.Target, Role: change.Role, Version: receiptID}); err != nil {
+			if err := s.writeCollaboration(tx, id, change.Target, change.Role, receiptID); err != nil {
 				return err
 			}
 		}

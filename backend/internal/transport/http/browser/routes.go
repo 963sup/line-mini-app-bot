@@ -78,6 +78,8 @@ func serveMiniApp(w http.ResponseWriter, r *http.Request) {
 	case "/miniapp/history":
 		redirectMiniAppPath(w, r, "/miniapp/attendance")
 		return
+	case "/repository-overview":
+		page = "repository-overview.html"
 	case "/miniapp/attendance":
 		if tab := r.URL.Query().Get("tab"); tab != "" {
 			path := map[string]string{
@@ -100,6 +102,9 @@ func serveMiniApp(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		page = "miniapp/repositories.html"
+		if len(strings.Split(r.URL.Path, "/")) == 6 && len(r.CookiesNamed("__Host-session")) == 0 {
+			page = "repository-overview.html"
+		}
 	}
 	contents, err := ReadFile(page)
 	if err != nil {
@@ -119,6 +124,7 @@ func Register(mux *http.ServeMux) error {
 	if err := Validate(); err != nil {
 		return err
 	}
+	mux.HandleFunc("GET /repository-overview", serveMiniApp)
 	for _, route := range []string{"/miniapp/document-recognition", "/miniapp/object-templates", "/miniapp/pdf-text-extraction", "/miniapp", "/miniapp/attendance", "/miniapp/history", "/miniapp/missing-punch", "/miniapp/correction", "/miniapp/review", "/miniapp/punch", "/miniapp/leave", "/miniapp/repositories", "/miniapp/projects", "/miniapp/explore", "/miniapp/dashboard", "/miniapp/feed"} {
 		mux.HandleFunc("GET "+route, serveMiniApp)
 	}

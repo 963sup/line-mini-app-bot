@@ -81,7 +81,7 @@ export function ExploreView() {
         <h1 id="explore-title" className="text-2xl font-semibold">
           探索
         </h1>
-        <p className="text-muted-foreground">搜尋擁有者允許被發現的儲存庫。</p>
+        <p className="text-muted-foreground">搜尋公開儲存庫。</p>
       </div>
       <form className="flex gap-2" onSubmit={submit} role="search">
         <Input
@@ -106,7 +106,7 @@ export function ExploreView() {
             <li key={`${item.type}:${item.id}`}>
               <a
                 className="block px-4 py-3 font-medium hover:bg-muted"
-                href={`/miniapp/repositories?${new URLSearchParams({ id: item.id })}`}
+                href={`/repository-overview?${new URLSearchParams({ id: item.id })}`}
               >
                 {item.displayName || "未命名儲存庫"}
               </a>

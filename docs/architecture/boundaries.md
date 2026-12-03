@@ -88,6 +88,7 @@ HTTP 與 LINE 入口在啟動時接線。Group HTTP 與 Journal 的群組目錄�
 | 目錄與入口                                                                           | 先在這裡查                                 | 跨域分工                                                                                |
 | ------------------------------------------------------------------------------------ | ------------------------------------------ | --------------------------------------------------------------------------------------- |
 | [attendance](../../backend/internal/business/attendance/internal/application/)       | 打卡、請假、更正、出勤審核                 | 渠道內出勤紀錄與審核狀態；出勤 Rich Menu 定義與選單測試在 adapter/line。                |
+| [audit](../../backend/internal/business/audit/)                                      | 組織與企業治理稽核查詢、線上查詢期限       | 來源交易保存治理事實，查詢以當前 Owner 資格及企業關聯世代限制可見範圍。                 |
 | [authorization](../../backend/internal/business/authorization/internal/domain/)      | 操作者權限、綁定同意、資源操作決策         | 使用 Identity 身分事實；設定人 CLI 在 adapter/cli，Repository 與 Team 消費決策。        |
 | [discussion](../../backend/internal/business/discussion/internal/application/)       | 討論串、留言與分類指派                     | Repository 提供存取範圍，Label 提供分類定義；留言由 Discussion 寫入。                   |
 | [enterprise](../../backend/internal/business/enterprise/internal/domain/)            | 企業開通、企業角色與企業治理               | Organization 在同一交易保存組織歸屬，Membership 管理資格；開通拒絕由 Enterprise 定義。  |

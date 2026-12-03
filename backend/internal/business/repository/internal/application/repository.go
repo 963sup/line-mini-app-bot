@@ -8,7 +8,6 @@ import (
 	"time"
 
 	authorizationapp "github.com/963sup/line-mini-app-bot/internal/business/authorization"
-	"github.com/963sup/line-mini-app-bot/internal/business/repository"
 	repositorydto "github.com/963sup/line-mini-app-bot/internal/business/repository/internal/application/dto"
 	repositoryport "github.com/963sup/line-mini-app-bot/internal/business/repository/internal/application/port"
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/internal/domain/entity"
@@ -46,15 +45,6 @@ func (s *Service) List(ctx context.Context, user, cursor, ownerID string) (repos
 		return repositorydto.Page{}, repositoryentity.ErrNotFound
 	}
 	return s.Store.ListVisible(ctx, user, cursor, ownerID)
-}
-
-// ContentScope returns only the facts needed by repository-scoped content.
-func (s *Service) ContentScope(ctx context.Context, actor, id string) (repository.ContentScope, error) {
-	r, err := s.Get(ctx, actor, id)
-	if err != nil {
-		return repository.ContentScope{}, err
-	}
-	return repository.ContentScope{ID: r.ID, OwnerID: r.OwnerID, ViewerRole: r.ViewerRole}, nil
 }
 
 // LookupVisibleReference provides the identity and owner of a readable repository.

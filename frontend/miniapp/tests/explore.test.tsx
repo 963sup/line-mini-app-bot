@@ -6,13 +6,13 @@ import { fixture, flush } from "./workflow_fixture";
 
 test("discovery offers a repository link and refresh removes withdrawn results", async () => {
   const id = "b".repeat(32);
-  let discoverable = true;
+  let isPublic = true;
   const f = await fixture(<ExploreView />, "", async (req, next) => {
     const url = new URL(req.url);
     if (url.pathname !== "/api/v1/explore") return next(req);
     assert.equal(url.searchParams.get("q"), "Alpha");
     return Response.json({
-      items: discoverable ? [{ id, type: "repository", displayName: "Alpha" }] : [],
+      items: isPublic ? [{ id, type: "repository", displayName: "Alpha" }] : [],
       nextCursor: "",
     });
   });
@@ -30,12 +30,12 @@ test("discovery offers a repository link and refresh removes withdrawn results",
     };
     await search();
     const result = () => document.querySelector<HTMLAnchorElement>('ul[aria-label="搜尋結果"] a');
-    assert.equal(result()?.getAttribute("href"), "/miniapp/repositories?id=" + id);
+    assert.equal(result()?.getAttribute("href"), "/repository-overview?id=" + id);
     assert.equal(
       f.requests.some((r) => new URL(r.url).pathname.endsWith("/repositories/" + id)),
       false,
     );
-    discoverable = false;
+    isPublic = false;
     await search();
     assert.equal(result(), null);
     assert.match(document.body.textContent!, /找不到結果/);

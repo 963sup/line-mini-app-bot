@@ -65,7 +65,7 @@ func TestWikiMembershipAndRevisions(t *testing.T) {
 	store := repocomposition.New(client, channel.ID, repocomposition.Dependencies{FormalOwners: organizations.FormalOwners})
 	rid := strings.Repeat("a", 32)
 	scope := channel.Collection("repositories").Doc(rid)
-	_, err = scope.Set(ctx, map[string]any{"id": rid, "slug": "fixture-" + rid, "ownerType": "ORGANIZATION", "ownerId": "11111111-1111-4111-8111-111111111111", "version": 1, "status": "ACTIVE"})
+	_, err = scope.Set(ctx, map[string]any{"id": rid, "slug": "fixture-" + rid, "visibility": "private", "ownerType": "ORGANIZATION", "ownerId": "11111111-1111-4111-8111-111111111111", "version": 1, "status": "ACTIVE"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestWikiMembershipAndRevisions(t *testing.T) {
 	if _, err := membershiptest.Organization(ctx, org, wikiOwner, wikiWriter); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetCollaboration(ctx, rid, wikiOwner, wikiWriter, "write"); err != nil {
+	if err := repocomposition.SeedTestCollaboration(t, ctx, client, channel.ID, rid, wikiWriter, "write"); err != nil {
 		t.Fatal(err)
 	}
 	auth := &actorAuth{wikiWriter}
@@ -127,7 +127,7 @@ func TestWikiMembershipAndRevisions(t *testing.T) {
 		t.Fatal(p, err)
 	}
 	var history publicapi.WikiHistory
-	if err = json.Unmarshal(call("GET", path+"/revisions", "", "", 200), &history); err != nil || len(history.Items) != 2 || history.Items[0].AuthorId != wikiOwner || history.Items[1].Body != "initial" {
+	if err = json.Unmarshal(call("GET", path+"/revisions", "", "", 200), &history); err != nil || len(history.Items) != 2 || history.Items[0].Author != nil || history.Items[1].Body != "initial" {
 		t.Fatal(history, err)
 	}
 	call("GET", path, "", "", 200)
@@ -165,7 +165,7 @@ func TestWikiMembershipAndRevisions(t *testing.T) {
 		legacyPath := "/" + id
 		var page publicapi.WikiPage
 		if err := json.Unmarshal(call("GET", legacyPath, "", "", 200), &page); err != nil ||
-			page.Id != id || page.Title != "Legacy" || page.Body != "stored body" || page.AuthorId != wikiOwner || page.Version != 1 {
+			page.Id != id || page.Title != "Legacy" || page.Body != "stored body" || page.Author != nil || page.Version != 1 {
 			t.Fatalf("legacy page = %+v, %v", page, err)
 		}
 		// Force the final revision Create to fail after the page and title writes are queued.
@@ -194,12 +194,12 @@ func TestWikiMembershipAndRevisions(t *testing.T) {
 	beforeHistory := call("GET", path+"/revisions", "", "", 200)
 	original := rid
 	rid = strings.Repeat("b", 32)
-	_, err = channel.Collection("repositories").Doc(rid).Set(ctx, map[string]any{"id": rid, "slug": "fixture-" + rid, "ownerType": "ORGANIZATION", "ownerId": "11111111-1111-4111-8111-111111111111", "version": 1, "status": "ACTIVE"})
+	_, err = channel.Collection("repositories").Doc(rid).Set(ctx, map[string]any{"id": rid, "slug": "fixture-" + rid, "visibility": "private", "ownerType": "ORGANIZATION", "ownerId": "11111111-1111-4111-8111-111111111111", "version": 1, "status": "ACTIVE"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	call("POST", "", `{"title":"Pump SOP","body":"second repository"}`, "other-repository-key", 404)
-	if err := store.SetCollaboration(ctx, rid, wikiOwner, wikiWriter, "write"); err != nil {
+	if err := repocomposition.SeedTestCollaboration(t, ctx, client, channel.ID, rid, wikiWriter, "write"); err != nil {
 		t.Fatal(err)
 	}
 	call("POST", "", `{"title":"Pump SOP","body":"second repository"}`, "other-repository-key", 200)
@@ -216,7 +216,7 @@ func TestWikiMembershipAndRevisions(t *testing.T) {
 	}
 	for _, role := range []authdomain.RepositoryRole{authdomain.RoleRead, authdomain.RoleTriage, authdomain.RoleModerate, authdomain.RoleWrite, authdomain.RoleMaintain, authdomain.RoleAdmin} {
 		t.Run(string(role), func(t *testing.T) {
-			if err := store.SetCollaboration(ctx, rid, wikiOwner, wikiWriter, role); err != nil {
+			if err := repocomposition.SeedTestCollaboration(t, ctx, client, channel.ID, rid, wikiWriter, role); err != nil {
 				t.Fatal(err)
 			}
 			for _, resource := range []string{"", path, path + "/revisions"} {
@@ -264,11 +264,11 @@ func TestWikiMembershipAndRevisions(t *testing.T) {
 		t.Fatal(err)
 	}
 	pendingEdit := fmt.Sprintf(`{"title":"Pending edit","body":"pending","expectedVersion":%d}`, latest.Version)
-	if err := store.SetCollaboration(ctx, rid, wikiOwner, wikiWriter, ""); err != nil {
+	if err := repocomposition.SeedTestCollaboration(t, ctx, client, channel.ID, rid, wikiWriter, ""); err != nil {
 		t.Fatal(err)
 	}
 	call("GET", "", "", "", 404)
-	stale := repository.ContentScope{ID: rid, OwnerID: org.ID, ViewerRole: "write"}
+	stale := repository.ContentScope{ID: rid, OwnerID: org.ID}
 	if _, err := wikiStore.GetWiki(ctx, stale, wikiWriter, p.Id); !errors.Is(err, wikimodel.ErrNotFound) {
 		t.Fatalf("page read with revoked scope: %v", err)
 	}
@@ -285,7 +285,7 @@ func TestWikiMembershipAndRevisions(t *testing.T) {
 	if !bytes.Equal(beforePage, call("GET", path, "", "", 200)) || !bytes.Equal(beforeHistory, call("GET", path+"/revisions", "", "", 200)) {
 		t.Fatal("revoked writes changed page or revisions")
 	}
-	if err := store.SetCollaboration(ctx, rid, wikiOwner, wikiWriter, "write"); err != nil {
+	if err := repocomposition.SeedTestCollaboration(t, ctx, client, channel.ID, rid, wikiWriter, "write"); err != nil {
 		t.Fatal(err)
 	}
 	auth.actor = wikiWriter

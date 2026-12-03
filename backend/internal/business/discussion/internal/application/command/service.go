@@ -41,7 +41,7 @@ func (s *Service) Update(ctx context.Context, actor, repositoryID, id string, in
 	}
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	return s.Store.RunUpdate(ctx, r, id, func(work discussionport.UpdateWork) (discussion.Discussion, error) {
-		permission := auth.ViewRepository
+		permission := auth.EditOwnRepositoryContent
 		if input.LabelIDs != nil {
 			permission = auth.TriageIssues
 		}

@@ -33,14 +33,14 @@ func (s *Store) Statistics(ctx context.Context, actor, id string) (result statse
 		if err != nil {
 			return err
 		}
-		if r.Status != "ACTIVE" {
+		if !r.ReadableState() {
 			return statsentity.ErrNotFound
 		}
-		_, role, err := s.repositoryRole(tx, r, actor)
+		_, permissions, err := s.repositoryPermissions(tx, r, actor)
 		if err != nil {
 			return err
 		}
-		if !role.Allows(auth.ViewRepository) {
+		if !permissions.Allows(auth.ViewRepository) {
 			return statsentity.ErrNotFound
 		}
 		parent := s.repositoryRef(r.ID)
@@ -53,7 +53,7 @@ func (s *Store) Statistics(ctx context.Context, actor, id string) (result statse
 		if err != nil {
 			return err
 		}
-		result.Projects, err = s.CountProjects(tx, strings.ToLower(string(r.OwnerType)), r.OwnerID, r.ID)
+		result.Projects, err = s.CountProjects(tx, actor, strings.ToLower(string(r.OwnerType)), r.OwnerID, r.ID)
 		if err != nil {
 			return err
 		}

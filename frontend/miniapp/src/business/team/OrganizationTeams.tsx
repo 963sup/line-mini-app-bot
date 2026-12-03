@@ -1,5 +1,7 @@
 import { TeamSummary } from "./TeamSummary";
 import { TeamManagement } from "./TeamActions";
+import { TeamRepositories } from "./TeamRepositories";
+import { TeamHierarchy } from "./TeamHierarchy";
 import { useEffect, useState } from "react";
 import { useSession } from "@/identity/Session";
 import { useLatestRequest, errorMessage } from "@/shared/http/lifecycle";
@@ -35,6 +37,8 @@ export function OrganizationTeams({ organizationId }: { organizationId: string }
   if (!user) return null;
   const error = typeof result === "string" ? result : undefined;
   const data = typeof result === "string" ? null : result;
+  const organizationTeams =
+    data?.teams.filter((team) => team.managementScope === "organization") ?? [];
   return (
     <PagePanel heading="團隊">
       <ReadFeedback
@@ -53,6 +57,20 @@ export function OrganizationTeams({ organizationId }: { organizationId: string }
                   name={team.name || team.teamId}
                   management={team.managementScope === "enterprise" ? "企業團隊" : "團隊"}
                   auditStatus={team.auditHistoryStatus}
+                  repositories={
+                    team.managementScope === "organization" ? (
+                      <TeamRepositories key={user.userId} teamId={team.teamId} />
+                    ) : undefined
+                  }
+                  hierarchy={
+                    team.managementScope === "organization" ? (
+                      <TeamHierarchy
+                        teamId={team.teamId}
+                        candidates={organizationTeams}
+                        canEdit={data.canBindTeam}
+                      />
+                    ) : undefined
+                  }
                 />
               </li>
             ))}

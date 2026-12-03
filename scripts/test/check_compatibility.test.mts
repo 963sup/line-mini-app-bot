@@ -86,7 +86,12 @@ test("an approved transition matches only the exact before and after operation",
     [],
   );
   assert.deepEqual(accepted, ["POST /items"]);
-  assert.deepEqual(incompatibleOperations(original, after), ["POST /items"]);
+  const pending: typeof approvals = [];
+  assert.deepEqual(
+    incompatibleOperations(original, after, [], undefined, (change) => pending.push(change)),
+    ["POST /items"],
+  );
+  assert.deepEqual(pending, approvals);
   const changedAgain = structuredClone(after);
   changedAgain.paths["/items"].post.responses["200"].schema.enum.pop();
   assert.deepEqual(incompatibleOperations(original, changedAgain, approvals), ["POST /items"]);
@@ -96,4 +101,21 @@ test("an approved transition matches only the exact before and after operation",
   assert.deepEqual(incompatibleOperations(original, { ...after, security: [] }, approvals), [
     "security",
   ]);
+});
+
+test("literal schema values and security scheme names retain keys matching prose keywords", () => {
+  const schema = (value: unknown) => ({
+    paths: { "/items": { post: { requestBody: { schema: { enum: [value] } } } } },
+  });
+  assert.deepEqual(
+    incompatibleOperations(schema({ description: "one" }), schema({ description: "two" })),
+    ["POST /items"],
+  );
+  assert.deepEqual(incompatibleOperations({ security: [{ tags: [] }] }, { security: [{}] }), [
+    "security",
+  ]);
+  const secured = (required: object[]) => ({
+    paths: { "/items": { get: { security: required } } },
+  });
+  assert.deepEqual(incompatibleOperations(secured([{ tags: [] }]), secured([{}])), ["GET /items"]);
 });

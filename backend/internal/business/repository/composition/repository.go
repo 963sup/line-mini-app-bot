@@ -3,6 +3,9 @@ package composition
 
 import (
 	"context"
+	"errors"
+	"github.com/963sup/line-mini-app-bot/internal/business/identity"
+	"io/fs"
 	"net/http"
 	"time"
 
@@ -23,17 +26,26 @@ import (
 )
 
 type Dependencies struct {
-	ConsumeBinding        func(*firestore.Transaction, *firestore.DocumentRef, auth.Binding, time.Time, string) error
-	OwnedOrganizations    func(context.Context, string) ([]string, error)
-	FormalOwners          func(*firestore.Transaction, *firestore.DocumentRef, string) ([]string, error)
-	ActiveAccount         func(*firestore.Transaction, string) (bool, error)
-	OrganizationVisible   func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
-	VerifyGroupMember     func(context.Context, string, string) (bool, error)
-	CheckResourceLocation func(*firestore.Transaction, *firestore.DocumentRef, repository.NumberedResource) error
-	CountIssues           func(*firestore.Transaction, *firestore.DocumentRef) (repository.IssueCounts, error)
-	CountDiscussions      func(*firestore.Transaction, *firestore.DocumentRef) (int64, error)
-	CountMilestones       func(*firestore.Transaction, *firestore.DocumentRef) (int64, error)
-	CountProjects         func(*firestore.Transaction, string, string, string) (int64, error)
+	Byline                     func(*firestore.Transaction, string, string) (*identity.Attribution, error)
+	ConsumeBinding             func(*firestore.Transaction, *firestore.DocumentRef, auth.Binding, time.Time, string) error
+	RepositoryOrganizations    func(context.Context, string) ([]string, error)
+	OrganizationDelegations    func(*firestore.Transaction, *firestore.DocumentRef, string, string) (string, map[string]string, error)
+	BaseRepositoryRole         func(*firestore.Transaction, *firestore.DocumentRef, string, string) (auth.RepositoryRole, error)
+	EffectiveOwners            func(*firestore.Transaction, *firestore.DocumentRef, string) ([]string, int64, error)
+	FormalOwners               func(*firestore.Transaction, *firestore.DocumentRef, string) ([]string, error)
+	ActiveAccount              func(*firestore.Transaction, string) (bool, error)
+	OrganizationVisible        func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
+	EnterpriseAudienceRevision func(*firestore.Transaction, *firestore.DocumentRef, string, string) (int64, error)
+	RepositoryTeams            func(*firestore.Transaction, *firestore.DocumentRef, string, string) ([]string, error)
+	OrganizationTeamRole       func(*firestore.Transaction, *firestore.DocumentRef, string, string, string) (bool, string, error)
+	RepositoryTeamScope        func(*firestore.Transaction, *firestore.DocumentRef, string) (string, []string, error)
+	TeamCandidates             func(*firestore.Transaction, *firestore.DocumentRef, string) (map[string]string, error)
+	VerifyGroupMember          func(context.Context, string, string) (bool, error)
+	CheckResourceLocation      func(*firestore.Transaction, *firestore.DocumentRef, repository.NumberedResource) error
+	CountIssues                func(*firestore.Transaction, *firestore.DocumentRef) (repository.IssueCounts, error)
+	CountDiscussions           func(*firestore.Transaction, *firestore.DocumentRef) (int64, error)
+	CountMilestones            func(*firestore.Transaction, *firestore.DocumentRef) (int64, error)
+	CountProjects              func(*firestore.Transaction, string, string, string, string) (int64, error)
 }
 
 type Repositories struct {
@@ -44,9 +56,9 @@ type Repositories struct {
 
 func New(client *firestore.Client, channel string, deps Dependencies) *Repositories {
 	r := &Repositories{store: repodb.Store{
-		Client: client, ChannelID: channel, ConsumeBinding: deps.ConsumeBinding,
-		OwnedOrganizations: deps.OwnedOrganizations, FormalOwners: deps.FormalOwners, ActiveAccount: deps.ActiveAccount,
-		OrganizationVisible: deps.OrganizationVisible, CheckResourceLocation: deps.CheckResourceLocation, CountIssues: deps.CountIssues,
+		Client: client, ChannelID: channel, Byline: deps.Byline, ConsumeBinding: deps.ConsumeBinding,
+		RepositoryOrganizations: deps.RepositoryOrganizations, BaseRepositoryRole: deps.BaseRepositoryRole, OrganizationDelegations: deps.OrganizationDelegations, FormalOwners: deps.FormalOwners, EffectiveOwners: deps.EffectiveOwners, ActiveAccount: deps.ActiveAccount,
+		RepositoryTeams: deps.RepositoryTeams, RepositoryTeamScope: deps.RepositoryTeamScope, TeamCandidates: deps.TeamCandidates, OrganizationTeamRole: deps.OrganizationTeamRole, OrganizationVisible: deps.OrganizationVisible, EnterpriseAudienceRevision: deps.EnterpriseAudienceRevision, CheckResourceLocation: deps.CheckResourceLocation, CountIssues: deps.CountIssues,
 		CountDiscussions: deps.CountDiscussions, CountMilestones: deps.CountMilestones, CountProjects: deps.CountProjects,
 	}}
 	r.catalog = repoapp.Service{Store: &r.store, Governance: &r.store, Collaborations: &r.store, AddressWriter: &r.store, VerifyGroupMember: deps.VerifyGroupMember}
@@ -71,18 +83,22 @@ func Register(mux *http.ServeMux, r *Repositories, auth interface {
 }
 
 func (r *Repositories) ContentScope(ctx context.Context, actor, id string) (repository.ContentScope, error) {
-	return r.catalog.ContentScope(ctx, actor, id)
+	return r.store.Scope(ctx, actor, id, auth.ViewRepositoryCollaboration)
+}
+
+func (r *Repositories) ProtectedScope(ctx context.Context, actor, id string) (repository.ContentScope, error) {
+	return r.store.Scope(ctx, actor, id, auth.ViewRepository)
 }
 
 func (r *Repositories) LookupVisibleReference(ctx context.Context, actor, id string) (referenceID, ownerType, ownerID string, found bool, err error) {
 	return r.catalog.LookupVisibleReference(ctx, actor, id)
 }
 
-func (r *Repositories) ListDiscoverable(ctx context.Context, actor, cursor string) (repository.DiscoveryPage, error) {
+func (r *Repositories) ListPublicRepositories(ctx context.Context, actor, cursor string) (repository.DiscoveryPage, error) {
 	if r == nil {
-		return (repoapp.Discovery{}).ListDiscoverable(ctx, actor, cursor)
+		return (repoapp.Discovery{}).ListPublicRepositories(ctx, actor, cursor)
 	}
-	return (repoapp.Discovery{Store: &r.store}).ListDiscoverable(ctx, actor, cursor)
+	return (repoapp.Discovery{Store: &r.store}).ListPublicRepositories(ctx, actor, cursor)
 }
 
 func (r *Repositories) AllowsRepository(tx *firestore.Transaction, id, owner, actor string, permission auth.RepositoryPermission) (bool, error) {
@@ -99,10 +115,6 @@ func (r *Repositories) CreateNumberedResource(ctx context.Context, command repos
 
 func (r *Repositories) CreateRepository(ctx context.Context, actor, id, name, ownerType, owner, slug string) error {
 	return r.store.CreateRepository(ctx, actor, id, name, repoentity.OwnerType(ownerType), owner, slug)
-}
-
-func (r *Repositories) SetCollaboration(ctx context.Context, id, actor, target string, role auth.RepositoryRole) error {
-	return r.store.SetCollaboration(ctx, id, actor, target, role)
 }
 
 func SpaceReferenceName(tx *firestore.Transaction, channel *firestore.DocumentRef, repositoryID, id string) (string, error) {
@@ -131,4 +143,19 @@ func (r *Repositories) EngineeringHandler(appURL string) linetransport.Handler {
 
 func (r *Repositories) LinkedRepositoryID(ctx context.Context, group string) (string, error) {
 	return r.bindings.LinkedRepositoryID(ctx, group)
+}
+
+func (r *Repositories) RepositoryInvitationAuthority(tx *firestore.Transaction, root *firestore.DocumentRef, id, issuer, target, role string) (string, error) {
+	revision, err := r.store.InvitationAuthority(tx, root, id, issuer, target, role)
+	if errors.Is(err, repoentity.ErrNotFound) || errors.Is(err, repoentity.ErrInput) || errors.Is(err, repoentity.ErrConflict) {
+		return "", errors.Join(fs.ErrPermission, err)
+	}
+	return revision, err
+}
+func (r *Repositories) AcceptRepositoryInvitation(tx *firestore.Transaction, root *firestore.DocumentRef, id, issuer, target, role, invitationKey string) error {
+	return r.store.AcceptInvitation(tx, root, id, issuer, target, role, invitationKey)
+}
+
+func (r *Repositories) HasAcceptedRepositoryInvitation(tx *firestore.Transaction, root *firestore.DocumentRef, id, target, key string) (bool, error) {
+	return r.store.HasAcceptedInvitation(tx, root, id, target, key)
 }

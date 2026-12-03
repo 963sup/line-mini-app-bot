@@ -1,4 +1,6 @@
+import { AuditLog } from "@/business/audit/AuditLog";
 import { noContent } from "@/shared/http/noContent";
+import { OrganizationAffiliation } from "./OrganizationAffiliation";
 import { TeamSummary } from "../team/TeamSummary";
 import { AuditTab, AuditPanel } from "@/shared/AuditTab";
 import { EnterpriseTeamAssignment, TeamManagement } from "@/business/team/TeamActions";
@@ -11,7 +13,7 @@ import { Button } from "@/shared/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import { PagePanel } from "@/shared/PagePanel";
 
-type EnterpriseAction = "create" | "organization" | "membership";
+type EnterpriseAction = "create" | "membership";
 type RoleChange = components["schemas"]["EnterpriseRoleChange"];
 
 export function Enterprise({
@@ -122,16 +124,10 @@ export function Enterprise({
               }
               return request(
                 (api, s) =>
-                  kind === "create"
-                    ? api.POST("/api/v1/enterprises", {
-                        body: { name: value },
-                        signal: s,
-                      })
-                    : api.POST("/api/v1/enterprises/{enterpriseId}/organizations", {
-                        params,
-                        body: { organizationId: value },
-                        signal: s,
-                      }),
+                  api.POST("/api/v1/enterprises", {
+                    body: { name: value },
+                    signal: s,
+                  }),
                 { signal },
               );
             },
@@ -231,7 +227,7 @@ export function Enterprise({
               <TabsTrigger value="organizations">旗下組織</TabsTrigger>
               <TabsTrigger value="teams">企業團隊</TabsTrigger>
               {view.canManage && <TabsTrigger value="management">企業管理</TabsTrigger>}
-              {view.auditHistoryStatus === "unavailable" && <AuditTab />}
+              <AuditTab />
             </TabsList>
             <TabsContent value="organizations">
               <PagePanel heading="旗下組織">
@@ -284,7 +280,12 @@ export function Enterprise({
             {view.canManage && (
               <TabsContent value="management">
                 <PagePanel heading="企業管理">
-                  {form("organization", "組織 ID", "加入組織")}
+                  <OrganizationAffiliation
+                    key={id}
+                    enterpriseId={id}
+                    disabled={busy || !!pending}
+                    onChanged={refreshTeams}
+                  />
                   {membershipVersion !== undefined ? (
                     form("membership", "平台使用者 ID", "更新企業資格")
                   ) : (
@@ -314,7 +315,11 @@ export function Enterprise({
                 </PagePanel>
               </TabsContent>
             )}
-            {view.auditHistoryStatus === "unavailable" && <AuditPanel scope={view.name} />}
+            {view.auditHistoryStatus === "available" ? (
+              <AuditLog kind="enterprise" id={id} />
+            ) : (
+              <AuditPanel scope={view.name} />
+            )}
           </Tabs>
         </>
       )}

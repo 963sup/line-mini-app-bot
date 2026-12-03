@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { ChevronRight, ClipboardList, FolderOpen, Layers, List } from "lucide-react";
+import { ChevronRight, Mail, ClipboardList, FolderOpen, Layers, List } from "lucide-react";
 import { PagePanel } from "@/shared/PagePanel";
 import { Item, ItemContent, ItemMedia, ItemTitle } from "@/shared/ui/item";
 
 const destinations = [
+  { title: "回覆邀請", href: "/miniapp?section=invitations", icon: Mail },
   { title: "動態", href: "/miniapp/feed", icon: List },
   { title: "儲存庫", href: "/miniapp/repositories", icon: FolderOpen },
   { title: "專案", href: "/miniapp/projects", icon: Layers },

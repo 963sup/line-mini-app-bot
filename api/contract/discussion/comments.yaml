@@ -10,7 +10,8 @@
           },
           {
             "sessionCookie": []
-          }
+          },
+          {}
         ],
         "parameters": [
           {
@@ -272,7 +273,6 @@
           "repositoryId",
           "discussionId",
           "body",
-          "authorId",
           "version",
           "createdAt",
           "updatedAt",
@@ -296,10 +296,6 @@
             "minLength": 1,
             "maxLength": 4000
           },
-          "authorId": {
-            "type": "string",
-            "minLength": 1
-          },
           "version": {
             "type": "integer",
             "format": "int64",
@@ -317,6 +313,9 @@
           "canEdit": {
             "type": "boolean",
             "description": "Whether the authenticated actor may edit the content. Writes recheck authorization."
+          },
+          "author": {
+            "$ref": "../identity/identity.yaml#/components/schemas/PublicAttribution"
           }
         }
       },

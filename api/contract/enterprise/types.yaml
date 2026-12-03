@@ -12,7 +12,7 @@
             "type": "string"
           },
           "auditHistoryStatus": {
-            "$ref": "../common/transport.yaml#/components/schemas/AuditHistoryStatus"
+            "$ref": "../common/transport.yaml#/components/schemas/TeamAuditHistoryStatus"
           }
         },
         "required": [

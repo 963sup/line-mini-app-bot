@@ -25,9 +25,9 @@ type Page struct {
 	NextCursor string
 }
 
-// RepositorySource returns one ID-ordered page of active, opted-in repositories.
+// RepositorySource returns one ID-ordered page of active public repositories.
 type RepositorySource interface {
-	ListDiscoverable(context.Context, string, string) (Page, error)
+	ListPublicRepositories(context.Context, string, string) (Page, error)
 }
 
 // Source searches a single category using the owning domain's current read policy.
@@ -83,7 +83,7 @@ func (s Service) searchPage(ctx context.Context, actor, kind, query, position st
 	if kind != "repository" || s.Repositories == nil {
 		return Page{}, ErrUnavailable
 	}
-	page, err := s.Repositories.ListDiscoverable(ctx, actor, position)
+	page, err := s.Repositories.ListPublicRepositories(ctx, actor, position)
 	if err != nil {
 		return Page{}, err
 	}

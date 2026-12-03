@@ -39,7 +39,7 @@ func TestRenameLabelPreservesIdentityAndCreationReplay(t *testing.T) {
 	repos := repocomposition.New(c, s.ChannelID, repocomposition.Dependencies{})
 	s.AllowsRepository = repos.AllowsRepository
 	r := repository.ContentScope{ID: strings.Repeat("1", 32), OwnerID: "22222222-2222-4222-8222-222222222222"}
-	if _, err = s.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "slug": "fixture-" + r.ID, "ownerType": "USER", "ownerId": r.OwnerID, "status": "ACTIVE", "version": int64(1)}); err != nil {
+	if _, err = s.repositoryRef(r.ID).Set(ctx, map[string]any{"id": r.ID, "slug": "fixture-" + r.ID, "visibility": "private", "ownerType": "USER", "ownerId": r.OwnerID, "status": "ACTIVE", "version": int64(1)}); err != nil {
 		t.Fatal(err)
 	}
 	create := func(key, name string) label.Label {
@@ -66,7 +66,7 @@ func TestRenameLabelPreservesIdentityAndCreationReplay(t *testing.T) {
 		t.Fatal(replay)
 	}
 	const writer = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
-	if err := repos.SetCollaboration(ctx, r.ID, r.OwnerID, writer, "write"); err != nil {
+	if err := repocomposition.SeedTestCollaboration(t, ctx, c, s.ChannelID, r.ID, writer, "write"); err != nil {
 		t.Fatal(err)
 	}
 	label, err := s.CreateLabel(ctx, r, writer, "delegated-key", "delegated")
@@ -103,7 +103,7 @@ func TestRenameLabelPreservesIdentityAndCreationReplay(t *testing.T) {
 		return result
 	}
 	before := snapshot()
-	if err := repos.SetCollaboration(ctx, r.ID, r.OwnerID, writer, ""); err != nil {
+	if err := repocomposition.SeedTestCollaboration(t, ctx, c, s.ChannelID, r.ID, writer, ""); err != nil {
 		t.Fatal(err)
 	}
 	if page, err := s.ListLabels(ctx, r, writer, ""); !errors.Is(err, labeldomain.ErrNotFound) || len(page.Items) != 0 {
@@ -120,7 +120,7 @@ func TestRenameLabelPreservesIdentityAndCreationReplay(t *testing.T) {
 	if !reflect.DeepEqual(snapshot(), before) {
 		t.Fatal("denied writes changed labels, names or receipts")
 	}
-	if err := repos.SetCollaboration(ctx, r.ID, r.OwnerID, writer, "write"); err != nil {
+	if err := repocomposition.SeedTestCollaboration(t, ctx, c, s.ChannelID, r.ID, writer, "write"); err != nil {
 		t.Fatal(err)
 	}
 	replay, err = s.CreateLabel(ctx, r, writer, "delegated-key", "delegated")

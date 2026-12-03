@@ -139,6 +139,12 @@ flowchart LR
 | 最後一位 Owner   | 並行撤除 Owner 時至少保留一位有效 Owner。                  | [測試原始碼](../../backend/internal/business/enterprise/internal/adapter/firestore/provisioning_test.go)中的 `TestConcurrentOwnerDeparturesPreserveOneOwner`                                                          |
 | 企業旗下團隊指派 | 同企業可指派，跨企業請求拒絕。移除後依該指派的資格失效。   | [TestTeamWritesRequireActiveLifecycle](../../backend/internal/business/team/internal/adapter/firestore/assignment_lifecycle_test.go) 核對同企業指派、跨企業與停用拒絕，以及移除後不再出現在經指派取得的組織範圍目錄。 |
 
+### 組織掛接與解除
+
+企業與組織的共同 Owner 可在企業管理中輸入組織 ID，讀取目前關聯並確認加入或解除。每次操作在同一交易檢查雙端有效治理資格。組織記錄當前企業及關聯 revision，每次實際變更將 revision 加一並記錄前後企業、操作者與時間。命令攜帶讀取時的 revision。同一操作者重送剛完成的相同命令會取得原結果，其他過期命令回傳衝突。組織須先解除現有關聯，才可掛接另一企業。[操作契約](../../api/contract/enterprise/enterprises.yaml)
+
+Repository Owner 啟用 internal 時確認當下的企業關聯 revision。解除後，即使再掛接到同一企業，仍需重新讀取設定、確認 internal 才可恢復企業讀權。未撤除的個別授權依自己的來源判定。[可見性驗收](../../backend/internal/bootstrap/repository_visibility_test.go)
+
 ## 第二階段目標：企業開通與治理
 
 現況、前置依賴與驗收條件見[開發清單](model/delivery_plan.md)。下列操作為第二階段目標。

@@ -246,7 +246,7 @@ func TestRepositoryJournalReadRoles(t *testing.T) {
 		repos = append(repos, rid)
 	}
 	for _, role := range []authorizationdomain.RepositoryRole{"read", "triage", "moderate", "write", "maintain", "admin", ""} {
-		if err := store.SetCollaboration(ctx, repos[0], owner, reader, role); err != nil {
+		if err := repocomposition.SeedTestCollaboration(t, ctx, store.client, store.channel, repos[0], reader, role); err != nil {
 			t.Fatal(err)
 		}
 		for i, rid := range repos {
@@ -284,7 +284,7 @@ func TestRepositoryJournalReadRoles(t *testing.T) {
 	}
 	for _, role := range []authorizationdomain.RepositoryRole{"read", "triage", "moderate", "write", "maintain", "admin", ""} {
 		t.Run("publish-"+string(role), func(t *testing.T) {
-			if err := store.SetCollaboration(ctx, repos[0], owner, reader, role); err != nil {
+			if err := repocomposition.SeedTestCollaboration(t, ctx, store.client, store.channel, repos[0], reader, role); err != nil {
 				t.Fatal(err)
 			}
 			publish := func(repo, source, key string, want int) string {
@@ -336,7 +336,7 @@ func TestRepositoryJournalReadRoles(t *testing.T) {
 			if _, err := repo.Update(ctx, []firestore.Update{{Path: "status", Value: "ACTIVE"}}); err != nil {
 				t.Fatal(err)
 			}
-			if err := store.SetCollaboration(ctx, repos[0], owner, reader, ""); err != nil {
+			if err := repocomposition.SeedTestCollaboration(t, ctx, store.client, store.channel, repos[0], reader, ""); err != nil {
 				t.Fatal(err)
 			}
 			publish(repos[0], "", key, http.StatusNotFound)

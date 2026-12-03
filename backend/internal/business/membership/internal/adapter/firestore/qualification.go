@@ -19,15 +19,34 @@ func (s Store) OrganizationMember(tx *firestore.Transaction, root *firestore.Doc
 // qualification from which it derives. Team supplies the management scope
 // from the same transaction.
 func (s Store) TeamMember(tx *firestore.Transaction, root *firestore.DocumentRef, teamID, parentKind, parentID, actor string) (bool, error) {
+	role, err := s.TeamRole(tx, root, teamID, parentKind, parentID, actor)
+	return role != "", err
+}
+
+// TeamRole returns the role backed by the current parent qualification.
+func (s Store) TeamRole(tx *firestore.Transaction, root *firestore.DocumentRef, teamID, parentKind, parentID, actor string) (string, error) {
+	q, err := s.teamQualification(tx, root, teamID, parentKind, parentID, actor)
+	return q.Role, err
+}
+
+func (s Store) TeamGeneration(tx *firestore.Transaction, root *firestore.DocumentRef, teamID, org, actor string) (int64, error) {
+	q, err := s.teamQualification(tx, root, teamID, "organization", org, actor)
+	return q.Generation, err
+}
+
+func (s Store) teamQualification(tx *firestore.Transaction, root *firestore.DocumentRef, teamID, parentKind, parentID, actor string) (membershipdomain.Qualification, error) {
 	if !validTeamID(teamID) {
-		return false, nil
+		return membershipdomain.Qualification{}, nil
 	}
 	q, err := readQualification(tx, root, "team", teamID, actor)
 	if err != nil || !q.ActiveFor("team") || q.ParentKind != parentKind || q.ParentID != parentID {
-		return false, err
+		return membershipdomain.Qualification{}, err
 	}
 	p, err := s.parentQualification(tx, root, parentKind, parentID, actor)
-	return q.MatchesParent(parentKind, parentID, p), err
+	if err != nil || !q.MatchesParent(parentKind, parentID, p) {
+		return membershipdomain.Qualification{}, err
+	}
+	return q, nil
 }
 
 func (s Store) parentQualification(tx *firestore.Transaction, root *firestore.DocumentRef, kind, id, actor string) (membershipdomain.Qualification, error) {

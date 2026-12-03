@@ -61,7 +61,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	channel := uuid.NewString()
 	owner := actor("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
 	other := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-	for _, user := range []string{string(owner), other} {
+	for _, user := range []string{string(owner), other, "11111111-1111-4111-8111-111111111111", "cccccccc-cccc-4ccc-8ccc-cccccccccccc"} {
 		if _, err := db.Collection("users").Doc(user).Set(ctx, map[string]any{"state": "active"}); err != nil {
 			t.Fatal(err)
 		}
@@ -72,7 +72,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	auth := composition.NewAuthenticator(channel, "fixture", &owner)
 	auth.BindAccounts(resolve, composition.NewSessions(db, "fixture", channel, channel))
 	auth.Register(mux)
-	readers := membershipdb.ResourceReaders{OrganizationScope: orgdb.MembershipScope, EnterpriseScope: enterprisecomposition.MembershipScope, TeamParent: teamcomposition.MembershipParent}
+	readers := membershipdb.ResourceReaders{ResolveProfile: func(_ *firestore.Transaction, _, handle string) (string, error) { return handle, nil }, ActiveAccount: composition.ActiveAccountLookup(db), OrganizationScope: orgdb.MembershipScope, EnterpriseScope: enterprisecomposition.MembershipScope, TeamParent: teamcomposition.MembershipParent}
 	qualification := membershipdb.New(db, channel, readers)
 	orgs := orgdb.Store{
 		DB: db, Channel: channel, ActiveAccount: composition.ActiveAccountLookup(db), EnterpriseScope: enterprisecomposition.ResourceScope,
@@ -98,7 +98,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 		EnterpriseRole: memberships.EnterpriseRole, RequireParentManager: memberships.RequireTeamParentManager,
 		TeamMember: memberships.TeamMember, OpenMembership: memberships.OpenTeamMembership,
 	})
-	enterprisecomposition.Register(mux, auth, governanceErrors, ent, enterprisecomposition.ResourceLinks{Organizations: orgs.EnterpriseOrganizations, Teams: teams.EnterpriseTeams, AttachOrganization: orgs.AttachEnterprise})
+	enterprisecomposition.Register(mux, auth, governanceErrors, ent, enterprisecomposition.ResourceLinks{Organizations: orgs.EnterpriseOrganizations, Teams: teams.EnterpriseTeams, Affiliation: orgs.EnterpriseAffiliation})
 	verified := false
 	teamcomposition.Register(mux, auth, governanceErrors, teams, func(context.Context, string, string) (bool, error) { return verified, nil })
 	teamcomposition.RegisterRooms(mux, auth, teams.Rooms(membershipdb.TeamCandidates))
@@ -388,9 +388,9 @@ func TestWorkspaceLifecycle(t *testing.T) {
 			t.Fatal(err)
 		}
 		before := resourceVersions(t, "enterprises", "organizations", "memberships")
-		callAt(t, "POST", ep+"/organizations", `{"organizationId":"`+foreign.ID+`"}`, http.StatusNotFound)
+		callAt(t, "PUT", ep+"/organizations/"+foreign.ID+"/affiliation", `{"attached":true,"expectedRevision":0}`, http.StatusNotFound)
 		owner = actor(other)
-		callAt(t, "POST", ep+"/organizations", `{"organizationId":"`+foreign.ID+`"}`, http.StatusNotFound)
+		callAt(t, "PUT", ep+"/organizations/"+foreign.ID+"/affiliation", `{"attached":true,"expectedRevision":0}`, http.StatusNotFound)
 		owner = original
 		if !maps.Equal(before, resourceVersions(t, "enterprises", "organizations", "memberships")) {
 			t.Fatal("a single-sided owner changed either resource")
@@ -398,13 +398,13 @@ func TestWorkspaceLifecycle(t *testing.T) {
 		firm := root.Collection("enterprises").Doc(enterprise)
 		save(firm, map[string]any{"disabled": true})
 		before = resourceVersions(t, "enterprises", "organizations", "memberships")
-		callAt(t, "POST", ep+"/organizations", `{"organizationId":"`+id+`"}`, http.StatusNotFound)
+		callAt(t, "PUT", ep+"/organizations/"+id+"/affiliation", `{"attached":true,"expectedRevision":0}`, http.StatusNotFound)
 		if !maps.Equal(before, resourceVersions(t, "enterprises", "organizations", "memberships")) {
 			t.Fatal("disabled enterprise allowed the organization link")
 		}
 		save(firm, map[string]any{"disabled": false})
 	})
-	call("POST", ep+"/organizations", `{"organizationId":"`+id+`"}`, 200)
+	call("PUT", ep+"/organizations/"+id+"/affiliation", `{"attached":true,"expectedRevision":0}`, 200)
 	{
 		entRef := root.Collection("enterprises").Doc(enterprise)
 		save(entRef, map[string]any{"disabled": true})
@@ -419,12 +419,13 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	call("POST", ep+"/organizations", `{"organizationId":"`+id+`"}`, 200)
+	call("PUT", ep+"/organizations/"+id+"/affiliation", `{"attached":true,"expectedRevision":0}`, 200)
+	call("GET", ep+"/organizations/"+id+"/affiliation", "", 200)
 	after, err := linked.Get(ctx)
 	if err != nil || !before.UpdateTime.Equal(after.UpdateTime) {
 		t.Fatalf("replayed attachment changed the organization: %v", err)
 	}
-	code, err := invitations.Invite(ctx, string(owner), "join-organization", id)
+	code, err := invitations.Invite(ctx, string(owner), "join-organization", id, other)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -489,7 +490,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 			t.Fatal("foreign selection or query changed preference")
 		}
 		owner = originalActor
-		invitation, err := invitations.Invite(ctx, string(owner), "context-join", target.OrganizationId)
+		invitation, err := invitations.Invite(ctx, string(owner), "context-join", target.OrganizationId, string(guest))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -634,7 +635,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	})
 	viewer := actor("cccccccc-cccc-4ccc-8ccc-cccccccccccc")
 	{
-		code, err := invitations.Invite(ctx, string(owner), "viewer", id)
+		code, err := invitations.Invite(ctx, string(owner), "viewer", id, string(viewer))
 		if err != nil {
 			t.Fatal(err)
 		}

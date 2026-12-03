@@ -20,6 +20,8 @@ type Store interface {
 	teamapp.BindingStore
 	GroupTeam(context.Context, string, string) (*teamdto.LinkedTeam, error)
 	GetLineBinding(context.Context, string, string) (*string, error)
+	SetParent(context.Context, string, string, string) error
+	Ancestors(context.Context, string, string) ([]string, error)
 	teamapp.AssignmentStore
 	List(ctx context.Context, user string, organizationId string) (*teamdto.Listing, error)
 }
@@ -33,6 +35,32 @@ type Handler struct {
 
 func ErrorResponses() governancehttp.ErrorResponses {
 	return governancehttp.ResourceErrors(teamdomain.ErrInvalid, teamdomain.ErrNotFound, teamdomain.ErrConflict)
+}
+
+func (h Handler) SetTeamParent(w http.ResponseWriter, r *http.Request, teamID string) {
+	h.ErrorResponses.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, actor string) (any, error) {
+		var input publicapi.TeamParentChange
+		if err := governancehttp.Decode(r, w, &input); err != nil {
+			return nil, err
+		}
+		if input.ParentTeamId == "" {
+			return nil, teamdomain.ErrInvalid
+		}
+		return nil, h.Store.SetParent(ctx, actor, teamID, input.ParentTeamId)
+	})
+}
+
+func (h Handler) RemoveTeamParent(w http.ResponseWriter, r *http.Request, teamID string) {
+	h.ErrorResponses.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, actor string) (any, error) {
+		return nil, h.Store.SetParent(ctx, actor, teamID, "")
+	})
+}
+
+func (h Handler) ListTeamAncestors(w http.ResponseWriter, r *http.Request, teamID string) {
+	h.ErrorResponses.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, actor string) (any, error) {
+		ids, err := h.Store.Ancestors(ctx, actor, teamID)
+		return publicapi.TeamAncestors{TeamIds: ids}, err
+	})
 }
 
 func (h Handler) SetTeamManagement(w http.ResponseWriter, r *http.Request, teamID string) {

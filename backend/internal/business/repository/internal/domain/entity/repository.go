@@ -20,6 +20,8 @@ var ErrCursor = repository.ErrCursor
 
 var ErrInput = errors.New("invalid repository input")
 
+var ErrInvitationRequired = errors.New("named repository invitation required")
+
 var ErrConflict = errors.New("repository version conflict")
 
 var ErrSlugTaken = errors.New("repository slug already reserved")
@@ -41,6 +43,18 @@ const (
 	OwnerOrganization OwnerType = "ORGANIZATION"
 )
 
+type Visibility string
+
+const (
+	Private  Visibility = "private"
+	Internal Visibility = "internal"
+	Public   Visibility = "public"
+)
+
+func (v Visibility) ValidFor(owner OwnerType) bool {
+	return v == Private || v == Public || v == Internal && owner == OwnerOrganization
+}
+
 func ValidTypedOwner(ownerType OwnerType, id string) bool {
 	switch ownerType {
 	case OwnerUser:
@@ -59,15 +73,47 @@ func ValidOwnerID(id string) bool {
 func ValidID(id string) bool { return repository.ValidResourceID(id) }
 
 type Repository struct {
-	ViewerRole                      auth.RepositoryRole
+	EnterpriseLinkRevision          int64
+	ViewerPermissions               auth.RepositoryPermissions
 	ID, OwnerID, Name, Slug, Status string
 	// InteractionGroupID is a read projection from the LINE binding authority.
 	// It is never persisted as Repository state or used for authorization.
+	ArchiveReason        string
 	InteractionGroupID   string
 	OwnerType            OwnerType
+	Visibility           Visibility
 	Address              *Address
 	Version              int64
 	CreatedAt, UpdatedAt time.Time
+}
+
+func (r Repository) ReadableState() bool { return r.Status == "ACTIVE" || r.Status == "ARCHIVED" }
+
+type ArchiveChange struct {
+	Archived         bool
+	FullName, Reason string
+	Version          int64
+}
+
+func (r Repository) Archive(change ArchiveChange, now time.Time) (Repository, error) {
+	if !r.ReadableState() || r.Version != change.Version || r.Version >= repository.MaxResourceNumber {
+		return Repository{}, ErrConflict
+	}
+	if now.IsZero() || change.FullName != r.OwnerID+"/"+r.Slug || utf8.RuneCountInString(change.Reason) > 500 || change.Archived != (change.Reason != "") {
+		return Repository{}, ErrInput
+	}
+	target := "ACTIVE"
+	if change.Archived {
+		target = "ARCHIVED"
+	}
+	if r.Status == target {
+		if r.ArchiveReason != change.Reason {
+			return Repository{}, ErrConflict
+		}
+		return r, nil
+	}
+	r.ArchiveReason, r.Status, r.Version, r.UpdatedAt = change.Reason, target, r.Version+1, now
+	return r, nil
 }
 
 func (r Repository) Rename(version int64, name, slug string, now time.Time) (Repository, error) {
@@ -105,4 +151,10 @@ type GroupObservation struct {
 	GroupID, Status, EventID string
 	At                       time.Time
 	Users                    []string
+}
+
+type VisibilitySettings struct {
+	Visibility                 Visibility
+	Version                    int64
+	EnterpriseAudienceRevision int64
 }

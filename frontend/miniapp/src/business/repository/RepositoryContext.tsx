@@ -4,13 +4,8 @@ import { useSession } from "../../identity/Session";
 import { errorMessage, useLatestRequest } from "../../shared/http/lifecycle";
 
 type Repository = components["schemas"]["Repository"];
+import { repositoryLocation, type RepositoryPath } from "./repositoryLocation";
 type LocationKind = "issues" | "discussions";
-type RepositoryPath = {
-  ownerType: "user" | "organization";
-  ownerKey: string;
-  slug: string;
-  source?: { kind: LocationKind; number: string };
-};
 type Route = { ready: boolean; scope: string; selected: string; resourcePath?: RepositoryPath };
 type ResolvedLocation = {
   repositoryId: string;
@@ -18,20 +13,6 @@ type ResolvedLocation = {
   source?: { kind: LocationKind; id: string };
 };
 
-function repositoryLocation(path: string): RepositoryPath | undefined {
-  const parts =
-    /^\/(u|o)\/([a-f0-9-]{36})\/([a-z0-9-]{1,63})(?:\/(issues|discussions)\/([1-9][0-9]{0,15}))?$/.exec(
-      path,
-    );
-  if (!parts) return;
-  const [, prefix, ownerKey, slug, kind, number] = parts;
-  return {
-    ownerType: prefix === "u" ? "user" : "organization",
-    ownerKey,
-    slug,
-    source: kind === "issues" || kind === "discussions" ? { kind, number } : undefined,
-  };
-}
 type Catalog = {
   owner: string;
   items: Repository[];

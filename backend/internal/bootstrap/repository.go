@@ -2,13 +2,17 @@ package bootstrap
 
 import (
 	"context"
+	"github.com/963sup/line-mini-app-bot/internal/business/authorization"
 	"github.com/963sup/line-mini-app-bot/internal/business/discussion"
 	discussioncomposition "github.com/963sup/line-mini-app-bot/internal/business/discussion/composition"
 	identitycomposition "github.com/963sup/line-mini-app-bot/internal/business/identity/composition"
 	"github.com/963sup/line-mini-app-bot/internal/business/issue"
 	issuecomposition "github.com/963sup/line-mini-app-bot/internal/business/issue/composition"
+	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/composition"
 	objectcomposition "github.com/963sup/line-mini-app-bot/internal/business/object/composition"
 	repocomposition "github.com/963sup/line-mini-app-bot/internal/business/repository/composition"
+	teamcomposition "github.com/963sup/line-mini-app-bot/internal/business/team/composition"
+	"slices"
 
 	"fmt"
 	projectcomposition "github.com/963sup/line-mini-app-bot/internal/business/project/composition"
@@ -35,6 +39,7 @@ func newIssues(labels *labelcomposition.Labels, milestones *milestonecomposition
 
 func newIssuesForScope(labels *labelcomposition.Labels, milestones *milestonecomposition.Milestones, store *repositoryRuntime, scope func(context.Context, string, string) (repository.ContentScope, error)) issue.Operations {
 	return issuecomposition.New(store.client, store.channel, issuecomposition.Dependencies{
+		Byline:       identitycomposition.BylineLookup(store.client),
 		ResolveScope: scope, AllowsRepository: store.AllowsRepository, Numbering: store, Labels: labels, Milestones: milestones,
 	})
 }
@@ -48,6 +53,7 @@ func newDiscussions(labels *labelcomposition.Labels, store *repositoryRuntime) d
 
 func newDiscussionsForScope(labels *labelcomposition.Labels, store *repositoryRuntime, scope func(context.Context, string, string) (repository.ContentScope, error)) discussion.Operations {
 	return discussioncomposition.New(store.client, store.channel, discussioncomposition.Dependencies{
+		Byline:       identitycomposition.BylineLookup(store.client),
 		ResolveScope: scope, AllowsRepository: store.AllowsRepository, Numbering: store, Labels: labels,
 	})
 }
@@ -64,10 +70,71 @@ func newRepositoryRuntime(client *firestore.Client, channel string, deps repocom
 
 func repositoryDependencies(client *firestore.Client, channel string, owners *orgcomposition.Organization) repocomposition.Dependencies {
 	projects := projectcomposition.New(client, channel, projectcomposition.Dependencies{})
+	members := newMembershipStore(client, channel)
 	return repocomposition.Dependencies{
-		ConsumeBinding: authorizationdb.ConsumeBinding, FormalOwners: owners.FormalOwners,
-		ActiveAccount:      identitycomposition.ActiveAccountLookup(client),
-		OwnedOrganizations: owners.OwnedOrganizations, OrganizationVisible: owners.VisibleTo,
+		Byline:         identitycomposition.BylineLookup(client),
+		ConsumeBinding: authorizationdb.ConsumeBinding, FormalOwners: owners.FormalOwners, EffectiveOwners: owners.EffectiveOwners,
+		ActiveAccount:           identitycomposition.ActiveAccountLookup(client),
+		RepositoryOrganizations: owners.RepositoryOrganizations, OrganizationVisible: owners.VisibleTo,
+		BaseRepositoryRole: owners.BaseRepositoryRole,
+		OrganizationDelegations: func(tx *firestore.Transaction, root *firestore.DocumentRef, org, actor string) (string, map[string]string, error) {
+			role, version, err := owners.BaseRepositoryGrant(tx, root, org, actor)
+			if err != nil {
+				return "", nil, err
+			}
+			generation, err := members.OrganizationMemberGeneration(tx, root, org, actor)
+			if err != nil || generation == 0 {
+				return "", nil, err
+			}
+			if role.Allows(authorization.ManageRepositoryAccess) {
+				return fmt.Sprintf("base/%d/%d", version, generation), nil, nil
+			}
+			candidates, err := membershipdb.ParentIDs(tx, root, "team", actor)
+			if err != nil {
+				return "", nil, err
+			}
+			slices.Sort(candidates)
+			paths := map[string]string{}
+			for _, id := range candidates {
+				member, err := members.TeamGeneration(tx, root, id, org, actor)
+				if err != nil {
+					return "", nil, err
+				}
+				if member == 0 {
+					continue
+				}
+				chain, err := teamcomposition.RepositoryDelegationPath(tx, root, org, id)
+				if err != nil {
+					return "", nil, err
+				}
+				for team, path := range chain {
+					if _, exists := paths[team]; !exists {
+						paths[team] = fmt.Sprintf("%d/%d/%s", generation, member, path)
+					}
+				}
+			}
+			return "", paths, nil
+		},
+		EnterpriseAudienceRevision: owners.EnterpriseAudienceRevision,
+		RepositoryTeamScope:        teamcomposition.RepositoryTeamScope,
+		TeamCandidates:             teamcomposition.RepositoryTeamCandidates,
+		RepositoryTeams: func(tx *firestore.Transaction, root *firestore.DocumentRef, organizationID, actor string) ([]string, error) {
+			candidates, err := membershipdb.ParentIDs(tx, root, "team", actor)
+			if err != nil {
+				return nil, err
+			}
+			return teamcomposition.RepositoryTeams(tx, root, organizationID, candidates, func(teamID string) (bool, error) {
+				return members.TeamMember(tx, root, teamID, "organization", organizationID, actor)
+			})
+		},
+		OrganizationTeamRole: func(tx *firestore.Transaction, root *firestore.DocumentRef, organizationID, teamID, actor string) (bool, string, error) {
+			kind, owner, active, err := teamcomposition.MembershipParent(tx, root, teamID)
+			if err != nil || !active || kind != "organization" || owner != organizationID {
+				return false, "", err
+			}
+			role, err := members.TeamRole(tx, root, teamID, kind, owner, actor)
+			return true, role, err
+		},
 		CheckResourceLocation: func(tx *firestore.Transaction, root *firestore.DocumentRef, ref repository.NumberedResource) error {
 			if ref.ResourceType == "issue" {
 				_, _, err := issuecomposition.ProjectReference(tx, root, ref.RepositoryID, ref.ResourceID)
@@ -98,7 +165,7 @@ func newObjects(store *repositoryRuntime) *objectcomposition.Objects {
 	if store == nil {
 		return nil
 	}
-	return newObjectsForScope(store, store.ContentScope)
+	return newObjectsForScope(store, store.ProtectedScope)
 }
 
 func newObjectsForScope(store *repositoryRuntime, scope func(context.Context, string, string) (repository.ContentScope, error)) *objectcomposition.Objects {
@@ -117,6 +184,7 @@ func registerWiki(mux *http.ServeMux, auth interface {
 		return
 	}
 	wikicomposition.Register(mux, auth, store.client, store.channel, wikicomposition.Dependencies{
+		Byline:       identitycomposition.BylineLookup(store.client),
 		Repositories: store.Repositories, AllowsRepository: store.AllowsRepository,
 	})
 }
@@ -131,6 +199,7 @@ func newRepositoryContentStores(store *repositoryRuntime) (*labelcomposition.Lab
 
 func newRepositoryMilestones(store *repositoryRuntime, scope func(context.Context, string, string) (repository.ContentScope, error)) *milestonecomposition.Milestones {
 	return milestonecomposition.New(store.client, store.channel, milestonecomposition.Dependencies{
+		Byline:       identitycomposition.BylineLookup(store.client),
 		ResolveScope: scope, AllowsRepository: store.AllowsRepository, CountIssues: issuecomposition.MilestoneIssueCounts,
 	})
 }

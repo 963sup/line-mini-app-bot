@@ -3,6 +3,7 @@ package domain
 import (
 	"errors"
 	"fmt"
+	"github.com/963sup/line-mini-app-bot/internal/business/identity"
 	"strings"
 	"time"
 	"unicode"
@@ -28,6 +29,7 @@ var (
 )
 
 type Page struct {
+	Author    *identity.Attribution
 	ID        string
 	Title     string
 	Body      string

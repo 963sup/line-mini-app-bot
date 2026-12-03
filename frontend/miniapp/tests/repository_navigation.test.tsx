@@ -51,6 +51,8 @@ async function fixture(
       input instanceof Request ? input : new Request(new URL(String(input), location.origin), init);
     requests.push(request.clone());
     const url = new URL(request.url);
+    if (url.pathname === "/api/v1/me/preferences")
+      return Response.json({ locale: "zh-TW", timeZone: "Asia/Taipei", revision: 0 });
     if (url.pathname === "/api/v1/me/organization-context")
       return Response.json({ groups: [], selected: null, canSwitch: false });
     if (url.pathname.endsWith("/config")) return Response.json({ liffId: "repository-test" });

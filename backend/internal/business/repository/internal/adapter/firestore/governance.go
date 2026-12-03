@@ -22,11 +22,11 @@ import (
 )
 
 func (s *Store) requireManager(tx *firestore.Transaction, actor string, r repositoryentity.Repository) error {
-	owners, role, err := s.repositoryRole(tx, r, actor)
+	owners, permissions, err := s.repositoryPermissions(tx, r, actor)
 	if err != nil {
 		return err
 	}
-	if r.Status != "ACTIVE" || len(owners) == 0 || !role.Allows(authroles.ManageRepositoryAccess) {
+	if r.Status != "ACTIVE" || len(owners) == 0 || !permissions.Allows(authroles.ManageRepositoryAccess) {
 		return repositoryentity.ErrNotFound
 	}
 	return nil
@@ -82,7 +82,7 @@ func (s *Store) CreateRepository(ctx context.Context, actor, id, name string, ki
 			return err
 		}
 		now := time.Now().UTC()
-		d := document{ID: id, OwnerType: string(kind), OwnerID: owner, Name: name, Slug: slug, Status: "ACTIVE", Version: 1, CreatedAt: now, UpdatedAt: now}
+		d := document{ID: id, OwnerType: string(kind), OwnerID: owner, Name: name, Slug: slug, Status: "ACTIVE", Visibility: repositoryentity.Private, Version: 1, CreatedAt: now, UpdatedAt: now}
 		if err := tx.Create(ref, d); err != nil {
 			return err
 		}
@@ -116,7 +116,7 @@ func (s *Store) RenameRepository(ctx context.Context, actor, id, name, slug stri
 			if err == nil && receipt.Data()["action"] == "renamed" && receipt.Data()["actorUserId"] == actor &&
 				receipt.Data()["name"] == name && receipt.Data()["slug"] == slug {
 				result = current
-				result.ViewerRole = authroles.RoleAdmin
+				result.ViewerPermissions = authroles.RoleAdmin.Permissions()
 				return nil
 			}
 			if err != nil && status.Code(err) != codes.NotFound {
@@ -127,7 +127,7 @@ func (s *Store) RenameRepository(ctx context.Context, actor, id, name, slug stri
 		if err != nil {
 			return err
 		}
-		updated.ViewerRole = authroles.RoleAdmin
+		updated.ViewerPermissions = authroles.RoleAdmin.Permissions()
 		result = updated
 		if updated.Version == current.Version {
 			return nil
@@ -183,13 +183,13 @@ func (s *Store) ResolveRepository(ctx context.Context, actor string, kind reposi
 		return result, repositoryentity.ErrUnavailable
 	}
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		result, err = s.resolveVisibleRepository(tx, actor, kind, owner, slug)
+		result, err = s.resolveVisibleRepository(tx, actor, kind, owner, slug, authroles.ViewRepository)
 		return err
 	}, firestore.ReadOnly)
 	return result, err
 }
 
-func (s *Store) resolveVisibleRepository(tx *firestore.Transaction, actor string, kind repositoryentity.OwnerType, owner, slug string) (repositoryentity.Repository, error) {
+func (s *Store) resolveVisibleRepository(tx *firestore.Transaction, actor string, kind repositoryentity.OwnerType, owner, slug string, permission authroles.RepositoryPermission) (repositoryentity.Repository, error) {
 	var empty repositoryentity.Repository
 	snapshot, err := tx.Get(s.repositorySlugRef(kind, owner, slug))
 	if status.Code(err) == codes.NotFound {
@@ -211,7 +211,7 @@ func (s *Store) resolveVisibleRepository(tx *firestore.Transaction, actor string
 		(current.Slug != slug && claim["alias"] != true) {
 		return empty, repositoryentity.ErrNotFound
 	}
-	return s.authorizeVisible(tx, current, actor, false)
+	return s.authorizeVisible(tx, current, actor, permission, false)
 }
 
 func (s *Store) ChangeLineBinding(ctx context.Context, actor, id, group, request string, linked bool, verifiedUser string) error {
@@ -359,11 +359,11 @@ func (s *Store) GroupRepository(ctx context.Context, actor, group string) (strin
 		if repo.Status != "ACTIVE" {
 			return repositoryentity.ErrNotFound
 		}
-		_, role, err := s.repositoryRole(tx, repo, actor)
+		_, permissions, err := s.repositoryPermissions(tx, repo, actor)
 		if err != nil {
 			return err
 		}
-		if !role.Allows(authroles.ViewRepository) {
+		if !permissions.Allows(authroles.ViewRepository) {
 			return repositoryentity.ErrNotFound
 		}
 		id = repo.ID

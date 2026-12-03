@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/963sup/line-mini-app-bot/internal/business/milestone"
+	"github.com/963sup/line-mini-app-bot/internal/business/repository"
 	"mime"
 	"net/http"
 	"time"
@@ -50,7 +51,7 @@ func Register(mux *http.ServeMux, service *milestoneapp.Service, auth Authentica
 		})(next)
 		return http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "no-store")
-			user, name, ok := auth.Authenticate(w, r)
+			user, name, ok := httptransport.AuthenticatePublicRead(auth, w, r)
 			if !ok {
 				return
 			}
@@ -79,7 +80,7 @@ func Register(mux *http.ServeMux, service *milestoneapp.Service, auth Authentica
 			}
 			ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 			defer cancel()
-			validate.ServeHTTP(w, r.WithContext(authentication.WithPrincipal(ctx, authentication.Principal{ID: user, Name: name})))
+			httptransport.ServePublicRead(w, r, authentication.WithPrincipal(ctx, authentication.Principal{ID: user, Name: name}), auth, user, repository.WithDisclosure, validate)
 		}))
 	})
 }
@@ -90,7 +91,7 @@ func view(i milestone.Milestone) publicapi.Milestone {
 		rounded := int((i.CompletedIssueCount*100 + i.IssueCount/2) / i.IssueCount)
 		percent = &rounded
 	}
-	return publicapi.Milestone{CompletionPercent: percent, CanEdit: i.CanEdit, Id: i.ID, RepositoryId: i.RepositoryID, Title: i.Title, Body: i.Body, CreatorId: i.CreatorID, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt, IssueCount: i.IssueCount, CompletedIssueCount: i.CompletedIssueCount, State: publicapi.MilestoneState(i.State), DueDate: i.DueDate}
+	return publicapi.Milestone{CompletionPercent: percent, CanEdit: i.CanEdit, Id: i.ID, RepositoryId: i.RepositoryID, Title: i.Title, Body: i.Body, Author: (*publicapi.PublicAttribution)(i.Author), Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt, IssueCount: i.IssueCount, CompletedIssueCount: i.CompletedIssueCount, State: publicapi.MilestoneState(i.State), DueDate: i.DueDate}
 }
 
 func writeError(w http.ResponseWriter, e error) bool {

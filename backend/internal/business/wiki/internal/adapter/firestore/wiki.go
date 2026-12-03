@@ -3,6 +3,7 @@ package firestore
 import (
 	"context"
 	"fmt"
+	"github.com/963sup/line-mini-app-bot/internal/business/identity"
 	"strconv"
 	"strings"
 	"time"
@@ -18,6 +19,7 @@ import (
 )
 
 type Store struct {
+	Byline           func(*firestore.Transaction, string, string) (*identity.Attribution, error)
 	Client           *firestore.Client
 	ChannelID        string
 	AllowsRepository func(*firestore.Transaction, string, string, string, auth.RepositoryPermission) (bool, error)
@@ -48,7 +50,7 @@ func readWiki(snap *firestore.DocumentSnapshot, err error) (p wikimodel.Page, e 
 	if e = snap.DataTo(&stored); e != nil {
 		return p, e
 	}
-	return wikimodel.Page(stored), nil
+	return wikimodel.Page{ID: stored.ID, Title: stored.Title, Body: stored.Body, AuthorID: stored.AuthorID, Version: stored.Version, UpdatedAt: stored.UpdatedAt}, nil
 }
 
 func (s *Store) authorize(tx *firestore.Transaction, r repository.ContentScope, actor string, permission auth.RepositoryPermission) error {
@@ -68,12 +70,22 @@ func (s *Store) authorize(tx *firestore.Transaction, r repository.ContentScope, 
 func (s *Store) GetWiki(ctx context.Context, r repository.ContentScope, actor, id string) (wikimodel.Page, error) {
 	var result wikimodel.Page
 	err := s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		if err := s.authorize(tx, r, actor, auth.ViewRepository); err != nil {
+		if err := s.authorize(tx, r, actor, auth.ViewRepositoryCollaboration); err != nil {
 			return err
 		}
 		var err error
 		result, err = readWiki(tx.Get(s.repositoryRef(r.ID).Collection("wikiPages").Doc(id)))
-		return err
+		if err != nil {
+			return err
+		}
+		if s.Byline != nil {
+			result.Author, err = s.Byline(tx, actor, result.AuthorID)
+			if err != nil {
+				return err
+			}
+			repository.RecordByline(ctx, result.AuthorID, result.Author)
+		}
+		return nil
 	}, firestore.ReadOnly)
 	return result, err
 }
@@ -102,9 +114,10 @@ func (s *Store) ListWiki(ctx context.Context, r repository.ContentScope, actor, 
 			q = q.StartAfter(v)
 		}
 	}
-	var docs []*firestore.DocumentSnapshot
+	var items []wikimodel.Page
+	var next string
 	e := s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		if err := s.authorize(tx, r, actor, auth.ViewRepository); err != nil {
+		if err := s.authorize(tx, r, actor, auth.ViewRepositoryCollaboration); err != nil {
 			return err
 		}
 		if id != "" {
@@ -112,27 +125,33 @@ func (s *Store) ListWiki(ctx context.Context, r repository.ContentScope, actor, 
 				return err
 			}
 		}
-		var err error
-		docs, err = tx.Documents(q.Limit(21)).GetAll()
-		return err
-	}, firestore.ReadOnly)
-	if e != nil {
-		return nil, "", e
-	}
-	next := ""
-	if len(docs) > 20 {
-		docs = docs[:20]
-		next = firestorekey.EncodeCursor(scope, docs[19].Ref.ID)
-	}
-	items := make([]wikimodel.Page, 0, len(docs))
-	for _, d := range docs {
-		p, e := readWiki(d, nil)
-		if e != nil {
-			return nil, "", e
+		docs, err := tx.Documents(q.Limit(21)).GetAll()
+		if err != nil {
+			return err
 		}
-		items = append(items, p)
-	}
-	return items, next, nil
+		next = ""
+		if len(docs) > 20 {
+			docs = docs[:20]
+			next = firestorekey.EncodeCursor(scope, docs[19].Ref.ID)
+		}
+		items = make([]wikimodel.Page, 0, len(docs))
+		for _, d := range docs {
+			p, e := readWiki(d, nil)
+			if e != nil {
+				return e
+			}
+			if s.Byline != nil {
+				p.Author, err = s.Byline(tx, actor, p.AuthorID)
+				if err != nil {
+					return err
+				}
+				repository.RecordByline(ctx, p.AuthorID, p.Author)
+			}
+			items = append(items, p)
+		}
+		return nil
+	}, firestore.ReadOnly)
+	return items, next, e
 }
 
 func (s *Store) WriteWiki(ctx context.Context, r repository.ContentScope, target wikiport.WriteTarget, decide wikiport.DecideWrite) (wikimodel.Page, error) {
@@ -202,7 +221,7 @@ func (s *Store) WriteWiki(ctx context.Context, r repository.ContentScope, target
 				}
 			}
 		}
-		stored := wikiDocument(next)
+		stored := wikiDocument{ID: next.ID, Title: next.Title, Body: next.Body, AuthorID: next.AuthorID, Version: next.Version, UpdatedAt: next.UpdatedAt}
 		if e = tx.Set(doc, stored); e != nil {
 			return e
 		}

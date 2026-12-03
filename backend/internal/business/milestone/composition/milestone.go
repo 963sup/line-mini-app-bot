@@ -3,6 +3,7 @@ package composition
 
 import (
 	"context"
+	"github.com/963sup/line-mini-app-bot/internal/business/identity"
 	"net/http"
 
 	"cloud.google.com/go/firestore"
@@ -15,6 +16,7 @@ import (
 )
 
 type Dependencies struct {
+	Byline           func(*firestore.Transaction, string, string) (*identity.Attribution, error)
 	ResolveScope     func(context.Context, string, string) (repository.ContentScope, error)
 	AllowsRepository func(*firestore.Transaction, string, string, string, auth.RepositoryPermission) (bool, error)
 	CountIssues      func(*firestore.Transaction, *firestore.DocumentRef, string) (repository.IssueCounts, error)
@@ -32,7 +34,7 @@ type Milestones struct {
 }
 
 func New(client *firestore.Client, channel string, deps Dependencies) *Milestones {
-	m := &Milestones{store: milestonedb.Store{Client: client, ChannelID: channel, AllowsRepository: deps.AllowsRepository, CountIssues: deps.CountIssues}}
+	m := &Milestones{store: milestonedb.Store{Client: client, Byline: deps.Byline, ChannelID: channel, AllowsRepository: deps.AllowsRepository, CountIssues: deps.CountIssues}}
 	m.service.Store = &m.store
 	if deps.ResolveScope != nil {
 		m.service.Repositories = scopeResolver(deps.ResolveScope)

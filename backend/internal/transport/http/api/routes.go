@@ -35,8 +35,24 @@ func withMiddleware(handler http.Handler, wrap func(http.Handler) http.Handler) 
 	return handler
 }
 
+func RegisterAudit(public *http.ServeMux, handler AuditServer) {
+	routes := routeHandler(contractServer{AuditServer: handler})
+	public.Handle("PUT /api/v1/organizations/{organizationId}/audit-exports/{exportId}", routes)
+	public.Handle("GET /api/v1/organizations/{organizationId}/audit-exports/{exportId}", routes)
+	public.Handle("PUT /api/v1/enterprises/{enterpriseId}/audit-exports/{exportId}", routes)
+	public.Handle("GET /api/v1/enterprises/{enterpriseId}/audit-exports/{exportId}", routes)
+	public.Handle("GET /api/v1/organizations/{organizationId}/audit-log", routes)
+	public.Handle("GET /api/v1/enterprises/{enterpriseId}/audit-log", routes)
+}
+
 func RegisterIdentity(public *http.ServeMux, handler IdentityServer) {
 	routes := routeHandler(contractServer{IdentityServer: handler})
+	public.Handle("GET /api/v1/me/profile", routes)
+	public.Handle("PUT /api/v1/me/profile", routes)
+	public.Handle("GET /api/v1/profiles/{handle}", routes)
+	public.Handle("GET /api/v1/me/preferences", routes)
+	public.Handle("PATCH /api/v1/me/preferences", routes)
+
 	public.Handle("GET /api/v1/miniapp/config", routes)
 	public.Handle("GET /api/v1/me", routes)
 	public.Handle("POST /api/v1/session", routes)
@@ -48,13 +64,22 @@ func RegisterRepositories(public *http.ServeMux, handler RepositoryServer) {
 	routes := routeHandler(contractServer{RepositoryServer: handler})
 	public.Handle("GET /api/v1/repositories", routes)
 	public.Handle("GET /api/v1/repositories/{id}", routes)
+	public.Handle("GET /api/v1/repositories/{id}/overview", routes)
+	public.Handle("GET /api/v1/repositories/{id}/visibility", routes)
+	public.Handle("PATCH /api/v1/repositories/{id}/visibility", routes)
+	public.Handle("GET /api/v1/teams/{teamId}/repositories", routes)
+	public.Handle("GET /api/v1/repositories/{id}/team-grants", routes)
+	public.Handle("PUT /api/v1/repositories/{id}/team-grants/{teamId}", routes)
+	public.Handle("DELETE /api/v1/repositories/{id}/team-grants/{teamId}", routes)
 	public.Handle("GET /api/v1/owners/{ownerType}/{ownerKey}/repositories/{slug}", routes)
 	public.Handle("GET /api/v1/owners/{ownerType}/{ownerKey}/repositories/{slug}/{kind}/{number}", routes)
 	public.Handle("PATCH /api/v1/repositories/{id}", routes)
+	public.Handle("PUT /api/v1/repositories/{id}/archive", routes)
 	public.Handle("PATCH /api/v1/repositories/{id}/name", routes)
 	public.Handle("PUT /api/v1/repositories/{id}", routes)
 	public.Handle("PUT /api/v1/repositories/{id}/line-binding", routes)
 	public.Handle("GET /api/v1/repositories/{id}/line-binding", routes)
+	public.Handle("GET /api/v1/organizations/{organizationId}/outside-collaborators", routes)
 	public.Handle("GET /api/v1/repositories/{id}/collaborations", routes)
 	public.Handle("POST /api/v1/repositories/{id}/collaborations", routes)
 	public.Handle("PATCH /api/v1/repositories/{id}/collaborations/{userId}", routes)
@@ -135,6 +160,10 @@ func RegisterGroups(public *http.ServeMux, handler GroupServer) {
 
 func RegisterOwnerProjects(public *http.ServeMux, handler OwnerProjectServer, wrap func(http.Handler) http.Handler) {
 	routes := withMiddleware(routeHandler(contractServer{OwnerProjectServer: handler}), wrap)
+	public.Handle("GET /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/grants", routes)
+	public.Handle("PUT /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/grants/{subjectType}/{subjectId}", routes)
+	public.Handle("DELETE /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/grants/{subjectType}/{subjectId}", routes)
+	public.Handle("PUT /api/v1/owners/{ownerType}/{ownerId}/projects/{id}/access", routes)
 	public.Handle("GET /api/v1/owners/{ownerType}/{ownerId}/projects", routes)
 	public.Handle("POST /api/v1/owners/{ownerType}/{ownerId}/projects", routes)
 	public.Handle("GET /api/v1/owners/{ownerType}/{ownerId}/projects/{id}", routes)
@@ -196,6 +225,8 @@ func RegisterOrganizations(public *http.ServeMux, handler OrganizationServer) {
 	public.Handle("GET /api/v1/me/organization-context", routes)
 	public.Handle("PUT /api/v1/me/organization-context", routes)
 	public.Handle("POST /api/v1/organizations", routes)
+	public.Handle("GET /api/v1/organizations/{organizationId}/base-permission", routes)
+	public.Handle("PUT /api/v1/organizations/{organizationId}/base-permission", routes)
 	public.Handle("GET /api/v1/organizations/{organizationId}/owners", routes)
 	public.Handle("PUT /api/v1/organizations/{organizationId}/owners/{memberId}", routes)
 	public.Handle("DELETE /api/v1/organizations/{organizationId}/owners/{memberId}", routes)
@@ -203,6 +234,12 @@ func RegisterOrganizations(public *http.ServeMux, handler OrganizationServer) {
 
 func RegisterMembership(public *http.ServeMux, handler MembershipServer) {
 	routes := routeHandler(contractServer{MembershipServer: handler})
+	public.Handle("POST /api/v1/repositories/{repositoryId}/invitations", routes)
+	public.Handle("GET /api/v1/organizations/{organizationId}/invitations", routes)
+	public.Handle("POST /api/v1/organizations/{organizationId}/invitations", routes)
+	public.Handle("DELETE /api/v1/organizations/{organizationId}/invitations/{invitationId}", routes)
+	public.Handle("POST /api/v1/invitations/accept", routes)
+	public.Handle("POST /api/v1/invitations/decline", routes)
 	public.Handle("PUT /api/v1/teams/{teamId}/members/{userId}", routes)
 	public.Handle("GET /api/v1/teams/{teamId}/members", routes)
 	public.Handle("GET /api/v1/organizations/{organizationId}/members", routes)
@@ -212,6 +249,9 @@ func RegisterMembership(public *http.ServeMux, handler MembershipServer) {
 
 func RegisterTeams(public *http.ServeMux, handler TeamServer) {
 	routes := routeHandler(contractServer{TeamServer: handler})
+	public.Handle("PUT /api/v1/teams/{teamId}/parent", routes)
+	public.Handle("DELETE /api/v1/teams/{teamId}/parent", routes)
+	public.Handle("GET /api/v1/teams/{teamId}/ancestors", routes)
 	public.Handle("PUT /api/v1/teams/{teamId}/management", routes)
 	public.Handle("PUT /api/v1/teams/{teamId}/line-binding", routes)
 	public.Handle("GET /api/v1/teams/{teamId}/line-binding", routes)
@@ -228,7 +268,8 @@ func RegisterEnterprises(public *http.ServeMux, handler EnterpriseServer) {
 	public.Handle("POST /api/v1/enterprises", routes)
 	public.Handle("GET /api/v1/enterprises/{enterpriseId}", routes)
 	public.Handle("POST /api/v1/enterprises/{enterpriseId}/owners", routes)
-	public.Handle("POST /api/v1/enterprises/{enterpriseId}/organizations", routes)
+	public.Handle("GET /api/v1/enterprises/{enterpriseId}/organizations/{organizationId}/affiliation", routes)
+	public.Handle("PUT /api/v1/enterprises/{enterpriseId}/organizations/{organizationId}/affiliation", routes)
 }
 
 func RegisterPDFTextExtraction(public *http.ServeMux, handler PDFTextExtractionServer, wrap func(http.Handler) http.Handler) {

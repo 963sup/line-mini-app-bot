@@ -14,12 +14,10 @@ const (
 	RevokeCollaboration CollaborationAction = "revoke"
 )
 
-const LegacyCollaborationVersion = "legacy"
-
 var collaborationDigest = regexp.MustCompile(`^[a-f0-9]{64}$`)
 
 func ValidCollaborationVersion(version string) bool {
-	return version == LegacyCollaborationVersion || collaborationDigest.MatchString(version)
+	return collaborationDigest.MatchString(version)
 }
 
 type Collaboration struct {
@@ -59,8 +57,12 @@ func (c CollaborationChange) ValidFor(ownerType OwnerType) bool {
 	default:
 		return false
 	}
-	return c.Role.Valid() && !c.Role.Allows(auth.ManageRepositoryAccess) &&
-		(ownerType == OwnerOrganization || ownerType == OwnerUser && c.Role == auth.RoleWrite)
+	return ValidCollaborationRole(ownerType, c.Role)
+}
+
+func ValidCollaborationRole(ownerType OwnerType, role auth.RepositoryRole) bool {
+	return role.Valid() &&
+		(ownerType == OwnerOrganization || ownerType == OwnerUser && role == auth.RoleWrite)
 }
 
 func (c CollaborationChange) Matches(current Collaboration) bool {

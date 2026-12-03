@@ -51,7 +51,7 @@ Organization 擁有組織基本資料與治理用例。正常治理使用[組織
 
 ## 業務規則、狀態與例外
 
-- **Business Rules**。每個組織有一位現任 Owner，原 Owner 移轉後保留一般成員資格。
+- **Business Rules**。Organization 以具版次的 Owner 集合治理。正常操作須保留至少一位有效 Owner，降級後保留一般成員資格。
 - **State**。組織存在狀態、Owner 版本及使用者情境各自維護。
 - **Lifecycle**。建立時設定初始 Owner。後續可移轉或切換所選組織。
 - **Exception**。過期資格或版本衝突依契約處理，偏好本身不授予資源權限。

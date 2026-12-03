@@ -21,9 +21,9 @@ type Membership struct {
 }
 
 type ResourceLinks struct {
-	AttachOrganization func(*firestore.Transaction, *firestore.DocumentRef, string, string, string) error
-	Organizations      func(*firestore.Transaction, *firestore.DocumentRef, string, string, bool) ([]enterprise.Link, []enterprise.Link, error)
-	Teams              func(*firestore.Transaction, *firestore.DocumentRef, string, string, bool, []enterprise.Link) ([]enterprise.Link, error)
+	Affiliation   func(*firestore.Transaction, *firestore.DocumentRef, string, string, string, *enterprise.AffiliationChange) (*enterprise.OrganizationAffiliation, error)
+	Organizations func(*firestore.Transaction, *firestore.DocumentRef, string, string, bool) ([]enterprise.Link, []enterprise.Link, error)
+	Teams         func(*firestore.Transaction, *firestore.DocumentRef, string, string, bool, []enterprise.Link) ([]enterprise.Link, error)
 }
 
 type Enterprise struct{ store enterprisedb.Store }
@@ -47,7 +47,7 @@ func Register(mux *http.ServeMux, auth governancehttp.Authenticator, responses g
 	handler := enterprisehttp.Handler{Auth: auth, ErrorResponses: responses}
 	if entry != nil {
 		store := entry.store
-		store.AttachOrganization, store.Organizations, store.Teams = links.AttachOrganization, links.Organizations, links.Teams
+		store.Affiliation, store.Organizations, store.Teams = links.Affiliation, links.Organizations, links.Teams
 		handler.Store, handler.Governance = store, store
 	}
 	httpapi.RegisterEnterprises(mux, handler)

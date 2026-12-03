@@ -47,7 +47,7 @@ func CreationHandler(store Conversation, appURL string) linetransport.Handler {
 		if res.ID != "" {
 			resultText := res.Text
 			if res.Kind == "organization" {
-				resultText += "\n\n邀請成員時，請傳送：\n邀請加入 " + res.ID
+				resultText += "\n\n邀請成員時，請傳送：\n邀請加入 " + res.ID + " 帳戶名稱"
 			}
 			link, e := url.Parse(appURL)
 			if e == nil && link.Scheme == "https" && link.Host != "" {

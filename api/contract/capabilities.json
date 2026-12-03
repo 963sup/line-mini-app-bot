@@ -244,9 +244,106 @@
       "adapter": "backend/internal/bootstrap/delivery.go",
       "core": "backend/internal/bootstrap/delivery.go",
       "specification": "docs/operations/cloud_run.md"
+    },
+    "audit": {
+      "contract": "audit/log.yaml",
+      "adapter": "backend/internal/business/audit/internal/adapter/http/query.go",
+      "core": "backend/internal/business/audit/query.go",
+      "specification": "docs/design/audit_log.md"
+    },
+    "project.access": {
+      "contract": "project/access.yaml",
+      "adapter": "backend/internal/business/project/internal/adapter/http/access.go",
+      "core": "backend/internal/business/project/internal/adapter/firestore/access.go",
+      "specification": "docs/design/project.md"
     }
   },
   "operations": [
+    {
+      "operationId": "getRepositoryVisibility",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/repositories/{id}/visibility",
+      "owner": "repository",
+      "adapter": "backend/internal/business/repository/internal/adapter/http/visibility.go",
+      "handler": "GetRepositoryVisibility",
+      "core": "backend/internal/business/repository/internal/adapter/firestore/visibility.go",
+      "specification": "docs/design/repository.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/VisibilityEditor.tsx"
+      ]
+    },
+    {
+      "operationId": "updateRepositoryVisibility",
+      "audience": "public",
+      "method": "PATCH",
+      "path": "/api/v1/repositories/{id}/visibility",
+      "owner": "repository",
+      "adapter": "backend/internal/business/repository/internal/adapter/http/visibility.go",
+      "handler": "UpdateRepositoryVisibility",
+      "core": "backend/internal/business/repository/internal/adapter/firestore/visibility.go",
+      "specification": "docs/design/repository.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/VisibilityEditor.tsx"
+      ]
+    },
+    {
+      "operationId": "listRepositoryTeamGrantOptions",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/repositories/{id}/team-grants",
+      "owner": "repository",
+      "adapter": "backend/internal/business/repository/internal/adapter/http/team_grants.go",
+      "handler": "ListRepositoryTeamGrantOptions",
+      "core": "backend/internal/business/repository/internal/adapter/firestore/team_grants.go",
+      "specification": "docs/design/repository.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/TeamGrantEditor.tsx"
+      ]
+    },
+    {
+      "operationId": "listTeamRepositories",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/teams/{teamId}/repositories",
+      "owner": "repository",
+      "adapter": "backend/internal/business/repository/internal/adapter/http/team_grants.go",
+      "handler": "ListTeamRepositories",
+      "core": "backend/internal/business/repository/internal/adapter/firestore/team_grants.go",
+      "specification": "docs/design/repository.md",
+      "consumers": [
+        "frontend/miniapp/src/business/team/TeamRepositories.tsx"
+      ]
+    },
+    {
+      "operationId": "setRepositoryTeamGrant",
+      "audience": "public",
+      "method": "PUT",
+      "path": "/api/v1/repositories/{id}/team-grants/{teamId}",
+      "owner": "repository",
+      "adapter": "backend/internal/business/repository/internal/adapter/http/team_grants.go",
+      "handler": "SetRepositoryTeamGrant",
+      "core": "backend/internal/business/repository/internal/adapter/firestore/team_grants.go",
+      "specification": "docs/design/repository.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/TeamGrantEditor.tsx"
+      ]
+    },
+    {
+      "operationId": "removeRepositoryTeamGrant",
+      "audience": "public",
+      "method": "DELETE",
+      "path": "/api/v1/repositories/{id}/team-grants/{teamId}",
+      "owner": "repository",
+      "adapter": "backend/internal/business/repository/internal/adapter/http/team_grants.go",
+      "handler": "RemoveRepositoryTeamGrant",
+      "core": "backend/internal/business/repository/internal/adapter/firestore/team_grants.go",
+      "specification": "docs/design/repository.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/TeamGrantEditor.tsx",
+        "frontend/miniapp/src/business/team/TeamRepositories.tsx"
+      ]
+    },
     {
       "operationId": "listAttendanceReviewerGroups",
       "audience": "public",
@@ -548,7 +645,8 @@
       "specification": "docs/design/discussion.md",
       "consumers": [
         "frontend/miniapp/src/business/discussion/DiscussionView.tsx",
-        "frontend/miniapp/src/business/project/ProjectItems.tsx"
+        "frontend/miniapp/src/business/project/ProjectItems.tsx",
+        "frontend/miniapp/src/business/repository/PublicCollaboration.tsx"
       ]
     },
     {
@@ -576,7 +674,8 @@
       "core": "backend/internal/business/discussion/internal/application/service.go",
       "specification": "docs/design/discussion.md",
       "consumers": [
-        "frontend/miniapp/src/business/discussion/DiscussionView.tsx"
+        "frontend/miniapp/src/business/discussion/DiscussionView.tsx",
+        "frontend/miniapp/src/business/repository/PublicCollaboration.tsx"
       ]
     },
     {
@@ -604,7 +703,8 @@
       "core": "backend/internal/business/discussion/internal/application/service.go",
       "specification": "docs/design/discussion.md",
       "consumers": [
-        "frontend/miniapp/src/business/discussion/Comments.tsx"
+        "frontend/miniapp/src/business/discussion/Comments.tsx",
+        "frontend/miniapp/src/business/repository/PublicCollaboration.tsx"
       ]
     },
     {
@@ -692,17 +792,31 @@
       ]
     },
     {
-      "operationId": "attachEnterpriseOrganization",
+      "operationId": "getEnterpriseOrganizationAffiliation",
       "audience": "public",
-      "method": "POST",
-      "path": "/api/v1/enterprises/{enterpriseId}/organizations",
+      "method": "GET",
+      "path": "/api/v1/enterprises/{enterpriseId}/organizations/{organizationId}/affiliation",
       "owner": "enterprise",
       "adapter": "backend/internal/business/enterprise/internal/adapter/http/routes.go",
-      "handler": "AttachEnterpriseOrganization",
+      "handler": "GetEnterpriseOrganizationAffiliation",
       "core": "backend/internal/business/enterprise/internal/adapter/firestore/store.go",
       "specification": "docs/design/enterprise.md",
       "consumers": [
-        "frontend/miniapp/src/business/enterprise/Enterprise.tsx"
+        "frontend/miniapp/src/business/enterprise/OrganizationAffiliation.tsx"
+      ]
+    },
+    {
+      "operationId": "setEnterpriseOrganizationAffiliation",
+      "audience": "public",
+      "method": "PUT",
+      "path": "/api/v1/enterprises/{enterpriseId}/organizations/{organizationId}/affiliation",
+      "owner": "enterprise",
+      "adapter": "backend/internal/business/enterprise/internal/adapter/http/routes.go",
+      "handler": "SetEnterpriseOrganizationAffiliation",
+      "core": "backend/internal/business/enterprise/internal/adapter/firestore/store.go",
+      "specification": "docs/design/enterprise.md",
+      "consumers": [
+        "frontend/miniapp/src/business/enterprise/OrganizationAffiliation.tsx"
       ]
     },
     {
@@ -844,7 +958,8 @@
       "specification": "docs/design/issue.md",
       "consumers": [
         "frontend/miniapp/src/business/issue/IssueView.tsx",
-        "frontend/miniapp/src/business/project/ProjectItems.tsx"
+        "frontend/miniapp/src/business/project/ProjectItems.tsx",
+        "frontend/miniapp/src/business/repository/PublicCollaboration.tsx"
       ]
     },
     {
@@ -872,7 +987,8 @@
       "core": "backend/internal/business/issue/internal/domain/entity/issue.go",
       "specification": "docs/design/issue.md",
       "consumers": [
-        "frontend/miniapp/src/business/issue/IssueView.tsx"
+        "frontend/miniapp/src/business/issue/IssueView.tsx",
+        "frontend/miniapp/src/business/repository/PublicCollaboration.tsx"
       ]
     },
     {
@@ -1237,6 +1353,34 @@
       "consumers": []
     },
     {
+      "operationId": "getOrganizationBasePermission",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/organizations/{organizationId}/base-permission",
+      "owner": "organization",
+      "adapter": "backend/internal/business/organization/internal/adapter/http/routes.go",
+      "handler": "GetOrganizationBasePermission",
+      "core": "backend/internal/business/organization/internal/adapter/firestore/base_permission.go",
+      "specification": "docs/design/authorization.md",
+      "consumers": [
+        "frontend/miniapp/src/business/organization/OrganizationPage.tsx"
+      ]
+    },
+    {
+      "operationId": "setOrganizationBasePermission",
+      "audience": "public",
+      "method": "PUT",
+      "path": "/api/v1/organizations/{organizationId}/base-permission",
+      "owner": "organization",
+      "adapter": "backend/internal/business/organization/internal/adapter/http/routes.go",
+      "handler": "SetOrganizationBasePermission",
+      "core": "backend/internal/business/organization/internal/adapter/firestore/base_permission.go",
+      "specification": "docs/design/authorization.md",
+      "consumers": [
+        "frontend/miniapp/src/business/organization/OrganizationPage.tsx"
+      ]
+    },
+    {
       "operationId": "getOrganizationOwners",
       "audience": "public",
       "method": "GET",
@@ -1505,6 +1649,20 @@
       "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
     },
     {
+      "operationId": "getRepositoryOverview",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/repositories/{id}/overview",
+      "owner": "repository",
+      "adapter": "backend/internal/business/repository/internal/adapter/http/routes.go",
+      "handler": "GetRepositoryOverview",
+      "core": "backend/internal/business/repository/internal/adapter/firestore/store.go",
+      "specification": "docs/design/repository.md",
+      "consumers": [
+        "frontend/miniapp/src/pages/repository-overview.tsx"
+      ]
+    },
+    {
       "operationId": "renameRepository",
       "audience": "public",
       "method": "PATCH",
@@ -1543,7 +1701,8 @@
       "core": "backend/internal/business/repository/internal/adapter/firestore/numbering.go",
       "specification": "docs/design/repository.md",
       "consumers": [
-        "frontend/miniapp/src/business/repository/RepositoryContext.tsx"
+        "frontend/miniapp/src/business/repository/RepositoryContext.tsx",
+        "frontend/miniapp/src/pages/repository-overview.tsx"
       ]
     },
     {
@@ -1572,6 +1731,20 @@
       "specification": "docs/design/repository.md",
       "consumers": [
         "frontend/miniapp/src/business/repository/Governance.tsx"
+      ]
+    },
+    {
+      "operationId": "listOrganizationOutsideCollaborators",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/organizations/{organizationId}/outside-collaborators",
+      "owner": "repository",
+      "adapter": "backend/internal/business/repository/internal/adapter/http/collaboration.go",
+      "handler": "ListOrganizationOutsideCollaborators",
+      "core": "backend/internal/business/repository/internal/adapter/firestore/collaboration_governance.go",
+      "specification": "docs/design/repository.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/Collaborations.tsx"
       ]
     },
     {
@@ -1669,6 +1842,7 @@
       "core": "backend/internal/business/label/internal/domain/labels.go",
       "specification": "docs/design/label.md",
       "consumers": [
+        "frontend/miniapp/src/pages/repository-overview.tsx",
         "frontend/miniapp/src/business/repository/labels/Picker.tsx",
         "frontend/miniapp/src/business/repository/labels/RepositoryLabelsView.tsx"
       ]
@@ -1713,7 +1887,8 @@
       "specification": "docs/design/milestone.md",
       "consumers": [
         "frontend/miniapp/src/business/repository/milestones/Picker.tsx",
-        "frontend/miniapp/src/business/repository/milestones/RepositoryMilestonesView.tsx"
+        "frontend/miniapp/src/business/repository/milestones/RepositoryMilestonesView.tsx",
+        "frontend/miniapp/src/business/repository/PublicCollaboration.tsx"
       ]
     },
     {
@@ -1741,7 +1916,8 @@
       "core": "backend/internal/business/milestone/internal/domain/milestone.go",
       "specification": "docs/design/milestone.md",
       "consumers": [
-        "frontend/miniapp/src/business/repository/milestones/RepositoryMilestonesView.tsx"
+        "frontend/miniapp/src/business/repository/milestones/RepositoryMilestonesView.tsx",
+        "frontend/miniapp/src/business/repository/PublicCollaboration.tsx"
       ]
     },
     {
@@ -1822,7 +1998,8 @@
       "owner": "repository.wiki",
       "handler": "ListWikiPages",
       "consumers": [
-        "frontend/miniapp/src/business/repository/wiki/RepositoryWikiView.tsx"
+        "frontend/miniapp/src/business/repository/wiki/RepositoryWikiView.tsx",
+        "frontend/miniapp/src/business/repository/PublicCollaboration.tsx"
       ],
       "core": "backend/internal/business/wiki/internal/domain/wiki.go",
       "adapter": "backend/internal/business/wiki/internal/adapter/http/routes.go",
@@ -1850,7 +2027,8 @@
       "owner": "repository.wiki",
       "handler": "GetWikiPage",
       "consumers": [
-        "frontend/miniapp/src/business/repository/wiki/RepositoryWikiView.tsx"
+        "frontend/miniapp/src/business/repository/wiki/RepositoryWikiView.tsx",
+        "frontend/miniapp/src/business/repository/PublicCollaboration.tsx"
       ],
       "core": "backend/internal/business/wiki/internal/domain/wiki.go",
       "adapter": "backend/internal/business/wiki/internal/adapter/http/routes.go",
@@ -1878,7 +2056,8 @@
       "owner": "repository.wiki",
       "handler": "ListWikiRevisions",
       "consumers": [
-        "frontend/miniapp/src/business/repository/wiki/RepositoryWikiView.tsx"
+        "frontend/miniapp/src/business/repository/wiki/RepositoryWikiView.tsx",
+        "frontend/miniapp/src/business/repository/PublicCollaboration.tsx"
       ],
       "core": "backend/internal/business/wiki/internal/domain/wiki.go",
       "adapter": "backend/internal/business/wiki/internal/adapter/http/routes.go",
@@ -1969,6 +2148,48 @@
       ]
     },
     {
+      "operationId": "setTeamParent",
+      "audience": "public",
+      "method": "PUT",
+      "path": "/api/v1/teams/{teamId}/parent",
+      "owner": "team",
+      "adapter": "backend/internal/business/team/internal/adapter/http/routes.go",
+      "handler": "SetTeamParent",
+      "core": "backend/internal/business/team/internal/adapter/firestore/hierarchy.go",
+      "specification": "docs/design/team.md",
+      "consumers": [
+        "frontend/miniapp/src/business/team/TeamHierarchy.tsx"
+      ]
+    },
+    {
+      "operationId": "removeTeamParent",
+      "audience": "public",
+      "method": "DELETE",
+      "path": "/api/v1/teams/{teamId}/parent",
+      "owner": "team",
+      "adapter": "backend/internal/business/team/internal/adapter/http/routes.go",
+      "handler": "RemoveTeamParent",
+      "core": "backend/internal/business/team/internal/adapter/firestore/hierarchy.go",
+      "specification": "docs/design/team.md",
+      "consumers": [
+        "frontend/miniapp/src/business/team/TeamHierarchy.tsx"
+      ]
+    },
+    {
+      "operationId": "listTeamAncestors",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/teams/{teamId}/ancestors",
+      "owner": "team",
+      "adapter": "backend/internal/business/team/internal/adapter/http/routes.go",
+      "handler": "ListTeamAncestors",
+      "core": "backend/internal/business/team/internal/adapter/firestore/hierarchy.go",
+      "specification": "docs/design/team.md",
+      "consumers": [
+        "frontend/miniapp/src/business/team/TeamHierarchy.tsx"
+      ]
+    },
+    {
       "operationId": "setTeamManagement",
       "audience": "public",
       "method": "PUT",
@@ -2009,6 +2230,315 @@
       "specification": "docs/operations/cloud_run.md",
       "consumers": [
         "scripts/release/promote.py"
+      ]
+    },
+    {
+      "operationId": "listOrganizationInvitations",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/organizations/{organizationId}/invitations",
+      "owner": "membership",
+      "adapter": "backend/internal/business/membership/internal/adapter/http/invitations.go",
+      "handler": "ListOrganizationInvitations",
+      "core": "backend/internal/business/membership/internal/application/invitations.go",
+      "specification": "docs/design/membership.md",
+      "consumers": [
+        "frontend/miniapp/src/business/organization/Invitations.tsx"
+      ]
+    },
+    {
+      "operationId": "createOrganizationInvitation",
+      "audience": "public",
+      "method": "POST",
+      "path": "/api/v1/organizations/{organizationId}/invitations",
+      "owner": "membership",
+      "adapter": "backend/internal/business/membership/internal/adapter/http/invitations.go",
+      "handler": "CreateOrganizationInvitation",
+      "core": "backend/internal/business/membership/internal/application/invitations.go",
+      "specification": "docs/design/membership.md",
+      "consumers": [
+        "frontend/miniapp/src/business/organization/Invitations.tsx"
+      ]
+    },
+    {
+      "operationId": "cancelOrganizationInvitation",
+      "audience": "public",
+      "method": "DELETE",
+      "path": "/api/v1/organizations/{organizationId}/invitations/{invitationId}",
+      "owner": "membership",
+      "adapter": "backend/internal/business/membership/internal/adapter/http/invitations.go",
+      "handler": "CancelOrganizationInvitation",
+      "core": "backend/internal/business/membership/internal/application/invitations.go",
+      "specification": "docs/design/membership.md",
+      "consumers": [
+        "frontend/miniapp/src/business/organization/Invitations.tsx"
+      ]
+    },
+    {
+      "operationId": "acceptInvitation",
+      "audience": "public",
+      "method": "POST",
+      "path": "/api/v1/invitations/accept",
+      "owner": "membership",
+      "adapter": "backend/internal/business/membership/internal/adapter/http/invitations.go",
+      "handler": "AcceptInvitation",
+      "core": "backend/internal/business/membership/internal/application/invitations.go",
+      "specification": "docs/design/membership.md",
+      "consumers": [
+        "frontend/miniapp/src/business/organization/Invitations.tsx"
+      ]
+    },
+    {
+      "operationId": "declineInvitation",
+      "audience": "public",
+      "method": "POST",
+      "path": "/api/v1/invitations/decline",
+      "owner": "membership",
+      "adapter": "backend/internal/business/membership/internal/adapter/http/invitations.go",
+      "handler": "DeclineInvitation",
+      "core": "backend/internal/business/membership/internal/application/invitations.go",
+      "specification": "docs/design/membership.md",
+      "consumers": [
+        "frontend/miniapp/src/business/organization/Invitations.tsx"
+      ]
+    },
+    {
+      "operationId": "listOrganizationAuditLog",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/organizations/{organizationId}/audit-log",
+      "owner": "audit",
+      "adapter": "backend/internal/business/audit/internal/adapter/http/query.go",
+      "core": "backend/internal/business/audit/query.go",
+      "specification": "docs/design/audit_log.md",
+      "handler": "ListOrganizationAuditLog",
+      "consumers": [
+        "frontend/miniapp/src/business/audit/AuditLog.tsx"
+      ]
+    },
+    {
+      "operationId": "listEnterpriseAuditLog",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/enterprises/{enterpriseId}/audit-log",
+      "owner": "audit",
+      "adapter": "backend/internal/business/audit/internal/adapter/http/query.go",
+      "core": "backend/internal/business/audit/query.go",
+      "specification": "docs/design/audit_log.md",
+      "handler": "ListEnterpriseAuditLog",
+      "consumers": [
+        "frontend/miniapp/src/business/audit/AuditLog.tsx"
+      ]
+    },
+    {
+      "operationId": "createRepositoryInvitation",
+      "audience": "public",
+      "method": "POST",
+      "path": "/api/v1/repositories/{repositoryId}/invitations",
+      "owner": "membership",
+      "adapter": "backend/internal/business/membership/internal/adapter/http/repository_invitations.go",
+      "handler": "CreateRepositoryInvitation",
+      "core": "backend/internal/business/membership/internal/application/invitations.go",
+      "specification": "docs/design/membership.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/Collaborations.tsx"
+      ]
+    },
+    {
+      "operationId": "setRepositoryArchive",
+      "audience": "public",
+      "method": "PUT",
+      "path": "/api/v1/repositories/{id}/archive",
+      "owner": "repository",
+      "adapter": "backend/internal/business/repository/internal/adapter/http/routes.go",
+      "handler": "SetRepositoryArchive",
+      "core": "backend/internal/business/repository/internal/adapter/firestore/archive.go",
+      "specification": "docs/design/repository.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/ArchiveEditor.tsx"
+      ]
+    },
+    {
+      "operationId": "getOwnProfile",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/me/profile",
+      "owner": "identity",
+      "adapter": "backend/internal/business/identity/internal/adapter/http/profile.go",
+      "handler": "GetOwnProfile",
+      "core": "backend/internal/business/identity/internal/adapter/firestore/profile.go",
+      "specification": "docs/design/identity.md",
+      "consumers": [
+        "frontend/miniapp/src/identity/AccountSettings.tsx"
+      ]
+    },
+    {
+      "operationId": "putOwnProfile",
+      "audience": "public",
+      "method": "PUT",
+      "path": "/api/v1/me/profile",
+      "owner": "identity",
+      "adapter": "backend/internal/business/identity/internal/adapter/http/profile.go",
+      "handler": "PutOwnProfile",
+      "core": "backend/internal/business/identity/internal/adapter/firestore/profile.go",
+      "specification": "docs/design/identity.md",
+      "consumers": [
+        "frontend/miniapp/src/identity/AccountSettings.tsx"
+      ]
+    },
+    {
+      "operationId": "getPublicProfile",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/profiles/{handle}",
+      "owner": "identity",
+      "adapter": "backend/internal/business/identity/internal/adapter/http/profile.go",
+      "handler": "GetPublicProfile",
+      "core": "backend/internal/business/identity/internal/adapter/firestore/profile.go",
+      "specification": "docs/design/identity.md",
+      "consumers": [
+        "frontend/miniapp/src/identity/PublicProfile.tsx"
+      ]
+    },
+    {
+      "operationId": "getOwnPreferences",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/me/preferences",
+      "owner": "identity",
+      "adapter": "backend/internal/business/identity/internal/adapter/http/profile.go",
+      "handler": "GetOwnPreferences",
+      "core": "backend/internal/business/identity/internal/adapter/firestore/profile.go",
+      "specification": "docs/design/identity.md",
+      "consumers": [
+        "frontend/miniapp/src/identity/AccountSettings.tsx",
+        "frontend/miniapp/src/identity/DisplayPreferences.tsx"
+      ]
+    },
+    {
+      "operationId": "updateOwnPreferences",
+      "audience": "public",
+      "method": "PATCH",
+      "path": "/api/v1/me/preferences",
+      "owner": "identity",
+      "adapter": "backend/internal/business/identity/internal/adapter/http/profile.go",
+      "handler": "UpdateOwnPreferences",
+      "core": "backend/internal/business/identity/internal/adapter/firestore/profile.go",
+      "specification": "docs/design/identity.md",
+      "consumers": [
+        "frontend/miniapp/src/identity/AccountSettings.tsx"
+      ]
+    },
+    {
+      "operationId": "listProjectGrants",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/grants",
+      "owner": "project.access",
+      "adapter": "backend/internal/business/project/internal/adapter/http/access.go",
+      "handler": "ListProjectGrants",
+      "core": "backend/internal/business/project/internal/adapter/firestore/access.go",
+      "specification": "docs/design/project.md",
+      "consumers": [
+        "frontend/miniapp/src/business/project/ProjectAccessEditor.tsx"
+      ]
+    },
+    {
+      "operationId": "setProjectGrant",
+      "audience": "public",
+      "method": "PUT",
+      "path": "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/grants/{subjectType}/{subjectId}",
+      "owner": "project.access",
+      "adapter": "backend/internal/business/project/internal/adapter/http/access.go",
+      "handler": "SetProjectGrant",
+      "core": "backend/internal/business/project/internal/adapter/firestore/access.go",
+      "specification": "docs/design/project.md",
+      "consumers": [
+        "frontend/miniapp/src/business/project/ProjectAccessEditor.tsx"
+      ]
+    },
+    {
+      "operationId": "removeProjectGrant",
+      "audience": "public",
+      "method": "DELETE",
+      "path": "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/grants/{subjectType}/{subjectId}",
+      "owner": "project.access",
+      "adapter": "backend/internal/business/project/internal/adapter/http/access.go",
+      "handler": "RemoveProjectGrant",
+      "core": "backend/internal/business/project/internal/adapter/firestore/access.go",
+      "specification": "docs/design/project.md",
+      "consumers": [
+        "frontend/miniapp/src/business/project/ProjectAccessEditor.tsx"
+      ]
+    },
+    {
+      "operationId": "setProjectAccess",
+      "audience": "public",
+      "method": "PUT",
+      "path": "/api/v1/owners/{ownerType}/{ownerId}/projects/{id}/access",
+      "owner": "project.access",
+      "adapter": "backend/internal/business/project/internal/adapter/http/access.go",
+      "handler": "SetProjectAccess",
+      "core": "backend/internal/business/project/internal/adapter/firestore/access.go",
+      "specification": "docs/design/project.md",
+      "consumers": [
+        "frontend/miniapp/src/business/project/ProjectAccessEditor.tsx"
+      ]
+    },
+    {
+      "operationId": "createOrganizationAuditExport",
+      "audience": "public",
+      "method": "PUT",
+      "path": "/api/v1/organizations/{organizationId}/audit-exports/{exportId}",
+      "owner": "audit",
+      "adapter": "backend/internal/business/audit/internal/adapter/http/export.go",
+      "core": "backend/internal/business/audit/internal/adapter/firestore/export.go",
+      "specification": "docs/design/audit_log.md",
+      "handler": "CreateOrganizationAuditExport",
+      "consumers": [
+        "frontend/miniapp/src/business/audit/AuditLog.tsx"
+      ]
+    },
+    {
+      "operationId": "downloadOrganizationAuditExport",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/organizations/{organizationId}/audit-exports/{exportId}",
+      "owner": "audit",
+      "adapter": "backend/internal/business/audit/internal/adapter/http/export.go",
+      "core": "backend/internal/business/audit/internal/adapter/firestore/export.go",
+      "specification": "docs/design/audit_log.md",
+      "handler": "DownloadOrganizationAuditExport",
+      "consumers": [
+        "frontend/miniapp/src/business/audit/AuditLog.tsx"
+      ]
+    },
+    {
+      "operationId": "createEnterpriseAuditExport",
+      "audience": "public",
+      "method": "PUT",
+      "path": "/api/v1/enterprises/{enterpriseId}/audit-exports/{exportId}",
+      "owner": "audit",
+      "adapter": "backend/internal/business/audit/internal/adapter/http/export.go",
+      "core": "backend/internal/business/audit/internal/adapter/firestore/export.go",
+      "specification": "docs/design/audit_log.md",
+      "handler": "CreateEnterpriseAuditExport",
+      "consumers": [
+        "frontend/miniapp/src/business/audit/AuditLog.tsx"
+      ]
+    },
+    {
+      "operationId": "downloadEnterpriseAuditExport",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/enterprises/{enterpriseId}/audit-exports/{exportId}",
+      "owner": "audit",
+      "adapter": "backend/internal/business/audit/internal/adapter/http/export.go",
+      "core": "backend/internal/business/audit/internal/adapter/firestore/export.go",
+      "specification": "docs/design/audit_log.md",
+      "handler": "DownloadEnterpriseAuditExport",
+      "consumers": [
+        "frontend/miniapp/src/business/audit/AuditLog.tsx"
       ]
     }
   ],
@@ -2223,9 +2753,20 @@
       "path": "/api/v1/repositories/{repositoryId}/wiki-pages",
       "owner": "repository.wiki",
       "kind": "resource"
+    },
+    {
+      "entity": "PendingInvitation",
+      "collection": "invitations",
+      "path": "/api/v1/organizations/{organizationId}/invitations",
+      "owner": "membership",
+      "kind": "projection"
     }
   ],
   "namingExceptions": {
+    "/api/v1/repositories/{id}/visibility": "Versioned visibility settings for a repository.",
+    "/api/v1/repositories/{id}/team-grants": "Current grants and eligible team choices for a repository.",
+    "/api/v1/teams/{teamId}/repositories": "Computed repository grants for an organization Team.",
+    "/api/v1/repositories/{id}/team-grants/{teamId}": "Direct repository grant scoped to one team.",
     "/api/v1/attendance/daily-headcount": "Read-only attendance aggregate scoped to one authorized group and work date.",
     "/api/v1/attendance/launch": "Existing launch exchange, not a resource collection.",
     "/api/v1/attendance/monthly": "Existing deprecated monthly query.",
@@ -2242,9 +2783,16 @@
     "/api/v1/session": "Existing session singleton; keep public compatibility.",
     "/api/v1/session/refresh": "Existing session action.",
     "/api/v1/teams/{teamId}/line-binding": "Singleton LINE chat link for a Team.",
+    "/api/v1/teams/{teamId}/parent": "Singleton parent relationship for an organization Team.",
+    "/api/v1/teams/{teamId}/ancestors": "Computed ancestry of an organization Team.",
     "/api/v1/teams/{teamId}/management": "Singleton management scope of a LINE team.",
     "/internal/summary": "Existing internal worker action; do not rename task URL.",
-    "/internal/delivery": "Authenticated scheduled recovery"
+    "/internal/delivery": "Authenticated scheduled recovery",
+    "/api/v1/invitations/accept": "Recipient accepts an invitation by secret in the request body; the scope is derived from its stored record.",
+    "/api/v1/invitations/decline": "Recipient declines an invitation by secret in the request body; the scope is derived from its stored record.",
+    "/api/v1/me/profile": "Authenticated account profile singleton.",
+    "/api/v1/me/preferences": "Authenticated account display preferences singleton.",
+    "/api/v1/profiles/{handle}": "Current public profile projection, addressed by a unique handle or retained alias."
   },
   "diagnostics": [
     {

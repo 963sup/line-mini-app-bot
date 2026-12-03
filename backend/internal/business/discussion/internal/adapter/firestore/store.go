@@ -3,6 +3,7 @@ package firestore
 import (
 	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization"
 	"github.com/963sup/line-mini-app-bot/internal/business/discussion"
+	"github.com/963sup/line-mini-app-bot/internal/business/identity"
 	"github.com/963sup/line-mini-app-bot/internal/business/label"
 	"github.com/963sup/line-mini-app-bot/internal/business/repository"
 )
@@ -31,6 +32,7 @@ type Numberer interface {
 	CreateNumberedResource(context.Context, repository.NumberedCreation, func(context.Context, *firestore.Transaction, repository.NumberedResource) error) (repository.NumberedResource, error)
 }
 type Store struct {
+	Byline           func(*firestore.Transaction, string, string) (*identity.Attribution, error)
 	AllowsRepository func(*firestore.Transaction, string, string, string, auth.RepositoryPermission) (bool, error)
 	Client           *firestore.Client
 	ChannelID        string
@@ -116,12 +118,24 @@ func (s *Store) Get(ctx context.Context, scope repository.ContentScope, actor, i
 		return result, discussionport.ErrUnavailable
 	}
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		if err := s.requirePermission(tx, scope, actor, auth.ViewRepository); err != nil {
+		if err := s.requirePermission(tx, scope, actor, auth.ViewRepositoryCollaboration); err != nil {
 			return err
 		}
 		snap, err := tx.Get(s.repositoryRef(scope.ID).Collection("discussions").Doc(id))
 		result, err = decode(snap, err, scope.ID)
-		return err
+		if err != nil {
+			return err
+		}
+
+		result.AudienceOnly = !scope.CanReadProtected
+		if s.Byline != nil {
+			result.Author, err = s.Byline(tx, actor, result.AuthorID)
+			if err != nil {
+				return err
+			}
+			repository.RecordByline(ctx, result.AuthorID, result.Author)
+		}
+		return nil
 	}, firestore.ReadOnly)
 	return result, err
 }
@@ -153,40 +167,49 @@ func (s *Store) List(ctx context.Context, scope repository.ContentScope, actor s
 	if c.Number != 0 {
 		q = q.StartAfter(c.Number)
 	}
-	var docs []*firestore.DocumentSnapshot
+
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		if err := s.requirePermission(tx, scope, actor, auth.ViewRepository); err != nil {
+		if err := s.requirePermission(tx, scope, actor, auth.ViewRepositoryCollaboration); err != nil {
 			return err
 		}
-		snapshots, err := tx.Documents(q.Limit(21)).GetAll()
-		docs = snapshots
-		return err
+		docs, err := tx.Documents(q.Limit(21)).GetAll()
+		if err != nil {
+			return err
+		}
+
+		result = discussion.Page{Items: []discussion.Discussion{}}
+		more := len(docs) > 20
+		if more {
+			docs = docs[:20]
+		}
+		for _, snap := range docs {
+			i, err := decode(snap, nil, scope.ID)
+			if err != nil {
+				return err
+			}
+			c = cursor{Scope: scopeKey, Number: i.Number}
+			if strings.Contains(strings.ToLower(i.Title), strings.ToLower(f.Query)) {
+				i.AudienceOnly = !scope.CanReadProtected
+				if s.Byline != nil {
+					i.Author, err = s.Byline(tx, actor, i.AuthorID)
+					if err != nil {
+						return err
+					}
+					repository.RecordByline(ctx, i.AuthorID, i.Author)
+				}
+				result.Items = append(result.Items, i)
+			}
+		}
+		if more {
+			b, err := json.Marshal(c)
+			if err != nil {
+				return err
+			}
+			result.NextCursor = base64.RawURLEncoding.EncodeToString(b)
+		}
+		return nil
 	}, firestore.ReadOnly)
-	if err != nil {
-		return result, err
-	}
-	more := len(docs) > 20
-	if more {
-		docs = docs[:20]
-	}
-	for _, snap := range docs {
-		i, err := decode(snap, nil, scope.ID)
-		if err != nil {
-			return discussion.Page{}, err
-		}
-		c = cursor{Scope: scopeKey, Number: i.Number}
-		if strings.Contains(strings.ToLower(i.Title), strings.ToLower(f.Query)) {
-			result.Items = append(result.Items, i)
-		}
-	}
-	if more {
-		b, err := json.Marshal(c)
-		if err != nil {
-			return discussion.Page{}, err
-		}
-		result.NextCursor = base64.RawURLEncoding.EncodeToString(b)
-	}
-	return result, nil
+	return result, err
 }
 
 func (s *Store) Create(ctx context.Context, repo repository.ContentScope, actorID, idempotencyKey string, content discussion.Content) (result discussion.Discussion, err error) {

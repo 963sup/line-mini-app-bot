@@ -4,7 +4,7 @@ import "github.com/963sup/line-mini-app-bot/internal/business/organization"
 
 import "testing"
 
-func TestAttachEnterprise(t *testing.T) {
+func TestCheckAffiliationOwner(t *testing.T) {
 	for _, tc := range []struct {
 		name, actor, current string
 		disabled             bool
@@ -18,9 +18,8 @@ func TestAttachEnterprise(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			org := Organization{EnterpriseID: tc.current, Disabled: tc.disabled}
-			got, err := org.AttachForOwner(tc.actor, "owner", "enterprise")
-			if err != tc.want || err == nil && got.EnterpriseID != "enterprise" || err != nil && got.EnterpriseID != tc.current {
-				t.Fatalf("enterprise ID %q, error %v", got.EnterpriseID, err)
+			if err := org.CheckAffiliationOwner(tc.actor, []string{"owner"}, "enterprise"); err != tc.want {
+				t.Fatalf("got %v, want %v", err, tc.want)
 			}
 		})
 	}

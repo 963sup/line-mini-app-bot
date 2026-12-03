@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"cloud.google.com/go/firestore"
+	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization"
 	"github.com/963sup/line-mini-app-bot/internal/business/enterprise"
 	"github.com/963sup/line-mini-app-bot/internal/business/internal/adapter/governancehttp"
 	"github.com/963sup/line-mini-app-bot/internal/business/organization"
@@ -65,20 +66,28 @@ func (o *Organization) Create(ctx context.Context, actor, name string) (string, 
 	return created.ID, nil
 }
 
-func (o *Organization) OwnedOrganizations(ctx context.Context, actor string) ([]string, error) {
-	return o.store.OwnedOrganizations(ctx, actor)
+func (o *Organization) RepositoryOrganizations(ctx context.Context, actor string) ([]string, error) {
+	return o.store.RepositoryOrganizations(ctx, actor)
 }
 
 func (o *Organization) FormalOwners(tx *firestore.Transaction, root *firestore.DocumentRef, id string) ([]string, error) {
 	return o.store.FormalOwners(tx, root, id)
 }
 
+func (o *Organization) BaseRepositoryRole(tx *firestore.Transaction, root *firestore.DocumentRef, id, actor string) (auth.RepositoryRole, error) {
+	return o.store.BaseRepositoryRole(tx, root, id, actor)
+}
+
 func (o *Organization) VisibleTo(tx *firestore.Transaction, root *firestore.DocumentRef, id, actor string) (bool, error) {
 	return o.store.VisibleTo(tx, root, id, actor)
 }
 
-func (o *Organization) AttachEnterprise(tx *firestore.Transaction, root *firestore.DocumentRef, actor, organizationID, enterpriseID string) error {
-	return o.store.AttachEnterprise(tx, root, actor, organizationID, enterpriseID)
+func (o *Organization) EnterpriseAudienceRevision(tx *firestore.Transaction, root *firestore.DocumentRef, id, actor string) (int64, error) {
+	return o.store.EnterpriseAudienceRevision(tx, root, id, actor)
+}
+
+func (o *Organization) EnterpriseAffiliation(tx *firestore.Transaction, root *firestore.DocumentRef, actor, organizationID, enterpriseID string, change *enterprise.AffiliationChange) (*enterprise.OrganizationAffiliation, error) {
+	return o.store.EnterpriseAffiliation(tx, root, actor, organizationID, enterpriseID, change)
 }
 
 func (o *Organization) EnterpriseOrganizations(tx *firestore.Transaction, root *firestore.DocumentRef, actor, enterpriseID string, admin bool) ([]enterprise.Link, []enterprise.Link, error) {
@@ -99,4 +108,8 @@ func (o *Organization) EffectiveOwners(tx *firestore.Transaction, root *firestor
 
 func (o *Organization) RemoveDepartingOwner(tx *firestore.Transaction, root *firestore.DocumentRef, id, actor, target string) error {
 	return o.store.RemoveDepartingOwner(tx, root, id, actor, target)
+}
+
+func (o *Organization) BaseRepositoryGrant(tx *firestore.Transaction, root *firestore.DocumentRef, id, actor string) (auth.RepositoryRole, int64, error) {
+	return o.store.BaseRepositoryGrant(tx, root, id, actor)
 }

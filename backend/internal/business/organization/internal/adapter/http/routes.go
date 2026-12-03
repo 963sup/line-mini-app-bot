@@ -1,6 +1,7 @@
 package organizationhttp
 
 import (
+	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization"
 	"github.com/963sup/line-mini-app-bot/internal/business/membership"
 	"github.com/963sup/line-mini-app-bot/internal/business/organization"
 	organizationdto "github.com/963sup/line-mini-app-bot/internal/business/organization/internal/application/dto"
@@ -19,6 +20,8 @@ import (
 type Store interface {
 	Context(ctx context.Context, user string, preference string, write bool) (*organizationdto.Context, error)
 	Create(ctx context.Context, user string, name string) (*organizationentity.Organization, error)
+	GetBasePermission(ctx context.Context, id, actor string) (*organizationdto.BasePermission, error)
+	SetBasePermission(ctx context.Context, id, actor string, role auth.RepositoryRole, version int64) (*organizationdto.BasePermission, error)
 	GetOwners(ctx context.Context, id string, actor string) (*organizationdto.OwnerGovernance, error)
 	SetOwner(ctx context.Context, id string, actor string, memberRef string, revision int64, promote bool) error
 }
@@ -57,6 +60,31 @@ func (h Handler) CreateOrganization(w http.ResponseWriter, r *http.Request) {
 
 func ErrorResponses() governancehttp.ErrorResponses {
 	return governancehttp.ResourceErrors(organization.ErrInvalid, organization.ErrNotFound, organization.ErrConflict)
+}
+
+func (h Handler) GetOrganizationBasePermission(w http.ResponseWriter, r *http.Request, organizationID string) {
+	w.Header().Set("Cache-Control", "no-store")
+	h.ErrorResponses.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, actor string) (any, error) {
+		return basePermissionResponse(h.Store.GetBasePermission(ctx, organizationID, actor))
+	})
+}
+
+func (h Handler) SetOrganizationBasePermission(w http.ResponseWriter, r *http.Request, organizationID string) {
+	w.Header().Set("Cache-Control", "no-store")
+	h.ErrorResponses.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, actor string) (any, error) {
+		var input publicapi.OrganizationBasePermissionUpdate
+		if err := governancehttp.Decode(r, w, &input); err != nil {
+			return nil, err
+		}
+		return basePermissionResponse(h.Store.SetBasePermission(ctx, organizationID, actor, auth.RepositoryRole(input.Role), input.ExpectedVersion))
+	})
+}
+
+func basePermissionResponse(state *organizationdto.BasePermission, err error) (any, error) {
+	if err != nil {
+		return nil, err
+	}
+	return publicapi.OrganizationBasePermission{Role: publicapi.OrganizationBaseRole(state.Role), Version: state.Version}, nil
 }
 
 func (h Handler) GetOrganizationOwners(w http.ResponseWriter, r *http.Request, organizationID string) {

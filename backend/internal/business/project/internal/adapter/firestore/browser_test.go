@@ -51,10 +51,11 @@ func TestProjectSettingsBrowserRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := &projectdb.Store{Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel, OrganizationVisible: orgs.VisibleTo}
+	collaborator := uuid.NewString()
+	store := &projectdb.Store{Access: projectAccessFixture(t, client, actor, collaborator), Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel, OrganizationVisible: orgs.VisibleTo}
 	repos := repocomposition.New(client, channel, repocomposition.Dependencies{})
 	mux := http.NewServeMux()
-	projecthttp.Register(mux, &projectapp.Service{AuthorizeOrganization: store.AuthorizeOrganization, Store: store, Sources: projectsource.Sources{Lookup: repos.LookupVisibleReference}}, auth{})
+	projecthttp.Register(mux, &projectapp.Service{ChangeAccess: store.ChangeAccess, AuthorizeOrganization: store.AuthorizeOrganization, Store: store, Sources: projectsource.Sources{Lookup: repos.LookupVisibleReference}}, auth{})
 	repocomposition.Register(mux, repos, auth{})
 	organizations := orgs
 	orgcomposition.Register(mux, auth{}, orgcomposition.ErrorResponses(), organizations)
@@ -64,7 +65,7 @@ func TestProjectSettingsBrowserRoundTrip(t *testing.T) {
 	mux.Handle("/", http.FileServer(http.Dir(out)))
 	server := httptest.NewServer(mux)
 	defer server.Close()
-	cmd := exec.CommandContext(ctx, "python3", "testdata/project_browser.py", server.URL, actor, org)
+	cmd := exec.CommandContext(ctx, "python3", "testdata/project_browser.py", server.URL, actor, org, collaborator)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, output)
 	}

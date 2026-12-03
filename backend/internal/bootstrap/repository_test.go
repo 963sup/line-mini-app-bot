@@ -276,7 +276,7 @@ func (actor repositoryTestActor) Authenticate(http.ResponseWriter, *http.Request
 	return string(actor), "", true
 }
 
-func TestExploreDiscoveryDoesNotGrantRepositoryAccess(t *testing.T) {
+func TestExploreVisibilityDoesNotGrantProtectedRepositoryAccess(t *testing.T) {
 	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
 		t.Skip("requires Firestore emulator")
 	}
@@ -301,11 +301,11 @@ func TestExploreDiscoveryDoesNotGrantRepositoryAccess(t *testing.T) {
 		}
 	}
 	repositories := root.Collection("repositories")
-	if _, err := repositories.Doc(visible).Update(ctx, []firestore.Update{{Path: "discoverable", Value: true}}); err != nil {
+	if _, err := repositories.Doc(visible).Update(ctx, []firestore.Update{{Path: "visibility", Value: "public"}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := repositories.Doc(inactive).Update(ctx, []firestore.Update{
-		{Path: "discoverable", Value: true}, {Path: "status", Value: "INACTIVE"},
+		{Path: "visibility", Value: "public"}, {Path: "status", Value: "INACTIVE"},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -324,7 +324,7 @@ func TestExploreDiscoveryDoesNotGrantRepositoryAccess(t *testing.T) {
 	if detail.Code != http.StatusNotFound {
 		t.Fatalf("discovered repository detail status = %d, want 404: %s", detail.Code, detail.Body)
 	}
-	if _, err := repositories.Doc(visible).Update(ctx, []firestore.Update{{Path: "discoverable", Value: false}}); err != nil {
+	if _, err := repositories.Doc(visible).Update(ctx, []firestore.Update{{Path: "visibility", Value: "private"}}); err != nil {
 		t.Fatal(err)
 	}
 	withdrawn := httptest.NewRecorder()
@@ -374,7 +374,7 @@ func TestIssueAndMilestoneRoleRevocation(t *testing.T) {
 	}
 	setRole := func(role authorizationdomain.RepositoryRole) {
 		t.Helper()
-		if err := store.SetCollaboration(ctx, rid, owner, actor, role); err != nil {
+		if err := repocomposition.SeedTestCollaboration(t, ctx, store.client, store.channel, rid, actor, role); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -403,6 +403,10 @@ func TestIssueAndMilestoneRoleRevocation(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(preserved, item) {
 		t.Fatalf("non-author changed issue: %+v %v", preserved, err)
 	}
+	ownerViewBeforeRevocation, err := issues.Get(ctx, owner, rid, authored.ID)
+	if err != nil || !ownerViewBeforeRevocation.CanViewAssignee || authored.CanViewAssignee {
+		t.Fatalf("unexpected owner/reader assignment visibility: %v", err)
+	}
 	otherRepository := strings.Repeat("2", 32)
 	if err := store.CreateRepository(ctx, actor, otherRepository, "other", "USER", actor, "fixture-"+otherRepository); err != nil {
 		t.Fatal(err)
@@ -411,7 +415,7 @@ func TestIssueAndMilestoneRoleRevocation(t *testing.T) {
 	setRole("")
 	editBody(rid, authored.ID, authored.Version, 404)
 	preserved, err = issues.Get(ctx, owner, rid, authored.ID)
-	if err != nil || !reflect.DeepEqual(preserved, authored) {
+	if err != nil || !reflect.DeepEqual(preserved, ownerViewBeforeRevocation) {
 		t.Fatalf("revoked author changed issue: %+v %v", preserved, err)
 	}
 	setRole("read")
@@ -578,6 +582,8 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 	const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	const actor = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	const org = "11111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	const colleague = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+	seedRepositoryTestAccounts(t, client, owner, actor, colleague)
 	channel := client.Collection("channels").NewDoc().ID
 	deps := repositoryDependencies(client, channel, orgcomposition.New(client, channel, orgcomposition.Dependencies{ParentIDs: membershipdb.ParentIDs}))
 	deps.FormalOwners = func(_ *firestore.Transaction, _ *firestore.DocumentRef, id string) ([]string, error) {
@@ -655,7 +661,7 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 				t.Fatal(err)
 			}
 			if tc.role != "" {
-				if err := store.SetCollaboration(ctx, rid, owner, actor, tc.role); err != nil {
+				if err := repocomposition.SeedTestCollaboration(t, ctx, store.client, store.channel, rid, actor, tc.role); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -877,11 +883,11 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 							}
 						}
 						stable := snapshot()
-						if err := store.SetCollaboration(ctx, rid, owner, actor, ""); err != nil {
+						if err := repocomposition.SeedTestCollaboration(t, ctx, store.client, store.channel, rid, actor, ""); err != nil {
 							t.Fatal(err)
 						}
 						callFor(rid, http.MethodPost, op.path, op.body, http.StatusNotFound)
-						if err := store.SetCollaboration(ctx, rid, owner, actor, tc.role); err != nil {
+						if err := repocomposition.SeedTestCollaboration(t, ctx, store.client, store.channel, rid, actor, tc.role); err != nil {
 							t.Fatal(err)
 						}
 						if _, err := repositoryRef.Update(ctx, []firestore.Update{{Path: "status", Value: "INACTIVE"}}); err != nil {
@@ -987,7 +993,7 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 						if _, err := repositoryRef.Update(ctx, []firestore.Update{{Path: "status", Value: "ACTIVE"}}); err != nil {
 							t.Fatal(err)
 						}
-						if err := store.SetCollaboration(ctx, rid, owner, actor, ""); err != nil {
+						if err := repocomposition.SeedTestCollaboration(t, ctx, store.client, store.channel, rid, actor, ""); err != nil {
 							t.Fatal(err)
 						}
 						call(rid, test.parent, key, test.name, http.StatusNotFound)
@@ -995,7 +1001,7 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 						if !reflect.DeepEqual(stable, snapshot()) {
 							t.Fatal("inactive or revoked create wrote data")
 						}
-						if err := store.SetCollaboration(ctx, rid, owner, actor, tc.role); err != nil {
+						if err := repocomposition.SeedTestCollaboration(t, ctx, store.client, store.channel, rid, actor, tc.role); err != nil {
 							t.Fatal(err)
 						}
 					})
@@ -1037,7 +1043,7 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 				}
 			}
 			t.Run("discussion_mutations", func(t *testing.T) {
-				if err := store.SetCollaboration(ctx, rid, owner, actor, "write"); err != nil {
+				if err := repocomposition.SeedTestCollaboration(t, ctx, store.client, store.channel, rid, actor, "write"); err != nil {
 					t.Fatal(err)
 				}
 				post, err := topics.Create(ctx, actor, rid, "matrix-authored-discussion", discussion.Content{Title: "authored"})
@@ -1052,7 +1058,7 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if err := store.SetCollaboration(ctx, rid, owner, actor, tc.role); err != nil {
+				if err := repocomposition.SeedTestCollaboration(t, ctx, store.client, store.channel, rid, actor, tc.role); err != nil {
 					t.Fatal(err)
 				}
 
@@ -1163,14 +1169,14 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 						if _, err := repositoryRef.Update(ctx, []firestore.Update{{Path: "status", Value: "ACTIVE"}}); err != nil {
 							t.Fatal(err)
 						}
-						if err := store.SetCollaboration(ctx, rid, owner, actor, ""); err != nil {
+						if err := repocomposition.SeedTestCollaboration(t, ctx, store.client, store.channel, rid, actor, ""); err != nil {
 							t.Fatal(err)
 						}
 						callFor(rid, "PATCH", action.path, action.payload(version), 404)
 						if !reflect.DeepEqual(stable, beforeWrites()) {
 							t.Fatal("stale, inactive or revoked change wrote discussion data")
 						}
-						if err := store.SetCollaboration(ctx, rid, owner, actor, tc.role); err != nil {
+						if err := repocomposition.SeedTestCollaboration(t, ctx, store.client, store.channel, rid, actor, tc.role); err != nil {
 							t.Fatal(err)
 						}
 					})
@@ -1238,7 +1244,7 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 			})
 
 			t.Run("object_mutation_matrix", func(t *testing.T) {
-				if err := store.SetCollaboration(ctx, rid, owner, actor, authorizationdomain.RoleWrite); err != nil {
+				if err := repocomposition.SeedTestCollaboration(t, ctx, store.client, store.channel, rid, actor, authorizationdomain.RoleWrite); err != nil {
 					t.Fatal(err)
 				}
 				type change struct {
@@ -1261,7 +1267,7 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 					}
 					cases[i].item = item
 				}
-				if err := store.SetCollaboration(ctx, rid, owner, actor, tc.role); err != nil {
+				if err := repocomposition.SeedTestCollaboration(t, ctx, store.client, store.channel, rid, actor, tc.role); err != nil {
 					t.Fatal(err)
 				}
 				canWrite := tc.role == "write" || tc.role == "maintain" || tc.role == "admin"
@@ -1369,12 +1375,12 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 						if _, err := repositoryRef.Update(ctx, []firestore.Update{{Path: "status", Value: "ACTIVE"}}); err != nil {
 							t.Fatal(err)
 						}
-						if err := store.SetCollaboration(ctx, rid, owner, actor, ""); err != nil {
+						if err := repocomposition.SeedTestCollaboration(t, ctx, store.client, store.channel, rid, actor, ""); err != nil {
 							t.Fatal(err)
 						}
 						call("PATCH", path, body(1), false)
 						call("PATCH", path, body(version), false)
-						if err := store.SetCollaboration(ctx, rid, owner, actor, tc.role); err != nil {
+						if err := repocomposition.SeedTestCollaboration(t, ctx, store.client, store.channel, rid, actor, tc.role); err != nil {
 							t.Fatal(err)
 						}
 						if !reflect.DeepEqual(afterUpdate, snapshot()) {
@@ -1412,8 +1418,7 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 					}
 				}
 			}
-			const colleague = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
-			if err := store.SetCollaboration(ctx, rid, owner, colleague, authorizationdomain.RoleRead); err != nil {
+			if err := repocomposition.SeedTestCollaboration(t, ctx, store.client, store.channel, rid, colleague, authorizationdomain.RoleRead); err != nil {
 				t.Fatal(err)
 			}
 			assignmentBody := func(target string, version int64) string {
@@ -1483,14 +1488,14 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 					t.Fatal(err)
 				}
 				if tc.role == authorizationdomain.RoleTriage && (change.labels != nil || change.milestone != nil) {
-					if err := store.SetCollaboration(ctx, rid, owner, actor, ""); err != nil {
+					if err := repocomposition.SeedTestCollaboration(t, ctx, store.client, store.channel, rid, actor, ""); err != nil {
 						t.Fatal(err)
 					}
 					call("PATCH", assignPath, string(body), false)
 					if !reflect.DeepEqual(before, getIssue()) {
 						t.Fatal("revoked classification changed issue")
 					}
-					if err := store.SetCollaboration(ctx, rid, owner, actor, tc.role); err != nil {
+					if err := repocomposition.SeedTestCollaboration(t, ctx, store.client, store.channel, rid, actor, tc.role); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -1508,12 +1513,12 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 					t.Fatalf("unexpected issue after %s: %+v", body, after)
 				}
 			}
-			if err := store.SetCollaboration(ctx, rid, owner, colleague, ""); err != nil {
+			if err := repocomposition.SeedTestCollaboration(t, ctx, store.client, store.channel, rid, colleague, ""); err != nil {
 				t.Fatal(err)
 			}
 			before := getIssue()
 			call("PATCH", assignPath, assignmentBody(colleague, before.Version), false)
-			if err := store.SetCollaboration(ctx, rid, owner, actor, ""); err != nil {
+			if err := repocomposition.SeedTestCollaboration(t, ctx, store.client, store.channel, rid, actor, ""); err != nil {
 				t.Fatal(err)
 			}
 			scope, err := store.ContentScope(ctx, owner, rid)
@@ -1601,6 +1606,7 @@ func TestOrganizationOwnerRepositoryListAfterTransfer(t *testing.T) {
 	const previous = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	const successor = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	const org = "11111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	seedRepositoryTestAccounts(t, client, previous, successor)
 	state := root.Collection("resourceMembershipStates").Doc(firestorekey.Encode("organization", org))
 	err = client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		if err := tx.Create(root.Collection("organizations").Doc(org), map[string]any{"disabled": false}); err != nil {
@@ -1706,6 +1712,7 @@ func TestRepositoryCreationOwnershipMatrix(t *testing.T) {
 	const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	const successor = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	const foreign = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+	seedRepositoryTestAccounts(t, client, owner, successor, foreign)
 	members := newMembershipStore(client, root.ID)
 	owners := orgcomposition.New(client, root.ID, orgcomposition.Dependencies{
 		ParentIDs: membershipdb.ParentIDs, OrganizationMember: members.OrganizationMember, OpenOrganization: membershipdb.OpenOrganization,
@@ -1892,13 +1899,13 @@ func TestRepositoryCreationOwnershipMatrix(t *testing.T) {
 		if denied.Code != 404 || missing.Code != 404 || denied.Body.String() != missing.Body.String() {
 			t.Fatalf("private namespace leaked existence: denied=%d %s missing=%d %s", denied.Code, denied.Body, missing.Code, missing.Body)
 		}
-		if err := store.SetCollaboration(ctx, resolved.ID, owner, successor, "read"); err != nil {
+		if err := repocomposition.SeedTestCollaboration(t, ctx, store.client, store.channel, resolved.ID, successor, "read"); err != nil {
 			t.Fatal(err)
 		}
 		if got := send(successor, http.MethodGet, path("organization", org), ""); got.Code != 200 {
 			t.Fatalf("granted reader: %d %s", got.Code, got.Body)
 		}
-		if err := store.SetCollaboration(ctx, resolved.ID, owner, successor, ""); err != nil {
+		if err := repocomposition.SeedTestCollaboration(t, ctx, store.client, store.channel, resolved.ID, successor, ""); err != nil {
 			t.Fatal(err)
 		}
 		if got := send(successor, http.MethodGet, path("organization", org), ""); got.Code != 404 || got.Body.String() != missing.Body.String() {
@@ -1996,6 +2003,7 @@ func TestRepositoryCreationOwnershipMatrix(t *testing.T) {
 					_, _ = w.Write([]byte(`{"liffId":"fixture"}`))
 				})
 				mux.HandleFunc("POST /api/v1/session", func(w http.ResponseWriter, _ *http.Request) {
+					http.SetCookie(w, &http.Cookie{Name: "__Host-session", Value: "browser-fixture", Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 					w.Header().Set("Content-Type", "application/json")
 					_, _ = fmt.Fprintf(w, `{"user":{"userId":%q,"displayName":"Fixture"},"csrfToken":%q,"expiresAt":%q}`,
 						owner, strings.Repeat("c", 43), time.Now().UTC().Add(time.Hour).Format(time.RFC3339))
@@ -2216,7 +2224,7 @@ func TestRepositoryBindingHTTPAuthorizationMatrix(t *testing.T) {
 	})
 	for _, role := range []authorizationdomain.RepositoryRole{"read", "triage", "moderate", "write", "maintain", "admin", ""} {
 		t.Run("read-"+string(role), func(t *testing.T) {
-			if err := repos.SetCollaboration(ctx, repoID, owner, delegate, role); err != nil {
+			if err := repocomposition.SeedTestCollaboration(t, ctx, client, root.ID, repoID, delegate, role); err != nil {
 				t.Fatal(err)
 			}
 			unchanged(t, func() {

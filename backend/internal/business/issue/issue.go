@@ -4,6 +4,7 @@ package issue
 import (
 	"context"
 	"errors"
+	"github.com/963sup/line-mini-app-bot/internal/business/identity"
 	"time"
 )
 
@@ -16,6 +17,9 @@ var (
 )
 
 type Issue struct {
+	AudienceOnly                                    bool
+	CanViewAssignee                                 bool
+	Author                                          *identity.Attribution
 	AssigneeID, CloseReason, MilestoneID            string
 	ID, RepositoryID, Title, Body, State, CreatorID string
 	Number, Version                                 int64

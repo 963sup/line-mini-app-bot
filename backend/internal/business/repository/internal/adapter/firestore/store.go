@@ -27,35 +27,46 @@ import (
 )
 
 type Store struct {
+	Byline         func(*firestore.Transaction, string, string) (*identity.Attribution, error)
 	ConsumeBinding func(*firestore.Transaction, *firestore.DocumentRef, authroles.Binding, time.Time, string) error
 
-	OwnedOrganizations    func(context.Context, string) ([]string, error)
-	FormalOwners          func(*firestore.Transaction, *firestore.DocumentRef, string) ([]string, error)
-	ActiveAccount         func(*firestore.Transaction, string) (bool, error)
-	OrganizationVisible   func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
-	CheckResourceLocation func(*firestore.Transaction, *firestore.DocumentRef, repository.NumberedResource) error
-	CountIssues           func(*firestore.Transaction, *firestore.DocumentRef) (repository.IssueCounts, error)
-	CountDiscussions      func(*firestore.Transaction, *firestore.DocumentRef) (int64, error)
-	CountMilestones       func(*firestore.Transaction, *firestore.DocumentRef) (int64, error)
-	CountProjects         func(*firestore.Transaction, string, string, string) (int64, error)
-	Client                *firestore.Client
-	ChannelID             string
+	RepositoryOrganizations    func(context.Context, string) ([]string, error)
+	OrganizationDelegations    func(*firestore.Transaction, *firestore.DocumentRef, string, string) (string, map[string]string, error)
+	BaseRepositoryRole         func(*firestore.Transaction, *firestore.DocumentRef, string, string) (authroles.RepositoryRole, error)
+	EffectiveOwners            func(*firestore.Transaction, *firestore.DocumentRef, string) ([]string, int64, error)
+	FormalOwners               func(*firestore.Transaction, *firestore.DocumentRef, string) ([]string, error)
+	ActiveAccount              func(*firestore.Transaction, string) (bool, error)
+	OrganizationVisible        func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
+	EnterpriseAudienceRevision func(*firestore.Transaction, *firestore.DocumentRef, string, string) (int64, error)
+	RepositoryTeams            func(*firestore.Transaction, *firestore.DocumentRef, string, string) ([]string, error)
+	OrganizationTeamRole       func(*firestore.Transaction, *firestore.DocumentRef, string, string, string) (bool, string, error)
+	RepositoryTeamScope        func(*firestore.Transaction, *firestore.DocumentRef, string) (string, []string, error)
+	TeamCandidates             func(*firestore.Transaction, *firestore.DocumentRef, string) (map[string]string, error)
+	CheckResourceLocation      func(*firestore.Transaction, *firestore.DocumentRef, repository.NumberedResource) error
+	CountIssues                func(*firestore.Transaction, *firestore.DocumentRef) (repository.IssueCounts, error)
+	CountDiscussions           func(*firestore.Transaction, *firestore.DocumentRef) (int64, error)
+	CountMilestones            func(*firestore.Transaction, *firestore.DocumentRef) (int64, error)
+	CountProjects              func(*firestore.Transaction, string, string, string, string) (int64, error)
+	Client                     *firestore.Client
+	ChannelID                  string
 }
 
 type document struct {
-	Discoverable bool             `firestore:"discoverable,omitempty"`
-	ID           string           `firestore:"id"`
-	OwnerType    string           `firestore:"ownerType"`
-	OwnerID      string           `firestore:"ownerId"`
-	Name         string           `firestore:"name"`
-	Slug         string           `firestore:"slug"`
-	Status       string           `firestore:"status"`
-	Version      int64            `firestore:"version"`
-	CreatedAt    time.Time        `firestore:"createdAt"`
-	UpdatedAt    time.Time        `firestore:"updatedAt"`
-	EventAt      time.Time        `firestore:"eventAt"`
-	EventID      string           `firestore:"eventId"`
-	Address      *addressDocument `firestore:"address,omitempty"`
+	ArchiveReason          string                      `firestore:"archiveReason,omitempty"`
+	EnterpriseLinkRevision int64                       `firestore:"enterpriseLinkRevision,omitempty"`
+	Visibility             repositoryentity.Visibility `firestore:"visibility"`
+	ID                     string                      `firestore:"id"`
+	OwnerType              string                      `firestore:"ownerType"`
+	OwnerID                string                      `firestore:"ownerId"`
+	Name                   string                      `firestore:"name"`
+	Slug                   string                      `firestore:"slug"`
+	Status                 string                      `firestore:"status"`
+	Version                int64                       `firestore:"version"`
+	CreatedAt              time.Time                   `firestore:"createdAt"`
+	UpdatedAt              time.Time                   `firestore:"updatedAt"`
+	EventAt                time.Time                   `firestore:"eventAt"`
+	EventID                string                      `firestore:"eventId"`
+	Address                *addressDocument            `firestore:"address,omitempty"`
 }
 
 type addressDocument struct {
@@ -65,7 +76,7 @@ type addressDocument struct {
 }
 
 func (d document) model() repositoryentity.Repository {
-	model := repositoryentity.Repository{ID: d.ID, OwnerType: repositoryentity.OwnerType(d.OwnerType), OwnerID: d.OwnerID, Name: d.Name, Slug: d.Slug, Status: d.Status, Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt}
+	model := repositoryentity.Repository{ID: d.ID, OwnerType: repositoryentity.OwnerType(d.OwnerType), OwnerID: d.OwnerID, Name: d.Name, Slug: d.Slug, Status: d.Status, ArchiveReason: d.ArchiveReason, Visibility: d.Visibility, EnterpriseLinkRevision: d.EnterpriseLinkRevision, Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt}
 	if d.Address != nil {
 		model.Address = &repositoryentity.Address{CountryCode: d.Address.CountryCode, PostalCode: d.Address.PostalCode, AddressLine: d.Address.AddressLine}
 	}
@@ -150,6 +161,9 @@ func decode(snap *firestore.DocumentSnapshot, err error) (repositoryentity.Repos
 		return repositoryentity.Repository{}, err
 	}
 	model := d.model()
+	if !d.Visibility.ValidFor(model.OwnerType) {
+		return repositoryentity.Repository{}, repositoryentity.ErrUnavailable
+	}
 	if !repositoryentity.ValidID(d.ID) || d.ID != snap.Ref.ID || !repositoryentity.ValidTypedOwner(model.OwnerType, d.OwnerID) || d.Version < 1 || !repositoryentity.ValidSlug(d.Slug) || model.Address != nil && !model.Address.Valid() {
 		return repositoryentity.Repository{}, repositoryentity.ErrUnavailable
 	}
@@ -165,11 +179,52 @@ func (s *Store) GetByID(ctx context.Context, id string) (repositoryentity.Reposi
 
 // GetVisible reads repository data and its effective role from one snapshot.
 func (s *Store) GetVisible(ctx context.Context, actor, id string) (repositoryentity.Repository, error) {
-	return s.visible(ctx, actor, id, false)
+	return s.visible(ctx, actor, id, authroles.ViewRepository, false)
 }
 
-func (s *Store) visible(ctx context.Context, actor, id string, includeGroup bool) (result repositoryentity.Repository, err error) {
-	if !repositoryentity.ValidID(id) || !identity.ValidUserID(actor) {
+func (s *Store) GetOverview(ctx context.Context, actor, id string) (repositoryentity.Repository, error) {
+	return s.visible(ctx, actor, id, authroles.ViewRepositoryOverview, false)
+}
+
+// Scope returns only the identifiers needed by a repository-scoped operation.
+func (s *Store) Scope(ctx context.Context, actor, id string, permission authroles.RepositoryPermission) (repository.ContentScope, error) {
+	r, err := s.visible(ctx, actor, id, permission, false)
+	if err != nil {
+		return repository.ContentScope{}, err
+	}
+	repository.SetDisclosureCheck(ctx, func(ctx context.Context, authors map[string]identity.Attribution) error {
+		return s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+			current, err := decode(tx.Get(s.repositoryRef(id)))
+			if err != nil {
+				return err
+			}
+			current, err = s.authorizeVisible(tx, current, actor, permission, false)
+			if err != nil {
+				return err
+			}
+			if current.OwnerID != r.OwnerID || current.OwnerType != r.OwnerType || current.ViewerPermissions&r.ViewerPermissions != r.ViewerPermissions {
+				return repository.ErrNotFound
+			}
+			for author, want := range authors {
+				if s.Byline == nil {
+					return repository.ErrNotFound
+				}
+				got, err := s.Byline(tx, actor, author)
+				if err != nil {
+					return err
+				}
+				if got == nil || *got != want {
+					return repository.ErrNotFound
+				}
+			}
+			return nil
+		}, firestore.ReadOnly)
+	})
+	return repository.ContentScope{ID: r.ID, OwnerID: r.OwnerID, CanReadProtected: r.ViewerPermissions.Allows(authroles.ViewRepository), CanTriage: r.ViewerPermissions.Allows(authroles.TriageIssues)}, nil
+}
+
+func (s *Store) visible(ctx context.Context, actor, id string, permission authroles.RepositoryPermission, includeGroup bool) (result repositoryentity.Repository, err error) {
+	if !repositoryentity.ValidID(id) || actor != "" && !identity.ValidUserID(actor) {
 		return result, repositoryentity.ErrNotFound
 	}
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
@@ -177,21 +232,21 @@ func (s *Store) visible(ctx context.Context, actor, id string, includeGroup bool
 		if err != nil {
 			return err
 		}
-		result, err = s.authorizeVisible(tx, current, actor, includeGroup)
+		result, err = s.authorizeVisible(tx, current, actor, permission, includeGroup)
 		return err
 	}, firestore.ReadOnly)
 	return result, err
 }
 
-func (s *Store) authorizeVisible(tx *firestore.Transaction, current repositoryentity.Repository, actor string, includeGroup bool) (repositoryentity.Repository, error) {
-	if current.Status != "ACTIVE" {
+func (s *Store) authorizeVisible(tx *firestore.Transaction, current repositoryentity.Repository, actor string, permission authroles.RepositoryPermission, includeGroup bool) (repositoryentity.Repository, error) {
+	if !current.ReadableState() {
 		return repositoryentity.Repository{}, repositoryentity.ErrNotFound
 	}
-	_, role, err := s.repositoryRole(tx, current, actor)
+	_, permissions, err := s.repositoryPermissions(tx, current, actor)
 	if err != nil {
 		return repositoryentity.Repository{}, err
 	}
-	if !role.Allows(authroles.ViewRepository) {
+	if !permissions.Allows(permission) {
 		return repositoryentity.Repository{}, repositoryentity.ErrNotFound
 	}
 	if includeGroup {
@@ -200,7 +255,7 @@ func (s *Store) authorizeVisible(tx *firestore.Transaction, current repositoryen
 			return repositoryentity.Repository{}, err
 		}
 	}
-	current.ViewerRole = role
+	current.ViewerPermissions = permissions
 	return current, nil
 }
 
@@ -220,11 +275,11 @@ func (s *Store) CanReadOwned(tx *firestore.Transaction, id, kind, owner, actor s
 	if err != nil {
 		return false, err
 	}
-	if current.OwnerID != owner || current.Status != "ACTIVE" || strings.ToLower(string(current.OwnerType)) != kind {
+	if current.OwnerID != owner || !current.ReadableState() || strings.ToLower(string(current.OwnerType)) != kind {
 		return false, nil
 	}
-	_, role, err := s.repositoryRole(tx, current, actor)
-	return err == nil && role.Allows(authroles.ViewRepository), err
+	_, permissions, err := s.repositoryPermissions(tx, current, actor)
+	return err == nil && permissions.Allows(authroles.ViewRepository), err
 }
 
 func (s *Store) RunAddressChange(ctx context.Context, actor, id string, change repositoryport.AddressChange) (repositoryentity.Repository, error) {
@@ -238,14 +293,14 @@ func (s *Store) RunAddressChange(ctx context.Context, actor, id string, change r
 		if err != nil {
 			return err
 		}
-		_, role, err := s.repositoryRole(tx, current, actor)
+		_, permissions, err := s.repositoryPermissions(tx, current, actor)
 		if err != nil {
 			return err
 		}
-		if current.Status != "ACTIVE" || !role.Allows(authroles.MaintainRepository) {
+		if current.Status != "ACTIVE" || !permissions.Allows(authroles.MaintainRepository) {
 			return repositoryentity.ErrNotFound
 		}
-		current.ViewerRole = role
+		current.ViewerPermissions = permissions
 		updated, err = change(current)
 		if err != nil {
 			return err
@@ -326,8 +381,8 @@ func (s *Store) ListVisible(ctx context.Context, user, value, ownerID string) (r
 		}
 	}
 	queries := []firestore.Query{s.channel().Collection("repositoryUsers").Doc(firestorekey.Digest([]byte(user))).Collection("repositories").Query}
-	if s.OwnedOrganizations != nil {
-		organizations, err := s.OwnedOrganizations(ctx, user)
+	if s.RepositoryOrganizations != nil {
+		organizations, err := s.RepositoryOrganizations(ctx, user)
 		if err != nil {
 			return page, err
 		}
@@ -337,39 +392,46 @@ func (s *Store) ListVisible(ctx context.Context, user, value, ownerID string) (r
 			}
 		}
 	}
-	var ids []string
-	for _, query := range queries {
-		q := query.OrderBy(firestore.DocumentID, firestore.Asc)
-		if c.ID != "" {
-			q = q.StartAfter(c.ID)
+	const size = 10
+	after := c.ID
+	for {
+		var ids []string
+		for _, query := range queries {
+			q := query.OrderBy(firestore.DocumentID, firestore.Asc)
+			if after != "" {
+				q = q.StartAfter(after)
+			}
+			docs, err := q.Limit(size + 1).Documents(ctx).GetAll()
+			if err != nil {
+				return page, err
+			}
+			for _, doc := range docs {
+				ids = append(ids, doc.Ref.ID)
+			}
 		}
-		docs, err := q.Limit(11).Documents(ctx).GetAll()
-		if err != nil {
-			return page, err
+		slices.Sort(ids)
+		ids = slices.Compact(ids)
+		for _, id := range ids[:min(len(ids), size+1)] {
+			after = id
+			r, err := s.visible(ctx, user, id, authroles.ViewRepository, true)
+			if err == repositoryentity.ErrNotFound || err == nil && ownerID != "" && r.OwnerID != ownerID {
+				continue
+			}
+			if err != nil {
+				return page, err
+			}
+			if len(page.Items) == size {
+				b, err := json.Marshal(cursor{Scope: scope, ID: page.Items[size-1].ID})
+				if err != nil {
+					return page, err
+				}
+				page.NextCursor = base64.RawURLEncoding.EncodeToString(b)
+				return page, nil
+			}
+			page.Items = append(page.Items, r)
 		}
-		for _, doc := range docs {
-			ids = append(ids, doc.Ref.ID)
+		if len(ids) <= size {
+			return page, nil
 		}
 	}
-	slices.Sort(ids)
-	ids = slices.Compact(ids)
-	if len(ids) > 10 {
-		b, err := json.Marshal(cursor{Scope: scope, ID: ids[9]})
-		if err != nil {
-			return page, err
-		}
-		page.NextCursor = base64.RawURLEncoding.EncodeToString(b)
-		ids = ids[:10]
-	}
-	for _, id := range ids {
-		r, err := s.visible(ctx, user, id, true)
-		if err == repositoryentity.ErrNotFound || err == nil && ownerID != "" && r.OwnerID != ownerID {
-			continue
-		}
-		if err != nil {
-			return page, err
-		}
-		page.Items = append(page.Items, r)
-	}
-	return page, nil
 }

@@ -10,7 +10,8 @@
           },
           {
             "sessionCookie": []
-          }
+          },
+          {}
         ],
         "parameters": [
           {
@@ -167,7 +168,8 @@
           },
           {
             "sessionCookie": []
-          }
+          },
+          {}
         ],
         "parameters": [
           {
@@ -319,7 +321,6 @@
           "number",
           "title",
           "body",
-          "authorId",
           "version",
           "createdAt",
           "updatedAt",
@@ -349,10 +350,6 @@
             "type": "string",
             "maxLength": 8000
           },
-          "authorId": {
-            "type": "string",
-            "minLength": 1
-          },
           "version": {
             "type": "integer",
             "format": "int64",
@@ -380,6 +377,9 @@
           "canEdit": {
             "type": "boolean",
             "description": "Whether the authenticated actor may edit the content. Writes recheck authorization."
+          },
+          "author": {
+            "$ref": "../identity/identity.yaml#/components/schemas/PublicAttribution"
           }
         }
       },

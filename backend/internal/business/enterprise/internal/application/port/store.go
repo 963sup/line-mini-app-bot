@@ -10,15 +10,14 @@ import (
 type Store interface {
 	CreateEnterprise(context.Context, string, string) (*enterprisecontract.Link, error)
 	Enterprise(context.Context, string, string) (*enterprisedto.Detail, error)
-	RunOrganizationLink(ctx context.Context, id, organization string, apply func(OrganizationLink) (*enterprisecontract.Link, error)) (*enterprisecontract.Link, error)
+	RunOrganizationLink(ctx context.Context, id, organization string, apply func(OrganizationLink) (*enterprisecontract.OrganizationAffiliation, error)) (*enterprisecontract.OrganizationAffiliation, error)
 }
 
 type EnterpriseFacts struct {
-	Name                 string
 	Active, ActorIsOwner bool
 }
 
 type OrganizationLink interface {
 	Enterprise(actor string) (EnterpriseFacts, error)
-	AttachForOwner(actor string) error
+	AffiliationForOwner(actor string, change *enterprisecontract.AffiliationChange) (*enterprisecontract.OrganizationAffiliation, error)
 }

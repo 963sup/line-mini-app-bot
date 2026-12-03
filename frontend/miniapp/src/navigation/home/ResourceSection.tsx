@@ -1,3 +1,5 @@
+import { AccountSettings } from "@/identity/AccountSettings";
+import { PublicProfile } from "@/identity/PublicProfile";
 import { GroupBindingRequest } from "./GroupBindingRequest";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/router";
@@ -137,10 +139,13 @@ export function ResourceSection({ section, group }: { section: string; group: st
   const router = useRouter();
   const [kind, setKind] = useState("repository");
   if (!user) return null;
+  if (section === "account" && typeof router.query.handle === "string")
+    return <PublicProfile key={user.userId + router.query.handle} handle={router.query.handle} />;
   if (section === "account")
     return (
       <PagePanel heading="個人設定">
         <p>{user.displayName}</p>
+        <AccountSettings key={user.userId} />
         <div>
           <p>帳號 ID</p>
           <p className="select-all break-all">{user.userId}</p>

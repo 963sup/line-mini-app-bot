@@ -44,7 +44,7 @@ func TestRepositoryMilestoneLifecycle(t *testing.T) {
 	actor := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	rid, other := strings.Repeat("1", 32), strings.Repeat("2", 32)
 	for _, id := range []string{rid, other} {
-		_, err := channel.Collection("repositories").Doc(id).Create(ctx, map[string]any{"id": id, "slug": "fixture-" + id, "ownerType": "USER", "ownerId": actor, "version": int64(1), "status": "ACTIVE"})
+		_, err := channel.Collection("repositories").Doc(id).Create(ctx, map[string]any{"id": id, "slug": "fixture-" + id, "visibility": "private", "ownerType": "USER", "ownerId": actor, "version": int64(1), "status": "ACTIVE"})
 		if err != nil {
 			t.Fatal(err)
 		}

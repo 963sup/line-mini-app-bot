@@ -16,6 +16,7 @@ import (
 
 	"cloud.google.com/go/firestore"
 
+	"google.golang.org/api/iterator"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -95,22 +96,20 @@ func (s *Store) ListReferences(ctx context.Context, r projectApplicationPort.Sco
 	authorized := make(map[string]projectDomainEntity.Source)
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		result = projectApplicationDto.ReferencePage{Items: []projectDomainEntity.Reference{}}
-		if e := s.checkProjectOwner(tx, r, root); e != nil {
-			return e
-		}
 		snap, e := tx.Get(parent)
-		if _, e = decodeProject(snap, e, r); e != nil {
+		if _, e = s.readProject(tx, snap, e, r); e != nil {
 			return e
 		}
-		snaps, e := tx.Documents(q).GetAll()
-		if e != nil {
-			return e
-		}
-		more := len(snaps) > 20
-		if more {
-			snaps = snaps[:20]
-		}
-		for _, snap := range snaps {
+		rows := tx.Documents(q)
+		defer rows.Stop()
+		for {
+			snap, err := rows.Next()
+			if err == iterator.Done {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
 			d, e := decodeItem(snap, pid)
 			if e != nil {
 				return e
@@ -139,29 +138,29 @@ func (s *Store) ListReferences(ctx context.Context, r projectApplicationPort.Sco
 			} else {
 				ref.SourceRepositoryID = r.SourceRepositoryID
 			}
-			ref.SourceUnavailable = true
-			if allowed {
-				_, linkErr := tx.Get(parent.Collection("linkedRepositories").Doc(selected.ID))
-				if linkErr != nil && status.Code(linkErr) != codes.NotFound {
-					return linkErr
-				}
-				allowed = linkErr == nil
+			if !allowed {
+				continue
 			}
-			if allowed {
-				current, e := s.sourceReference(tx, r.Actor, selected, ref)
-				if e == nil {
-					ref = current
-					ref.SourceUnavailable = false
-				} else if errors.Is(e, context.Canceled) || errors.Is(e, context.DeadlineExceeded) || status.Code(e) == codes.Canceled || status.Code(e) == codes.DeadlineExceeded {
-					return e
-				}
+			_, err = tx.Get(parent.Collection("linkedRepositories").Doc(selected.ID))
+			if status.Code(err) == codes.NotFound {
+				continue
 			}
-			result.Items = append(result.Items, ref)
+			if err != nil {
+				return err
+			}
+			current, err := s.sourceReference(tx, actor, selected, ref)
+			if err != nil {
+				if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || status.Code(err) == codes.Canceled || status.Code(err) == codes.DeadlineExceeded {
+					return err
+				}
+				continue
+			}
+			if len(result.Items) == 20 {
+				result.NextCursor = firestorekey.EncodeCursor(scope, result.Items[19].ID)
+				return nil
+			}
+			result.Items = append(result.Items, current)
 		}
-		if more {
-			result.NextCursor = firestorekey.EncodeCursor(scope, snaps[len(snaps)-1].Ref.ID)
-		}
-		return nil
 	}, firestore.ReadOnly)
 	if err != nil {
 		return projectApplicationDto.ReferencePage{}, err
@@ -183,11 +182,8 @@ func (s *Store) ChangeReference(ctx context.Context, r projectApplicationPort.Sc
 	item := parent.Collection("items").Doc(itemID)
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		if e := s.checkProjectOwner(tx, r, root); e != nil {
-			return e
-		}
 		snap, e := tx.Get(parent)
-		current, e := decodeProject(snap, e, r)
+		current, e := s.readProject(tx, snap, e, r)
 		if e != nil {
 			return e
 		}
@@ -275,11 +271,8 @@ func (s *Store) ReferencePresent(ctx context.Context, r projectApplicationPort.S
 	}
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		present = false
-		if e := s.checkProjectOwner(tx, r, root); e != nil {
-			return e
-		}
 		snap, e := tx.Get(parent)
-		current, e := decodeProject(snap, e, r)
+		current, e := s.readProject(tx, snap, e, r)
 		if e != nil {
 			return e
 		}

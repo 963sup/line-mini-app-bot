@@ -1,3 +1,4 @@
+import { useDisplayTime } from "@/identity/DisplayPreferences";
 import { FieldSet } from "@/shared/ui/field";
 import { ButtonGroup, ButtonGroupText } from "@/shared/ui/button_group";
 import {
@@ -19,9 +20,10 @@ import { useEffect, useState } from "react";
 import type { components } from "@repo/api-client";
 import { useSession } from "../../../identity/Session";
 import { useLatestRequest, errorMessage } from "../../../shared/http/lifecycle";
-import { taiwan, displayTime } from "../../../shared/time/time";
+import { taiwan } from "../../../shared/time/time";
 type S = components["schemas"];
 export function AttendanceRecordsView() {
+  const displayTime = useDisplayTime();
   const { user, request } = useSession();
   const monthRead = useLatestRequest();
   const [month, setMonth] = useState("");

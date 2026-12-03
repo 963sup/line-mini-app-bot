@@ -10,7 +10,8 @@
           },
           {
             "sessionCookie": []
-          }
+          },
+          {}
         ],
         "parameters": [
           {
@@ -160,7 +161,8 @@
           },
           {
             "sessionCookie": []
-          }
+          },
+          {}
         ],
         "parameters": [
           {
@@ -311,7 +313,6 @@
           "repositoryId",
           "title",
           "body",
-          "creatorId",
           "version",
           "createdAt",
           "updatedAt",
@@ -338,10 +339,6 @@
           "body": {
             "type": "string",
             "maxLength": 8000
-          },
-          "creatorId": {
-            "type": "string",
-            "minLength": 1
           },
           "version": {
             "type": "integer",
@@ -391,6 +388,9 @@
             "minimum": 0,
             "maximum": 100,
             "description": "Rounded percent of closed issues, including those closed as not planned. Omitted when there are no issues."
+          },
+          "author": {
+            "$ref": "../identity/identity.yaml#/components/schemas/PublicAttribution"
           }
         }
       },

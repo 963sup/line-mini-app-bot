@@ -8,7 +8,7 @@ import (
 
 type sourceFunc func(context.Context, string, string) (Page, error)
 
-func (f sourceFunc) ListDiscoverable(ctx context.Context, actor, cursor string) (Page, error) {
+func (f sourceFunc) ListPublicRepositories(ctx context.Context, actor, cursor string) (Page, error) {
 	return f(ctx, actor, cursor)
 }
 
