@@ -119,8 +119,8 @@ func TestAttendanceQueryContracts(t *testing.T) {
 		auth   bool
 		err    error
 	}{
-		{"/api/v1/attendance/groups/page", 401, false, nil},
-		{"/api/v1/attendance/groups/page?pageSize=101", 400, true, nil},
+		{"/api/v1/attendance/groups", 401, false, nil},
+		{"/api/v1/attendance/groups?pageSize=101", 400, true, nil},
 		{"/api/v1/attendance/records?group=group&month=bad", 400, true, nil},
 		{"/api/v1/attendance/records?group=group&month=2026-11&cursor=invalid", 400, true, attendancedto.ErrInvalidCursor},
 		{"/api/v1/attendance/records?group=group&month=2026-11", 200, true, nil},

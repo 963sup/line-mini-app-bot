@@ -103,7 +103,7 @@ func (s *journalServer) enabled(w http.ResponseWriter) bool {
 	if s.service != nil {
 		return true
 	}
-	httptransport.WriteAPIError(w, 503, "not_configured", "群組日誌尚未啟用。")
+	httptransport.WriteAPIError(w, 503, "not_configured", "儲存庫日誌尚未啟用。")
 	return false
 }
 
@@ -122,7 +122,7 @@ func refView(r *journal.Reference) *publicapi.JournalReference {
 }
 func names(values []string) []string { return append([]string{}, values...) }
 func view(e journal.Entry) publicapi.Journal {
-	j := publicapi.Journal{Id: e.ID, CreatorId: e.CreatorID, CreatedAt: e.CreatedAt, GroupId: e.GroupID, RepositoryId: e.RepositoryID, WorkDate: types.Date{Time: e.WorkDate}, Personnel: publicapi.JournalPersonnel{Management: names(e.Personnel.Management), Control: names(e.Personnel.Control), Workers: names(e.Personnel.Workers)}, TodayItems: []publicapi.JournalTodayItem{}, TomorrowItems: []publicapi.JournalTomorrowItem{}}
+	j := publicapi.Journal{Id: e.ID, CreatorId: e.CreatorID, CreatedAt: e.CreatedAt, RepositoryId: e.RepositoryID, WorkDate: types.Date{Time: e.WorkDate}, Personnel: publicapi.JournalPersonnel{Management: names(e.Personnel.Management), Control: names(e.Personnel.Control), Workers: names(e.Personnel.Workers)}, TodayItems: []publicapi.JournalTodayItem{}, TomorrowItems: []publicapi.JournalTomorrowItem{}}
 	for _, i := range e.Today {
 		j.TodayItems = append(j.TodayItems, publicapi.JournalTodayItem{Name: i.Name, CompletionPercent: i.Percent, Reference: refView(i.Reference), ObjectId: i.ObjectID, SpaceIds: i.SpaceIDs, ObjectName: i.ObjectName, SpaceNames: i.SpaceNames})
 	}
@@ -170,13 +170,7 @@ func (s *journalServer) ListJournals(w http.ResponseWriter, r *http.Request, p p
 	if !s.enabled(w) {
 		return
 	}
-	var f journal.Filter
-	if p.RepositoryId != nil {
-		f.RepositoryID = *p.RepositoryId
-	}
-	if p.GroupId != nil {
-		f.GroupID = *p.GroupId
-	}
+	f := journal.Filter{RepositoryID: p.RepositoryId}
 	if p.WorkDate != nil {
 		f.WorkDate = p.WorkDate.String()
 	}

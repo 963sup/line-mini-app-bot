@@ -13,3 +13,7 @@ func testAuthenticator(client *http.Client) *composition.Authenticator {
 	auth.BindAccounts(func(_ context.Context, verified string) (string, error) { return verified, nil }, nil)
 	return auth
 }
+
+type memberTransport func(*http.Request) (*http.Response, error)
+
+func (f memberTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }

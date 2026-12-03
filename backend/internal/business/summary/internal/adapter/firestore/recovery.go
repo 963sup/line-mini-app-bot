@@ -3,17 +3,17 @@ package firestore
 import (
 	"context"
 	"errors"
-	summaryentity "github.com/963sup/line-mini-app-bot/internal/business/summary/internal/domain/entity/summarization"
-
 	"log/slog"
 	"time"
+
+	summaryentity "github.com/963sup/line-mini-app-bot/internal/business/summary/internal/domain/entity/summarization"
 
 	"cloud.google.com/go/firestore"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
 
-// RecoverPending also discovers legacy jobs committed before task creation. Group and job
+// RecoverPending recovers pending jobs when task creation or delivery fails. Group and job
 // document IDs are hex digests. Bound the collection-group scan to this channel.
 func (s *Summary) RecoverPending(ctx context.Context, run func(context.Context, string, string) error) error {
 	channel := s.Client.Collection("channels").Doc(s.ChannelID)

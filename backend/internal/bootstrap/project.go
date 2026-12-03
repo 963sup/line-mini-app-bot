@@ -45,17 +45,7 @@ func projectAccess(client *firestore.Client, channel string, organizations *orgc
 				return members.TeamMember(tx, root, teamID, "organization", organizationID, actor)
 			})
 		},
-		CanPublish: func(tx *firestore.Transaction, root *firestore.DocumentRef, org string) (bool, error) {
-			o, err := orgcomposition.ResourceScope(tx, root, org)
-			if err != nil || o.Disabled {
-				return false, err
-			}
-			if o.EnterpriseID == "" {
-				return true, nil
-			}
-			e, err := enterprisecomposition.ResourceScope(tx, root, o.EnterpriseID)
-			return !e.Disabled && !e.PrivateProjectsOnly, err
-		},
+		OrganizationScope: orgcomposition.ResourceScope, EnterpriseScope: enterprisecomposition.ResourceScope,
 		OrganizationTeam: func(tx *firestore.Transaction, root *firestore.DocumentRef, org, team string) (bool, error) {
 			kind, owner, active, err := teamcomposition.MembershipParent(tx, root, team)
 			return active && kind == "organization" && owner == org, err

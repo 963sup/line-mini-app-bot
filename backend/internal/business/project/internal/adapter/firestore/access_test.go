@@ -1,10 +1,13 @@
 package firestore_test
 
-import accountfixture "github.com/963sup/line-mini-app-bot/internal/bootstrap/testfixture"
-import objectcomposition "github.com/963sup/line-mini-app-bot/internal/business/object/composition"
+import (
+	accountfixture "github.com/963sup/line-mini-app-bot/internal/bootstrap/testfixture"
+	objectcomposition "github.com/963sup/line-mini-app-bot/internal/business/object/composition"
+)
 
 import (
 	"fmt"
+
 	discussioncomposition "github.com/963sup/line-mini-app-bot/internal/business/discussion/composition"
 	issuecomposition "github.com/963sup/line-mini-app-bot/internal/business/issue/composition"
 	milestonecomposition "github.com/963sup/line-mini-app-bot/internal/business/milestone/composition"
@@ -115,9 +118,9 @@ func TestSourceHydrationFailurePreservesProjectMetadata(t *testing.T) {
 	if _, err = issue.Set(ctx, issueData); err != nil {
 		t.Fatal(err)
 	}
-	store := &projectdb.Store{Access: projectAccessFixture(t, client, owner, member), OrganizationVisible: (orgcomposition.New(nil, "", orgcomposition.Dependencies{OrganizationMember: (membershipdb.New(nil, "", membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope})).OrganizationMember})).VisibleTo, Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}
+	store := &projectdb.Store{Access: projectAccessFixture(t, client, owner, member), OrganizationVisible: orgcomposition.New(nil, "", orgcomposition.Dependencies{OrganizationMember: membershipdb.New(nil, "", membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope}).OrganizationMember}).VisibleTo, Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}
 	svc := &projectapp.Service{AuthorizeOrganization: store.AuthorizeOrganization, Sources: &sourceAccess{root: root}, Store: store}
-	created, err := svc.Create(ctx, owner, "organization", gid, "source-failure-key-001", projectDomainEntity.Content{Title: "owned metadata", SourceRepositoryID: rid})
+	created, err := svc.Create(ctx, owner, "organization", gid, "source-failure-key-001", projectDomainEntity.Content{Title: "owned metadata", DefaultRepositoryID: rid})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,9 +210,9 @@ func TestOrganizationProjectStorageAndAuthorization(t *testing.T) {
 		t.Fatal(err)
 	}
 	source := &sourceAccess{root: root}
-	store := &projectdb.Store{Access: projectAccessFixture(t, client, projectOwner, projectMember), OrganizationVisible: (orgcomposition.New(nil, "", orgcomposition.Dependencies{OrganizationMember: (membershipdb.New(nil, "", membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope})).OrganizationMember})).VisibleTo, Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}
+	store := &projectdb.Store{Access: projectAccessFixture(t, client, projectOwner, projectMember), OrganizationVisible: orgcomposition.New(nil, "", orgcomposition.Dependencies{OrganizationMember: membershipdb.New(nil, "", membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope}).OrganizationMember}).VisibleTo, Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}
 	svc := &projectapp.Service{AuthorizeOrganization: store.AuthorizeOrganization, Sources: source, Store: store}
-	content := projectDomainEntity.Content{Title: "Organization project", SourceRepositoryID: rid}
+	content := projectDomainEntity.Content{Title: "Organization project", DefaultRepositoryID: rid}
 	key := "stable-create-key-0001"
 	if _, err = svc.Create(ctx, "outsider", "organization", gid, key, content); !errors.Is(err, projectcontract.ErrNotFound) {
 		t.Fatalf("Organization outsider create: %v", err)
@@ -272,7 +275,7 @@ func TestOrganizationProjectStorageAndAuthorization(t *testing.T) {
 			t.Fatal("same creation key produced another identity")
 		}
 	}
-	if _, err = svc.Create(ctx, projectOwner, "organization", gid, key, projectDomainEntity.Content{Title: "different", SourceRepositoryID: rid}); !errors.Is(err, projectDomainEntity.ErrCreationConflict) {
+	if _, err = svc.Create(ctx, projectOwner, "organization", gid, key, projectDomainEntity.Content{Title: "different", DefaultRepositoryID: rid}); !errors.Is(err, projectDomainEntity.ErrCreationConflict) {
 		t.Fatalf("key conflict: %v", err)
 	}
 	if _, err = svc.Update(ctx, projectMember, "organization", gid, created.ID, projectDomainEntity.Update{Content: projectDomainEntity.Content{Title: "forbidden"}, ExpectedVersion: 1}); !errors.Is(err, projectDomainEntity.ErrForbidden) {
@@ -453,7 +456,7 @@ func TestPersonalRepositoryAndProject(t *testing.T) {
 	}
 	access := &sourceAccess{root: root}
 	svc := projectapp.Service{Sources: access, Store: &projectdb.Store{Access: projectAccessFixture(t, client, owner, other), Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}}
-	value, err := svc.Create(ctx, owner, "user", owner, "personal-project-0001", projectDomainEntity.Content{Title: "工程", SourceRepositoryID: rid})
+	value, err := svc.Create(ctx, owner, "user", owner, "personal-project-0001", projectDomainEntity.Content{Title: "工程", DefaultRepositoryID: rid})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -589,7 +592,7 @@ func TestCopyPersonalProjectToOrganization(t *testing.T) {
 	channel := "copy-" + strconv.FormatInt(time.Now().UnixNano(), 10)
 	const actor = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	const outsider = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-	store := &projectdb.Store{Access: projectAccessFixture(t, client, actor, outsider), Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel, OrganizationVisible: (orgcomposition.New(nil, "", orgcomposition.Dependencies{OrganizationMember: (membershipdb.New(nil, "", membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope})).OrganizationMember})).VisibleTo}
+	store := &projectdb.Store{Access: projectAccessFixture(t, client, actor, outsider), Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel, OrganizationVisible: orgcomposition.New(nil, "", orgcomposition.Dependencies{OrganizationMember: membershipdb.New(nil, "", membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope}).OrganizationMember}).VisibleTo}
 	root := client.Collection("channels").Doc(store.ChannelID)
 	// A user and an organization may have identical IDs in separate owner namespaces.
 	org := actor
@@ -733,7 +736,7 @@ func projectRepositoryStore(client *firestore.Client, channel string) *repocompo
 }
 
 func projectOrganizationOwner() func(*firestore.Transaction, *firestore.DocumentRef, string) ([]string, error) {
-	return (orgcomposition.New(nil, "", orgcomposition.Dependencies{OrganizationMember: (membershipdb.New(nil, "", membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope})).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs})).FormalOwners
+	return orgcomposition.New(nil, "", orgcomposition.Dependencies{OrganizationMember: membershipdb.New(nil, "", membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope}).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).FormalOwners
 }
 
 func projectAccessFixture(t *testing.T, db *firestore.Client, actors ...string) projectdb.AccessReaders {

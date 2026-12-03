@@ -1,17 +1,9 @@
 package bootstrap
 
 import (
-	attendancecomposition "github.com/963sup/line-mini-app-bot/internal/business/attendance/composition"
-	discussioncomposition "github.com/963sup/line-mini-app-bot/internal/business/discussion/composition"
-	identitycomposition "github.com/963sup/line-mini-app-bot/internal/business/identity/composition"
-	issuecomposition "github.com/963sup/line-mini-app-bot/internal/business/issue/composition"
-	objectcomposition "github.com/963sup/line-mini-app-bot/internal/business/object/composition"
-	repocomposition "github.com/963sup/line-mini-app-bot/internal/business/repository/composition"
-
 	"context"
 	"errors"
 	"fmt"
-	projectcomposition "github.com/963sup/line-mini-app-bot/internal/business/project/composition"
 	"log/slog"
 	"net"
 	"net/http"
@@ -21,6 +13,15 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	attendancecomposition "github.com/963sup/line-mini-app-bot/internal/business/attendance/composition"
+	discussioncomposition "github.com/963sup/line-mini-app-bot/internal/business/discussion/composition"
+	identitycomposition "github.com/963sup/line-mini-app-bot/internal/business/identity/composition"
+	issuecomposition "github.com/963sup/line-mini-app-bot/internal/business/issue/composition"
+	objectcomposition "github.com/963sup/line-mini-app-bot/internal/business/object/composition"
+	repocomposition "github.com/963sup/line-mini-app-bot/internal/business/repository/composition"
+
+	projectcomposition "github.com/963sup/line-mini-app-bot/internal/business/project/composition"
 
 	"cloud.google.com/go/firestore"
 
@@ -220,16 +221,14 @@ func runServer(listen func(*http.ServeMux) error) (resultErr error) {
 	enterprisecomposition.Register(mux, auth, governanceErrors, enterpriseEntry, enterpriseLinks)
 	teamcomposition.Register(mux, auth, governanceErrors, teamEntry, verifyRoomMember)
 	var roomCatalog *teamcomposition.RoomCatalog
-	var groupCatalog journalGroupCatalog
 	if lineTeams != nil {
 		roomCatalog = teamcomposition.New(lineTeamClient, lineConfig.channel, teamcomposition.Dependencies{TeamMember: memberships.TeamMember}).Rooms(membershipdb.TeamCandidates)
-		groupCatalog = roomCatalog
 	}
 	var projects *projectcomposition.Projects
 	if sessions != nil {
 		projects = newProjects(db, lineConfig.channel, repositoryStore, repositoryOwners)
 	}
-	journalcomposition.Register(mux, newJournals(groupCatalog, repositoryStore, projects), auth)
+	journalcomposition.Register(mux, newJournals(repositoryStore, projects), auth)
 	teamcomposition.RegisterRooms(mux, auth, roomCatalog)
 	authorizationdb.RegisterRoomApprovals(mux, auth, db, lineConfig.channel, verifyRoomMember)
 	var repositories *repocomposition.Repositories

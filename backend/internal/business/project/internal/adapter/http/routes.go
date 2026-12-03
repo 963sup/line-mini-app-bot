@@ -223,7 +223,7 @@ func (s *projectServer) CreateOwnerProject(w http.ResponseWriter, r *http.Reques
 			return
 		}
 	}
-	content := projectDomainEntity.Content{Title: input.Title, Body: input.Body, SourceRepositoryID: source}
+	content := projectDomainEntity.Content{Title: input.Title, Body: input.Body, DefaultRepositoryID: source}
 	if input.CopyFrom != nil {
 		content.CopyOwnerType, content.CopyOwnerID, content.CopyProjectID = input.CopyFrom.OwnerType, input.CopyFrom.OwnerId, input.CopyFrom.ProjectId
 	}

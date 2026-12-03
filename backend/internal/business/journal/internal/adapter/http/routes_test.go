@@ -86,8 +86,9 @@ func TestJournalRoutes(t *testing.T) {
 	if f.key != key || f.saved.CreatorID != "actor" || f.saved.RepositoryID != repo || f.saved.Today[0].Reference.Kind != "project" || f.saved.Today[1].Reference != nil {
 		t.Fatal("creation mapping")
 	}
-	list := call("GET", base+"?workDate=2026-11-18&groupId="+group, "", true, 200)
-	if f.filter.GroupID != group || f.filter.WorkDate != "2026-11-18" || !strings.Contains(list, f.saved.ID) {
+	call("GET", base, "", true, 400)
+	list := call("GET", base+"?workDate=2026-11-18&repositoryId="+repo, "", true, 200)
+	if f.filter.RepositoryID != repo || f.filter.WorkDate != "2026-11-18" || !strings.Contains(list, f.saved.ID) {
 		t.Fatal("dashboard filter or response")
 	}
 	call("GET", base+"/"+f.saved.ID, "", true, 200)

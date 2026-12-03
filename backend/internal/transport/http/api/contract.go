@@ -186,7 +186,7 @@ type AttendanceServer interface {
 	GetAttendanceCorrectionStatus(w http.ResponseWriter, r *http.Request, id string)
 	ApproveAttendanceCorrection(w http.ResponseWriter, r *http.Request, id string, params publicapi.ApproveAttendanceCorrectionParams)
 	GetAttendanceCorrectionReview(w http.ResponseWriter, r *http.Request, id string)
-	ListAttendanceGroupPage(w http.ResponseWriter, r *http.Request, params publicapi.ListAttendanceGroupPageParams)
+	ListAttendanceGroups(w http.ResponseWriter, r *http.Request, params publicapi.ListAttendanceGroupsParams)
 	ExchangeAttendanceLaunch(w http.ResponseWriter, r *http.Request, params publicapi.ExchangeAttendanceLaunchParams)
 	GetAttendanceMonthlySummary(w http.ResponseWriter, r *http.Request, params publicapi.GetAttendanceMonthlySummaryParams)
 	SubmitAttendancePunch(w http.ResponseWriter, r *http.Request, params publicapi.SubmitAttendancePunchParams)

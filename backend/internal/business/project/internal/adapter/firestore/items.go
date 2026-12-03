@@ -65,17 +65,17 @@ func requireProjectLink(tx *firestore.Transaction, project *firestore.DocumentRe
 
 func (s *Store) CheckDefaultSource(ctx context.Context, r projectApplicationPort.Scope, result *projectDomainEntity.Project) (err error) {
 	defer func() { err = firestoreutil.NormalizeContextError(err) }()
-	r.SourceRepositoryID = result.DefaultRepositoryID
+	r.DefaultRepositoryID = result.DefaultRepositoryID
 	parent := s.ownerDoc(r.OwnerType, r.OwnerID)
 	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		snap, e := tx.Get(parent.Collection("projects").Doc(result.ID))
 		if _, e = s.readProject(tx, snap, e, r); e != nil {
 			return e
 		}
-		if e := requireProjectLink(tx, parent.Collection("projects").Doc(result.ID), r.SourceRepositoryID); e != nil {
+		if e := requireProjectLink(tx, parent.Collection("projects").Doc(result.ID), r.DefaultRepositoryID); e != nil {
 			return e
 		}
-		source := projectDomainEntity.Source{ID: r.SourceRepositoryID, OwnerType: r.OwnerType, OwnerID: r.OwnerID}
+		source := projectDomainEntity.Source{ID: r.DefaultRepositoryID, OwnerType: r.OwnerType, OwnerID: r.OwnerID}
 		if err := s.checkSourceRepository(tx, r.Actor, source); err != nil {
 			if errors.Is(err, projectcontract.ErrNotFound) {
 				return projectDomainEntity.ErrSourceUnavailable

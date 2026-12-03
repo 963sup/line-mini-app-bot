@@ -110,9 +110,9 @@ func contractRequest(method, path, body string) *http.Request {
 func TestContractRejectsInvalidRequestsBeforeStore(t *testing.T) {
 	for _, tc := range []struct{ method, path, body, code string }{
 		{"GET", "/api/v1/attendance/records?group=g&month=2026-11&pageSize=101", "", "invalid_input"},
-		{"GET", "/api/v1/attendance/groups/page?pageSize=", "", "invalid_input"},
-		{"GET", "/api/v1/attendance/groups/page?cursor=", "", "invalid_cursor"},
-		{"GET", "/api/v1/attendance/groups/page?cursor=&cursor=other", "", "invalid_cursor"},
+		{"GET", "/api/v1/attendance/groups?pageSize=", "", "invalid_input"},
+		{"GET", "/api/v1/attendance/groups?cursor=", "", "invalid_cursor"},
+		{"GET", "/api/v1/attendance/groups?cursor=&cursor=other", "", "invalid_cursor"},
 		{"GET", "/api/v1/attendance/records?group=g&month=2026-13", "", "invalid_input"},
 		{"GET", "/api/v1/attendance/records?group=g&month=2026-11&cursor=" + strings.Repeat("a", 4097), "", "invalid_cursor"},
 		{"POST", "/api/v1/attendance/launch", `{"launch":"secret-invalid"}`, "invalid_launch"},
@@ -195,7 +195,7 @@ func TestAttendanceResponsesConformToContract(t *testing.T) {
 	store := &contractStore{}
 	handler, _ := contractTestHandler(t, store)
 	cases := []struct{ method, path, body string }{
-		{"GET", "/api/v1/attendance/groups/page", ""},
+		{"GET", "/api/v1/attendance/groups", ""},
 
 		{"GET", "/api/v1/attendance/records?group=g&month=2026-11", ""},
 		{"GET", "/api/v1/attendance/records/r1?group=g", ""},

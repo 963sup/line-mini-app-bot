@@ -211,8 +211,9 @@ test("personal history navigates with cursors without loading a group summary", 
     await f.click("previous-records");
     assert.match(f.node("record-list").innerHTML, /page1/);
     assert.equal(
-      f.requests.filter((r) => r.url.includes("/monthly/summary") || r.url.includes("/groups/page"))
-        .length,
+      f.requests.filter(
+        (r) => r.url.includes("/monthly/summary") || r.url.includes("/attendance/groups"),
+      ).length,
       0,
     );
   } finally {
@@ -552,7 +553,7 @@ for (const hasGroup of [true, false]) {
       assert.equal(document.body.textContent?.includes("目前沒有可選群組"), !hasGroup);
       assert.ok(f.requests.some((r) => new URL(r.url).pathname === "/api/v1/groups"));
       assert.equal(
-        f.requests.some((r) => new URL(r.url).pathname.endsWith("/groups/page")),
+        f.requests.some((r) => new URL(r.url).pathname.endsWith("/attendance/groups")),
         false,
       );
     } finally {

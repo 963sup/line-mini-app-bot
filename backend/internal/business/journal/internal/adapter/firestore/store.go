@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"regexp"
-	"sort"
 	"strings"
 	"time"
 
@@ -26,8 +25,8 @@ import (
 var referenceKey = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
 type Store struct {
-	CheckProject          func(*firestore.Transaction, string, string, string, string) error
-	AllowsGroup           func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
+	CheckProject func(*firestore.Transaction, string, string, string, string) error
+
 	ObjectName, SpaceName func(*firestore.Transaction, *firestore.DocumentRef, string, string) (string, error)
 	AllowsRepository      func(*firestore.Transaction, string, string, string, auth.RepositoryPermission) (bool, error)
 	Client                *firestore.Client
@@ -39,16 +38,11 @@ type record struct {
 	Order   string `firestore:"order"`
 }
 type receipt struct {
-	Group      string `firestore:"groupId"`
-	Repository string `firestore:"repositoryId,omitempty"`
+	Repository string `firestore:"repositoryId"`
 	Hash       string `firestore:"hash"`
 }
 
 func (s *Store) root() *firestore.DocumentRef { return s.Client.Collection("channels").Doc(s.Channel) }
-
-func (s *Store) entries(group string) *firestore.CollectionRef {
-	return s.root().Collection("journalGroups").Doc(group).Collection("entries")
-}
 
 func (s *Store) repositoryEntries(id string) *firestore.CollectionRef {
 	return s.root().Collection("journalRepositories").Doc(id).Collection("entries")
@@ -59,17 +53,6 @@ func missing(e error) error {
 		return journal.ErrNotFound
 	}
 	return e
-}
-
-func (s *Store) group(ctx context.Context, actor, group string) error {
-	visible, err := s.Groups.VisibleGroup(ctx, actor, group)
-	if err != nil {
-		return missing(err)
-	}
-	if !visible {
-		return journal.ErrNotFound
-	}
-	return nil
 }
 
 func (s *Store) repositoryOwner(ctx context.Context, actor, id string) (string, string, error) {
@@ -83,22 +66,22 @@ func (s *Store) repositoryOwner(ctx context.Context, actor, id string) (string, 
 	return kind, owner, nil
 }
 
-func (s *Store) checkReferenceAccess(ctx context.Context, actor, ownerType, group string, r journal.Reference) error {
+func (s *Store) checkReferenceAccess(ctx context.Context, actor, ownerType, ownerID string, r journal.Reference) error {
 	switch r.Kind {
 	case "repository":
 		kind, owner, e := s.repositoryOwner(ctx, actor, r.ID)
 		if e != nil {
 			return missing(e)
 		}
-		if kind == ownerType && owner == group {
+		if kind == ownerType && owner == ownerID {
 			return nil
 		}
 	case "project":
-		owner, e := s.LookupVisibleProjectOwnerID(ctx, actor, ownerType, group, r.ID)
+		owner, e := s.LookupVisibleProjectOwnerID(ctx, actor, ownerType, ownerID, r.ID)
 		if e != nil {
 			return missing(e)
 		}
-		if owner == group {
+		if owner == ownerID {
 			return nil
 		}
 	}
@@ -115,7 +98,7 @@ func (s *Store) applyWorkReferenceChecks(ctx context.Context, actor, ownerType, 
 			r := *work.Reference
 			err, ok := cache[r]
 			if !ok {
-				if d.RepositoryID != "" && r.Kind == "repository" && r.ID != d.RepositoryID {
+				if r.Kind == "repository" && r.ID != d.RepositoryID {
 					err = journal.ErrNotFound
 				} else {
 					err = s.checkReferenceAccess(ctx, actor, ownerType, owner, r)
@@ -172,7 +155,7 @@ func (s *Store) snapshotWork(tx *firestore.Transaction, w *journal.Work) error {
 }
 
 func (s *Store) Create(ctx context.Context, actorID, idempotencyKey string, d journal.Draft) (journal.Entry, error) {
-	if d.GroupID != "" || !referenceKey.MatchString(d.RepositoryID) {
+	if !referenceKey.MatchString(d.RepositoryID) {
 		return journal.Entry{}, journal.ErrInput
 	}
 	if s.AllowsRepository == nil {
@@ -186,7 +169,7 @@ func (s *Store) Create(ctx context.Context, actorID, idempotencyKey string, d jo
 		return journal.Entry{}, e
 	}
 	entryID := firestorekey.Digest([]byte(actorID + "\x00" + idempotencyKey))[:32]
-	body, e := json.Marshal(draftData(d))
+	body, e := json.Marshal(d)
 	if e != nil {
 		return journal.Entry{}, e
 	}
@@ -249,7 +232,7 @@ func (s *Store) Create(ctx context.Context, actorID, idempotencyKey string, d jo
 				}
 			}
 		}
-		payload, e := json.Marshal(entryData(entry))
+		payload, e := json.Marshal(entry)
 		if e != nil {
 			return e
 		}
@@ -270,27 +253,15 @@ func decode(snap *firestore.DocumentSnapshot) (journal.Entry, string, error) {
 	if e := snap.DataTo(&row); e != nil {
 		return item, "", e
 	}
-	var payload entryPayload
+	var payload journal.Entry
 	if err := json.Unmarshal([]byte(row.Payload), &payload); err != nil {
 		return item, "", err
 	}
 	parent := snap.Ref.Parent.Parent
-	if parent == nil || payload.ID != snap.Ref.ID {
+	if parent == nil || parent.Parent.ID != "journalRepositories" || payload.ID != snap.Ref.ID || payload.RepositoryID != parent.ID {
 		return item, "", journal.ErrNotFound
 	}
-	switch parent.Parent.ID {
-	case "journalGroups":
-		if payload.GroupID != parent.ID || payload.RepositoryID != "" {
-			return item, "", journal.ErrNotFound
-		}
-	case "journalRepositories":
-		if payload.RepositoryID != parent.ID || payload.GroupID != "" {
-			return item, "", journal.ErrNotFound
-		}
-	default:
-		return item, "", journal.ErrNotFound
-	}
-	return payload.model(), row.Order, nil
+	return payload, row.Order, nil
 }
 
 func (s *Store) readRepository(ctx context.Context, id, owner, actor string, read func(*firestore.Transaction) error) error {
@@ -299,22 +270,6 @@ func (s *Store) readRepository(ctx context.Context, id, owner, actor string, rea
 	}
 	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		allowed, err := s.AllowsRepository(tx, id, owner, actor, auth.ViewRepository)
-		if err != nil {
-			return missing(err)
-		}
-		if !allowed {
-			return journal.ErrNotFound
-		}
-		return read(tx)
-	}, firestore.ReadOnly)
-}
-
-func (s *Store) readGroup(ctx context.Context, actor, id string, read func(*firestore.Transaction) error) error {
-	if s.AllowsGroup == nil {
-		return journal.ErrUnavailable
-	}
-	return s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		allowed, err := s.AllowsGroup(tx, s.root(), actor, id)
 		if err != nil {
 			return missing(err)
 		}
@@ -334,35 +289,19 @@ func (s *Store) Get(ctx context.Context, actor, id string) (journal.Entry, error
 	if e = locator.DataTo(&r); e != nil {
 		return journal.Entry{}, e
 	}
-	var entries *firestore.CollectionRef
-	ownerType, owner := "", r.Group
-	if r.Repository != "" {
-		kind, repositoryOwner, err := s.repositoryOwner(ctx, actor, r.Repository)
-		if err != nil {
-			return journal.Entry{}, missing(err)
-		}
-		ownerType, owner = kind, repositoryOwner
-		entries = s.repositoryEntries(r.Repository)
-	} else {
-		if e = s.group(ctx, actor, r.Group); e != nil {
-			return journal.Entry{}, e
-		}
-		entries = s.entries(r.Group)
+	if !referenceKey.MatchString(r.Repository) {
+		return journal.Entry{}, journal.ErrNotFound
+	}
+	ownerType, owner, e := s.repositoryOwner(ctx, actor, r.Repository)
+	if e != nil {
+		return journal.Entry{}, missing(e)
 	}
 	var snap *firestore.DocumentSnapshot
-	if r.Repository != "" {
-		e = s.readRepository(ctx, r.Repository, owner, actor, func(tx *firestore.Transaction) error {
-			var err error
-			snap, err = tx.Get(entries.Doc(id))
-			return err
-		})
-	} else {
-		e = s.readGroup(ctx, actor, r.Group, func(tx *firestore.Transaction) error {
-			var err error
-			snap, err = tx.Get(entries.Doc(id))
-			return err
-		})
-	}
+	e = s.readRepository(ctx, r.Repository, owner, actor, func(tx *firestore.Transaction) error {
+		var err error
+		snap, err = tx.Get(s.repositoryEntries(r.Repository).Doc(id))
+		return err
+	})
 	if e != nil {
 		return journal.Entry{}, missing(e)
 	}
@@ -375,19 +314,14 @@ func (s *Store) Get(ctx context.Context, actor, id string) (journal.Entry, error
 
 func (s *Store) List(ctx context.Context, actor string, f journal.Filter) (journal.Page, error) {
 	const size = 20
-	scopeKey := actor + "\x00" + f.GroupID + "\x00" + f.WorkDate
-	ownerType, owner := "", ""
-	if f.RepositoryID != "" {
-		if f.GroupID != "" || !referenceKey.MatchString(f.RepositoryID) {
-			return journal.Page{}, journal.ErrInput
-		}
-		kind, repositoryOwner, err := s.repositoryOwner(ctx, actor, f.RepositoryID)
-		if err != nil {
-			return journal.Page{}, missing(err)
-		}
-		ownerType, owner = kind, repositoryOwner
-		scopeKey += "\x00" + f.RepositoryID
+	if !referenceKey.MatchString(f.RepositoryID) {
+		return journal.Page{}, journal.ErrInput
 	}
+	ownerType, owner, err := s.repositoryOwner(ctx, actor, f.RepositoryID)
+	if err != nil {
+		return journal.Page{}, missing(err)
+	}
+	scopeKey := actor + "\x00" + f.RepositoryID + "\x00" + f.WorkDate
 	scope := firestorekey.Digest([]byte(scopeKey)) + "/"
 	after := ""
 	if f.Cursor != "" {
@@ -397,94 +331,39 @@ func (s *Store) List(ctx context.Context, actor string, f journal.Filter) (journ
 		}
 		after = strings.TrimPrefix(string(raw), scope)
 	}
-	collections := []*firestore.CollectionRef{}
-	if f.RepositoryID != "" {
-		collections = append(collections, s.repositoryEntries(f.RepositoryID))
-	} else if f.GroupID != "" {
-		if e := s.group(ctx, actor, f.GroupID); e != nil {
-			return journal.Page{}, e
-		}
-		collections = append(collections, s.entries(f.GroupID))
-	} else {
-		cursor := ""
-		for {
-			ids, next, e := s.Groups.VisibleGroupIDs(ctx, actor, cursor)
-			if e != nil {
-				return journal.Page{}, e
-			}
-			for _, id := range ids {
-				collections = append(collections, s.entries(id))
-			}
-			cursor = next
-			if cursor == "" {
-				break
-			}
-		}
+	q := s.repositoryEntries(f.RepositoryID).OrderBy("order", firestore.Desc).Limit(size + 1)
+	if f.WorkDate != "" {
+		q = q.Where("order", ">=", f.WorkDate+"/").Where("order", "<", f.WorkDate+"0")
 	}
-	type ordered struct {
-		item  journal.Entry
-		order string
+	if after != "" {
+		q = q.StartAfter(after)
 	}
-	rows := []ordered{}
-	for _, entries := range collections {
-		q := entries.OrderBy("order", firestore.Desc).Limit(size + 1)
-		if f.WorkDate != "" {
-			q = q.Where("order", ">=", f.WorkDate+"/").Where("order", "<", f.WorkDate+"0")
-		}
-		if after != "" {
-			q = q.StartAfter(after)
-		}
-		var snaps []*firestore.DocumentSnapshot
-		var e error
-		if f.RepositoryID != "" {
-			e = s.readRepository(ctx, f.RepositoryID, owner, actor, func(tx *firestore.Transaction) error {
-				var err error
-				snaps, err = tx.Documents(q).GetAll()
-				return err
-			})
-		} else {
-			e = s.readGroup(ctx, actor, entries.Parent.ID, func(tx *firestore.Transaction) error {
-				var err error
-				snaps, err = tx.Documents(q).GetAll()
-				return err
-			})
-			if f.GroupID == "" && errors.Is(e, journal.ErrNotFound) {
-				continue
-			}
-		}
-		if e != nil {
-			return journal.Page{}, e
-		}
-		for _, snap := range snaps {
-			item, order, e := decode(snap)
-			if e != nil {
-				return journal.Page{}, e
-			}
-			rows = append(rows, ordered{item, order})
-		}
-		sort.Slice(rows, func(i, j int) bool { return rows[i].order > rows[j].order })
-		if len(rows) > size+1 {
-			rows = rows[:size+1]
-		}
+	var snaps []*firestore.DocumentSnapshot
+	err = s.readRepository(ctx, f.RepositoryID, owner, actor, func(tx *firestore.Transaction) error {
+		var err error
+		snaps, err = tx.Documents(q).GetAll()
+		return err
+	})
+	if err != nil {
+		return journal.Page{}, err
 	}
 	page := journal.Page{}
-	if len(rows) > size {
-		page.NextCursor = base64.RawURLEncoding.EncodeToString([]byte(scope + rows[size-1].order))
-		rows = rows[:size]
-	}
-	caches := map[string]map[journal.Reference]error{}
-	for _, r := range rows {
-		g := r.item.GroupID
-		if f.RepositoryID != "" {
-			g = owner
+	cache := map[journal.Reference]error{}
+	for i, snap := range snaps {
+		if i == size {
+			break
 		}
-		if caches[g] == nil {
-			caches[g] = map[journal.Reference]error{}
+		item, order, err := decode(snap)
+		if err != nil {
+			return journal.Page{}, err
 		}
-		if e := s.applyWorkReferenceChecks(ctx, actor, ownerType, g, r.item.Draft, true, caches[g]); e != nil {
-			return journal.Page{}, e
+		if err = s.applyWorkReferenceChecks(ctx, actor, ownerType, owner, item.Draft, true, cache); err != nil {
+			return journal.Page{}, err
 		}
-		page.Items = append(page.Items, r.item)
+		page.Items = append(page.Items, item)
+		if i == size-1 && len(snaps) > size {
+			page.NextCursor = base64.RawURLEncoding.EncodeToString([]byte(scope + order))
+		}
 	}
 	return page, nil
 }

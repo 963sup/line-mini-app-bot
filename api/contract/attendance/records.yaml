@@ -89,10 +89,10 @@
       }
     }
   },
-    "/api/v1/attendance/groups/page": {
+    "/api/v1/attendance/groups": {
       "get": {
-        "operationId": "listAttendanceGroupPage",
-        "summary": "listAttendanceGroupPage",
+        "operationId": "listAttendanceGroups",
+        "summary": "List groups in the authenticated user’s attendance records",
         "tags": [
           "attendance"
         ],

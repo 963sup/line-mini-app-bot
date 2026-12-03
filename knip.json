@@ -17,7 +17,7 @@
       "ignoreDependencies": ["@repo/miniapp"]
     },
     "frontend/miniapp": {
-      "entry": ["tests/*.test.tsx", "tests/dom_setup.ts", "scripts/test_evidence.mjs"],
+      "entry": ["tests/*.test.tsx"],
       "project": [
         "src/**/*.{ts,tsx}",
         "tests/**/*.{ts,tsx}",

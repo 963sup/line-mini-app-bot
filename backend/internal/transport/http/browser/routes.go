@@ -65,13 +65,11 @@ func serveMiniApp(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		leave := query.Has("leave") || (nested != nil && nested.Query().Has("leave"))
-		journal := query.Has("journal") || (nested != nil && nested.Query().Has("journal"))
-		if journal {
-			page = "miniapp/feed.html"
-		} else if leave {
+		if leave {
 			redirectMiniAppPath(w, r, "/miniapp/leave")
 			return
-		} else if query.Has("launch") || query.Has("liff.state") {
+		}
+		if query.Has("launch") || (nested != nil && nested.Query().Has("launch")) {
 			page = "miniapp/punch.html"
 		}
 	case "/project-overview":

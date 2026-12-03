@@ -21,7 +21,7 @@ func (s *Service) loadProjectWithSourceScope(ctx context.Context, actor, ownerTy
 		return projectApplicationPort.Scope{}, projectDomainEntity.Project{}, e
 	}
 	r.Sources = s.Sources
-	r.SourceRepositoryID = p.DefaultRepositoryID
+	r.DefaultRepositoryID = p.DefaultRepositoryID
 	return r, p, nil
 }
 
@@ -49,8 +49,8 @@ func (s *Service) AddReference(ctx context.Context, actor, ownerType, ownerID, p
 	}
 	sourceID := ref.SourceRepositoryID
 	expectedKind, expectedOwner := "", ""
-	if sourceID == "" || sourceID == r.SourceRepositoryID {
-		sourceID = r.SourceRepositoryID
+	if sourceID == "" || sourceID == r.DefaultRepositoryID {
+		sourceID = r.DefaultRepositoryID
 		expectedKind, expectedOwner = r.OwnerType, r.OwnerID
 	} else if !projectDomainEntity.ValidID(sourceID) {
 		return projectDomainEntity.Project{}, projectDomainEntity.ErrInput

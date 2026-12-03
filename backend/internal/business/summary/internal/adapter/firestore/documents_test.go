@@ -19,7 +19,7 @@ import (
 	"cloud.google.com/go/firestore"
 )
 
-func TestSummaryDocumentBoundaryCompatibility(t *testing.T) {
+func TestSummaryDocumentRoundTrip(t *testing.T) {
 	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
 		t.Skip("requires local Firestore emulator")
 	}
@@ -40,43 +40,30 @@ func TestSummaryDocumentBoundaryCompatibility(t *testing.T) {
 	root := client.Collection("boundary").Doc(fmt.Sprint(time.Now().UnixNano())).Collection("docs")
 	for _, tc := range []struct {
 		name     string
-		old, new any
-	}{{"message", message, messageDocument(message)}, {"job", job, jobDocument(job)}} {
+		document any
+	}{{"message", messageDocument(message)}, {"job", jobDocument(job)}} {
 		group := root.Doc(firestorekey.Encode(job.GroupID))
 		id := job.ID
 		if tc.name == "message" {
 			id = firestorekey.Encode(message.ID)
 		}
-		left, right := group.Collection(tc.name+"old").Doc(id), group.Collection(tc.name+"new").Doc(id)
-		if _, err := left.Set(ctx, tc.old); err != nil {
+		ref := group.Collection(tc.name).Doc(id)
+		if _, err := ref.Set(ctx, tc.document); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := right.Set(ctx, tc.new); err != nil {
-			t.Fatal(err)
-		}
-		a, err := left.Get(ctx)
+		snap, err := ref.Get(ctx)
 		if err != nil {
 			t.Fatal(err)
-		}
-		b, err := right.Get(ctx)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !reflect.DeepEqual(a.Data(), b.Data()) {
-			t.Fatal("summary document format changed")
-		}
-		if _, ok := b.Data()["ID"]; !ok {
-			t.Fatal("legacy upper-case ID changed")
 		}
 		if tc.name == "message" {
 			var got summarycontract.Message
-			if err := decodeMessage(a, &got); err != nil || !reflect.DeepEqual(got, message) {
-				t.Fatal("legacy message read failed", err)
+			if err := decodeMessage(snap, &got); err != nil || !reflect.DeepEqual(got, message) {
+				t.Fatal("message round trip failed", err)
 			}
 		} else {
 			var got summaryentity.Job
-			if err := decodeJob(a, &got); err != nil || !reflect.DeepEqual(got, job) {
-				t.Fatal("legacy job read failed", err)
+			if err := decodeJob(snap, &got); err != nil || !reflect.DeepEqual(got, job) {
+				t.Fatal("job round trip failed", err)
 			}
 		}
 	}
@@ -432,5 +419,4 @@ func TestCleanupPageFailureIsAtomicAndReplayUsesCurrentSelection(t *testing.T) {
 	if err != nil || len(docs) != 2 || docs[0].Ref.ID != "b" || docs[1].Ref.ID != job.ID {
 		t.Fatalf("unexpected surviving jobs: %v %v", docs, err)
 	}
-
 }

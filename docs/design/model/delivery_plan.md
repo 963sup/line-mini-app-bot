@@ -18,7 +18,7 @@ owner: 各業務領域維護者
 | 庫 Admin 即可管理協作者            | 現行由 formalOwner 驗權。目標採組織庫 Admin 管存取、正式 Owner 管歸屬，外部人員先接受邀請。[Firestore 協作治理](../../../backend/internal/business/repository/internal/adapter/firestore/collaboration_governance.go) · [HTTP 與交易測試](../../../backend/internal/bootstrap/repository_collaboration_test.go)                                                                                                                                    |
 | 專案只對應一個庫                   | entity 有 LinkedRepositoryIDs，引用保有來源庫；CanEdit 仍比對建立者。多庫已有可回歸的行為，授權模型仍需擴充。[Project 實體](../../../backend/internal/business/project/internal/domain/entity/project.go) · [引用測試](../../../backend/internal/business/project/internal/adapter/firestore/references_test.go)                                                                                                                                   |
 | 建企業、補正審核及日誌需要另建流程 | 已有企業資格與開通 UI、獨立審核者與審核頁、儀表板唯讀圖表和轉往日誌撰寫的連結。保留可用流程並驗證直接網址與撤權。[企業入口](../../../frontend/miniapp/src/business/enterprise/Enterprise.tsx) · [審核規則](../../../backend/internal/business/attendance/internal/domain/policy/review.go) · [日誌頁面分支](../../../frontend/miniapp/src/business/journal/Workspace.tsx)                                                                          |
-| 契約或圖中有名稱即表示功能已開放   | operation 清冊中 Issue 僅四個操作，Discussion 有留言；Search 用例僅接受 repository，Topic 有 slug 骨架。按入口、用例、來源、消費端四者核對。[Issue 契約](../../../api/contract/issue/issues.yaml) · [Search](../../../backend/internal/business/search/search_test.go) · [Topic](../../../backend/internal/business/topic/topic.go)                                                                                                                |
+| 契約或圖中有名稱即表示功能已開放   | operation 清冊中 Issue 僅四個操作，Discussion 有留言；Search 用例僅接受 repository，Topic 分類為提案。按入口、用例、來源、消費端四者核對。[Issue 契約](../../../api/contract/issue/issues.yaml) · [Search](../../../backend/internal/business/search/search_test.go) · [Topic](../topic.md)                                                                                                                                                        |
 | GitHub 的公開行為等於本產品現況    | 讀取 GitHub 公開 REST 的 github/docs Repository、Issues 與 Labels，觀察到 public 庫、issue 編號與狀態、庫內標籤，Wiki 可獨立停用。另從官方文件核對 base permission 排除外部協作者、父隊存取、移轉後分類對應、watch 訂閱與 star 收藏等規則。每項決策的領域章節連至對應文件；補正審核使用本產品來源。未操作外部帳號權限或修改 GitHub 資源。[公開庫](https://api.github.com/repos/github/docs) · [外部模型對照](../../references/github_resources.md) |
 
 ### 審查依據與證據界線
@@ -106,7 +106,7 @@ GitHub 基準選用 GitHub.com 與 Enterprise Cloud 的官方產品文件，固�
 | ---------------- | --------------------------------------------- | -------------------------------------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------ |
 | D39 全站搜尋     | [search 決策](../search.md#d39)               | 現行 Explore 只接 Repository 名稱來源。                                          | D03、D04、D24、D40、D41 | 同詞跨類游標拒絕；隱藏帳號不出現在名稱建議、數量或結果，來源失敗顯示重試。                 |
 | D40 儲存庫內搜尋 | [search 決策](../search.md#d40)               | 查詢骨架尚未提供同庫 Issue、Discussion 與 Wiki 內容。                            | D05、D13、D29、D38      | A 庫游標不能查 B；撤權後續頁無內容與片段；同號從結果開啟正確類型與庫。                     |
-| D41 主題         | [topic 決策](../topic.md#d41)                 | 有 slug 值物件與查詢埠，缺保存、設定及頁面。                                     | D04、D05                | 重送增加一次，移除只影響一庫；私人庫不出現在公開主題清單及數量，有讀權者可依主題搜尋該庫。 |
+| D41 主題         | [topic 決策](../topic.md#d41)                 | 待接上儲存、API 與使用者入口。                                                   | D04、D05                | 重送增加一次，移除只影響一庫；私人庫不出現在公開主題清單及數量，有讀權者可依主題搜尋該庫。 |
 | D42 探索         | [explore 決策](../explore.md#d42)             | 已有名稱分頁，缺主題瀏覽與撤回後整合驗證。                                       | D39、D41                | 兩庫同名仍可辨認 Owner；撤回後重新搜尋、主題、舊連結一致遮蔽；空頁有游標仍可繼續。         |
 | D43 資源時間軸   | [collaboration 決策](../collaboration.md#d43) | 來源有個別歷史及討論留言，缺資源時間軸。                                         | D29、D44                | 相同事件重送只列一次；同時間兩筆不漏頁；讀者只可見自己仍有權的另一端內容。                 |
 | D44 變更紀錄     | [change 決策](../change.md#d44)               | Issue 與 Wiki 等已保留部分版本，缺統一差異讀取。                                 | D13                     | 重開 Issue 顯示狀態及原因前後值；跨資源版本拒絕，已遮蔽的文字不從差異重現。                |
@@ -284,7 +284,7 @@ D12 實際 Owner 刪除後由復原清單還原的 Chromium 旅程已通過，�
 
 設計驗收逐列比對原編號與歸屬、領域決策錨點、驗收案例、依賴項和實際排入的批次。57 列各指向一個主要決策，124 條前置依賴均排在使用方之前。跨域特例另以正式 Owner 與 Admin、團隊組織指派與庫授權、Project 編輯與來源讀取、Watch 與 Star 四組操作核對資料所有者與拒絕條件。
 
-在最終基準執行 `go test -count=1`，Authorization、Attendance 的 review policy、Project 與 Issue 的 domain entity、Search 與 Topic 共六個套件通過。這組結果佐證既有角色、獨立審核與領域行為；多人 Owner、團隊庫權、移轉、跨來源投影等目標須在各批完成後另驗。文件格式、相對連結及錨點以 `pnpm docs:check` 核對，另外逐列核對原始 57 個編號、決策位置與批次先後。[角色測試](../../../backend/internal/business/authorization/roles_test.go) · [補正決策](../../../backend/internal/business/attendance/internal/domain/policy/review_test.go) · [專案 Owner](../../../backend/internal/business/project/internal/domain/entity/owner_test.go) · [問題生命週期](../../../backend/internal/business/issue/internal/domain/entity/issue_test.go) · [搜尋測試](../../../backend/internal/business/search/search_test.go) · [主題測試](../../../backend/internal/business/topic/topic_test.go)
+以[全庫驗收流程](../../workflows/verification.md)核對已接線的產品入口。
 
 ## 唯一目標模型與發布邊界
 

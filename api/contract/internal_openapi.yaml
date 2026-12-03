@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Internal worker API",
-    "version": "1.0.0",
+    "version": "0.1.0",
     "description": "Existing internal work only; never exposed through the MINI App client."
   },
   "servers": [

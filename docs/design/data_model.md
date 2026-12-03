@@ -20,7 +20,7 @@ Organization 使用 `resourceMembershipStates.ownerUserIds` 保存唯一受任�
 
 ## 儲存庫網址名稱
 
-Repository 在庫文件保存可省略的 `slug`，在 `channels/{channel}/repositorySlugs/{key}` 保存目前名稱對照。鍵以 Owner 類型、Owner ID 及 slug 雜湊，庫文件、名稱占用、建立紀錄及候選索引在同一交易寫入。沒有 slug 的歷史庫保留 ID 路徑。名字解析在同一快照核對對照、庫的實際歸屬與讀權。回退至舊讀取行為只使用 ID，應保留新寫入的名稱對照。[交易實作](../../backend/internal/business/repository/internal/adapter/firestore/governance.go)
+Repository 在庫文件保存建立時驗證的 `slug`，在 `channels/{channel}/repositorySlugs/{key}` 保存目前名稱對照。鍵以 Owner 類型、Owner ID 及 slug 雜湊，庫文件、名稱占用、建立紀錄及候選索引在同一交易寫入。名字解析在同一快照核對對照、庫的實際歸屬與讀權。[交易實作](../../backend/internal/business/repository/internal/adapter/firestore/governance.go)
 
 ## 儲存庫共用資源編號
 
@@ -48,7 +48,7 @@ Repository 在庫文件保存可省略的 `slug`，在 `channels/{channel}/repos
 
 套用範本時，Firestore adapter 在同一交易內由 Repository 的 CanContribute 重查操作者資格，核對容器、範本快照及選填父節點，再一併寫入 Object 與套用收據。[資格接線](../../backend/internal/bootstrap/repository.go) · [寫入交易](../../backend/internal/business/object/internal/adapter/firestore/store.go)
 
-本庫範本位於 `channels/{channelId}/repositories/{repositoryId}`，個人範本位於同一 channel 的 `personalObjectTemplateLibraries/{ownerKey}`。`objectTemplates` 保存目前快照，個人範本改版時將上一版封存至該範本之下。`objectTemplateCreationReceipts` 與來源範本同庫，`objectTemplateInstanceReceipts` 和實際建立的 `objects` 位於目標儲存庫。未提供來源欄位的既有 Object 維持可讀，不搬移舊 `subobjects`。
+本庫範本位於 `channels/{channelId}/repositories/{repositoryId}`，個人範本位於同一 channel 的 `personalObjectTemplateLibraries/{ownerKey}`。`objectTemplates` 保存目前快照，個人範本改版時將上一版封存至該範本之下。`objectTemplateCreationReceipts` 與來源範本同庫，`objectTemplateInstanceReceipts` 和實際建立的 `objects` 位於目標儲存庫。直接建立的 Object 沒有範本來源。
 
 錯誤包括400 `invalid_input`、404 `not_found`、409 `idempotency_conflict`／`version_conflict`，以及結果未確認時的503 `unavailable`。拒絕發生在寫入前或交易中；未知結果須保留原鍵與原內容重送，不能依掃描物件列表猜測成功與否。
 

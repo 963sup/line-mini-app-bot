@@ -37,7 +37,7 @@ interface Inventory {
     { contract?: string; core?: string; adapter?: string; document?: string; specification: string }
   >;
   resources: ResourceEntry[];
-  namingExceptions: Record<string, string>;
+  operationPaths: Record<string, string>;
   diagnostics: Diagnostic[];
   lineDispatch: {
     wiring: string;
@@ -248,11 +248,15 @@ for (const { entity, collection, path } of inventory.resources) {
     `Missing resource schema: ${entity}`,
   );
 }
+const operationRoutes = new Set([...operations.values()].map(([, , route]) => route));
+for (const route of Object.keys(inventory.operationPaths)) {
+  assert(operationRoutes.has(route), `Missing operation for declared path: ${route}`);
+}
 for (const [, , route] of operations.values()) {
   assert(
-    Object.hasOwn(inventory.namingExceptions, route) ||
+    Object.hasOwn(inventory.operationPaths, route) ||
       inventory.resources.some(({ path }) => route === path || route.startsWith(path + "/")),
-    `Unclassified resource path or naming exception: ${route}`,
+    `Unclassified operation path: ${route}`,
   );
 }
 for (const event of inventory.events) {

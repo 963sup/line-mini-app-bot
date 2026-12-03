@@ -49,8 +49,8 @@
 
 1. 依[產品版本與驗收](../standards/governance.md#產品版本與驗收)確認候選 main 完整 SHA。檢查 Milestone 內 Issue 的證據與未結阻擋項，未通過時維持候選狀態。
 2. 在發布驗收 Issue 記錄 SHA、該提交 CI run、Cloud Build 連結、部署環境、Container Image Digest、Cloud Run service／region／revision 與流量，以及 LINE 同步與實際操作結果。核對建置來源 SHA、產出 digest 與 revision 實際使用映像一致。無部署的版本標明原因與現行部署版本。
-3. 記錄使用者可見變更、已知限制、可恢復的 revision 或前版 digest、資料相容條件與回退後的驗證方法。依證據決定是否放行。未完成驗收不得標記正式穩定。
-4. 重建既有 `v0.1.0` 時，先保存遠端 Tag 物件、peeled SHA、Release Notes、附件清單與原部署 digest，記錄新舊 SHA 和當次重建授權；若原 Release 的資產或保護規則禁止替換，停在發布準備。執行前重新讀取 Tag 與 Release，處理任何並行變更。首次建立版本時，獲發布授權後以 `git tag -a "$version" "$sha" -m "$version"` 建立 Tag，僅推送該 ref；查遠端 peeled SHA 等於候選 SHA。以 `gh release create "$version" --verify-tag --notes-file "$notes"` 引用既有 Tag。Release Notes 放入上述證據與 Milestone 連結。若建立 Release 失敗，重試前核對既有 Tag 與 Release，保留原 Tag。
+3. 記錄使用者可見變更與實際驗收範圍。涉及部署時記錄 revision、映像 digest 與回退驗證方法。依證據決定是否放行。未完成驗收不得標記正式穩定。
+4. 初始開發基線以完整驗收的 Git SHA 建立 annotated Tag。發布前核對遠端 Tag 與 Release。以 `git tag -a "$version" "$sha" -m "$version"` 建立 Tag，僅推送該 ref；核對遠端 peeled SHA 後，以 `gh release create "$version" --verify-tag --notes-file "$notes"` 發布。Release 建立失敗時依相同 Tag 重試。
 5. 讀回 Release、Tag 與部署資訊，關閉完成的 Milestone。回退依正式流量授權，記錄實際 revision、時間與復驗結果。
 
 發布前對照當期 Milestone、CHANGELOG 的當期使用者可見變更、Wiki 的實際入口與 Release Notes。歷史限制保留其時間背景；缺少的當期內容從已驗收 Issue 與提交補入。當期驗收、實際保護規則與部署 trigger 分別讀回。Cloud Build 可以與 Repository checks 同時啟動，但同一 SHA 的 push CI 成功後才會建置發布映像。

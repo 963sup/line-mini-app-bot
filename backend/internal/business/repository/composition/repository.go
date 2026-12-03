@@ -4,10 +4,11 @@ package composition
 import (
 	"context"
 	"errors"
-	"github.com/963sup/line-mini-app-bot/internal/business/identity"
 	"io/fs"
 	"net/http"
 	"time"
+
+	"github.com/963sup/line-mini-app-bot/internal/business/identity"
 
 	"cloud.google.com/go/firestore"
 	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization"
@@ -24,6 +25,8 @@ import (
 	repoentity "github.com/963sup/line-mini-app-bot/internal/business/repository/internal/domain/entity"
 	linetransport "github.com/963sup/line-mini-app-bot/internal/transport/line"
 )
+
+type DelegationReaders = repodb.DelegationReaders
 
 type Dependencies struct {
 	Byline                     func(*firestore.Transaction, string, string) (*identity.Attribution, error)
@@ -68,7 +71,8 @@ func New(client *firestore.Client, channel string, deps Dependencies) *Repositor
 
 func Register(mux *http.ServeMux, r *Repositories, auth interface {
 	Authenticate(http.ResponseWriter, *http.Request) (string, string, bool)
-}) {
+},
+) {
 	var catalog *repoapp.Service
 	var spaces *spaceapp.Service
 	var stats *statapp.Service
@@ -156,6 +160,7 @@ func (r *Repositories) RepositoryInvitationAuthority(tx *firestore.Transaction, 
 	}
 	return revision, err
 }
+
 func (r *Repositories) AcceptRepositoryInvitation(tx *firestore.Transaction, root *firestore.DocumentRef, id, issuer, target, role, invitationKey string) error {
 	return r.store.AcceptInvitation(tx, root, id, issuer, target, role, invitationKey)
 }

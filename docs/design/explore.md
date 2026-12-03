@@ -27,7 +27,7 @@ flowchart TD
 
 #### 最小可執行骨架
 
-現有 Repository 搜尋已有一條完整的讀取接線：Mini App → `GET /api/v1/explore` → Explore query → Repository discovery → Firestore。新增骨架時保留這條既有路徑，逐步接入 [Search](search.md) 和 [Topic](topic.md)。
+MINI App 從 `GET /api/v1/explore` 查詢可見儲存庫，由 [Search](search.md) 向 Repository 取得讀取投影。
 
 | 模組    | 第一個可驗收的用例                           | 需要補齊的接線                                                            |
 | ------- | -------------------------------------------- | ------------------------------------------------------------------------- |

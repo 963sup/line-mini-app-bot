@@ -18,7 +18,7 @@
 
 ### 契約差異與行為
 
-1. `pnpm api:check` 使用 Redocly、OpenAPI 生成器與契約測試驗證目前的規範與消費端。跨版本比較需保留基準與現行契約各自的相對引用樹；CI 以 PR 的 base SHA 或 push 前的 SHA 匯出基準 `api/`。對 public、internal、diagnostics 三份根文件執行 `oasdiff breaking <基準文件> <現行文件> --fail-on ERR`，只在契約來源變動時啟動。Cloud 安裝後可用 `scripts/tooling/run oasdiff`。
+1. `pnpm api:check` 使用 Redocly、OpenAPI 生成器與契約測試驗證目前的規範與消費端。公開 API、內部 worker 與診斷 API 各自從本次提交產生型別並核對。
 2. `pnpm verify` 以同一次靜態建置輸出啟動本機 candidate，Schemathesis 直接讀取目前的多檔 OpenAPI 並驗證公開設定回應。單獨重跑可執行 `FRONTEND_DIR="$PWD/frontend/miniapp/out" bash scripts/test/check_candidate_contract.sh`，前置條件為成功的 MINI App 建置。預設埠 18081，可用 `CANDIDATE_TEST_PORT` 覆寫。其他操作依實際角色、測試身分、隔離資料及服務能力另選；candidate 只暴露有限路由。
 3. 涉及資料所有權、重試或併發時，沿用本頁的 Firestore Emulator 與 Go 測試；涉及瀏覽器操作時傳入 `MINIAPP_BROWSER_EXPORT` 並確認相應子案例實際通過。錄證應包含 SHA、命令、命中操作或測試、退出碼、適用平台及未驗證範圍。
 
@@ -40,14 +40,14 @@ Firestore 包裝腳本對指定 `-run` 的測試檢查 Go JSON 的具名通過�
 
 ## 全庫語意整合基線
 
-將本節的設計驗收表與回歸案例帶入全庫語意整合分支時，使用的基準提交是 `05ff2fb3ad60f953824888a7aacd4462f2016af8`。在此基準上補入的設計驗收表與回歸案例必須一起帶入整合分支。開始修改行為前核對 `git rev-parse HEAD`、`git status --short` 和生成碼檢查。若基準有後續提交，先核對受影響的契約、實作和驗收結果。
+以待驗收提交及同一工作樹的契約、實作與生成碼重現行為。
 
 從[領域及共用模組索引](../README.md#領域設計)找到規則擁有者，再以[清冊](../../api/contract/capabilities.json)的 `operationId` 查方法、路徑、handler、核心實作與呼叫端。LINE 查 `lineDispatch` 和 `events`，定位診斷查 `diagnostics`。每項納入整合的入口在變更說明中記錄規則、現行結果、預期結果、受影響的呼叫端和可重跑的驗收。可共用同一案例的操作應列出其各自驗證的結果。
 
-| 納入核對的入口                                                                                                           | 現行結果與相容性要求                                                                                                                   | 驗收位置                                                                                                                      |
+| 納入核對的入口                                                                                                           | 現行契約與行為                                                                                                                         | 驗收位置                                                                                                                      |
 | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `searchExplore`、`getRepository`                                                                                         | 省略游標與空值回同一首頁，無效非空值回 400。曝光摘要後仍須重新授權詳情。以現行 HTTP 行為作為整合基線。OpenAPI 的最短長度限制仍需裁決。 | [Explore 驗收](../design/explore.md#驗收案例與待決事項)                                                                       |
-| `createOwnerProject`、`getOwnerProject`、`listOwnerProjectItems`、`addOwnerProjectItem`、`removeOwnerProjectItem`        | 專案初始來源與逐筆引用分別保存。Go 內部命名對齊時保留兩個對外欄位、空初始來源及撤權行為。                                              | [Project 驗收](../design/project.md#驗收案例與待決事項)                                                                       |
+| `createOwnerProject`、`getOwnerProject`、`listOwnerProjectItems`、`addOwnerProjectItem`、`removeOwnerProjectItem`        | 專案初始來源與逐筆引用分別保存。預設庫可留空，讀取引用時核對實際來源庫。                                                               | [Project 驗收](../design/project.md#驗收案例與待決事項)                                                                       |
 | `createIssue`、`listIssues`、`createDiscussion`、`listDiscussions`、`createDiscussionComment`、`updateDiscussionComment` | 相同鍵與內容回原識別，內容變更或版本衝突依契約處理。保留共用的編號收據範圍及空頁續查。                                                 | [Issue 驗收](../design/issue.md#驗收案例與待決事項) · [Discussion 驗收](../design/discussion.md#驗收案例與待決事項)           |
 | `renameLabel`、`updateIssue`、`updateDiscussion`、`updateMilestone`                                                      | 改名保留標籤 ID 和引用，跨庫指派拒絕。里程碑競爭更新檢查版本，資格變更後重新授權。                                                     | [Label 驗收](../design/label.md#驗收案例與待決事項) · [Milestone 驗收](../design/milestone.md#驗收案例與待決事項)             |
 | `assignEnterpriseTeam`、`removeEnterpriseTeam`、`listTeamMembers`、`setTeamMember`                                       | Team 指派取決於企業範圍和現行資格。移除指派後更新組織範圍目錄。團隊名單及設定於撤權後回 404，原成員狀態維持。                          | [Enterprise 驗收](../design/enterprise.md#驗收案例與待決事項) · [Membership 驗收](../design/membership.md#驗收案例與待決事項) |

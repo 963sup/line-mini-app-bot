@@ -6,14 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	repocomposition "github.com/963sup/line-mini-app-bot/internal/business/repository/composition"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
-	"time"
+
+	repocomposition "github.com/963sup/line-mini-app-bot/internal/business/repository/composition"
 
 	"cloud.google.com/go/firestore"
 	authdomain "github.com/963sup/line-mini-app-bot/internal/business/authorization"
@@ -61,7 +61,7 @@ func TestWikiMembershipAndRevisions(t *testing.T) {
 	const wikiWriter = "11111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	const wikiOwner = "22222222-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	channel := client.Collection("channels").NewDoc()
-	organizations := orgcomposition.New(client, channel.ID, orgcomposition.Dependencies{OrganizationMember: (membershipdb.New(nil, "", membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope})).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs})
+	organizations := orgcomposition.New(client, channel.ID, orgcomposition.Dependencies{OrganizationMember: membershipdb.New(nil, "", membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope}).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs})
 	store := repocomposition.New(client, channel.ID, repocomposition.Dependencies{FormalOwners: organizations.FormalOwners})
 	rid := strings.Repeat("a", 32)
 	scope := channel.Collection("repositories").Doc(rid)
@@ -148,44 +148,31 @@ func TestWikiMembershipAndRevisions(t *testing.T) {
 		}
 	})
 
-	t.Run("legacy document and failed revision commit", func(t *testing.T) {
-		id := strings.Repeat("c", 32)
-		doc := scope.Collection("wikiPages").Doc(id)
-		legacy := map[string]any{
-			"id": id, "title": "Legacy", "body": "stored body", "authorId": wikiOwner,
-			"version": int64(1), "updatedAt": time.Unix(1700000000, 0).UTC(),
-		}
-		if _, err := doc.Set(ctx, legacy); err != nil {
-			t.Fatal(err)
-		}
-		titleIndex := scope.Collection("wikiTitles").Doc(firestorekey.Encode("legacy"))
-		if _, err := titleIndex.Set(ctx, map[string]any{"pageId": id}); err != nil {
-			t.Fatal(err)
-		}
-		legacyPath := "/" + id
+	t.Run("failed revision rolls back page and title index", func(t *testing.T) {
 		var page publicapi.WikiPage
-		if err := json.Unmarshal(call("GET", legacyPath, "", "", 200), &page); err != nil ||
-			page.Id != id || page.Title != "Legacy" || page.Body != "stored body" || page.Author != nil || page.Version != 1 {
-			t.Fatalf("legacy page = %+v, %v", page, err)
+		if err := json.Unmarshal(call("POST", "", `{"title":"Original title","body":"stored body"}`, "rollback-original-key", 200), &page); err != nil {
+			t.Fatal(err)
 		}
+		doc := scope.Collection("wikiPages").Doc(page.Id)
+		pagePath := "/" + page.Id
 		// Force the final revision Create to fail after the page and title writes are queued.
 		revision := doc.Collection("revisions").Doc("0000000000000002")
 		if _, err := revision.Set(ctx, map[string]any{"sentinel": true}); err != nil {
 			t.Fatal(err)
 		}
-		response := request("PATCH", legacyPath, `{"title":"Rollback title","body":"new","expectedVersion":1}`, "")
+		response := request("PATCH", pagePath, `{"title":"Rollback title","body":"new","expectedVersion":1}`, "")
 		if response.Code != http.StatusServiceUnavailable {
 			t.Fatalf("expected failed commit, got %d: %s", response.Code, response.Body)
 		}
-		if err := json.Unmarshal(call("GET", legacyPath, "", "", 200), &page); err != nil ||
-			page.Title != "Legacy" || page.Body != "stored body" || page.Version != 1 {
+		if err := json.Unmarshal(call("GET", pagePath, "", "", 200), &page); err != nil ||
+			page.Title != "Original title" || page.Body != "stored body" || page.Version != 1 {
 			t.Fatalf("page changed after failed commit: %+v, %v", page, err)
 		}
 		snapshot, err := revision.Get(ctx)
 		if err != nil || snapshot.Data()["sentinel"] != true {
 			t.Fatalf("existing revision changed: %v", err)
 		}
-		call("POST", "", `{"title":"Legacy","body":"reserved"}`, "legacy-duplicate-key", 409)
+		call("POST", "", `{"title":"Original title","body":"reserved"}`, "rollback-duplicate-key", 409)
 		call("POST", "", `{"title":"Rollback title","body":"available"}`, "rollback-creation-key", 200)
 	})
 
@@ -253,7 +240,6 @@ func TestWikiMembershipAndRevisions(t *testing.T) {
 			if want == http.StatusOK && (after.Version != before.Version+1 || after.Body != string(role)) {
 				t.Fatal("authorized revision missing")
 			}
-
 		})
 	}
 

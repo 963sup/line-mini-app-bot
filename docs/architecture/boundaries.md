@@ -71,13 +71,13 @@ flowchart LR
   Repository -->|統計| Counts["Issue / Discussion / Milestone / Project"]
   Project -->|Owner 資格| Organization
   Project -->|來源庫與來源事實| Sources["Repository / Issue / Discussion / Object"]
-  Journal -->|作用域及引用| Catalog["Repository / Team / Project / Object"]
+  Journal -->|作用域及引用| Catalog["Repository / Project / Object"]
   Attendance -->|群組資格觀察| LINE
   Summary -->|排程及外部生成、推送| Providers["Cloud Tasks / 模型 / LINE"]
   Weather -->|查預報| WeatherSource["氣象資料"]
 ```
 
-HTTP 與 LINE 入口在啟動時接線。Group HTTP 與 Journal 的群組目錄使用 GroupCatalog；Team 與 Repository 的 LINE observer 共用已驗簽的群組事件，各自保存聊天室觀察；由具名綁定操作提交資源連結。Organization 的建立對話可呼叫 Enterprise 的交易內開通能力。Repository 統計、Project 來源讀取則由 bootstrap 注入各自擁有者的交易函式，維持同一份快照。[啟動接線](../../backend/internal/bootstrap/server.go) · [Project](../../backend/internal/bootstrap/project.go) · [Repository](../../backend/internal/bootstrap/repository.go)
+HTTP 與 LINE 入口在啟動時接線。Group HTTP 使用 Team 的聊天室目錄；Team 與 Repository 的 LINE observer 共用已驗簽的群組事件，各自保存聊天室觀察；由具名綁定操作提交資源連結。Organization 的建立對話可呼叫 Enterprise 的交易內開通能力。Repository 統計、Project 來源讀取則由 bootstrap 注入各自擁有者的交易函式，維持同一份快照。[啟動接線](../../backend/internal/bootstrap/server.go) · [Project](../../backend/internal/bootstrap/project.go) · [Repository](../../backend/internal/bootstrap/repository.go)
 
 前端的身分與資源範圍切換見[MINI App 前端架構](frontend.md)。
 
@@ -107,7 +107,6 @@ HTTP 與 LINE 入口在啟動時接線。Group HTTP 與 Journal 的群組目錄�
 | [search](../../backend/internal/business/search/)                                    | 搜尋條件、名稱比對與查詢游標               | 從 Repository 讀取可曝光候選，向 Explore 回傳結果。                                     |
 | [summary](../../backend/internal/business/summary/internal/application/)             | 訊息收集、摘要工作與交付進度               | LINE、工作佇列與模型透過各自 adapter 接入；Gemini 與 OpenAI 摘要在 adapter/summarizer。 |
 | [team](../../backend/internal/business/team/internal/application/)                   | 團隊啟用、管理範圍、群組連結與指派         | Membership 管資格；交易中核對上層 Organization 或 Enterprise 狀態。                     |
-| [topic](../../backend/internal/business/topic/)                                      | 主題 slug 與可見主題查詢                   | 透過 Source.FindVisible 依操作者讀取；目前無本地 Firestore adapter。                    |
 | [weather](../../backend/internal/business/weather/)                                  | 天氣預報資料與呈現                         | CWA adapter 取得預報，HTTP 與 LINE adapter 各自轉譯回應。                               |
 | [wiki](../../backend/internal/business/wiki/internal/application/)                   | 知識庫頁面、標題、修訂與歷史               | Repository 提供存取範圍；Wiki 保存頁面與修訂。                                          |
 
@@ -184,7 +183,7 @@ Bootstrap 注入上述讀取操作。呼叫端傳遞當次 Firestore 交易，�
 | Search                                     | 查詢用例，從 Repository 取得可曝光的候選，按名稱過濾並將游標綁定至使用者與查詢。                        |
 | Summary                                    | 訊息收集、摘要和交付用例，擁有摘要訊息、工作與交付進度；LINE、Cloud Tasks 和模型服務透過 Adapter 接入。 |
 | Object                                     | Repository 範圍內的業務資源，擁有物件、範本、歷史與建立收據。Project 透過交易讀取取得來源事實。         |
-| Journal                                    | 獨立的日誌用例，擁有日誌項目和收據。透過查詢契約解析 Team、Repository 與 Project 參照。                 |
+| Journal                                    | 獨立的日誌用例，擁有日誌項目和收據。透過查詢契約解析 Repository、Project 與 Object 參照。               |
 | Weather                                    | LINE 查詢整合，天氣資料由中央氣象署提供，Adapter 負責查詢與回應格式。                                   |
 | Attendance                                 | 出勤與出勤人員資料的所有者。渠道內的出勤人員文件獨立於 Identity 的平台帳號集合。                        |
 | `business/internal/adapter/governancehttp` | 供治理 HTTP Handler 共用的解碼、驗證入口與錯誤回應。共用 Firestore 交易工具位於 Platform。              |

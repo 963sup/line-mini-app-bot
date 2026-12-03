@@ -3,8 +3,9 @@ package composition
 
 import (
 	"context"
-	authorizationapp "github.com/963sup/line-mini-app-bot/internal/business/authorization"
 	"net/http"
+
+	authorizationapp "github.com/963sup/line-mini-app-bot/internal/business/authorization"
 
 	"cloud.google.com/go/firestore"
 	projectcontract "github.com/963sup/line-mini-app-bot/internal/business/project"
@@ -34,15 +35,18 @@ type Projects struct {
 }
 
 func New(db *firestore.Client, channel string, d Dependencies) *Projects {
-	p := &Projects{store: projectdb.Store{Access: d.Access, Client: db, ChannelID: channel, OrganizationVisible: d.OrganizationVisible,
-		Sources: projectdb.SourceReaders{ReadReference: d.ReadReference, RepositoryAccess: d.RepositoryAccess, Issue: d.Issue, Discussion: d.Discussion, Object: d.Object}}}
+	p := &Projects{store: projectdb.Store{
+		Access: d.Access, Client: db, ChannelID: channel, OrganizationVisible: d.OrganizationVisible,
+		Sources: projectdb.SourceReaders{ReadReference: d.ReadReference, RepositoryAccess: d.RepositoryAccess, Issue: d.Issue, Discussion: d.Discussion, Object: d.Object},
+	}}
 	p.service = projectapp.Service{ChangeAccess: p.store.ChangeAccess, Store: &p.store, AuthorizeOrganization: p.store.AuthorizeOrganization, Sources: projectsource.Sources{Lookup: d.LookupRepository}}
 	return p
 }
 
 func Register(mux *http.ServeMux, p *Projects, auth interface {
 	Authenticate(http.ResponseWriter, *http.Request) (string, string, bool)
-}) {
+},
+) {
 	var svc *projectapp.Service
 	if p != nil {
 		svc = &p.service
@@ -53,12 +57,16 @@ func Register(mux *http.ServeMux, p *Projects, auth interface {
 func (p *Projects) LookupVisibleOwnerID(ctx context.Context, actor, ownerType, ownerID, id string) (string, error) {
 	return p.service.LookupVisibleOwnerID(ctx, actor, ownerType, ownerID, id)
 }
+
 func (p *Projects) CheckReference(tx *firestore.Transaction, actor, ownerType, ownerID, id string) error {
 	return p.store.CheckReference(tx, actor, ownerType, ownerID, id)
 }
 
-func (p *Projects) CountRepositoryProjects(tx *firestore.Transaction, actor, ownerType, ownerID, repositoryID string) (int64, int64, error) {
-	return p.store.CountRepositoryProjects(tx, actor, ownerType, ownerID, repositoryID)
+// RepositoryProjectCounter supplies the statistics query without constructing a Project service
+// or requiring any Repository operations. Visibility is checked in the caller's transaction.
+func RepositoryProjectCounter(db *firestore.Client, channel string, access AccessReaders) func(*firestore.Transaction, string, string, string, string) (int64, int64, error) {
+	store := &projectdb.Store{Client: db, ChannelID: channel, Access: access}
+	return store.CountRepositoryProjects
 }
 
 func (p *Projects) Create(ctx context.Context, actor, ownerType, ownerID, key, title string) (string, error) {

@@ -2,12 +2,13 @@ package firestore
 
 import (
 	"context"
-	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 	"slices"
 	"strconv"
 	"time"
+
+	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"cloud.google.com/go/firestore"
 	project "github.com/963sup/line-mini-app-bot/internal/business/project"
@@ -147,10 +148,7 @@ func (s *Store) ChangeAccess(ctx context.Context, scope port.Scope, id string, c
 		action := "project_access_changed"
 		if change.SubjectType == "" {
 			if change.Visibility == "public" && scope.OwnerType == "organization" {
-				if s.Access.CanPublish == nil {
-					return entity.ErrUnavailable
-				}
-				allowed, err := s.Access.CanPublish(tx, s.channel(), scope.OwnerID)
+				allowed, err := s.canPublish(tx, scope.OwnerID)
 				if err != nil {
 					return err
 				}
@@ -219,4 +217,24 @@ func (s *Store) ChangeAccess(ctx context.Context, scope port.Scope, id string, c
 		}
 		return tx.Create(receipt, map[string]any{"action": action, "request": request, "actorId": scope.Actor, "ownerType": scope.OwnerType, "ownerId": scope.OwnerID, "projectId": p.ID, "subjectType": change.SubjectType, "subjectId": change.SubjectID, "previous": before, "current": after, "version": p.Version, "at": p.UpdatedAt})
 	})
+}
+
+// canPublish applies the organization's current enterprise policy inside the access change transaction.
+func (s *Store) canPublish(tx *firestore.Transaction, organizationID string) (bool, error) {
+	if s.Access.OrganizationScope == nil {
+		return false, entity.ErrUnavailable
+	}
+	root := s.channel()
+	org, err := s.Access.OrganizationScope(tx, root, organizationID)
+	if err != nil || org.Disabled {
+		return false, err
+	}
+	if org.EnterpriseID == "" {
+		return true, nil
+	}
+	if s.Access.EnterpriseScope == nil {
+		return false, entity.ErrUnavailable
+	}
+	enterprise, err := s.Access.EnterpriseScope(tx, root, org.EnterpriseID)
+	return !enterprise.Disabled && !enterprise.PrivateProjectsOnly, err
 }

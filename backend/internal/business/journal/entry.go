@@ -29,7 +29,6 @@ type (
 type (
 	Personnel struct{ Management, Control, Workers []string }
 	Draft     struct {
-		GroupID         string
 		RepositoryID    string
 		WorkDate        time.Time
 		Personnel       Personnel

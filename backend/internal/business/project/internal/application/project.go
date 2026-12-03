@@ -3,8 +3,9 @@ package application
 import (
 	"context"
 	"errors"
-	projectcontract "github.com/963sup/line-mini-app-bot/internal/business/project"
 	"regexp"
+
+	projectcontract "github.com/963sup/line-mini-app-bot/internal/business/project"
 
 	authorizationapp "github.com/963sup/line-mini-app-bot/internal/business/authorization"
 
@@ -73,7 +74,6 @@ func (s *Service) filterSourceLinks(ctx context.Context, r projectApplicationPor
 		p.SourceAvailable = err == nil
 		if !p.SourceAvailable {
 			p.DefaultRepositoryID = ""
-
 		}
 	}
 	links := p.LinkedRepositoryIDs
@@ -151,19 +151,19 @@ func (s *Service) Create(ctx context.Context, actor, ownerType, ownerID, key str
 		return projectDomainEntity.Project{}, e
 	}
 	if c.CopyOwnerID != "" || c.CopyProjectID != "" {
-		if c.SourceRepositoryID != "" || !projectDomainEntity.ValidID(c.CopyProjectID) || !projectDomainEntity.ValidTypedOwner(c.CopyOwnerType, c.CopyOwnerID) {
+		if c.DefaultRepositoryID != "" || !projectDomainEntity.ValidID(c.CopyProjectID) || !projectDomainEntity.ValidTypedOwner(c.CopyOwnerType, c.CopyOwnerID) {
 			return projectDomainEntity.Project{}, projectDomainEntity.ErrInput
 		}
 	}
-	if c.SourceRepositoryID != "" {
-		if !projectDomainEntity.ValidID(c.SourceRepositoryID) {
+	if c.DefaultRepositoryID != "" {
+		if !projectDomainEntity.ValidID(c.DefaultRepositoryID) {
 			return projectDomainEntity.Project{}, projectDomainEntity.ErrInput
 		}
-		if _, e = s.Sources.Authorize(ctx, actor, c.SourceRepositoryID, r.OwnerType, r.OwnerID); e != nil {
+		if _, e = s.Sources.Authorize(ctx, actor, c.DefaultRepositoryID, r.OwnerType, r.OwnerID); e != nil {
 			return projectDomainEntity.Project{}, e
 		}
 	}
-	r.SourceRepositoryID = c.SourceRepositoryID
+	r.DefaultRepositoryID = c.DefaultRepositoryID
 	c, e = projectDomainEntity.Normalize(c)
 	if e != nil || !creationKey.MatchString(key) {
 		return projectDomainEntity.Project{}, projectDomainEntity.ErrInput

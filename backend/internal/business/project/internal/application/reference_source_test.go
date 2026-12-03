@@ -9,7 +9,7 @@ import (
 )
 
 func TestReferenceSource(t *testing.T) {
-	scope := projectApplicationPort.Scope{OwnerID: "owner", SourceRepositoryID: "home", SelectedSource: projectDomainEntity.Source{ID: "other", OwnerID: "other-owner"}}
+	scope := projectApplicationPort.Scope{OwnerID: "owner", DefaultRepositoryID: "home", SelectedSource: projectDomainEntity.Source{ID: "other", OwnerID: "other-owner"}}
 	for _, want := range []projectDomainEntity.Source{{ID: "home", OwnerID: "owner"}, scope.SelectedSource} {
 		got, err := scope.ReferenceSource(want.ID)
 		if err != nil || got != want {

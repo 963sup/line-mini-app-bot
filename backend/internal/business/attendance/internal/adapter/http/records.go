@@ -41,7 +41,7 @@ func (s *attendanceServer) query(w http.ResponseWriter, r *http.Request, serve f
 	serve(ctx, store, user)
 }
 
-func (s *attendanceServer) ListAttendanceGroupPage(w http.ResponseWriter, r *http.Request, params publicapi.ListAttendanceGroupPageParams) {
+func (s *attendanceServer) ListAttendanceGroups(w http.ResponseWriter, r *http.Request, params publicapi.ListAttendanceGroupsParams) {
 	s.query(w, r, func(ctx context.Context, store attendanceport.RecordQueries, user string) {
 		size, cursor, ok := attendancePageInput(w, params.PageSize, params.Cursor)
 		if !ok {

@@ -4,6 +4,8 @@ import (
 	"time"
 )
 
+const EventContractVersion = 1
+
 type Event struct {
 	ContractVersion   int
 	RecordID, GroupID string

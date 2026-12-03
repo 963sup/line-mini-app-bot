@@ -157,8 +157,6 @@ func decodeSession(snapshot *firestore.DocumentSnapshot) (session.Session, error
 	if err := snapshot.DataTo(&doc); err != nil {
 		return session.Session{}, errors.New("invalid session document")
 	}
-	// Retain the v2 revocation envelope for rollback. Only documents
-	// containing the new identity fields can authenticate.
 	if doc.SchemaVersion != 2 || doc.Subject == "" || !identitydomain.ValidUserID(doc.AccountID) ||
 		doc.AbsoluteExpiresAt.IsZero() || doc.LastRenewedAt.IsZero() || doc.Revision < 1 ||
 		doc.ExpiresAt.After(doc.AbsoluteExpiresAt) {

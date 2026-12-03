@@ -104,7 +104,7 @@ Attendance 管理打卡嘗試、出勤紀錄、補正與請假登記。群組提
 
 | 用途         | 路徑               | 查詢參數                                             | 回應與範圍                                             |
 | ------------ | ------------------ | ---------------------------------------------------- | ------------------------------------------------------ |
-| 選群組       | `/groups/page`     | `pageSize`、`cursor`                                 | `items`（id、name）、`nextCursor`、`asOf`、`queryMode` |
+| 選群組       | `/groups`          | `pageSize`、`cursor`                                 | `items`（id、name）、`nextCursor`、`asOf`、`queryMode` |
 | 查單群月摘要 | `/monthly/summary` | `group`、`month`（YYYY-MM）                          | 完整月份 Calculation、`count`、`asOf`                  |
 | 列出本人班次 | `/records`         | `month`、`pageSize`、`cursor`；可選 `group` 篩選單群 | `items`、`nextCursor`、`asOf`、`queryMode`             |
 | 查班次明細   | `/records/{id}`    | `group`                                              | 本人在該群組的班次詳情與版本                           |

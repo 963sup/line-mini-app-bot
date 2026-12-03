@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "LINE MINI App API",
-    "version": "1.0.0",
+    "version": "0.1.0",
     "description": "Public HTTP contract for the LINE MINI App and repository collaboration resources."
   },
   "servers": [
@@ -35,8 +35,8 @@
     "/api/v1/me": {
       "$ref": "./identity/identity.yaml#/paths/~1api~1v1~1me"
     },
-    "/api/v1/attendance/groups/page": {
-      "$ref": "./attendance/records.yaml#/paths/~1api~1v1~1attendance~1groups~1page"
+    "/api/v1/attendance/groups": {
+      "$ref": "./attendance/records.yaml#/paths/~1api~1v1~1attendance~1groups"
     },
     "/api/v1/attendance/daily-headcount": {
       "$ref": "./attendance/records.yaml#/paths/~1api~1v1~1attendance~1daily-headcount"

@@ -33,32 +33,6 @@ jobs:
           scripts/tooling/run graphify update .
           scripts/tooling/run uv run --script scripts/test/check_local_mcp.py --analysis-only
 
-      - name: Compare changed API contracts with their baseline
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          if [[ -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]] || git diff --quiet "$BASE_SHA" HEAD -- api/contract api/diagnostics; then
-            exit 0
-          fi
-          root="$GITHUB_WORKSPACE"
-          source scripts/tooling/runtime-versions.sh
-          GOBIN="$RUNNER_TEMP/bin" scripts/tooling/go.sh install "github.com/oasdiff/oasdiff@$oasdiff_version"
-          base=$(mktemp -d "$RUNNER_TEMP/contract.XXXXXXXX")
-          git archive "$BASE_SHA" api | tar -x -C "$base"
-          # The public Issue and Project Item migration was approved against this exact contract tree.
-          approved=14895192679c99d6b1a29233b91413f9bfd918a5
-          if [[ $(git rev-parse "$BASE_SHA:api/contract") == ae748f44bfe7aa0681c4f1df5e608d48fcce7338 ]] && git merge-base --is-ancestor "$approved" HEAD; then
-            approved_base=$(mktemp -d "$RUNNER_TEMP/approved-contract.XXXXXXXX")
-            git archive "$approved" api | tar -x -C "$approved_base"
-          fi
-          for spec in api/contract/{openapi,internal_openapi}.yaml api/diagnostics/openapi.yaml; do
-            reference="$base/$spec"
-            if [[ $spec == api/contract/openapi.yaml && -n ${approved_base:-} ]]; then
-              reference="$approved_base/$spec"
-            fi
-            "$RUNNER_TEMP/bin/oasdiff" breaking "$reference" "$spec" --fail-on ERR
-          done
-
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 30

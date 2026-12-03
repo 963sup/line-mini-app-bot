@@ -2,15 +2,15 @@
 
 ## 目標、需求與範圍
 
-- **Objective**。保存以工作庫或歷史群組為範圍的工作日誌。
+- **Objective**。保存以儲存庫為範圍的工作日誌。
 - **Requirements**。支持建立與查閱，並保有可辨認的工作名稱快照。
 
 ### Bounded Context — 單一界限上下文
 
-| 責任面向 | 本領域的界定                                         |
-| -------- | ---------------------------------------------------- |
-| 業務目的 | 保存以工作庫或歷史群組為範圍的工作日誌。             |
-| 責任分界 | 新版寫入以儲存庫為主，歷史群組資料留在既有讀取範圍。 |
+| 責任面向 | 本領域的界定                                   |
+| -------- | ---------------------------------------------- |
+| 業務目的 | 保存以儲存庫為範圍的工作日誌。                 |
+| 責任分界 | 儲存庫決定讀寫資格，Journal 擁有工作列與收據。 |
 
 用例流程：發布庫內工作日誌。
 
@@ -21,7 +21,7 @@ flowchart TD
   decision -->|否| reject["拒絕不合格的寫入"]
 ```
 
-Journal 擁有發佈後的工作日誌。新稿以儲存庫為主範圍，舊群組日誌保留歷史讀取入口。
+Journal 擁有發佈後的工作日誌。每份日誌歸屬一個儲存庫。
 
 ## 主體、資源與所有權
 
@@ -34,14 +34,14 @@ Journal 擁有發佈後的工作日誌。新稿以儲存庫為主範圍，舊群
 | 主庫     | 日誌發布時的歸屬工作庫       |
 | 名稱快照 | 提交時保存的來源顯示名稱     |
 
-- **Actor**。有庫權的撰寫者及讀者，或符合歷史群組讀取資格者。
+- **Actor**。有庫權的撰寫者及讀者。
 - **Resource**。已發布日誌、工作列與引用的 Repository、Project、Object 或 Space。
 
 ## 操作、流程與授權
 
 - **Behavior**。發佈日誌、列出及讀取日誌，讀取時重查來源。
 - **Workflow**。選主庫和工作日期、準備工作列、提交並在 Feed 或 Dashboard 切換範圍。
-- **Authorization**。提交需主庫寫權，讀取舊群組及內容引用各自檢查。
+- **Authorization**。提交需主庫寫權，查閱需主庫讀權，引用另查來源資格。
 
 ### 操作與責任邊界
 
@@ -53,12 +53,12 @@ Journal 擁有發佈後的工作日誌。新稿以儲存庫為主範圍，舊群
 
 - **Business Rules**。發佈交易保存名稱快照，來源不可見時遮蔽引用資訊。
 - **State**。撰寫表單由前端維護，已發布資料依現行讀取契約使用。
-- **Lifecycle**。新稿完成後建立日誌。既有群組日誌可歷史查閱。
+- **Lifecycle**。新稿完成後建立日誌。依儲存庫與工作日期查閱。
 - **Exception**。缺少主庫或使用 groupId 建立時拒絕，引用失去讀權時保留工作列。
 
 ### 領域規則
 
-新版已支援從儲存庫建立與查閱。發表時，Firestore 交易核對主庫啟用狀態、擁有者與操作者當前的 Write 以上權限。單獨的組織會員資格不足以發表。歷史群組日誌在讀取資料的交易內核對聊天室綁定、Team 狀態與正式會員資格，跨群組清單逐群核對。含專案引用的發表與重送在寫入交易內核對來源專案與目前歸屬資格。建立 API 只接受 `repositoryId`，傳入 `groupId` 或缺少主庫會被拒絕。Feed 與 Dashboard 可切換為儲存庫和工作日期。日誌可複製僅含入口的連結，直接發送群組摘要與正式渠道驗收仍待接線。撰寫時可另選群組查詢[出勤參考](attendance.md#領域規則)。
+發表時，Firestore 交易核對主庫啟用狀態、擁有者與操作者當前的 Write 以上權限。單獨的組織會員資格不足以發表。清單與詳情在讀取資料的交易內驗證主庫讀權。含專案引用的發表與重送在寫入交易內核對來源專案與目前歸屬資格。建立 API 只接受 `repositoryId`，傳入 `groupId` 或缺少主庫會被拒絕。Feed 與 Dashboard 可切換為儲存庫和工作日期。日誌可複製僅含入口的連結，直接發送群組摘要與正式渠道驗收仍待接線。撰寫時可另選群組查詢[出勤參考](attendance.md#領域規則)。
 
 [Journal 實作](../../backend/internal/business/journal/)
 
@@ -85,21 +85,18 @@ flowchart LR
   n3["Journal"]
   n4["Object"]
   n5["Repository"]
-  n6["GroupCatalog"]
   n0 -->|"出勤參考"| n1
   n2 -->|"CheckReference 專案引用查驗"| n3
   n4 -->|"ReferenceName 物件名稱"| n3
   n5 -->|"主庫存取資格與 Space 名稱"| n3
-  n6 -->|"歷史群組目錄與群組資格"| n3
 ```
 
-| 提供方       | 使用方     | 交換的資料或決策            |
-| ------------ | ---------- | --------------------------- |
-| Attendance   | 日誌撰寫者 | 出勤參考                    |
-| Project      | Journal    | CheckReference 專案引用查驗 |
-| Object       | Journal    | ReferenceName 物件名稱      |
-| Repository   | Journal    | 主庫存取資格與 Space 名稱   |
-| GroupCatalog | Journal    | 歷史群組目錄與群組資格      |
+| 提供方     | 使用方     | 交換的資料或決策            |
+| ---------- | ---------- | --------------------------- |
+| Attendance | 日誌撰寫者 | 出勤參考                    |
+| Project    | Journal    | CheckReference 專案引用查驗 |
+| Object     | Journal    | ReferenceName 物件名稱      |
+| Repository | Journal    | 主庫存取資格與 Space 名稱   |
 
 [公開業務契約](../../backend/internal/business/journal/operations.go) · [來源查詢介面](../../backend/internal/business/journal/internal/application/query/references.go) · [服務接線](../../backend/internal/bootstrap/journal.go)
 
@@ -109,7 +106,7 @@ flowchart LR
 
 ### 操作與呼叫端清冊
 
-`journal` 對應建立、清單與詳情。撰寫與內容工作區的直接呼叫各自列入 `consumers`，使用端也可從清冊找到歷史群組日誌的同一讀取入口。
+`journal` 對應建立、清單與詳情。撰寫與內容工作區的直接呼叫各自列入 `consumers`。
 
 能力鍵為 `journal`。[契約清冊](../../api/contract/capabilities.json)
 
@@ -128,6 +125,5 @@ flowchart LR
 | 情境           | 預期結果                                                                             | 證據或完成條件                                                                                                                            |
 | -------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | 新稿發佈與分頁 | 在主庫發佈後按範圍與工作日期查閱，不混入其他範圍。                                   | [測試原始碼](../../backend/internal/business/journal/internal/adapter/firestore/store_test.go)中的 `TestPublishingAndScopedPagination`    |
-| 群組資料識別   | 正式 payload 解碼後保留群組與來源識別。                                              | [測試原始碼](../../backend/internal/business/journal/internal/adapter/firestore/payload_test.go)中的 `TestPayloadCompatibility`           |
 | 引用遮蔽       | 沒有來源資格時，今日與明日工作列皆不洩露受限引用。                                   | [測試原始碼](../../backend/internal/business/journal/internal/adapter/firestore/store_test.go)中的 `TestReferenceRedactionCoversBothDays` |
 | 正式渠道       | 由 LINE 啟動撰寫並確認現行發布結果與可分享入口。群組摘要發送依上文的待接線範圍處理。 | **待正式驗收**。需測試群組及正式渠道。                                                                                                    |

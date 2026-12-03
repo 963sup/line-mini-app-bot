@@ -170,7 +170,7 @@ flowchart LR
 
 核對跨庫同名識別、來源撤權、複製與送件，區分快照和現在狀態。[引用與獨立授權測試](../../backend/internal/business/project/internal/application/references_test.go)
 
-整合時可將 Go 內部 `Scope.SourceRepositoryID` 更名為 `DefaultRepositoryID`。公開 JSON 與 Firestore 的專案欄位維持 `defaultRepositoryId`，逐筆引用欄位維持 `sourceRepositoryId`。既有空初始來源仍可表示未選來源，既有引用的實際來源及撤權行為須保留。驗收以個人與組織專案、不同來源的引用及撤權讀回為基準。[初始來源賦值](../../backend/internal/business/project/internal/application/references.go) · [Project 資料模型](data_model.md#專案歸屬與引用位置)
+Go 的 `DefaultRepositoryID` 與公開契約的 `defaultRepositoryId` 表示專案選用的預設庫。每個引用的 `sourceRepositoryId` 表示實際來源庫。查閱引用時依其來源庫重新授權。[初始來源賦值](../../backend/internal/business/project/internal/application/references.go) · [Project 資料模型](data_model.md#專案歸屬與引用位置)
 
 ### 規則驗收對照
 

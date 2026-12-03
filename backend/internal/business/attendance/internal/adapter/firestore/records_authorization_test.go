@@ -93,11 +93,11 @@ func TestAttendanceRecordAuthorizationMatrix(t *testing.T) {
 	member = false
 	t.Run("groups", func(t *testing.T) {
 		var first, second publicapi.GroupPage
-		call(t, owner, "/groups/page?pageSize=1", http.StatusOK, &first)
+		call(t, owner, "/groups?pageSize=1", http.StatusOK, &first)
 		if len(first.Items) != 1 || first.NextCursor == "" {
 			t.Fatalf("missing first group page: %+v", first)
 		}
-		path := "/groups/page?pageSize=1&cursor=" + url.QueryEscape(first.NextCursor)
+		path := "/groups?pageSize=1&cursor=" + url.QueryEscape(first.NextCursor)
 		call(t, owner, path, http.StatusOK, &second)
 		if len(second.Items) != 1 || second.NextCursor != "" || second.Items[0].Id == first.Items[0].Id || first.Items[0].Id == foreign || second.Items[0].Id == foreign {
 			t.Fatalf("invalid group continuation: %+v", second)

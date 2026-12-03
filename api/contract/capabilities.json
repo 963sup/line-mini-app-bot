@@ -541,13 +541,13 @@
       ]
     },
     {
-      "operationId": "listAttendanceGroupPage",
+      "operationId": "listAttendanceGroups",
       "audience": "public",
       "method": "GET",
-      "path": "/api/v1/attendance/groups/page",
+      "path": "/api/v1/attendance/groups",
       "owner": "attendance.records",
       "adapter": "backend/internal/business/attendance/internal/adapter/http/records.go",
-      "handler": "ListAttendanceGroupPage",
+      "handler": "ListAttendanceGroups",
       "core": "backend/internal/business/attendance/internal/application/port/store.go",
       "specification": "docs/design/attendance.md",
       "consumers": []
@@ -2822,37 +2822,31 @@
       "kind": "projection"
     }
   ],
-  "namingExceptions": {
-    "/api/v1/repositories/{id}/visibility": "Versioned visibility settings for a repository.",
-    "/api/v1/repositories/{id}/team-grants": "Current grants and eligible team choices for a repository.",
+  "operationPaths": {
     "/api/v1/teams/{teamId}/repositories": "Computed repository grants for an organization Team.",
-    "/api/v1/repositories/{id}/team-grants/{teamId}": "Direct repository grant scoped to one team.",
     "/api/v1/attendance/daily-headcount": "Read-only attendance aggregate scoped to one authorized group and work date.",
-    "/api/v1/attendance/launch": "Existing launch exchange, not a resource collection.",
-    "/api/v1/attendance/monthly/summary": "Existing monthly summary query.",
+    "/api/v1/attendance/launch": "Exchange a signed attendance launch for a punch request.",
+    "/api/v1/attendance/monthly/summary": "Monthly attendance summary for the authenticated user.",
     "/api/v1/explore": "Read-only cross-resource discovery query; it does not own discovered resources.",
-    "/api/v1/groups/{groupId}/repository": "Singleton repository linked to the external group.",
-    "/api/v1/groups/{groupId}/team": "Singleton team linked to the external group.",
-    "/api/v1/me": "Existing current-actor singleton.",
+    "/api/v1/me": "Current authenticated actor.",
     "/api/v1/me/organization-context": "Current user organization selection.",
-    "/api/v1/miniapp/config": "Existing public configuration singleton.",
+    "/api/v1/miniapp/config": "Public MINI App configuration.",
     "/api/v1/owners/{ownerType}/{ownerKey}/repositories/{slug}/{kind}/{number}": "Authorized alternate locator for one numbered repository resource.",
     "/api/v1/owners/{ownerType}/{ownerKey}/repositories/{slug}": "Alternate identifier for a single Repository; listing remains on the existing repositories collection.",
-    "/api/v1/repositories/{id}/line-binding": "Singleton LINE chat link for a Repository.",
-    "/api/v1/session": "Existing session singleton; keep public compatibility.",
-    "/api/v1/session/refresh": "Existing session action.",
+    "/api/v1/session": "Current browser session for the authenticated user.",
+    "/api/v1/session/refresh": "Renew the current browser session.",
     "/api/v1/teams/{teamId}/line-binding": "Singleton LINE chat link for a Team.",
     "/api/v1/teams/{teamId}/parent": "Singleton parent relationship for an organization Team.",
     "/api/v1/teams/{teamId}/ancestors": "Computed ancestry of an organization Team.",
     "/api/v1/teams/{teamId}/management": "Singleton management scope of a LINE team.",
-    "/internal/summary": "Existing internal worker action; do not rename task URL.",
+    "/internal/summary": "Authenticated summary task delivery endpoint.",
     "/internal/delivery": "Authenticated scheduled recovery",
     "/api/v1/invitations/accept": "Recipient accepts an invitation by secret in the request body; the scope is derived from its stored record.",
     "/api/v1/invitations/decline": "Recipient declines an invitation by secret in the request body; the scope is derived from its stored record.",
     "/api/v1/me/profile": "Authenticated account profile singleton.",
     "/api/v1/me/preferences": "Authenticated account display preferences singleton.",
     "/api/v1/profiles/{handle}": "Current public profile projection, addressed by a unique handle or retained alias.",
-    "/api/v1/attendance/groups/page": "Paginated projection of groups in the authenticated user’s attendance records."
+    "/api/v1/attendance/groups": "Paginated projection of groups in the authenticated user’s attendance records."
   },
   "diagnostics": [
     {

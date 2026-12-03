@@ -15,7 +15,7 @@ import { errorMessage, isTemporaryReadError, useLatestRequest } from "@/shared/h
 import { Status } from "@/shared/Status";
 import { collect } from "./pagination";
 import type { components } from "@repo/api-client";
-const RepositoryChart = dynamic(() => import("./GroupCharts"), {
+const RepositoryChart = dynamic(() => import("./RepositoryChart"), {
   loading: () => <ReadFeedback busy label="正在載入儲存庫圖表……" />,
 });
 type Journal = components["schemas"]["Journal"];
@@ -236,20 +236,9 @@ function View({
                         {item.spaceNames.join("、")}
                       </p>
                     )}
-                    {item.reference && (item.reference.type === "repository" || j.groupId) && (
+                    {item.reference?.type === "repository" && (
                       <Button asChild variant="link" className="self-start">
-                        <a
-                          href={
-                            item.reference.type === "repository"
-                              ? "/miniapp/repositories?selected=" + item.reference.id
-                              : "/miniapp/projects?owner=" +
-                                j.groupId +
-                                "&project=" +
-                                item.reference.id
-                          }
-                        >
-                          {item.reference.type === "repository" ? "儲存庫" : "專案"}
-                        </a>
+                        <a href={"/miniapp/repositories?selected=" + item.reference.id}>儲存庫</a>
                       </Button>
                     )}
                   </ItemContent>

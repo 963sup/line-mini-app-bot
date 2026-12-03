@@ -37,7 +37,8 @@ type Dependencies struct {
 type Team struct{ store teamdb.Store }
 
 func New(db *firestore.Client, channel string, d Dependencies) *Team {
-	return &Team{store: teamdb.Store{DB: db, Channel: channel,
+	return &Team{store: teamdb.Store{
+		DB: db, Channel: channel,
 		OrganizationScope: d.OrganizationScope, EnterpriseScope: d.EnterpriseScope, ConsumeBinding: d.ConsumeBinding,
 		DirectNomination: d.DirectNomination, EnterpriseRole: d.EnterpriseRole, OrganizationOwner: d.OrganizationOwner,
 		ActiveAccount:      d.ActiveAccount,
@@ -74,16 +75,6 @@ func RegisterRooms(mux *http.ServeMux, auth governancehttp.Authenticator, rooms 
 		catalog = rooms.catalog
 	}
 	grouphttp.Register(mux, catalog, auth)
-}
-
-func (r *RoomCatalog) VisibleGroup(ctx context.Context, actor, id string) (bool, error) {
-	return r.catalog.VisibleGroup(ctx, actor, id)
-}
-func (r *RoomCatalog) VisibleGroupIDs(ctx context.Context, actor, cursor string) ([]string, string, error) {
-	return r.catalog.VisibleGroupIDs(ctx, actor, cursor)
-}
-func (r *RoomCatalog) AllowsGroup(tx *firestore.Transaction, root *firestore.DocumentRef, actor, id string) (bool, error) {
-	return r.catalog.AllowsGroup(tx, root, actor, id)
 }
 
 type Observations struct{ store teamdb.LINEObservation }

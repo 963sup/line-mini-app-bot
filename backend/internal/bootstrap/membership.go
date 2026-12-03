@@ -14,8 +14,8 @@ func newMembershipStore(db *firestore.Client, channel string, account ...func(*f
 	if len(account) != 0 {
 		activeAccount = account[0]
 	}
-	qualification := membershipdb.New(db, channel, membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope})
-	owners := orgcomposition.New(db, channel, orgcomposition.Dependencies{OrganizationMember: qualification.OrganizationMember, ActiveAccount: activeAccount})
+	qualification := membershipdb.OrganizationQualification(orgcomposition.MembershipScope)
+	owners := orgcomposition.New(db, channel, orgcomposition.Dependencies{OrganizationMember: qualification, ActiveAccount: activeAccount})
 	return membershipdb.New(db, channel, membershipdb.ResourceReaders{
 		ResolveProfile: identitycomposition.VisibleProfileAccountLookup(db), ActiveAccount: identitycomposition.ActiveAccountLookup(db),
 		OrganizationScope: orgcomposition.MembershipScope,

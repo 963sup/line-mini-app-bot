@@ -24,10 +24,17 @@ type ResourceReaders struct {
 	TeamParent        func(*firestore.Transaction, *firestore.DocumentRef, string) (string, string, bool, error)
 }
 
+// OrganizationQualification reads current membership and organization lifecycle in the caller's transaction.
+func OrganizationQualification(scope func(*firestore.Transaction, *firestore.DocumentRef, string) (string, bool, error)) func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error) {
+	store := membershipdb.Store{OrganizationScope: scope}
+	return store.OrganizationMember
+}
+
 type Membership struct{ store membershipdb.Store }
 
 func New(db *firestore.Client, channel string, readers ResourceReaders) *Membership {
-	return &Membership{store: membershipdb.Store{DB: db, Channel: channel,
+	return &Membership{store: membershipdb.Store{
+		DB: db, Channel: channel,
 		ResolveProfile: readers.ResolveProfile, ActiveAccount: readers.ActiveAccount, OrganizationScope: readers.OrganizationScope, EffectiveOwners: readers.EffectiveOwners, RemoveOwner: readers.RemoveOwner,
 		EnterpriseScope: readers.EnterpriseScope, TeamParent: readers.TeamParent,
 	}}
@@ -51,6 +58,7 @@ func (m *Membership) InvitationsWithCode(code func(string, string) string) *Invi
 func (i *Invitations) Invite(ctx context.Context, actor, event, organization, handle string) (string, error) {
 	return i.service.Invite(ctx, actor, event, organization, handle)
 }
+
 func (i *Invitations) InviteRepository(ctx context.Context, actor, event, repo, handle, role string) (string, error) {
 	return i.service.InviteRepository(ctx, actor, event, repo, handle, role)
 }
@@ -61,6 +69,7 @@ func (m *Membership) BindRepositoryInvitations(authority func(*firestore.Transac
 	m.store.AcceptRepositoryInvitation = accept
 	m.store.HasAcceptedRepositoryInvitation = granted
 }
+
 func (i *Invitations) Accept(ctx context.Context, actor, event, code string) error {
 	return i.service.Accept(ctx, actor, event, code)
 }
@@ -74,7 +83,8 @@ func LINEHandler(invitations *Invitations) linetransport.Handler {
 
 func RegisterHTTP(mux *http.ServeMux, auth interface {
 	Authenticate(http.ResponseWriter, *http.Request) (string, string, bool)
-}, members *Membership, invitations *Invitations, canManage func(bool, bool, string, string) bool) {
+}, members *Membership, invitations *Invitations, canManage func(bool, bool, string, string) bool,
+) {
 	handler := membershiphttp.Handler{Auth: auth}
 	if members != nil {
 		handler.TeamRoster = members.store.TeamRoster
@@ -99,6 +109,11 @@ func (m *Membership) ChangeTeamMember(ctx context.Context, change TeamMemberChan
 
 func (m *Membership) OrganizationMember(tx *firestore.Transaction, root *firestore.DocumentRef, organizationID, actor string) (bool, error) {
 	return m.store.OrganizationMember(tx, root, organizationID, actor)
+}
+
+// OrganizationMemberGeneration returns the current active qualification, or zero.
+func (m *Membership) OrganizationMemberGeneration(tx *firestore.Transaction, root *firestore.DocumentRef, org, actor string) (int64, error) {
+	return m.store.OrganizationMemberGeneration(tx, root, org, actor)
 }
 
 func (m *Membership) TeamRole(tx *firestore.Transaction, root *firestore.DocumentRef, teamID, parentKind, parentID, actor string) (string, error) {

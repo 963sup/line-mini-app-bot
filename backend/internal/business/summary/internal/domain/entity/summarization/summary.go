@@ -1,8 +1,9 @@
 package summarization
 
 import (
-	"github.com/963sup/line-mini-app-bot/internal/business/summary"
 	"time"
+
+	"github.com/963sup/line-mini-app-bot/internal/business/summary"
 )
 
 type Job struct {
@@ -12,7 +13,7 @@ type Job struct {
 	Lease                                       string
 	// Sources contain identifiers only; no additional copy of chat content.
 	Sources     []string
-	SourceEdits []int64 // Positional versions of Sources; nil for legacy results.
+	SourceEdits []int64 // Versions of the source messages used to generate Result.
 }
 
 func (j Job) Reference() summary.JobReference {

@@ -88,7 +88,7 @@ func (v Project) CanEdit(actor string) bool {
 	return actor != "" && actor == v.ViewerID && v.ViewerRole.CanWrite()
 }
 
-type Content struct{ Title, Body, SourceRepositoryID, CopyOwnerType, CopyOwnerID, CopyProjectID string }
+type Content struct{ Title, Body, DefaultRepositoryID, CopyOwnerType, CopyOwnerID, CopyProjectID string }
 
 type Update struct {
 	Settings *Settings

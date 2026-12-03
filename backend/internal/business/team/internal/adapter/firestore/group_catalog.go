@@ -3,7 +3,6 @@ package teamdb
 import (
 	"context"
 	"encoding/base64"
-	"errors"
 	"strings"
 
 	teamdomain "github.com/963sup/line-mini-app-bot/internal/business/team/internal/domain"
@@ -39,37 +38,6 @@ func (s GroupCatalog) Get(ctx context.Context, actor, id string) (teamentity.Gro
 		return teamentity.Group{}, teamentity.ErrNotFound
 	}
 	return *result, nil
-}
-
-// VisibleGroup reports room visibility without exposing the Team projection.
-func (s GroupCatalog) VisibleGroup(ctx context.Context, actor, id string) (bool, error) {
-	_, err := s.Get(ctx, actor, id)
-	if errors.Is(err, teamentity.ErrNotFound) {
-		return false, nil
-	}
-	return err == nil, err
-}
-
-// VisibleGroupIDs returns the room IDs and cursor from one authorized catalog page.
-func (s GroupCatalog) VisibleGroupIDs(ctx context.Context, actor, cursor string) ([]string, string, error) {
-	page, err := s.List(ctx, actor, cursor)
-	if err != nil {
-		return nil, "", err
-	}
-	ids := make([]string, 0, len(page.Items))
-	for _, group := range page.Items {
-		ids = append(ids, group.ID)
-	}
-	return ids, page.NextCursor, nil
-}
-
-// AllowsGroup checks the current room binding and formal membership in the caller's snapshot.
-func (s GroupCatalog) AllowsGroup(tx *firestore.Transaction, root *firestore.DocumentRef, actor, id string) (bool, error) {
-	if actor == "" || !lineid.ValidGroup(id) || root.Path != s.DB.Collection("channels").Doc(s.Channel).Path {
-		return false, nil
-	}
-	group, err := s.groupByRoom(tx, root, actor, id)
-	return group != nil, err
 }
 
 func (s GroupCatalog) groupByRoom(tx *firestore.Transaction, root *firestore.DocumentRef, actor, id string) (*teamentity.Group, error) {

@@ -99,7 +99,7 @@ export async function fixture(
       return Response.json({ code: "needs_position", accepted: false, message: "需要位置" });
     if (path.endsWith("/punches"))
       return Response.json({ code: "clocked_in", accepted: true, message: "success" });
-    if (path.endsWith("/groups/page"))
+    if (path.endsWith("/attendance/groups"))
       return Response.json({
         items: [{ id: "g1", name: "Group" }],
         nextCursor: "",

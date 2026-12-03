@@ -2,6 +2,8 @@ package firestore
 
 import (
 	authorizationapp "github.com/963sup/line-mini-app-bot/internal/business/authorization"
+	"github.com/963sup/line-mini-app-bot/internal/business/enterprise"
+	"github.com/963sup/line-mini-app-bot/internal/business/organization"
 	projectcontract "github.com/963sup/line-mini-app-bot/internal/business/project"
 	projectApplicationDto "github.com/963sup/line-mini-app-bot/internal/business/project/internal/application/dto"
 	projectApplicationPort "github.com/963sup/line-mini-app-bot/internal/business/project/internal/application/port"
@@ -30,7 +32,8 @@ import (
 
 type (
 	AccessReaders struct {
-		CanPublish         func(*firestore.Transaction, *firestore.DocumentRef, string) (bool, error)
+		OrganizationScope  func(*firestore.Transaction, *firestore.DocumentRef, string) (organization.Scope, error)
+		EnterpriseScope    func(*firestore.Transaction, *firestore.DocumentRef, string) (enterprise.Scope, error)
 		ActiveAccount      func(*firestore.Transaction, string) (bool, error)
 		OrganizationOwners func(*firestore.Transaction, *firestore.DocumentRef, string) ([]string, error)
 		MemberGeneration   func(*firestore.Transaction, *firestore.DocumentRef, string, string) (int64, error)
@@ -292,7 +295,7 @@ func (s *Store) Create(ctx context.Context, r projectApplicationPort.Scope, acto
 		payload = firestorekey.JSONDigest([]string{payload, c.CopyOwnerType, c.CopyOwnerID, c.CopyProjectID})
 	}
 	parent := s.ownerDoc(r.OwnerType, r.OwnerID)
-	creationScope := r.SourceRepositoryID
+	creationScope := r.DefaultRepositoryID
 	if creationScope == "" {
 		creationScope = "without-source"
 	}
@@ -301,8 +304,8 @@ func (s *Store) Create(ctx context.Context, r projectApplicationPort.Scope, acto
 		if e := s.checkProjectOwner(tx, r, parent); e != nil {
 			return e
 		}
-		if r.SourceRepositoryID != "" {
-			if e := s.checkSourceRepository(tx, r.Actor, projectDomainEntity.Source{ID: r.SourceRepositoryID, OwnerType: r.OwnerType, OwnerID: r.OwnerID}); e != nil {
+		if r.DefaultRepositoryID != "" {
+			if e := s.checkSourceRepository(tx, r.Actor, projectDomainEntity.Source{ID: r.DefaultRepositoryID, OwnerType: r.OwnerType, OwnerID: r.OwnerID}); e != nil {
 				return e
 			}
 		}
@@ -336,7 +339,7 @@ func (s *Store) Create(ctx context.Context, r projectApplicationPort.Scope, acto
 			}
 			settings = source.Settings
 		}
-		i := projectDomainEntity.Project{ID: id, DefaultRepositoryID: r.SourceRepositoryID, OwnerID: r.OwnerID, Title: c.Title, Body: c.Body, CreatorID: actor, Version: 1, CreatedAt: now, UpdatedAt: now}
+		i := projectDomainEntity.Project{ID: id, DefaultRepositoryID: r.DefaultRepositoryID, OwnerID: r.OwnerID, Title: c.Title, Body: c.Body, CreatorID: actor, Version: 1, CreatedAt: now, UpdatedAt: now}
 		i.Settings = settings
 		i.Visibility, i.BaseRole = "private", projectDomainEntity.None
 		if r.OwnerType == "organization" {
@@ -355,8 +358,8 @@ func (s *Store) Create(ctx context.Context, r projectApplicationPort.Scope, acto
 		if e := tx.Create(parent.Collection("projects").Doc(id), encodeProject(i)); e != nil {
 			return e
 		}
-		if r.SourceRepositoryID != "" {
-			if e := tx.Create(parent.Collection("projects").Doc(id).Collection("linkedRepositories").Doc(r.SourceRepositoryID), map[string]any{"repositoryKey": firestorekey.Encode(s.ChannelID, r.SourceRepositoryID)}); e != nil {
+		if r.DefaultRepositoryID != "" {
+			if e := tx.Create(parent.Collection("projects").Doc(id).Collection("linkedRepositories").Doc(r.DefaultRepositoryID), map[string]any{"repositoryKey": firestorekey.Encode(s.ChannelID, r.DefaultRepositoryID)}); e != nil {
 				return e
 			}
 		}
@@ -394,12 +397,12 @@ func (s *Store) RunUpdate(ctx context.Context, r projectApplicationPort.Scope, i
 	if !s.ready() {
 		return result, projectDomainEntity.ErrUnavailable
 	}
-	if r.SourceRepositoryID == "" {
+	if r.DefaultRepositoryID == "" {
 		value, e := s.Get(ctx, r, id)
 		if e != nil {
 			return result, e
 		}
-		r.SourceRepositoryID = value.DefaultRepositoryID
+		r.DefaultRepositoryID = value.DefaultRepositoryID
 	}
 	parent := s.ownerDoc(r.OwnerType, r.OwnerID)
 	ref := parent.Collection("projects").Doc(id)

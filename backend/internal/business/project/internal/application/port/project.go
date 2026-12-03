@@ -39,7 +39,7 @@ type UpdateWrites struct {
 }
 
 type Scope struct {
-	OwnerType, OwnerID, SourceRepositoryID, Actor string
+	OwnerType, OwnerID, DefaultRepositoryID, Actor string
 
 	Sources        Sources
 	SelectedSource projectDomainEntity.Source
@@ -47,7 +47,7 @@ type Scope struct {
 
 // ReferenceSource resolves a reference against the default or explicitly authorized source.
 func (r Scope) ReferenceSource(repositoryID string) (projectDomainEntity.Source, error) {
-	if repositoryID == r.SourceRepositoryID {
+	if repositoryID == r.DefaultRepositoryID {
 		return projectDomainEntity.Source{ID: repositoryID, OwnerType: r.OwnerType, OwnerID: r.OwnerID}, nil
 	}
 	if repositoryID != r.SelectedSource.ID {

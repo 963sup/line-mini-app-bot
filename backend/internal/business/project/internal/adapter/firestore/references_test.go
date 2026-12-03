@@ -83,7 +83,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	access := &sourceAccess{root: root}
 	store := &projectdb.Store{Access: projectAccessFixture(t, client, projectOwner, projectMember, sourceOwner), Sources: projectSourceReaders(client, root.ID), Client: client, ChannelID: root.ID, OrganizationVisible: orgcomposition.New(nil, "", orgcomposition.Dependencies{OrganizationMember: membershipdb.New(nil, "", membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope}).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs}).VisibleTo}
 	svc := &projectapp.Service{AuthorizeOrganization: store.AuthorizeOrganization, Sources: access, Store: store}
-	project, e := svc.Create(ctx, projectOwner, "organization", gid, "typed-reference-project", projectDomainEntity.Content{Title: "Existing project", SourceRepositoryID: rid})
+	project, e := svc.Create(ctx, projectOwner, "organization", gid, "typed-reference-project", projectDomainEntity.Content{Title: "Existing project", DefaultRepositoryID: rid})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -329,7 +329,7 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 	if secondItem == "" || secondItem == oldIssueID {
 		t.Fatal("distinct second issue missing", page)
 	}
-	other, e := svc.Create(ctx, projectOwner, "organization", gid, "independent-issue-board", projectDomainEntity.Content{Title: "Audit", SourceRepositoryID: rid})
+	other, e := svc.Create(ctx, projectOwner, "organization", gid, "independent-issue-board", projectDomainEntity.Content{Title: "Audit", DefaultRepositoryID: rid})
 	if e != nil {
 		t.Fatal(e)
 	}

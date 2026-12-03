@@ -1,11 +1,7 @@
 package bootstrap
 
 import (
-	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
-	repocomposition "github.com/963sup/line-mini-app-bot/internal/business/repository/composition"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,200 +10,14 @@ import (
 	"testing"
 	"time"
 
+	repocomposition "github.com/963sup/line-mini-app-bot/internal/business/repository/composition"
+
 	"cloud.google.com/go/firestore"
 	authorizationdomain "github.com/963sup/line-mini-app-bot/internal/business/authorization"
 	"github.com/963sup/line-mini-app-bot/internal/business/journal"
 	journalcomposition "github.com/963sup/line-mini-app-bot/internal/business/journal/composition"
-	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/composition"
 	projectcomposition "github.com/963sup/line-mini-app-bot/internal/business/project/composition"
-
-	teamcomposition "github.com/963sup/line-mini-app-bot/internal/business/team/composition"
-	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 )
-
-type journalGroups struct {
-	cursors []string
-	err     error
-}
-
-func (g *journalGroups) AllowsGroup(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error) {
-	return false, nil
-}
-
-func (g *journalGroups) VisibleGroup(context.Context, string, string) (bool, error) {
-	return false, nil
-}
-
-func (g *journalGroups) VisibleGroupIDs(_ context.Context, actor, cursor string) ([]string, string, error) {
-	if actor != "reader" {
-		return nil, "", errors.New("unexpected catalog reader")
-	}
-	g.cursors = append(g.cursors, cursor)
-	if g.err != nil {
-		return nil, "", g.err
-	}
-	if cursor == "" {
-		return nil, "next", nil
-	}
-	return nil, "", nil
-}
-
-func TestJournalCatalogWiring(t *testing.T) {
-	for _, date := range []string{"", "2026-11-22"} {
-		t.Run("workDate="+date, func(t *testing.T) {
-			groups := &journalGroups{}
-			service := newJournals(groups, newRepositoryRuntime(nil, "", repocomposition.Dependencies{}), projectcomposition.New(nil, "", projectcomposition.Dependencies{}))
-			page, err := service.List(t.Context(), "reader", journal.Filter{WorkDate: date})
-			if err != nil || len(page.Items) != 0 || page.NextCursor != "" {
-				t.Fatalf("empty authorized catalog: %+v, %v", page, err)
-			}
-			if len(groups.cursors) != 2 || groups.cursors[0] != "" || groups.cursors[1] != "next" {
-				t.Fatalf("catalog pagination: %v", groups.cursors)
-			}
-			unavailable := errors.New("catalog unavailable")
-			groups.err = unavailable
-			if _, err := service.List(t.Context(), "reader", journal.Filter{WorkDate: date}); !errors.Is(err, unavailable) {
-				t.Fatalf("catalog error: %v", err)
-			}
-			if _, err := service.List(t.Context(), "reader", journal.Filter{GroupID: "Caaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}); !errors.Is(err, journal.ErrNotFound) {
-				t.Fatalf("denied group: %v", err)
-			}
-		})
-	}
-	if service := newJournals(nil, newRepositoryRuntime(nil, "", repocomposition.Dependencies{}), projectcomposition.New(nil, "", projectcomposition.Dependencies{})); service != nil {
-		t.Fatal("missing catalog must disable journals")
-	}
-}
-
-// Retain previously discovered candidates while the transaction authority keeps following membership.
-type retainedJournalGroup struct {
-	*teamcomposition.RoomCatalog
-	groupID string
-}
-
-func (g retainedJournalGroup) VisibleGroup(context.Context, string, string) (bool, error) {
-	return true, nil
-}
-func (g retainedJournalGroup) VisibleGroupIDs(context.Context, string, string) ([]string, string, error) {
-	return []string{g.groupID}, "", nil
-}
-
-func TestJournalTeamCatalogIntegration(t *testing.T) {
-	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
-		t.Skip("requires Firestore emulator")
-	}
-	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-	defer cancel()
-	client, err := firestore.NewClient(ctx, "journal-wiring-test")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = client.Close() }()
-	root := client.Collection("channels").NewDoc()
-	id := "C" + strings.Repeat("a", 32)
-	teamID := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
-	if _, err := root.Collection("teamLineGroups").Doc(id).Set(ctx, map[string]any{"teamId": teamID}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := root.Collection("teams").Doc(teamID).Set(ctx, map[string]any{"groupId": id, "name": "Team", "status": "ACTIVE"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := root.Collection("memberships").Doc(firestorekey.Encode("team", teamID, "reader")).Set(ctx, map[string]any{"userId": "reader", "resourceType": "team", "resourceId": teamID}); err != nil {
-		t.Fatal(err)
-	}
-	member := root.Collection("memberships").Doc(firestorekey.Encode("team", teamID, "reader"))
-	catalog := teamcomposition.New(client, root.ID, teamcomposition.Dependencies{TeamMember: func(tx *firestore.Transaction, _ *firestore.DocumentRef, id, _, _, user string) (bool, error) {
-		doc, err := tx.Get(member)
-		if status.Code(err) == codes.NotFound {
-			return false, nil
-		}
-		if err != nil {
-			return false, err
-		}
-		return doc.Data()["userId"] == user && doc.Data()["resourceId"] == id, nil
-	}}).Rooms(membershipdb.TeamCandidates)
-	service := newJournals(catalog, newRepositoryRuntime(client, root.ID, repocomposition.Dependencies{}), projectcomposition.New(nil, "", projectcomposition.Dependencies{}))
-	date := time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC)
-	entry := journal.Entry{ID: strings.Repeat("b", 32), CreatorID: "reader", CreatedAt: date, Draft: journal.Draft{
-		GroupID: id, WorkDate: date, Today: []journal.Work{{Name: "工作", Percent: 40}},
-	}}
-	payload, err := json.Marshal(entry)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := root.Collection("journalGroups").Doc(id).Collection("entries").Doc(entry.ID).Set(ctx, map[string]any{"payload": string(payload), "order": "2026-11-22/" + entry.ID}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := root.Collection("journalReceipts").Doc(entry.ID).Set(ctx, map[string]any{"groupId": id}); err != nil {
-		t.Fatal(err)
-	}
-	for _, workDate := range []string{"", "2026-11-22"} {
-		page, err := service.List(ctx, "reader", journal.Filter{WorkDate: workDate})
-		if err != nil || len(page.Items) != 1 || page.Items[0].ID != entry.ID {
-			t.Fatalf("workDate %q: %+v, %v", workDate, page, err)
-		}
-	}
-	visible, err := catalog.VisibleGroup(ctx, "reader", id)
-	if err != nil || !visible {
-		t.Fatalf("expected visible room: %v, %v", visible, err)
-	}
-	retained := newJournals(retainedJournalGroup{catalog, id}, newRepositoryRuntime(client, root.ID, repocomposition.Dependencies{}), projectcomposition.New(nil, "", projectcomposition.Dependencies{}))
-	if entryRead, err := retained.Get(ctx, "reader", entry.ID); err != nil || entryRead.ID != entry.ID {
-		t.Fatal("missing authorized detail", err)
-	}
-	mux := http.NewServeMux()
-	journalcomposition.Register(mux, retained, repositoryTestActor("reader"))
-	get := func(suffix string, want int, visible bool) {
-		t.Helper()
-		response := httptest.NewRecorder()
-		mux.ServeHTTP(response, httptest.NewRequest("GET", "/api/v1/journals"+suffix, nil))
-		if response.Code != want || strings.Contains(response.Body.String(), entry.ID) != visible {
-			t.Fatalf("group journal %s: got %d %s", suffix, response.Code, response.Body)
-		}
-	}
-	for _, path := range []string{"", "?groupId=" + id, "/" + entry.ID} {
-		get(path, 200, true)
-	}
-	forged := entry
-	forged.GroupID = "C" + strings.Repeat("f", 32)
-	mismatch, err := json.Marshal(forged)
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc := root.Collection("journalGroups").Doc(id).Collection("entries").Doc(entry.ID)
-	if _, err := doc.Update(ctx, []firestore.Update{{Path: "payload", Value: string(mismatch)}}); err != nil {
-		t.Fatal(err)
-	}
-	get("/"+entry.ID, 404, false)
-	get("?groupId="+id, 404, false)
-	if _, err := doc.Update(ctx, []firestore.Update{{Path: "payload", Value: string(payload)}}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := member.Delete(ctx); err != nil {
-		t.Fatal(err)
-	}
-	get("/"+entry.ID, 404, false)
-	get("?groupId="+id, 404, false)
-	get("", 200, false)
-	if row, err := retained.Get(ctx, "reader", entry.ID); !errors.Is(err, journal.ErrNotFound) || row.ID != "" {
-		t.Fatal("stale detail", err)
-	}
-	if page, err := retained.List(ctx, "reader", journal.Filter{GroupID: id}); !errors.Is(err, journal.ErrNotFound) || len(page.Items) != 0 {
-		t.Fatal("stale group list", err)
-	}
-	if page, err := retained.List(ctx, "reader", journal.Filter{}); err != nil || len(page.Items) != 0 {
-		t.Fatal("stale aggregate list", err)
-	}
-	page, err := service.List(ctx, "reader", journal.Filter{})
-	if err != nil || len(page.Items) != 0 {
-		t.Fatalf("revoked membership: %+v, %v", page, err)
-	}
-	if _, err := service.Get(ctx, "reader", entry.ID); !errors.Is(err, journal.ErrNotFound) {
-		t.Fatalf("revoked detail: %v", err)
-	}
-}
 
 func TestRepositoryJournalReadRoles(t *testing.T) {
 	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
@@ -228,7 +38,7 @@ func TestRepositoryJournalReadRoles(t *testing.T) {
 		}
 		return nil, nil
 	}})
-	service := newJournals(&journalGroups{}, store, projectcomposition.New(nil, "", projectcomposition.Dependencies{}))
+	service := newJournals(store, projectcomposition.New(nil, "", projectcomposition.Dependencies{}))
 	mux := http.NewServeMux()
 	journalcomposition.Register(mux, service, repositoryTestActor(reader))
 	var ids []string

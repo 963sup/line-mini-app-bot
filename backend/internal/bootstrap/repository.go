@@ -2,7 +2,10 @@ package bootstrap
 
 import (
 	"context"
-	"github.com/963sup/line-mini-app-bot/internal/business/authorization"
+	"fmt"
+	"net/http"
+	"os"
+
 	changecomposition "github.com/963sup/line-mini-app-bot/internal/business/change/composition"
 	"github.com/963sup/line-mini-app-bot/internal/business/discussion"
 	discussioncomposition "github.com/963sup/line-mini-app-bot/internal/business/discussion/composition"
@@ -13,12 +16,8 @@ import (
 	objectcomposition "github.com/963sup/line-mini-app-bot/internal/business/object/composition"
 	repocomposition "github.com/963sup/line-mini-app-bot/internal/business/repository/composition"
 	teamcomposition "github.com/963sup/line-mini-app-bot/internal/business/team/composition"
-	"slices"
 
-	"fmt"
 	projectcomposition "github.com/963sup/line-mini-app-bot/internal/business/project/composition"
-	"net/http"
-	"os"
 
 	authorizationdb "github.com/963sup/line-mini-app-bot/internal/business/authorization/composition"
 	labelcomposition "github.com/963sup/line-mini-app-bot/internal/business/label/composition"
@@ -41,7 +40,7 @@ func newIssues(labels *labelcomposition.Labels, milestones *milestonecomposition
 func newIssuesForScope(labels *labelcomposition.Labels, milestones *milestonecomposition.Milestones, store *repositoryRuntime, scope func(context.Context, string, string) (repository.ContentScope, error)) issue.Operations {
 	return issuecomposition.New(store.client, store.channel, issuecomposition.Dependencies{
 		Byline:       identitycomposition.BylineLookup(store.client),
-		ResolveScope: scope, AllowsRepository: store.AllowsRepository, Numbering: store, Labels: labels, Milestones: milestones, OrganizationMember: newMembershipStore(store.client, store.channel).OrganizationMember,
+		ResolveScope: scope, AllowsRepository: store.AllowsRepository, Numbering: store, Labels: labels, Milestones: milestones, OrganizationMember: membershipdb.OrganizationQualification(orgcomposition.MembershipScope),
 	})
 }
 
@@ -71,7 +70,7 @@ func newRepositoryRuntime(client *firestore.Client, channel string, deps repocom
 
 func repositoryDependencies(client *firestore.Client, channel string, owners *orgcomposition.Organization) repocomposition.Dependencies {
 	access := projectAccess(client, channel, owners)
-	projects := projectcomposition.New(client, channel, projectcomposition.Dependencies{Access: access})
+	countProjects := projectcomposition.RepositoryProjectCounter(client, channel, access)
 	members := newMembershipStore(client, channel)
 	return repocomposition.Dependencies{
 		Byline:         identitycomposition.BylineLookup(client),
@@ -79,44 +78,10 @@ func repositoryDependencies(client *firestore.Client, channel string, owners *or
 		ActiveAccount:           identitycomposition.ActiveAccountLookup(client),
 		RepositoryOrganizations: owners.RepositoryOrganizations, OrganizationVisible: owners.VisibleTo,
 		BaseRepositoryRole: owners.BaseRepositoryRole,
-		OrganizationDelegations: func(tx *firestore.Transaction, root *firestore.DocumentRef, org, actor string) (string, map[string]string, error) {
-			role, version, err := owners.BaseRepositoryGrant(tx, root, org, actor)
-			if err != nil {
-				return "", nil, err
-			}
-			generation, err := members.OrganizationMemberGeneration(tx, root, org, actor)
-			if err != nil || generation == 0 {
-				return "", nil, err
-			}
-			if role.Allows(authorization.ManageRepositoryAccess) {
-				return fmt.Sprintf("base/%d/%d", version, generation), nil, nil
-			}
-			candidates, err := membershipdb.ParentIDs(tx, root, "team", actor)
-			if err != nil {
-				return "", nil, err
-			}
-			slices.Sort(candidates)
-			paths := map[string]string{}
-			for _, id := range candidates {
-				member, err := members.TeamGeneration(tx, root, id, org, actor)
-				if err != nil {
-					return "", nil, err
-				}
-				if member == 0 {
-					continue
-				}
-				chain, err := teamcomposition.RepositoryDelegationPath(tx, root, org, id)
-				if err != nil {
-					return "", nil, err
-				}
-				for team, path := range chain {
-					if _, exists := paths[team]; !exists {
-						paths[team] = fmt.Sprintf("%d/%d/%s", generation, member, path)
-					}
-				}
-			}
-			return "", paths, nil
-		},
+		OrganizationDelegations: repocomposition.DelegationReaders{
+			BaseGrant: owners.BaseRepositoryGrant, MemberGeneration: members.OrganizationMemberGeneration,
+			ParentIDs: membershipdb.ParentIDs, TeamGeneration: members.TeamGeneration, TeamPath: teamcomposition.RepositoryDelegationPath,
+		}.OrganizationDelegations,
 		EnterpriseAudienceRevision: owners.EnterpriseAudienceRevision,
 		RepositoryTeamScope:        teamcomposition.RepositoryTeamScope,
 		TeamCandidates:             teamcomposition.RepositoryTeamCandidates,
@@ -138,7 +103,7 @@ func repositoryDependencies(client *firestore.Client, channel string, owners *or
 			return err
 		},
 		CountIssues: issuecomposition.RepositoryIssueCounts, CountDiscussions: discussioncomposition.CountRepositoryDiscussions,
-		CountMilestones: milestonecomposition.CountRepositoryMilestones, CountProjects: projects.CountRepositoryProjects,
+		CountMilestones: milestonecomposition.CountRepositoryMilestones, CountProjects: countProjects,
 	}
 }
 
@@ -172,7 +137,8 @@ func newObjectsForScope(store *repositoryRuntime, scope func(context.Context, st
 
 func registerWiki(mux *http.ServeMux, auth interface {
 	Authenticate(http.ResponseWriter, *http.Request) (string, string, bool)
-}, store *repositoryRuntime) {
+}, store *repositoryRuntime,
+) {
 	if store == nil {
 		wikicomposition.Register(mux, auth, nil, "", wikicomposition.Dependencies{})
 		return
@@ -200,7 +166,8 @@ func newRepositoryMilestones(store *repositoryRuntime, scope func(context.Contex
 
 func registerChanges(mux *http.ServeMux, auth interface {
 	Authenticate(http.ResponseWriter, *http.Request) (string, string, bool)
-}, store *repositoryRuntime) {
+}, store *repositoryRuntime,
+) {
 	var d changecomposition.Dependencies
 	if store != nil {
 		d = changecomposition.Dependencies{DB: store.client, Channel: store.channel, Scope: store.ContentScope, Allows: store.AllowsRepository, Byline: identitycomposition.BylineLookup(store.client), Issue: issuecomposition.Versions, Wiki: wikicomposition.Versions}

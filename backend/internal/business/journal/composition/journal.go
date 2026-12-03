@@ -14,9 +14,8 @@ import (
 )
 
 type Sources struct {
-	Groups                      journal.GroupCatalog
-	CheckProject                func(*firestore.Transaction, string, string, string, string) error
-	AllowsGroup                 func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
+	CheckProject func(*firestore.Transaction, string, string, string, string) error
+
 	AllowsRepository            func(*firestore.Transaction, string, string, string, auth.RepositoryPermission) (bool, error)
 	ObjectName, SpaceName       func(*firestore.Transaction, *firestore.DocumentRef, string, string) (string, error)
 	LookupRepository            func(ctx context.Context, actor, id string) (referenceID, ownerType, ownerID string, found bool, err error)
@@ -24,13 +23,16 @@ type Sources struct {
 }
 
 func New(client *firestore.Client, channel string, s Sources) journal.Operations {
-	return &journaldb.Store{Client: client, Channel: channel, CheckProject: s.CheckProject, AllowsGroup: s.AllowsGroup,
+	return &journaldb.Store{
+		Client: client, Channel: channel, CheckProject: s.CheckProject,
 		AllowsRepository: s.AllowsRepository, ObjectName: s.ObjectName, SpaceName: s.SpaceName,
-		ReferenceCatalog: journalquery.ReferenceCatalog{Groups: s.Groups, LookupRepository: s.LookupRepository, LookupVisibleProjectOwnerID: s.LookupVisibleProjectOwnerID}}
+		ReferenceCatalog: journalquery.ReferenceCatalog{LookupRepository: s.LookupRepository, LookupVisibleProjectOwnerID: s.LookupVisibleProjectOwnerID},
+	}
 }
 
 func Register(mux *http.ServeMux, service journal.Operations, auth interface {
 	Authenticate(http.ResponseWriter, *http.Request) (string, string, bool)
-}) {
+},
+) {
 	journalhttp.Register(mux, service, auth)
 }

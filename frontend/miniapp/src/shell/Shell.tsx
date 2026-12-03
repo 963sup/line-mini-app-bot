@@ -81,12 +81,10 @@ function Content({
   useEffect(() => {
     if (!ready || workflow !== "home") return;
     const params = new URLSearchParams(location.search);
-    let leave = params.has("leave"),
+    let launch = params.has("launch"),
+      leave = params.has("leave"),
       correction = params.get("correction"),
       attendance = params.has("attendance"),
-      journal = params.has("journal"),
-      journalCompose = params.get("journalCompose") === "1",
-      journalRepository = params.get("journalRepository") || "",
       repositories = params.has("repositories"),
       repository = params.get("repository") || "";
     try {
@@ -102,9 +100,8 @@ function Content({
         }
         repositories ||= query.has("repositories");
         repository ||= query.get("repository") || "";
-        journal ||= query.has("journal");
-        journalCompose ||= query.get("journalCompose") === "1";
-        journalRepository ||= query.get("journalRepository") || "";
+
+        launch ||= query.has("launch");
         leave ||= query.has("leave");
         correction ||= query.get("correction");
         attendance ||= query.has("attendance");
@@ -114,19 +111,12 @@ function Content({
       location.replace(
         "/miniapp/repositories" + (repository ? "?" + new URLSearchParams({ id: repository }) : ""),
       );
-    else if (journal) {
-      const target = new URLSearchParams();
-      if (journalCompose) target.set("compose", "1");
-      if (journalCompose && /^[a-f0-9]{32}$/.test(journalRepository))
-        target.set("repositoryId", journalRepository);
-      location.replace("/miniapp/feed" + (target.size ? "?" + target : ""));
-    } else if (correction)
+    else if (correction)
       location.replace("/miniapp/missing-punch?" + new URLSearchParams({ group: correction }));
     else if (attendance) location.replace("/miniapp/attendance");
     else if (leave) {
       location.replace("/miniapp/leave?" + params);
-    } else if (params.has("launch") || params.has("liff.state"))
-      location.replace("/miniapp/punch" + location.search);
+    } else if (launch) location.replace("/miniapp/punch" + location.search);
   }, [workflow, ready]);
   const canLogin = session.ready && !session.user && !session.inClient && !session.busy;
   const verifyLabel = session.ready || session.busy ? "重新驗證身分" : "重試初始化";

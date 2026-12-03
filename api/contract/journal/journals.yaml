@@ -21,17 +21,9 @@
           },
           {
             "name": "repositoryId",
+            "required": true,
             "in": "query",
             "schema": { "type": "string", "pattern": "^[a-f0-9]{32}$" }
-          },
-          {
-            "name": "groupId",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "pattern": "^C[a-f0-9]{32}$"
-            },
-            "required": false
           },
           {
             "name": "workDate",
@@ -531,6 +523,7 @@
         "required": [
           "id",
           "creatorId",
+          "repositoryId",
           "createdAt",
           "workDate",
           "personnel",
@@ -557,11 +550,6 @@
           "repositoryId": {
             "type": "string",
             "pattern": "^[a-f0-9]{32}$",
-            "x-go-type-skip-optional-pointer": true
-          },
-          "groupId": {
-            "type": "string",
-            "pattern": "^C[a-f0-9]{32}$",
             "x-go-type-skip-optional-pointer": true
           },
           "workDate": {

@@ -3,9 +3,10 @@ package application_test
 import (
 	"context"
 	"errors"
-	projectcontract "github.com/963sup/line-mini-app-bot/internal/business/project"
 	"strings"
 	"testing"
+
+	projectcontract "github.com/963sup/line-mini-app-bot/internal/business/project"
 
 	projectapp "github.com/963sup/line-mini-app-bot/internal/business/project/internal/application"
 
@@ -59,7 +60,7 @@ func (s *store) Get(_ context.Context, scope projectApplicationPort.Scope, _ str
 }
 
 func (s *store) Create(_ context.Context, r projectApplicationPort.Scope, a, k string, c projectDomainEntity.Content) (projectDomainEntity.Project, error) {
-	s.item = projectDomainEntity.Project{ID: strings.Repeat("2", 32), OwnerID: r.OwnerID, DefaultRepositoryID: c.SourceRepositoryID, ViewerID: a, ViewerRole: projectDomainEntity.Write, CreatorID: a, Title: c.Title, Body: c.Body, Version: 1}
+	s.item = projectDomainEntity.Project{ID: strings.Repeat("2", 32), OwnerID: r.OwnerID, DefaultRepositoryID: c.DefaultRepositoryID, ViewerID: a, ViewerRole: projectDomainEntity.Write, CreatorID: a, Title: c.Title, Body: c.Body, Version: 1}
 	return s.item, nil
 }
 
@@ -97,7 +98,7 @@ func TestOrganizationProjectMetadataSurvivesSourceDenial(t *testing.T) {
 	st := &store{item: projectDomainEntity.Project{ID: pid, OwnerID: gid, DefaultRepositoryID: rid, ViewerID: "owner", ViewerRole: projectDomainEntity.Write, CreatorID: "owner", Title: "own metadata", LinkedRepositoryIDs: []string{rid}, Version: 1}}
 	st.listAccess = func(actor, org string) error { return ss.authorize(ctx, actor, org) }
 	svc := &projectapp.Service{AuthorizeOrganization: ss.authorize, Sources: src, Store: st}
-	if _, err := svc.Create(ctx, "owner", "organization", "55555555-5555-4555-8555-555555555555", "cross-space-key-0001", projectDomainEntity.Content{Title: "must reject foreign source", SourceRepositoryID: rid}); !errors.Is(err, projectcontract.ErrNotFound) {
+	if _, err := svc.Create(ctx, "owner", "organization", "55555555-5555-4555-8555-555555555555", "cross-space-key-0001", projectDomainEntity.Content{Title: "must reject foreign source", DefaultRepositoryID: rid}); !errors.Is(err, projectcontract.ErrNotFound) {
 		t.Fatalf("organization membership must not authorize another organization source: %v", err)
 	}
 	src.denied = true
@@ -138,7 +139,6 @@ type progressFailureStore struct {
 }
 
 func (s *progressFailureStore) CheckDefaultSource(_ context.Context, _ projectApplicationPort.Scope, v *projectDomainEntity.Project) error {
-
 	return s.failure
 }
 
@@ -217,7 +217,7 @@ func TestPersonalProjectOwner(t *testing.T) {
 	other := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	svc := &projectapp.Service{Sources: &sources{space: owner}, Store: &store{}}
 	ctx := context.Background()
-	project, err := svc.Create(ctx, owner, "user", owner, "personal-project-0001", projectDomainEntity.Content{Title: "個人專案", SourceRepositoryID: strings.Repeat("c", 32)})
+	project, err := svc.Create(ctx, owner, "user", owner, "personal-project-0001", projectDomainEntity.Content{Title: "個人專案", DefaultRepositoryID: strings.Repeat("c", 32)})
 	if err != nil || project.OwnerID != owner {
 		t.Fatalf("create personal project: %+v %v", project, err)
 	}

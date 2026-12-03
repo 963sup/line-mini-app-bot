@@ -143,15 +143,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/attendance/groups/page": {
+    "/api/v1/attendance/groups": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** listAttendanceGroupPage */
-        get: operations["listAttendanceGroupPage"];
+        /** List groups in the authenticated user’s attendance records */
+        get: operations["listAttendanceGroups"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2573,8 +2573,7 @@ export interface components {
             creatorId: string;
             /** Format: date-time */
             createdAt: string;
-            repositoryId?: string;
-            groupId?: string;
+            repositoryId: string;
             /** Format: date */
             workDate: string;
             personnel: components["schemas"]["JournalPersonnel"];
@@ -4481,7 +4480,7 @@ export interface operations {
             };
         };
     };
-    listAttendanceGroupPage: {
+    listAttendanceGroups: {
         parameters: {
             query?: {
                 pageSize?: number;
@@ -8418,11 +8417,10 @@ export interface operations {
     };
     listJournals: {
         parameters: {
-            query?: {
+            query: {
                 /** @description Include ordered work progress for each journal on this page. */
                 includeProgress?: boolean;
-                repositoryId?: string;
-                groupId?: string;
+                repositoryId: string;
                 workDate?: string;
                 cursor?: string;
             };

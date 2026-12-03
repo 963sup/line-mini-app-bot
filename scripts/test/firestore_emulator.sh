@@ -74,7 +74,7 @@ for ((attempt=0; attempt<60; attempt++)); do
   if ! kill -0 "$pid" 2>/dev/null; then cat "$run/emulator.log" >&2; exit 1; fi
   if curl --noproxy '*' --max-time 1 -fsS "http://$FIRESTORE_EMULATOR_HOST/" >/dev/null 2>&1; then
     cd "$backend"
-    if (( $# == 0 )); then set -- ./internal/business/team/internal/adapter/firestore/group ./internal/business/team/internal/adapter/firestore; fi
+    if (( $# == 0 )); then set -- ./internal/business/team/internal/adapter/firestore; fi
     filtered=false
     output=text
     for arg in "$@"; do

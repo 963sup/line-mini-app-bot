@@ -2,20 +2,19 @@ package firestore
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	repocomposition "github.com/963sup/line-mini-app-bot/internal/business/repository/composition"
 	"os"
 	"strings"
 	"testing"
 	"time"
 
+	repocomposition "github.com/963sup/line-mini-app-bot/internal/business/repository/composition"
+
 	"cloud.google.com/go/firestore"
 	accountfixture "github.com/963sup/line-mini-app-bot/internal/bootstrap/testfixture"
 	membershiptest "github.com/963sup/line-mini-app-bot/internal/business/internal/testfixture"
 	"github.com/963sup/line-mini-app-bot/internal/business/journal"
-	journalquery "github.com/963sup/line-mini-app-bot/internal/business/journal/internal/application/query"
 	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/composition"
 	objectcomposition "github.com/963sup/line-mini-app-bot/internal/business/object/composition"
 	orgcomposition "github.com/963sup/line-mini-app-bot/internal/business/organization/composition"
@@ -27,19 +26,6 @@ import (
 )
 
 const journalWriter = "12345678-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
-
-type testGroupCatalog string
-
-func (g testGroupCatalog) VisibleGroup(_ context.Context, actor, id string) (bool, error) {
-	return actor == journalWriter && id == string(g), nil
-}
-
-func (g testGroupCatalog) VisibleGroupIDs(_ context.Context, actor, _ string) ([]string, string, error) {
-	if actor != journalWriter {
-		return nil, "", nil
-	}
-	return []string{string(g)}, "", nil
-}
 
 func TestPublishingAndScopedPagination(t *testing.T) {
 	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
@@ -58,7 +44,7 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 	})
 	channel := fmt.Sprintf("test-%d", time.Now().UnixNano())
 	g := "C" + strings.Repeat("a", 32)
-	store := Store{ObjectName: objectcomposition.ReferenceName, SpaceName: repocomposition.SpaceReferenceName, Client: client, Channel: channel, ReferenceCatalog: journalquery.ReferenceCatalog{Groups: testGroupCatalog(g)}}
+	store := Store{ObjectName: objectcomposition.ReferenceName, SpaceName: repocomposition.SpaceReferenceName, Client: client, Channel: channel}
 	rid := strings.Repeat("b", 32)
 	repo := client.Collection("channels").Doc(channel).Collection("repositories").Doc(rid)
 	owner := "11111111-1111-4111-8111-111111111111"
@@ -110,7 +96,7 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 	if e != nil || len(p.Items) != 1 || p.Items[0].ID != entry.ID {
 		t.Fatalf("continuation: %d %v", len(p.Items), e)
 	}
-	f.GroupID = g
+	f.WorkDate = "2026-11-19"
 	if _, e := store.List(ctx, journalWriter, f); !errors.Is(e, journal.ErrInput) {
 		t.Fatalf("filter changed: %v", e)
 	}
@@ -246,29 +232,6 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 	if e != nil || len(entriesAfter) != len(entriesBefore) || len(receiptsAfter) != len(receiptsBefore) {
 		t.Fatalf("rejected source left an entry or receipt: entries %d -> %d, receipts %d -> %d, err %v", len(entriesBefore), len(entriesAfter), len(receiptsBefore), len(receiptsAfter), e)
 	}
-	legacy := linked
-	legacy.ID = strings.Repeat("9", 32)
-	legacy.RepositoryID, legacy.GroupID = "", g
-	payload, err := json.Marshal(legacy)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.entries(g).Doc(legacy.ID).Set(ctx, record{Payload: string(payload), Order: "2026-11-18/legacy"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.root().Collection("journalReceipts").Doc(legacy.ID).Set(ctx, receipt{Group: g}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.Create(ctx, journalWriter, "legacy-rejected", legacy.Draft); !errors.Is(err, journal.ErrInput) {
-		t.Fatalf("legacy write accepted: %v", err)
-	}
-	store.AllowsGroup = func(_ *firestore.Transaction, _ *firestore.DocumentRef, actor, group string) (bool, error) {
-		return actor == journalWriter && group == g, nil
-	}
-	page, err := store.List(ctx, journalWriter, journal.Filter{GroupID: g, WorkDate: "2026-11-18"})
-	if err != nil || len(page.Items) != 1 || page.Items[0].ID != legacy.ID {
-		t.Fatalf("legacy list failed: %+v %v", page, err)
-	}
 	const reader = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
 	if err := repocomposition.SeedTestCollaboration(t, ctx, client, channel, rid, reader, "read"); err != nil {
 		t.Fatal(err)
@@ -312,15 +275,6 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 	if _, err := store.Get(ctx, journalWriter, linked.ID); !errors.Is(err, journal.ErrNotFound) {
 		t.Fatalf("inactive repository still readable: %v", err)
 	}
-	redacted, e := store.Get(ctx, journalWriter, legacy.ID)
-	if e != nil || redacted.Today[0].Reference != nil {
-		t.Fatalf("redaction: %v", e)
-	}
-	for _, row := range append(redacted.Today, redacted.Tomorrow...) {
-		if row.Reference != nil || row.ObjectID != "" || len(row.SpaceIDs) != 0 || row.ObjectName != "" || len(row.SpaceNames) != 0 {
-			t.Fatalf("unreadable source leaked selection or names: %+v", row)
-		}
-	}
 	if _, e := store.Create(ctx, journalWriter, "denied-source", draft); !errors.Is(e, journal.ErrNotFound) {
 		t.Fatalf("inactive source: %v", e)
 	}
@@ -331,7 +285,7 @@ func TestReferenceRedactionCoversBothDays(t *testing.T) {
 	work := journal.Work{Name: "task", Reference: &ref, ObjectName: "private"}
 	draft := journal.Draft{Today: []journal.Work{work}, Tomorrow: []journal.Work{work}}
 	cache := map[journal.Reference]error{ref: journal.ErrNotFound}
-	if err := (&Store{}).applyWorkReferenceChecks(t.Context(), "reader", "", draft.GroupID, draft, true, cache); err != nil {
+	if err := (&Store{}).applyWorkReferenceChecks(t.Context(), "reader", "", "owner", draft, true, cache); err != nil {
 		t.Fatal(err)
 	}
 	for _, row := range []journal.Work{draft.Today[0], draft.Tomorrow[0]} {
