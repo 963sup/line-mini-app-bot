@@ -22,7 +22,7 @@ Cloud Run 承載單一 Go service。部署由核准的 Cloud Build trigger 執�
 
 依[只晉升既有候選](../workflows/cloud_build.md#只晉升既有候選)先準備同 digest、無 tag、零流量的 serving。兩個角色只容許 `RUNTIME_EXECUTION_ROLE` 和經驗證的 `DELIVERY_SCHEDULER_ACCOUNT` 差異。切流前再次驗兩個 revision、Ready、全部 runtime spec、執行 annotations、固定 secret、相容性、tags、main 與 CI。讀回 serving 100%、公開 smoke 與匿名 worker 拒絕後才 resume。兩分鐘內核對同 job 的成功完成紀錄與同 serving revision 的實際 POST 204，再移除本次候選 tag。可信請求在原 revision 完成或逾時，重送沿用 job、LINE retry key 或 Pub/Sub eventId。
 
-第一次遷移的回退點為 `00365-qip` 及其已驗 digest；其 quantity topic 必須為空。失敗先停止 Scheduler，再依核准範圍切回精確舊 revision，讀回 100%、候選 tag、LIFF、HTML、匿名 me、舊 delivery 路徑 404。舊程式沿用既有 lease 與 LINE retry key 復原。後續若回退到 serving 角色，匿名 delivery 應回 401，須另行核對 PAUSED 期間的積壓及恢復排程授權。遇到控制面寫入結果未知、第三方流量或回退未能復驗，保留發布鎖，先查 operation、job、在途請求與實際流量。歷史完整角色 tag 的移除須另批。
+回退點須為具正式 serving 角色與核准 Scheduler 身分的 Ready revision。若現役 revision 缺少角色，先停止發布準備，由發布責任人另行驗收可用的回退環境。失敗時先暫停 Scheduler，依核准範圍切回已驗證的 revision 與 digest，核對 100% 流量、候選 tag、LIFF、HTML、匿名 me 及未授權 delivery 回應 401，並確認暫停期間的積壓與恢復排程授權。遇到控制面寫入結果未知、第三方流量或回退未能復驗，保留發布鎖，先查 operation、job、在途請求與實際流量。歷史完整角色 tag 的移除須另批。
 
 首次建立服務需先有可回退且能承接流量的 revision。涉及背景處理時，核對 Cloud Tasks 佇列與 OIDC 身分、Pub/Sub 接收與去重、Firestore TTL／索引、積壓告警與實例閒置時的 CPU；常駐實例的閒置成本需先獲核准。Firestore 索引、TTL 與 IAM 變更依專項授權處理。
 

@@ -30,22 +30,13 @@ def verify_schedule(job, url, email, state):
 
 
 def check_previous(revision, candidate, account):
-    role = env(revision).get("RUNTIME_EXECUTION_ROLE")
     old, new = env(revision), env(candidate)
     for key in ("GOOGLE_CLOUD_PROJECT", "FIRESTORE_DATABASE_ID", "LINE_MESSAGING_API_CHANNEL_ID",
                 "SUMMARY_TASK_URL", "SUMMARY_TASK_QUEUE", "SUMMARY_TASK_SERVICE_ACCOUNT", "OBJECT_QUANTITY_PUBSUB_TOPIC"):
         if old.get(key, "") != new.get(key, ""):
             raise ValueError(f"Worker destination differs across rollback window: {key}")
-    if role == "serving" and old.get("DELIVERY_SCHEDULER_ACCOUNT") == account:
-        return
-    # This is the single inspected pre-boundary rollback target. It has no
-    # quantity publisher. Its summary recovery and the new worker share the
-    # same Firestore lease and persisted LINE retry key during request drain.
-    if (role is not None or revision["metadata"]["name"] != "line-mini-app-bot-00365-qip"
-            or revision["status"]["imageDigest"].split("@")[-1] !=
-            "sha256:5df76a6851f02bf1a281d796bdbcc90ae069d672b8b7012149a1093313445ae4"
-            or env(revision).get("OBJECT_QUANTITY_PUBSUB_TOPIC") or env(candidate).get("OBJECT_QUANTITY_PUBSUB_TOPIC")):
-        raise ValueError("Unverified legacy worker or rollback target")
+    if old.get("RUNTIME_EXECUTION_ROLE") != "serving" or old.get("DELIVERY_SCHEDULER_ACCOUNT") != account:
+        raise ValueError("Rollback requires a serving revision with the approved scheduler account")
 
 
 def routes(state, key):
@@ -131,11 +122,10 @@ class Promotion:
                 or execution_config(self.snapshot, self.account) != execution_config(revision, self.account)):
             raise ValueError("Serving config differs outside the two approved literal bindings")
 
-    def check_http(self, forward):
+    def check_http(self):
         smoke_test_miniapp_url(self.url, self.liff)
-        legacy = env(self.rollback).get("RUNTIME_EXECUTION_ROLE") is None
         expect_status(Request(self.url + "/internal/delivery", data=b"", method="POST"),
-                      404 if legacy and not forward else 401)
+                      401)
 
     def set_traffic(self, state, target, keep_tag):
         traffic = [{"type": "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", "revision": target, "percent": 100}]
@@ -180,7 +170,7 @@ class Promotion:
         if active != self.previous or not tagged:
             self.set_traffic(service, self.previous, True)
         self.traffic(self.cloud.service_state(), self.previous)
-        self.check_http(False)
+        self.check_http()
         self.schedule("PAUSED")
 
     def execute(self, stage, verify_only=False, prepared=None):
@@ -214,7 +204,7 @@ class Promotion:
                 raise ValueError("Missing candidate tag")
             self.traffic(service, self.serving, False)
             self.check_serving()
-            self.check_http(True)
+            self.check_http()
             self.observe_delivery(datetime.now(timezone.utc))
             return
         if prepared is not None and preparation_receipt(service, self.cloud.schedule()) != prepared:
@@ -248,7 +238,7 @@ class Promotion:
         try:
             self.set_traffic(service, self.serving, True)
             self.traffic(self.cloud.service_state(), self.serving)
-            self.check_http(True)
+            self.check_http()
             self.traffic(self.cloud.service_state(), self.serving)
             self.schedule("PAUSED")
             since = datetime.now(timezone.utc)

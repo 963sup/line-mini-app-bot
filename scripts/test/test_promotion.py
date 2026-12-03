@@ -26,10 +26,10 @@ class ControlPlane:
     job = service + "-delivery"
     name = f"projects/{project}/locations/{region}/services/{service}"
     candidate = service + "-candidate"
-    previous = service + "-00365-qip"
+    previous = service + "-previous"
     sha = "a" * 40
     digest = "repo@sha256:" + "1" * 64
-    rollback_digest = "sha256:5df76a6851f02bf1a281d796bdbcc90ae069d672b8b7012149a1093313445ae4"
+    rollback_digest = "sha256:" + "2" * 64
     account = "schedule@test-release.iam.gserviceaccount.com"
     url = "https://service.example"
     tag = "c123"
@@ -50,7 +50,8 @@ class ControlPlane:
         prev = deepcopy(snap)
         prev["metadata"]["name"] = self.previous
         prev["status"]["imageDigest"] = "repo@" + self.rollback_digest
-        prev["spec"]["containers"][0]["env"] = [e for e in prev["spec"]["containers"][0]["env"] if e["name"] != "RUNTIME_EXECUTION_ROLE"]
+        previous_env = dict(env, RUNTIME_EXECUTION_ROLE="serving", DELIVERY_SCHEDULER_ACCOUNT=self.account)
+        prev["spec"]["containers"][0]["env"] = [{"name": k, "value": v} for k, v in previous_env.items()]
         self.revisions = {self.candidate: snap, self.previous: prev}
         target = self.url + "/internal/delivery"
         self.job_config = {"state": "PAUSED", "schedule": "* * * * *", "timeZone": "Etc/UTC", "attemptDeadline": "95s",
@@ -184,6 +185,16 @@ class PromotionTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.prepare()
                 self.assertNotIn("prepare", c.events)
+
+    def test_rollback_requires_serving_role_and_scheduler_identity(self):
+        for key in ("RUNTIME_EXECUTION_ROLE", "DELIVERY_SCHEDULER_ACCOUNT"):
+            with self.subTest(key=key):
+                c = self.g.cloud = ControlPlane()
+                container, = c.revisions[c.previous]["spec"]["containers"]
+                container["env"] = [binding for binding in container["env"] if binding["name"] != key]
+                with self.assertRaisesRegex(ValueError, "Rollback requires"):
+                    self.prepare()
+                self.assertEqual(c.events, [])
 
     def test_every_other_runtime_difference_stops_before_traffic(self):
         self.prepare()
