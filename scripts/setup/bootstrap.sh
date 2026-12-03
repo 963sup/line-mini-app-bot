@@ -22,8 +22,7 @@ export GOBIN="$tool_bin"
 for tool in \
   golang.org/x/tools/cmd/goimports@v0.53.0 \
   golang.org/x/vuln/cmd/govulncheck@v1.10.0 \
-  honnef.co/go/tools/cmd/staticcheck@v0.8.2 \
-  github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+  honnef.co/go/tools/cmd/staticcheck@v0.8.2
 do
   scripts/tooling/go.sh install "$tool"
   executable=${tool##*/}

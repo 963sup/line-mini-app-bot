@@ -8,6 +8,7 @@ if (( $# )); then
 fi
 
 pnpm api:check
+pnpm --filter @repo/backend lint
 python3 scripts/check/check_config.py --only build
 python3 scripts/test/test_release_gate.py
 python3 scripts/test/test_verification_evidence.py

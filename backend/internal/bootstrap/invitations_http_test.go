@@ -146,7 +146,8 @@ func TestInvitationHTTPGovernance(t *testing.T) {
 	}()
 	close(start)
 	a, b := <-statuses, <-statuses
-	if !((a == 204 && b == 404) || (a == 404 && b == 204)) || audits() != 2 {
+	oneSucceeded := (a == 204 && b == 404) || (a == 404 && b == 204)
+	if !oneSucceeded || audits() != 2 {
 		t.Fatalf("competing acceptance and cancellation: %d %d, audits %d", a, b, audits())
 	}
 	// A fresh pending invitation is rejected when its recipient's account is disabled.
@@ -194,11 +195,15 @@ func TestInvitationHTTPGovernance(t *testing.T) {
 			mux := muxes[actor]
 			mux.HandleFunc("GET /api/v1/miniapp/config", func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
-				fmt.Fprint(w, `{"liffId":"fixture"}`)
+				if _, err := fmt.Fprint(w, `{"liffId":"fixture"}`); err != nil {
+					t.Error(err)
+				}
 			})
 			mux.HandleFunc("POST /api/v1/session", func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
-				fmt.Fprintf(w, `{"user":{"userId":%q,"displayName":"Fixture"},"csrfToken":%q,"expiresAt":%q}`, actor, strings.Repeat("c", 43), time.Now().Add(time.Hour).Format(time.RFC3339))
+				if _, err := fmt.Fprintf(w, `{"user":{"userId":%q,"displayName":"Fixture"},"csrfToken":%q,"expiresAt":%q}`, actor, strings.Repeat("c", 43), time.Now().Add(time.Hour).Format(time.RFC3339)); err != nil {
+					t.Error(err)
+				}
 			})
 			if err := browser.Register(mux); err != nil {
 				t.Fatal(err)

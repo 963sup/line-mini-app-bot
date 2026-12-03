@@ -19,7 +19,11 @@ func TestEmulatorOwnerScopedReceiptPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	root := db.Collection("channels").NewDoc()
 	org := root.Collection("organizations").NewDoc()
 	viewer := "current-owner"
@@ -72,7 +76,11 @@ func TestEmulatorRepositoryReceiptsRequireBothOwnershipFacts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	root := db.Collection("channels").NewDoc()
 	scope := audit.Scope{Kind: "organization", ID: "current-org"}
 	store := Store{DB: db, Channel: root.ID, Authorize: func(*firestore.Transaction, *firestore.DocumentRef, audit.Scope, string) (bool, error) {
