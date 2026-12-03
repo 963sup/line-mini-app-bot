@@ -62,6 +62,10 @@ func (a *Attendance) LINE(appURL string, membership Membership, groupName func(c
 	return bot.Handler()
 }
 
+func (a *Attendance) CreateLeaveLaunch(ctx context.Context, group string) (string, error) {
+	return a.store.CreateLeaveLaunch(ctx, group)
+}
+
 func AttendanceRichMenus(appURL string) map[string]*messaging_api.RichMenuRequest {
 	return attendanceline.AttendanceRichMenus(appURL)
 }
