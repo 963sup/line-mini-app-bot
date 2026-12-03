@@ -36,7 +36,10 @@ with sync_playwright() as playwright:
             assert explore.goto(f"{base}/miniapp/explore").ok
             search = explore.get_by_role("search")
             search.get_by_role("textbox").fill("Visibility test")
-            search.get_by_role("button", name="搜尋").click()
+            with explore.expect_response(lambda response: "/api/v1/explore?" in response.url) as response:
+                search.get_by_role("button", name="搜尋").click()
+            assert response.value.ok, (response.value.status, response.value.text())
+            assert any(item["id"] == repository_id for item in response.value.json()["items"]), response.value.text()
             result = explore.get_by_role("link", name="Visibility test", exact=True)
             result.click()
             expect(explore).to_have_url(f"{base}/repository-overview?id={repository_id}")

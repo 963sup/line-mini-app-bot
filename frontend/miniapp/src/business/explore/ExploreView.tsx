@@ -107,6 +107,7 @@ export function ExploreView() {
       <form className="flex gap-2" onSubmit={submit} role="search">
         <Input
           aria-label="儲存庫名稱"
+          disabled={!user}
           maxLength={128}
           value={input}
           onChange={(event) => setInput(event.target.value)}
