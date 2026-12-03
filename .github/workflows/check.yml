@@ -40,6 +40,7 @@ jobs:
           if [[ -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]] || git diff --quiet "$BASE_SHA" HEAD -- api/contract api/diagnostics; then
             exit 0
           fi
+          root="$GITHUB_WORKSPACE"
           source scripts/tooling/runtime-versions.sh
           GOBIN="$RUNNER_TEMP/bin" scripts/tooling/go.sh install "github.com/oasdiff/oasdiff@$oasdiff_version"
           base=$(mktemp -d "$RUNNER_TEMP/contract.XXXXXXXX")
