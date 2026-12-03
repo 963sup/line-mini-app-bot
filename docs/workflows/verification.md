@@ -94,6 +94,8 @@ scripts/tooling/go.sh -C backend test -count=1 ./tests/architecture
 
 ## 整合證據
 
+`pnpm verify` 與直接執行 `bash scripts/check/verify.sh` 都會顯示執行中的指令與輸出，遇到失敗即停止。錄證目錄保留整體輸出、Go 套件清單與已產出的 Go JSON 測試事件。重用成功證據時須通過 `--check-evidence` 的日誌與來源清冊完整性檢查。缺少檢查碼的舊紀錄可供追溯，現行驗收須重新錄證。更新文件驗收狀態前，應核對命令所涵蓋的行為與具名通過事件，並在文件變更後重驗目前工作樹所需的證據。
+
 - Firestore 案例必須確認 emulator 已啟動、目標 test 實際執行且沒有 skip。
 - LINE 驗證需區分 mock、測試 channel 與真實裝置。
 - Cloud Run 驗證依[執行環境流程](../operations/cloud_run.md#驗收與回退)讀取並核對 service、revision、映像與流量，保留同一觀察時間的對應關係。

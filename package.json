@@ -18,7 +18,7 @@
     "format:check": "prettier --check \"frontend/miniapp/src/**/*.{ts,tsx}\" \"frontend/miniapp/tests/**/*.{ts,tsx}\" \"api/client/src/**/*.ts\" \"scripts/**/*.mts\"",
     "format": "prettier --write \"frontend/miniapp/src/**/*.{ts,tsx}\" \"frontend/miniapp/tests/**/*.{ts,tsx}\" \"api/client/src/**/*.ts\" \"scripts/**/*.mts\"",
     "docs:format": "python3 scripts/check/markdown.py write",
-    "docs:check": "python3 scripts/check/markdown.py check && python3 scripts/check/markdown.py lint && python3 scripts/check/check_config.py --only docs"
+    "docs:check": "python3 scripts/check/markdown.py check && python3 scripts/check/markdown.py lint && python3 scripts/check/check_config.py --only docs && python3 scripts/check/business_import_graph.py"
   },
   "devDependencies": {
     "@ast-grep/cli": "0.51.3",

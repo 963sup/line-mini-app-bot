@@ -66,36 +66,6 @@ func RegisterIdentity(public *http.ServeMux, handler IdentityServer) {
 	public.Handle("DELETE /api/v1/session", routes)
 }
 
-func RegisterRepositories(public *http.ServeMux, handler RepositoryServer) {
-	routes := routeHandler(contractServer{RepositoryServer: handler})
-	public.Handle("GET /api/v1/repositories", routes)
-	public.Handle("GET /api/v1/repositories/{id}", routes)
-	public.Handle("GET /api/v1/repositories/{id}/overview", routes)
-	public.Handle("GET /api/v1/repositories/{id}/visibility", routes)
-	public.Handle("PATCH /api/v1/repositories/{id}/visibility", routes)
-	public.Handle("GET /api/v1/teams/{teamId}/repositories", routes)
-	public.Handle("GET /api/v1/repositories/{id}/team-grants", routes)
-	public.Handle("PUT /api/v1/repositories/{id}/team-grants/{teamId}", routes)
-	public.Handle("DELETE /api/v1/repositories/{id}/team-grants/{teamId}", routes)
-	public.Handle("GET /api/v1/owners/{ownerType}/{ownerKey}/repositories/{slug}", routes)
-	public.Handle("GET /api/v1/owners/{ownerType}/{ownerKey}/repositories/{slug}/{kind}/{number}", routes)
-	public.Handle("PATCH /api/v1/repositories/{id}", routes)
-	public.Handle("PUT /api/v1/repositories/{id}/archive", routes)
-	public.Handle("DELETE /api/v1/repositories/{id}", routes)
-	public.Handle("POST /api/v1/repositories/{id}/restore", routes)
-	public.Handle("GET /api/v1/owners/{ownerType}/{ownerId}/deleted-repositories", routes)
-	public.Handle("PATCH /api/v1/repositories/{id}/name", routes)
-	public.Handle("PUT /api/v1/repositories/{id}", routes)
-	public.Handle("PUT /api/v1/repositories/{id}/line-binding", routes)
-	public.Handle("GET /api/v1/repositories/{id}/line-binding", routes)
-	public.Handle("GET /api/v1/organizations/{organizationId}/outside-collaborators", routes)
-	public.Handle("GET /api/v1/repositories/{id}/collaborations", routes)
-	public.Handle("POST /api/v1/repositories/{id}/collaborations", routes)
-	public.Handle("PATCH /api/v1/repositories/{id}/collaborations/{userId}", routes)
-	public.Handle("POST /api/v1/repositories/{id}/collaborations/{userId}/revoke", routes)
-	public.Handle("GET /api/v1/groups/{groupId}/repository", routes)
-}
-
 func RegisterWeather(public *http.ServeMux, handler WeatherServer) {
 	routes := routeHandler(contractServer{WeatherServer: handler})
 	public.Handle("POST /api/v1/weather/forecasts", routes)

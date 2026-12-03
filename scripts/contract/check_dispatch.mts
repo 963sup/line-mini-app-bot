@@ -91,8 +91,13 @@ function functions(tokens: string[]) {
 }
 
 export function checkDispatch(source: Source, operations: DispatchOperation[]) {
-  const contract = tokens(source("backend/internal/transport/http/api/contract.go"));
-  const routes = functions(tokens(source("backend/internal/transport/http/api/routes.go")));
+  const repository = source("backend/internal/transport/http/api/repository_dispatch.gen.go");
+  const contract = tokens(
+    source("backend/internal/transport/http/api/contract.go") + "\n" + repository,
+  );
+  const routes = functions(
+    tokens(source("backend/internal/transport/http/api/routes.go") + "\n" + repository),
+  );
   const generated = methods(
     declaration(
       tokens(source("backend/internal/transport/http/api/generated/public/api.gen.go")),

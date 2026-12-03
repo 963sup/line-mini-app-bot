@@ -19,77 +19,77 @@ func TestDependencyBoundaries(t *testing.T) {
 		t.Fatal(err)
 	}
 	core := map[string][]string{
-		"business/object":                                     {},
-		"business/object/domain/entity":                       {"business/object"},
-		"business/object/domain/template":                     {"business/object"},
-		"business/object/application/dto":                     {"business/object"},
-		"business/summary":                                    {},
-		"business/summary/domain/entity/summarization":        {"business/summary"},
-		"business/summary/domain/entity/messagecollection":    {"business/summary"},
-		"business/summary/application/port/messagecollection": {"business/summary"},
-		"business/summary/application/port/summarization":     {"business/summary"},
-		"business/summary/application/summarization":          {"business/summary"},
-		"business/journal":                                    {},
-		"business/repository":                                 {"business/identity", "business/organization"},
-		"business/journal/application/query":                  {},
-		"business/journal/domain/entity":                      {"business/journal"},
-		"business/project":                                    {},
-		"business/search":                                     {},
-		"business/explore":                                    {"business/search"},
-		"business/team":                                       {},
-		"business/project/adapter/repository":                 {"business/project/domain/entity", "business/project"},
-		"business/organization":                               {},
-		"business/organization/domain/entity":                 {"business/organization"},
-		"business/organization/application/dto":               {"business/authorization"},
-		"business/membership":                                 {},
-		"business/membership/domain":                          {"business/membership"},
-		"business/membership/application":                     {"business/membership"},
-		"business/enterprise":                                 {},
-		"business/enterprise/application/command":             {"business/enterprise"},
-		"business/enterprise/application/port":                {"business/enterprise"},
-		"business/enterprise/application/dto":                 {"business/enterprise"},
-		"business/authorization/application":                  {"business/authorization"},
-		"business/authorization":                              {},
-		"business/repository/application/dto":                 {},
-		"business/authorization/domain":                       {"business/identity", "business/authorization"},
-		// Issue uses Repository scope and Label classification values.
-		"business/issue/application/command": {"business/authorization", "business/repository", "business/issue"},
-		"business/issue/application/port":    {"business/authorization", "business/repository", "business/issue"},
-		"business/issue/application/query":   {"business/repository", "business/issue"},
-		"business/issue/domain/entity":       {"business/repository", "business/label", "business/identity", "business/issue"},
+		"business/object":                                              {},
+		"business/object/internal/domain/entity":                       {"business/object"},
+		"business/object/internal/domain/template":                     {"business/object"},
+		"business/object/internal/application/dto":                     {"business/object"},
+		"business/summary":                                             {},
+		"business/summary/internal/domain/entity/summarization":        {"business/summary"},
+		"business/summary/internal/domain/entity/messagecollection":    {"business/summary"},
+		"business/summary/internal/application/port/messagecollection": {"business/summary"},
+		"business/summary/internal/application/port/summarization":     {"business/summary"},
+		"business/summary/internal/application/summarization":          {"business/summary"},
+		"business/journal":                                             {},
+		"business/repository":                                          {"business/identity", "business/organization"},
 
-		"business/team/application":           {"business/authorization"},
-		"business/repository/application":     {"business/authorization", "business/repository"},
-		"business/label/application":          {"business/repository", "business/label"},
-		"business/label/application/dto":      {"business/label"},
-		"business/label/application/port":     {"business/repository", "business/label"},
-		"business/label/domain":               {"business/label"},
-		"business/label":                      {"business/repository"},
-		"business/milestone/application":      {"business/repository", "business/milestone"},
-		"business/milestone/application/port": {"business/repository", "business/milestone"},
-		"business/milestone/domain":           {"business/repository", "business/milestone"},
-		"business/milestone":                  {"business/identity"},
-		"business/wiki/application":           {"business/repository"},
-		"business/wiki/application/port":      {"business/repository"},
-		"business/wiki/domain":                {"business/repository", "business/identity"},
-		"business/project/application":        {"business/authorization", "business/project"},
+		"business/journal/internal/domain/entity":          {"business/journal"},
+		"business/project":                                 {},
+		"business/search":                                  {},
+		"business/explore":                                 {"business/search"},
+		"business/team":                                    {},
+		"business/project/internal/adapter/repository":     {"business/project/internal/domain/entity", "business/project"},
+		"business/organization":                            {},
+		"business/organization/internal/domain/entity":     {"business/organization"},
+		"business/organization/internal/application/dto":   {"business/authorization"},
+		"business/membership":                              {},
+		"business/membership/internal/domain":              {"business/membership"},
+		"business/membership/internal/application":         {"business/membership"},
+		"business/enterprise":                              {},
+		"business/enterprise/internal/application/command": {"business/enterprise"},
+		"business/enterprise/internal/application/port":    {"business/enterprise"},
+		"business/enterprise/internal/application/dto":     {"business/enterprise"},
+		"business/authorization/internal/application":      {"business/authorization"},
+		"business/authorization":                           {},
+
+		"business/authorization/internal/domain": {"business/identity", "business/authorization"},
+		// Issue uses Repository scope and Label classification values.
+		"business/issue/internal/application/command": {"business/authorization", "business/repository", "business/issue"},
+		"business/issue/internal/application/port":    {"business/authorization", "business/repository", "business/issue"},
+		"business/issue/internal/application/query":   {"business/repository", "business/issue"},
+		"business/issue/internal/domain/entity":       {"business/repository", "business/label", "business/identity", "business/issue"},
+
+		"business/team/internal/application":           {"business/authorization"},
+		"business/repository/internal/application":     {"business/authorization", "business/repository"},
+		"business/label/internal/application":          {"business/repository", "business/label"},
+		"business/label/internal/application/dto":      {"business/label"},
+		"business/label/internal/application/port":     {"business/repository", "business/label"},
+		"business/label/internal/domain":               {"business/label"},
+		"business/label":                               {"business/repository"},
+		"business/milestone/internal/application":      {"business/repository", "business/milestone"},
+		"business/milestone/internal/application/port": {"business/repository", "business/milestone"},
+		"business/milestone/internal/domain":           {"business/repository", "business/milestone"},
+		"business/milestone":                           {"business/identity"},
+		"business/wiki/internal/application":           {"business/repository"},
+		"business/wiki/internal/application/port":      {"business/repository"},
+		"business/wiki/internal/domain":                {"business/repository", "business/identity"},
+		"business/project/internal/application":        {"business/authorization", "business/project"},
 		// Organization owns transfers; Membership owns opaque member references.
 
-		"platform/line/lineid":                    {},
-		"business/project/domain/entity":          {"business/identity", "business/organization"},
-		"business/repository/domain/entity":       {"business/authorization", "business/identity", "business/organization", "business/repository"},
-		"business/discussion/domain/entity":       {"business/repository", "business/label", "business/discussion"},
-		"business/discussion/application/port":    {"business/authorization", "business/repository", "business/discussion"},
-		"business/discussion/application/command": {"business/authorization", "business/repository", "business/discussion"},
-		"business/discussion/application/query":   {"business/repository", "business/discussion"},
-		"business/discussion":                     {"business/identity"},
-		"business/issue":                          {"business/identity"},
-		"business/change":                         {"business/identity"},
-		"business/object/application":             {"business/repository"},
-		"business/object/application/command":     {"business/repository"},
-		"business/object/application/query":       {"business/repository"},
-		"business/object/application/port":        {"business/repository"},
-		"platform/authentication":                 {},
+		"platform/line/lineid":                             {},
+		"business/project/internal/domain/entity":          {"business/identity", "business/organization"},
+		"business/repository/internal/domain/entity":       {"business/authorization", "business/identity", "business/organization", "business/repository"},
+		"business/discussion/internal/domain/entity":       {"business/repository", "business/label", "business/discussion"},
+		"business/discussion/internal/application/port":    {"business/authorization", "business/repository", "business/discussion"},
+		"business/discussion/internal/application/command": {"business/authorization", "business/repository", "business/discussion"},
+		"business/discussion/internal/application/query":   {"business/repository", "business/discussion"},
+		"business/discussion":                              {"business/identity"},
+		"business/issue":                                   {"business/identity"},
+		"business/change":                                  {"business/identity"},
+		"business/object/internal/application":             {"business/repository"},
+		"business/object/internal/application/command":     {"business/repository"},
+		"business/object/internal/application/query":       {"business/repository"},
+		"business/object/internal/application/port":        {"business/repository"},
+		"platform/authentication":                          {},
 	}
 	allowedTransport := map[string][]string{
 		"transport/line":            {"platform/authentication", "platform/line", "platform/line/lineid"},
@@ -115,12 +115,11 @@ func TestDependencyBoundaries(t *testing.T) {
 		}
 		rel, _ := filepath.Rel(root, path)
 		dir := strings.TrimPrefix(filepath.ToSlash(filepath.Dir(rel)), "internal/")
-		dir = moduleLayerPath(dir)
 		parts := strings.Split(dir, "/")
 		if parts[0] == "identity" {
 			t.Errorf("%s belongs in a platform, transport, bootstrap or business package", rel)
 		}
-		businessCore := len(parts) >= 3 && parts[0] == "business" && (parts[2] == "application" || parts[2] == "domain")
+		businessCore := len(parts) >= 4 && parts[0] == "business" && parts[2] == "internal" && (parts[3] == "application" || parts[3] == "domain")
 		file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
 		if err != nil {
 			return err
@@ -191,10 +190,10 @@ func TestDependencyBoundaries(t *testing.T) {
 			case "wikiPages", "wikiTitles":
 				owner = "wiki"
 			}
-			if owner != "" && !strings.HasPrefix(dir+"/", "business/"+owner+"/adapter/firestore/") {
+			if owner != "" && !strings.HasPrefix(dir+"/", "business/"+owner+"/internal/adapter/firestore/") {
 				t.Errorf("%s accesses %s directly; use the %s module's transaction operation", rel, collection, owner)
 			}
-			if dir != "business/project/adapter/firestore" {
+			if dir != "business/project/internal/adapter/firestore" {
 				return true
 			}
 			switch collection {
@@ -208,10 +207,7 @@ func TestDependencyBoundaries(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			if local, ok := strings.CutPrefix(dependency, module); ok {
-				dependency = module + moduleLayerPath(local)
-			}
-			if dependency == module+"business/repository/domain/entity" && len(parts) >= 2 && parts[0] == "business" && slices.Contains([]string{"label", "milestone", "wiki", "issue", "discussion", "object"}, parts[1]) {
+			if dependency == module+"business/repository/internal/domain/entity" && len(parts) >= 2 && parts[0] == "business" && slices.Contains([]string{"label", "milestone", "wiki", "issue", "discussion", "object"}, parts[1]) {
 				alias := "entity"
 				if spec.Name != nil {
 					alias = spec.Name.Name
@@ -239,11 +235,11 @@ func TestDependencyBoundaries(t *testing.T) {
 			}
 			targetParts := strings.Split(strings.TrimPrefix(dependency, module), "/")
 			if len(parts) >= 2 && parts[0] == "business" &&
-				strings.HasPrefix(dependency, module) && len(targetParts) >= 4 && targetParts[0] == "business" &&
-				targetParts[1] != "internal" && targetParts[1] != parts[1] && targetParts[2] == "adapter" {
+				strings.HasPrefix(dependency, module) && len(targetParts) >= 5 && targetParts[0] == "business" &&
+				targetParts[1] != "internal" && targetParts[1] != parts[1] && targetParts[2] == "internal" && targetParts[3] == "adapter" {
 				t.Errorf("%s imports unapproved cross-domain dependency %s; inject the owner's capability through bootstrap", rel, dependency)
 			}
-			lineFeatureAdapter := len(parts) >= 4 && parts[0] == "business" && parts[2] == "adapter" && parts[3] == "line"
+			lineFeatureAdapter := len(parts) >= 5 && parts[0] == "business" && parts[2] == "internal" && parts[3] == "adapter" && parts[4] == "line"
 			attendanceMenu := dir == "business/attendance/composition" && dependency == "github.com/line/line-bot-sdk-go/v8/linebot/messaging_api"
 			if strings.HasPrefix(dependency, "github.com/line/line-bot-sdk-go/") && !attendanceMenu && parts[0] != "bootstrap" && !strings.HasPrefix(dir+"/", "platform/line/") && !strings.HasPrefix(dir+"/", "transport/line/") && !lineFeatureAdapter {
 				t.Errorf("%s imports LINE SDK outside its adapter boundary", rel)
@@ -260,7 +256,7 @@ func TestDependencyBoundaries(t *testing.T) {
 				// The LINE group ID format is a pure protocol value with no I/O.
 				approvedProtocolValue := target == "platform/line/lineid" && slices.Contains(core[dir], target)
 				platformAdapter := strings.HasPrefix(target, "platform/") && !approvedProtocolValue
-				if strings.HasPrefix(dependency, module) && (strings.Contains(target+"/", "/adapter/") || platformAdapter || strings.HasPrefix(target+"/", "transport/") || parts[2] == "domain" && strings.Contains(target+"/", "/application/")) {
+				if strings.HasPrefix(dependency, module) && (strings.Contains(target+"/", "/adapter/") || platformAdapter || strings.HasPrefix(target+"/", "transport/") || parts[3] == "domain" && strings.Contains(target+"/", "/application/")) {
 					t.Errorf("%s imports outer layer %s", rel, dependency)
 				}
 			}
@@ -268,16 +264,16 @@ func TestDependencyBoundaries(t *testing.T) {
 				target := strings.TrimPrefix(dependency, module)
 				sameCore := false
 				if businessCore {
-					context := "business/" + parts[1] + "/"
+					context := "business/" + parts[1] + "/internal/"
 					sameCore = strings.HasPrefix(target+"/", context+"domain/") ||
-						parts[2] == "application" && strings.HasPrefix(target+"/", context+"application/")
+						parts[3] == "application" && strings.HasPrefix(target+"/", context+"application/")
 				}
 				permitted := strings.HasPrefix(dependency, module) && (sameCore || slices.Contains(allowed, target))
 				if strings.Contains(strings.Split(dependency, "/")[0], ".") && !permitted {
 					t.Errorf("core %s imports non-core implementation %s", rel, dependency)
 				}
 			}
-			if strings.HasPrefix(dir, "business/summary/application/messagecollection") && strings.HasPrefix(dependency, module+"business/summary/application/summarization") {
+			if strings.HasPrefix(dir, "business/summary/internal/application/messagecollection") && strings.HasPrefix(dependency, module+"business/summary/internal/application/summarization") {
 				t.Errorf("message collection %s depends on summarization %s", rel, dependency)
 			}
 			if strings.Contains(dir+"/", "/adapter/http/") || strings.HasSuffix(dir, "/http") && dir != "transport/http" {
@@ -335,18 +331,4 @@ func TestDependencyBoundaries(t *testing.T) {
 			}
 		}
 	})
-}
-
-// moduleLayerPath applies the same architecture checks on either side of a
-// module migration to Go's compiler-enforced internal directory.
-func moduleLayerPath(path string) string {
-	rest, ok := strings.CutPrefix(path, "business/")
-	if !ok {
-		return path
-	}
-	name, rest, _ := strings.Cut(rest, "/")
-	if layer, ok := strings.CutPrefix(rest, "internal/"); ok {
-		return "business/" + name + "/" + layer
-	}
-	return path
 }

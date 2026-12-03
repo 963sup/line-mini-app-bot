@@ -20,7 +20,12 @@ export function inputFingerprint(root: string, snapshot?: string): string {
   for (const dir of inputDirectories) {
     const entries = readdirSync(join(root, dir), { recursive: true, withFileTypes: true });
     const files = entries
-      .filter((entry) => entry.isFile() && entry.name.endsWith(".yaml"))
+      .filter(
+        (entry) =>
+          entry.isFile() &&
+          (entry.name.endsWith(".yaml") ||
+            (dir === "api/contract" && entry.name === "capabilities.json")),
+      )
       .map((entry) => relative(root, join(entry.parentPath, entry.name)))
       .sort();
     for (const file of files) {

@@ -71,6 +71,13 @@ class VerificationEvidence(unittest.TestCase):
                 successful = (attempt / "result").read_text().startswith("command=0\n")
                 check = [runner, "--check-evidence", attempt]
                 self.assertEqual(subprocess.run(check, cwd=root, capture_output=True).returncode == 0, successful)
+                if successful:
+                    log = attempt / "output.log"
+                    log.unlink()
+                    self.assertNotEqual(subprocess.run(check, cwd=root, capture_output=True).returncode, 0)
+                    log.write_text("different output\n")
+                    self.assertNotEqual(subprocess.run(check, cwd=root, capture_output=True).returncode, 0)
+                    log.write_text("output\n")
             (root / "new-input").write_text("changed since acceptance")
             for attempt in attempts:
                 self.assertNotEqual(subprocess.run([runner, "--check-evidence", attempt],

@@ -1,8 +1,18 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, mkdirSync, openSync, closeSync } from "node:fs";
+import {
+  mkdtempSync,
+  rmSync,
+  mkdirSync,
+  openSync,
+  closeSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cacheFirstProxy, inputFingerprint, publishOutputs } from "./api_generate_state.mts";
+
+import { repositoryDispatch } from "./repository_dispatch.mts";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const tempRoot = resolve(root, ".cache/tmp");
@@ -19,6 +29,7 @@ const outputs = [
   ["geolocation.ts", "api/client/src/generated/geolocation.ts"],
   ["schema.ts", "api/client/src/generated/schema.ts"],
   ["api.gen.go", "backend/internal/transport/http/api/generated/public/api.gen.go"],
+  ["repository_dispatch.gen.go", "backend/internal/transport/http/api/repository_dispatch.gen.go"],
   ["internal.gen.go", "backend/internal/transport/http/api/generated/worker/api.gen.go"],
 ] as const;
 
@@ -77,6 +88,13 @@ function generate() {
       "-o",
       join(temporary, "geolocation.ts"),
     ]);
+    writeFileSync(
+      join(temporary, "repository_dispatch.gen.go"),
+      repositoryDispatch(
+        readFileSync(join(snapshot, "api/contract/capabilities.json"), "utf8"),
+        readFileSync(join(temporary, "api.gen.go"), "utf8"),
+      ),
+    );
     publishOutputs(root, temporary, outputs, process.argv.includes("--check"), fingerprint);
   } finally {
     rmSync(temporary, { recursive: true, force: true });

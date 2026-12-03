@@ -195,6 +195,8 @@ flowchart LR
 
 核對未啟用拒絕、授權範圍分頁、地址版本及綁定資格。[Repository 用例測試](../../backend/internal/business/repository/internal/application/repository_test.go)
 
+儲存庫空間的本機 HTTP 與 Firestore Emulator 驗收已涵蓋六級角色及無角色。列表與單筆讀取驗證跨庫隔離。建立成功寫入一份空間及收據，授權有效時重送回原結果。跨庫建立、寫權不足及撤權後重送均維持原資料。[Repository Space 驗收紀錄](../workflows/authorization_acceptance.md#repository-space-http-與交易證據)
+
 ### 規則驗收對照
 
 | 情境             | 預期結果                                                     | 證據或完成條件                                                                                                                                                                                                           |

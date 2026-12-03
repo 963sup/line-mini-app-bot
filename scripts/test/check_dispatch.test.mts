@@ -7,15 +7,15 @@ import { checkDispatch, type DispatchOperation } from "../contract/check_dispatc
 const root = resolve(import.meta.dirname, "../..");
 const contract = "backend/internal/transport/http/api/contract.go";
 const routes = "backend/internal/transport/http/api/routes.go";
+const repository = "backend/internal/transport/http/api/repository_dispatch.gen.go";
 const generated = "backend/internal/transport/http/api/generated/public/api.gen.go";
 const operations: DispatchOperation[] = JSON.parse(
   readFileSync(resolve(root, "api/contract/capabilities.json"), "utf8"),
 ).operations;
 const original = new Map(
-  [...new Set([contract, routes, generated, ...operations.map((op) => op.adapter)])].map((path) => [
-    path,
-    readFileSync(resolve(root, path), "utf8"),
-  ]),
+  [
+    ...new Set([contract, routes, repository, generated, ...operations.map((op) => op.adapter)]),
+  ].map((path) => [path, readFileSync(resolve(root, path), "utf8")]),
 );
 
 function scenario(
@@ -96,7 +96,7 @@ scenario(
   (change) => {
     change(contract, `\t${method}\n`, "");
     change(
-      contract,
+      repository,
       "type RepositoryServer interface {",
       `type RepositoryServer interface {\n${method}`,
     );

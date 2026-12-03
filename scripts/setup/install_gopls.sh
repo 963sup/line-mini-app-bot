@@ -2,13 +2,11 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
-version=$(awk '$1 == "go" {print $2; exit}' "$root/backend/go.mod")
-tool_root="$root/.cache/codex-mcp"
-bin="$tool_root/gopls/bin"
-sdk="$tool_root/go-$version"
-source "$root/scripts/tooling/runtime-versions.sh"
+source "$root/scripts/tooling/environment.sh"
+project_go_environment
+bin="$go_tools_bin"
+sdk="${go_bin%/bin}"
 readonly gopls_package="golang.org/x/tools/gopls@$gopls_version"
-export PATH="$bin:$sdk/bin:$PATH"
 if (( $# > 1 )) || [[ $# == 1 && $1 != --update && $1 != --sdk-only ]]; then
   echo "Usage: $0 [--update|--sdk-only]" >&2
   exit 2
@@ -23,15 +21,15 @@ cleanup() {
 }
 trap cleanup EXIT
 mkdir -p "$bin"
-exec 9>"$tool_root/.go-sdk-install.lock"
+exec 9>"$cache/.go-sdk-install.lock"
 flock 9
 if [[ ! -x "$sdk/bin/go" ]]; then
   case "$(uname -sm)" in
     'Linux x86_64') platform=linux-amd64 ;;
     'Linux aarch64') platform=linux-arm64 ;;
-    *) echo "Install Go $version for this platform first." >&2; exit 1 ;;
+    *) echo "Install Go $go_version for this platform first." >&2; exit 1 ;;
   esac
-  archive="go$version.$platform.tar.gz"
+  archive="go$go_version.$platform.tar.gz"
   digest=$(curl -fsSL 'https://go.dev/dl/?mode=json&include=all' |
     jq -er --arg file "$archive" '.[] | .files[] | select(.filename == $file) | .sha256')
   curl -fsSL "https://dl.google.com/go/$archive" -o "$tmp/sdk.tgz"
@@ -41,12 +39,12 @@ if [[ ! -x "$sdk/bin/go" ]]; then
   mv -T "$tmp/go" "$sdk"
 fi
 ln -sfn "$sdk/bin/go" "$bin/go"
-[[ $("$bin/go" version) == "go version go$version "* ]]
+[[ $("$bin/go" version) == "go version go$go_version "* ]]
 
 [[ ${1:-} != --sdk-only ]] || exit 0
 
 if [[ ${1:-} == --update ]] || [[ ! -x "$bin/gopls" ]] || [[ $("$bin/gopls" version) != "golang.org/x/tools/gopls $gopls_version" ]]; then
-  GOTOOLCHAIN=local GOBIN="$tmp/bin" \
+  GOBIN="$tmp/bin" \
     "$root/scripts/tooling/go.sh" install "$gopls_package"
   mv -fT "$tmp/bin/gopls" "$bin/gopls"
 fi

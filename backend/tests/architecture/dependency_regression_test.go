@@ -19,26 +19,24 @@ func TestUnregisteredBusinessContextBoundaries(t *testing.T) {
 		name, source, dependency string
 		denied                   bool
 	}{
-		{"HTTP entry cannot import foreign provider", "business/explore/adapter/http", "business/weather/adapter/cwa/forecast", true},
-		{"consumer cannot import source persistence", "business/journal/adapter/firestore", "business/object/adapter/firestore", true},
-		{"private HTTP entry follows adapter rules", "business/future/internal/adapter/http", "business/weather/internal/adapter/cwa/forecast", true},
-		{"private domain follows core rules", "business/future/internal/domain", "business/repository/domain/entity", true},
-		{"new domain cannot import another domain", "business/future/domain", "business/repository/domain/entity", true},
-		{"new application cannot import another use case", "business/future/application", "business/project/application", true},
-		{"existing unlisted domain cannot import another domain", "business/membership/domain", "business/organization/domain/entity", true},
+		{"HTTP entry cannot import foreign provider", "business/explore/internal/adapter/http", "business/weather/internal/adapter/cwa/forecast", true},
+		{"consumer cannot import source persistence", "business/journal/internal/adapter/firestore", "business/object/internal/adapter/firestore", true},
+		{"new domain cannot import another domain", "business/future/internal/domain", "business/repository/internal/domain/entity", true},
+		{"new application cannot import another use case", "business/future/internal/application", "business/project/internal/application", true},
+		{"existing unlisted domain cannot import another domain", "business/membership/internal/domain", "business/organization/internal/domain/entity", true},
 		{"wiki store port sees only repository content scope", "business/wiki/internal/application/port", "business/repository", false},
-		{"wiki store port cannot import repository DTOs", "business/wiki/internal/application/port", "business/repository/application/dto", true},
-		{"wiki store port cannot import the repository aggregate", "business/wiki/internal/application/port", "business/repository/domain/entity", true},
-		{"approved issue label value", "business/issue/domain/entity", "business/label", false},
-		{"known package cannot add another context", "business/issue/domain/entity", "business/organization/domain/entity", true},
-		{"new domain cannot import LINE identifiers", "business/future/domain", "platform/line/lineid", true},
-		{"new attendance domain package follows domain boundary", "business/attendance/domain/calendar", "business/attendance/domain/valueobject", false},
-		{"known core can use new domain package", "business/attendance/application/query", "business/attendance/domain/calendar", false},
-		{"domain cannot use application", "business/attendance/domain/calendar", "business/attendance/application/query", true},
-		{"same context remains local", "business/future/application", "business/future/domain", false},
-		{"organization core takes owner qualification through a port", "business/organization/application", "business/membership", true},
-		{"enterprise cannot borrow organization core errors", "business/enterprise/application/command", "business/organization/domain/entity", true},
-		{"enterprise owns its operation errors", "business/enterprise/application/command", "business/enterprise/domain", false},
+		{"wiki store port cannot import repository DTOs", "business/wiki/internal/application/port", "business/repository/internal/application/dto", true},
+		{"wiki store port cannot import the repository aggregate", "business/wiki/internal/application/port", "business/repository/internal/domain/entity", true},
+		{"approved issue label value", "business/issue/internal/domain/entity", "business/label", false},
+		{"known package cannot add another context", "business/issue/internal/domain/entity", "business/organization/internal/domain/entity", true},
+		{"new domain cannot import LINE identifiers", "business/future/internal/domain", "platform/line/lineid", true},
+		{"new attendance domain package follows domain boundary", "business/attendance/internal/domain/calendar", "business/attendance/internal/domain/valueobject", false},
+		{"known core can use new domain package", "business/attendance/internal/application/query", "business/attendance/internal/domain/calendar", false},
+		{"domain cannot use application", "business/attendance/internal/domain/calendar", "business/attendance/internal/application/query", true},
+		{"same context remains local", "business/future/internal/application", "business/future/internal/domain", false},
+		{"organization core takes owner qualification through a port", "business/organization/internal/application", "business/membership", true},
+		{"enterprise cannot borrow organization core errors", "business/enterprise/internal/application/command", "business/organization/internal/domain/entity", true},
+		{"enterprise owns its operation errors", "business/enterprise/internal/application/command", "business/enterprise/internal/domain", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
@@ -83,10 +81,10 @@ func TestCollectionsHaveSingleOwners(t *testing.T) {
 		"cmd/group-binding-admin/main.go": `package main
 func inspect(root client) { root.Collection("lineGroupSetupOperators") }
 `,
-		"internal/business/membership/adapter/firestore/probe.go": `package membershipdb
+		"internal/business/membership/internal/adapter/firestore/probe.go": `package membershipdb
 func inspect(root client) { root.Collection("enterprises"); root.Collection("resourceMembershipStates") }
 `,
-		"internal/business/organization/adapter/firestore/probe.go": `package organizationdb
+		"internal/business/organization/internal/adapter/firestore/probe.go": `package organizationdb
 func inspect(root client) { root.Collection("memberships"); root.Collection("enterpriseTeams"); root.Collection("objectTemplates") }
 `,
 	}
@@ -104,11 +102,11 @@ func inspect(root client) { root.Collection("memberships"); root.Collection("ent
 	output, err := cmd.CombinedOutput()
 	for _, violation := range []string{
 		"cmd/group-binding-admin/main.go accesses lineGroupSetupOperators directly",
-		"membership/adapter/firestore/probe.go accesses enterprises directly",
-		"membership/adapter/firestore/probe.go accesses resourceMembershipStates directly",
-		"organization/adapter/firestore/probe.go accesses memberships directly",
-		"organization/adapter/firestore/probe.go accesses enterpriseTeams directly",
-		"organization/adapter/firestore/probe.go accesses objectTemplates directly",
+		"membership/internal/adapter/firestore/probe.go accesses enterprises directly",
+		"membership/internal/adapter/firestore/probe.go accesses resourceMembershipStates directly",
+		"organization/internal/adapter/firestore/probe.go accesses memberships directly",
+		"organization/internal/adapter/firestore/probe.go accesses enterpriseTeams directly",
+		"organization/internal/adapter/firestore/probe.go accesses objectTemplates directly",
 	} {
 		if err == nil || !strings.Contains(string(output), violation) {
 			t.Errorf("expected %q, got %v: %s", violation, err, output)

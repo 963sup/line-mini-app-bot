@@ -120,36 +120,6 @@ type IdentityServer interface {
 	RefreshSession(w http.ResponseWriter, r *http.Request, params publicapi.RefreshSessionParams)
 }
 
-// RepositoryServer is the generated operation subset owned by this capability.
-type RepositoryServer interface {
-	DeleteRepository(w http.ResponseWriter, r *http.Request, id string)
-	RestoreRepository(w http.ResponseWriter, r *http.Request, id string)
-	ListDeletedRepositories(w http.ResponseWriter, r *http.Request, ownerType publicapi.ListDeletedRepositoriesParamsOwnerType, ownerId string, params publicapi.ListDeletedRepositoriesParams)
-	GetRepositoryVisibility(w http.ResponseWriter, r *http.Request, id string)
-	UpdateRepositoryVisibility(w http.ResponseWriter, r *http.Request, id string)
-	ListRepositoryTeamGrantOptions(w http.ResponseWriter, r *http.Request, id string)
-	ListTeamRepositories(w http.ResponseWriter, r *http.Request, teamId string, params publicapi.ListTeamRepositoriesParams)
-	SetRepositoryTeamGrant(w http.ResponseWriter, r *http.Request, id string, teamId string, params publicapi.SetRepositoryTeamGrantParams)
-	RemoveRepositoryTeamGrant(w http.ResponseWriter, r *http.Request, id string, teamId string, params publicapi.RemoveRepositoryTeamGrantParams)
-	GetRepositoryOverview(w http.ResponseWriter, r *http.Request, id string)
-	GetGroupRepository(w http.ResponseWriter, r *http.Request, groupId string)
-	CreateRepository(w http.ResponseWriter, r *http.Request, id string)
-	SetRepositoryLineBinding(w http.ResponseWriter, r *http.Request, id string)
-	GetRepositoryLineBinding(w http.ResponseWriter, r *http.Request, id string)
-	ListRepositories(w http.ResponseWriter, r *http.Request, params publicapi.ListRepositoriesParams)
-	GetRepository(w http.ResponseWriter, r *http.Request, id string)
-	ResolveRepository(w http.ResponseWriter, r *http.Request, ownerType publicapi.ResolveRepositoryParamsOwnerType, ownerKey publicapi.OwnerId, slug publicapi.RepositorySlug)
-	ResolveRepositoryResource(w http.ResponseWriter, r *http.Request, ownerType string, ownerKey publicapi.OwnerId, slug publicapi.RepositorySlug, kind string, number string)
-	SetRepositoryArchive(w http.ResponseWriter, r *http.Request, id string)
-	RenameRepository(w http.ResponseWriter, r *http.Request, id string)
-	UpdateRepositoryAddress(w http.ResponseWriter, r *http.Request, id string)
-	ListOrganizationOutsideCollaborators(w http.ResponseWriter, r *http.Request, organizationId string, params publicapi.ListOrganizationOutsideCollaboratorsParams)
-	ListRepositoryCollaborations(w http.ResponseWriter, r *http.Request, id string, params publicapi.ListRepositoryCollaborationsParams)
-	GrantRepositoryCollaboration(w http.ResponseWriter, r *http.Request, id string)
-	ChangeRepositoryCollaborationRole(w http.ResponseWriter, r *http.Request, id string, userId string)
-	RevokeRepositoryCollaboration(w http.ResponseWriter, r *http.Request, id string, userId string)
-}
-
 // ExploreServer owns the cross-context, read-only discovery query.
 type ExploreServer interface {
 	SearchExplore(w http.ResponseWriter, r *http.Request, params publicapi.SearchExploreParams)

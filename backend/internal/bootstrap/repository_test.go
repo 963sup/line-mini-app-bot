@@ -780,6 +780,70 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 				{"discussions/" + topic.ID + "/comments", `{"body":"actor comment"}`},
 			}
 			repositoryRef := client.Collection("channels").Doc(store.channel).Collection("repositories").Doc(rid)
+			t.Run("spaces", func(t *testing.T) {
+				if body := call("GET", "spaces", "", tc.read); tc.read &&
+					(!strings.Contains(body, space.Id) || strings.Contains(body, foreignSpace.Id)) {
+					t.Fatalf("unexpected scoped space list: %s", body)
+				}
+				call("GET", "spaces/"+foreignSpace.Id, "", false)
+				callFor(otherRepo, "GET", "spaces", "", http.StatusNotFound)
+				callFor(otherRepo, "GET", "spaces/"+foreignSpace.Id, "", http.StatusNotFound)
+
+				snapshot := func(ref *firestore.DocumentRef) map[string]time.Time {
+					t.Helper()
+					state := map[string]time.Time{}
+					for _, collection := range []string{"spaces", "spaceCreationReceipts"} {
+						docs, err := ref.Collection(collection).Documents(ctx).GetAll()
+						if err != nil {
+							t.Fatal(err)
+						}
+						for _, doc := range docs {
+							state[doc.Ref.Path] = doc.UpdateTime
+						}
+					}
+					return state
+				}
+				const body = `{"name":"Actor space"}`
+				foreignRef := repositoryRef.Parent.Doc(otherRepo)
+				beforeForeign := snapshot(foreignRef)
+				callFor(otherRepo, "POST", "spaces", body, http.StatusNotFound)
+				if !reflect.DeepEqual(beforeForeign, snapshot(foreignRef)) {
+					t.Fatal("cross-repository space creation changed data")
+				}
+
+				before := snapshot(repositoryRef)
+				canCreate := tc.role == authorizationdomain.RoleWrite || tc.role == authorizationdomain.RoleMaintain || tc.role == authorizationdomain.RoleAdmin
+				created := call("POST", "spaces", body, canCreate)
+				if !canCreate {
+					if !reflect.DeepEqual(before, snapshot(repositoryRef)) {
+						t.Fatal("denied creation changed spaces or receipts")
+					}
+					return
+				}
+				var item publicapi.RepositorySpace
+				if err := json.Unmarshal([]byte(created), &item); err != nil || item.Id == "" || len(snapshot(repositoryRef)) != len(before)+2 {
+					t.Fatalf("creation must write one space and one receipt: %s (%v)", created, err)
+				}
+				if detail := call("GET", "spaces/"+item.Id, "", true); !strings.Contains(detail, item.Id) {
+					t.Fatalf("created space missing from detail: %s", detail)
+				}
+				stable := snapshot(repositoryRef)
+				if replay := call("POST", "spaces", body, true); replay != created || !reflect.DeepEqual(stable, snapshot(repositoryRef)) {
+					t.Fatal("space replay changed data or response")
+				}
+				if err := repocomposition.SeedTestCollaboration(t, ctx, store.client, store.channel, rid, actor, ""); err != nil {
+					t.Fatal(err)
+				}
+				call("GET", "spaces", "", false)
+				call("GET", "spaces/"+item.Id, "", false)
+				call("POST", "spaces", body, false)
+				if !reflect.DeepEqual(stable, snapshot(repositoryRef)) {
+					t.Fatal("revoked space creation changed data")
+				}
+				if err := repocomposition.SeedTestCollaboration(t, ctx, store.client, store.channel, rid, actor, tc.role); err != nil {
+					t.Fatal(err)
+				}
+			})
 			t.Run("object_template_mutations", func(t *testing.T) {
 				const templateBody = `{"name":"matrix template","nodes":[{"id":"root","name":"Main"}]}`
 				seedPersonal := func(actorID, key string) publicapi.ObjectTemplate {

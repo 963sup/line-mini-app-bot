@@ -112,37 +112,42 @@ HTTP 與 LINE 入口在啟動時接線。Group HTTP 使用 Team 的聊天室目�
 
 ## 業務套件的實際匯入
 
-在 backend 以 Go list 的 ImportPath 與 Imports 核對正式套件，依 internal/business 下首層目錄彙總直接匯入。一條邊代表至少一個來源套件匯入目標業務目錄中的套件。執行期透過 bootstrap 注入的協作另見 [Context Map](#context-map)。
+在 backend 以 Go list 的 ImportPath 與 Imports 核對正式套件，依 internal/business 下首層目錄彙總直接匯入。一條邊代表至少一個來源套件匯入目標業務目錄中的套件。執行期透過 bootstrap 注入的協作另見 [Context Map](#context-map)。修改匯入關係後，從儲存庫根目錄執行 `python3 scripts/check/business_import_graph.py --write` 更新下圖。
 
 ```mermaid
 flowchart LR
-  discussion --> authorization & label & repository
-  issue --> authorization & identity & label & repository
-  label --> authorization & repository
-  milestone --> authorization & repository
-  wiki --> authorization & repository
-  repository --> authorization & identity & organization
-  authorization --> identity
-  membership --> sharedHTTP & identity
-  enterprise --> sharedHTTP & identity
-  organization --> membership & enterprise & sharedHTTP & identity
-  team --> authorization & membership & enterprise & organization & sharedHTTP & identity
-  sharedHTTP["business/internal HTTP 回應"]
-  journal --> authorization & project
-  object --> authorization & repository
-  project --> authorization & identity & organization
-  explore --> search
-  search --> repository
-  topic
   attendance
+  audit --> sharedHTTP
+  authorization --> identity
+  change --> authorization & identity & repository
+  discussion --> authorization & identity & label & repository
+  enterprise --> identity & sharedHTTP
+  explore --> search
   identity
+  issue --> authorization & change & identity & label & repository
+  journal --> authorization & project
+  label --> authorization & repository
+  membership --> identity & sharedHTTP
+  milestone --> authorization & identity & repository
+  object --> authorization & repository
+  organization --> authorization & enterprise & membership & sharedHTTP
+  project --> authorization & enterprise & identity & organization
+  repository --> authorization & identity & organization
+  search --> repository
   summary
+  team --> authorization & enterprise & identity & membership & organization & sharedHTTP
   weather
+  wiki --> authorization & change & identity & repository
+  sharedHTTP["business/internal HTTP 回應"]
 ```
 
 Repository 定義統計所需的 IssueCounts。Issue 在呼叫端的交易內讀取議題，將狀態計數轉成這份投影；bootstrap 將讀取函式注入 Repository。企業開通遭拒由 Enterprise 定義，Organization 的建立對話依此決定回覆，共用 HTTP 轉譯器負責映射為 403。
 
 庫內 Label、Milestone 與 Wiki 的讀取 Port 取得 `ContentScope{ID, OwnerID}`。Repository 在目前讀者的正常存取路徑建立這份投影。內容寫入會在自己的交易重新讀取庫與會員資格。Issue、Discussion 驗證分類時只交出同一筆交易、Repository ID 及引用 ID；各自保存工作項目或討論的關聯。[Repository 查詢](../../backend/internal/business/repository/internal/application/repository.go) · [組裝與交易讀者](../../backend/internal/bootstrap/repository.go)
+
+### Repository 同交易讀取
+
+Repository 的團隊授權交易先經 Team 讀取當前管理範圍與啟用狀態，再經 Membership 讀取該範圍內的角色。Bootstrap 注入兩個資料所有者的讀取能力，Repository 的寫入 adapter 在同一筆既有交易中呼叫它們。交易與根文件參考屬於整合邊界，授權與寫入共用同一份交易讀取狀態。編號定位也沿用同一筆交易向 Issue 或 Discussion 核對資源歸屬。這兩段接線保留模組各自的資料所有權。[接線](../../backend/internal/bootstrap/repository.go) · [團隊授權測試](../../backend/internal/bootstrap/repository_team_grants_test.go) · [跨庫資源測試](../../backend/internal/bootstrap/repository_test.go)
 
 ## 邊界檢查
 

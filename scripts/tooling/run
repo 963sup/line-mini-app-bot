@@ -2,14 +2,7 @@
 set -euo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
-source "$root/scripts/tooling/runtime-versions.sh"
-cache="$root/.cache/codex-mcp"
-node_bin="$cache/node-$node_version/bin"
-go_version=$(awk '$1 == "go" {print $2; exit}' "$root/backend/go.mod")
-go_bin="$cache/go-$go_version/bin"
-pnpm_package=$(sed -n 's/^[[:space:]]*"packageManager": "\(pnpm@[^"]*\)".*/\1/p' "$root/package.json")
-pnpm_bin="$cache/$pnpm_package/bin"
-export PATH="$go_bin:$cache/gopls/bin:$node_bin:$pnpm_bin:$root/node_modules/.bin:$cache/graphify/bin:$PATH"
+source "$root/scripts/tooling/environment.sh"
 
 check_tool() {
   local executable=$1 setup=$2 expected=$3 actual
@@ -31,14 +24,11 @@ check_tool() {
 tool=${1:-}
 case "$tool" in
   go|gopls|deadcode|ssadump|callgraph|govulncheck)
-    export GOTOOLCHAIN=local
-    export GOPATH="${GOPATH:-$root/.cache/gopath}"
-    export GOCACHE="${GOCACHE:-$root/.cache/go-build}"
-    export GOMODCACHE="${GOMODCACHE:-$root/.cache/go-mod}"
+    project_go_environment
     executable="$go_bin/go"
     check_tool "$executable" 'bash scripts/setup/install_gopls.sh --sdk-only' "go$go_version" env GOVERSION
     if [[ $tool != go ]]; then
-      executable="$cache/gopls/bin/$tool"
+      executable="$go_tools_bin/$tool"
     fi
     if [[ $tool == govulncheck ]]; then
       set -- "$tool" -db "file://$root/.cache/go-vulndb/current" "${@:2}"
@@ -75,7 +65,7 @@ case "$tool" in
     fi
     ;;
   oasdiff)
-    executable="$cache/gopls/bin/oasdiff"
+    executable="$go_tools_bin/oasdiff"
     ;;
   st)
     executable="$root/.cache/qa/bin/st"

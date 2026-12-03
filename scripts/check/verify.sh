@@ -7,6 +7,13 @@ if (( $# )); then
   exit 2
 fi
 
+if [[ -z ${CHECK_EVIDENCE_DIR:-} ]]; then
+  exec scripts/tooling/record_check.sh bash scripts/check/verify.sh
+fi
+
+set -x
+export GOLANGCI_LINT_CACHE="${GOLANGCI_LINT_CACHE:-$PWD/.cache/golangci-lint}"
+
 pnpm api:check
 pnpm --filter @repo/backend lint
 python3 scripts/check/check_config.py --only build
@@ -25,9 +32,9 @@ trap 'rm -rf -- "$results"' EXIT
 export MINIAPP_BROWSER_EXPORT="$results/miniapp"
 MINIAPP_BUILD_SNAPSHOT="$MINIAPP_BROWSER_EXPORT" pnpm --filter @repo/miniapp build
 FRONTEND_DIR="$MINIAPP_BROWSER_EXPORT" bash scripts/test/check_candidate_contract.sh
-scripts/tooling/go.sh -C backend list ./... > "$results/packages"
-bash scripts/test/firestore_emulator.sh -json ./... | tee "$results/go-results"
-python3 scripts/check/check_go_test_results.py "$results/go-results" "$results/packages"
+scripts/tooling/go.sh -C backend list ./... | tee "$CHECK_EVIDENCE_DIR/go-packages.txt"
+bash scripts/test/firestore_emulator.sh -json ./... | tee "$CHECK_EVIDENCE_DIR/go-results.jsonl"
+python3 scripts/check/check_go_test_results.py "$CHECK_EVIDENCE_DIR/go-results.jsonl" "$CHECK_EVIDENCE_DIR/go-packages.txt"
 scripts/tooling/go.sh -C backend vet ./...
 scripts/tooling/go.sh -C backend build ./...
 pnpm docs:check

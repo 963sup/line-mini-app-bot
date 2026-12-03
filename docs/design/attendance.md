@@ -275,6 +275,8 @@ flowchart LR
 
 以工時計算測試核對跨午夜班次與休息規則，再依本頁的預檢及補正規則檢查 HTTP 結果。[工時計算測試](../../backend/internal/business/attendance/internal/domain/service/worktime_test.go)
 
+請假 HTTP 授權已在本機以 Firestore Emulator 與 LINE 群員測試替身驗證。同一請求在取得群員資格前遭拒，取得資格後可建立，撤權後重送遭拒且本人仍可讀取自己的紀錄。缺少 Firestore 審核資格時，審核群組端點回傳 403。[請假 HTTP 測試](../../backend/internal/business/attendance/composition/attendance_authorization_test.go)
+
 ### 規則驗收對照
 
 | 情境                 | 預期結果                                                                                     | 證據或完成條件                                                                                                                                                                                             |

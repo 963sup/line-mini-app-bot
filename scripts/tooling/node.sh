@@ -2,14 +2,13 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
-source "$root/scripts/tooling/runtime-versions.sh"
-node_bin="$root/.cache/codex-mcp/node-$node_version/bin"
+source "$root/scripts/tooling/environment.sh"
+project_go_environment
 case "${1:-}" in
   node|npm|npx) target=node; executable="$node_bin/$1" ;;
   pnpm)
     target=pnpm
-    pnpm_package=$(sed -n 's/^[[:space:]]*"packageManager": "\(pnpm@[^"]*\)".*/\1/p' "$root/package.json")
-    executable="$root/.cache/codex-mcp/$pnpm_package/bin/pnpm"
+    executable="$pnpm_bin/pnpm"
     export pnpm_config_store_dir="$root/.cache/pnpm-store"
     export pnpm_config_cache_dir="${pnpm_config_cache_dir:-$root/.cache/pnpm}"
     ;;
@@ -19,6 +18,5 @@ if [[ ! -x "$node_bin/node" || ! -x "$executable" ]]; then
   bash "$root/scripts/setup/install_runtimes.sh" "$target" >&2
 fi
 shift
-export PATH="$node_bin:$PATH"
 export npm_config_cache="$root/.cache/npm"
 exec "$executable" "$@"

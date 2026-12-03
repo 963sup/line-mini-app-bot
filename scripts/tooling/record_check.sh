@@ -16,6 +16,11 @@ record_check() {
       echo "Attempt has no successful, stable result: $evidence" >&2
       exit 1
     fi
+    if ! (cd "$evidence" && sha256sum -- command worktree output.log sources-before.json sources-after.json | cmp - checksums) ||
+        ! cmp -s "$evidence/sources-before.json" "$evidence/sources-after.json"; then
+      echo "Evidence is incomplete or inconsistent: $evidence" >&2
+      exit 1
+    fi
     current=$(mktemp)
     trap 'rm -f -- "$current"' EXIT
     (cd "$root" && python3 "$snapshot_tool" "$current")
@@ -28,12 +33,13 @@ record_check() {
   mkdir -p "$root/.artifacts/checks"
   attempt=$(mktemp -d "$root/.artifacts/checks/$(date -u +%Y%m%dT%H%M%SZ).XXXXXXXX")
   echo "Evidence: $attempt" >&2
+  head=$(git rev-parse HEAD)
   {
-    printf 'head=%s\ncwd=%q\n' "$(git rev-parse HEAD)" "$PWD"
+    printf 'head=%s\ncwd=%q\n' "$head" "$PWD"
     printf 'command='
     printf '%q ' "$@"
     printf '\n'
-    for setting in FIRESTORE_TEST_PORT MINIAPP_BROWSER_EXPORT LINE_PERF_BASELINE GO_ACCEPTANCE_TEST; do
+    for setting in FIRESTORE_TEST_PORT CANDIDATE_TEST_PORT MINIAPP_BROWSER_EXPORT LINE_PERF_BASELINE GO_ACCEPTANCE_TEST; do
       if [[ -v $setting ]]; then printf '%s=%q\n' "$setting" "${!setting}"; fi
     done
   } > "$attempt/command"
@@ -63,7 +69,11 @@ record_check() {
     source_state=changed
     echo "Repository inputs changed during this command. See both source manifests." >&2
   fi
-  printf 'command=%d\nlog=%d\nsnapshot=%d\nsources=%s\n' "${statuses[0]}" "${statuses[1]}" "$snapshot_status" "$source_state" > "$attempt/result"
+  if (( statuses[0] == 0 && statuses[1] == 0 && snapshot_status == 0 )) && [[ $source_state == unchanged ]]; then
+    (cd "$attempt" && sha256sum -- command worktree output.log sources-before.json sources-after.json > checksums)
+  fi
+  printf 'command=%d\nlog=%d\nsnapshot=%d\nsources=%s\n' "${statuses[0]}" "${statuses[1]}" "$snapshot_status" "$source_state" > "$attempt/result.pending"
+  mv -- "$attempt/result.pending" "$attempt/result"
   if (( statuses[0] != 0 )); then exit "${statuses[0]}"; fi
   if (( statuses[1] != 0 )); then exit "${statuses[1]}"; fi
   if (( snapshot_status != 0 )); then exit "$snapshot_status"; fi

@@ -1,10 +1,15 @@
+import { liffStateURL } from "@/shared/navigation/liffState";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { components } from "@repo/api-client";
 import { useSession } from "../../identity/Session";
 import { errorMessage, useLatestRequest } from "../../shared/http/lifecycle";
 
 type Repository = components["schemas"]["Repository"];
-import { repositoryLocation, type RepositoryPath } from "./repositoryLocation";
+import {
+  replaceRepositoryLocation,
+  repositoryLocation,
+  type RepositoryPath,
+} from "./repositoryLocation";
 type LocationKind = "issues" | "discussions";
 type Route = { ready: boolean; scope: string; selected: string; resourcePath?: RepositoryPath };
 type ResolvedLocation = {
@@ -50,16 +55,11 @@ function repositoryRoute(): Route {
   const params = new URLSearchParams(location.search);
   let resourcePath = repositoryLocation(location.pathname);
   let scope = params.get("id") || "";
-  try {
-    const nested = params.get("liff.state");
-    if (nested) {
-      const url = new URL(nested, location.origin);
-      if (url.origin === location.origin) {
-        resourcePath ||= repositoryLocation(url.pathname);
-        scope ||= url.searchParams.get("id") || "";
-      }
-    }
-  } catch {}
+  const nested = liffStateURL(params, location.origin);
+  if (nested?.origin === location.origin) {
+    resourcePath ||= repositoryLocation(nested.pathname);
+    scope ||= nested.searchParams.get("id") || "";
+  }
   return resourcePath
     ? { ready: false, scope: "", selected: "", resourcePath }
     : { ready: true, scope, selected: scope || params.get("selected") || "" };
@@ -131,16 +131,7 @@ function useRepositoryState(workflow: string, navigationRevision: number) {
   }, [actor, deepLink, request, resolveLocation, cancelLocation, retryLocation]);
   useEffect(() => {
     if (!target || !deepLink) return;
-    const canonical = repositoryLocation(target.canonicalUrl);
-    if (
-      canonical &&
-      canonical.ownerType === deepLink.ownerType &&
-      canonical.ownerKey === deepLink.ownerKey &&
-      canonical.source?.kind === deepLink.source?.kind &&
-      canonical.source?.number === deepLink.source?.number
-    ) {
-      window.history.replaceState(window.history.state, "", target.canonicalUrl);
-    }
+    replaceRepositoryLocation(deepLink, target.canonicalUrl);
   }, [target, deepLink]);
   const owner = `${actor}:${route.scope}`;
   const [catalogRequested, setCatalogRequested] = useState(false);

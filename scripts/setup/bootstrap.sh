@@ -6,6 +6,9 @@ root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$root"
 test "$(git rev-parse --show-toplevel)" = "$root"
 
+source "$root/scripts/tooling/environment.sh"
+project_go_environment
+
 bash scripts/setup/install_runtimes.sh
 bash scripts/setup/install_gopls.sh
 bash scripts/setup/install_graphify.sh
@@ -16,8 +19,7 @@ scripts/tooling/node.sh pnpm install --frozen-lockfile
 scripts/tooling/go.sh -C backend mod download
 scripts/tooling/go.sh -C backend mod verify
 
-source "$root/scripts/tooling/runtime-versions.sh"
-tool_bin="$root/.cache/codex-mcp/gopls/bin"
+tool_bin="$go_tools_bin"
 export GOBIN="$tool_bin"
 for tool in \
   golang.org/x/tools/cmd/deadcode@v0.53.0 \

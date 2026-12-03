@@ -172,6 +172,8 @@ flowchart LR
 
 Go 的 `DefaultRepositoryID` 與公開契約的 `defaultRepositoryId` 表示專案選用的預設庫。每個引用的 `sourceRepositoryId` 表示實際來源庫。查閱引用時依其來源庫重新授權。[初始來源賦值](../../backend/internal/business/project/internal/application/references.go) · [Project 資料模型](data_model.md#專案歸屬與引用位置)
 
+本機 HTTP 與 Firestore Emulator 已覆蓋專案列表、詳情及項目狀態的授權。案例包含同組織列表依專案權限篩選、直接授權、公開投影，以及跨組織或撤權後回傳 404。項目狀態允許編輯者查詢，僅有讀權者回傳 403。[Project 驗收紀錄](../workflows/authorization_acceptance.md#project-讀取與項目狀態證據)
+
 ### 規則驗收對照
 
 | 情境                    | 預期結果                                                                                | 證據或完成條件                                                                                                                                                      |

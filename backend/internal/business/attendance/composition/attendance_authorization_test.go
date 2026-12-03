@@ -1,11 +1,9 @@
-package bootstrap
+package composition
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
-	attendancecomposition "github.com/963sup/line-mini-app-bot/internal/business/attendance/composition"
-	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,12 +12,19 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore"
+	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 )
 
 type attendanceMembership func(context.Context, string, string) (bool, error)
 
 func (m attendanceMembership) IsMember(ctx context.Context, group, actor string) (bool, error) {
 	return m(ctx, group, actor)
+}
+
+type attendanceTestActor string
+
+func (actor attendanceTestActor) Authenticate(http.ResponseWriter, *http.Request) (string, string, bool) {
+	return string(actor), "", true
 }
 
 func TestAttendanceLeaveAuthorityHTTP(t *testing.T) {
@@ -33,13 +38,13 @@ func TestAttendanceLeaveAuthorityHTTP(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	channel := db.Collection("channels").NewDoc().ID
-	store, err := attendancecomposition.New(db, channel, time.UTC)
+	store, err := New(db, channel, time.UTC)
 	if err != nil {
 		t.Fatal(err)
 	}
 	const actor = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	const group = "Cbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-	token, err := store.CreateLeaveLaunch(ctx, group)
+	token, err := store.store.CreateLeaveLaunch(ctx, group)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +60,7 @@ func TestAttendanceLeaveAuthorityHTTP(t *testing.T) {
 		return member, nil
 	})
 	mux := http.NewServeMux()
-	store.RegisterHTTP(mux, repositoryTestActor(actor), membership, nil)
+	store.RegisterHTTP(mux, attendanceTestActor(actor), membership, nil)
 	call := func(method, path, body string, want int) string {
 		t.Helper()
 		req := httptest.NewRequest(method, "/api/v1/attendance/"+path, strings.NewReader(body))
@@ -106,7 +111,7 @@ func TestAttendanceLeaveAuthorityHTTP(t *testing.T) {
 	onLookup = nil
 	const outsider = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	other := http.NewServeMux()
-	store.RegisterHTTP(other, repositoryTestActor(outsider), membership, nil)
+	store.RegisterHTTP(other, attendanceTestActor(outsider), membership, nil)
 	w := httptest.NewRecorder()
 	other.ServeHTTP(w, httptest.NewRequest("GET", "/api/v1/attendance/leaves", nil))
 	if w.Code != 200 || strings.TrimSpace(w.Body.String()) != "[]" {

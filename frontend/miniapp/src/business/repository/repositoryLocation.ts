@@ -19,3 +19,17 @@ export function repositoryLocation(path: string): RepositoryPath | undefined {
     source: kind === "issues" || kind === "discussions" ? { kind, number } : undefined,
   };
 }
+
+export function replaceRepositoryLocation(requested: RepositoryPath, canonicalUrl: string) {
+  const canonical = repositoryLocation(canonicalUrl);
+  if (
+    canonical &&
+    canonical.ownerType === requested.ownerType &&
+    canonical.ownerKey === requested.ownerKey &&
+    canonical.source?.kind === requested.source?.kind &&
+    canonical.source?.number === requested.source?.number &&
+    canonicalUrl !== window.location.pathname + window.location.search + window.location.hash
+  ) {
+    window.history.replaceState(window.history.state, "", canonicalUrl);
+  }
+}

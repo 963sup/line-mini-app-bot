@@ -1,4 +1,7 @@
-import { repositoryLocation } from "@/business/repository/repositoryLocation";
+import {
+  replaceRepositoryLocation,
+  repositoryLocation,
+} from "@/business/repository/repositoryLocation";
 import { PublicCollaboration } from "@/business/repository/PublicCollaboration";
 import { useEffect, useState } from "react";
 import { createAPIClient, type components } from "@repo/api-client";
@@ -42,7 +45,7 @@ export default function RepositoryOverviewPage() {
             return;
           }
           repositoryId = data.repositoryId;
-          window.history.replaceState(window.history.state, "", data.canonicalUrl);
+          replaceRepositoryLocation(location, data.canonicalUrl);
           setTarget({ collection: source.kind, item: data.id });
         }
         const [{ data, response }, catalog] = await Promise.all([

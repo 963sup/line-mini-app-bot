@@ -1,3 +1,4 @@
+import { liffStateURL } from "@/shared/navigation/liffState";
 import { useDisplayTime } from "@/identity/DisplayPreferences";
 import { DeleteRepository, RepositoryRecovery } from "./RepositoryRecovery";
 import { CreateRepository, RepositoryChat, RepositoryNameEditor } from "./Governance";
@@ -210,15 +211,9 @@ function Content() {
   const [wikiId] = useState(() => {
     if (typeof window === "undefined") return "";
     const params = new URLSearchParams(location.search);
-    try {
-      return (
-        params.get("wiki") ||
-        new URL(params.get("liff.state") || "/", location.origin).searchParams.get("wiki") ||
-        ""
-      );
-    } catch {
-      return "";
-    }
+    return (
+      params.get("wiki") || liffStateURL(params, location.origin)?.searchParams.get("wiki") || ""
+    );
   });
   const [objectId] = useState(() => {
     if (typeof window === "undefined") return "";

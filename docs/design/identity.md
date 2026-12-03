@@ -127,6 +127,8 @@ Emulator 案例已涵蓋同一外部身分並行首次登入、同 subject 不�
 
 核對同一外部身分跨入口一致、停用後拒絕及 Session 到期和撤銷。[Session 測試](../../backend/internal/business/identity/internal/adapter/firestore/session_store_test.go)
 
+Session 建立、本人資料讀取、續期與撤銷已有本機 HTTP 與 Firestore Emulator 驗收紀錄。案例涵蓋同通道憑證旋轉、停用與解除重綁、錯誤 CSRF、拒絕後版本不變，以及撤銷後拒絕讀取與續期。[Session 驗收紀錄](../workflows/authorization_acceptance.md#session-http-與交易證據)
+
 ### 驗收
 
 同一已驗身分從 HTTP 與 LINE 得到相同 ID；兩個不同 provider 的相同 subject 保持區隔；搶綁同一外部身分只成功一次；停用者使用舊 Session 不能寫入。以新建帳號、會員與資源驗證 Actor、Creator 與 Owner 的識別一致。[現行入口](../architecture/identity.md)

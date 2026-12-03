@@ -1,3 +1,4 @@
+import { liffStateURL } from "@/shared/navigation/liffState";
 import { useOrganizationSelection } from "@/business/organization/OrganizationSelection";
 import type { ReactNode } from "react";
 import { useSession } from "../identity/Session";
@@ -87,26 +88,23 @@ function Content({
       attendance = params.has("attendance"),
       repositories = params.has("repositories"),
       repository = params.get("repository") || "";
-    try {
-      const nested = params.get("liff.state");
-      if (nested) {
-        const query = new URL(nested, location.origin).searchParams;
-        for (const key of ["enterprise", "organization"]) {
-          const id = query.get(key);
-          if (id) {
-            location.replace("/miniapp?" + new URLSearchParams({ [key]: id }));
-            return;
-          }
+    const query = liffStateURL(params, location.origin)?.searchParams;
+    if (query) {
+      for (const key of ["enterprise", "organization"]) {
+        const id = query.get(key);
+        if (id) {
+          location.replace("/miniapp?" + new URLSearchParams({ [key]: id }));
+          return;
         }
-        repositories ||= query.has("repositories");
-        repository ||= query.get("repository") || "";
-
-        launch ||= query.has("launch");
-        leave ||= query.has("leave");
-        correction ||= query.get("correction");
-        attendance ||= query.has("attendance");
       }
-    } catch {}
+      repositories ||= query.has("repositories");
+      repository ||= query.get("repository") || "";
+
+      launch ||= query.has("launch");
+      leave ||= query.has("leave");
+      correction ||= query.get("correction");
+      attendance ||= query.has("attendance");
+    }
     if (repositories)
       location.replace(
         "/miniapp/repositories" + (repository ? "?" + new URLSearchParams({ id: repository }) : ""),

@@ -170,6 +170,7 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 		if len(page.Items) != 0 || page.NextCursor != "" || strings.Contains(body, rid) {
 			t.Fatalf("private source remained: %s", body)
 		}
+		call(t, owner, http.MethodPut, path+"/access", `{"visibility":"private","baseRole":"none","expectedVersion":4}`, "", http.StatusNoContent, nil)
 	})
 	t.Run("source revoked after snapshot before delivery", func(t *testing.T) {
 		for _, method := range []string{http.MethodGet, http.MethodPatch} {
@@ -288,6 +289,28 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 		var p publicapi.Project
 		call(t, creator, http.MethodPost, base, fmt.Sprintf(`{"title":"Project governance","body":"","defaultRepositoryId":%q}`, rid), "governance-project-key", http.StatusOK, &p)
 		path := base + "/" + p.Id
+		itemState := path + "/item-state?itemId=" + strings.Repeat("e", 32) + "&desiredPresent=false"
+		checkListed := func(actor string, want bool) {
+			t.Helper()
+			var page publicapi.ProjectPage
+			call(t, actor, http.MethodGet, base, "", "", http.StatusOK, &page)
+			found := false
+			for _, project := range page.Items {
+				found = found || project.Id == p.Id
+			}
+			if found != want {
+				t.Fatalf("project listed for %s: %t, want %t", actor, found, want)
+			}
+		}
+		checkListed(creator, true)
+		checkListed(reader, false)
+		call(t, foreignActor, http.MethodGet, base, "", "", http.StatusNotFound, nil)
+		var state publicapi.ProjectItemState
+		call(t, creator, http.MethodGet, itemState, "", "", http.StatusOK, &state)
+		if !state.Matches || state.Present {
+			t.Fatalf("unexpected item state: %+v", state)
+		}
+		call(t, foreignActor, http.MethodGet, itemState, "", "", http.StatusNotFound, nil)
 		call(t, reader, http.MethodGet, path, "", "", http.StatusNotFound, nil)
 		call(t, creator, http.MethodGet, path+"/grants", "", "", http.StatusForbidden, nil)
 		var settings publicapi.ProjectAccessSettings
@@ -310,8 +333,12 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 		if member.CanManage || member.CanEdit {
 			t.Fatal(member)
 		}
+		checkListed(reader, true)
+		call(t, reader, http.MethodGet, itemState, "", "", http.StatusForbidden, nil)
 		setMember(t, creator, "removed")
 		call(t, creator, http.MethodGet, path, "", "", http.StatusNotFound, nil)
+		call(t, creator, http.MethodGet, base, "", "", http.StatusNotFound, nil)
+		call(t, creator, http.MethodGet, itemState, "", "", http.StatusNotFound, nil)
 		setMember(t, creator, "active")
 		call(t, owner, http.MethodDelete, key+"?expectedVersion=3", "", "", http.StatusNoContent, nil)
 		call(t, foreignActor, http.MethodGet, path, "", "", http.StatusNotFound, nil)
