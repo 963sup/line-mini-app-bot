@@ -1,4 +1,4 @@
-"""Identify Git worktree inputs and verify the text selected by Repomix."""
+"""Identify Git worktree inputs for local acceptance evidence."""
 import argparse
 import hashlib
 import json
@@ -6,7 +6,6 @@ import os
 from pathlib import Path
 import stat
 import subprocess
-from xml.etree import ElementTree
 
 
 def digest(path):
@@ -67,44 +66,12 @@ def capture(root):
     }
 
 
-def verify_bundle(before, root, bundle):
-    selected = {}
-    for _, element in ElementTree.iterparse(bundle, events=("end",)):
-        if element.tag == "file":
-            name = element.attrib["path"]
-            entry = before["entries"].get(name)
-            if not entry or entry["kind"] != "file" or name in selected:
-                raise SystemExit(f"Bundled source is duplicated or outside the snapshot: {name}")
-            path = root / name
-            if path.is_symlink() or any((root / parent).is_symlink() for parent in Path(name).parents):
-                raise SystemExit(f"Bundled source is now a symlink: {name}")
-            data = path.read_bytes()
-            if hashlib.sha256(data).hexdigest() != entry["sha256"]:
-                raise SystemExit(f"Bundled source changed: {name}")
-            source = data.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n").strip()
-            if (element.text or "") != source:
-                raise SystemExit(f"Bundled content differs from the working tree: {name}")
-            selected[name] = entry["sha256"]
-        element.clear()
-    if not selected:
-        raise SystemExit("Bundle contains no source files")
-    bundle_hash = digest(bundle)
-    if capture(root) != before:
-        raise SystemExit("Repository inputs changed during bundle capture")
-    return {"bundle_sha256": bundle_hash, "sources": selected}
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("snapshot", type=Path)
-    parser.add_argument("--bundle", type=Path)
     args = parser.parse_args()
     root = Path(os.fsdecode(git(Path.cwd(), "rev-parse", "--show-toplevel").removesuffix(b"\n")))
-    if args.bundle is None:
-        manifest = capture(root)
-    else:
-        manifest = verify_bundle(json.loads(args.snapshot.read_text()), root, args.bundle)
-    args.snapshot.write_text(json.dumps(manifest, sort_keys=True) + "\n")
+    args.snapshot.write_text(json.dumps(capture(root), sort_keys=True) + "\n")
 
 
 if __name__ == "__main__":

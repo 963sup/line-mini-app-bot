@@ -9,7 +9,7 @@ go_version=$(awk '$1 == "go" {print $2; exit}' "$root/backend/go.mod")
 go_bin="$cache/go-$go_version/bin"
 pnpm_package=$(sed -n 's/^[[:space:]]*"packageManager": "\(pnpm@[^"]*\)".*/\1/p' "$root/package.json")
 pnpm_bin="$cache/$pnpm_package/bin"
-export PATH="$go_bin:$cache/gopls/bin:$node_bin:$pnpm_bin:$cache/repomix/bin:$cache/graphify/bin:$PATH"
+export PATH="$go_bin:$cache/gopls/bin:$node_bin:$pnpm_bin:$root/node_modules/.bin:$cache/graphify/bin:$PATH"
 
 check_tool() {
   local executable=$1 setup=$2 expected=$3 actual
@@ -38,6 +38,7 @@ case "$tool" in
     executable="$go_bin/go"
     check_tool "$executable" 'bash scripts/setup/install_gopls.sh --sdk-only' "go$go_version" env GOVERSION
     if [[ $tool == gopls ]]; then
+      export GOPLSCACHE="${GOPLSCACHE:-$root/.cache/gopls}"
       executable="$cache/gopls/bin/gopls"
       check_tool "$executable" 'bash scripts/setup/install_gopls.sh --update' "golang.org/x/tools/gopls $gopls_version" version
     fi
@@ -56,21 +57,31 @@ case "$tool" in
         exit 0
       fi
     elif [[ $tool == repomix ]]; then
-      executable="$cache/repomix/bin/repomix"
-      check_tool "$executable" 'bash scripts/setup/install_repomix.sh --update' "$repomix_version" --version
+      export REPOMIX_TOKEN_CACHE_PATH="${REPOMIX_TOKEN_CACHE_PATH:-$root/.cache/repomix/token-counts.json}"
+      executable="$root/node_modules/.bin/repomix"
+      if [[ ! -x $executable ]]; then
+        echo 'Install project dependencies with pnpm install --frozen-lockfile.' >&2
+        exit 127
+      fi
     elif [[ ! -x $executable ]]; then
       printf 'Missing bundled tool %s. Check scripts/setup/install_runtimes.sh node.\n' "$executable" >&2
       exit 127
     fi
     ;;
+  uv)
+    executable="$cache/uv-$uv_version/uv"
+    export UV_CACHE_DIR="$root/.cache/uv"
+    export UV_PYTHON_INSTALL_DIR="$cache/python"
+    export UV_PYTHON="$graphify_python_version"
+    ;;
   graphify)
+    export GRAPHIFY_NO_BACKUP=1
     executable="$cache/graphify/bin/graphify"
-    graphify_package=$(<"$root/scripts/tooling/graphify-package.txt")
     export PYTHONDONTWRITEBYTECODE=1
-    check_tool "$executable" 'bash scripts/setup/install_runtimes.sh && bash scripts/setup/install_graphify.sh --update' "graphify ${graphify_package##*==}" --version
+    check_tool "$executable" 'bash scripts/setup/install_runtimes.sh && bash scripts/setup/install_graphify.sh --update' "graphify $graphify_version" --version
     ;;
   *)
-    echo 'Usage: scripts/tooling/run {go|gopls|node|npm|npx|pnpm|graphify|repomix} [args...]' >&2
+    echo 'Usage: scripts/tooling/run {go|gopls|node|npm|npx|pnpm|uv|graphify|repomix} [args...]' >&2
     exit 2
     ;;
 esac

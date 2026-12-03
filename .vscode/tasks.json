@@ -16,8 +16,8 @@
     {
       "label": "Environment: check local MCP tools",
       "type": "process",
-      "command": "python3",
-      "args": ["scripts/test/check_local_mcp.py"],
+      "command": "scripts/tooling/run",
+      "args": ["uv", "run", "--script", "scripts/test/check_local_mcp.py"],
       "options": {
         "cwd": "${workspaceFolder}"
       },

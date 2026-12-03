@@ -63,23 +63,29 @@ graphify export graphml
 ### Step 7d - MCP server (only if --mcp flag)
 
 ```bash
-.cache/codex-mcp/graphify/tools/graphifyy/bin/python -m graphify.serve graphify-out/graph.json
+$(cat graphify-out/.graphify_python) -m graphify.serve graphify-out/graph.json
 ```
 
 This starts a stdio MCP server that exposes tools: `query_graph`, `get_node`, `get_section`, `get_neighbors`, `get_community`, `god_nodes`, `graph_stats`, `shortest_path`. Add to Claude Desktop or any MCP-compatible agent orchestrator so other agents can query the graph live.
 
-To configure in Claude Desktop, add to `claude_desktop_config.json`. Claude Desktop can't run `$(...)`, and under `uv tool install` the system `python3` can't import graphify — so set `command` to the **absolute interpreter path** of the installed project environment:
+To configure in Claude Desktop, add to `claude_desktop_config.json`. Claude Desktop can't run `$(...)`, and under `uv tool install` the system `python3` can't import graphify — so set `command` to the **absolute interpreter path** printed by `cat graphify-out/.graphify_python`:
 ```json
 {
   "mcpServers": {
     "graphify": {
-      "command": "<repository-root>/.cache/codex-mcp/graphify/tools/graphifyy/bin/python",
+      "command": "<absolute path from: cat graphify-out/.graphify_python>",
       "args": ["-m", "graphify.serve", "/absolute/path/to/graphify-out/graph.json"]
     }
   }
 }
 ```
 
-### Token reduction benchmark
+### Step 8 - Token reduction benchmark (only if total_words > 5000)
 
-When the task asks for a compression estimate, run `graphify benchmark` and report its metric and corpus scope. Measuring a model's actual token consumption requires model usage records.
+If `total_words` from `graphify-out/.graphify_detect.json` is greater than 5,000, run:
+
+```bash
+graphify benchmark
+```
+
+Print the output directly in chat. If `total_words <= 5000`, skip silently - the graph value is structural clarity, not token compression, for small corpora.

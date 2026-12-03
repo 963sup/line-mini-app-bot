@@ -26,6 +26,7 @@
     "markdownlint-cli2": "0.24.2",
     "openapi-typescript": "7.13.0",
     "prettier": "3.10.1",
+    "repomix": "1.19.0",
     "turbo": "2.11.10",
     "typescript": "5.9.3"
   }

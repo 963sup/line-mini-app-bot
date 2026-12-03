@@ -64,6 +64,6 @@ Find the applicable [engineering and domain standards](docs/README.md#規範) in
 
 ## Repository analysis
 
-Use scoped Repomix bundles or code graphs to locate relevant code when needed. Verify the results against the current source, contracts, and tests. Store aggregated output outside the repository or in an ignored directory. Use source verification and integration tests as evidence of correctness.
+Use the [Graphify, Repomix and gopls workflow](docs/workflows/development.md#重用查核結果) to trace dependencies, inspect source and resolve Go symbols. Verify the results against the current source, contracts, and tests. Store aggregated output outside the repository or in an ignored directory. Use source verification and integration tests as evidence of correctness.
 
 The project has not adopted an open-source license. Rights are reserved under [LICENSE](LICENSE).

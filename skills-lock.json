@@ -37,11 +37,13 @@
       "computedHash": "56789692d566b9fc75b6e8dd09ece8e53f03a74299cd25d6d264ecd5830b0ef3"
     },
     "repomix-explorer": {
-      "source": "yamadashy/repomix",
-      "commit": "7bde93e34dee399488f0fa0a1f5b2c56deb9e510",
-      "sourceType": "github",
+      "commit": "20cc7837e9a72e646c7dbfeeb20dbf7b6f5ea12d",
+      "computedHash": "49ec67789d56ac024840d681ab7fd7a10a8e49fe01b8c21db11c434f19fbb5fa",
+      "installMode": "copy",
+      "ref": "v1.19.0",
       "skillPath": "skills/repomix-explorer/SKILL.md",
-      "computedHash": "49ec67789d56ac024840d681ab7fd7a10a8e49fe01b8c21db11c434f19fbb5fa"
+      "source": "yamadashy/repomix",
+      "sourceType": "github"
     }
   }
 }

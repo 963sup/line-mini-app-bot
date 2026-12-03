@@ -45,11 +45,10 @@ ln -sfn "$sdk/bin/go" "$bin/go"
 
 [[ ${1:-} != --sdk-only ]] || exit 0
 
-if [[ ${1:-} == --update ]] || [[ ! -x "$bin/gopls" ]] || ! "$bin/gopls" help mcp >/dev/null 2>&1; then
+if [[ ${1:-} == --update ]] || [[ ! -x "$bin/gopls" ]] || [[ $("$bin/gopls" version) != "golang.org/x/tools/gopls $gopls_version" ]]; then
   GOTOOLCHAIN=local GOBIN="$tmp/bin" \
     "$root/scripts/tooling/go.sh" install "$gopls_package"
-  install -m 755 "$tmp/bin/gopls" "$bin/gopls"
-  hash -r
+  mv -fT "$tmp/bin/gopls" "$bin/gopls"
 fi
 "$bin/gopls" version
 "$bin/gopls" help mcp >/dev/null

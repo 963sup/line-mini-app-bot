@@ -14,6 +14,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  analysis-tools:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install project analysis tools
+        run: |
+          bash scripts/setup/install_runtimes.sh
+          scripts/tooling/node.sh pnpm install --frozen-lockfile
+          bash scripts/setup/install_graphify.sh
+          bash scripts/setup/install_gopls.sh
+          scripts/tooling/go.sh -C backend mod download
+      - name: Verify native graph, source bundle and Go workspace through MCP
+        run: |
+          scripts/tooling/run graphify update .
+          scripts/tooling/run uv run --script scripts/test/check_local_mcp.py --analysis-only
+
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 30

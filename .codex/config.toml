@@ -1,0 +1,15 @@
+[shell_environment_policy.set]
+GRAPHIFY_NO_BACKUP = "1"
+
+# Resolve the checkout even when Codex starts in a nested directory.
+[mcp_servers.graphify]
+command = "sh"
+args = ["-ec", 'cd "$(git rev-parse --show-toplevel)" && exec .cache/codex-mcp/graphify/bin/graphify-mcp --graph graphify-out/graph.json']
+
+[mcp_servers.repomix]
+command = "sh"
+args = ["-ec", 'cd "$(git rev-parse --show-toplevel)" && exec scripts/tooling/run repomix --mcp --sandbox "$PWD"']
+
+[mcp_servers.gopls]
+command = "sh"
+args = ["-ec", 'cd "$(git rev-parse --show-toplevel)/backend" && exec ../scripts/tooling/run gopls mcp']

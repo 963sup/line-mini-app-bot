@@ -18,9 +18,6 @@ register_remote() {
 }
 
 register_remote github --url https://api.githubcopilot.com/mcp/ --bearer-token-env-var GITHUB_MCP_TOKEN
-register register_gopls.sh
-register register_graphify.sh
-register register_repomix.sh
 register install_shadcn.sh --register-only
 register install_next_devtools.sh --register-only
 register_remote openaiDeveloperDocs --url https://developers.openai.com/mcp

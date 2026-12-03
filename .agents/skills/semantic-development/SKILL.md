@@ -17,7 +17,7 @@ description: Locate the owner of a business rule, wiring across layers, or affec
 - **Source handoff or comparison.** Use the [source bundling guide](../repomix-explorer/SKILL.md) for the known file list.
 - **Observable results.** Compare designs and contracts with the relevant entry points and tests. Record version, environment, scope and unverified cases.
 
-Tool output supports conclusions within its source and coverage. Follow the [rules for reusing verification results](../../../docs/workflows/development.md#%E9%87%8D%E7%94%A8%E6%9F%A5%E6%A0%B8%E7%B5%90%E6%9E%9C) to confirm that the artifacts match the working tree. Run `bash scripts/tooling/rebuild_go_index.sh all` only when the user requests the full Go index. For a single artifact, specify `graph`, `bundle`, or `packages`. Check affected contracts, documentation, and checks together. Before delivery, verify that each acceptance criterion has evidence and report blocked checks and their impact. Continue querying only when it could change a decision or address an acceptance gap.
+Tool output supports conclusions within its source and coverage. Follow the [rules for reusing verification results](../../../docs/workflows/development.md#%E9%87%8D%E7%94%A8%E6%9F%A5%E6%A0%B8%E7%B5%90%E6%9E%9C) to confirm that the artifacts match the working tree. To load and warm the full Go workspace, run `../scripts/tooling/run gopls stats` in `backend/`. Check affected contracts, documentation, and checks together. Before delivery, verify that each acceptance criterion has evidence and report blocked checks and their impact. Continue querying only when it could change a decision or address an acceptance gap.
 
 ## Go symbol verification
 
@@ -25,23 +25,4 @@ Tool output supports conclusions within its source and coverage. Follow the [rul
 2. Verify definitions and references before editing multiple files or renaming a symbol. Use `go_symbol_references` for package-level symbols, fields, and methods, with an absolute file path and a symbol name such as `T.M`. Use the CLI commands below to resolve the symbol at a cursor position, find interface implementations, or trace the call hierarchy. Follow bootstrap wiring and caller source to identify the implementation actually injected. Also check strings, configuration, reflection, and cross-language contracts.
 3. After editing, run `go_diagnostics` or `gopls check` on the affected Go files, then run the relevant package checks from the verification workflow. Interpret results in light of the loaded modules, packages, build tags, platform, and test conditions. If MCP is unavailable or lacks the needed tools, use the CLI. If both are unavailable, inspect source and run applicable Go package or compile checks, then report gaps in type reference coverage.
 
-Set up the CLI environment from the repository root, then run commands from inside the Go module. Positions use `file:line:column` with one-based line and column numbers.
-
-```bash
-repo_root=$(pwd)
-gopls_bin="$repo_root/.cache/codex-mcp/gopls/bin"
-export PATH="$gopls_bin:$PATH" GOTOOLCHAIN=local
-export GOCACHE="$repo_root/.cache/go-build"
-export GOMODCACHE="$repo_root/.cache/go-mod"
-export GOPATH="$repo_root/.cache/gopath"
-cd "$repo_root/backend"
-```
-
-| Check                                    | CLI                                                                          |
-| ---------------------------------------- | ---------------------------------------------------------------------------- |
-| Definitions and source locations         | `gopls definition file:line:column`                                          |
-| References and interface implementations | `gopls references file:line:column`, `gopls implementation file:line:column` |
-| Call hierarchy                           | `gopls call_hierarchy file:line:column`                                      |
-| File symbols and diagnostics             | `gopls symbols file`, `gopls check file`                                     |
-
-The workflow draws on [use-lsp-when-coding](https://github.com/bchh-s/codex-gopls-mcp/blob/HEAD/skills/use-lsp-when-coding/SKILL.md) and [gopls-mcp](https://github.com/xieyuschen/gopls-mcp/blob/HEAD/plugin/skills/gopls-mcp/SKILL.md).
+From `backend/`, use `../scripts/tooling/run gopls` with `definition`, `references`, `implementation`, or `call_hierarchy` at a one-based `file:line:column`. Use `symbols file` and `check file` for declarations and diagnostics. Read the installed server's guidance with `../scripts/tooling/run gopls mcp -instructions`. [Official gopls MCP documentation](https://go.dev/gopls/features/mcp)
