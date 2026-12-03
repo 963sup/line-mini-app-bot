@@ -15,14 +15,8 @@ import (
 )
 
 type Dependencies struct {
-	ResolveScope     func(context.Context, string, string) (repository.ContentScope, error)
+	ResolveScope     repository.ContentScopeResolver
 	AllowsRepository func(*firestore.Transaction, string, string, string, auth.RepositoryPermission) (bool, error)
-}
-
-type scopeResolver func(context.Context, string, string) (repository.ContentScope, error)
-
-func (resolve scopeResolver) ContentScope(ctx context.Context, actor, id string) (repository.ContentScope, error) {
-	return resolve(ctx, actor, id)
 }
 
 type Labels struct {
@@ -34,7 +28,7 @@ func New(client *firestore.Client, channel string, deps Dependencies) *Labels {
 	labels := &Labels{store: labeldb.Store{Client: client, ChannelID: channel, AllowsRepository: deps.AllowsRepository}}
 	labels.service.Store = &labels.store
 	if deps.ResolveScope != nil {
-		labels.service.Repositories = scopeResolver(deps.ResolveScope)
+		labels.service.Repositories = deps.ResolveScope
 	}
 	return labels
 }

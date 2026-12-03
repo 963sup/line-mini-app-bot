@@ -17,7 +17,7 @@ import (
 
 type Dependencies struct {
 	Byline           func(*firestore.Transaction, string, string) (*identity.Attribution, error)
-	ResolveScope     func(context.Context, string, string) (repository.ContentScope, error)
+	ResolveScope     repository.ContentScopeResolver
 	AllowsRepository func(*firestore.Transaction, string, string, string, auth.RepositoryPermission) (bool, error)
 	Numbering        interface {
 		CreateNumberedResource(context.Context, repository.NumberedCreation, func(context.Context, *firestore.Transaction, repository.NumberedResource) error) (repository.NumberedResource, error)
@@ -27,14 +27,8 @@ type Dependencies struct {
 	}
 }
 
-type scopeResolver func(context.Context, string, string) (repository.ContentScope, error)
-
-func (r scopeResolver) ContentScope(ctx context.Context, actor, id string) (repository.ContentScope, error) {
-	return r(ctx, actor, id)
-}
-
 func New(client *firestore.Client, channel string, d Dependencies) discussion.Operations {
-	return app.New(scopeResolver(d.ResolveScope), &storage.Store{
+	return app.New(d.ResolveScope, &storage.Store{
 		Client: client, Byline: d.Byline, ChannelID: channel, AllowsRepository: d.AllowsRepository,
 		Numbers: d.Numbering, Labels: d.Labels,
 	})

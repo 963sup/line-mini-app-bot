@@ -17,15 +17,9 @@ import (
 
 type Dependencies struct {
 	Byline           func(*firestore.Transaction, string, string) (*identity.Attribution, error)
-	ResolveScope     func(context.Context, string, string) (repository.ContentScope, error)
+	ResolveScope     repository.ContentScopeResolver
 	AllowsRepository func(*firestore.Transaction, string, string, string, auth.RepositoryPermission) (bool, error)
 	CountIssues      func(*firestore.Transaction, *firestore.DocumentRef, string) (repository.IssueCounts, error)
-}
-
-type scopeResolver func(context.Context, string, string) (repository.ContentScope, error)
-
-func (resolve scopeResolver) ContentScope(ctx context.Context, actor, id string) (repository.ContentScope, error) {
-	return resolve(ctx, actor, id)
 }
 
 type Milestones struct {
@@ -37,7 +31,7 @@ func New(client *firestore.Client, channel string, deps Dependencies) *Milestone
 	m := &Milestones{store: milestonedb.Store{Client: client, Byline: deps.Byline, ChannelID: channel, AllowsRepository: deps.AllowsRepository, CountIssues: deps.CountIssues}}
 	m.service.Store = &m.store
 	if deps.ResolveScope != nil {
-		m.service.Repositories = scopeResolver(deps.ResolveScope)
+		m.service.Repositories = deps.ResolveScope
 	}
 	return m
 }

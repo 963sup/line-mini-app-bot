@@ -28,17 +28,11 @@ import (
 )
 
 type Dependencies struct {
-	ResolveScope                  func(context.Context, string, string) (repository.ContentScope, error)
+	ResolveScope                  repository.ContentScopeResolver
 	AllowsRepository              func(*firestore.Transaction, string, string, string, auth.RepositoryPermission) (bool, error)
 	CheckSpaceAssignment          func(*firestore.Transaction, *firestore.DocumentRef, string) error
 	QueueQuantityEvents           bool
 	DocumentAPIKey, DocumentModel string
-}
-
-type scopeResolver func(context.Context, string, string) (repository.ContentScope, error)
-
-func (r scopeResolver) ContentScope(ctx context.Context, actor, id string) (repository.ContentScope, error) {
-	return r(ctx, actor, id)
 }
 
 type Objects struct {
@@ -49,7 +43,7 @@ func New(client *firestore.Client, channel string, d Dependencies) *Objects {
 	store := &db.Store{CheckSpaceAssignment: d.CheckSpaceAssignment, AllowsRepository: d.AllowsRepository, QueueQuantityEvents: d.QueueQuantityEvents, Client: client, ChannelID: channel}
 	o := &Objects{service: app.Service{Store: store, QuantityHistory: store, Templates: store, PersonalTemplates: store}}
 	if d.ResolveScope != nil {
-		o.service.Repositories = scopeResolver(d.ResolveScope)
+		o.service.Repositories = d.ResolveScope
 	}
 	if d.DocumentAPIKey != "" && d.DocumentModel != "" {
 		client := openai.NewClient(option.WithAPIKey(d.DocumentAPIKey), option.WithBaseURL("https://api.openai.com/v1/"), option.WithMaxRetries(0), option.WithHTTPClient(&http.Client{

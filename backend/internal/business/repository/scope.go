@@ -2,6 +2,7 @@
 package repository
 
 import (
+	"context"
 	"errors"
 	"regexp"
 
@@ -29,6 +30,13 @@ type ContentScope struct {
 	OrganizationOwned bool
 	CanReadProtected  bool
 	CanTriage         bool
+}
+
+// ContentScopeResolver adapts the configured repository lookup to a content reader's port.
+type ContentScopeResolver func(context.Context, string, string) (ContentScope, error)
+
+func (resolve ContentScopeResolver) ContentScope(ctx context.Context, actor, id string) (ContentScope, error) {
+	return resolve(ctx, actor, id)
 }
 
 type DiscoveryItem struct{ ID, Name string }
