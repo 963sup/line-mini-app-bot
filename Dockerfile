@@ -2,12 +2,13 @@
 # Update pinned digests with the corresponding runtime and package versions.
 FROM node:24.22.1-bookworm-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c AS frontend
 WORKDIR /src
-ENV NEXT_TELEMETRY_DISABLED=1
+ENV NEXT_TELEMETRY_DISABLED=1 PATH="/src/.cache/pnpm/bin:${PATH}"
+COPY package.json ./
 RUN --mount=type=secret,id=build-ca \
     if [ -f /run/secrets/build-ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build-ca; fi; \
-    npm install --global pnpm@12.18.0
+    npm install --global --prefix /src/.cache/pnpm "$(node -p 'require("./package.json").packageManager')"
 # Dependency layers depend on manifests, not application source.
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY backend/package.json ./backend/package.json
 COPY api/client/package.json ./api/client/package.json
 COPY frontend/miniapp/package.json ./frontend/miniapp/package.json

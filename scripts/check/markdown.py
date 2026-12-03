@@ -57,7 +57,7 @@ def main():
         command = ["markdownlint-cli2", "--no-globs"]
     else:
         command = ["prettier", f"--{mode}", "--ignore-path", ".gitignore"]
-    return subprocess.call([*command, *paths], cwd=ROOT)
+    return subprocess.call([ROOT / "scripts/tooling/node.sh", "pnpm", "exec", *command, *paths], cwd=ROOT)
 
 
 if __name__ == "__main__":
