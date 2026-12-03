@@ -83,7 +83,7 @@
             "pattern": "^[0-9a-f]{64}$"
           }
         },
-        "description": "Existing queue payload. Limit 2048 bytes and exactly one JSON value. Legacy Go decoder also accepts case-insensitive field names; preserve that compatibility."
+        "description": "One JSON object, at most 2048 bytes. The case-sensitive group and id properties must each occur exactly once."
       }
     }
   }

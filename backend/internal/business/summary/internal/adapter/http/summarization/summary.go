@@ -36,14 +36,8 @@ func SummaryWorker(service *summaryapp.Service, verifier WorkerVerifier) http.Ha
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
-		var input workerapi.SummaryJob
-		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048))
-		decoder.DisallowUnknownFields()
-		if e := decoder.Decode(&input); e != nil || !lineid.ValidGroup(input.Group) || !requestIDPattern.MatchString(input.Id) {
-			http.Error(w, "invalid job", http.StatusBadRequest)
-			return
-		}
-		if decoder.Decode(new(any)) != io.EOF {
+		input, ok := decodeSummaryJob(http.MaxBytesReader(w, r.Body, 2048))
+		if !ok {
 			http.Error(w, "invalid job", http.StatusBadRequest)
 			return
 		}
@@ -53,4 +47,46 @@ func SummaryWorker(service *summaryapp.Service, verifier WorkerVerifier) http.Ha
 		}
 		w.WriteHeader(http.StatusNoContent)
 	}
+}
+
+// Decode member names explicitly because encoding/json matches struct fields without regard to case.
+func decodeSummaryJob(r io.Reader) (workerapi.SummaryJob, bool) {
+	var job workerapi.SummaryJob
+	dec := json.NewDecoder(r)
+	if token, err := dec.Token(); err != nil || token != json.Delim('{') {
+		return job, false
+	}
+	for dec.More() {
+		name, err := dec.Token()
+		if err != nil {
+			return job, false
+		}
+		value, err := dec.Token()
+		if err != nil {
+			return job, false
+		}
+		s, ok := value.(string)
+		if !ok {
+			return job, false
+		}
+		switch name {
+		case "group":
+			if job.Group != "" || !lineid.ValidGroup(s) {
+				return job, false
+			}
+			job.Group = s
+		case "id":
+			if job.Id != "" || !requestIDPattern.MatchString(s) {
+				return job, false
+			}
+			job.Id = s
+		default:
+			return job, false
+		}
+	}
+	if token, err := dec.Token(); err != nil || token != json.Delim('}') {
+		return job, false
+	}
+	_, err := dec.Token()
+	return job, err == io.EOF && job.Group != "" && job.Id != ""
 }

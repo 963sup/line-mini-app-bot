@@ -53,3 +53,38 @@ func TestWorkerAuthenticatesBeforeParsingJob(t *testing.T) {
 		})
 	}
 }
+
+func TestSummaryWorkerRejectsNoncanonicalJobs(t *testing.T) {
+	const group = `"C0123456789abcdef0123456789abcdef"`
+	id := `"` + strings.Repeat("b", 64) + `"`
+	valid := `{"group":` + group + `,"id":` + id + `}`
+	for name, body := range map[string]string{
+		"uppercase group":      `{"GROUP":` + group + `,"id":` + id + `}`,
+		"mixed-case id":        `{"group":` + group + `,"Id":` + id + `}`,
+		"duplicate group":      `{"group":` + group + `,"group":` + group + `,"id":` + id + `}`,
+		"escaped duplicate id": `{"group":` + group + `,"id":` + id + `,"\u0069d":` + id + `}`,
+		"extra field":          strings.TrimSuffix(valid, "}") + `,"extra":null}`,
+		"null group":           `{"group":null,"id":` + id + `}`,
+		"null id":              `{"group":` + group + `,"id":null}`,
+		"missing group":        `{"id":` + id + `}`,
+		"missing id":           `{"group":` + group + `}`,
+		"null document":        "null",
+		"trailing object":      valid + "{}",
+		"over size":            valid + strings.Repeat(" ", 2049-len(valid)),
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := httptest.NewRequest(http.MethodPost, "/internal/summary", strings.NewReader(body))
+			r.Header.Set("Authorization", "Bearer worker")
+			w := httptest.NewRecorder()
+			SummaryWorker(nil, workerCheck(func(context.Context, string) error { return nil }))(w, r)
+			if w.Code != http.StatusBadRequest {
+				t.Fatalf("status=%d", w.Code)
+			}
+		})
+	}
+	ordered := `{"id":` + id + `,"group":` + group + `}`
+	job, ok := decodeSummaryJob(strings.NewReader(ordered + strings.Repeat(" ", 2048-len(ordered))))
+	if !ok || job.Id != strings.Trim(id, `"`) || job.Group != strings.Trim(group, `"`) {
+		t.Fatalf("reordered canonical job: %v, %t", job, ok)
+	}
+}
