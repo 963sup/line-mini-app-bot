@@ -12,11 +12,9 @@ var ErrInvalidCursor = errors.New("invalid attendance cursor")
 type GroupPage struct {
 	Items      []string
 	NextCursor string
-	QueryMode  string
 }
 
 type RecordPage struct {
 	Items      []attendanceentity.Record
 	NextCursor string
-	QueryMode  string
 }

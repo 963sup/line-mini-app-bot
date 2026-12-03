@@ -19,6 +19,8 @@ import (
 // List and correction-detail responses omit the persisted location and event evidence.
 type attendanceRecordView = publicapi.AttendanceRecord
 
+const indexedQueryMode = "indexed"
+
 func recordView(r attendanceentity.Record) attendanceRecordView {
 	breaks := intervalViews(r.Breaks)
 	work, status := attendanceservice.CalculateRecordAttendance(r)
@@ -55,7 +57,7 @@ func (s *attendanceServer) ListAttendanceGroups(w http.ResponseWriter, r *http.R
 		for _, id := range page.Items {
 			items = append(items, publicapi.GroupItem{Id: id, Name: s.bot.historyGroupName(ctx, id)})
 		}
-		httptransport.WriteJSON(w, 200, publicapi.GroupPage{Items: items, NextCursor: page.NextCursor, AsOf: time.Now().UTC(), QueryMode: page.QueryMode})
+		httptransport.WriteJSON(w, 200, publicapi.GroupPage{Items: items, NextCursor: page.NextCursor, AsOf: time.Now().UTC(), QueryMode: indexedQueryMode})
 	})
 }
 
@@ -77,7 +79,7 @@ func (s *attendanceServer) ListAttendanceRecords(w http.ResponseWriter, r *http.
 		for _, record := range page.Items {
 			items = append(items, recordView(record))
 		}
-		httptransport.WriteJSON(w, 200, publicapi.RecordPage{Items: items, NextCursor: page.NextCursor, AsOf: time.Now().UTC(), QueryMode: page.QueryMode})
+		httptransport.WriteJSON(w, 200, publicapi.RecordPage{Items: items, NextCursor: page.NextCursor, AsOf: time.Now().UTC(), QueryMode: indexedQueryMode})
 	})
 }
 

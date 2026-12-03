@@ -47,7 +47,7 @@ func TestAttendanceCorrectionRoundTrip(t *testing.T) {
 	}()
 	s := &Attendance{Client: client, ChannelID: fmt.Sprintf("closure-%d", time.Now().UnixNano())}
 	empty, err := s.GroupsPage(ctx, "employee", "", 10)
-	if err != nil || empty.QueryMode != "indexed" || len(empty.Items) != 0 {
+	if err != nil || len(empty.Items) != 0 {
 		t.Fatalf("fresh channel: %+v %v", empty, err)
 	}
 	zone := time.FixedZone("Taipei", 28800)
@@ -235,7 +235,7 @@ func TestAttendanceCorrectionRoundTrip(t *testing.T) {
 		}
 	}
 	page, err := s.GroupsPage(ctx, "employee", "", 1)
-	if err != nil || page.QueryMode != "indexed" || len(page.Items) != 1 || page.Items[0] != "group" || page.NextCursor == "" {
+	if err != nil || len(page.Items) != 1 || page.Items[0] != "group" || page.NextCursor == "" {
 		t.Fatalf("groups first page: %+v %v", page, err)
 	}
 	next, err := s.GroupsPage(ctx, "employee", page.NextCursor, 1)

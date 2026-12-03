@@ -88,13 +88,13 @@ type queryStoreStub struct{ attendanceStub }
 
 func (s *queryStoreStub) GroupsPage(_ context.Context, user, _ string, _ int) (attendancedto.GroupPage, error) {
 	s.queriedUser = user
-	return attendancedto.GroupPage{Items: []string{"group"}, QueryMode: "legacy"}, s.err
+	return attendancedto.GroupPage{Items: []string{"group"}}, s.err
 }
 
 func (s *queryStoreStub) RecordsPage(_ context.Context, user, group string, _ time.Time, _ string, _ int) (attendancedto.RecordPage, error) {
 	s.queriedUser = user
 	s.queriedGroup = group
-	return attendancedto.RecordPage{Items: s.records, QueryMode: "legacy"}, s.err
+	return attendancedto.RecordPage{Items: s.records}, s.err
 }
 
 func (s *queryStoreStub) Record(_ context.Context, user, group, _ string) (attendanceentity.Record, error) {
@@ -120,6 +120,7 @@ func TestAttendanceQueryContracts(t *testing.T) {
 		err    error
 	}{
 		{"/api/v1/attendance/groups", 401, false, nil},
+		{"/api/v1/attendance/groups", 200, true, nil},
 		{"/api/v1/attendance/groups?pageSize=101", 400, true, nil},
 		{"/api/v1/attendance/records?group=group&month=bad", 400, true, nil},
 		{"/api/v1/attendance/records?group=group&month=2026-11&cursor=invalid", 400, true, attendancedto.ErrInvalidCursor},
@@ -129,7 +130,7 @@ func TestAttendanceQueryContracts(t *testing.T) {
 		{"/api/v1/attendance/records/record?group=group", 200, true, nil},
 		{"/api/v1/attendance/monthly/summary?group=group&month=2026-11", 200, true, nil},
 	} {
-		t.Run(tc.path, func(t *testing.T) {
+		t.Run(fmt.Sprintf("%s/%d", tc.path, tc.status), func(t *testing.T) {
 			store.err = tc.err
 			store.queriedGroup = "not-called"
 			request := httptest.NewRequest("GET", tc.path, nil)
@@ -145,6 +146,14 @@ func TestAttendanceQueryContracts(t *testing.T) {
 				t.Fatal("invalid JSON")
 			}
 			if tc.status == 200 {
+				if request.URL.Path == "/api/v1/attendance/groups" || request.URL.Path == "/api/v1/attendance/records" {
+					var page struct {
+						QueryMode string `json:"queryMode"`
+					}
+					if err := json.Unmarshal(w.Body.Bytes(), &page); err != nil || page.QueryMode != "indexed" {
+						t.Fatalf("expected indexed page, got %s", w.Body.String())
+					}
+				}
 				if tc.path == "/api/v1/attendance/records?month=2026-11" && store.queriedGroup != "" {
 					t.Fatal("personal records query must not require a group")
 				}

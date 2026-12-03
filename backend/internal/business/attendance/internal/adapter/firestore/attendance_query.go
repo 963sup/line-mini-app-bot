@@ -168,7 +168,6 @@ func (s *Attendance) GroupsPage(ctx context.Context, user, cursor string, size i
 	if err != nil {
 		return page, err
 	}
-	page.QueryMode = "indexed"
 	groups := []string{}
 	q := s.user(user).Collection("attendanceGroups").OrderBy("groupID", firestore.Asc)
 	if c.ID != "" {
@@ -204,7 +203,6 @@ func (s *Attendance) RecordsPage(ctx context.Context, user, group string, start 
 	if err != nil || (cursor != "" && c.Time.IsZero()) {
 		return page, attendancedto.ErrInvalidCursor
 	}
-	page.QueryMode = "indexed"
 	records := []attendanceentity.Record{}
 	seen := map[string]bool{}
 	for _, q := range s.monthQueries(user, group, start, c) {

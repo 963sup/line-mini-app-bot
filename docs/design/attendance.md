@@ -109,6 +109,8 @@ Attendance 管理打卡嘗試、出勤紀錄、補正與請假登記。群組提
 | 列出本人班次 | `/records`         | `month`、`pageSize`、`cursor`；可選 `group` 篩選單群 | `items`、`nextCursor`、`asOf`、`queryMode`             |
 | 查班次明細   | `/records/{id}`    | `group`                                              | 本人在該群組的班次詳情與版本                           |
 
+群組與本人班次列表使用索引分頁，HTTP 回應的 `queryMode` 固定為 `indexed`。
+
 - pageSize 預設20、範圍1–100；cursor 必須與本人、channel、群組／月份與排序版本相符，無效回400 invalid_cursor。班次排序為上班時間DESC、下班時間DESC（未下班的零值排在同上班時間的已下班班次之後）、文件ID DESC，以完整排序欄位消歧義，不使用offset。沒有下一頁時 nextCursor 為空。上一頁由瀏覽器保存已使用的cursor。
 
 - 月摘要計算完整相關班次，不是目前一頁的加總。LINE 查詢完整月報與群組清單。即時分頁不提供跨HTTP請求快照保證；asOf只是產生時間。核准後重新查詢，資料變更時從第一頁重新載入。
