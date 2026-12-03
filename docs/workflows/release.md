@@ -47,10 +47,39 @@
 
 ### 建立產品 Release
 
-1. 比對上一個產品 Tag 與候選 main 完整 SHA，按[產品版本與驗收](../standards/governance.md#產品版本與驗收)判定版本。以 `pnpm api:compat --audience <public|worker> --base <基準>` 核對下列各支援基準。公開操作跨階段變更時，逐一審核各支援基準到候選版本的完整差異；核准清單精確匹配兩端，分段核准不會自動串接。首版無已發布 Tag 時，在驗收 Issue 記錄選定的完整基準 SHA 與理由。CI 對公開 API 核對最近可達的產品版本 Tag 與 SUPPORTED_CONTRACT_SHA；未設定正式公開基準時，完整驗收停止。事件基準僅供重現歷史執行。worker 以 SUPPORTED_WORKER_CONTRACT_SHA 指向仍能生產或重送舊格式的版本；未設定時沿用公開基準 SHA。調整基準先核對流量與回退 revision、佇列中的任務及重試窗口。新增必填欄位前，用舊 payload 重播並驗證新舊 revision 的部署順序。檢查 Milestone 內 Issue 的驗收證據與未結阻擋項；未通過時維持候選狀態。
+1. 比對上一個產品 Tag 與候選 main 完整 SHA，按[產品版本與驗收](../standards/governance.md#產品版本與驗收)判定版本。依[契約基準與逐操作核准](#契約基準與逐操作核准)記錄支援範圍、重送與回退決定並驗證。檢查 Milestone 內 Issue 的證據與未結阻擋項，未通過時維持候選狀態。
 2. 在發布驗收 Issue 記錄 SHA、該提交 CI run、Cloud Build 連結、部署環境、Container Image Digest、Cloud Run service／region／revision 與流量，以及 LINE 同步與實際操作結果。核對建置來源 SHA、產出 digest 與 revision 實際使用映像一致。無部署的版本標明原因與現行部署版本。
 3. 記錄使用者可見變更、相容性、遷移、已知限制、可恢復的 revision 或前版 digest、資料相容條件與回退後的驗證方法。依證據決定是否放行。未完成驗收不得標記正式穩定。
 4. 獲發布授權後以 `git tag -a "$version" "$sha" -m "$version"` 建立 Tag，僅推送該 ref；查遠端 peeled SHA 等於候選 SHA。以 `gh release create "$version" --verify-tag --notes-file "$notes"` 引用既有 Tag。Release Notes 放入上述證據與 Milestone 連結。若建立 Release 失敗，重試前核對既有 Tag 與 Release，保留原 Tag。
 5. 讀回 Release、Tag 與部署資訊，關閉完成的 Milestone。回退依正式流量授權，記錄實際 revision、時間與復驗結果；需修改程式時發布新版本。
 
 發布前對照當期 Milestone、CHANGELOG 的當期使用者可見變更、Wiki 的實際入口與 Release Notes。歷史限制保留其時間背景；缺少的當期內容從已驗收 Issue 與提交補入。當期驗收、實際保護規則與部署 trigger 分別讀回。Cloud Build 可以與 Repository checks 同時啟動，但同一 SHA 的 push CI 成功後才會建置發布映像。
+
+## 契約基準與逐操作核准
+
+1. 發布責任人在驗收 Issue 記錄候選的完整 SHA、可達的上一個 annotated 產品 tag 及其 peeled SHA，並核對公開服務的 revision、映像 digest、來源 SHA、流量、直接 revision 入口及回退範圍。首版沒有發布 tag 時記錄理由。列出仍受支援的 UI、既有 LIFF 頁面、外部整合與離線重試端，註明各端能否分期切換及如何停止舊請求。
+2. Worker 責任人核對仍能產生任務的 revision、佇列及排程、在途與可重送的舊 payload、保留與重試窗口、回退後的讀寫相容性。對每個仍須支援的生產者版本重播代表性舊 payload。記錄選定基準、證據、核對時間與責任人。只有確認兩者相同時才沿用公開基準。
+3. 例如 PR #117 的歷史候選為 `36f534a49e9551e68cfb398ef4e5f5f3e190cfd8`，v0.1.0 的 peeled SHA 為 `8b77f5298c1e9ba4f8a0d0c49b9a7678530e2beb`，曾觀察到的服務版本為 `25a2a401b0c180ee933c62d065247ac0bef2851d`。這些值供重現該次審查。操作人應以本次的部署、支援與重送證據另行決定；分支最新提交或待驗收的候選無法證明已有舊版本退役。
+4. 在能讀取完整歷史的 checkout，確認選定的完整 SHA 可解析且為候選祖先。具委任的 repository 管理者依書面決定設定 GitHub Actions repository variables，保留變更前後值、驗收 Issue 與執行人。下列變數取自當次決定，從目標儲存庫根目錄執行。
+
+```sh
+git rev-parse HEAD
+git merge-base --is-ancestor "$SUPPORTED_SHA" HEAD
+git merge-base --is-ancestor "$WORKER_SHA" HEAD
+gh variable set SUPPORTED_CONTRACT_SHA --body "$SUPPORTED_SHA"
+gh variable set SUPPORTED_WORKER_CONTRACT_SHA --body "$WORKER_SHA"
+gh api repos/{owner}/{repo}/actions/variables/SUPPORTED_CONTRACT_SHA --jq .value
+gh api repos/{owner}/{repo}/actions/variables/SUPPORTED_WORKER_CONTRACT_SHA --jq .value
+```
+
+從乾淨的候選 checkout 逐基準產生報告。將下列 `BASE` 設為一個已確認的完整 SHA；對每個公開支援基準及適用的 worker 生產者分別執行相應命令。同一操作在不同基準的變更各自審核。
+
+```sh
+mkdir -p .artifacts
+scripts/tooling/node.sh pnpm --silent api:compat --audience public --base "$BASE" --review-report > ".artifacts/public-$BASE.json" 2> ".artifacts/public-$BASE.log"
+scripts/tooling/node.sh pnpm --silent api:compat --audience worker --base "$BASE" --review-report > ".artifacts/worker-$BASE.json" 2> ".artifacts/worker-$BASE.log"
+```
+
+比對出待審操作時，工具會輸出 JSON 與非零退出碼。核對 JSON 的 `baseCommit`、`candidateHead`、`reports[].audience` 和每筆 `gate`。以具名操作的 method/path、operationId、兩端完整 SHA-256 指紋、設計依據、受影響消費端、測試與實際切換方案，向具可核驗委任的批准者請求逐項決定。移除操作時，JSON 的 `after` 為 null，核准清冊所需的完整 after 指紋由同次 checker 的錯誤輸出提供。
+
+收到獨立核准後，僅將獲准的公開操作加入[公開契約核准清冊](../../api/contract/approved-public-changes.json)。每項使用 `{"operation":"METHOD /path","before":"<64 hex>","after":"<64 hex>"}`，與同次 checker 回報逐字相符，並在審查紀錄連結批准者的決定。Worker 比對不讀取公開清冊；仍有能重送舊格式的工作時須維持相容，或取得停用及回退證據後重新決定基準。重新執行 `pnpm verify contracts` 與完整 `pnpm verify`，核對所有選定基準、已批准與待審項數及 GitHub 上同一提交的必須檢查。工程步驟成功、版本號調整或空白的倉內消費端欄位均不足以批准發布。

@@ -97,35 +97,87 @@ class VerificationEvidence(unittest.TestCase):
             attempt, = (root / ".artifacts/checks").iterdir()
             self.assertIn("sources=changed", (attempt / "result").read_text())
 
-    def test_public_failure_also_reports_worker_and_blocks_later_stages(self):
+    def test_verification_modes_keep_independent_gates(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             script = root / "scripts/check/verify.sh"
             script.parent.mkdir(parents=True)
             shutil.copyfile(SCRIPTS / "check/verify.sh", script)
-            subprocess.run(["git", "init", "-q", root], check=True)
-            subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.org",
-                            "commit", "--allow-empty", "-qm", "fixture"], cwd=root, check=True)
-            sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
-            command = root / "pnpm"
-            command.write_text('#!/bin/sh\necho "$*" >> calls\n'
-                               'case "$*" in *"--audience public"*) exit 19;; esac\n')
-            command.chmod(0o755)
-            node = root / "node"
-            node.write_text('#!/bin/sh\necho "$*" >> calls\necho "{}"\n'
-                            'case "$*" in *"--audience public"*) exit 19;; esac\n')
-            node.chmod(0o755)
-            env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"],
-                       SUPPORTED_SHA=sha, WORKER_SHA=sha)
-            unconfigured = dict(env, SUPPORTED_SHA="", EVENT_SHA=sha)
-            denied = subprocess.run(["bash", script], cwd=root, env=unconfigured, capture_output=True)
-            self.assertEqual(denied.returncode, 2)
-            self.assertFalse((root / "calls").exists())
-            result = subprocess.run(["bash", script], cwd=root, env=env, capture_output=True)
-            self.assertEqual(result.returncode, 19)
-            self.assertEqual((root / "calls").read_text().splitlines(),
-                             ["api:check", f"scripts/contract/check_compatibility.mts --audience public --base {sha} --review-report",
-                              f"scripts/contract/check_compatibility.mts --audience worker --base {sha} --review-report"])
+            git = ["git", "-c", "user.name=Test", "-c", "user.email=test@example.org"]
+            subprocess.run([*git, "init", "-q"], cwd=root, check=True)
+            subprocess.run([*git, "commit", "--allow-empty", "-qm", "published"], cwd=root, check=True)
+            subprocess.run([*git, "tag", "-a", "v0.1.0", "-m", "published"], cwd=root, check=True)
+            published = subprocess.check_output([*git, "rev-parse", "HEAD"], cwd=root, text=True).strip()
+            subprocess.run([*git, "commit", "--allow-empty", "-qm", "supported"], cwd=root, check=True)
+            supported = subprocess.check_output([*git, "rev-parse", "HEAD"], cwd=root, text=True).strip()
+            calls = root / "calls"
+            def executable(name, body):
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("#!/bin/sh\n" + body)
+                path.chmod(0o755)
+            executable("pnpm", 'echo "$*" >> calls\nexit "${ENGINEERING_STATUS:-0}"\n')
+            executable("node", r"""echo "$3 $5" >> calls
+if [ -n "$REPORT" ]; then
+  echo "$REPORT"
+else
+  printf '{"schemaVersion":1,"baseCommit":"%s","candidateHead":"%s","reports":[{"audience":"%s","changes":[]}]}\n' "$5" "$(git rev-parse HEAD)" "$3"
+fi
+if [ "$3" = public ]; then exit "${PUBLIC_STATUS:-0}"; fi
+""")
+            executable("scripts/tooling/go.sh", 'exit 0\n')
+            executable("scripts/test/firestore_emulator.sh", "exit 0\n")
+            for name in ["check/check_config", "test/test_release_gate", "test/test_verification_evidence",
+                         "test/test_repomix_snapshot", "test/test_check_retry", "test/test_miniapp_export",
+                         "check/check_go_test_results"]:
+                (root / f"scripts/{name}.py").touch()
+            def run(*args, **settings):
+                calls.write_text("")
+                env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"],
+                           SUPPORTED_SHA="", WORKER_SHA="", CHECK_EVIDENCE_DIR=str(root / "reports"))
+                env.update(settings)
+                result = subprocess.run(["bash", script, *args], cwd=root, env=env,
+                                        capture_output=True, text=True)
+                return result, calls.read_text().splitlines()
+
+            result, seen = run("engineering")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("api:check", seen)
+            self.assertIn("docs:check", seen)
+            self.assertFalse(any(line.startswith(("public ", "worker ")) for line in seen))
+
+            for settings, expected in [
+                ({}, [f"public {published}"]),
+                ({"SUPPORTED_SHA": supported}, [f"public {supported}", f"public {published}"]),
+                ({"WORKER_SHA": supported}, [f"public {published}", f"worker {supported}"]),
+                ({"SUPPORTED_SHA": "invalid", "WORKER_SHA": supported},
+                 [f"public {published}", f"worker {supported}"]),
+            ]:
+                result, seen = run("contracts", **settings)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(seen, expected)
+            valid = dict(SUPPORTED_SHA=supported, WORKER_SHA=published)
+            comparisons = [f"public {supported}", f"public {published}", f"worker {published}"]
+            result, seen = run("contracts", **valid)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(seen, comparisons)
+            result, seen = run("contracts", SUPPORTED_SHA=published, WORKER_SHA=supported)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(seen, [f"public {published}", f"worker {supported}"])
+            for report in ["incomplete", "{}"]:
+                result, seen = run("contracts", REPORT=report, **valid)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(seen, comparisons)
+            result, seen = run(PUBLIC_STATUS="19", **valid)
+            self.assertEqual(result.returncode, 19, result.stderr)
+            self.assertIn("docs:check", seen)
+            self.assertEqual(seen[-3:], comparisons)
+            result, seen = run("all", ENGINEERING_STATUS="23", **valid)
+            self.assertEqual(result.returncode, 23, result.stderr)
+            self.assertEqual(seen, ["api:check", *comparisons])
+            result, seen = run("mistyped", **valid)
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(seen, [])
 
     def test_bundle_verifier_compares_payload(self):
         script = SCRIPTS / "tooling/repomix_snapshot.py"
