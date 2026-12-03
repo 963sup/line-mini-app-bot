@@ -243,7 +243,7 @@ type change struct {
 	At      time.Time `firestore:"at"`
 }
 
-func (s *Store) RunUpdate(ctx context.Context, scope repository.ContentScope, id string, update func(discussionport.UpdateWork) (discussion.Discussion, error)) (result discussion.Discussion, err error) {
+func (s *Store) RunUpdate(ctx context.Context, scope repository.ContentScope, actor, id string, update func(discussionport.UpdateWork) (discussion.Discussion, error)) (result discussion.Discussion, err error) {
 	defer func() { err = translateStoreError(err) }()
 	if !s.ready() {
 		return result, discussionport.ErrUnavailable
@@ -252,13 +252,13 @@ func (s *Store) RunUpdate(ctx context.Context, scope repository.ContentScope, id
 	ref := parent.Collection("discussions").Doc(id)
 	err = s.Client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
 		var err error
-		result, err = update(updateWork{tx: tx, store: s, scope: scope, parent: parent, ref: ref})
+		_, err = update(updateWork{tx: tx, store: s, scope: scope, parent: parent, ref: ref})
 		return err
 	})
 	if err != nil {
 		return discussion.Discussion{}, err
 	}
-	return result, nil
+	return s.Get(ctx, scope, actor, id)
 }
 
 type updateWork struct {

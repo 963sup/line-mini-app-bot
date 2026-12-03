@@ -1,3 +1,4 @@
+import { IssueComments } from "./IssueComments";
 import { ResourceChanges } from "@/business/change/ResourceChanges";
 import { issueStateLabels as states } from "./stateLabels";
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
@@ -48,7 +49,9 @@ export function IssueView({
   const [title, setTitle] = useState(""),
     [body, setBody] = useState("");
   const [milestoneID, setMilestoneID] = useState("");
-  const [assignee, setAssignee] = useState("");
+  const [assigneeDraft, setAssigneeDraft] = useState("");
+  const assigneeIds = assigneeDraft.split(/\s+/).filter(Boolean).sort();
+  const conflictedAssignment = useRef<{ issueId: string; ids: string[] } | null>(null);
   const [labelIDs, setLabelIDs] = useState<string[]>([]);
   const [busy, setBusy] = useState(false),
     [detailBusy, setDetailBusy] = useState(false);
@@ -58,10 +61,12 @@ export function IssueView({
   const lock = useRef(false);
   const createAttempt = useRef<{ idempotencyKey: string; body: Creation } | null>(null);
   const canEdit = selected?.canEdit === true;
+  const canAssign = canTriage && Array.isArray(selected?.assigneeIds);
   const [activeId, setActiveId] = useState("");
-  const baseline = useRef(JSON.stringify(["", "", "", [], ""]));
+  const baseline = useRef(JSON.stringify(["", "", "", [], []]));
   const dirty =
-    !!mode && JSON.stringify([title, body, milestoneID, labelIDs, assignee]) !== baseline.current;
+    !!mode &&
+    JSON.stringify([title, body, milestoneID, labelIDs, assigneeIds]) !== baseline.current;
   const titleInput = useRef<HTMLInputElement>(null),
     editorPanel = useRef<HTMLElement>(null),
     opener = useRef<HTMLElement | null>(null);
@@ -70,9 +75,15 @@ export function IssueView({
     if (titleInput.current && !titleInput.current.matches(":disabled")) titleInput.current.focus();
     else editorPanel.current?.focus();
   }
-  const discard = useDiscardChanges(dirty, focusEditor);
-  const guard = useRepositoryGuard(dirty, focusEditor, {
-    busy,
+  const [commentDirty, setCommentDirty] = useState(false),
+    [commentPending, setCommentPending] = useState(false);
+  const commentState = useCallback((draft: boolean, pending: boolean) => {
+    setCommentDirty(draft);
+    setCommentPending(pending);
+  }, []);
+  const discard = useDiscardChanges(dirty || commentDirty, focusEditor);
+  const guard = useRepositoryGuard(dirty || commentDirty, focusEditor, {
+    busy: busy || commentPending,
     uncertain: createOutcomeUnknown,
     needsRefresh,
   });
@@ -85,6 +96,7 @@ export function IssueView({
   }, [mode, detailBusy, busy]);
   function clearEditor() {
     detailRequest.cancel();
+    conflictedAssignment.current = null;
     setDetailBusy(false);
     setSelected(null);
     setMode(null);
@@ -93,7 +105,7 @@ export function IssueView({
     setStatus("");
   }
   function close() {
-    if (lock.current || createOutcomeUnknown || needsRefresh) return;
+    if (lock.current || createOutcomeUnknown || needsRefresh || commentPending) return;
     discard.navigate(() => {
       navigating.current = true;
       clearEditor();
@@ -170,12 +182,12 @@ export function IssueView({
       item.body,
       item.milestoneId || "",
       item.labelIds || [],
-      item.assigneeId || "",
+      item.assigneeIds ?? [],
     ]);
     setActiveId(item.id);
     guard.block(false);
     setSelected(item);
-    setAssignee(item.assigneeId || "");
+    setAssigneeDraft((item.assigneeIds ?? []).join("\n"));
     setTitle(item.title);
     setBody(item.body);
     setLabelIDs(item.labelIds || []);
@@ -199,11 +211,11 @@ export function IssueView({
       navigating.current = true;
       cancelRead();
       setListBusy(false);
-      baseline.current = JSON.stringify(["", "", "", [], ""]);
+      baseline.current = JSON.stringify(["", "", "", [], []]);
       setTitle("");
       setBody("");
       setMilestoneID("");
-      setAssignee("");
+      setAssigneeDraft("");
       setLabelIDs([]);
       setActiveId(id);
       setSelected(null);
@@ -222,6 +234,18 @@ export function IssueView({
           ),
         (item) => {
           show(item);
+          const conflict = conflictedAssignment.current;
+          conflictedAssignment.current = null;
+          const current = item.assigneeIds;
+          if (conflict?.issueId === item.id && canTriage && current) {
+            const added = conflict.ids.filter((id) => !current.includes(id));
+            const removed = current.filter((id) => !conflict.ids.includes(id));
+            setStatus(
+              added.length || removed.length
+                ? `已載入目前指派。與上次提交相比，仍待新增：${added.join("、") || "無"}；仍待移除：${removed.join("、") || "無"}。請確認後重新編輯。`
+                : "目前指派已與上次提交相同。",
+            );
+          }
           setDetailBusy(false);
         },
         (error) => {
@@ -244,12 +268,12 @@ export function IssueView({
       cancelRead();
       setListBusy(false);
       clearEditor();
-      baseline.current = JSON.stringify(["", "", "", [], ""]);
+      baseline.current = JSON.stringify(["", "", "", [], []]);
       setMode("create");
       setTitle("");
       setBody("");
       setMilestoneID("");
-      setAssignee("");
+      setAssigneeDraft("");
       setLabelIDs([]);
       createAttempt.current = null;
     });
@@ -320,6 +344,8 @@ export function IssueView({
     if (
       !user ||
       !selected ||
+      commentDirty ||
+      commentPending ||
       lock.current ||
       navigating.current ||
       needsRefresh ||
@@ -327,6 +353,21 @@ export function IssueView({
       !guard.canWrite()
     )
       return;
+    const currentIds = selected.assigneeIds ?? [];
+    const assignmentChanged =
+      canAssign && JSON.stringify(currentIds) !== JSON.stringify(assigneeIds);
+    if (assignmentChanged) {
+      if (
+        assigneeIds.length > 10 ||
+        new Set(assigneeIds).size !== assigneeIds.length ||
+        assigneeIds.some(
+          (id) => !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id),
+        )
+      ) {
+        setStatus("請輸入最多十個有效且不重複的站內使用者 ID。");
+        return;
+      }
+    }
     const id = selected.id;
     guard.block(true);
     lock.current = true;
@@ -344,8 +385,7 @@ export function IssueView({
                 body: body.trim(),
                 state,
                 closeReason,
-                assigneeId:
-                  canTriage && assignee !== (selected.assigneeId || "") ? assignee : undefined,
+                assigneeIds: assignmentChanged ? assigneeIds : undefined,
                 expectedVersion: selected.version,
                 labelIds: canTriage ? labelIDs : undefined,
                 milestoneId: canTriage ? milestoneID || null : undefined,
@@ -361,6 +401,9 @@ export function IssueView({
       (error) => {
         lock.current = false;
         setBusy(false);
+        if (assignmentChanged && (error as { httpStatus?: number })?.httpStatus === 409) {
+          conflictedAssignment.current = { issueId: id, ids: assigneeIds };
+        }
         setNeedsRefresh(true);
         setStatus(errorMessage(error) + " 請重新讀取問題後再修改。");
       },
@@ -420,20 +463,16 @@ export function IssueView({
                 <Textarea maxLength={8000} value={body} onChange={(e) => setBody(e.target.value)} />
               </FormField>
             </FieldSet>
-            {selected && (
+            {selected && canAssign && (
               <FormField>
                 負責人
-                {canTriage ? (
-                  <Input
-                    maxLength={128}
-                    disabled={busy || detailBusy || needsRefresh}
-                    placeholder="站內使用者 ID，清空可解除指派"
-                    value={assignee}
-                    onChange={(e) => setAssignee(e.target.value)}
-                  />
-                ) : (
-                  <span>{selected.assigneeId || "未指派"}</span>
-                )}
+                <Textarea
+                  rows={3}
+                  disabled={busy || detailBusy || needsRefresh}
+                  placeholder="每行一個站內使用者 ID，最多十位。清空可解除所有指派。"
+                  value={assigneeDraft}
+                  onChange={(e) => setAssigneeDraft(e.target.value)}
+                />
               </FormField>
             )}
             {selected?.state === "completed" && (
@@ -464,7 +503,10 @@ export function IssueView({
             )}
             {(mode === "create" || (selected && (canEdit || canTriage))) && (
               <div className="flex flex-wrap gap-2">
-                <Button type="submit" disabled={busy || needsRefresh}>
+                <Button
+                  type="submit"
+                  disabled={busy || needsRefresh || commentDirty || commentPending}
+                >
                   {mode === "create"
                     ? createOutcomeUnknown
                       ? "重試原建立請求"
@@ -515,10 +557,19 @@ export function IssueView({
           </FieldGroup>
         </form>
       )}
+      {selected && !needsRefresh && (
+        <IssueComments
+          key={repositoryId + ":" + selected.id + ":" + user?.userId}
+          repositoryId={repositoryId}
+          id={selected.id}
+          disabled={dirty || busy || detailBusy}
+          onStateChange={commentState}
+        />
+      )}
       <Button
         type="button"
         variant="outline"
-        disabled={busy || createOutcomeUnknown || needsRefresh}
+        disabled={busy || createOutcomeUnknown || needsRefresh || commentPending}
         onClick={close}
       >
         {canEdit || mode === "create" ? "取消" : "關閉"}

@@ -93,11 +93,11 @@ func view(i issue.Issue, actor string) publicapi.Issue {
 	if i.CloseReason != "" {
 		reason = &i.CloseReason
 	}
-	var assignee *string
+	var assignees *[]string
 	if i.CanViewAssignee {
-		assignee = &i.AssigneeID
+		assignees = &i.AssigneeIDs
 	}
-	return publicapi.Issue{AssigneeId: assignee, CloseReason: reason, CanEdit: !i.AudienceOnly && i.CanEdit(actor), MilestoneId: milestone, Id: i.ID, RepositoryId: i.RepositoryID, Number: i.Number, Title: i.Title, Body: i.Body, State: publicapi.IssueState(i.State), Author: (*publicapi.PublicAttribution)(i.Author), Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt, LabelIds: &ids}
+	return publicapi.Issue{AssigneeIds: assignees, CloseReason: reason, CanEdit: !i.AudienceOnly && i.CanEdit(actor), MilestoneId: milestone, Id: i.ID, RepositoryId: i.RepositoryID, Number: i.Number, Title: i.Title, Body: i.Body, State: publicapi.IssueState(i.State), Author: (*publicapi.PublicAttribution)(i.Author), Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt, LabelIds: &ids}
 }
 
 func writeError(w http.ResponseWriter, err error) bool {
@@ -164,10 +164,19 @@ func (s *issueServer) CreateIssue(w http.ResponseWriter, r *http.Request, reposi
 func (s *issueServer) UpdateIssue(w http.ResponseWriter, r *http.Request, repositoryID string, id string, _ publicapi.UpdateIssueParams) {
 	var input struct {
 		publicapi.IssueUpdate
+		Assignees   json.RawMessage `json:"assigneeIds"`
 		MilestoneID json.RawMessage `json:"milestoneId"`
 	}
 	if !httptransport.ReadJSON(w, r, &input, "問題資料無效。") {
 		return
+	}
+	if input.Assignees != nil {
+		var ids []string
+		if json.Unmarshal(input.Assignees, &ids) != nil || ids == nil {
+			httptransport.WriteRequestError(w, 400, "invalid_input", "請提供負責人清單。", false)
+			return
+		}
+		input.AssigneeIds = &ids
 	}
 	var milestone *string
 	if len(input.MilestoneID) > 0 {
@@ -178,7 +187,7 @@ func (s *issueServer) UpdateIssue(w http.ResponseWriter, r *http.Request, reposi
 		}
 		milestone = &v
 	}
-	i, err := s.service.Update(r.Context(), authentication.UserID(r.Context()), repositoryID, id, issue.Update{Content: issue.Content{Title: input.Title, Body: input.Body}, State: string(input.State), ExpectedVersion: input.ExpectedVersion, LabelIDs: input.LabelIds, MilestoneID: milestone, AssigneeID: input.AssigneeId, CloseReason: input.CloseReason})
+	i, err := s.service.Update(r.Context(), authentication.UserID(r.Context()), repositoryID, id, issue.Update{Content: issue.Content{Title: input.Title, Body: input.Body}, State: string(input.State), ExpectedVersion: input.ExpectedVersion, LabelIDs: input.LabelIds, MilestoneID: milestone, AssigneeIDs: input.AssigneeIds, CloseReason: input.CloseReason})
 	if !writeError(w, err) {
 		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
 	}

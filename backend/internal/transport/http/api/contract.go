@@ -162,6 +162,8 @@ type LabelServer interface {
 }
 
 type IssueServer interface {
+	ListIssueComments(w http.ResponseWriter, r *http.Request, repositoryId string, id string, params publicapi.ListIssueCommentsParams)
+	CreateIssueComment(w http.ResponseWriter, r *http.Request, repositoryId string, id string, params publicapi.CreateIssueCommentParams)
 	ListIssues(w http.ResponseWriter, r *http.Request, repositoryId string, params publicapi.ListIssuesParams)
 	CreateIssue(w http.ResponseWriter, r *http.Request, repositoryId string, params publicapi.CreateIssueParams)
 	GetIssue(w http.ResponseWriter, r *http.Request, repositoryId string, id string)

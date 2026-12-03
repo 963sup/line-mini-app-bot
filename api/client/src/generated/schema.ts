@@ -713,6 +713,24 @@ export interface paths {
         patch: operations["updateIssue"];
         trace?: never;
     };
+    "/api/v1/repositories/{repositoryId}/issues/{id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List flat comments in ascending creation-time and ID order */
+        get: operations["listIssueComments"];
+        put?: never;
+        /** Post to a readable issue with current participation permission */
+        post: operations["createIssueComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/repositories/{repositoryId}/discussions": {
         parameters: {
             query?: never;
@@ -2207,8 +2225,8 @@ export interface components {
             milestoneId?: string | null;
             /** @description Whether the authenticated actor may edit the content. Writes recheck authorization. */
             canEdit: boolean;
-            /** @description Repository reader user ID. Omit to preserve assignment; an empty string clears it. */
-            assigneeId?: string;
+            /** @description Sorted eligible assignee IDs. Omitted from the public audience projection. */
+            assigneeIds?: string[];
             /** @description Reason for closing. Absent for legacy closures without a recorded reason. */
             closeReason?: string;
             author?: components["schemas"]["PublicAttribution"];
@@ -2228,8 +2246,8 @@ export interface components {
             labelIds?: string[];
             /** @description Same repository milestone; omitted on update preserves, null clears */
             milestoneId?: string | null;
-            /** @description Repository reader user ID. Omit to preserve assignment; an empty string clears it. */
-            assigneeId?: string;
+            /** @description Replace the set of assignees. Omit to keep the current set or send [] to clear it. */
+            assigneeIds?: string[];
             /** @description Reason for closing. Absent for legacy closures without a recorded reason. */
             closeReason?: string;
         };
@@ -2951,6 +2969,26 @@ export interface components {
             /** Format: date-time */
             end: string;
             nearby: boolean;
+        };
+        IssueComment: {
+            id: string;
+            repositoryId: string;
+            issueId: string;
+            body: string;
+            /** Format: int64 */
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            author?: components["schemas"]["PublicAttribution"];
+        };
+        IssueCommentCreation: {
+            body: string;
+        };
+        IssueCommentPage: {
+            items: components["schemas"]["IssueComment"][];
+            nextCursor: string;
         };
         /** @enum {string} */
         RepositoryVisibility: "private" | "internal" | "public";
@@ -7548,6 +7586,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Issue"];
+                };
+            };
+            400: components["responses"]["IssueError"];
+            401: components["responses"]["IssueError"];
+            403: components["responses"]["IssueForbidden"];
+            404: components["responses"]["IssueError"];
+            409: components["responses"]["IssueError"];
+            415: components["responses"]["IssueError"];
+            503: components["responses"]["IssueError"];
+        };
+    };
+    listIssueComments: {
+        parameters: {
+            query?: {
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                repositoryId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized data; no-store */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssueCommentPage"];
+                };
+            };
+            400: components["responses"]["IssueError"];
+            401: components["responses"]["IssueError"];
+            403: components["responses"]["IssueForbidden"];
+            404: components["responses"]["IssueError"];
+            409: components["responses"]["IssueError"];
+            415: components["responses"]["IssueError"];
+            503: components["responses"]["IssueError"];
+        };
+    };
+    createIssueComment: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                /** @description Required for Cookie Session writes; existing session validation applies. */
+                "X-CSRF-Token"?: string;
+            };
+            path: {
+                repositoryId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueCommentCreation"];
+            };
+        };
+        responses: {
+            /** @description Authorized data; no-store */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssueComment"];
                 };
             };
             400: components["responses"]["IssueError"];

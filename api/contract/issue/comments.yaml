@@ -1,9 +1,258 @@
 {
-  "x-status": "scaffold",
-  "x-owner": "issue.comments",
-  "x-description": "Issue comments. Structure only; no operations or schemas defined. Complete the feature specification before adding a public contract.",
-  "paths": {},
+  "paths": {
+    "/api/v1/repositories/{repositoryId}/issues/{id}/comments": {
+      "get": {
+        "operationId": "listIssueComments",
+        "summary": "List flat comments in ascending creation-time and ID order",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repositoryId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string",
+              "maxLength": 1024
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized data; no-store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueCommentPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./issues.yaml#/components/responses/IssueError"
+          },
+          "401": {
+            "$ref": "./issues.yaml#/components/responses/IssueError"
+          },
+          "403": {
+            "$ref": "./issues.yaml#/components/responses/IssueForbidden"
+          },
+          "404": {
+            "$ref": "./issues.yaml#/components/responses/IssueError"
+          },
+          "409": {
+            "$ref": "./issues.yaml#/components/responses/IssueError"
+          },
+          "415": {
+            "$ref": "./issues.yaml#/components/responses/IssueError"
+          },
+          "503": {
+            "$ref": "./issues.yaml#/components/responses/IssueError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createIssueComment",
+        "summary": "Post to a readable issue with current participation permission",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repositoryId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,128}$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Required for Cookie Session writes; existing session validation applies."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized data; no-store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueComment"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./issues.yaml#/components/responses/IssueError"
+          },
+          "401": {
+            "$ref": "./issues.yaml#/components/responses/IssueError"
+          },
+          "403": {
+            "$ref": "./issues.yaml#/components/responses/IssueForbidden"
+          },
+          "404": {
+            "$ref": "./issues.yaml#/components/responses/IssueError"
+          },
+          "409": {
+            "$ref": "./issues.yaml#/components/responses/IssueError"
+          },
+          "415": {
+            "$ref": "./issues.yaml#/components/responses/IssueError"
+          },
+          "503": {
+            "$ref": "./issues.yaml#/components/responses/IssueError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueCommentCreation"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
   "components": {
-    "schemas": {}
+    "schemas": {
+      "IssueComment": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "repositoryId",
+          "issueId",
+          "body",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "repositoryId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "issueId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "author": {
+            "$ref": "../identity/identity.yaml#/components/schemas/PublicAttribution"
+          }
+        }
+      },
+      "IssueCommentCreation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "body"
+        ],
+        "properties": {
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        }
+      },
+      "IssueCommentPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IssueComment"
+            }
+          },
+          "nextCursor": {
+            "type": "string"
+          }
+        }
+      }
+    }
   }
 }

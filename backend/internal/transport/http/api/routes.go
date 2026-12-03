@@ -119,6 +119,8 @@ func RegisterIssues(public *http.ServeMux, handler IssueServer, wrap func(http.H
 	public.Handle("POST /api/v1/repositories/{repositoryId}/issues", routes)
 	public.Handle("GET /api/v1/repositories/{repositoryId}/issues/{id}", routes)
 	public.Handle("PATCH /api/v1/repositories/{repositoryId}/issues/{id}", routes)
+	public.Handle("GET /api/v1/repositories/{repositoryId}/issues/{id}/comments", routes)
+	public.Handle("POST /api/v1/repositories/{repositoryId}/issues/{id}/comments", routes)
 }
 
 func RegisterDiscussions(public *http.ServeMux, handler DiscussionServer, wrap func(http.Handler) http.Handler) {

@@ -96,10 +96,10 @@
       "specification": "docs/design/issue.md"
     },
     "issue.comments": {
-      "kind": "scaffold",
       "contract": "issue/comments.yaml",
-      "specification": "docs/standards/api.md",
-      "note": "Structure only; not exposed by either OpenAPI entry point. No API, adapter or persistence implemented."
+      "adapter": "backend/internal/business/issue/internal/adapter/http/comments.go",
+      "core": "backend/internal/business/issue/comment.go",
+      "specification": "docs/design/issue.md"
     },
     "issue.types": {
       "kind": "scaffold",
@@ -1011,6 +1011,35 @@
       "specification": "docs/design/issue.md",
       "consumers": [
         "frontend/miniapp/src/business/issue/IssueView.tsx"
+      ]
+    },
+    {
+      "operationId": "listIssueComments",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/repositories/{repositoryId}/issues/{id}/comments",
+      "owner": "issue.comments",
+      "adapter": "backend/internal/business/issue/internal/adapter/http/comments.go",
+      "handler": "ListIssueComments",
+      "core": "backend/internal/business/issue/comment.go",
+      "specification": "docs/design/issue.md",
+      "consumers": [
+        "frontend/miniapp/src/business/issue/IssueComments.tsx",
+        "frontend/miniapp/src/business/repository/PublicCollaboration.tsx"
+      ]
+    },
+    {
+      "operationId": "createIssueComment",
+      "audience": "public",
+      "method": "POST",
+      "path": "/api/v1/repositories/{repositoryId}/issues/{id}/comments",
+      "owner": "issue.comments",
+      "adapter": "backend/internal/business/issue/internal/adapter/http/comments.go",
+      "handler": "CreateIssueComment",
+      "core": "backend/internal/business/issue/comment.go",
+      "specification": "docs/design/issue.md",
+      "consumers": [
+        "frontend/miniapp/src/business/issue/IssueComments.tsx"
       ]
     },
     {
@@ -2771,6 +2800,13 @@
       "collection": "issues",
       "path": "/api/v1/repositories/{repositoryId}/issues",
       "owner": "issue",
+      "kind": "resource"
+    },
+    {
+      "entity": "IssueComment",
+      "collection": "comments",
+      "path": "/api/v1/repositories/{repositoryId}/issues/{id}/comments",
+      "owner": "issue.comments",
       "kind": "resource"
     },
     {

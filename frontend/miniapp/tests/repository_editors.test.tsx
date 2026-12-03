@@ -785,7 +785,9 @@ test("an interrupted label rename keeps its original target through a later deni
 
 test("issue assignment controls follow triage independently of authorship", async () => {
   for (const canTriage of [false, true]) {
-    let assigneeId = "";
+    const one = "11111111-1111-4111-8111-111111111111";
+    const two = "22222222-2222-4222-8222-222222222222";
+    let assigneeIds: string[] = [];
     let version = 1;
     const f = await fixture(
       async (request) => {
@@ -793,33 +795,101 @@ test("issue assignment controls follow triage independently of authorship", asyn
         if (request.method === "PATCH") {
           const body = await request.json();
           assert.equal(body.expectedVersion, version);
-          assigneeId = body.assigneeId;
+          assert.ok(Array.isArray(body.assigneeIds));
+          assigneeIds = body.assigneeIds;
           version++;
         }
-        return Response.json(item({ canEdit: false, assigneeId, version }));
+        return Response.json(
+          item({ canEdit: false, assigneeIds: canTriage ? assigneeIds : undefined, version }),
+        );
       },
       false,
       canTriage,
     );
     try {
       await f.click("問題");
-      for (const target of ["first", "second", ""]) {
+      for (const target of [[two, one], [two], []]) {
         await f.click("#1 測試項目");
         const editor = document.querySelector('[aria-label="問題編輯"]')!;
-        assert.equal(!!editor.querySelector('input[placeholder*="解除指派"]'), canTriage);
+        assert.equal(!!editor.querySelector('textarea[placeholder*="解除所有指派"]'), canTriage);
         if (!canTriage) {
           assert.equal(editor.querySelector('[aria-label="分類標籤"]'), null);
           assert.doesNotMatch(editor.textContent!, /所屬里程碑/);
           assert.doesNotMatch(editor.textContent!, /儲存變更/);
           break;
         }
-        await f.fill("負責人", target);
+        await f.fill("負責人", target.join("\n"));
         await f.click("儲存變更");
-        assert.equal(assigneeId, target);
+        assert.deepEqual(assigneeIds, [...target].sort());
       }
     } finally {
       await f.dispose();
     }
+  }
+});
+
+test("issue assignment omits unchanged sets, rejects invalid sets and compares a conflict before resubmission", async () => {
+  const first = "11111111-1111-4111-8111-111111111111",
+    second = "22222222-2222-4222-8222-222222222222";
+  let latest = [first, second];
+  let version = 1;
+  const writes: Array<{ assigneeIds?: string[]; expectedVersion: number }> = [];
+  const f = await fixture(
+    async (r) => {
+      if (!new URL(r.url).pathname.endsWith("/issues/" + id)) return;
+      if (r.method === "PATCH") {
+        const body = await r.json();
+        writes.push(body);
+        if (writes.length === 2) {
+          latest = [second];
+          version++;
+          return Response.json(
+            { error: { code: "conflict", message: "版本已變更" } },
+            { status: 409 },
+          );
+        }
+        version++;
+        if (body.assigneeIds) latest = body.assigneeIds;
+      }
+      return Response.json(item({ version, assigneeIds: latest }));
+    },
+    false,
+    true,
+  );
+  try {
+    await f.click("問題");
+    await f.click("#1 測試項目");
+    for (const invalid of [
+      first + "\n" + first,
+      "not-an-account",
+      Array.from({ length: 11 }, () => crypto.randomUUID()).join("\n"),
+    ]) {
+      await f.fill("負責人", invalid);
+      await f.click("儲存內容");
+      assert.equal(writes.length, 0);
+      assert.match(document.body.textContent!, /不重複的站內使用者 ID/);
+    }
+    await f.fill("負責人", second + "\n" + first);
+    await f.fill("標題", "更新標題");
+    await f.click("儲存內容");
+    assert.equal(Object.hasOwn(writes[0], "assigneeIds"), false);
+    await f.click("#1 測試項目");
+    await f.fill("負責人", first);
+    await f.click("儲存內容");
+    await f.click("重新讀取問題");
+    await f.click("放棄修改");
+    assert.match(document.body.textContent!, new RegExp("待新增：" + first));
+    assert.match(document.body.textContent!, new RegExp("待移除：" + second));
+    assert.equal(writes.length, 2);
+    await f.fill("負責人", first);
+    await f.click("儲存內容");
+    assert.deepEqual(
+      writes.map((w) => w.expectedVersion),
+      [1, 2, 3],
+    );
+    assert.deepEqual(latest, [first]);
+  } finally {
+    await f.dispose();
   }
 });
 

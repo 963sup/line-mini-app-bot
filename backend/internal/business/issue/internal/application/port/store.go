@@ -1,14 +1,12 @@
 package port
 
 import (
+	"context"
+	"errors"
+
 	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization"
 	"github.com/963sup/line-mini-app-bot/internal/business/issue"
 	"github.com/963sup/line-mini-app-bot/internal/business/repository"
-)
-
-import (
-	"context"
-	"errors"
 )
 
 var ErrUnavailable = errors.New("issue storage unavailable")
@@ -18,10 +16,12 @@ type (
 		ContentScope(context.Context, string, string) (repository.ContentScope, error)
 	}
 	Store interface {
+		ListComments(context.Context, repository.ContentScope, string, string, string) (issue.CommentPage, error)
+		CreateComment(context.Context, repository.ContentScope, string, string, string, string) (issue.Comment, error)
 		List(context.Context, repository.ContentScope, string, issue.Filter) (issue.Page, error)
 		Get(context.Context, repository.ContentScope, string, string) (issue.Issue, error)
 		Create(context.Context, repository.ContentScope, string, string, issue.Content) (issue.Issue, error)
-		RunUpdate(ctx context.Context, scope repository.ContentScope, id string, update func(UpdateWork) (issue.Issue, error)) (issue.Issue, error)
+		RunUpdate(ctx context.Context, scope repository.ContentScope, actor, id string, update func(UpdateWork) (issue.Issue, error)) (issue.Issue, error)
 	}
 )
 
@@ -43,6 +43,7 @@ func (s *Access) Scope(ctx context.Context, actor, repositoryID string) (reposit
 
 type UpdateWork interface {
 	CheckPermission(actor string, permission auth.RepositoryPermission) error
+	CheckAssignee(actor, target string) error
 	Current() (issue.Issue, error)
 	ValidateLabels([]string) error
 	ValidateMilestone(string) error

@@ -243,24 +243,24 @@ func TestCrossRepositoryClassification(t *testing.T) {
 
 	t.Run("assignment and close reason survive reload and reopen", func(t *testing.T) {
 		reason := "not_planned"
-		update := issuecontract.Update{Content: content, State: "completed", ExpectedVersion: classifiedIssue.Version, CloseReason: &reason, AssigneeID: &actor}
+		update := issuecontract.Update{Content: content, State: "completed", ExpectedVersion: classifiedIssue.Version, CloseReason: &reason, AssigneeIDs: &[]string{actor}}
 		outsider := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-		update.AssigneeID = &outsider
+		update.AssigneeIDs = &[]string{outsider}
 		if _, err := issues.Update(ctx, actor, local, work.ID, update); !errors.Is(err, issuecontract.ErrNotFound) {
 			t.Fatalf("ineligible assignment: %v", err)
 		}
-		update.AssigneeID = &actor
+		update.AssigneeIDs = &[]string{actor}
 		closed, err := issues.Update(ctx, actor, local, work.ID, update)
 		if err != nil {
 			t.Fatal(err)
 		}
 		stored, err := issues.Get(ctx, actor, local, work.ID)
-		if err != nil || stored.CloseReason != reason || stored.AssigneeID != actor {
+		if err != nil || stored.CloseReason != reason || !slices.Equal(stored.AssigneeIDs, []string{actor}) {
 			t.Fatalf("persisted closure: %+v %v", stored, err)
 		}
-		update.State, update.CloseReason, update.AssigneeID, update.ExpectedVersion = "open", nil, nil, closed.Version
+		update.State, update.CloseReason, update.AssigneeIDs, update.ExpectedVersion = "open", nil, nil, closed.Version
 		reopened, err := issues.Update(ctx, actor, local, work.ID, update)
-		if err != nil || reopened.CloseReason != "" || reopened.AssigneeID != actor {
+		if err != nil || reopened.CloseReason != "" || !slices.Equal(reopened.AssigneeIDs, []string{actor}) {
 			t.Fatalf("reopen: %+v %v", reopened, err)
 		}
 		history, err := root.Collection("repositories").Doc(local).Collection("issues").Doc(work.ID).Collection("changes").Doc(fmt.Sprint(reopened.Version)).Get(ctx)
@@ -446,13 +446,13 @@ func TestIssueAndMilestoneRoleRevocation(t *testing.T) {
 			t.Fatalf("current author: %+v %v", authored, err)
 		}
 	}
-	update := issuecontract.Update{Content: content, ExpectedVersion: item.Version, State: item.State, AssigneeID: &actor}
+	update := issuecontract.Update{Content: content, ExpectedVersion: item.Version, State: item.State, AssigneeIDs: &[]string{actor}}
 	if _, err := issues.Update(ctx, actor, rid, item.ID, update); !errors.Is(err, issuecontract.ErrNotFound) {
 		t.Fatalf("reader assigned issue: %v", err)
 	}
 	setRole("triage")
 	assigned, err := issues.Update(ctx, actor, rid, item.ID, update)
-	if err != nil || assigned.AssigneeID != actor || assigned.Version != item.Version+1 {
+	if err != nil || !slices.Equal(assigned.AssigneeIDs, []string{actor}) || assigned.Version != item.Version+1 {
 		t.Fatalf("triage assignment: %+v %v", assigned, err)
 	}
 	change := milestone.Update{Content: goalContent, State: "completed", ExpectedVersion: goal.Version}
@@ -1418,11 +1418,12 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 					}
 				}
 			}
-			if err := repocomposition.SeedTestCollaboration(t, ctx, store.client, store.channel, rid, colleague, authorizationdomain.RoleRead); err != nil {
+			if err := repocomposition.SeedTestCollaboration(t, ctx, store.client, store.channel, rid, colleague, authorizationdomain.RoleWrite); err != nil {
 				t.Fatal(err)
 			}
-			assignmentBody := func(target string, version int64) string {
-				return fmt.Sprintf(`{"title":"original","body":"","state":"open","expectedVersion":%d,"assigneeId":%q}`, version, target)
+			assignmentBody := func(targets []string, version int64) string {
+				values, _ := json.Marshal(targets)
+				return fmt.Sprintf(`{"title":"original","body":"","state":"open","expectedVersion":%d,"assigneeIds":%s}`, version, values)
 			}
 			getIssue := func() issuecontract.Issue {
 				t.Helper()
@@ -1433,12 +1434,12 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 				return value
 			}
 			assignPath := "issues/" + issue.ID
-			for _, target := range []string{owner, colleague, ""} {
+			for _, targets := range [][]string{{owner}, {colleague}, {}} {
 				before := getIssue()
-				call("PATCH", assignPath, assignmentBody(target, before.Version), tc.triage)
+				call("PATCH", assignPath, assignmentBody(targets, before.Version), tc.triage)
 				after := getIssue()
 				if tc.triage {
-					if after.AssigneeID != target || after.Version != before.Version+1 || after.CreatorID != owner {
+					if !slices.Equal(after.AssigneeIDs, targets) || after.Version != before.Version+1 || after.CreatorID != owner {
 						t.Fatalf("incorrect assignment: %+v", after)
 					}
 				} else {
@@ -1446,7 +1447,7 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 						t.Fatal("denied assignment changed issue")
 					}
 					// Exercise the next transition from the same starting state for every role.
-					_, err := issues.Update(ctx, owner, rid, issue.ID, issuecontract.Update{Content: issuecontract.Content{Title: "original"}, State: "open", ExpectedVersion: before.Version, AssigneeID: &target})
+					_, err := issues.Update(ctx, owner, rid, issue.ID, issuecontract.Update{Content: issuecontract.Content{Title: "original"}, State: "open", ExpectedVersion: before.Version, AssigneeIDs: &targets})
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -1517,7 +1518,7 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 				t.Fatal(err)
 			}
 			before := getIssue()
-			call("PATCH", assignPath, assignmentBody(colleague, before.Version), false)
+			call("PATCH", assignPath, assignmentBody([]string{colleague}, before.Version), false)
 			if err := repocomposition.SeedTestCollaboration(t, ctx, store.client, store.channel, rid, actor, ""); err != nil {
 				t.Fatal(err)
 			}
@@ -1579,7 +1580,7 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 			for _, path := range []string{"issues", "discussions", "discussions/" + topic.ID, "discussions/" + topic.ID + "/comments"} {
 				call("GET", path, "", false)
 			}
-			call("PATCH", assignPath, assignmentBody(owner, before.Version), false)
+			call("PATCH", assignPath, assignmentBody([]string{owner}, before.Version), false)
 			call("GET", assignPath, "", false)
 			if !reflect.DeepEqual(before, getIssue()) {
 				t.Fatal("revoked actor or target changed issue")
