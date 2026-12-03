@@ -46,10 +46,6 @@ type RecordQueries interface {
 	MonthlyReader
 }
 
-type CorrectionSubmitter interface {
-	ProposeCorrection(context.Context, string, attendanceentity.Correction, time.Time) (string, error)
-}
-
 type IdempotentCorrectionStore interface {
 	ProposeCorrectionOnce(context.Context, string, string, attendanceentity.Correction, time.Time) (string, error)
 }

@@ -2,6 +2,7 @@ package firestore
 
 import (
 	"context"
+	"github.com/google/uuid"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -35,7 +36,7 @@ func TestCorrectionReadAuthorizationMatrix(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	seed := func(actor, group string) string {
 		t.Helper()
-		id, err := store.ProposeCorrection(ctx, actor, attendanceentity.Correction{
+		id, err := store.ProposeCorrectionOnce(ctx, actor, uuid.NewString(), attendanceentity.Correction{
 			GroupID: group, Reason: "missed punch", RestConfirmed: true, Start: now.Add(-7 * time.Hour), End: now.Add(-time.Hour),
 		}, now)
 		if err != nil {

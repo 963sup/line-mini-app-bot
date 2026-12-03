@@ -23,21 +23,6 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// ProposeCorrection preserves the existing internal caller contract. New Web
-// submissions use ProposeCorrectionOnce so a lost response can be retried safely.
-func (s *Attendance) ProposeCorrection(ctx context.Context, user string, c attendanceentity.Correction, now time.Time) (_ string, err error) {
-	defer func() { err = translateError(err, attendanceentity.ErrCorrection) }()
-	return s.proposeCorrection(ctx, user, "", c, now)
-}
-
-func (s *Attendance) ProposeCorrectionOnce(ctx context.Context, user, key string, c attendanceentity.Correction, now time.Time) (_ string, err error) {
-	defer func() { err = translateError(err, attendanceentity.ErrCorrection) }()
-	if !attendancevalueobject.ValidCorrectionKey(key) {
-		return "", attendanceentity.ErrCorrection
-	}
-	return s.proposeCorrection(ctx, user, key, c, now)
-}
-
 type correctionReceipt struct {
 	Version      int    `firestore:"version"`
 	PayloadHash  string `firestore:"payloadHash"`
@@ -64,7 +49,11 @@ func correctionPayloadHash(c attendanceentity.Correction) (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
-func (s *Attendance) proposeCorrection(ctx context.Context, user, key string, c attendanceentity.Correction, now time.Time) (string, error) {
+func (s *Attendance) ProposeCorrectionOnce(ctx context.Context, user, key string, c attendanceentity.Correction, now time.Time) (_ string, err error) {
+	defer func() { err = translateError(err, attendanceentity.ErrCorrection) }()
+	if !attendancevalueobject.ValidCorrectionKey(key) {
+		return "", attendanceentity.ErrCorrection
+	}
 	hash, err := correctionPayloadHash(c)
 	if err != nil {
 		return "", err
@@ -76,34 +65,29 @@ func (s *Attendance) proposeCorrection(ctx context.Context, user, key string, c 
 	c.UserKey, c.CreatedAt = firestorekey.Encode(user), now
 	proposals := s.Client.Collection("channels").Doc(s.ChannelID).Collection("attendanceCorrectionRequests")
 	var ref *firestore.DocumentRef
-	var receipt *firestore.DocumentRef
-	if key != "" {
-		// Both paths are scoped by the authenticated user and channel. Never accept
-		// a caller-provided actor or proposal ID as the source of this scope.
-		receipt = s.user(user).Collection("attendanceCorrectionReceipts").Doc(firestorekey.Encode(key))
-	}
+	// Both paths are scoped by the authenticated user and channel. Never accept
+	// a caller-provided actor or proposal ID as the source of this scope.
+	receipt := s.user(user).Collection("attendanceCorrectionReceipts").Doc(firestorekey.Encode(key))
 	err = s.Client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
-		if receipt != nil {
-			prior, err := tx.Get(receipt)
-			if err == nil {
-				var stored correctionReceipt
-				if err := prior.DataTo(&stored); err != nil {
-					return err
-				}
-				if stored.Version != 1 || stored.PayloadHash != hash {
-					return attendanceentity.ErrIdempotencyConflict
-				}
-				if stored.CorrectionID == "" {
-					return attendanceentity.ErrCorrection
-				}
-				c.ID = stored.CorrectionID
-				// A committed receipt remains replayable after the record is revised or
-				// approved. It acknowledges the submission, not its current approval status.
-				return nil
-			}
-			if !isMissingCorrection(err) {
+		prior, err := tx.Get(receipt)
+		if err == nil {
+			var stored correctionReceipt
+			if err := prior.DataTo(&stored); err != nil {
 				return err
 			}
+			if stored.Version != 1 || stored.PayloadHash != hash {
+				return attendanceentity.ErrIdempotencyConflict
+			}
+			if stored.CorrectionID == "" {
+				return attendanceentity.ErrCorrection
+			}
+			c.ID = stored.CorrectionID
+			// A committed receipt remains replayable after the record is revised or
+			// approved. It acknowledges the submission, not its current approval status.
+			return nil
+		}
+		if !isMissingCorrection(err) {
+			return err
 		}
 		if ref == nil {
 			id, err := uuid.NewRandom()
@@ -133,10 +117,7 @@ func (s *Attendance) proposeCorrection(ctx context.Context, user, key string, c 
 		if err := tx.Create(ref, correctionDocumentFrom(c)); err != nil {
 			return err
 		}
-		if receipt != nil {
-			return tx.Create(receipt, correctionReceipt{Version: 1, PayloadHash: hash, CorrectionID: c.ID})
-		}
-		return nil
+		return tx.Create(receipt, correctionReceipt{Version: 1, PayloadHash: hash, CorrectionID: c.ID})
 	})
 	if err != nil {
 		return "", err

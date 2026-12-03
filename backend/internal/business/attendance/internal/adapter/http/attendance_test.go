@@ -30,7 +30,6 @@ type attendanceStub struct {
 	attendanceport.LeaveStore
 	attendanceport.DailyHeadcountReader
 	attendanceport.RecordQueries
-	attendanceport.CorrectionSubmitter
 	attendanceport.IdempotentCorrectionStore
 	attendanceport.CorrectionReader
 	attendanceport.ReviewerGroupReader

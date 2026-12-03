@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	attendancehttp "github.com/963sup/line-mini-app-bot/internal/business/attendance/internal/adapter/http"
+	"github.com/google/uuid"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -169,14 +170,14 @@ func TestAttendanceCorrectionRoundTrip(t *testing.T) {
 	}
 	sameTime := month.Add(10 * time.Hour)
 	fixtures := map[string]attendanceentity.Record{
-		"legacy-a":          {GroupID: "group", SchemaVersion: 2, ClockInAt: sameTime, ClockOutAt: sameTime.Add(time.Hour), RestConfirmed: true},
-		"legacy-b":          {GroupID: "group", SchemaVersion: 2, ClockInAt: sameTime, ClockOutAt: sameTime.Add(2 * time.Hour), RestConfirmed: true},
-		"legacy-c":          {GroupID: "group", SchemaVersion: 2, ClockInAt: sameTime, ClockOutAt: sameTime.Add(time.Hour), RestConfirmed: true},
-		"same-time-open":    {GroupID: "group", SchemaVersion: 2, ClockInAt: sameTime},
-		"cross-month":       {GroupID: "group", SchemaVersion: 2, ClockInAt: month.Add(-time.Hour), ClockOutAt: month.Add(time.Hour), RestConfirmed: true},
-		"open-before-month": {GroupID: "group", SchemaVersion: 2, ClockInAt: month.Add(-2 * time.Hour)},
-		"old-closed":        {GroupID: "group", SchemaVersion: 2, ClockInAt: month.AddDate(-1, 0, 0), ClockOutAt: month.AddDate(-1, 0, 0).Add(time.Hour)},
-		"other-group":       {GroupID: "group-b", SchemaVersion: 2, ClockInAt: sameTime, ClockOutAt: sameTime.Add(time.Hour)},
+		"same-time-a":       {GroupID: "group", SchemaVersion: 3, ClockInAt: sameTime, ClockOutAt: sameTime.Add(time.Hour), RestConfirmed: true},
+		"same-time-b":       {GroupID: "group", SchemaVersion: 3, ClockInAt: sameTime, ClockOutAt: sameTime.Add(2 * time.Hour), RestConfirmed: true},
+		"same-time-c":       {GroupID: "group", SchemaVersion: 3, ClockInAt: sameTime, ClockOutAt: sameTime.Add(time.Hour), RestConfirmed: true},
+		"same-time-open":    {GroupID: "group", SchemaVersion: 3, ClockInAt: sameTime},
+		"cross-month":       {GroupID: "group", SchemaVersion: 3, ClockInAt: month.Add(-time.Hour), ClockOutAt: month.Add(time.Hour), RestConfirmed: true},
+		"open-before-month": {GroupID: "group", SchemaVersion: 3, ClockInAt: month.Add(-2 * time.Hour)},
+		"old-closed":        {GroupID: "group", SchemaVersion: 3, ClockInAt: month.AddDate(-1, 0, 0), ClockOutAt: month.AddDate(-1, 0, 0).Add(time.Hour)},
+		"other-group":       {GroupID: "group-b", SchemaVersion: 3, ClockInAt: sameTime, ClockOutAt: sameTime.Add(time.Hour)},
 	}
 	for id, r := range fixtures {
 		r.IsOpen = r.ClockOutAt.IsZero()
@@ -187,7 +188,7 @@ func TestAttendanceCorrectionRoundTrip(t *testing.T) {
 	if _, err := s.user("employee").Collection("attendanceGroups").Doc(firestorekey.Encode("group-b")).Set(ctx, map[string]any{"groupID": "group-b"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.user("other-employee").Collection("attendance").Doc("other-employee-shift").Set(ctx, recordDocumentFrom(fixtures["legacy-a"])); err != nil {
+	if _, err := s.user("other-employee").Collection("attendance").Doc("other-employee-shift").Set(ctx, recordDocumentFrom(fixtures["same-time-a"])); err != nil {
 		t.Fatal(err)
 	}
 	count, err := s.DailyHeadcount(ctx, "group", month, month.AddDate(0, 0, 1))
@@ -197,6 +198,32 @@ func TestAttendanceCorrectionRoundTrip(t *testing.T) {
 	count, err = s.DailyHeadcount(ctx, "group-b", month, month.AddDate(0, 0, 1))
 	if err != nil || count != 1 {
 		t.Fatalf("second group headcount: %d %v", count, err)
+	}
+	// An unsupported ledger cannot supply totals, headcount or a recent/detail projection.
+	retiredUser := "retired-schema"
+	retiredRef := s.user(retiredUser).Collection("attendance").Doc("retired")
+	for _, version := range []int{0, 2, 4} {
+		record := fixtures["same-time-a"]
+		record.SchemaVersion = version
+		record.GroupID = "retired-group"
+		if _, err := retiredRef.Set(ctx, recordDocumentFrom(record)); err != nil {
+			t.Fatal(err)
+		}
+		if records, err := s.RecordsOverlappingMonth(ctx, retiredUser, record.GroupID, month); !errors.Is(err, attendanceport.ErrUnavailable) || len(records) != 0 {
+			t.Fatalf("schema %d monthly: %v %v", version, records, err)
+		}
+		if _, err := s.Record(ctx, retiredUser, record.GroupID, retiredRef.ID); !errors.Is(err, attendanceport.ErrUnavailable) {
+			t.Fatalf("schema %d detail: %v", version, err)
+		}
+		if _, err := s.RecentGroup(ctx, retiredUser, record.GroupID); !errors.Is(err, attendanceport.ErrUnavailable) {
+			t.Fatalf("schema %d recent: %v", version, err)
+		}
+		if _, err := s.DailyHeadcount(ctx, record.GroupID, month, month.AddDate(0, 0, 1)); !errors.Is(err, attendanceport.ErrUnavailable) {
+			t.Fatalf("schema %d headcount: %v", version, err)
+		}
+		if _, err := s.Record(ctx, retiredUser, "other-group", retiredRef.ID); !errors.Is(err, attendanceentity.ErrRecordNotFound) {
+			t.Fatalf("out-of-scope schema disclosed: %v", err)
+		}
 	}
 	page, err := s.GroupsPage(ctx, "employee", "", 1)
 	if err != nil || page.QueryMode != "indexed" || len(page.Items) != 1 || page.Items[0] != "group" || page.NextCursor == "" {
@@ -222,7 +249,7 @@ func TestAttendanceCorrectionRoundTrip(t *testing.T) {
 		}
 		cursor = page.NextCursor
 	}
-	if len(seen) != 7 || !seen["legacy-a"] || !seen["legacy-b"] || !seen["cross-month"] || !seen["open-before-month"] || seen["old-closed"] {
+	if len(seen) != 7 || !seen["same-time-a"] || !seen["same-time-b"] || !seen["cross-month"] || !seen["open-before-month"] || seen["old-closed"] {
 		t.Fatalf("incorrect month page set: %v", seen)
 	}
 	if _, err := s.RecordsPage(ctx, "another-employee", "group", month, cursor, 1); err != attendancedto.ErrInvalidCursor {
@@ -252,7 +279,7 @@ func TestAttendanceCorrectionRoundTrip(t *testing.T) {
 	if err != nil || len(recent) != 5 {
 		t.Fatalf("indexed recent: %d %v", len(recent), err)
 	}
-	if _, err := s.Record(ctx, "employee", "group-b", "legacy-a"); err != attendanceentity.ErrRecordNotFound {
+	if _, err := s.Record(ctx, "employee", "group-b", "same-time-a"); err != attendanceentity.ErrRecordNotFound {
 		t.Fatalf("cross-group detail accepted: %v", err)
 	}
 
@@ -294,7 +321,7 @@ func TestAttendanceCorrectionRoundTrip(t *testing.T) {
 		t.Fatal("supplement forged raw punch", err)
 	}
 	missing.Start, missing.End = start.Add(72*time.Hour), start.Add(80*time.Hour)
-	rejectID, err := s.ProposeCorrection(ctx, "missing-employee", missing, submittedAt)
+	rejectID, err := s.ProposeCorrectionOnce(ctx, "missing-employee", uuid.NewString(), missing, submittedAt)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -328,7 +355,7 @@ func TestAttendanceCorrectionRoundTrip(t *testing.T) {
 	if err != nil || details.Status != "rejected" || details.DecisionReason != "未提供出勤佐證" || details.ReviewedAt.IsZero() {
 		t.Fatalf("rejection evidence: %+v %v", details, err)
 	}
-	cancelID, err := s.ProposeCorrection(ctx, "missing-employee", missing, submittedAt)
+	cancelID, err := s.ProposeCorrectionOnce(ctx, "missing-employee", uuid.NewString(), missing, submittedAt)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -338,11 +365,11 @@ func TestAttendanceCorrectionRoundTrip(t *testing.T) {
 		t.Fatalf("cancel: %s %v", state, err)
 	}
 	missing.Start, missing.End = start.Add(96*time.Hour), start.Add(104*time.Hour)
-	firstID, err := s.ProposeCorrection(ctx, "missing-employee", missing, submittedAt)
+	firstID, err := s.ProposeCorrectionOnce(ctx, "missing-employee", uuid.NewString(), missing, submittedAt)
 	if err != nil {
 		t.Fatal(err)
 	}
-	secondID, err := s.ProposeCorrection(ctx, "missing-employee", missing, submittedAt)
+	secondID, err := s.ProposeCorrectionOnce(ctx, "missing-employee", uuid.NewString(), missing, submittedAt)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -385,7 +412,7 @@ func TestAttendanceCorrectionRoundTrip(t *testing.T) {
 		proposal := missing
 		proposal.GroupID = group
 		proposal.Start, proposal.End = start.Add(120*time.Hour), start.Add(128*time.Hour)
-		id, err := s.ProposeCorrection(ctx, "second-employee", proposal, submittedAt.Add(9*time.Hour))
+		id, err := s.ProposeCorrectionOnce(ctx, "second-employee", uuid.NewString(), proposal, submittedAt.Add(9*time.Hour))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -27,14 +27,14 @@ func (s *attendanceServer) ProposeAttendanceCorrection(w http.ResponseWriter, r 
 }
 
 func (s *attendanceServer) ApproveAttendanceCorrection(w http.ResponseWriter, r *http.Request, id string, _ publicapi.ApproveAttendanceCorrectionParams) {
-	s.correct(w, r, id, true, nil)
+	s.correct(w, r, id, true, "")
 }
 
-func (s *attendanceServer) correct(w http.ResponseWriter, r *http.Request, id string, approve bool, idempotencyKey *string) {
+func (s *attendanceServer) correct(w http.ResponseWriter, r *http.Request, id string, approve bool, idempotencyKey string) {
 	bot, app := s.bot, s.app
 
 	if bot == nil {
-		httptransport.WriteAPIError(w, 503, "not_configured", "出勤尚未啟用。")
+		httptransport.WriteRequestError(w, 503, "not_configured", "出勤尚未啟用。", false)
 		return
 	}
 	user, name, ok := app.Authenticate(w, r)
@@ -46,14 +46,14 @@ func (s *attendanceServer) correct(w http.ResponseWriter, r *http.Request, id st
 	var err error
 	if approve {
 		if !correctionIDPattern.MatchString(id) {
-			httptransport.WriteAPIError(w, 400, "invalid_input", "申請編號無效。")
+			httptransport.WriteRequestError(w, 400, "invalid_input", "申請編號無效。", false)
 			return
 		}
 		err = attendancecommand.ApproveCorrection(ctx, bot.store, user, id, time.Now().UTC())
 	} else {
 		media, _, e := mime.ParseMediaType(r.Header.Get("Content-Type"))
 		if e != nil || media != "application/json" {
-			httptransport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
+			httptransport.WriteRequestError(w, 415, "invalid_content_type", "請使用 JSON。", false)
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 16384)
@@ -61,37 +61,31 @@ func (s *attendanceServer) correct(w http.ResponseWriter, r *http.Request, id st
 		decoder.DisallowUnknownFields()
 		var body publicapi.CorrectionSubmission
 		if decoder.Decode(&body) != nil {
-			httptransport.WriteAPIError(w, 400, "invalid_input", "更正內容無效。")
+			httptransport.WriteRequestError(w, 400, "invalid_input", "更正內容無效。", false)
 			return
 		}
 		c := correctionInput(body)
 		c.ApplicantName = name
 		if decoder.Decode(new(any)) != io.EOF || (c.RecordID != "" && !correctionIDPattern.MatchString(c.RecordID)) || c.GroupID == "" || len(c.GroupID) > 128 || len(c.Breaks) > 100 {
-			httptransport.WriteAPIError(w, 400, "invalid_input", "更正內容無效。")
+			httptransport.WriteRequestError(w, 400, "invalid_input", "更正內容無效。", false)
 			return
 		}
 		if c.RecordID == "" && !bot.requireGroupMember(w, ctx, c.GroupID, user) {
 			return
 		}
-		var id string
-		key := optionalString(idempotencyKey)
-		if idempotencyKey == nil {
-			// Existing clients remain compatible; they have no cross-request retry guarantee.
-			id, err = bot.store.ProposeCorrection(ctx, user, c, time.Now().UTC())
-		} else {
-			if len(r.Header.Values("Idempotency-Key")) != 1 || !attendancevalueobject.ValidCorrectionKey(key) {
-				httptransport.WriteAPIError(w, 400, "invalid_idempotency_key", "重試識別碼無效。")
-				return
-			}
-			id, err = bot.store.ProposeCorrectionOnce(ctx, user, key, c, time.Now().UTC())
+		if !attendancevalueobject.ValidCorrectionKey(idempotencyKey) {
+			httptransport.WriteRequestError(w, 400, "invalid_idempotency_key", "重試識別碼無效。", false)
+			return
 		}
+		var id string
+		id, err = bot.store.ProposeCorrectionOnce(ctx, user, idempotencyKey, c, time.Now().UTC())
 		if err == nil {
 			httptransport.WriteJSON(w, 202, publicapi.CorrectionAccepted{Id: id, Status: publicapi.Accepted})
 			return
 		}
 	}
 	if errors.Is(err, attendanceentity.ErrIdempotencyConflict) {
-		httptransport.WriteAPIError(w, 409, "idempotency_conflict", "此重試識別碼已用於不同內容，請確認原申請後重新送出。")
+		httptransport.WriteRequestError(w, 409, "idempotency_conflict", "此重試識別碼已用於不同內容，請確認原申請後重新送出。", false)
 		return
 	}
 	if writeCorrectionError(w, err) {

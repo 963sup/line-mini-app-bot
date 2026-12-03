@@ -589,7 +589,7 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 				case "progress":
 					var page publicapi.ProjectReferencePage
 					call(t, creator, http.MethodGet, path+"/references", "", "", http.StatusOK, &page)
-					if len(page.Items) != 1 || page.Items[0].ItemStatus == nil || *page.Items[0].ItemStatus != "done" || page.Items[0].SourceState != "open" {
+					if len(page.Items) != 1 || page.Items[0].ItemStatus != "done" || page.Items[0].SourceState != "open" {
 						t.Fatalf("local progress changed the source state or did not persist: %+v", page)
 					}
 				}

@@ -1010,7 +1010,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Creator updates content and absolute completed quantity with expectedVersion; legacy status remains compatible */
+        /** Creator updates content and absolute completed quantity with expectedVersion */
         patch: operations["updateObject"];
         trace?: never;
     };
@@ -2144,7 +2144,7 @@ export interface components {
         APIError: {
             error: {
                 code: string;
-                /** @description Recovery guidance for this attempt: true means retain the original request and idempotency key; false permits editing after a first failed attempt. A later response cannot resolve an earlier unknown outcome. Missing on older servers or errors without recovery guidance. */
+                /** @description Recovery guidance for this attempt: true means retain the original request and idempotency key; false permits editing after a first failed attempt. A later response cannot resolve an earlier unknown outcome. When absent, the outcome is unknown; retain the original request and key. */
                 retrySameRequest?: boolean;
                 /**
                  * @description Optional reason for a Wiki conflict. The top-level error code remains conflict.
@@ -2227,7 +2227,7 @@ export interface components {
             canEdit: boolean;
             /** @description Sorted eligible assignee IDs. Omitted from the public audience projection. */
             assigneeIds?: string[];
-            /** @description Reason for closing. Absent for legacy closures without a recorded reason. */
+            /** @description Optional close reason. Omitted when no reason was selected or the issue is reopened. */
             closeReason?: string;
             author?: components["schemas"]["PublicAttribution"];
         };
@@ -2248,7 +2248,7 @@ export interface components {
             milestoneId?: string | null;
             /** @description Replace the set of assignees. Omit to keep the current set or send [] to clear it. */
             assigneeIds?: string[];
-            /** @description Reason for closing. Absent for legacy closures without a recorded reason. */
+            /** @description Optional close reason. Omitted when no reason was selected or the issue is reopened. */
             closeReason?: string;
         };
         IssuePage: {
@@ -2517,10 +2517,10 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             /**
-             * @description Derived from completedQuantity for managed work. For non_work this technical three-state value is retained only for compatibility; UI displays not applicable. Legacy records without progress retain their original status.
+             * @description Derived from the exact completed and total quantities for measured work. Omitted for unmeasured objects.
              * @enum {string}
              */
-            status: "not_started" | "in_progress" | "completed";
+            status?: "not_started" | "in_progress" | "completed";
             completedQuantity?: components["schemas"]["ObjectCompletedQuantity"];
             /** @description Parent Object in the same repository. Omit for a root Object. A current member may attach a new child to an existing parent regardless of its creator. The parent is fixed on creation. */
             parentId?: string;
@@ -2528,11 +2528,6 @@ export interface components {
             spaceId?: string;
             /** @description Whether the authenticated actor may edit this object. Creating a child uses repository creation permission, independent of this flag. Writes recheck authorization. */
             canEdit: boolean;
-            /**
-             * @description When converting a legacy object to work, prefill zero or the current draft quantity. Otherwise let the user enter the value.
-             * @enum {string}
-             */
-            workConversionDefault?: "zero" | "quantity";
             /** @description Whether stored progress must be reset before changing the type to non-work. */
             requiresProgressReset: boolean;
             /** @description Immutable template source, when instantiated. */
@@ -2576,11 +2571,6 @@ export interface components {
             /** @description Omitted preserves current value; empty string clears. Provenance only, not a uniqueness key. */
             materialCode?: string;
             quantity: components["schemas"]["ObjectQuantity"];
-            /**
-             * @description Optional legacy status. Work status is derived from completedQuantity; explicit contradictory status is rejected. Omission preserves historical status.
-             * @enum {string}
-             */
-            status?: "not_started" | "in_progress" | "completed";
             /** Format: int64 */
             expectedVersion: number;
             completedQuantity?: components["schemas"]["ObjectCompletedQuantity"];
@@ -2605,7 +2595,7 @@ export interface components {
             unit?: string;
             completedQuantity?: string;
             type?: string;
-            itemStatus?: components["schemas"]["ProjectItemStatus"];
+            itemStatus: components["schemas"]["ProjectItemStatus"];
             /**
              * @description Inspection controls for this reference. A new submission requires an empty inspection history and the server rechecks source access at write time.
              * @enum {string}
@@ -3893,7 +3883,7 @@ export interface components {
     parameters: {
         ProjectOwnerTypePath: string;
         ProjectOwnerIdPath: components["schemas"]["OwnerId"];
-        /** @description Project creation is deduplicated per verified actor, target owner and initial source repository (including no source). After an ambiguous result, retry the same key and normalized content in the same scope. The owner and legacy repository endpoints share the receipt for the same scope. Reusing the key there with different content returns 409 idempotency_conflict. */
+        /** @description Project creation is deduplicated per verified actor, target owner and initial source repository (including no source). After an ambiguous result, retry the same key and normalized content in the same scope. Reusing the key in that scope with different content returns 409 idempotency_conflict. */
         ProjectCreationKey: string;
     };
     requestBodies: never;
@@ -5446,9 +5436,9 @@ export interface operations {
     proposeAttendanceCorrection: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description Optional for existing clients. Same user/key/payload replays the original acceptance; different payload returns 409. Preserve this key across ambiguous failures. */
-                "Idempotency-Key"?: string;
+            header: {
+                /** @description Same user/key/payload replays the original acceptance; different payload returns 409. Preserve this key across ambiguous failures. */
+                "Idempotency-Key": string;
                 /** @description Required when authenticating with the session cookie. */
                 "X-CSRF-Token"?: string;
             };
@@ -8296,7 +8286,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Project creation is deduplicated per verified actor, target owner and initial source repository (including no source). After an ambiguous result, retry the same key and normalized content in the same scope. The owner and legacy repository endpoints share the receipt for the same scope. Reusing the key there with different content returns 409 idempotency_conflict. */
+                /** @description Project creation is deduplicated per verified actor, target owner and initial source repository (including no source). After an ambiguous result, retry the same key and normalized content in the same scope. Reusing the key in that scope with different content returns 409 idempotency_conflict. */
                 "Idempotency-Key": components["parameters"]["ProjectCreationKey"];
                 /** @description Required for Cookie Session writes; validated by the existing session authenticator. */
                 "X-CSRF-Token"?: string;

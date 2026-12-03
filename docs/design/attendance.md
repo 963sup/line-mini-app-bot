@@ -117,13 +117,13 @@ Attendance 管理打卡嘗試、出勤紀錄、補正與請假登記。群組提
 
 #### 補正請求與冪等性
 
-- 新版Web在 POST /api/v1/attendance/corrections 帶一個 Idempotency-Key UUID。一次已確認的payload與key在結果未知時保持不變，重試不能產生新key；更改表單才建立新的提交。key不含使用者或敏感資料。
+- Web在 POST /api/v1/attendance/corrections 帶一個 Idempotency-Key UUID。一次已確認的payload與key在結果未知時保持不變，重試不能產生新key；更改表單才建立新的提交。key不含使用者或敏感資料。
 
 - 伺服器以channel、已驗證本人與key隔離回執，對固定版本的業務payload做正規化雜湊。時間以UTC正規化，breaks順序保留，server ID／CreatedAt不參與。申請與最小回執同交易建立；交易可能重跑，但不能建立第二筆申請。
 
 - 空白、無效或重複header：400 invalid_idempotency_key。
 
-- 目標契約要求提交時提供 Idempotency-Key。缺少該欄位時回 400 invalid_idempotency_key。現行 API 尚接受省略。
+- 提交時須提供 Idempotency-Key。缺少該欄位時回 400 invalid_idempotency_key。
 
 - 提交回應 status=accepted 只表示申請已接收，不宣稱仍待審；目前狀態使用既有狀態查詢取得。申請本人與審核權限仍由後端決定，禁止自己核准；核准保留 expectedRevision／expectedEventSequence 與不可變audit驗證。回執不保存token，未確定保存政策前不擅自設定TTL。
 
