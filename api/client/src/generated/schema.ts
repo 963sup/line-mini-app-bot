@@ -684,7 +684,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List issues for a current repository member in descending shared-number order */
+        /** List readable repository issues in descending shared-number order */
         get: operations["listIssues"];
         put?: never;
         /** Create an open issue as a current member; shared repository number and idempotent creation */
@@ -702,7 +702,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read an issue as a current repository member */
+        /** Read an issue subject to repository visibility and the current audience */
         get: operations["getIssue"];
         put?: never;
         post?: never;
@@ -738,7 +738,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List member-visible discussions in descending shared-number order */
+        /** List readable repository discussions in descending shared-number order */
         get: operations["listDiscussions"];
         put?: never;
         /** Create a discussion as a current member using the shared repository number */
@@ -756,7 +756,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read a discussion as a current repository member */
+        /** Read a discussion subject to repository visibility and the current audience */
         get: operations["getDiscussion"];
         put?: never;
         post?: never;

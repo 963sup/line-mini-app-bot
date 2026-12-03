@@ -20,12 +20,20 @@ export function RepositoryInsightsView({ repositoryId }: { repositoryId: string 
   const displayTime = useDisplayTime();
   const { user, request } = useSession(),
     { run, cancel } = useLatestRequest();
-  const [data, setData] = useState<components["schemas"]["RepositoryStatistics"] | null>(null),
+  const [result, setResult] = useState<{
+      userId: string;
+      repositoryId: string;
+      counts: components["schemas"]["RepositoryStatistics"];
+    } | null>(null),
     [busy, setBusy] = useState(false),
     [status, setStatus] = useState("");
+  const data =
+    result && result.userId === user?.userId && result.repositoryId === repositoryId
+      ? result.counts
+      : null;
   const load = useCallback(() => {
     if (!user) return;
-    setData(null);
+    setResult(null);
     setBusy(true);
     setStatus("");
     void run(
@@ -39,12 +47,12 @@ export function RepositoryInsightsView({ repositoryId }: { repositoryId: string 
           { signal },
         ),
       (v) => {
-        setData(v);
+        setResult({ userId: user.userId, repositoryId, counts: v });
         setBusy(false);
         setStatus("");
       },
       (e) => {
-        setData(null);
+        setResult(null);
         setBusy(false);
         setStatus(errorMessage(e));
       },
@@ -83,10 +91,10 @@ export function RepositoryInsightsView({ repositoryId }: { repositoryId: string 
                 </CardHeader>
                 <CardContent>
                   <p
-                    aria-label={`${label}：${data[key]}`}
+                    aria-label={`${label}：${data[key] ?? "未提供"}`}
                     className="break-all text-2xl font-semibold tabular-nums sm:text-3xl"
                   >
-                    {data[key].toLocaleString("zh-TW")}
+                    {data[key]?.toLocaleString("zh-TW") ?? "未提供"}
                   </p>
                 </CardContent>
               </Card>

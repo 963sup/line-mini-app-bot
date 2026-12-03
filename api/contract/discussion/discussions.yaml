@@ -3,7 +3,7 @@
     "/api/v1/repositories/{repositoryId}/discussions": {
       "get": {
         "operationId": "listDiscussions",
-        "summary": "List member-visible discussions in descending shared-number order",
+        "summary": "List readable repository discussions in descending shared-number order",
         "security": [
           {
             "bearerAuth": []
@@ -161,7 +161,7 @@
     "/api/v1/repositories/{repositoryId}/discussions/{id}": {
       "get": {
         "operationId": "getDiscussion",
-        "summary": "Read a discussion as a current repository member",
+        "summary": "Read a discussion subject to repository visibility and the current audience",
         "security": [
           {
             "bearerAuth": []

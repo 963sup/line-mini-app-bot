@@ -3,7 +3,7 @@
     "/api/v1/repositories/{repositoryId}/issues": {
       "get": {
         "operationId": "listIssues",
-        "summary": "List issues for a current repository member in descending shared-number order",
+        "summary": "List readable repository issues in descending shared-number order",
         "security": [
           {
             "bearerAuth": []
@@ -174,7 +174,7 @@
     "/api/v1/repositories/{repositoryId}/issues/{id}": {
       "get": {
         "operationId": "getIssue",
-        "summary": "Read an issue as a current repository member",
+        "summary": "Read an issue subject to repository visibility and the current audience",
         "security": [
           {
             "bearerAuth": []

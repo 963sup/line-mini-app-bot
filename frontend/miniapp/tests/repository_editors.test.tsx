@@ -1081,6 +1081,35 @@ test("label and milestone controls follow repository moderation access", async (
   }
 });
 
+test("published statistics remain readable when the server predates linked project and total open counts", async () => {
+  const f = await workflowFixture(
+    <RepositoryInsightsView repositoryId={rid} />,
+    "",
+    async (request, next) => {
+      if (!new URL(request.url).pathname.endsWith("/statistics")) return next(request);
+      return Response.json({
+        repositoryId: rid,
+        openIssues: 5,
+        inProgressIssues: 2,
+        completedIssues: 0,
+        discussions: 0,
+        milestones: 0,
+        projects: 3,
+        observedAt: "2026-12-01T01:00:00Z",
+      });
+    },
+  );
+  try {
+    const stats = document.querySelector('[aria-label="儲存庫統計"]');
+    assert.ok(stats?.querySelector('[aria-label="所有開啟問題：未提供"]'));
+    assert.ok(stats?.querySelector('[aria-label="連結專案：未提供"]'));
+    assert.ok(stats?.querySelector('[aria-label="其中進行中：2"]'));
+    assert.ok(stats?.querySelector('[aria-label="已關閉問題：0"]'));
+  } finally {
+    await f.dispose();
+  }
+});
+
 for (const visible of [true, false]) {
   test(`repository statistics follow the selected repository and access: ${visible}`, async () => {
     const requests: string[] = [];
