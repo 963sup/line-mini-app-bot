@@ -3,7 +3,7 @@
   "info": {
     "title": "LINE MINI App API",
     "version": "1.0.0",
-    "description": "HTTP contract for MINI App identity and attendance. Preserve existing field casing, nullable arrays, legacy routes, complete monthly totals and idempotent correction semantics."
+    "description": "Public HTTP contract for the LINE MINI App and repository collaboration resources."
   },
   "servers": [
     {

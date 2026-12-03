@@ -362,8 +362,7 @@
       "handler": "ListAttendanceReviewerGroups",
       "core": "backend/internal/business/attendance/internal/domain/policy/review.go",
       "specification": "docs/design/attendance.md",
-      "consumers": [],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+      "consumers": []
     },
     {
       "operationId": "approveAttendanceCorrection",
@@ -377,8 +376,7 @@
       "specification": "docs/design/attendance.md",
       "consumers": [
         "frontend/miniapp/src/business/attendance/approvals/AttendanceApprovalsView.tsx"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+      ]
     },
     {
       "operationId": "rejectAttendanceCorrection",
@@ -392,8 +390,7 @@
       "specification": "docs/design/attendance.md",
       "consumers": [
         "frontend/miniapp/src/business/attendance/approvals/AttendanceApprovalsView.tsx"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+      ]
     },
     {
       "operationId": "getAttendanceCorrectionReview",
@@ -407,8 +404,7 @@
       "specification": "docs/design/attendance.md",
       "consumers": [
         "frontend/miniapp/src/business/attendance/approvals/AttendanceApprovalsView.tsx"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+      ]
     },
     {
       "operationId": "listAttendanceCorrections",
@@ -423,8 +419,7 @@
       "consumers": [
         "frontend/miniapp/src/business/attendance/corrections/AttendanceCorrectionsView.tsx",
         "frontend/miniapp/src/business/attendance/corrections/Requests.tsx"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+      ]
     },
     {
       "operationId": "proposeAttendanceCorrection",
@@ -439,8 +434,7 @@
       "consumers": [
         "frontend/miniapp/src/business/attendance/corrections/AttendanceCorrectionsView.tsx",
         "frontend/miniapp/src/business/attendance/corrections/Requests.tsx"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+      ]
     },
     {
       "operationId": "getAttendanceCorrectionStatus",
@@ -452,8 +446,7 @@
       "handler": "GetAttendanceCorrectionStatus",
       "core": "backend/internal/business/attendance/internal/domain/service/correction.go",
       "specification": "docs/design/attendance.md",
-      "consumers": [],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+      "consumers": []
     },
     {
       "operationId": "cancelAttendanceCorrection",
@@ -467,8 +460,7 @@
       "specification": "docs/design/attendance.md",
       "consumers": [
         "frontend/miniapp/src/business/attendance/corrections/Requests.tsx"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+      ]
     },
     {
       "operationId": "listOwnLeaveRequests",
@@ -482,8 +474,7 @@
       "specification": "docs/design/attendance.md",
       "consumers": [
         "frontend/miniapp/src/business/attendance/leave/AttendanceLeaveView.tsx"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+      ]
     },
     {
       "operationId": "submitLeaveRequest",
@@ -497,8 +488,7 @@
       "specification": "docs/design/attendance.md",
       "consumers": [
         "frontend/miniapp/src/business/attendance/leave/AttendanceLeaveView.tsx"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+      ]
     },
     {
       "operationId": "exchangeAttendanceLaunch",
@@ -512,8 +502,7 @@
       "specification": "docs/design/attendance.md",
       "consumers": [
         "frontend/miniapp/src/business/attendance/punch/AttendancePunchView.tsx"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+      ]
     },
     {
       "operationId": "submitAttendancePunch",
@@ -527,8 +516,7 @@
       "specification": "docs/design/attendance.md",
       "consumers": [
         "frontend/miniapp/src/business/attendance/punch/AttendancePunchView.tsx"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+      ]
     },
     {
       "operationId": "preflightAttendancePunch",
@@ -542,8 +530,7 @@
       "specification": "docs/design/attendance.md",
       "consumers": [
         "frontend/miniapp/src/business/attendance/punch/AttendancePunchView.tsx"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+      ]
     },
     {
       "operationId": "getAttendanceDailyHeadcount",
@@ -569,8 +556,7 @@
       "handler": "ListAttendanceGroups",
       "core": "backend/internal/business/attendance/internal/application/port/store.go",
       "specification": "docs/design/attendance.md",
-      "consumers": [],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+      "consumers": []
     },
     {
       "operationId": "listAttendanceGroupPage",
@@ -582,8 +568,7 @@
       "handler": "ListAttendanceGroupPage",
       "core": "backend/internal/business/attendance/internal/application/port/store.go",
       "specification": "docs/design/attendance.md",
-      "consumers": [],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+      "consumers": []
     },
     {
       "operationId": "getAttendanceMonthlyReport",
@@ -595,8 +580,7 @@
       "handler": "GetAttendanceMonthlyReport",
       "core": "backend/internal/business/attendance/internal/application/port/store.go",
       "specification": "docs/design/attendance.md",
-      "consumers": [],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+      "consumers": []
     },
     {
       "operationId": "getAttendanceMonthlySummary",
@@ -608,8 +592,7 @@
       "handler": "GetAttendanceMonthlySummary",
       "core": "backend/internal/business/attendance/internal/application/port/store.go",
       "specification": "docs/design/attendance.md",
-      "consumers": [],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+      "consumers": []
     },
     {
       "operationId": "listAttendanceRecords",
@@ -623,8 +606,7 @@
       "specification": "docs/design/attendance.md",
       "consumers": [
         "frontend/miniapp/src/business/attendance/records/AttendanceRecordsView.tsx"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+      ]
     },
     {
       "operationId": "getAttendanceRecord",
@@ -638,8 +620,7 @@
       "specification": "docs/design/attendance.md",
       "consumers": [
         "frontend/miniapp/src/business/attendance/corrections/AttendanceCorrectionsView.tsx"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+      ]
     },
     {
       "operationId": "listDiscussions",
@@ -891,8 +872,7 @@
       "handler": "GetCurrentUser",
       "core": "backend/internal/business/identity/internal/application/session/session.go",
       "specification": "docs/design/authorization.md",
-      "consumers": [],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+      "consumers": []
     },
     {
       "operationId": "getMiniAppConfig",
@@ -906,8 +886,7 @@
       "specification": "docs/design/authorization.md",
       "consumers": [
         "frontend/miniapp/src/identity/Session.tsx"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+      ]
     },
     {
       "operationId": "deleteSession",
@@ -921,8 +900,7 @@
       "specification": "docs/design/authorization.md",
       "consumers": [
         "frontend/miniapp/src/identity/Session.tsx"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+      ]
     },
     {
       "operationId": "createSession",
@@ -936,8 +914,7 @@
       "specification": "docs/design/authorization.md",
       "consumers": [
         "frontend/miniapp/src/identity/Session.tsx"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+      ]
     },
     {
       "operationId": "refreshSession",
@@ -951,8 +928,7 @@
       "specification": "docs/design/authorization.md",
       "consumers": [
         "frontend/miniapp/src/identity/Session.tsx"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+      ]
     },
     {
       "operationId": "listIssues",
@@ -1669,8 +1645,7 @@
         "frontend/miniapp/src/business/journal/Workspace.tsx",
         "frontend/miniapp/src/business/project/SourcePicker.tsx",
         "frontend/miniapp/src/business/repository/RepositoryContext.tsx"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+      ]
     },
     {
       "operationId": "getRepository",
@@ -1686,8 +1661,7 @@
         "frontend/miniapp/src/business/journal/Composer.tsx",
         "frontend/miniapp/src/business/project/SourcePicker.tsx",
         "frontend/miniapp/src/business/repository/RepositoryContext.tsx"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+      ]
     },
     {
       "operationId": "getRepositoryOverview",
@@ -2270,8 +2244,7 @@
       "specification": "docs/design/summary.md",
       "consumers": [
         "backend/internal/business/summary/internal/adapter/messaging/cloudtasks/queue.go"
-      ],
-      "consumerNote": "Existing consumers listed; empty means a retained public/legacy operation, not a new UI capability."
+      ]
     },
     {
       "operationId": "recoverDelivery",

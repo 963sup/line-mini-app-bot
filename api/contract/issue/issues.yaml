@@ -419,7 +419,7 @@
           "closeReason": {
             "type": "string",
             "pattern": "^(completed|not_planned)$",
-            "description": "Reason for closing. Absent for legacy closures without a recorded reason."
+            "description": "Optional close reason. Omitted when no reason was selected or the issue is reopened."
           },
           "author": {
             "$ref": "../identity/identity.yaml#/components/schemas/PublicAttribution"
@@ -507,7 +507,7 @@
           "closeReason": {
             "type": "string",
             "pattern": "^(completed|not_planned)$",
-            "description": "Reason for closing. Absent for legacy closures without a recorded reason."
+            "description": "Optional close reason. Omitted when no reason was selected or the issue is reopened."
           }
         }
       },
