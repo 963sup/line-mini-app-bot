@@ -10,10 +10,11 @@ import (
 	identity "github.com/963sup/line-mini-app-bot/internal/business/identity/composition"
 	membership "github.com/963sup/line-mini-app-bot/internal/business/membership/composition"
 	organization "github.com/963sup/line-mini-app-bot/internal/business/organization/composition"
+	repository "github.com/963sup/line-mini-app-bot/internal/business/repository/composition"
 )
 
 func registerAudit(mux *http.ServeMux, auth auditcomposition.Authenticator, db *firestore.Client, channel string, org *organization.Organization, members *membership.Membership) {
-	access := auditcomposition.Access{Affiliations: organization.AuditAffiliations}
+	access := auditcomposition.Access{Affiliations: organization.AuditAffiliations, Repositories: repository.OrganizationAuditRepositories}
 	if db != nil && org != nil && members != nil {
 		active := identity.ActiveAccountLookup(db)
 		access.Owner = func(tx *firestore.Transaction, root *firestore.DocumentRef, scope audit.Scope, actor string) (bool, error) {

@@ -125,6 +125,11 @@ func (r *Repositories) CreateRepository(ctx context.Context, actor, id, name, ow
 	return r.store.CreateRepository(ctx, actor, id, name, repoentity.OwnerType(ownerType), owner, slug)
 }
 
+// OrganizationAuditRepositories provides the owning repository references within the caller's transaction.
+func OrganizationAuditRepositories(tx *firestore.Transaction, root *firestore.DocumentRef, organizationID string) ([]*firestore.DocumentRef, error) {
+	return repodb.OrganizationAuditRepositories(tx, root, organizationID)
+}
+
 func SpaceReferenceName(tx *firestore.Transaction, channel *firestore.DocumentRef, repositoryID, id string) (string, error) {
 	return spacedb.ReferenceName(tx, channel, repositoryID, id)
 }

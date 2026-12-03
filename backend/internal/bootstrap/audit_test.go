@@ -109,6 +109,33 @@ func TestAuditHTTPRechecksOwnerAndEnterpriseAttachment(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
+		personal := root.Collection("repositories").NewDoc()
+		if _, err := personal.Set(ctx, map[string]any{"ownerId": org, "ownerType": "USER"}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := personal.Collection("changes").Doc("4").Set(ctx, map[string]any{
+			"action": "deleted", "repositoryId": personal.ID, "actorUserId": owner,
+			"ownerId": org, "ownerType": "ORGANIZATION", "previousStatus": "ACTIVE",
+			"status": "DELETED", "version": 4, "at": firestore.ServerTimestamp,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		checkRepositoryReceipts := func(want int) {
+			t.Helper()
+			response := call(owner, "GET", orgURL+"/audit-log?action=deleted", "", 200)
+			var page publicapi.AuditPage
+			if err := json.NewDecoder(response.Body).Decode(&page); err != nil || len(page.Events) != want {
+				t.Fatalf("repository audit receipts: %+v, want %d (%v)", page, want, err)
+			}
+		}
+		checkRepositoryReceipts(1)
+		if _, err := repo.Update(ctx, []firestore.Update{{Path: "ownerId", Value: "another-owner"}}); err != nil {
+			t.Fatal(err)
+		}
+		checkRepositoryReceipts(0)
+		if _, err := repo.Update(ctx, []firestore.Update{{Path: "ownerId", Value: org}}); err != nil {
+			t.Fatal(err)
+		}
 		subject := "U" + strings.ReplaceAll(uuid.NewString(), "-", "")
 		accounts := identity.NewLINEAccounts(db, "123")
 		disabledID, err := accounts.Resolve(ctx, subject)

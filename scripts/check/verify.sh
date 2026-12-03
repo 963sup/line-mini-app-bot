@@ -21,6 +21,8 @@ python3 scripts/test/test_release_gate.py
 python3 scripts/test/test_verification_evidence.py
 python3 scripts/test/test_worktree_snapshot.py
 python3 scripts/test/test_check_retry.py
+python3 scripts/test/test_affected.py
+python3 scripts/test/test_adaptive.py
 python3 scripts/test/test_miniapp_export.py
 pnpm --filter @repo/miniapp check
 pnpm --filter @repo/miniapp test

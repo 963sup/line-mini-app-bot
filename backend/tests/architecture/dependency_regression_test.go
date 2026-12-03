@@ -19,8 +19,7 @@ func TestUnregisteredBusinessContextBoundaries(t *testing.T) {
 		name, source, dependency string
 		denied                   bool
 	}{
-		{"HTTP entry cannot import foreign provider", "business/explore/internal/adapter/http", "business/weather/internal/adapter/cwa/forecast", true},
-		{"consumer cannot import source persistence", "business/journal/internal/adapter/firestore", "business/object/internal/adapter/firestore", true},
+		{"HTTP entry cannot import its own outgoing provider", "business/explore/internal/adapter/http", "business/explore/internal/adapter/cwa/forecast", true},
 		{"new domain cannot import another domain", "business/future/internal/domain", "business/repository/internal/domain/entity", true},
 		{"new application cannot import another use case", "business/future/internal/application", "business/project/internal/application", true},
 		{"existing unlisted domain cannot import another domain", "business/membership/internal/domain", "business/organization/internal/domain/entity", true},
@@ -28,12 +27,16 @@ func TestUnregisteredBusinessContextBoundaries(t *testing.T) {
 		{"wiki store port cannot import repository DTOs", "business/wiki/internal/application/port", "business/repository/internal/application/dto", true},
 		{"wiki store port cannot import the repository aggregate", "business/wiki/internal/application/port", "business/repository/internal/domain/entity", true},
 		{"approved issue label value", "business/issue/internal/domain/entity", "business/label", false},
-		{"known package cannot add another context", "business/issue/internal/domain/entity", "business/organization/internal/domain/entity", true},
+		{"known package cannot add an unapproved public contract", "business/issue/internal/domain/entity", "business/organization", true},
 		{"new domain cannot import LINE identifiers", "business/future/internal/domain", "platform/line/lineid", true},
 		{"new attendance domain package follows domain boundary", "business/attendance/internal/domain/calendar", "business/attendance/internal/domain/valueobject", false},
 		{"known core can use new domain package", "business/attendance/internal/application/query", "business/attendance/internal/domain/calendar", false},
 		{"domain cannot use application", "business/attendance/internal/domain/calendar", "business/attendance/internal/application/query", true},
 		{"same context remains local", "business/future/internal/application", "business/future/internal/domain", false},
+		{"new core package can use its own public contract", "business/future/internal/domain", "business/future", false},
+		{"public contract can expose its own domain value", "business/future", "business/future/internal/domain", false},
+		{"public contract cannot expose an application implementation", "business/future", "business/future/internal/application", true},
+		{"public contract cannot import a foreign implementation", "business/future", "business/project/internal/domain", true},
 		{"organization core takes owner qualification through a port", "business/organization/internal/application", "business/membership", true},
 		{"enterprise cannot borrow organization core errors", "business/enterprise/internal/application/command", "business/organization/internal/domain/entity", true},
 		{"enterprise owns its operation errors", "business/enterprise/internal/application/command", "business/enterprise/internal/domain", false},
@@ -58,7 +61,7 @@ func TestUnregisteredBusinessContextBoundaries(t *testing.T) {
 			cmd.Dir = filepath.Join(root, "tests", "architecture")
 			output, err := cmd.CombinedOutput()
 			if tc.denied {
-				boundaryViolation := strings.Contains(string(output), "unapproved cross-domain dependency") || strings.Contains(string(output), "imports outer layer")
+				boundaryViolation := strings.Contains(string(output), "constructs outgoing adapter") || strings.Contains(string(output), "imports outer layer") || strings.Contains(string(output), "imports non-core implementation")
 				if err == nil || !boundaryViolation {
 					t.Fatalf("expected boundary rejection, got %v:\n%s", err, output)
 				}
@@ -66,6 +69,48 @@ func TestUnregisteredBusinessContextBoundaries(t *testing.T) {
 				t.Fatalf("valid boundary rejected: %v\n%s", err, output)
 			}
 		})
+	}
+}
+
+// Private Go packages are rejected by the compiler even outside the core scanner.
+func TestBusinessInternalEnforcedByGo(t *testing.T) {
+	root := t.TempDir()
+	const module = "boundary-fixture"
+	const private = "internal/business/repository/internal/"
+	files := map[string]string{
+		"go.mod":                                                        "module " + module + "\n\ngo 1.27\n",
+		private + "adapter/firestore/store.go":                          "package firestore\n",
+		private + "domain/entity/repository.go":                         "package entity\ntype Repository struct{}\n",
+		"internal/business/repository/composition/probe.go":             "package composition\nimport _ \"" + module + "/" + private + "adapter/firestore\"\n",
+		"internal/business/journal/internal/adapter/firestore/probe.go": "package firestore\nimport _ \"" + module + "/" + private + "adapter/firestore\"\n",
+		"internal/business/issue/internal/adapter/http/probe.go":        "package httpadapter\nimport \"" + module + "/" + private + "domain/entity\"\nvar _ entity.Repository\n",
+	}
+	for path, content := range files {
+		target := filepath.Join(root, filepath.FromSlash(path))
+		if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(target, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	build := func(path string) (string, error) {
+		cmd := exec.CommandContext(t.Context(), "go", "build", path)
+		cmd.Dir = root
+		output, err := cmd.CombinedOutput()
+		return string(output), err
+	}
+	if output, err := build("./internal/business/repository/composition"); err != nil {
+		t.Fatalf("the owning module cannot import its adapter: %v\n%s", err, output)
+	}
+	for _, path := range []string{
+		"./internal/business/journal/internal/adapter/firestore",
+		"./internal/business/issue/internal/adapter/http",
+	} {
+		output, err := build(path)
+		if err == nil || !strings.Contains(output, "use of internal package "+module+"/"+private) {
+			t.Fatalf("expected Go internal visibility to reject %s: %v\n%s", path, err, output)
+		}
 	}
 }
 

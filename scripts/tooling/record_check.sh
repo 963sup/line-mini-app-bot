@@ -39,7 +39,7 @@ record_check() {
     printf 'command='
     printf '%q ' "$@"
     printf '\n'
-    for setting in FIRESTORE_TEST_PORT CANDIDATE_TEST_PORT MINIAPP_BROWSER_EXPORT LINE_PERF_BASELINE GO_ACCEPTANCE_TEST; do
+    for setting in VERIFY_RUNTIME VERIFY_PLAN FIRESTORE_TEST_PORT CANDIDATE_TEST_PORT MINIAPP_BROWSER_EXPORT LINE_PERF_BASELINE GO_ACCEPTANCE_TEST; do
       if [[ -v $setting ]]; then printf '%s=%q\n' "$setting" "${!setting}"; fi
     done
   } > "$attempt/command"

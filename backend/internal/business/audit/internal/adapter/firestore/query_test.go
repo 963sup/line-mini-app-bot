@@ -94,6 +94,13 @@ func TestEmulatorRepositoryReceiptsRequireBothOwnershipFacts(t *testing.T) {
 	}
 	owned := root.Collection("repositories").Doc("current")
 	other := root.Collection("repositories").Doc("foreign")
+	store.Repositories = func(tx *firestore.Transaction, _ *firestore.DocumentRef, ownerID string) ([]*firestore.DocumentRef, error) {
+		repository, err := tx.Get(owned)
+		if err != nil || repository.Data()["ownerId"] != ownerID {
+			return nil, err
+		}
+		return []*firestore.DocumentRef{owned}, nil
+	}
 	set(owned, map[string]any{"ownerType": "ORGANIZATION", "ownerId": scope.ID})
 	set(other, map[string]any{"ownerType": "ORGANIZATION", "ownerId": "other-org"})
 	for _, ref := range []*firestore.DocumentRef{owned, other} {

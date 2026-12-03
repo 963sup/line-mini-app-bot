@@ -59,6 +59,8 @@ Graphify 在儲存庫根目錄以 `scripts/tooling/run graphify update .` 建立
 
 專案以 `GRAPHIFY_NO_BACKUP=1` 關閉日期備份，只保留目前的圖與增量快取。更新會沿用先前建圖的範圍。若舊圖來自自訂抽取器或曾用 `extract --code-only`，清除該 checkout 的舊 `graphify-out/` 後，再從根目錄執行 `scripts/tooling/run graphify update .`。全新輸出目錄也會收錄可解析的 Markdown 標題與連結。若使用託管 Graphify 連接器，先核對查詢結果的 `commitSha`；本機未提交內容以 checkout 的 MCP 服務查核。
 
+更新目前工作樹的查詢索引可執行 `pnpm verify:index`。先解析 `.cache/context/current`，再從同一代的 `manifest.json`、`graph.json`、`snapshot.json` 與 `context.sqlite` 查詢。未提交內容以工作樹 tree 識別；正式提交後以新的 HEAD 核對。
+
 以 `query_graph` 或 `scripts/tooling/run graphify query SyncLINENavigation` 找到候選定義與呼叫。用 gopls 核對 Go 型別、引用與實作，再用 Repomix 讀取同一路徑的呼叫端或契約。記下工作樹版本、路徑與符號。來源變動後重新查詢或打包。Graphify 目前會略過含 `extends: ["//"]` 的 Turbo 子專案設定，任務依賴可從根目錄以 `scripts/tooling/run pnpm exec turbo run build --dry=json` 查核。
 
 從 `backend/` 執行 `../scripts/tooling/run gopls stats` 可載入工作區並填入 gopls 檔案快取。CLI 與專案 MCP 共用 `.cache/gopls` 及 Go 工具快取。MCP 先以 `go_workspace` 確認模組，再依問題使用 `go_search`、`go_file_context`、`go_symbol_references`、`go_diagnostics`。版本對應的完整操作指南由 `../scripts/tooling/run gopls mcp -instructions` 提供。[gopls 官方文件](https://go.dev/gopls/features/mcp)

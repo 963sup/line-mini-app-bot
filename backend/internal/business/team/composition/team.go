@@ -63,6 +63,12 @@ func MembershipParent(tx *firestore.Transaction, root *firestore.DocumentRef, id
 	return teamdb.MembershipParent(tx, root, id)
 }
 
+// ActiveOrganizationTeam reports whether a team currently belongs to the given organization.
+func ActiveOrganizationTeam(tx *firestore.Transaction, root *firestore.DocumentRef, organizationID, teamID string) (bool, error) {
+	kind, owner, active, err := teamdb.MembershipParent(tx, root, teamID)
+	return active && kind == "organization" && owner == organizationID, err
+}
+
 type RoomCatalog struct{ catalog teamdb.GroupCatalog }
 
 func (t *Team) Rooms(candidates func(*firestore.Transaction, *firestore.DocumentRef, string, string) ([]string, string, error)) *RoomCatalog {

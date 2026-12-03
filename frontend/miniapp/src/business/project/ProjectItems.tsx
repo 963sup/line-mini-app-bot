@@ -20,15 +20,14 @@ import { FieldGroup, FieldSet, FieldLegend, Field, FieldLabel } from "@/shared/u
 import { Inspections } from "./Inspections";
 import { issueStateLabels } from "../issue/stateLabels";
 import { SourcePicker } from "./SourcePicker";
+import { loadSourcePage, type SourceKind, type SourceOption } from "./sourceCatalog";
 
 type Project = components["schemas"]["Project"];
 type Reference = components["schemas"]["ProjectItem"];
 type Addition = components["schemas"]["ProjectItemAddition"];
 type ItemProgress = NonNullable<components["schemas"]["ProjectUpdate"]["itemProgress"]>;
 const progressLabels = { todo: "待辦", in_progress: "進行中", done: "完成" };
-type Kind = Addition["sourceType"] | "subobject";
-type Option = { id: string; title: string };
-const kinds: Record<Kind, string> = {
+const kinds: Record<SourceKind, string> = {
   object: "物件",
   subobject: "子物件",
   issue: "問題",
@@ -72,9 +71,9 @@ export function ProjectItems({
     parents = useLatestRequest(),
     write = useLatestRequest();
   const [items, setItems] = useState<Reference[]>([]),
-    [options, setOptions] = useState<Option[]>([]),
-    [objects, setObjects] = useState<Option[]>([]);
-  const [kind, setKind] = useState<Kind>("issue"),
+    [options, setOptions] = useState<SourceOption[]>([]),
+    [objects, setObjects] = useState<SourceOption[]>([]);
+  const [kind, setKind] = useState<SourceKind>("issue"),
     [parent, setParent] = useState(""),
     [choice, setChoice] = useState("");
   const [cursor, setCursor] = useState(""),
@@ -191,28 +190,11 @@ export function ProjectItems({
       setParentCursor("");
       setParentStatus("正在讀取父物件……");
       void parents.run(
-        (signal) =>
-          request(
-            (client, s) =>
-              client.GET("/api/v1/repositories/{repositoryId}/objects", {
-                signal: s,
-                params: {
-                  path: { repositoryId: sourceRepositoryId },
-                  query: { cursor: next || undefined },
-                },
-              }),
-            { signal },
-          ),
+        (signal) => loadSourcePage(request, signal, sourceRepositoryId, "object", next),
         (page) => {
           setObjects((previous) => [
             ...new Map(
-              [
-                ...(next ? previous : []),
-                ...page.items.map((item) => ({
-                  id: item.id,
-                  title: `${item.name} · ${item.quantity} ${item.unit}`,
-                })),
-              ].map((item) => [item.id, item]),
+              [...(next ? previous : []), ...page.items].map((item) => [item.id, item]),
             ).values(),
           ]);
           setParentCursor(page.nextCursor);
@@ -252,73 +234,7 @@ export function ProjectItems({
       setCatalogCursor("");
       setCatalogStatus(`正在讀取可收錄${kinds[kind]}……`);
       void catalog.run(
-        async (signal) => {
-          const query = { cursor: next || undefined },
-            repositoryId = sourceRepositoryId;
-          if (kind === "object") {
-            const page = await request(
-              (client, s) =>
-                client.GET("/api/v1/repositories/{repositoryId}/objects", {
-                  signal: s,
-                  params: { path: { repositoryId }, query },
-                }),
-              { signal },
-            );
-            return {
-              items: page.items.map((item) => ({
-                id: item.id,
-                title: `${item.name} · ${item.quantity} ${item.unit}`,
-              })),
-              nextCursor: page.nextCursor,
-            };
-          }
-          if (kind === "subobject") {
-            const page = await request(
-              (client, s) =>
-                client.GET("/api/v1/repositories/{repositoryId}/objects", {
-                  signal: s,
-                  params: { path: { repositoryId }, query: { ...query, parentId: parent } },
-                }),
-              { signal },
-            );
-            return {
-              items: page.items.map((item) => ({
-                id: item.id,
-                title: `${item.name} · ${item.quantity} ${item.unit}`,
-              })),
-              nextCursor: page.nextCursor,
-            };
-          }
-          if (kind === "discussion") {
-            const page = await request(
-              (client, s) =>
-                client.GET("/api/v1/repositories/{repositoryId}/discussions", {
-                  signal: s,
-                  params: { path: { repositoryId }, query },
-                }),
-              { signal },
-            );
-            return {
-              items: page.items.map((item) => ({ id: item.id, title: item.title })),
-              nextCursor: page.nextCursor,
-            };
-          }
-          const page = await request(
-            (client, s) =>
-              client.GET("/api/v1/repositories/{repositoryId}/issues", {
-                signal: s,
-                params: { path: { repositoryId }, query },
-              }),
-            { signal },
-          );
-          return {
-            items: page.items.map((item) => ({
-              id: item.id,
-              title: `#${item.number} ${item.title}`,
-            })),
-            nextCursor: page.nextCursor,
-          };
-        },
+        (signal) => loadSourcePage(request, signal, sourceRepositoryId, kind, next, parent),
         (page) => {
           setOptions((previous) => [
             ...new Map(
@@ -722,7 +638,7 @@ export function ProjectItems({
                   selecting.current = true;
                   catalog.cancel();
                   parents.cancel();
-                  setKind(value as Kind);
+                  setKind(value as SourceKind);
                   setParent("");
                   setChoice("");
                   setOptions([]);

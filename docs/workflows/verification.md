@@ -10,16 +10,26 @@
 3. 執行必要的共用檢查。
 4. 需要外部系統或裝置時，分開取得環境證據。
 
+開發時執行 `pnpm verify:adaptive`。它從本機相同工具環境的完整驗收證據比較逐檔內容，對相同輸入重用成功證據。Go 變更依目前套件的反向匯入及測試依賴選擇範圍；缺少有效基線、依賴解析失敗或未知路徑時執行全庫驗證。每次調用都重新檢查工作樹，包含未提交變更。加上 `--dry-run` 可預覽。
+
+`pnpm verify:index` 分別核對 HEAD、工作樹 Git tree 與索引產物雜湊，發布完整索引後才切換 current。正式驗收執行 `pnpm verify:full`；發布仍須通過 Release Gate。PR 優先讀取 base SHA 對應的 main push 成功證據，核對 GitHub run、來源 SHA、命令、成功結果、執行前後清冊與工具環境。本機錄證另核對包含日誌的校驗碼。缺少完整證據時執行全量。main push 強制全量驗證。
+
+手動選擇範圍時執行 `scripts/tooling/node.sh pnpm verify:changed --dry-run` 預覽選擇結果，移除 `--dry-run` 即執行。預設比對 HEAD 與目前工作樹，包含已暫存、未暫存及未追蹤檔案。可用 `--base <commit>` 指定比較起點，或重複使用 `--path <儲存庫相對路徑>` 限定本次檢查；指定路徑時，結果只涵蓋列出的範圍。
+
+Go 測試檔變更會執行所屬套件；一般 Go 檔變更另涵蓋預設建置組態下的反向匯入與測試匯入。API 產生器、dispatch 檢查與 Go 產生檔會觸發 `api:check`，套件仍存在時可追蹤已刪除的 Go 產生檔。`docs/` 下的 Markdown 會觸發文件檢查。遇到未涵蓋的路徑、刪除一般 Go 檔或無法定位套件時，執行完整驗證。
+
+要檢查本機相對於遠端主線的變更，可執行 `pnpm verify:changed --base origin/main`。舊指令 `pnpm verify` 與 `pnpm verify:affected` 分別是 `pnpm verify:full` 與 `pnpm verify:changed` 的相容別名。
+
 ### 完整儲存庫驗證
 
-本機在 Linux x86_64 安裝鎖檔依賴，依 [CI 設定](../../.github/workflows/check.yml)準備 QA Python 鎖檔內的 Schemathesis、Playwright，以及 Chromium 與系統依賴，並將該 Python 環境加入 PATH。從乾淨 checkout 執行 `pnpm verify`，依序驗證現行 API、工具腳本、前端型別與測試、靜態建置、Go 全套件 Firestore Emulator 與 Chromium、vet、build 及文件。GitHub Actions 的必要檢查 `check` 使用同一入口。
+本機在 Linux x86_64 安裝鎖檔依賴，依 [CI 設定](../../.github/workflows/check.yml)準備 QA Python 鎖檔內的 Schemathesis、Playwright，以及 Chromium 與系統依賴，並將該 Python 環境加入 PATH。從乾淨 checkout 執行 `pnpm verify:full`，依序驗證現行 API、工具腳本、前端型別與測試、靜態建置、Go 全套件 Firestore Emulator 與 Chromium、vet、build 及文件。GitHub Actions 的必要檢查 `check` 使用同一入口。
 
 在共享工作目錄交付固定 SHA 時，使用隔離 checkout 或 git archive 快照。需讀取 Git 歷史或索引的工具使用同一提交的 checkout；使用 archive 時必須配合同一提交的臨時 index 與快照工作樹。從該版鎖檔與來源重建所需產物，以原提交重現問題並以交付 SHA 驗證。記錄實際執行、跳過項目及工作樹狀態，本地與遠端結果分別留證。
 
 ### 契約差異與行為
 
 1. `pnpm api:check` 使用 Redocly、OpenAPI 生成器與契約測試驗證目前的規範與消費端。公開 API、內部 worker 與診斷 API 各自從本次提交產生型別並核對。
-2. `pnpm verify` 以同一次靜態建置輸出啟動本機 candidate，Schemathesis 直接讀取目前的多檔 OpenAPI 並驗證公開設定回應。單獨重跑可執行 `FRONTEND_DIR="$PWD/frontend/miniapp/out" bash scripts/test/check_candidate_contract.sh`，前置條件為成功的 MINI App 建置。預設埠 18081，可用 `CANDIDATE_TEST_PORT` 覆寫。其他操作依實際角色、測試身分、隔離資料及服務能力另選；candidate 只暴露有限路由。
+2. `pnpm verify:full` 以同一次靜態建置輸出啟動本機 candidate，Schemathesis 直接讀取目前的多檔 OpenAPI 並驗證公開設定回應。單獨重跑可執行 `FRONTEND_DIR="$PWD/frontend/miniapp/out" bash scripts/test/check_candidate_contract.sh`，前置條件為成功的 MINI App 建置。預設埠 18081，可用 `CANDIDATE_TEST_PORT` 覆寫。其他操作依實際角色、測試身分、隔離資料及服務能力另選；candidate 只暴露有限路由。
 3. 涉及資料所有權、重試或併發時，沿用本頁的 Firestore Emulator 與 Go 測試；涉及瀏覽器操作時傳入 `MINIAPP_BROWSER_EXPORT` 並確認相應子案例實際通過。錄證應包含 SHA、命令、命中操作或測試、退出碼、適用平台及未驗證範圍。
 
 [oasdiff](https://www.oasdiff.com/docs) · [Schemathesis CLI](https://schemathesis.readthedocs.io/en/stable/reference/cli/)
@@ -94,7 +104,7 @@ scripts/tooling/go.sh -C backend test -count=1 ./tests/architecture
 
 ## 整合證據
 
-`pnpm verify` 與直接執行 `bash scripts/check/verify.sh` 都會顯示執行中的指令與輸出，遇到失敗即停止。錄證目錄保留整體輸出、Go 套件清單與已產出的 Go JSON 測試事件。重用成功證據時須通過 `--check-evidence` 的日誌與來源清冊完整性檢查。缺少檢查碼的舊紀錄可供追溯，現行驗收須重新錄證。更新文件驗收狀態前，應核對命令所涵蓋的行為與具名通過事件，並在文件變更後重驗目前工作樹所需的證據。
+`pnpm verify:full` 與直接執行 `bash scripts/check/verify.sh` 都會顯示執行中的指令與輸出，遇到失敗即停止。錄證目錄保留整體輸出、Go 套件清單與已產出的 Go JSON 測試事件。重用成功證據時須通過 `--check-evidence` 的日誌與來源清冊完整性檢查。缺少檢查碼的舊紀錄可供追溯，現行驗收須重新錄證。更新文件驗收狀態前，應核對命令所涵蓋的行為與具名通過事件，並在文件變更後重驗目前工作樹所需的證據。
 
 - Firestore 案例必須確認 emulator 已啟動、目標 test 實際執行且沒有 skip。
 - LINE 驗證需區分 mock、測試 channel 與真實裝置。

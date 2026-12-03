@@ -147,9 +147,11 @@ Repository 定義統計所需的 IssueCounts。Issue 在呼叫端的交易內讀
 
 ### Repository 同交易讀取
 
-Repository 的團隊授權交易先經 Team 讀取當前管理範圍與啟用狀態，再經 Membership 讀取該範圍內的角色。Bootstrap 注入兩個資料所有者的讀取能力，Repository 的寫入 adapter 在同一筆既有交易中呼叫它們。交易與根文件參考屬於整合邊界，授權與寫入共用同一份交易讀取狀態。編號定位也沿用同一筆交易向 Issue 或 Discussion 核對資源歸屬。這兩段接線保留模組各自的資料所有權。[接線](../../backend/internal/bootstrap/repository.go) · [團隊授權測試](../../backend/internal/bootstrap/repository_team_grants_test.go) · [跨庫資源測試](../../backend/internal/bootstrap/repository_test.go)
+Repository 與 Project 都經 Team 的 `ActiveOrganizationTeam` 判定團隊是否啟用且隸屬指定組織。Repository 的團隊授權交易再經 Membership 讀取該範圍內的角色。Bootstrap 注入兩個資料所有者的讀取能力，Repository 的寫入 adapter 在同一筆既有交易中呼叫它們。交易與根文件參考屬於整合邊界，授權與寫入共用同一份交易讀取狀態。編號定位也沿用同一筆交易向 Issue 或 Discussion 核對資源歸屬。這兩段接線保留模組各自的資料所有權。 Audit 在同一筆查詢交易向 Repository 取得組織目前擁有的庫，再逐筆核對收據原始歸屬。[接線](../../backend/internal/bootstrap/repository.go) · [團隊授權測試](../../backend/internal/bootstrap/repository_team_grants_test.go) · [跨庫資源測試](../../backend/internal/bootstrap/repository_test.go)
 
 ## 邊界檢查
+
+業務模組的公開根套件可以公開自己的 Domain 型別。模組內的 Domain 與 Application 可以引用自己的公開契約，Go 編譯器檢查循環依賴。這兩個方向由通用規則檢查；跨領域公開契約仍需明確登錄。公開根套件、Domain 與 Application 均檢查序列化標籤及基礎設施依賴。 Go 編譯器負責攔截其他模組匯入私有 Adapter 或 Domain；依賴檢查仍負責公開契約、模組內層級與集合所有權。
 
 [邊界測試](../../backend/tests/architecture/dependency_test.go)掃描整個 `backend/` 的 Go 生產程式碼（含主程式與 CLI），依領域擁有者與 Domain／Application 依賴方向判定同領域核心套件；跨領域例外以該目錄下的套件路徑登錄。[回歸測試](../../backend/tests/architecture/dependency_regression_test.go)在暫存 Go module 執行同一支掃描器，驗證允許與拒絕案例。執行方式見[驗證流程](../workflows/verification.md#後端架構測試)。
 

@@ -91,12 +91,12 @@ function functions(tokens: string[]) {
 }
 
 export function checkDispatch(source: Source, operations: DispatchOperation[]) {
-  const repository = source("backend/internal/transport/http/api/repository_dispatch.gen.go");
+  const generatedDispatch = source("backend/internal/transport/http/api/static_dispatch.gen.go");
   const contract = tokens(
-    source("backend/internal/transport/http/api/contract.go") + "\n" + repository,
+    source("backend/internal/transport/http/api/contract.go") + "\n" + generatedDispatch,
   );
   const routes = functions(
-    tokens(source("backend/internal/transport/http/api/routes.go") + "\n" + repository),
+    tokens(source("backend/internal/transport/http/api/routes.go") + "\n" + generatedDispatch),
   );
   const generated = methods(
     declaration(
@@ -146,19 +146,10 @@ export function checkDispatch(source: Source, operations: DispatchOperation[]) {
         body.includes("public . Handle (") && body.includes(", routes )"),
         `Missing public route registration: ${name}`,
       );
-      const prefixes = [...body.matchAll(/strings \. HasPrefix \( path , "([^"]+)" \)/g)];
       for (const operation of publicOps.filter((operation) => members.has(operation.handler))) {
         const explicit = `public . Handle ( "${operation.method} ${operation.path}" , routes )`;
-        const dynamic =
-          prefixes.some((match) => operation.path.startsWith(match[1])) &&
-          [
-            "Spec ( )",
-            "spec . Paths . Map ( )",
-            "item . Operations ( )",
-            'public . Handle ( method + " " + path , routes )',
-          ].every((part) => body.includes(part));
         assert(
-          body.includes(explicit) || dynamic,
+          body.includes(explicit),
           `Missing capability public route: ${operation.operationId}`,
         );
       }

@@ -43,20 +43,21 @@ def verify(lines, packages):
 
 def check_filtered(lines, output, json_output, required_test=None):
     """Forward go test output while requiring evidence of an executed test."""
+    missing = set(required_test.splitlines()) if required_test else set()
     passed = False
     for line in lines:
         event = json.loads(line)
-        if (event.get("Test") and event.get("Action") == "pass"
-                and (not required_test or event["Test"] == required_test)):
+        if event.get("Test") and event.get("Action") == "pass":
+            missing.discard(event["Test"])
             passed = True
         if json_output:
             output.write(line)
         elif "Output" in event:
             output.write(event["Output"])
         output.flush()
+    if missing:
+        raise ValueError(f"Filtered run lacks a pass for {', '.join(sorted(missing))}")
     if not passed:
-        if required_test:
-            raise ValueError(f"Filtered run lacks a pass for {required_test}")
         raise ValueError("Filtered run has no passed test cases; check -run, build tags and prerequisites")
 
 

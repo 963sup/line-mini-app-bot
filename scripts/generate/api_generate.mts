@@ -12,7 +12,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cacheFirstProxy, inputFingerprint, publishOutputs } from "./api_generate_state.mts";
 
-import { repositoryDispatch } from "./repository_dispatch.mts";
+import { staticDispatch } from "./static_dispatch.mts";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const tempRoot = resolve(root, ".cache/tmp");
@@ -29,7 +29,7 @@ const outputs = [
   ["geolocation.ts", "api/client/src/generated/geolocation.ts"],
   ["schema.ts", "api/client/src/generated/schema.ts"],
   ["api.gen.go", "backend/internal/transport/http/api/generated/public/api.gen.go"],
-  ["repository_dispatch.gen.go", "backend/internal/transport/http/api/repository_dispatch.gen.go"],
+  ["static_dispatch.gen.go", "backend/internal/transport/http/api/static_dispatch.gen.go"],
   ["internal.gen.go", "backend/internal/transport/http/api/generated/worker/api.gen.go"],
 ] as const;
 
@@ -89,8 +89,8 @@ function generate() {
       join(temporary, "geolocation.ts"),
     ]);
     writeFileSync(
-      join(temporary, "repository_dispatch.gen.go"),
-      repositoryDispatch(
+      join(temporary, "static_dispatch.gen.go"),
+      staticDispatch(
         readFileSync(join(snapshot, "api/contract/capabilities.json"), "utf8"),
         readFileSync(join(temporary, "api.gen.go"), "utf8"),
       ),

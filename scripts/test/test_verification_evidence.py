@@ -46,6 +46,18 @@ class VerificationEvidence(unittest.TestCase):
             check_filtered(events, out, raw)
             self.assertEqual(out.getvalue(), expected)
 
+    def test_filtered_run_requires_every_listed_test(self):
+        def check(first, second):
+            events = [{"Test": name, "Action": action} for name, action in
+                      [("TestA", first), ("TestB", second), ("TestB/sub", "pass")] if action]
+            check_filtered(map(json.dumps, events), io.StringIO(), False, "TestA\nTestB\n")
+
+        check("pass", "pass")
+        for first, second, missing in [("pass", None, "TestB"), (None, "pass", "TestA"),
+                                       ("pass", "skip", "TestB")]:
+            with self.subTest(first=first, second=second), self.assertRaisesRegex(ValueError, missing):
+                check(first, second)
+
     def test_evidence_retains_failed_and_successful_attempts(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

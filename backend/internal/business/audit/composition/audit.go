@@ -18,12 +18,13 @@ type Authenticator = governancehttp.Authenticator
 type Access struct {
 	Owner        func(*firestore.Transaction, *firestore.DocumentRef, audit.Scope, string) (bool, error)
 	Affiliations func(*firestore.Transaction, *firestore.DocumentRef, string) (map[string]time.Time, error)
+	Repositories func(*firestore.Transaction, *firestore.DocumentRef, string) ([]*firestore.DocumentRef, error)
 }
 
 func Register(mux *http.ServeMux, auth Authenticator, db *firestore.Client, channel string, access Access) {
 	handler := audithttp.Handler{Auth: auth}
-	if db != nil && access.Owner != nil {
-		handler.Store = auditdb.Store{DB: db, Channel: channel, Authorize: access.Owner, Affiliations: access.Affiliations}
+	if db != nil && access.Owner != nil && access.Repositories != nil {
+		handler.Store = auditdb.Store{DB: db, Channel: channel, Authorize: access.Owner, Affiliations: access.Affiliations, Repositories: access.Repositories}
 	}
 	httpapi.RegisterAudit(mux, handler)
 }

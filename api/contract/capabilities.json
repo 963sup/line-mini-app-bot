@@ -604,7 +604,7 @@
       "specification": "docs/design/discussion.md",
       "consumers": [
         "frontend/miniapp/src/business/discussion/DiscussionView.tsx",
-        "frontend/miniapp/src/business/project/ProjectItems.tsx",
+        "frontend/miniapp/src/business/project/sourceCatalog.ts",
         "frontend/miniapp/src/business/repository/PublicCollaboration.tsx"
       ]
     },
@@ -912,7 +912,7 @@
       "specification": "docs/design/issue.md",
       "consumers": [
         "frontend/miniapp/src/business/issue/IssueView.tsx",
-        "frontend/miniapp/src/business/project/ProjectItems.tsx",
+        "frontend/miniapp/src/business/project/sourceCatalog.ts",
         "frontend/miniapp/src/business/repository/PublicCollaboration.tsx"
       ]
     },
@@ -1221,7 +1221,7 @@
         "frontend/miniapp/src/business/journal/WorkContext.tsx",
         "frontend/miniapp/src/business/object/Children.tsx",
         "frontend/miniapp/src/business/object/useObjectEditor.tsx",
-        "frontend/miniapp/src/business/project/ProjectItems.tsx"
+        "frontend/miniapp/src/business/project/sourceCatalog.ts"
       ]
     },
     {

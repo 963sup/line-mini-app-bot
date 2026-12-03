@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: checks-${{ github.ref }}
@@ -30,7 +31,9 @@ jobs:
           scripts/tooling/go.sh -C backend mod download
       - name: Verify native graph, source bundle and Go workspace through MCP
         run: |
-          scripts/tooling/run graphify update .
+          scripts/tooling/node.sh pnpm verify:index
+          mkdir -p graphify-out
+          cp .cache/context/current/graph.json graphify-out/graph.json
           scripts/tooling/run uv run --script scripts/test/check_local_mcp.py --analysis-only
 
   check:
@@ -53,9 +56,27 @@ jobs:
           "$RUNNER_TEMP/browser/bin/pip" install -r scripts/setup/qa-requirements.txt
           "$RUNNER_TEMP/browser/bin/playwright" install --with-deps chromium
           echo "$RUNNER_TEMP/browser/bin" >> "$GITHUB_PATH"
+      - name: Load verification evidence from the successful base push
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # Only the base repository's successful main push may seed PR verification.
+          base_run=$(gh api -X GET 'repos/{owner}/{repo}/actions/workflows/check.yml/runs' \
+            -f branch=main -f event=push -f status=success -f head_sha="$BASE_SHA" -F per_page=1 \
+            --jq '.workflow_runs[] | [.id,.run_attempt] | @tsv') || base_run=
+          if [[ -n "$base_run" ]]; then
+            read -r run_id attempt <<< "$base_run"
+            destination=$(mktemp -d "$RUNNER_TEMP/base-evidence.XXXXXXXX")
+            if gh run download "$run_id" --name "verification-$run_id-$attempt" --dir "$destination"; then
+              echo "VERIFY_BASE_EVIDENCE=$destination" >> "$GITHUB_ENV"
+              echo "VERIFY_BASE_SHA=$BASE_SHA" >> "$GITHUB_ENV"
+            fi
+          fi
       - name: Verify repository
         id: verify
-        run: pnpm verify
+        run: pnpm verify:${{ github.event_name == 'push' && 'full' || 'adaptive' }}
       - name: Retain verification evidence
         if: ${{ always() && steps.verify.outcome != 'skipped' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

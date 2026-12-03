@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode, type FormEven
 import { isPositiveQuantity } from "@/business/object/quantity";
 import { RepositoryTarget } from "../repository/RepositoryTarget";
 import { Evidence, ObjectTemplatePreparation, type Review } from "./ObjectTemplatePreparation";
+import { removeDraftBranch, templateTree } from "./templateTree";
 import type { components } from "@repo/api-client";
 import { useSession } from "@/identity/Session";
 import { rejectedAttempt, useLatestRequest, errorMessage } from "@/shared/http/lifecycle";
@@ -37,27 +38,6 @@ type Attempt = { key: string } & (
 );
 const initial = (): Creation => ({ name: "", nodes: [{ id: "root", name: "" }] });
 
-// Parent links define the hierarchy; source order only orders siblings.
-function treeRows(nodes: Creation["nodes"], folded: string[] = []) {
-  type Node = Creation["nodes"][number];
-  const children = new Map<string, Node[]>();
-  for (const node of nodes) {
-    const parent = node.parentId || "";
-    const siblings = children.get(parent) ?? [];
-    siblings.push(node);
-    children.set(parent, siblings);
-  }
-  const rows: { node: Node; depth: number; hasChildren: boolean }[] = [];
-  function visit(parent: string, depth: number) {
-    for (const node of children.get(parent) ?? []) {
-      rows.push({ node, depth, hasChildren: children.has(node.id) });
-      if (!folded.includes(node.id)) visit(node.id, depth + 1);
-    }
-  }
-  visit("", 0);
-  return rows;
-}
-
 function TreeRow({ depth, children }: { depth: number; children: ReactNode }) {
   return (
     <li style={{ marginInlineStart: Math.min(depth, 6) * 16 }} className="min-w-0 py-1">
@@ -75,15 +55,6 @@ type NodePatch = Partial<
 
 function updateNode(nodes: Creation["nodes"], id: string, patch: NodePatch) {
   return nodes.map((node) => (node.id === id ? { ...node, ...patch } : node));
-}
-
-function removeDraftBranch(nodes: Creation["nodes"], id: string) {
-  const removed = new Set([id]);
-  while (true) {
-    const before = removed.size;
-    for (const node of nodes) if (node.parentId && removed.has(node.parentId)) removed.add(node.id);
-    if (before === removed.size) return nodes.filter((node) => !removed.has(node.id));
-  }
 }
 
 // Only input, request lifecycle and navigation live here. Go validates and creates the tree.
@@ -257,28 +228,10 @@ export function ObjectTemplates({ onApplied }: Props) {
   const nameTooLong = (name: string) => Array.from(name.trim()).length > 120;
   const draftTooLong = draft.nodes.some((node) => nameTooLong(node.name));
   const snapshot = items.find((item) => item.id === selected);
+  const planTree = templateTree(plan?.nodes ?? []);
   const byID = new Map(plan?.nodes.map((node) => [node.id, node]));
-  function isRemoved(id: string): boolean {
-    for (
-      let node = byID.get(id);
-      node;
-      node = node.parentId ? byID.get(node.parentId) : undefined
-    ) {
-      if (excluded.includes(node.id)) return true;
-    }
-    return false;
-  }
-  function descendantsOf(id: string) {
-    return (
-      plan?.nodes.filter((node) => {
-        for (let parent = node.parentId; parent; parent = byID.get(parent)?.parentId) {
-          if (parent === id) return true;
-        }
-        return false;
-      }) ?? []
-    );
-  }
-  const retained = plan?.nodes.filter((node) => !isRemoved(node.id)) ?? [];
+  const removedIDs = planTree.branchIDs(excluded);
+  const retained = plan?.nodes.filter((node) => !removedIDs.has(node.id)) ?? [];
   const canApply =
     !!targetRepository &&
     retained.length > 0 &&
@@ -302,6 +255,7 @@ export function ObjectTemplates({ onApplied }: Props) {
     setDraft((previous) => ({ ...previous, nodes: [...previous.nodes, child] }));
   }
   const visibleNodes = creating ? draft.nodes : (snapshot?.nodes ?? []);
+  const visibleRows = templateTree(visibleNodes).rows(folded);
   return (
     <>
       <PagePanel
@@ -447,9 +401,12 @@ export function ObjectTemplates({ onApplied }: Props) {
                     onChange={setTargetRepository}
                     disabled={busy || uncertain}
                   />
-                  {treeRows(plan.nodes).map(({ node, depth }) => {
-                    const removed = isRemoved(node.id);
-                    const descendants = descendantsOf(node.id);
+                  {planTree.rows().map(({ node, depth }) => {
+                    const removed = removedIDs.has(node.id);
+                    const branch = planTree.branchIDs([node.id]);
+                    const descendants = plan.nodes.filter(
+                      ({ id }) => id !== node.id && branch.has(id),
+                    );
                     const invalidQuantity =
                       !removed &&
                       !!node.quantity?.trim() &&
@@ -597,7 +554,7 @@ export function ObjectTemplates({ onApplied }: Props) {
                     </h3>
                   )}
                   <ul aria-label="範本內容">
-                    {treeRows(visibleNodes, folded).map(({ node, depth, hasChildren }) => {
+                    {visibleRows.map(({ node, depth, hasChildren }) => {
                       const index = review?.result.candidateIndexByNode?.[node.id];
                       const candidate =
                         index === undefined ? undefined : review?.result.candidates[index];

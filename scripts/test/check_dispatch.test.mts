@@ -7,14 +7,20 @@ import { checkDispatch, type DispatchOperation } from "../contract/check_dispatc
 const root = resolve(import.meta.dirname, "../..");
 const contract = "backend/internal/transport/http/api/contract.go";
 const routes = "backend/internal/transport/http/api/routes.go";
-const repository = "backend/internal/transport/http/api/repository_dispatch.gen.go";
+const generatedDispatch = "backend/internal/transport/http/api/static_dispatch.gen.go";
 const generated = "backend/internal/transport/http/api/generated/public/api.gen.go";
 const operations: DispatchOperation[] = JSON.parse(
   readFileSync(resolve(root, "api/contract/capabilities.json"), "utf8"),
 ).operations;
 const original = new Map(
   [
-    ...new Set([contract, routes, repository, generated, ...operations.map((op) => op.adapter)]),
+    ...new Set([
+      contract,
+      routes,
+      generatedDispatch,
+      generated,
+      ...operations.map((op) => op.adapter),
+    ]),
   ].map((path) => [path, readFileSync(resolve(root, path), "utf8")]),
 );
 
@@ -52,7 +58,11 @@ scenario("comments and formatting", (change) => {
     "type contractServer struct {",
     "type /* struct docs */ contractServer\nstruct {",
   );
-  change(routes, "IdentityServer: handler", "IdentityServer /* bound capability */ :\n handler");
+  change(
+    generatedDispatch,
+    "IdentityServer: handler",
+    "IdentityServer /* bound capability */ :\n handler",
+  );
 });
 scenario(
   "missing embedded interface",
@@ -65,17 +75,17 @@ scenario(
   "a comment cannot replace an interface declaration",
   (change) => {
     const declaration = original
-      .get(contract)
+      .get(generatedDispatch)
       ?.match(/type IdentityServer interface \{[\s\S]*?\n\}/)?.[0];
     assert(declaration);
-    change(contract, declaration, `/* ${declaration} */`);
+    change(generatedDispatch, declaration, `/* ${declaration} */`);
   },
   /Missing Go interface/,
 );
 scenario(
   "a string cannot replace an interface method",
   (change) => {
-    change(contract, `\t${method}\n`, "");
+    change(generatedDispatch, `\t${method}\n`, "");
     change(
       contract,
       "type contractServer struct {",
@@ -87,16 +97,16 @@ scenario(
 scenario(
   "generated signature mismatch",
   (change) => {
-    change(contract, method, "GetMiniAppConfig(w http.ResponseWriter, r string)");
+    change(generatedDispatch, method, "GetMiniAppConfig(w http.ResponseWriter, r string)");
   },
   /signature mismatch/,
 );
 scenario(
   "mixed adapter owner",
   (change) => {
-    change(contract, `\t${method}\n`, "");
+    change(generatedDispatch, `\t${method}\n`, "");
     change(
-      repository,
+      generatedDispatch,
       "type RepositoryServer interface {",
       `type RepositoryServer interface {\n${method}`,
     );
@@ -107,7 +117,7 @@ scenario(
   "a string cannot replace a handler binding",
   (change) => {
     change(
-      routes,
+      generatedDispatch,
       "routes := routeHandler(contractServer{IdentityServer: handler})",
       'example := "routeHandler ( contractServer { IdentityServer : handler } )"; _ = example; routes := routeHandler(contractServer{})',
     );
@@ -117,7 +127,11 @@ scenario(
 scenario(
   "missing public route",
   (change) => {
-    change(routes, 'public.Handle("GET /api/v1/miniapp/config", routes)', "// route removed");
+    change(
+      generatedDispatch,
+      'public.Handle("GET /api/v1/miniapp/config", routes)',
+      "// route removed",
+    );
   },
   /public route/,
 );

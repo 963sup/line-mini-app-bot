@@ -46,9 +46,6 @@ func projectAccess(client *firestore.Client, channel string, organizations *orgc
 			})
 		},
 		OrganizationScope: orgcomposition.ResourceScope, EnterpriseScope: enterprisecomposition.ResourceScope,
-		OrganizationTeam: func(tx *firestore.Transaction, root *firestore.DocumentRef, org, team string) (bool, error) {
-			kind, owner, active, err := teamcomposition.MembershipParent(tx, root, team)
-			return active && kind == "organization" && owner == org, err
-		},
+		OrganizationTeam: teamcomposition.ActiveOrganizationTeam,
 	}
 }

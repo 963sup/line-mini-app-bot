@@ -20,10 +20,11 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def reusable(directory, head):
+def reusable(directory, head, tree, versions):
     try:
         manifest = json.loads((directory / "manifest.json").read_text())
-        return (manifest["head"] == head and manifest["builder"] == digest(Path(__file__))
+        return (manifest["worktreeHead"] == head and manifest["tree"] == tree
+                and manifest["versions"] == versions and manifest["builder"] == digest(Path(__file__))
                 and all(digest(directory / name) == manifest["digests"][name] for name in ARTIFACTS))
     except (OSError, ValueError, KeyError):
         return False
@@ -34,6 +35,12 @@ def build(source, stage, head):
         subprocess.run([RUN, *args], cwd=directory, stdout=output, check=True)
 
     tool("repomix", "--style", "json", "--output", stage / "snapshot.json")
+    # Graphify namespaces its content-addressed AST cache by extractor version.
+    ast = BASE / "graphify-ast"
+    ast.mkdir(exist_ok=True)
+    cache = source / "graphify-out/cache"
+    cache.mkdir(parents=True, exist_ok=True)
+    (cache / "ast").symlink_to(ast, target_is_directory=True)
     tool("graphify", "update", ".")
     shutil.copyfile(source / "graphify-out/graph.json", stage / "graph.json")
     backend = source / "backend"
@@ -86,23 +93,52 @@ def build(source, stage, head):
     (stage / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
 
+def worktree():
+    # A private Git index captures staged, unstaged and non-ignored new files
+    # without changing the developer's index or creating a branch.
+    with tempfile.TemporaryDirectory() as temp:
+        env = {**os.environ, "GIT_INDEX_FILE": str(Path(temp) / "index")}
+        def git(*args):
+            return subprocess.check_output(["git", *args], cwd=ROOT, env=env, text=True).strip()
+        head = git("rev-parse", "HEAD")
+        # Start with the real index so force-added files and staged removals
+        # have the same membership as the user's checkout.
+        index = Path(subprocess.check_output(["git", "rev-parse", "--path-format=absolute", "--git-path", "index"],
+                                                 cwd=ROOT, text=True).strip())
+        shutil.copyfile(index, env["GIT_INDEX_FILE"])
+        git("add", "-A", "--", ".")
+        return head, git("write-tree")
+
+
 def main():
     BASE.mkdir(parents=True, exist_ok=True)
     with (BASE / "refresh.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+        head, tree = worktree()
+        versions = {tool: subprocess.check_output([RUN, tool, flag], cwd=ROOT, text=True).strip()
+                    for tool, flag in (("repomix", "--version"), ("graphify", "--version"), ("gopls", "version"))}
         current = BASE / "current"
-        if reusable(current, head):
+        if reusable(current, head, tree, versions):
             print("Verified", current.resolve())
             return
         with tempfile.TemporaryDirectory() as temp:
             source = Path(temp) / "source"
             subprocess.run(["git", "clone", "--shared", "--no-checkout", "--quiet", ROOT, source], check=True)
-            subprocess.run(["git", "checkout", "--quiet", "--detach", head], cwd=source, check=True)
+            revision = head
+            committed = subprocess.check_output(["git", "rev-parse", head + "^{tree}"], cwd=source, text=True).strip()
+            if committed != tree:
+                revision = subprocess.check_output(
+                    ["git", "-c", "user.name=Verification", "-c", "user.email=verification@localhost",
+                     "commit-tree", tree, "-p", head, "-m", "Index working tree"], cwd=source, text=True).strip()
+            subprocess.run(["git", "checkout", "--quiet", "--detach", revision], cwd=source, check=True)
             stage = Path(tempfile.mkdtemp(prefix="generation-", dir=BASE))
             try:
-                build(source, stage, head)
-                if not reusable(stage, head):
+                build(source, stage, revision)
+                manifest_path = stage / "manifest.json"
+                manifest = json.loads(manifest_path.read_text())
+                manifest.update(worktreeHead=head, tree=tree, versions=versions)
+                manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
+                if not reusable(stage, head, tree, versions) or worktree() != (head, tree):
                     raise ValueError("Generation verification failed")
                 pointer = BASE / ".current-next"
                 pointer.unlink(missing_ok=True)

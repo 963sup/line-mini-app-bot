@@ -22,6 +22,7 @@ type Store struct {
 	Channel      string
 	Authorize    AuthorizeOwner
 	Affiliations func(*firestore.Transaction, *firestore.DocumentRef, string) (map[string]time.Time, error)
+	Repositories func(*firestore.Transaction, *firestore.DocumentRef, string) ([]*firestore.DocumentRef, error)
 }
 
 // List checks current ownership in the same transaction as the receipt reads.
@@ -70,7 +71,7 @@ func (s Store) projectPage(tx *firestore.Transaction, root *firestore.DocumentRe
 	}
 	var candidates []audit.Event
 	for origin, attached := range scopes {
-		queries, err := sources(tx, root, origin)
+		queries, err := s.sources(tx, root, origin)
 		if err != nil {
 			return nil, err
 		}
@@ -93,7 +94,7 @@ type receiptSource struct {
 	collection string
 }
 
-func sources(tx *firestore.Transaction, root *firestore.DocumentRef, scope audit.Scope) ([]receiptSource, error) {
+func (s Store) sources(tx *firestore.Transaction, root *firestore.DocumentRef, scope audit.Scope) ([]receiptSource, error) {
 	membership := root.Collection("membershipAudits").Where("resourceType", "==", scope.Kind).Where("resourceId", "==", scope.ID)
 	resource := root.Collection(scope.Kind + "s").Doc(scope.ID)
 	result := []receiptSource{{query: membership, timestamp: "at"}, {query: resource.Collection("governanceDenials").Query, timestamp: "at", collection: "governanceDenials"}}
@@ -106,16 +107,16 @@ func sources(tx *firestore.Transaction, root *firestore.DocumentRef, scope audit
 	}
 	// An organization's log includes only repositories it currently owns. Each
 	// source receipt must independently attest ownership at the time of change.
-	repos, err := tx.Documents(root.Collection("repositories").Where("ownerId", "==", scope.ID).Select("ownerType")).GetAll()
+	if s.Repositories == nil {
+		return result, nil
+	}
+	repos, err := s.Repositories(tx, root, scope.ID)
 	if err != nil {
 		return nil, err
 	}
 	for _, repo := range repos {
-		if repo.Data()["ownerType"] != "ORGANIZATION" {
-			continue
-		}
 		for _, c := range []struct{ name, at string }{{"changes", "at"}, {"teamGrantChanges", "committedAt"}, {"collaborationAudits", "committedAt"}} {
-			result = append(result, receiptSource{query: repo.Ref.Collection(c.name).Query, timestamp: c.at, repository: repo.Ref.ID, collection: c.name})
+			result = append(result, receiptSource{query: repo.Collection(c.name).Query, timestamp: c.at, repository: repo.ID, collection: c.name})
 		}
 	}
 	return result, nil

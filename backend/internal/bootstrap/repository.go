@@ -87,11 +87,11 @@ func repositoryDependencies(client *firestore.Client, channel string, owners *or
 		TeamCandidates:             teamcomposition.RepositoryTeamCandidates,
 		RepositoryTeams:            access.ActorTeams,
 		OrganizationTeamRole: func(tx *firestore.Transaction, root *firestore.DocumentRef, organizationID, teamID, actor string) (bool, string, error) {
-			kind, owner, active, err := teamcomposition.MembershipParent(tx, root, teamID)
-			if err != nil || !active || kind != "organization" || owner != organizationID {
+			eligible, err := teamcomposition.ActiveOrganizationTeam(tx, root, organizationID, teamID)
+			if err != nil || !eligible {
 				return false, "", err
 			}
-			role, err := members.TeamRole(tx, root, teamID, kind, owner, actor)
+			role, err := members.TeamRole(tx, root, teamID, "organization", organizationID, actor)
 			return true, role, err
 		},
 		CheckResourceLocation: func(tx *firestore.Transaction, root *firestore.DocumentRef, ref repository.NumberedResource) error {
