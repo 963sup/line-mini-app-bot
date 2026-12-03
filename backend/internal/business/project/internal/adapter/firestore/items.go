@@ -4,6 +4,7 @@ import (
 	projectcontract "github.com/963sup/line-mini-app-bot/internal/business/project"
 	projectApplicationPort "github.com/963sup/line-mini-app-bot/internal/business/project/internal/application/port"
 	projectDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/project/internal/domain/entity"
+	"github.com/963sup/line-mini-app-bot/internal/platform/writeoutcome"
 )
 
 import (
@@ -270,5 +271,5 @@ func (s *Store) ChangeItem(ctx context.Context, r projectApplicationPort.Scope, 
 	if err != nil {
 		return result, err
 	}
-	return s.Get(ctx, r, pid)
+	return writeoutcome.AfterCommit(s.Get(ctx, r, pid))
 }

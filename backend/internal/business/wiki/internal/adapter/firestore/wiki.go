@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/963sup/line-mini-app-bot/internal/business/identity"
+	"github.com/963sup/line-mini-app-bot/internal/platform/writeoutcome"
 	"strconv"
 	"strings"
 	"time"
@@ -228,5 +229,5 @@ func (s *Store) WriteWiki(ctx context.Context, r repository.ContentScope, target
 	if err != nil {
 		return wikimodel.Page{}, err
 	}
-	return s.GetWiki(ctx, r, target.Actor, id)
+	return writeoutcome.AfterCommit(s.GetWiki(ctx, r, target.Actor, id))
 }

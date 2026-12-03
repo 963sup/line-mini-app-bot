@@ -8,6 +8,7 @@ import (
 	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization"
 	"github.com/963sup/line-mini-app-bot/internal/business/identity"
 	"github.com/963sup/line-mini-app-bot/internal/business/milestone"
+	"github.com/963sup/line-mini-app-bot/internal/platform/writeoutcome"
 	"strconv"
 	"time"
 
@@ -221,7 +222,7 @@ func (s *Store) CreateMilestone(ctx context.Context, r repository.ContentScope, 
 	if err != nil {
 		return result, err
 	}
-	return s.GetMilestone(ctx, r, actor, id)
+	return writeoutcome.AfterCommit(s.GetMilestone(ctx, r, actor, id))
 }
 
 type milestoneChange struct {
@@ -273,7 +274,7 @@ func (s *Store) UpdateMilestone(ctx context.Context, r repository.ContentScope, 
 	if err != nil {
 		return result, err
 	}
-	return s.GetMilestone(ctx, r, actor, id)
+	return writeoutcome.AfterCommit(s.GetMilestone(ctx, r, actor, id))
 }
 
 func (s *Store) readMilestones(ctx context.Context, r repository.ContentScope, actor string, read func(*firestore.Transaction, bool) error) error {

@@ -93,7 +93,8 @@ func WriteResourceError(w http.ResponseWriter, status int, code, message string,
 	if os.Getenv("DEV_ERROR_DETAILS") == "1" {
 		message = err.Error()
 	}
-	WriteRequestError(w, status, code, message, retrySameRequest)
+	var committed interface{ WriteCommitted() }
+	WriteRequestError(w, status, code, message, retrySameRequest || errors.As(err, &committed))
 }
 
 // Log only server failures and allowlisted metadata. Error messages may contain

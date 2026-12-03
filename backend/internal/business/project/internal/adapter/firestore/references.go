@@ -6,6 +6,7 @@ import (
 	projectApplicationDto "github.com/963sup/line-mini-app-bot/internal/business/project/internal/application/dto"
 	projectApplicationPort "github.com/963sup/line-mini-app-bot/internal/business/project/internal/application/port"
 	projectDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/project/internal/domain/entity"
+	"github.com/963sup/line-mini-app-bot/internal/platform/writeoutcome"
 )
 
 import (
@@ -254,7 +255,7 @@ func (s *Store) ChangeReference(ctx context.Context, r projectApplicationPort.Sc
 	if err != nil {
 		return result, err
 	}
-	return s.Get(ctx, r, pid)
+	return writeoutcome.AfterCommit(s.Get(ctx, r, pid))
 }
 
 // ReferencePresent rechecks owner and creator in the same read transaction.

@@ -6,6 +6,7 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/business/issue"
 	"github.com/963sup/line-mini-app-bot/internal/business/label"
 	"github.com/963sup/line-mini-app-bot/internal/business/repository"
+	"github.com/963sup/line-mini-app-bot/internal/platform/writeoutcome"
 )
 
 import (
@@ -298,7 +299,7 @@ func (s *Store) Create(ctx context.Context, repo repository.ContentScope, actorI
 		return result, err
 	}
 	// Replays return the same identity/number and its current persisted snapshot.
-	return s.Get(ctx, repo, actorID, reference.ResourceID)
+	return writeoutcome.AfterCommit(s.Get(ctx, repo, actorID, reference.ResourceID))
 }
 
 type change struct {
@@ -328,7 +329,7 @@ func (s *Store) RunUpdate(ctx context.Context, scope repository.ContentScope, ac
 	if err != nil {
 		return issue.Issue{}, err
 	}
-	return s.Get(ctx, scope, actor, id)
+	return writeoutcome.AfterCommit(s.Get(ctx, scope, actor, id))
 }
 
 type updateWork struct {

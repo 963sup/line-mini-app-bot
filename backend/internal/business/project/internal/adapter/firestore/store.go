@@ -6,6 +6,7 @@ import (
 	projectApplicationDto "github.com/963sup/line-mini-app-bot/internal/business/project/internal/application/dto"
 	projectApplicationPort "github.com/963sup/line-mini-app-bot/internal/business/project/internal/application/port"
 	projectDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/project/internal/domain/entity"
+	"github.com/963sup/line-mini-app-bot/internal/platform/writeoutcome"
 )
 
 import (
@@ -364,7 +365,7 @@ func (s *Store) Create(ctx context.Context, r projectApplicationPort.Scope, acto
 	if err != nil {
 		return result, err
 	}
-	return s.Get(ctx, r, id)
+	return writeoutcome.AfterCommit(s.Get(ctx, r, id))
 }
 
 type projectChange struct {
@@ -408,7 +409,7 @@ func (s *Store) RunUpdate(ctx context.Context, r projectApplicationPort.Scope, i
 	if err != nil {
 		return result, err
 	}
-	return s.Get(ctx, r, id)
+	return writeoutcome.AfterCommit(s.Get(ctx, r, id))
 }
 
 type projectUpdateWork struct {

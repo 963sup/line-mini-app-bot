@@ -5,6 +5,7 @@ import (
 	repoapp "github.com/963sup/line-mini-app-bot/internal/business/repository/internal/application"
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/internal/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
+	"github.com/963sup/line-mini-app-bot/internal/platform/writeoutcome"
 )
 
 import (
@@ -58,7 +59,7 @@ func (s *repositoryServer) UpdateRepositoryAddress(w http.ResponseWriter, r *htt
 	}
 	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || media != "application/json" {
-		httptransport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
+		httptransport.WriteRequestError(w, 415, "invalid_content_type", "請使用 JSON。", false)
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
@@ -68,7 +69,7 @@ func (s *repositoryServer) UpdateRepositoryAddress(w http.ResponseWriter, r *htt
 	}
 	address, err := repositoryentity.NewAddress(input.Address.CountryCode, input.Address.PostalCode, input.Address.AddressLine)
 	if err != nil || !repositoryentity.ValidID(id) {
-		httptransport.WriteAPIError(w, 400, "invalid_input", "地址內容無效。")
+		httptransport.WriteRequestError(w, 400, "invalid_input", "地址內容無效。", false)
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
@@ -92,7 +93,7 @@ func (s *repositoryServer) RenameRepository(w http.ResponseWriter, r *http.Reque
 	}
 	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || media != "application/json" {
-		httptransport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
+		httptransport.WriteRequestError(w, 415, "invalid_content_type", "請使用 JSON。", false)
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
@@ -120,7 +121,7 @@ func (s *repositoryServer) SetRepositoryArchive(w http.ResponseWriter, r *http.R
 	}
 	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || media != "application/json" {
-		httptransport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
+		httptransport.WriteRequestError(w, 415, "invalid_content_type", "請使用 JSON。", false)
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
@@ -322,6 +323,9 @@ func (s *repositoryServer) read(w http.ResponseWriter, r *http.Request, id, curs
 func (s *repositoryServer) deliverRepository(w http.ResponseWriter, r *http.Request, ctx context.Context, actor, id string) {
 	writeProtectedRead(w, r, s.auth, actor, func() (publicapi.Repository, error) {
 		value, err := s.service.Get(ctx, actor, id)
+		if r.Method != http.MethodGet {
+			return writeoutcome.AfterCommit(view(value), err)
+		}
 		return view(value), err
 	})
 }
@@ -347,7 +351,7 @@ func writeError(w http.ResponseWriter, err error) bool {
 	}
 	switch {
 	case errors.Is(err, repositoryentity.ErrNotFound):
-		httptransport.WriteServiceError(w, 404, "not_found", "找不到此空間。", err)
+		httptransport.WriteResourceError(w, 404, "not_found", "找不到此空間。", err, false)
 	case errors.Is(err, repositoryentity.ErrCursor):
 		httptransport.WriteServiceError(w, 400, "invalid_cursor", "分頁已失效，請重新查詢。", err)
 	case errors.Is(err, repositoryentity.ErrInput):
@@ -375,7 +379,7 @@ func (s *repositoryServer) writeGovernance(w http.ResponseWriter, r *http.Reques
 	}
 	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || media != "application/json" {
-		httptransport.WriteAPIError(w, 415, "invalid_content_type", "請使用 JSON。")
+		httptransport.WriteRequestError(w, 415, "invalid_content_type", "請使用 JSON。", false)
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
