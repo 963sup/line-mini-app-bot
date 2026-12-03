@@ -59,10 +59,6 @@ func (i *Invitations) Invite(ctx context.Context, actor, event, organization, ha
 	return i.service.Invite(ctx, actor, event, organization, handle)
 }
 
-func (i *Invitations) InviteRepository(ctx context.Context, actor, event, repo, handle, role string) (string, error) {
-	return i.service.InviteRepository(ctx, actor, event, repo, handle, role)
-}
-
 // BindRepositoryInvitations connects the grant owner before constructing Invitations.
 func (m *Membership) BindRepositoryInvitations(authority func(*firestore.Transaction, *firestore.DocumentRef, string, string, string, string) (string, error), accept func(*firestore.Transaction, *firestore.DocumentRef, string, string, string, string, string) error, granted func(*firestore.Transaction, *firestore.DocumentRef, string, string, string) (bool, error)) {
 	m.store.RepositoryInvitationAuthority = authority
