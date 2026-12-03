@@ -13,3 +13,8 @@ args = ["-ec", 'cd "$(git rev-parse --show-toplevel)" && exec scripts/tooling/ru
 [mcp_servers.gopls]
 command = "sh"
 args = ["-ec", 'cd "$(git rev-parse --show-toplevel)/backend" && exec ../scripts/tooling/run gopls mcp']
+
+[mcp_servers.cloud-run]
+command = "sh"
+args = ["-ec", 'cd "$(git rev-parse --show-toplevel)" && export CLOUDSDK_CONFIG="$PWD/.cache/gcloud-config" PATH="$PWD/.cache/codex-mcp/google-cloud-sdk/bin:$PATH" npm_config_cache="$PWD/.cache/npm" && if [ -z "${GOOGLE_APPLICATION_CREDENTIALS:-}" ] && [ -f "$CLOUDSDK_CONFIG/application_default_credentials.json" ]; then export GOOGLE_APPLICATION_CREDENTIALS="$CLOUDSDK_CONFIG/application_default_credentials.json"; fi && exec npx --yes @google-cloud/cloud-run-mcp@1.13.0']
+startup_timeout_sec = 120
