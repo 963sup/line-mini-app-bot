@@ -610,7 +610,7 @@ export function ProjectItems({
                       <FormField>
                         本專案進度
                         <NativeSelect
-                          value={item.itemStatus ?? "todo"}
+                          value={item.itemStatus}
                           disabled={!canEdit || disabled || needsRefresh || busy || uncertain}
                           onChange={(e) =>
                             updateProject({

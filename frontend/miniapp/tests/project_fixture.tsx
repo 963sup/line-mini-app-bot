@@ -181,6 +181,7 @@ export const reference = (overrides = {}) => ({
   sourceId,
   sourceRepositoryId: rid,
   sourceUnavailable: false,
+  itemStatus: "todo",
   sourceTitle: "最新問題",
   sourceState: "open",
   ...overrides,
