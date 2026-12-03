@@ -174,9 +174,7 @@ flowchart LR
 
 **直接對齊。** GitHub 操作文件列最多十位與候選類別，細分庫角色表允許 Triage 指派。集合的排序只用於穩定呈現。
 
-v0.2.0 切換前，發布責任人核對仍可送出舊請求的 MINI App、已開啟的 LIFF 頁面與其他消費端。以相同版本的 API 與 UI 驗證省略、空集合、十位上限、重送後的版本衝突及撤權。舊版單值客戶端必須退出支援才能啟用新寫入；多人指派落地後，舊版服務無法完整表示該集合。
-
-資料擁有者須在授權的環境盤點 Issue 與版本紀錄。新資料以明示空集合表示未指派；舊資料缺欄位、值為 null 或單值與集合共存時，阻擋該資料的切換。舊版本紀錄只保存狀態與關閉原因，無法從目前的負責人反推出每一版的指派名單。發現這類資料時，須另有可核對的歷史來源或明確的保全及切換決定。回退驗收須同時涵蓋可讀取該資料的服務版本、靜態客戶端與資料恢復點。
+驗收涵蓋省略欄位、空集合、十位上限、重送後的版本衝突及撤權。寫入與回退均須驗證目標資料符合正式 Schema；歷史指派僅依該版實際紀錄呈現。
 
 PATCH I 傳 assigneeIds 與 expectedVersion。[GitHub 產品參照](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/assigning-issues-and-pull-requests-to-other-github-users)
 

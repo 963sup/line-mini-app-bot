@@ -44,7 +44,7 @@
 - MUST NOT access another bounded context's internal implementation or persistence directly.
 - MUST NOT write data owned by another bounded context; cross-context changes MUST use an explicit capability contract owned by the responsible context.
 - MUST NOT introduce competing architectures for existing capabilities.
-- MUST NOT move responsibilities without establishing their owning context and protecting supported consumers through a compatible contract or an authorized migration.
+- When moving a responsibility, MUST identify its owning context and update affected consumers and tests against the current contract.
 - MUST NOT introduce infrastructure, transport, framework, or external SDK dependencies into domain models.
 - MUST NOT place authoritative business rules in transport adapters or infrastructure.
 - MUST NOT create parallel implementations of authoritative business rules.

@@ -58,7 +58,3 @@ fi
 "$cache/node-$node_version/bin/node" --version
 "$cache/$pnpm_package/bin/pnpm" --version
 "$cache/uv-$uv_version/uv" --version
-
-if [[ $target == all && ${GITHUB_ACTIONS:-} != true && ${UV_OFFLINE:-0} != 1 ]]; then
-  python3 "$root/scripts/release/check_release.py" --sync-contract-window
-fi

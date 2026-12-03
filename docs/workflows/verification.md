@@ -12,33 +12,23 @@
 
 ### 完整儲存庫驗證
 
-本機在 Linux x86_64 安裝鎖檔依賴，依 [CI 設定](../../.github/workflows/check.yml)準備 Playwright、Chromium 與系統依賴，並將該 Python 環境加入 PATH。從包含完整 Git 歷史與產品 tags 的乾淨 checkout 執行下列入口。
-
-| 入口                      | 驗證範圍                                                                                                                        |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm verify engineering` | 執行 OpenAPI、生成物、前端型別、測試與建置、Go 全套件 Firestore Emulator 與 Chromium、vet、build 及文件檢查。無須提供支援基準。 |
-| `pnpm verify contracts`   | 解析發布責任人的單一 `CONTRACT_SUPPORT_WINDOW` 記錄，逐一驗證已發布契約、公開消費端與 worker 重送窗口。                         |
-| `pnpm verify`             | 本機完整驗收，彙總工程與契約結果。兩者都通過才可記錄完整驗收通過。                                                              |
-
-GitHub Actions 在同一個必須通過的 `check` job 分步執行工程與契約驗證。檢查 PR 時，分開記錄兩步的 outcome、退出碼及同一候選 SHA 的證據。工程步驟可在缺少基準或仍有待審操作時提供結果；契約步驟的失敗仍會阻擋整個 job。設定與審核基準的方法見[契約基準與逐操作核准](release.md#契約基準與逐操作核准)。
+本機在 Linux x86_64 安裝鎖檔依賴，依 [CI 設定](../../.github/workflows/check.yml)準備 Playwright、Chromium 與系統依賴，並將該 Python 環境加入 PATH。從乾淨 checkout 執行 `pnpm verify`，依序驗證現行 API、工具腳本、前端型別與測試、靜態建置、Go 全套件 Firestore Emulator 與 Chromium、vet、build 及文件。GitHub Actions 的必要檢查 `check` 使用同一入口。
 
 在共享工作目錄交付固定 SHA 時，使用隔離 checkout 或 git archive 快照。需讀取 Git 歷史或索引的工具使用同一提交的 checkout；使用 archive 時必須配合同一提交的臨時 index 與快照工作樹。從該版鎖檔與來源重建所需產物，以原提交重現問題並以交付 SHA 驗證。記錄實際執行、跳過項目及工作樹狀態，本地與遠端結果分別留證。
 
 ### 失敗重現與重跑
 
-本機的重要驗收可用 `scripts/tooling/record_check.sh <命令> [參數]` 執行。每次嘗試各自保存於 `.artifacts/checks/`，包括命令、目錄、HEAD、啟動時的 Git 狀態、顯式契約基準、輸出與退出碼。結果檔缺失代表該次執行尚無完成證據。命令與輸出會被原樣保存，只使用適合寫入本機驗收紀錄的參數。包裝腳本沿用 Repomix 的來源盤點器，保存開始與結束時的逐檔指紋；來源變動時保留前後清冊並回傳失敗。完整驗收以全庫輸入為範圍。交接或重用前執行 `scripts/tooling/record_check.sh --check-evidence <該次目錄>`，會重新比對當前工作樹、原命令結果及完成時的指紋。若需重建未提交的內容，另保留相應工作樹快照。
+本機的重要驗收可用 `scripts/tooling/record_check.sh <命令> [參數]` 執行。每次嘗試各自保存於 `.artifacts/checks/`，包括命令、目錄、HEAD、啟動時的 Git 狀態、輸出與退出碼。結果檔缺失代表該次執行尚無完成證據。命令與輸出會被原樣保存，只使用適合寫入本機驗收紀錄的參數。包裝腳本沿用 Repomix 的來源盤點器，保存開始與結束時的逐檔指紋；來源變動時保留前後清冊並回傳失敗。完整驗收以全庫輸入為範圍。交接或重用前執行 `scripts/tooling/record_check.sh --check-evidence <該次目錄>`，會重新比對當前工作樹、原命令結果及完成時的指紋。若需重建未提交的內容，另保留相應工作樹快照。
 
-先從第一筆失敗取得操作、輸入、預期及實際結果。根因位於共用模組時，以一個最小失敗案例修正，之後重跑全部受影響的案例。新嘗試應能指出哪個輸入、前置條件或實作已改變。相同來源、命令與已記錄環境若已有失敗或未完成的嘗試，錄證工具要求填寫 `CHECK_RETRY_REASON`、`CHECK_RETRY_CHANGED_CONDITION` 與 `CHECK_RETRY_EXPECTED_OBSERVATION`，並在 `retry.json` 連結原始嘗試。相同識別已有執行中命令時會拒絕重複啟動。服務中斷時保留首次錯誤與重試結果，原因未明時記為待查。外部批准待辦記下基準、前後指紋及權責，由其他可獨立執行的檢查繼續提供證據。
+先從第一筆失敗取得操作、輸入、預期及實際結果。根因位於共用模組時，以一個最小失敗案例修正，之後重跑全部受影響的案例。新嘗試應能指出哪個輸入、前置條件或實作已改變。相同來源、命令與已記錄環境若已有失敗或未完成的嘗試，錄證工具要求填寫 `CHECK_RETRY_REASON`、`CHECK_RETRY_CHANGED_CONDITION` 與 `CHECK_RETRY_EXPECTED_OBSERVATION`，並在 `retry.json` 連結原始嘗試。相同識別已有執行中命令時會拒絕重複啟動。服務中斷時保留首次錯誤與重試結果，原因未明時記為待查。
 
-共用 OpenAPI、生成碼、dispatch、能力清冊與消費端由一位整合者統籌。確認生成程序已結束、退出碼為零並通過 `--check`，再交付給編譯與操作旅程。重大交付以固定的來源及同一次建置的 UI 測試；分析產物若報告擷取期間來源有變，協調寫入結束後再重建。公開與 worker 契約分別判斷，其中任一失敗，完整驗收仍為失敗。
+共用 OpenAPI、生成碼、dispatch、能力清冊與消費端由一位整合者統籌。確認生成程序已結束、退出碼為零並通過 `--check`，再交付給編譯與操作旅程。重大交付以固定的來源及同一次建置的 UI 測試；分析產物若報告擷取期間來源有變，協調寫入結束後再重建。
 
 Firestore 包裝腳本對指定 `-run` 的測試檢查 Go JSON 的具名通過事件。驗收特定瀏覽器子案例時，可指定 `GO_ACCEPTANCE_TEST='TestName/subtest'` 核對完整名稱，避免只執行到父測試。效能測試須同時提供本頁列出的 build tag 和環境開關。編譯成功或套件退出碼為零仍需核對實際命中的案例。
 
 ### 已知問題結案
 
 在交付 Checkpoint 逐項對照首次失敗、責任者、修正位置、同一路徑的重跑結果與回歸證據。授權拒絕案例應先滿足前置資格，再核對拒絕原因及副作用。只有全部已知問題都有驗收證據，才將該批次標為完成。外部阻塞保留為未完成，記錄所需決定、批准權責及解除後的驗證命令。
-
-每次修改契約都以正式基準重算 public 與 worker 差異，將每個方法與路徑的前後指紋對回既有覆核。`pnpm verify` 在本次錄證目錄保存各基準與受眾的 JSON 差異報告，契約比對未完成的輸出保留為 `.partial`。指紋變更或新出現的操作，補記 operationId、設計決策、受影響呼叫端、測試與處置。獨立核准與全庫驗證結果分別留證。
 
 ## 全庫語意整合基線
 
@@ -85,8 +75,6 @@ pnpm --filter @repo/miniapp test
 ```
 
 路由、靜態輸出或映像變更另執行對應 build。契約變更需驗證 OpenAPI、產生碼與兩端消費者。實際可執行入口以目前 `package.json`、Go module 與 CI workflow 為準。
-
-`pnpm api:check` 執行契約檢查器的單元測試。CI 隨後以 `pnpm api:compat --audience <public|worker> --base <SHA>` 逐一比對支援基準；每次比對只執行該組契約檢查。
 
 ## 後端架構測試
 

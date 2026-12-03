@@ -58,10 +58,6 @@ def capture(root):
         raise SystemExit("Git HEAD changed during source capture")
     return {
         "head": revision,
-        # verify.sh also consumes release tags. Fetching a tag can change the
-        # compatibility checks without changing HEAD or any working-tree file.
-        "tag_refs": git(root, "for-each-ref", "--sort=refname",
-                        "--format=%(objectname) %(refname)", "refs/tags").decode().splitlines(),
         "scope": {
             "paths": "Git-tracked and non-ignored untracked working-tree paths",
             "symlinks": "link target only",

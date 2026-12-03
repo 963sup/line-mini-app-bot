@@ -80,9 +80,9 @@ Project 擁有個人或組織範圍內的專案、欄位、檢視與項目進度
 
 複製以來源專案作為設定範本。使用者選擇自己的帳戶或有建立權的組織，並指定新專案名稱。副本保留檢視、自訂欄位與選項；檢視參照的欄位須對應到副本自己的欄位。原有工作項目、外部引用、巡檢紀錄、協作者、團隊與儲存庫連結均不複製，副本的初始來源為空。
 
-#### Project 契約切換
+#### Project API 路徑
 
-目前 Mini App 與 Go API 使用 Owner 路徑。相對於已發布基準 `8b77f529`，13 個 Project 操作已移至 `/api/v1/owners/{ownerType}/{ownerId}/projects`，保留原操作識別字及業務能力。個人操作使用登入帳戶的平台 UserID，組織操作使用組織 UUID。複製專案時，`copyFrom` 同時提供來源的 `ownerType`、`ownerId` 與 `projectId`。[契約轉換清冊](../../api/contract/approved-public-changes.json)
+Mini App 與 Go API 使用 `/api/v1/owners/{ownerType}/{ownerId}/projects`。個人操作使用登入帳戶的平台 UserID，組織操作使用組織 UUID。複製專案時，`copyFrom` 同時提供來源的 `ownerType`、`ownerId` 與 `projectId`。[公開 OpenAPI](../../api/contract/openapi.yaml)
 
 部署切換前，以同一候選 revision 驗證前端與 API 的個人及組織流程。發布說明須告知使用者切換後重新開啟 Mini App。只有通過同一正式 Schema 驗收的前後端成對 revision 才可回退。目標環境須通過正式 Schema 查驗與[發布流程](../workflows/release.md)驗證。
 
@@ -185,7 +185,7 @@ flowchart LR
 
 現況、前置依賴與驗收條件見[開發清單](model/delivery_plan.md)。下列操作為第二階段目標。
 
-Admin 治理 grant，write 處理設定及項目，read 看專案基本資料。個人專案只允許個人協作者，組織專案可加同組織團隊。刪除 grant、子隊搬移、失去來源資格後，舊書籤、匯總數、引用詳情、匯出和送件都重新驗權。不能以建立者、快照或有效專案 grant 取代來源許可。保留個人與組織兩種 Owner 路徑。切換前將經核實的歷史成員讀權映為該組織專案的 base=read，將仍有資格的建立者映為可撤回的 write grant。完成切換後只讀新政策。
+Admin 治理 grant，write 處理設定及項目，read 看專案基本資料。個人專案只允許個人協作者，組織專案可加同組織團隊。刪除 grant、子隊搬移、失去來源資格後，舊書籤、匯總數、引用詳情、匯出和送件都重新驗權。不能以建立者、快照或有效專案 grant 取代來源許可。保留個人與組織兩種 Owner 路徑。
 
 ### D09
 

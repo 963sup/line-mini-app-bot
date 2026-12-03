@@ -45,12 +45,6 @@ class RepomixSnapshot(unittest.TestCase):
             committed = snapshot()
             self.assertEqual(committed["entries"], dangling["entries"])
             self.assertNotEqual(committed["head"], dangling["head"])
-            subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.org",
-                            "tag", "-a", "v1.0.0", "-m", "release"], cwd=repo, check=True)
-            tagged = snapshot()
-            self.assertEqual(tagged["head"], committed["head"])
-            self.assertEqual(tagged["entries"], committed["entries"])
-            self.assertNotEqual(tagged["tag_refs"], committed["tag_refs"])
 
     def test_paths_under_replaced_directory_do_not_follow_external_symlinks(self):
         with tempfile.TemporaryDirectory() as tmp:

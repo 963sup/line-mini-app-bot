@@ -10,4 +10,4 @@ List the checks you ran and their results. Explain why any checks were skipped.
 
 ## Risks and configuration
 
-For contract changes, identify the affected consumers, whether their versions can switch over together, and when the compatibility path can be removed. Describe any applicable environment variables, deployment impact, or rollback steps. Keep secrets out of the pull request.
+For contract changes, identify affected consumers and how their behavior was verified against the current contract. Describe any applicable environment variables, deployment impact, or rollback steps. Keep secrets out of the pull request.

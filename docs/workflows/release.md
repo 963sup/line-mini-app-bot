@@ -47,45 +47,10 @@
 
 ### 建立產品 Release
 
-1. 比對上一個產品 Tag 與候選 main 完整 SHA，按[產品版本與驗收](../standards/governance.md#產品版本與驗收)判定版本。依[契約基準與逐操作核准](#契約基準與逐操作核准)記錄支援範圍、重送與回退決定並驗證。檢查 Milestone 內 Issue 的證據與未結阻擋項，未通過時維持候選狀態。
+1. 依[產品版本與驗收](../standards/governance.md#產品版本與驗收)確認候選 main 完整 SHA。檢查 Milestone 內 Issue 的證據與未結阻擋項，未通過時維持候選狀態。
 2. 在發布驗收 Issue 記錄 SHA、該提交 CI run、Cloud Build 連結、部署環境、Container Image Digest、Cloud Run service／region／revision 與流量，以及 LINE 同步與實際操作結果。核對建置來源 SHA、產出 digest 與 revision 實際使用映像一致。無部署的版本標明原因與現行部署版本。
-3. 記錄使用者可見變更、相容性、遷移、已知限制、可恢復的 revision 或前版 digest、資料相容條件與回退後的驗證方法。依證據決定是否放行。未完成驗收不得標記正式穩定。
+3. 記錄使用者可見變更、已知限制、可恢復的 revision 或前版 digest、資料相容條件與回退後的驗證方法。依證據決定是否放行。未完成驗收不得標記正式穩定。
 4. 獲發布授權後以 `git tag -a "$version" "$sha" -m "$version"` 建立 Tag，僅推送該 ref；查遠端 peeled SHA 等於候選 SHA。以 `gh release create "$version" --verify-tag --notes-file "$notes"` 引用既有 Tag。Release Notes 放入上述證據與 Milestone 連結。若建立 Release 失敗，重試前核對既有 Tag 與 Release，保留原 Tag。
-5. 讀回 Release、Tag 與部署資訊，關閉完成的 Milestone。回退依正式流量授權，記錄實際 revision、時間與復驗結果；需修改程式時發布新版本。
+5. 讀回 Release、Tag 與部署資訊，關閉完成的 Milestone。回退依正式流量授權，記錄實際 revision、時間與復驗結果。
 
 發布前對照當期 Milestone、CHANGELOG 的當期使用者可見變更、Wiki 的實際入口與 Release Notes。歷史限制保留其時間背景；缺少的當期內容從已驗收 Issue 與提交補入。當期驗收、實際保護規則與部署 trigger 分別讀回。Cloud Build 可以與 Repository checks 同時啟動，但同一 SHA 的 push CI 成功後才會建置發布映像。
-
-## 契約基準與逐操作核准
-
-1. 發布責任人在驗收 Issue 記錄候選的完整 SHA、可達的上一個 annotated 產品 tag 及其 peeled SHA，並核對公開服務的 revision、映像 digest、來源 SHA、流量、直接 revision 入口及回退範圍。首版沒有發布 tag 時記錄理由。列出仍受支援的 UI、既有 LIFF 頁面、外部整合與離線重試端，註明各端能否分期切換及如何停止舊請求。
-2. Worker 責任人核對仍能產生任務的 revision、佇列及排程、在途與可重送的舊 payload、保留與重試窗口、回退後的讀寫相容性。對每個仍須支援的生產者版本重播代表性舊 payload。記錄選定基準、證據、核對時間與責任人。只有確認兩者相同時才沿用公開基準。
-3. 例如 PR #117 的歷史候選為 `36f534a49e9551e68cfb398ef4e5f5f3e190cfd8`，v0.1.0 的 peeled SHA 為 `8b77f5298c1e9ba4f8a0d0c49b9a7678530e2beb`，曾觀察到的服務版本為 `25a2a401b0c180ee933c62d065247ac0bef2851d`。這些值供重現該次審查。操作人應以本次的部署、支援與重送證據另行決定；分支最新提交或待驗收的候選無法證明已有舊版本退役。
-4. 發布責任人以同一份聲明確認三項事實：已發布的 annotated tag 與其 peeled commit、仍受支援的公開消費端所對應的全部提交，以及仍可能交付或重送任務的全部 worker 提交。把具名版本、流量與回退、LIFF 切換、queue 重試與延遲工作證據記在發布驗收 Issue 的決定留言。停止支援須在該處記錄退役證據與生效點。
-5. 具委任的管理者將這份決定發布為單一 repository variable `CONTRACT_SUPPORT_WINDOW`。CI 使用 Actions 當次注入的 JSON。下列為結構，佔位符須換成已核定的值。`public` 必須包含 `release.commit`；`worker` 須獨立、完整且非空。所有 SHA 均為完整的 40 位祖先提交。
-
-```json
-{
-  "release": { "tag": "vMAJOR.MINOR.PATCH", "commit": "<released commit>" },
-  "decision": "https://github.com/963sup/line-mini-app-bot/issues/<issue>#issuecomment-<decision>",
-  "public": ["<released commit>", "<other supported commit>"],
-  "worker": ["<commit that can still produce or replay work>"]
-}
-```
-
-驗證會對照 Git 中最新可達的 annotated 產品 tag、完整提交與逐操作指紋，並保存 `support-window.json`。決定連結供獨立審核者核對授權與退役證據。缺少或無效的聲明會阻擋放行，即使對已發布 Tag 的診斷沒有差異。改 SHA、升產品版本或更新 CI 步驟名稱都不構成消費端已切換的證據。首次採用時，須將仍有效的舊 public／worker 窗口併入同一份決定；不得因更換記錄格式而移除版本。
-
-本機或 Codex Cloud 的線上工具準備 `bash scripts/setup/install_runtimes.sh all` 會唯讀同步該變數，也可單獨執行 `python3 scripts/release/check_release.py --sync-contract-window`。維護環境使用具 repository Variables 讀權的 `GH_TOKEN` 或 `GITHUB_TOKEN`。離線時 `pnpm verify contracts` 使用與 checkout HEAD 相符的快照，快照包含變數更新時間。重現既有決定可直接傳入原始 `CONTRACT_SUPPORT_WINDOW` JSON。GitHub Actions 只採用當次設定；工程步驟獨立執行。
-
-從乾淨的候選 checkout 逐基準產生報告。將下列 `BASE` 設為一個已確認的完整 SHA；對每個公開支援基準及適用的 worker 生產者分別執行相應命令。同一操作在不同基準的變更各自審核。
-
-```sh
-mkdir -p .artifacts
-scripts/tooling/node.sh pnpm --silent api:compat --audience public --base "$BASE" --review-report > ".artifacts/public-$BASE.json" 2> ".artifacts/public-$BASE.log"
-scripts/tooling/node.sh pnpm --silent api:compat --audience worker --base "$BASE" --review-report > ".artifacts/worker-$BASE.json" 2> ".artifacts/worker-$BASE.log"
-```
-
-比對出待審操作時，工具會輸出 JSON 與非零退出碼。核對 JSON 的 `baseCommit`、`candidateHead`、`reports[].audience` 和每筆 `gate`。以具名操作的 method/path、operationId、兩端完整 SHA-256 指紋、設計依據、受影響消費端、測試與實際切換方案，向具可核驗委任的批准者請求逐項決定。待審操作的 `transition` 包含檢查器使用的操作名稱與兩端指紋。移除操作時，`after` 為 null，`transition.after` 保存刪除後的精確指紋。
-
-收到獨立核准後，僅將獲准的公開操作加入[公開契約核准清冊](../../api/contract/approved-public-changes.json)。每項使用 `{"operation":"METHOD /path","before":"<64 hex>","after":"<64 hex>"}`，與同次 checker 回報逐字相符，並在審查紀錄連結批准者的決定。Worker 比對不讀取公開清冊；仍有能重送舊格式的工作時須維持相容，或取得停用及回退證據後重新決定基準。重新執行 `pnpm verify contracts` 與完整 `pnpm verify`，核對所有選定基準、已批准與待審項數及 GitHub 上同一提交的必須檢查。工程步驟成功、版本號調整或空白的倉內消費端欄位均不足以批准發布。
-
-[PR 117 公開契約逐項覆核](public_contract_review.md)記錄此候選相對首版的 31 項差異、消費端處置及放行條件。

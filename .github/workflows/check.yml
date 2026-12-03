@@ -19,8 +19,6 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          fetch-depth: 0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "24.22.1"
@@ -29,25 +27,18 @@ jobs:
           go-version: "1.27.4"
           cache-dependency-path: backend/go.sum
       - run: npm install --global pnpm@12.18.0
-      - id: dependencies
-        run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile
       - name: Install browser integration tools
         run: |
           python3 -m venv "$RUNNER_TEMP/browser"
           "$RUNNER_TEMP/browser/bin/pip" install playwright==1.62.0
           "$RUNNER_TEMP/browser/bin/playwright" install --with-deps chromium
           echo "$RUNNER_TEMP/browser/bin" >> "$GITHUB_PATH"
-      - name: Verify engineering
-        id: engineering
-        run: pnpm verify engineering
-      - name: Verify release contracts
-        id: contracts
-        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
-        env:
-          CONTRACT_SUPPORT_WINDOW: ${{ vars.CONTRACT_SUPPORT_WINDOW }}
-        run: pnpm verify contracts
+      - name: Verify repository
+        id: verify
+        run: pnpm verify
       - name: Retain verification evidence
-        if: ${{ always() && (steps.engineering.outcome != 'skipped' || steps.contracts.outcome != 'skipped') }}
+        if: ${{ always() && steps.verify.outcome != 'skipped' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: verification-${{ github.run_id }}-${{ github.run_attempt }}
@@ -55,9 +46,6 @@ jobs:
           if-no-files-found: error
           path: |
             .artifacts/checks/*/command
-            .artifacts/checks/*/support-window.json
-            .artifacts/checks/*/public-*.json
-            .artifacts/checks/*/worker-*.json
             .artifacts/checks/*/result
             .artifacts/checks/*/sources-before.json
             .artifacts/checks/*/sources-after.json

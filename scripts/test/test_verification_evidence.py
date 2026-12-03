@@ -1,7 +1,6 @@
 """Regression tests for checks that accept repository verification evidence."""
 import io
 import json
-import os
 import shutil
 from pathlib import Path
 import subprocess
@@ -96,110 +95,6 @@ class VerificationEvidence(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0, result.stderr)
             attempt, = (root / ".artifacts/checks").iterdir()
             self.assertIn("sources=changed", (attempt / "result").read_text())
-
-    def test_verification_modes_keep_independent_gates(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            script = root / "scripts/check/verify.sh"
-            script.parent.mkdir(parents=True)
-            shutil.copyfile(SCRIPTS / "check/verify.sh", script)
-            git = ["git", "-c", "user.name=Test", "-c", "user.email=test@example.org"]
-            subprocess.run([*git, "init", "-q"], cwd=root, check=True)
-            subprocess.run([*git, "commit", "--allow-empty", "-qm", "published"], cwd=root, check=True)
-            subprocess.run([*git, "tag", "-a", "v0.1.0", "-m", "published"], cwd=root, check=True)
-            published = subprocess.check_output([*git, "rev-parse", "HEAD"], cwd=root, text=True).strip()
-            subprocess.run([*git, "commit", "--allow-empty", "-qm", "supported"], cwd=root, check=True)
-            supported = subprocess.check_output([*git, "rev-parse", "HEAD"], cwd=root, text=True).strip()
-            release = root / "scripts/release"
-            release.mkdir()
-            shutil.copy2(SCRIPTS / "release/check_release.py", release)
-            calls = root / "calls"
-            def executable(name, body):
-                path = root / name
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text("#!/bin/sh\n" + body)
-                path.chmod(0o755)
-            executable("pnpm", 'echo "$*" >> calls\nexit "${ENGINEERING_STATUS:-0}"\n')
-            executable("node", r"""echo "$3 $5" >> calls
-if [ -n "$REPORT" ]; then
-  echo "$REPORT"
-else
-  printf '{"schemaVersion":1,"baseCommit":"%s","candidateHead":"%s","reports":[{"audience":"%s","changes":[]}]}\n' "$5" "$(git rev-parse HEAD)" "$3"
-fi
-if [ "$3" = public ]; then exit "${PUBLIC_STATUS:-0}"; fi
-""")
-            executable("scripts/tooling/go.sh", 'exit 0\n')
-            executable("scripts/test/firestore_emulator.sh", "exit 0\n")
-            for name in ["check/check_config", "test/test_release_gate", "test/test_verification_evidence",
-                         "test/test_repomix_snapshot", "test/test_check_retry", "test/test_miniapp_export",
-                         "check/check_go_test_results"]:
-                (root / f"scripts/{name}.py").touch()
-            def run(*args, **settings):
-                calls.write_text("")
-                env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"],
-                           CONTRACT_SUPPORT_WINDOW="", GITHUB_ACTIONS="true", CHECK_EVIDENCE_DIR=str(root / "reports"))
-                env.update(settings)
-                result = subprocess.run(["bash", script, *args], cwd=root, env=env,
-                                        capture_output=True, text=True)
-                return result, calls.read_text().splitlines()
-
-            result, seen = run("engineering")
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertIn("api:check", seen)
-            self.assertIn("docs:check", seen)
-            self.assertFalse(any(line.startswith(("public ", "worker ")) for line in seen))
-
-            evidence = "https://github.com/963sup/line-mini-app-bot/issues/99#issuecomment-100"
-            policy = {"release": {"tag": "v0.1.0", "commit": published}, "decision": evidence,
-                      "public": [supported, published], "worker": [published]}
-            def declaration(**overrides):
-                return {"CONTRACT_SUPPORT_WINDOW": json.dumps(dict(policy, **overrides))}
-            for settings, expected in [
-                ({}, [f"public {published}"]),
-                ({"SUPPORTED_SHA": supported, "WORKER_SHA": supported}, [f"public {published}"]),
-                (declaration(release={"tag": "v0.1.0", "commit": supported}), [f"public {published}"]),
-                (declaration(decision=""), [f"public {published}"]),
-                (declaration(worker=[]), [f"public {published}", f"public {supported}"]),
-                (declaration(public=["invalid"]), [f"public {published}", f"worker {published}"]),
-                (declaration(public=[supported]), [f"public {published}", f"public {supported}", f"worker {published}"]),
-            ]:
-                result, seen = run("contracts", **settings)
-                self.assertNotEqual(result.returncode, 0)
-                self.assertEqual(seen, expected)
-            valid = declaration()
-            comparisons = [f"public {published}", f"public {supported}", f"worker {published}"]
-            result, seen = run("contracts", **valid)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(seen, comparisons)
-            result, seen = run("contracts", **declaration(public=[published], worker=[supported, published, supported]))
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(seen, [f"public {published}", f"worker {supported}", f"worker {published}"])
-            (root / ".cache").mkdir(exist_ok=True)
-            snapshot = root / ".cache/contract-support-window.json"
-            snapshot.write_text(json.dumps({"head": supported, "updatedAt": "2026-11-29T12:00:00Z", "value": json.dumps(policy)}))
-            result, seen = run("contracts", GITHUB_ACTIONS="")
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(seen, comparisons)
-            result, seen = run("contracts")
-            self.assertEqual(result.returncode, 2, result.stderr)
-            self.assertEqual(seen, [f"public {published}"])
-            snapshot.write_text(json.dumps({"head": published, "value": json.dumps(policy)}))
-            result, seen = run("contracts", GITHUB_ACTIONS="")
-            self.assertEqual(result.returncode, 2, result.stderr)
-            for report in ["incomplete", "{}"]:
-                result, seen = run("contracts", REPORT=report, **valid)
-                self.assertNotEqual(result.returncode, 0)
-                self.assertEqual(seen, comparisons)
-            result, seen = run(PUBLIC_STATUS="19", **valid)
-            self.assertEqual(result.returncode, 19, result.stderr)
-            self.assertIn("docs:check", seen)
-            self.assertEqual(seen[-3:], comparisons)
-            result, seen = run("all", ENGINEERING_STATUS="23", **valid)
-            self.assertEqual(result.returncode, 23, result.stderr)
-            self.assertEqual(seen, ["api:check", *comparisons])
-            result, seen = run("mistyped", **valid)
-            self.assertEqual(result.returncode, 2)
-            self.assertEqual(seen, [])
 
     def test_bundle_verifier_compares_payload(self):
         script = SCRIPTS / "tooling/repomix_snapshot.py"

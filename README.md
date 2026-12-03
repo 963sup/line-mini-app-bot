@@ -47,7 +47,7 @@ Install workspace dependencies from the repository root.
 scripts/tooling/node.sh pnpm install --frozen-lockfile
 ```
 
-Choose local checks from the [verification workflow](docs/workflows/verification.md#選擇檢查). Run `scripts/tooling/node.sh pnpm verify` for full repository verification. Set up the browser environment and contract baselines first, as described in the [verification workflow](docs/workflows/verification.md#%E5%AE%8C%E6%95%B4%E5%84%B2%E5%AD%98%E5%BA%AB%E9%A9%97%E8%AD%89).
+Choose local checks from the [verification workflow](docs/workflows/verification.md#選擇檢查). Run `scripts/tooling/node.sh pnpm verify` for full repository verification. Set up the browser environment first, as described in the [verification workflow](docs/workflows/verification.md#%E5%AE%8C%E6%95%B4%E5%84%B2%E5%AD%98%E5%BA%AB%E9%A9%97%E8%AD%89).
 
 Use the current `package.json`, Go module, and [CI workflow](.github/workflows/check.yml) for task and build commands. Verify integrations with LINE, Firestore, Cloud Run, and physical devices separately.
 

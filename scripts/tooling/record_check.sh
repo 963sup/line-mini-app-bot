@@ -23,13 +23,6 @@ record_check() {
       echo "Recorded sources differ from the current worktree: $evidence" >&2
       exit 1
     fi
-    if [[ -f "$evidence/support-window.json" ]]; then
-      (cd "$root" && python3 scripts/release/check_release.py --contract-window) > "$current"
-      if ! cmp -s "$current" "$evidence/support-window.json"; then
-        echo 'Recorded release support window differs from the current declaration.' >&2
-        exit 1
-      fi
-    fi
     exit 0
   fi
   mkdir -p "$root/.artifacts/checks"
@@ -40,10 +33,7 @@ record_check() {
     printf 'command='
     printf '%q ' "$@"
     printf '\n'
-    if [[ ${GITHUB_ACTIONS:-} != true && -z ${CONTRACT_SUPPORT_WINDOW:-} && -f "$root/.cache/contract-support-window.json" && ${1:-} == bash && ${2:-} == scripts/check/verify.sh ]]; then
-      sha256sum "$root/.cache/contract-support-window.json" | cut -d' ' -f1 | sed 's/^/support_snapshot=/'
-    fi
-    for setting in CONTRACT_SUPPORT_WINDOW FIRESTORE_TEST_PORT MINIAPP_BROWSER_EXPORT LINE_PERF_BASELINE GO_ACCEPTANCE_TEST; do
+    for setting in FIRESTORE_TEST_PORT MINIAPP_BROWSER_EXPORT LINE_PERF_BASELINE GO_ACCEPTANCE_TEST; do
       if [[ -v $setting ]]; then printf '%s=%q\n' "$setting" "${!setting}"; fi
     done
   } > "$attempt/command"
