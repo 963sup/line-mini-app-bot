@@ -59,3 +59,36 @@ test("returning to an Explore URL restores the filter and reads current results"
     await f.dispose();
   }
 });
+
+for (const status of [403, 404, 503]) {
+  test(`Explore handles HTTP ${status} after the first page of results`, async () => {
+    const f = await fixture(<ExploreView />, "?q=Alpha", async (req, next) => {
+      const url = new URL(req.url);
+      if (url.pathname !== "/api/v1/explore") return next(req);
+      if (url.searchParams.get("cursor") === "more") {
+        return Response.json({ error: { message: "搜尋失敗" } }, { status });
+      }
+      return Response.json({
+        items: [{ id: "b".repeat(32), type: "repository", displayName: "Alpha" }],
+        nextCursor: "more",
+      });
+    });
+    const result = () => document.querySelector('ul[aria-label="搜尋結果"] a');
+    const more = () =>
+      Array.from(document.querySelectorAll("button")).find((b) => b.textContent === "載入更多");
+    try {
+      assert.equal(result()?.textContent, "Alpha");
+      const button = more();
+      assert.ok(button);
+      await act(async () => {
+        button.click();
+        await flush();
+      });
+      assert.match(document.body.textContent!, /搜尋失敗/);
+      assert.equal(Boolean(result()), status === 503);
+      assert.equal(Boolean(more()), status === 503);
+    } finally {
+      await f.dispose();
+    }
+  });
+}

@@ -4,7 +4,7 @@ import { useSession } from "@/identity/Session";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Status } from "@/shared/Status";
-import { errorMessage, useLatestRequest } from "@/shared/http/lifecycle";
+import { errorMessage, isTemporaryReadError, useLatestRequest } from "@/shared/http/lifecycle";
 
 type Item = components["schemas"]["ExploreItem"];
 
@@ -51,6 +51,10 @@ export function ExploreView() {
           );
         },
         (error) => {
+          if (!isTemporaryReadError(error)) {
+            setItems([]);
+            setCursor("");
+          }
           setBusy(false);
           setStatus(errorMessage(error));
         },
