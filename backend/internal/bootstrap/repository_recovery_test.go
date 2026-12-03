@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore"
+	membershipdb "github.com/963sup/line-mini-app-bot/internal/business/membership/composition"
 	orgcomposition "github.com/963sup/line-mini-app-bot/internal/business/organization/composition"
 	repocomposition "github.com/963sup/line-mini-app-bot/internal/business/repository/composition"
 	"github.com/google/uuid"
@@ -70,6 +71,41 @@ func TestRepositoryRecoveryHTTP(t *testing.T) {
 		t.Fatalf("restored repository still listed: %s", result)
 	}
 
+	t.Run("expired restore hides listing and preserves state and receipts", func(t *testing.T) {
+		expiredID := strings.ReplaceAll(uuid.NewString(), "-", "")
+		if err := repos.CreateRepository(ctx, owner, expiredID, "Expired", "USER", owner, "expired"); err != nil {
+			t.Fatal(err)
+		}
+		expiredPath := "/api/v1/repositories/" + expiredID
+		fullName := fmt.Sprintf(`{"fullName":"%s/expired","expectedVersion":1}`, owner)
+		call(owner, "DELETE", expiredPath, fullName, 204)
+		ref := root.Collection("repositories").Doc(expiredID)
+		deleted := time.Now().UTC().Add(-91 * 24 * time.Hour)
+		if _, err := ref.Update(ctx, []firestore.Update{{Path: "deletedAt", Value: deleted}, {Path: "restoreUntil", Value: deleted.Add(90 * 24 * time.Hour)}}); err != nil {
+			t.Fatal(err)
+		}
+		before, err := ref.Get(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		receipts, err := ref.Collection("changes").Documents(ctx).GetAll()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if body := call(owner, "GET", listing, "", 200); strings.Contains(body, expiredID) {
+			t.Fatal("expired entry disclosed")
+		}
+		call(owner, "POST", expiredPath+"/restore", `{"slug":"expired","expectedVersion":2}`, 409)
+		call(owner, "GET", expiredPath, "", 404)
+		after, err := ref.Get(ctx)
+		if err != nil || !after.UpdateTime.Equal(before.UpdateTime) {
+			t.Fatalf("rejected restore mutated repository: %v", err)
+		}
+		current, err := ref.Collection("changes").Documents(ctx).GetAll()
+		if err != nil || len(current) != len(receipts) {
+			t.Fatalf("rejected restore created receipt: %v", err)
+		}
+	})
 	if out := os.Getenv("MINIAPP_BROWSER_EXPORT"); out != "" {
 		t.Run("Chromium owner deletes and restores", func(t *testing.T) {
 			t.Setenv("FRONTEND_DIR", out)
@@ -91,6 +127,97 @@ func TestRepositoryRecoveryHTTP(t *testing.T) {
 			cmd := exec.CommandContext(t.Context(), "python3", "testdata/repository_recovery_browser.py", server.URL, id, owner)
 			if out, err := cmd.CombinedOutput(); err != nil {
 				t.Fatalf("browser: %v %s", err, out)
+			}
+		})
+	}
+}
+
+func TestRepositoryOwnershipProjectionBeforeDelivery(t *testing.T) {
+	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
+		t.Skip("requires Firestore emulator")
+	}
+	ctx := t.Context()
+	db, err := firestore.NewClient(ctx, "demo-repository-owner-projection")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	root := db.Collection("channels").NewDoc()
+	owner, other := uuid.NewString(), uuid.NewString()
+	seedRepositoryTestAccounts(t, db, owner, other)
+	repos := newRepositoryRuntime(db, root.ID, repositoryDependencies(db, root.ID, orgcomposition.New(db, root.ID, orgcomposition.Dependencies{ParentIDs: membershipdb.ParentIDs})))
+	for _, tc := range []struct{ name, method, suffix, body string }{
+		{"getRepository", "GET", "", ""},
+		{"listRepositories", "GET", "", ""},
+		{"resolveRepository", "GET", "", ""},
+		{"updateRepositoryAddress", "PATCH", "", `{"address":{"countryCode":"TW","postalCode":"100","addressLine":"Private site"},"expectedVersion":1}`},
+		{"renameRepository", "PATCH", "/name", `{"name":"Renamed site","slug":"renamed","expectedVersion":1}`},
+		{"setRepositoryArchive", "PUT", "/archive", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			id := strings.ReplaceAll(uuid.NewString(), "-", "")
+			if err := repos.CreateRepository(ctx, owner, id, "Hidden site", "USER", owner, id); err != nil {
+				t.Fatal(err)
+			}
+			actor := &deliveryActor{id: owner}
+			mux := http.NewServeMux()
+			repocomposition.Register(mux, repos.Repositories, actor)
+			base := "/api/v1/repositories/" + id
+			path := base + tc.suffix
+			body := tc.body
+			switch tc.name {
+			case "listRepositories":
+				path = "/api/v1/repositories"
+			case "resolveRepository":
+				path = "/api/v1/owners/user/" + owner + "/repositories/" + id
+			case "setRepositoryArchive":
+				body = fmt.Sprintf(`{"archived":true,"expectedVersion":1,"fullName":%q,"reason":"Private reason"}`, owner+"/"+id)
+			}
+			send := func(method, path, body string) *httptest.ResponseRecorder {
+				req := httptest.NewRequest(method, path, strings.NewReader(body))
+				req.Header.Set("Content-Type", "application/json")
+				w := httptest.NewRecorder()
+				mux.ServeHTTP(w, req)
+				return w
+			}
+			if tc.name == "getRepository" {
+				if err := repocomposition.SeedTestCollaboration(t, ctx, db, root.ID, id, other, "write"); err != nil {
+					t.Fatal(err)
+				}
+				actor.id = other
+				response := send("GET", base, "")
+				if response.Code != 200 || !strings.Contains(response.Body.String(), `"canDelete":false`) {
+					t.Fatalf("direct writer projection: %d %s", response.Code, response.Body)
+				}
+				command := fmt.Sprintf(`{"fullName":"%s/%s","expectedVersion":1}`, owner, id)
+				if denied := send("DELETE", base, command); denied.Code != 404 {
+					t.Fatalf("direct writer delete: %d %s", denied.Code, denied.Body)
+				}
+				actor.id = owner
+			}
+			if tc.method == "GET" {
+				response := send(tc.method, path, body)
+				if response.Code != 200 || !strings.Contains(response.Body.String(), `"canDelete":true`) {
+					t.Fatalf("owner projection: %d %s", response.Code, response.Body)
+				}
+			}
+			actor.checks = 0
+			actor.beforeDelivery = func() { actor.id = other }
+			response := send(tc.method, path, body)
+			raw := response.Body.String()
+			if actor.checks != 2 || response.Code != 403 || strings.Contains(raw, id) || strings.Contains(raw, "canDelete") || strings.Contains(raw, "Private") || strings.Contains(raw, "site") {
+				t.Fatalf("switched actor received %d %s (checks %d)", response.Code, raw, actor.checks)
+			}
+			actor.checks = 0
+			actor.id = owner
+			actor.beforeDelivery = nil
+			after := send("GET", base, "")
+			version := 1
+			if tc.method != "GET" {
+				version = 2
+			}
+			if after.Code != 200 || !strings.Contains(after.Body.String(), fmt.Sprintf(`"version":%d`, version)) || !strings.Contains(after.Body.String(), `"canDelete":true`) {
+				t.Fatalf("post-delivery state: %d %s", after.Code, after.Body)
 			}
 		})
 	}

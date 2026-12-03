@@ -108,6 +108,16 @@
               }
             }
           },
+          "403": {
+            "description": "Account is disabled or the authenticated actor changed before delivery.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Request failed",
             "content": {
@@ -239,6 +249,16 @@
               }
             }
           },
+          "403": {
+            "description": "Account is disabled or the authenticated actor changed before delivery.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Request failed",
             "content": {
@@ -325,6 +345,16 @@
               }
             }
           },
+          "403": {
+            "description": "Authentication or CSRF was rejected, or the actor changed before delivery. A commit authorized before a delivery-time rejection is retained.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Request failed",
             "content": {
@@ -335,7 +365,7 @@
               }
             }
           },
-          "503": {
+          "409": {
             "description": "Request failed",
             "content": {
               "application/json": {
@@ -345,7 +375,7 @@
               }
             }
           },
-          "409": {
+          "503": {
             "description": "Request failed",
             "content": {
               "application/json": {
@@ -429,6 +459,16 @@
               }
             }
           },
+          "403": {
+            "description": "Account is disabled or the authenticated actor changed before delivery.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Request failed",
             "content": {
@@ -439,7 +479,7 @@
               }
             }
           },
-          "503": {
+          "409": {
             "description": "Request failed",
             "content": {
               "application/json": {
@@ -449,7 +489,7 @@
               }
             }
           },
-          "409": {
+          "503": {
             "description": "Request failed",
             "content": {
               "application/json": {
@@ -525,6 +565,16 @@
               }
             }
           },
+          "403": {
+            "description": "Authentication or CSRF was rejected, or the actor changed before delivery. A commit authorized before a delivery-time rejection is retained.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Request failed",
             "content": {
@@ -535,7 +585,7 @@
               }
             }
           },
-          "503": {
+          "409": {
             "description": "Request failed",
             "content": {
               "application/json": {
@@ -545,7 +595,7 @@
               }
             }
           },
-          "409": {
+          "503": {
             "description": "Request failed",
             "content": {
               "application/json": {
@@ -629,6 +679,16 @@
               }
             }
           },
+          "403": {
+            "description": "Account is disabled or the authenticated actor changed before delivery.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "../common/transport.yaml#/components/schemas/APIError"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Request failed",
             "content": {
@@ -639,7 +699,7 @@
               }
             }
           },
-          "503": {
+          "409": {
             "description": "Request failed",
             "content": {
               "application/json": {
@@ -649,7 +709,7 @@
               }
             }
           },
-          "409": {
+          "503": {
             "description": "Request failed",
             "content": {
               "application/json": {

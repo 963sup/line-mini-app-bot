@@ -12539,6 +12539,15 @@ export interface operations {
                     "application/json": components["schemas"]["APIError"];
                 };
             };
+            /** @description Account is disabled or the authenticated actor changed before delivery. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
             /** @description Request failed */
             404: {
                 headers: {
@@ -12597,6 +12606,15 @@ export interface operations {
             };
             /** @description Request failed */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Account is disabled or the authenticated actor changed before delivery. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13312,6 +13330,15 @@ export interface operations {
                     "application/json": components["schemas"]["APIError"];
                 };
             };
+            /** @description Account is disabled or the authenticated actor changed before delivery. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
             /** @description Request failed */
             404: {
                 headers: {
@@ -13377,6 +13404,15 @@ export interface operations {
             };
             /** @description Request failed */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Authentication or CSRF was rejected, or the actor changed before delivery. A commit authorized before a delivery-time rejection is retained. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13452,6 +13488,15 @@ export interface operations {
                     "application/json": components["schemas"]["APIError"];
                 };
             };
+            /** @description Account is disabled or the authenticated actor changed before delivery. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
             /** @description Request failed */
             404: {
                 headers: {
@@ -13517,6 +13562,15 @@ export interface operations {
             };
             /** @description Request failed */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Authentication or CSRF was rejected, or the actor changed before delivery. A commit authorized before a delivery-time rejection is retained. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

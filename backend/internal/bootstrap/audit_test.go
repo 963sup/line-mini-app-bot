@@ -3,6 +3,10 @@ package bootstrap
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	lineplatform "github.com/963sup/line-mini-app-bot/internal/platform/line"
+	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -94,6 +98,143 @@ func TestAuditHTTPRechecksOwnerAndEnterpriseAttachment(t *testing.T) {
 	change("read", 1)
 	link(true, 0)
 	change("write", 2)
+	t.Run("lifecycle projection is owner scoped and read only", func(t *testing.T) {
+		repo := root.Collection("repositories").NewDoc()
+		receipt := repo.Collection("changes").Doc("4")
+		batch := db.Batch()
+		batch.Set(repo, map[string]any{"ownerId": org, "ownerType": "ORGANIZATION"})
+		batch.Set(receipt, map[string]any{"action": "deleted", "repositoryId": repo.ID, "actorUserId": owner, "ownerId": org, "ownerType": "ORGANIZATION", "previousStatus": "ACTIVE", "status": "DELETED", "version": 4, "at": firestore.ServerTimestamp})
+		if _, err := batch.Commit(ctx); err != nil {
+			t.Fatal(err)
+		}
+		subject := "U" + strings.ReplaceAll(uuid.NewString(), "-", "")
+		accounts := identity.NewLINEAccounts(db, "123")
+		disabledID, err := accounts.Resolve(ctx, subject)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = db.Collection("users").Doc(disabledID).Update(ctx, []firestore.Update{{Path: "state", Value: "disabled"}}); err != nil {
+			t.Fatal(err)
+		}
+		auth := identity.NewAuthenticator("11", "fixture", &lineplatform.Verifier{ChannelID: "11", Client: &http.Client{Transport: miniAppRoundTrip(func(*http.Request) (*http.Response, error) {
+			body := fmt.Sprintf(`{"iss":"https://access.line.me","aud":"11","sub":%q,"exp":%d}`, subject, time.Now().Add(time.Hour).Unix())
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
+		})}})
+		auth.BindAccounts(accounts.Resolve, nil)
+		initial := http.NewServeMux()
+		registerAudit(initial, auth, db, root.ID, orgs, members)
+		for _, scope := range []struct {
+			name, url string
+			ref       *firestore.DocumentRef
+		}{{"Organization", orgURL, root.Collection("organizations").Doc(org)}, {"Enterprise", entURL, root.Collection("enterprises").Doc(ent)}} {
+			policy := scope.ref.Collection("auditPolicies").Doc("export")
+			if _, err := policy.Set(ctx, map[string]any{"revision": 1, "approvedBy": "custodian", "legalBasis": "test", "dataClass": "governance-audit", "exporters": []string{owner}, "downloadSeconds": 60, "retentionSeconds": 120}); err != nil {
+				t.Fatal(err)
+			}
+			id := uuid.NewString()
+			exported := scope.url + "/audit-exports/" + id
+			body, _ := json.Marshal(map[string]any{"from": time.Now().UTC().Add(-time.Hour), "until": time.Now().UTC(), "action": "deleted"})
+			call(owner, "PUT", exported, string(body), 200)
+			snapshot := func() map[string]time.Time {
+				t.Helper()
+				state := map[string]time.Time{}
+				for _, collection := range []*firestore.CollectionRef{repo.Collection("changes"), scope.ref.Collection("auditExports"), scope.ref.Collection("auditExportDeletions"), scope.ref.Collection("governanceDenials")} {
+					rows, err := collection.Documents(ctx).GetAll()
+					if err != nil {
+						t.Fatal(err)
+					}
+					for _, row := range rows {
+						state[row.Ref.Path] = row.UpdateTime
+					}
+				}
+				return state
+			}
+			t.Run("create"+scope.name+"AuditExport", func(t *testing.T) {
+				id := uuid.NewString()
+				path := scope.url + "/audit-exports/" + id
+				request := func() *http.Request {
+					r := httptest.NewRequest("PUT", path, strings.NewReader(string(body)))
+					r.Header.Set("Content-Type", "application/json")
+					r.Header.Set("Authorization", "Bearer fixture")
+					return r
+				}
+				before := snapshot()
+				first := httptest.NewRecorder()
+				initial.ServeHTTP(first, request())
+				if first.Code != 403 || !strings.Contains(first.Body.String(), `"forbidden"`) || !maps.Equal(before, snapshot()) {
+					t.Fatalf("initial denial: %d %s", first.Code, first.Body)
+				}
+				mux := http.NewServeMux()
+				session := &deliveryActor{id: owner}
+				session.beforeDelivery = func() { session.id = outsider }
+				registerAudit(mux, session, db, root.ID, orgs, members)
+				switched := httptest.NewRecorder()
+				mux.ServeHTTP(switched, request())
+				if switched.Code != 403 || !strings.Contains(switched.Body.String(), `"forbidden"`) || strings.Contains(switched.Body.String(), id) || strings.Contains(switched.Body.String(), `"count"`) {
+					t.Fatalf("delivery denial: %d %s", switched.Code, switched.Body)
+				}
+				row, err := scope.ref.Collection("auditExports").Doc(id).Get(ctx)
+				if err != nil || row.Data()["actor"] != owner {
+					t.Fatal(row, err)
+				}
+				after := snapshot()
+				delete(after, row.Ref.Path)
+				if !maps.Equal(before, after) {
+					t.Fatal("unexpected effect beyond authorized export")
+				}
+				replay := call(owner, "PUT", path, string(body), 200)
+				var receipt publicapi.AuditExport
+				if err := json.Unmarshal(replay.Body.Bytes(), &receipt); err != nil || receipt.Id != id || receipt.Count != 1 {
+					t.Fatal(receipt, err)
+				}
+				again, err := row.Ref.Get(ctx)
+				if err != nil || !row.UpdateTime.Equal(again.UpdateTime) {
+					t.Fatal("duplicate archive", err)
+				}
+			})
+			for _, op := range []struct{ id, path string }{{"list" + scope.name + "AuditLog", scope.url + "/audit-log?action=deleted"}, {"download" + scope.name + "AuditExport", exported}} {
+				t.Run(op.id, func(t *testing.T) {
+					before := snapshot()
+					initialDenied := httptest.NewRecorder()
+					initialReq := httptest.NewRequest("GET", op.path, nil)
+					initialReq.Header.Set("Authorization", "Bearer fixture")
+					initial.ServeHTTP(initialDenied, initialReq)
+					if initialDenied.Code != 403 || !strings.Contains(initialDenied.Body.String(), `"forbidden"`) || strings.Contains(initialDenied.Body.String(), repo.ID) {
+						t.Fatal(initialDenied.Code, initialDenied.Body)
+					}
+					res := call(owner, "GET", op.path, "", 200)
+					var page publicapi.AuditPage
+					if err := json.Unmarshal(res.Body.Bytes(), &page); err != nil || len(page.Events) != 1 {
+						t.Fatal(page, err)
+					}
+					event := page.Events[0]
+					if event.PreviousStatus == nil || *event.PreviousStatus != "ACTIVE" || event.Status == nil || *event.Status != "DELETED" || event.Revision == nil || *event.Revision != 4 || event.Resource != repo.ID {
+						t.Fatalf("incomplete lifecycle response: %+v", event)
+					}
+					denied := call(outsider, "GET", op.path, "", 404)
+					if strings.Contains(denied.Body.String(), repo.ID) || strings.Contains(denied.Body.String(), "previousStatus") || strings.Contains(denied.Body.String(), owner) || strings.Contains(denied.Body.String(), `"events"`) {
+						t.Fatal(denied.Body.String())
+					}
+					mux := http.NewServeMux()
+					session := &deliveryActor{id: owner}
+					session.beforeDelivery = func() { session.id = outsider }
+					registerAudit(mux, session, db, root.ID, orgs, members)
+					switched := httptest.NewRecorder()
+					mux.ServeHTTP(switched, httptest.NewRequest("GET", op.path, nil))
+					if switched.Code != 403 || !strings.Contains(switched.Body.String(), `"forbidden"`) || strings.Contains(switched.Body.String(), repo.ID) || strings.Contains(switched.Body.String(), "previousStatus") || strings.Contains(switched.Body.String(), `"events"`) {
+						t.Fatalf("switched actor: %d %s", switched.Code, switched.Body)
+					}
+					if !maps.Equal(before, snapshot()) {
+						t.Fatal("read changed a receipt, export, tombstone, or governance denial")
+					}
+				})
+			}
+			if _, err := policy.Delete(ctx); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+
 	if page := events(entURL); len(page.Events) != 1 || page.Events[0].Revision == nil || *page.Events[0].Revision != 3 {
 		t.Fatal(page)
 	}
