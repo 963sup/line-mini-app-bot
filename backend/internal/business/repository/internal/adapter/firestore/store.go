@@ -46,12 +46,15 @@ type Store struct {
 	CountIssues                func(*firestore.Transaction, *firestore.DocumentRef) (repository.IssueCounts, error)
 	CountDiscussions           func(*firestore.Transaction, *firestore.DocumentRef) (int64, error)
 	CountMilestones            func(*firestore.Transaction, *firestore.DocumentRef) (int64, error)
-	CountProjects              func(*firestore.Transaction, string, string, string, string) (int64, error)
+	CountProjects              func(*firestore.Transaction, string, string, string, string) (int64, int64, error)
 	Client                     *firestore.Client
 	ChannelID                  string
 }
 
 type document struct {
+	PreviousStatus         string                      `firestore:"previousStatus,omitempty"`
+	DeletedAt              time.Time                   `firestore:"deletedAt,omitempty"`
+	RestoreUntil           time.Time                   `firestore:"restoreUntil,omitempty"`
 	ArchiveReason          string                      `firestore:"archiveReason,omitempty"`
 	EnterpriseLinkRevision int64                       `firestore:"enterpriseLinkRevision,omitempty"`
 	Visibility             repositoryentity.Visibility `firestore:"visibility"`
@@ -76,7 +79,7 @@ type addressDocument struct {
 }
 
 func (d document) model() repositoryentity.Repository {
-	model := repositoryentity.Repository{ID: d.ID, OwnerType: repositoryentity.OwnerType(d.OwnerType), OwnerID: d.OwnerID, Name: d.Name, Slug: d.Slug, Status: d.Status, ArchiveReason: d.ArchiveReason, Visibility: d.Visibility, EnterpriseLinkRevision: d.EnterpriseLinkRevision, Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt}
+	model := repositoryentity.Repository{PreviousStatus: d.PreviousStatus, DeletedAt: d.DeletedAt, RestoreUntil: d.RestoreUntil, ID: d.ID, OwnerType: repositoryentity.OwnerType(d.OwnerType), OwnerID: d.OwnerID, Name: d.Name, Slug: d.Slug, Status: d.Status, ArchiveReason: d.ArchiveReason, Visibility: d.Visibility, EnterpriseLinkRevision: d.EnterpriseLinkRevision, Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt}
 	if d.Address != nil {
 		model.Address = &repositoryentity.Address{CountryCode: d.Address.CountryCode, PostalCode: d.Address.PostalCode, AddressLine: d.Address.AddressLine}
 	}
@@ -170,13 +173,6 @@ func decode(snap *firestore.DocumentSnapshot, err error) (repositoryentity.Repos
 	return model, nil
 }
 
-func (s *Store) GetByID(ctx context.Context, id string) (repositoryentity.Repository, error) {
-	if !repositoryentity.ValidID(id) {
-		return repositoryentity.Repository{}, repositoryentity.ErrNotFound
-	}
-	return decode(s.repositoryRef(id).Get(ctx))
-}
-
 // GetVisible reads repository data and its effective role from one snapshot.
 func (s *Store) GetVisible(ctx context.Context, actor, id string) (repositoryentity.Repository, error) {
 	return s.visible(ctx, actor, id, authroles.ViewRepository, false)
@@ -242,7 +238,7 @@ func (s *Store) authorizeVisible(tx *firestore.Transaction, current repositoryen
 	if !current.ReadableState() {
 		return repositoryentity.Repository{}, repositoryentity.ErrNotFound
 	}
-	_, permissions, err := s.repositoryPermissions(tx, current, actor)
+	owners, permissions, err := s.repositoryPermissions(tx, current, actor)
 	if err != nil {
 		return repositoryentity.Repository{}, err
 	}
@@ -255,6 +251,7 @@ func (s *Store) authorizeVisible(tx *firestore.Transaction, current repositoryen
 			return repositoryentity.Repository{}, err
 		}
 	}
+	current.ViewerCanDelete = slices.Contains(owners, actor)
 	current.ViewerPermissions = permissions
 	return current, nil
 }
@@ -321,26 +318,34 @@ func (s *Store) GetByGroupID(ctx context.Context, group string) (repositoryentit
 	if !lineid.ValidGroup(group) {
 		return repositoryentity.Repository{}, repositoryentity.ErrNotFound
 	}
-	snap, err := s.lineBindingRef(group).Get(ctx)
-	if status.Code(err) == codes.NotFound {
-		return repositoryentity.Repository{}, repositoryentity.ErrNotFound
-	}
-	if err != nil {
-		return repositoryentity.Repository{}, err
-	}
-	var b lineBindingDocument
-	if err := snap.DataTo(&b); err != nil {
-		return repositoryentity.Repository{}, err
-	}
-	if b.GroupID != group || b.Status != "ACTIVE" || !repositoryentity.ValidID(b.RepositoryID) {
-		return repositoryentity.Repository{}, repositoryentity.ErrNotFound
-	}
-	repository, err := s.GetByID(ctx, b.RepositoryID)
-	if err != nil {
-		return repositoryentity.Repository{}, err
-	}
-	repository.InteractionGroupID = group
-	return repository, nil
+	var current repositoryentity.Repository
+	err := s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		snap, err := tx.Get(s.lineBindingRef(group))
+		if status.Code(err) == codes.NotFound {
+			return repositoryentity.ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		var b lineBindingDocument
+		if err := snap.DataTo(&b); err != nil {
+			return err
+		}
+		if b.GroupID != group || b.Status != "ACTIVE" || !repositoryentity.ValidID(b.RepositoryID) {
+			return repositoryentity.ErrNotFound
+		}
+		repository, err := decode(tx.Get(s.repositoryRef(b.RepositoryID)))
+		if err != nil {
+			return err
+		}
+		if !repository.ReadableState() {
+			return repositoryentity.ErrNotFound
+		}
+		repository.InteractionGroupID = group
+		current = repository
+		return nil
+	}, firestore.ReadOnly)
+	return current, err
 }
 
 func (s *Store) interactionGroupID(tx *firestore.Transaction, repositoryID string) (string, error) {

@@ -55,7 +55,9 @@ func (h Handler) serve(w http.ResponseWriter, r *http.Request, ready bool, opera
 	case result == nil:
 		w.WriteHeader(http.StatusNoContent)
 	default:
-		httptransport.WriteJSON(w, http.StatusOK, result)
+		governancehttp.WriteResult(w, r, h.Auth, actor, result, operation, func(err error) bool {
+			return errors.Is(err, membership.ErrForbidden) || errors.Is(err, membershipapp.ErrUnavailableInvitation)
+		})
 	}
 }
 

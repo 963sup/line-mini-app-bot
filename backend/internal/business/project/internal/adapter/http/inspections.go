@@ -18,7 +18,9 @@ func inspectionView(v projectDomainEntity.InspectionSubmission) publicapi.Inspec
 }
 
 func (s *projectServer) ListInspectionSubmissions(w http.ResponseWriter, r *http.Request, ownerType, sid, pid, item string) {
-	entries, err := s.service.Inspections(r.Context(), authentication.UserID(r.Context()), ownerType, sid, pid, item, nil)
+	entries, err := readForDelivery(r, func() ([]projectDomainEntity.InspectionSubmission, error) {
+		return s.service.Inspections(r.Context(), authentication.UserID(r.Context()), ownerType, sid, pid, item, nil)
+	})
 	if !writeError(w, err) {
 		views := make([]publicapi.InspectionSubmission, 0, len(entries))
 		for _, entry := range entries {
@@ -35,6 +37,16 @@ func (s *projectServer) SubmitInspection(w http.ResponseWriter, r *http.Request,
 	}
 	entries, err := s.service.Inspections(r.Context(), authentication.UserID(r.Context()), ownerType, sid, pid, item, &input.Note)
 	if !writeError(w, err) {
-		httptransport.WriteJSON(w, http.StatusOK, inspectionView(entries[0]))
+		initial := inspectionView(entries[0])
+		registerRead(r, initial, func() (publicapi.InspectionSubmission, error) {
+			current, err := s.service.Inspections(r.Context(), authentication.UserID(r.Context()), ownerType, sid, pid, item, nil)
+			for _, entry := range current {
+				if entry.ID == entries[0].ID {
+					return inspectionView(entry), err
+				}
+			}
+			return publicapi.InspectionSubmission{}, err
+		})
+		httptransport.WriteJSON(w, http.StatusOK, initial)
 	}
 }

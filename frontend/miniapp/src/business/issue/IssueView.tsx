@@ -1,3 +1,4 @@
+import { ResourceChanges } from "@/business/change/ResourceChanges";
 import { issueStateLabels as states } from "./stateLabels";
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
 import { useRepositoryGuard } from "../repository/NavigationGuard";
@@ -381,6 +382,15 @@ export function IssueView({
             </Button>
           )}
         </div>
+      )}
+      {selected && !needsRefresh && (
+        <ResourceChanges
+          key={selected.id + ":" + selected.version}
+          kind="issue"
+          repositoryId={repositoryId}
+          id={selected.id}
+          version={selected.version}
+        />
       )}
       {(mode === "create" || selected) && (
         <form onSubmit={submit}>

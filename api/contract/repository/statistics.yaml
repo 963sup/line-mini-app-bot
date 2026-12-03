@@ -65,6 +65,8 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "totalOpenIssues",
+          "linkedProjects",
           "openIssues",
           "inProgressIssues",
           "completedIssues",
@@ -74,6 +76,20 @@
           "observedAt"
         ],
         "properties": {
+          "linkedProjects": {
+            "description": "Distinct visible projects linked to this repository.",
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "totalOpenIssues": {
+            "description": "All currently open issues, including those in progress.",
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
           "openIssues": {
             "type": "integer",
             "format": "int64",
@@ -81,6 +97,7 @@
             "maximum": 9007199254740991
           },
           "inProgressIssues": {
+            "description": "Subset of totalOpenIssues currently in progress.",
             "type": "integer",
             "format": "int64",
             "minimum": 0,

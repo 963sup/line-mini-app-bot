@@ -33,6 +33,7 @@ func view(r repositoryentity.Repository) publicapi.Repository {
 	response := publicapi.Repository{CanWriteContent: &writeContent, CanManageLabels: &labels, CanParticipateInDiscussions: &discussions, CanEditAddress: &address, CanManageBinding: &binding, CanTriageIssues: &triage, CanManageMilestones: &milestones, Id: r.ID, OwnerType: publicapi.RepositoryOwnerType(r.OwnerType), OwnerId: r.OwnerID, Name: r.Name, Slug: r.Slug, Status: publicapi.RepositoryStatus(r.Status), Version: r.Version, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 	canArchive := r.ViewerPermissions.Allows(authroles.ChangeRepositoryArchive)
 	response.CanChangeArchive = &canArchive
+	response.CanDelete = &r.ViewerCanDelete
 	if r.ArchiveReason != "" {
 		response.ArchiveReason = &r.ArchiveReason
 	}
@@ -72,11 +73,11 @@ func (s *repositoryServer) UpdateRepositoryAddress(w http.ResponseWriter, r *htt
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 	defer cancel()
-	updated, err := s.service.UpdateAddress(ctx, user, id, input.ExpectedVersion, address, time.Now().UTC())
+	_, err = s.service.UpdateAddress(ctx, user, id, input.ExpectedVersion, address, time.Now().UTC())
 	if writeError(w, err) {
 		return
 	}
-	httptransport.WriteJSON(w, 200, view(updated))
+	s.deliverRepository(w, r, ctx, user, id)
 }
 
 func (s *repositoryServer) RenameRepository(w http.ResponseWriter, r *http.Request, id string) {
@@ -101,9 +102,9 @@ func (s *repositoryServer) RenameRepository(w http.ResponseWriter, r *http.Reque
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 	defer cancel()
-	updated, err := s.service.Governance.RenameRepository(ctx, actor, id, input.Name, input.Slug, input.ExpectedVersion)
+	_, err = s.service.Governance.RenameRepository(ctx, actor, id, input.Name, input.Slug, input.ExpectedVersion)
 	if !writeError(w, err) {
-		httptransport.WriteJSON(w, 200, view(updated))
+		s.deliverRepository(w, r, ctx, actor, id)
 	}
 }
 
@@ -133,9 +134,9 @@ func (s *repositoryServer) SetRepositoryArchive(w http.ResponseWriter, r *http.R
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 	defer cancel()
-	updated, err := s.service.Governance.SetArchive(ctx, actor, id, repositoryentity.ArchiveChange{Archived: *input.Archived, FullName: input.FullName, Reason: input.Reason, Version: input.ExpectedVersion})
+	_, err = s.service.Governance.SetArchive(ctx, actor, id, repositoryentity.ArchiveChange{Archived: *input.Archived, FullName: input.FullName, Reason: input.Reason, Version: input.ExpectedVersion})
 	if !writeError(w, err) {
-		httptransport.WriteJSON(w, 200, view(updated))
+		s.deliverRepository(w, r, ctx, actor, id)
 	}
 }
 
@@ -289,10 +290,7 @@ func (s *repositoryServer) read(w http.ResponseWriter, r *http.Request, id, curs
 			writeError(w, repositoryentity.ErrNotFound)
 			return
 		}
-		writeProtectedRead(w, r, auth, user, func() (publicapi.Repository, error) {
-			value, err := service.Get(ctx, user, id)
-			return view(value), err
-		})
+		s.deliverRepository(w, r, ctx, user, id)
 		return
 	}
 	values := r.URL.Query()["cursor"]
@@ -318,6 +316,13 @@ func (s *repositoryServer) read(w http.ResponseWriter, r *http.Request, id, curs
 			items = append(items, view(item))
 		}
 		return publicapi.RepositoryPage{Items: items, NextCursor: page.NextCursor}, nil
+	})
+}
+
+func (s *repositoryServer) deliverRepository(w http.ResponseWriter, r *http.Request, ctx context.Context, actor, id string) {
+	writeProtectedRead(w, r, s.auth, actor, func() (publicapi.Repository, error) {
+		value, err := s.service.Get(ctx, actor, id)
+		return view(value), err
 	})
 }
 

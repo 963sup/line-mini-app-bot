@@ -56,14 +56,14 @@ func TestUpdateAddressPersistsOnceAndRejectsStaleVersion(t *testing.T) {
 	if _, err := service.UpdateAddress(ctx, current.OwnerID, current.ID, 1, address, now.Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
-	persisted, err := store.GetByID(ctx, current.ID)
+	persisted, err := decode(store.repositoryRef(current.ID).Get(ctx))
 	if err != nil || persisted.Version != 2 || persisted.Address == nil || *persisted.Address != address {
 		t.Fatalf("persisted = %+v, err = %v", persisted, err)
 	}
 	if _, err := service.UpdateAddress(ctx, current.OwnerID, current.ID, 1, address, now.Add(time.Minute)); !errors.Is(err, repositoryentity.ErrConflict) {
 		t.Fatalf("stale update error = %v", err)
 	}
-	persisted, err = store.GetByID(ctx, current.ID)
+	persisted, err = decode(store.repositoryRef(current.ID).Get(ctx))
 	if err != nil || persisted.Version != 2 || persisted.Address == nil || *persisted.Address != address {
 		t.Fatalf("after rejected update = %+v, err = %v", persisted, err)
 	}
@@ -149,7 +149,7 @@ func TestGroupObservationSeparatesOwnerAndBindingLifecycle(t *testing.T) {
 	if _, err := store.GetByGroupID(ctx, group); !errors.Is(err, repositoryentity.ErrNotFound) {
 		t.Fatalf("inactive binding lookup = %v", err)
 	}
-	persisted, err := store.GetByID(ctx, repository.ID)
+	persisted, err := decode(store.repositoryRef(repository.ID).Get(ctx))
 	if err != nil || persisted.Status != "ACTIVE" || persisted.OwnerID != owner {
 		t.Fatalf("repository lifecycle followed binding: %+v, %v", persisted, err)
 	}

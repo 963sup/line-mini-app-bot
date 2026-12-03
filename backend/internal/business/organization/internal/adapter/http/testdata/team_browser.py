@@ -27,21 +27,27 @@ with sync_playwright() as playwright:
     page.goto(base + "/miniapp?menu=teams")
     page.goto(base + "/miniapp?organization=" + org)
     page.get_by_role("tab", name="團隊", exact=True).click()
-    page.locator("input[name=groupId]").fill(group)
+    page.get_by_label("團隊名稱", exact=True).fill("Browser team")
     page.locator("input[name=maintainer]").fill(actor)
-    with page.expect_response(lambda response: response.url.endswith("/management")) as write:
-        page.get_by_role("button", name="設定團隊").click()
-    assert write.value.status == 204, write.value.text()
-    team_id = write.value.url.split("/")[-2]
-    assert str(UUID(team_id)) == team_id and write.value.request.post_data_json["groupId"] == group
+    with page.expect_response(lambda r: r.request.method=="POST" and r.url.endswith("/teams")) as created:
+        page.get_by_role("button",name="建立團隊",exact=True).click()
+    assert created.value.status == 200, created.value.text()
+    team_id = created.value.json()["teamId"]
+    assert str(UUID(team_id)) == team_id
+    assert "groupId" not in created.value.request.post_data_json
+    page.locator('input[name="bindingTeam"]').fill(team_id)
+    page.locator('input[name="bindingGroup"]').fill(group)
+    with page.expect_response(lambda r:r.request.method=="PUT" and r.url.endswith("/line-binding")) as linked:
+        page.get_by_role("button",name="更新聊天室連結",exact=True).click()
+    assert linked.value.status == 204, linked.value.text()
     page.locator('input[name="lookupTeam"]').fill(team_id)
     with page.expect_response(lambda response: response.request.method == "GET" and response.url.endswith("/teams/" + team_id + "/line-binding")) as binding:
         page.get_by_role("button", name="查詢團隊連結").click()
     assert binding.value.status == 200, binding.value.text()
     assert binding.value.json()["groupId"] == group
-    expect(page.get_by_text("Browser room", exact=True)).to_be_visible()
-    page.get_by_text("Browser room", exact=True).click()
-    page.get_by_label("Browser room團隊功能").get_by_role("tab", name="成員", exact=True).click()
+    expect(page.get_by_text("Browser team", exact=True)).to_be_visible()
+    page.get_by_text("Browser team", exact=True).click()
+    page.get_by_label("Browser team團隊功能").get_by_role("tab", name="成員", exact=True).click()
     target = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
     page.get_by_label("成員的平台使用者 ID").fill(target)
     def save_member():

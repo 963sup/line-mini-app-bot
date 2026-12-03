@@ -37,6 +37,7 @@ type (
 		OrganizationTeam   func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
 	}
 	SourceReaders struct {
+		ReadReference    func(*firestore.Transaction, string, string, authorizationapp.RepositoryPermission) (bool, error)
 		RepositoryAccess func(*firestore.Transaction, string, string, string, string) (bool, error)
 		Issue            func(*firestore.Transaction, *firestore.DocumentRef, string, string) (string, string, error)
 		Discussion       func(*firestore.Transaction, *firestore.DocumentRef, string, string) (string, error)
@@ -138,6 +139,18 @@ func (s *Store) checkProjectOwner(tx *firestore.Transaction, r projectApplicatio
 		scope.Type = authorizationapp.Organization
 	default:
 		return denied
+	}
+	if r.Actor != "" {
+		if s.Access.ActiveAccount == nil {
+			return projectDomainEntity.ErrUnavailable
+		}
+		active, err := s.Access.ActiveAccount(tx, r.Actor)
+		if err != nil {
+			return err
+		}
+		if !active {
+			return denied
+		}
 	}
 	allowed, err := scope.Participates(r.Actor, func(id, actor string) (bool, error) {
 		if s.OrganizationVisible == nil {
@@ -342,7 +355,7 @@ func (s *Store) Create(ctx context.Context, r projectApplicationPort.Scope, acto
 			return e
 		}
 		if r.SourceRepositoryID != "" {
-			if e := tx.Create(parent.Collection("projects").Doc(id).Collection("linkedRepositories").Doc(r.SourceRepositoryID), map[string]string{"repositoryId": r.SourceRepositoryID}); e != nil {
+			if e := tx.Create(parent.Collection("projects").Doc(id).Collection("linkedRepositories").Doc(r.SourceRepositoryID), map[string]any{"repositoryKey": firestorekey.Encode(s.ChannelID, r.SourceRepositoryID)}); e != nil {
 				return e
 			}
 		}
@@ -422,6 +435,22 @@ func (w projectUpdateWork) ItemStatus(id string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if w.store.Sources.ReadReference == nil {
+		return "", projectDomainEntity.ErrUnavailable
+	}
+	allowed, err := w.store.Sources.ReadReference(w.tx, doc.SourceRepositoryID, w.scope.Actor, referenceReadPermission(doc.SourceType))
+	if err != nil {
+		return "", err
+	}
+	if !allowed {
+		return "", projectcontract.ErrNotFound
+	}
+	if err := requireProjectLink(w.tx, w.ref, doc.SourceRepositoryID); err != nil {
+		return "", err
+	}
+	if _, err := w.store.readReference(w.tx, itemReference(doc)); err != nil {
+		return "", err
+	}
 	return itemReference(doc).ItemStatus, nil
 }
 
@@ -457,7 +486,7 @@ func (w projectUpdateWork) Save(actor string, previous, updated projectDomainEnt
 	if changes.RepositoryID != "" {
 		link := w.ref.Collection("linkedRepositories").Doc(changes.RepositoryID)
 		if changes.LinkRepository {
-			if err := w.tx.Create(link, map[string]string{"repositoryId": changes.RepositoryID}); err != nil {
+			if err := w.tx.Create(link, map[string]any{"repositoryKey": firestorekey.Encode(w.store.ChannelID, changes.RepositoryID)}); err != nil {
 				return err
 			}
 		} else if err := w.tx.Delete(link); err != nil {
@@ -467,26 +496,67 @@ func (w projectUpdateWork) Save(actor string, previous, updated projectDomainEnt
 	return writeProjectChange(w.tx, w.ref, previous, updated, actor, "update")
 }
 
-func (s *Store) CountRepositoryProjects(tx *firestore.Transaction, actor, kind, ownerID, repositoryID string) (int64, error) {
+func (s *Store) CountRepositoryProjects(tx *firestore.Transaction, actor, kind, ownerID, repositoryID string) (int64, int64, error) {
 	if !projectDomainEntity.ValidTypedOwner(kind, ownerID) {
-		return 0, nil
-	}
-	q := s.ownerDoc(kind, ownerID).Collection("projects").Where("defaultRepositoryId", "==", repositoryID)
-	rows, err := tx.Documents(q).GetAll()
-	if err != nil {
-		return 0, err
+		return 0, 0, nil
 	}
 	scope := projectApplicationPort.Scope{OwnerType: kind, OwnerID: ownerID, Actor: actor}
+	initials, err := tx.Documents(s.ownerDoc(kind, ownerID).Collection("projects").Where("defaultRepositoryId", "==", repositoryID)).GetAll()
+	if err != nil {
+		return 0, 0, err
+	}
+	var initial int64
+	initialAccess := make(map[string]bool, len(initials))
+	for _, row := range initials {
+		_, err := s.readProject(tx, row, nil, scope)
+		if err != nil && !errors.Is(err, projectcontract.ErrNotFound) {
+			return 0, 0, err
+		}
+		initialAccess[row.Ref.Path] = err == nil
+		if err == nil {
+			initial++
+		}
+	}
+	channel := s.channel()
+	q := s.Client.CollectionGroup("linkedRepositories").Where("repositoryKey", "==", firestorekey.Encode(s.ChannelID, repositoryID)).Select()
+	rows, err := tx.Documents(q).GetAll()
+	if err != nil {
+		return 0, 0, err
+	}
 	var count int64
 	for _, row := range rows {
-		_, err := s.readProject(tx, row, nil, scope)
+		project := row.Ref.Parent.Parent
+		if project == nil || project.Parent.ID != "projects" || row.Ref.ID != repositoryID {
+			continue
+		}
+		if allowed, checked := initialAccess[project.Path]; checked {
+			if allowed {
+				count++
+			}
+			continue
+		}
+		owner := project.Parent.Parent
+		if owner == nil || owner.Parent.Parent == nil || owner.Parent.Parent.Path != channel.Path {
+			continue
+		}
+		var ownerType string
+		switch owner.Parent.ID {
+		case "users":
+			ownerType = "user"
+		case "organizations":
+			ownerType = "organization"
+		default:
+			continue
+		}
+		snap, err := tx.Get(project)
+		_, err = s.readProject(tx, snap, err, projectApplicationPort.Scope{OwnerType: ownerType, OwnerID: owner.ID, Actor: actor})
 		if errors.Is(err, projectcontract.ErrNotFound) {
 			continue
 		}
 		if err != nil {
-			return 0, err
+			return 0, 0, err
 		}
 		count++
 	}
-	return count, nil
+	return initial, count, nil
 }

@@ -24,6 +24,9 @@ type AddressWriter interface {
 }
 
 type Governance interface {
+	DeleteRepository(context.Context, string, string, string, int64) error
+	RestoreRepository(context.Context, string, string, string, int64) (repositoryentity.Repository, error)
+	ListDeletedRepositories(context.Context, string, repositoryentity.OwnerType, string, string) (repositorydto.Page, error)
 	SetArchive(context.Context, string, string, repositoryentity.ArchiveChange) (repositoryentity.Repository, error)
 	VisibilitySettings(context.Context, string, string) (repositoryentity.VisibilitySettings, error)
 	ChangeVisibility(context.Context, string, string, repositoryentity.Visibility, int64, int64) (repositoryentity.VisibilitySettings, error)

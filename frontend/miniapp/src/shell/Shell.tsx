@@ -1,3 +1,4 @@
+import { useOrganizationSelection } from "@/business/organization/OrganizationSelection";
 import type { ReactNode } from "react";
 import { useSession } from "../identity/Session";
 import { useEffect } from "react";
@@ -18,29 +19,65 @@ type ShellProps = {
 
 export function Shell(props: ShellProps) {
   const { workflow } = props;
+  const { navigationRevision } = useOrganizationSelection();
   if (workflow === "projects") return <Content {...props} />;
 
   return (
-    <RepositoryProvider workflow={workflow}>
+    <RepositoryProvider navigationRevision={navigationRevision} workflow={workflow}>
       <RepositoryContent {...props} />
     </RepositoryProvider>
   );
 }
 function RepositoryContent(props: ShellProps) {
   const spaces = useRepositories();
-  return <Content {...props} repositoryItem={repositoryNavigation(spaces, props.workflow)} />;
+  const { context } = useOrganizationSelection();
+  const repository = props.workflow === "repositories" ? spaces.selected : null;
+  const organization =
+    repository?.ownerType === "ORGANIZATION"
+      ? context?.groups
+          ?.flatMap((group) => group.organizations)
+          .find((org) => org.organizationId === repository.ownerId)
+      : undefined;
+  const trail = [];
+  if (organization)
+    trail.push({
+      name: organization.name,
+      href: "/miniapp?" + new URLSearchParams({ organization: organization.organizationId }),
+    });
+  if (repository) trail.push({ name: props.title, href: "/miniapp/repositories" });
+  if (repository && spaces.resourceLocation)
+    trail.push({
+      name: repository.name,
+      href: "/miniapp/repositories?" + new URLSearchParams({ id: repository.id }),
+    });
+  const title = spaces.resourceLocation
+    ? spaces.resourceLocation.kind === "issues"
+      ? "問題"
+      : "討論"
+    : repository?.name || props.title;
+  return (
+    <Content
+      {...props}
+      title={title}
+      trail={trail}
+      repositoryItem={repositoryNavigation(spaces, props.workflow)}
+    />
+  );
 }
 function Content({
   title,
   workflow,
   children,
   repositoryItem,
+  trail,
   shortcut,
 }: ShellProps & {
   repositoryItem?: NavItem;
+  trail?: { name: string; href: string }[];
 }) {
   const session = useSession();
   const { epoch, ready } = session;
+  const { navigationRevision } = useOrganizationSelection();
   useEffect(() => {
     if (!ready || workflow !== "home") return;
     const params = new URLSearchParams(location.search);
@@ -99,6 +136,7 @@ function Content({
       workflow={workflow}
       shortcut={shortcut}
       wide={workflow === "repositories" || workflow === "projects"}
+      trail={trail}
       repositoryItem={repositoryItem}
       account={{
         name: session.user?.displayName || "LINE 身分",
@@ -134,7 +172,7 @@ function Content({
         ],
       }}
     >
-      <div className="flex min-w-0 flex-col gap-4" key={epoch}>
+      <div className="flex min-w-0 flex-col gap-4" key={epoch + ":" + navigationRevision}>
         {!session.user && (
           <Status aria-label="LINE 身分狀態" aria-busy={session.busy}>
             <p>{session.status}</p>

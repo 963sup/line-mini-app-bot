@@ -109,51 +109,61 @@ test("enterprise management denial refreshes permissions and removes stale data"
   }
 });
 
-test("organization team binding uses the selected scope and reloads its list", async () => {
-  let bound = false,
+test("organization team creation and LINE binding reload the selected organization's list", async () => {
+  const teamId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const groupId = "C" + "a".repeat(32);
+  const uuid4 = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+  let creates = 0,
+    bindings = 0,
     reads = 0;
+  let creationKey = "";
   const f = await fixture(<OrganizationTeams organizationId="org1" />, "", async (r, next) => {
-    if (r.url.endsWith("/teams/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/management")) {
-      assert.equal(r.method, "PUT");
-      assert.deepEqual(await r.json(), {
-        managementScope: "organization",
-        managementId: "org1",
-        initialMaintainerUserId: "maintainer",
-        groupId: "C" + "a".repeat(32),
-      });
-      bound = true;
-      return new Response(null, { status: 204 });
-    }
-    if (r.url.endsWith("/organizations/org1/teams")) {
+    const path = new URL(r.url).pathname;
+    if (path === "/api/v1/organizations/org1/teams") {
+      if (r.method === "POST") {
+        const { requestId, ...fields } = await r.json();
+        assert.match(requestId, uuid4);
+        assert.deepEqual(fields, { name: "排班組", initialMaintainerUserId: "maintainer" });
+        creationKey = requestId;
+        creates++;
+        return Response.json({ teamId });
+      }
+      assert.equal(r.method, "GET");
       reads++;
       return Response.json({
-        canBindTeam: true,
-        teams: bound
-          ? [
-              {
-                teamId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-                name: "排班組",
-                managementScope: "organization",
-              },
-            ]
-          : [],
+        canBindTeam: bindings === 0,
+        teams: creates ? [{ teamId, name: "排班組", managementScope: "organization" }] : [],
       });
+    }
+    if (path === "/api/v1/teams/" + teamId + "/line-binding" && r.method === "PUT") {
+      const { requestId, ...fields } = await r.json();
+      assert.match(requestId, uuid4);
+      assert.notEqual(requestId, creationKey);
+      assert.deepEqual(fields, { groupId, linked: true });
+      bindings++;
+      return new Response(null, { status: 204 });
     }
     return next(r);
   });
   try {
-    const form = document.querySelector("form")!;
-    form.querySelector("input")!.value = "C" + "a".repeat(32);
-    form.querySelector<HTMLInputElement>('[name="teamId"]')!.value =
-      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-    form.querySelector<HTMLInputElement>('[name="maintainer"]')!.value = "maintainer";
-    await act(async () => {
-      form.requestSubmit();
-      await flush();
-    });
-    assert.ok(bound);
-    assert.equal(reads, 2);
+    const submit = async (form: HTMLFormElement) =>
+      act(async () => {
+        form.requestSubmit();
+        await flush();
+      });
+    const name = document.querySelector<HTMLInputElement>('input[name="name"]')!;
+    name.value = "排班組";
+    name.form!.querySelector<HTMLInputElement>('input[name="maintainer"]')!.value = "maintainer";
+    await submit(name.form!);
+    assert.deepEqual([creates, bindings, reads], [1, 0, 2]);
     assert.match(document.body.textContent!, /排班組/);
+    const team = document.querySelector<HTMLInputElement>('input[name="bindingTeam"]')!;
+    team.value = teamId;
+    team.form!.querySelector<HTMLInputElement>('input[name="bindingGroup"]')!.value = groupId;
+    await submit(team.form!);
+    assert.deepEqual([creates, bindings, reads], [1, 1, 3]);
+    assert.match(document.body.textContent!, /排班組/);
+    assert.doesNotMatch(document.body.textContent!, /建立團隊|更新聊天室連結/);
   } finally {
     await f.dispose();
   }

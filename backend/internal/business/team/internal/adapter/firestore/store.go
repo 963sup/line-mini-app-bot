@@ -20,6 +20,7 @@ import (
 	teamport "github.com/963sup/line-mini-app-bot/internal/business/team/internal/application/port"
 	teamdomain "github.com/963sup/line-mini-app-bot/internal/business/team/internal/domain"
 	firestoretx "github.com/963sup/line-mini-app-bot/internal/platform/firestore"
+	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	"github.com/963sup/line-mini-app-bot/internal/platform/line/lineid"
 	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
@@ -34,6 +35,7 @@ func validTeamID(id string) bool {
 type teamDocument struct {
 	GroupID           string `firestore:"groupId"`
 	InitialMaintainer string `firestore:"initialMaintainerUserId"`
+	CreationDigest    string `firestore:"creationDigest"`
 	Status            string `firestore:"status"`
 	Disabled          bool   `firestore:"disabled"`
 	Name              string `firestore:"name"`
@@ -109,6 +111,22 @@ func (s Store) managementAuthority(tx *firestore.Transaction, root *firestore.Do
 	return a, nil
 }
 
+func (s Store) CreateOrganizationTeam(ctx context.Context, actor, organizationID, requestID, name, maintainer string) (string, error) {
+	organization, err := uuid.Parse(organizationID)
+	if err != nil || organization.String() != organizationID {
+		return "", teamdomain.ErrInvalid
+	}
+	key, err := uuid.Parse(requestID)
+	name = strings.TrimSpace(name)
+	if err != nil || key.String() != requestID || key.Version() != 4 || key.Variant() != uuid.RFC4122 || name == "" || len([]rune(name)) > 120 {
+		return "", teamdomain.ErrInvalid
+	}
+	// The stable ID scopes one creation request to its organization and actor.
+	teamID := uuid.NewSHA1(organization, []byte(actor+"/"+requestID)).String()
+	err = s.CommitActivation(ctx, teamdomain.Activation{Actor: actor, TeamID: teamID, Scope: "organization", ManagementID: organizationID, Maintainer: maintainer, Name: name}, false)
+	return teamID, err
+}
+
 // CommitActivation checks current Team and Membership facts on each transaction attempt.
 func (s Store) CommitActivation(ctx context.Context, cmd teamdomain.Activation, verifiedGroupMember bool) error {
 	if !validTeamID(cmd.TeamID) || cmd.GroupID != "" && !lineid.ValidGroup(cmd.GroupID) || len(cmd.ManagementID) != 36 || uuid.Validate(cmd.ManagementID) != nil || (cmd.Scope != "organization" && cmd.Scope != "enterprise") || !identity.ValidUserID(cmd.Maintainer) {
@@ -123,6 +141,14 @@ func (s Store) CommitActivation(ctx context.Context, cmd teamdomain.Activation, 
 		unopened := status.Code(err) == codes.NotFound
 		if !unopened && err != nil {
 			return nil, err
+		}
+		if !unopened {
+			if err := s.RequireParentManager(tx, root, cmd.Scope, cmd.ManagementID, cmd.Actor); err != nil {
+				if errors.Is(err, membership.ErrForbidden) {
+					return nil, teamdomain.ErrNotFound
+				}
+				return nil, err
+			}
 		}
 		state := teamdomain.ActivationState{Active: !team.Disabled && team.Status == "ACTIVE", Scope: team.Scope, ManagementID: team.Manager, InitialMaintainer: team.InitialMaintainer}
 		var roomRef *firestore.DocumentRef
@@ -152,23 +178,26 @@ func (s Store) CommitActivation(ctx context.Context, cmd teamdomain.Activation, 
 		} else if !unopened && (team.Scope == "" || cmd.GroupID != "" && team.GroupID != cmd.GroupID) {
 			return nil, teamdomain.ErrActivationConflict
 		}
+		var creationDigest string
+		if cmd.Name != "" {
+			creationDigest = firestorekey.JSONDigest([]string{cmd.Name, cmd.Maintainer})
+			if !unopened && creationDigest != team.CreationDigest {
+				return nil, teamdomain.ErrActivationConflict
+			}
+		}
 		replay, err := state.Check(cmd, verifiedGroupMember)
 		if err != nil {
 			return nil, err
 		}
 		if replay {
-			err = s.RequireParentManager(tx, root, cmd.Scope, cmd.ManagementID, cmd.Actor)
-		} else {
-			err = s.OpenMembership(tx, root, cmd.TeamID, cmd.Scope, cmd.ManagementID, cmd.Actor, cmd.Maintainer)
+			return nil, nil
 		}
+		err = s.OpenMembership(tx, root, cmd.TeamID, cmd.Scope, cmd.ManagementID, cmd.Actor, cmd.Maintainer)
 		if err != nil {
 			if errors.Is(err, membership.ErrForbidden) {
 				return nil, teamdomain.ErrNotFound
 			}
 			return nil, err
-		}
-		if replay {
-			return nil, nil
 		}
 		if roomRef != nil {
 			if err := tx.Create(ref.Collection("lineBindingChanges").Doc("activation"), map[string]any{"actorUserId": cmd.Actor, "groupId": cmd.GroupID, "linked": true, "at": firestore.ServerTimestamp}); err != nil {
@@ -181,7 +210,12 @@ func (s Store) CommitActivation(ctx context.Context, cmd teamdomain.Activation, 
 				return nil, err
 			}
 		}
-		return nil, tx.Create(ref, map[string]any{"managementScope": cmd.Scope, "managementId": cmd.ManagementID, "initialMaintainerUserId": cmd.Maintainer, "status": "ACTIVE", "groupId": cmd.GroupID, "name": room.Name})
+		fields := map[string]any{"managementScope": cmd.Scope, "managementId": cmd.ManagementID, "initialMaintainerUserId": cmd.Maintainer, "status": "ACTIVE", "groupId": cmd.GroupID, "name": room.Name}
+		if cmd.Name != "" {
+			fields["name"] = cmd.Name
+			fields["creationDigest"] = creationDigest
+		}
+		return nil, tx.Create(ref, fields)
 	})
 	if status.Code(err) == codes.AlreadyExists {
 		return teamdomain.ErrConflict

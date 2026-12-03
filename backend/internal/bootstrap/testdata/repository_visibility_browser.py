@@ -28,5 +28,8 @@ with sync_playwright() as playwright:
     assert page.goto(f"{base}/o/{organization_id}/old-slug/issues/1").ok
     expect(page.get_by_role("heading", name="Test issue", exact=True)).to_be_visible()
     assert page.url == f"{base}/o/{organization_id}/new-slug/issues/1"
+    page.get_by_role("button", name="比較版本", exact=True).click()
+    expect(page.get_by_text("變更前：not_planned", exact=True)).to_be_visible()
+    expect(page.get_by_text("變更後：open", exact=True)).to_be_visible()
     assert page.context.cookies() == []
     browser.close()

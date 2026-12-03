@@ -1,5 +1,6 @@
 """Require complete, non-skipped Go test evidence for the requested packages."""
 import json
+import os
 from pathlib import Path
 import sys
 
@@ -40,8 +41,30 @@ def verify(lines, packages):
     return len(finished & expected), len(passed)
 
 
+def check_filtered(lines, output, json_output, required_test=None):
+    """Forward go test output while requiring evidence of an executed test."""
+    passed = False
+    for line in lines:
+        event = json.loads(line)
+        if (event.get("Test") and event.get("Action") == "pass"
+                and (not required_test or event["Test"] == required_test)):
+            passed = True
+        if json_output:
+            output.write(line)
+        elif "Output" in event:
+            output.write(event["Output"])
+        output.flush()
+    if not passed:
+        if required_test:
+            raise ValueError(f"Filtered run lacks a pass for {required_test}")
+        raise ValueError("Filtered run has no passed test cases; check -run, build tags and prerequisites")
+
+
 if __name__ == "__main__":
     try:
+        if sys.argv[1:] in (["--filtered-text"], ["--filtered-json"]):
+            check_filtered(sys.stdin, sys.stdout, sys.argv[1] == "--filtered-json", os.environ.get("GO_ACCEPTANCE_TEST"))
+            sys.exit(0)
         with Path(sys.argv[1]).open() as report:
             packages, tests = verify(report, Path(sys.argv[2]).read_text().splitlines())
         print(f"PASS: {packages} packages completed; {tests} test/subtest results passed; no skipped test cases")

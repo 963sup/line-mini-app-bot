@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AuditLog } from "@/business/audit/AuditLog";
 import { noContent } from "@/shared/http/noContent";
 import { OrganizationAffiliation } from "./OrganizationAffiliation";
@@ -234,7 +235,11 @@ export function Enterprise({
                 {view.organizations.length ? (
                   <ul>
                     {view.organizations.map((o) => (
-                      <li key={o.id}>{o.name}</li>
+                      <li key={o.id}>
+                        <Link href={"/miniapp?" + new URLSearchParams({ organization: o.id })}>
+                          {o.name}
+                        </Link>
+                      </li>
                     ))}
                   </ul>
                 ) : (

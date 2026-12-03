@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"github.com/963sup/line-mini-app-bot/internal/business/authorization"
+	changecomposition "github.com/963sup/line-mini-app-bot/internal/business/change/composition"
 	"github.com/963sup/line-mini-app-bot/internal/business/discussion"
 	discussioncomposition "github.com/963sup/line-mini-app-bot/internal/business/discussion/composition"
 	identitycomposition "github.com/963sup/line-mini-app-bot/internal/business/identity/composition"
@@ -69,7 +70,8 @@ func newRepositoryRuntime(client *firestore.Client, channel string, deps repocom
 }
 
 func repositoryDependencies(client *firestore.Client, channel string, owners *orgcomposition.Organization) repocomposition.Dependencies {
-	projects := projectcomposition.New(client, channel, projectcomposition.Dependencies{})
+	access := projectAccess(client, channel, owners)
+	projects := projectcomposition.New(client, channel, projectcomposition.Dependencies{Access: access})
 	members := newMembershipStore(client, channel)
 	return repocomposition.Dependencies{
 		Byline:         identitycomposition.BylineLookup(client),
@@ -118,15 +120,7 @@ func repositoryDependencies(client *firestore.Client, channel string, owners *or
 		EnterpriseAudienceRevision: owners.EnterpriseAudienceRevision,
 		RepositoryTeamScope:        teamcomposition.RepositoryTeamScope,
 		TeamCandidates:             teamcomposition.RepositoryTeamCandidates,
-		RepositoryTeams: func(tx *firestore.Transaction, root *firestore.DocumentRef, organizationID, actor string) ([]string, error) {
-			candidates, err := membershipdb.ParentIDs(tx, root, "team", actor)
-			if err != nil {
-				return nil, err
-			}
-			return teamcomposition.RepositoryTeams(tx, root, organizationID, candidates, func(teamID string) (bool, error) {
-				return members.TeamMember(tx, root, teamID, "organization", organizationID, actor)
-			})
-		},
+		RepositoryTeams:            access.ActorTeams,
 		OrganizationTeamRole: func(tx *firestore.Transaction, root *firestore.DocumentRef, organizationID, teamID, actor string) (bool, string, error) {
 			kind, owner, active, err := teamcomposition.MembershipParent(tx, root, teamID)
 			if err != nil || !active || kind != "organization" || owner != organizationID {
@@ -202,4 +196,14 @@ func newRepositoryMilestones(store *repositoryRuntime, scope func(context.Contex
 		Byline:       identitycomposition.BylineLookup(store.client),
 		ResolveScope: scope, AllowsRepository: store.AllowsRepository, CountIssues: issuecomposition.MilestoneIssueCounts,
 	})
+}
+
+func registerChanges(mux *http.ServeMux, auth interface {
+	Authenticate(http.ResponseWriter, *http.Request) (string, string, bool)
+}, store *repositoryRuntime) {
+	var d changecomposition.Dependencies
+	if store != nil {
+		d = changecomposition.Dependencies{DB: store.client, Channel: store.channel, Scope: store.ContentScope, Allows: store.AllowsRepository, Byline: identitycomposition.BylineLookup(store.client), Issue: issuecomposition.Versions, Wiki: wikicomposition.Versions}
+	}
+	changecomposition.Register(mux, auth, d)
 }

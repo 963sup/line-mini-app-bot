@@ -78,6 +78,8 @@ func serveMiniApp(w http.ResponseWriter, r *http.Request) {
 	case "/miniapp/history":
 		redirectMiniAppPath(w, r, "/miniapp/attendance")
 		return
+	case "/project-overview":
+		page = "project-overview.html"
 	case "/repository-overview":
 		page = "repository-overview.html"
 	case "/miniapp/attendance":
@@ -94,7 +96,7 @@ func serveMiniApp(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		page = "miniapp/attendance.html"
-	case "/miniapp/leave", "/miniapp/missing-punch", "/miniapp/correction", "/miniapp/review", "/miniapp/document-recognition", "/miniapp/object-templates", "/miniapp/pdf-text-extraction", "/miniapp/punch", "/miniapp/repositories", "/miniapp/projects", "/miniapp/explore", "/miniapp/dashboard", "/miniapp/feed":
+	case "/miniapp/leave", "/miniapp/missing-punch", "/miniapp/correction", "/miniapp/review", "/miniapp/document-recognition", "/miniapp/object-templates", "/miniapp/pdf-text-extraction", "/miniapp/weather", "/miniapp/punch", "/miniapp/repositories", "/miniapp/projects", "/miniapp/explore", "/miniapp/dashboard", "/miniapp/feed":
 		page = strings.TrimPrefix(r.URL.Path, "/") + ".html"
 	default:
 		if !repositoryPath.MatchString(r.URL.Path) {
@@ -124,8 +126,9 @@ func Register(mux *http.ServeMux) error {
 	if err := Validate(); err != nil {
 		return err
 	}
+	mux.HandleFunc("GET /project-overview", serveMiniApp)
 	mux.HandleFunc("GET /repository-overview", serveMiniApp)
-	for _, route := range []string{"/miniapp/document-recognition", "/miniapp/object-templates", "/miniapp/pdf-text-extraction", "/miniapp", "/miniapp/attendance", "/miniapp/history", "/miniapp/missing-punch", "/miniapp/correction", "/miniapp/review", "/miniapp/punch", "/miniapp/leave", "/miniapp/repositories", "/miniapp/projects", "/miniapp/explore", "/miniapp/dashboard", "/miniapp/feed"} {
+	for _, route := range []string{"/miniapp/document-recognition", "/miniapp/object-templates", "/miniapp/pdf-text-extraction", "/miniapp/weather", "/miniapp", "/miniapp/attendance", "/miniapp/history", "/miniapp/missing-punch", "/miniapp/correction", "/miniapp/review", "/miniapp/punch", "/miniapp/leave", "/miniapp/repositories", "/miniapp/projects", "/miniapp/explore", "/miniapp/dashboard", "/miniapp/feed"} {
 		mux.HandleFunc("GET "+route, serveMiniApp)
 	}
 	for _, owner := range []string{"u", "o"} {

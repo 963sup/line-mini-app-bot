@@ -3,6 +3,7 @@ package composition
 
 import (
 	"context"
+	"github.com/963sup/line-mini-app-bot/internal/business/change"
 	"github.com/963sup/line-mini-app-bot/internal/business/identity"
 	"net/http"
 
@@ -59,4 +60,8 @@ func RepositoryIssueCounts(tx *firestore.Transaction, parent *firestore.Document
 
 func MilestoneIssueCounts(tx *firestore.Transaction, parent *firestore.DocumentRef, id string) (repository.IssueCounts, error) {
 	return storage.MilestoneIssueCounts(tx, parent, id)
+}
+
+func Versions(tx *firestore.Transaction, parent *firestore.DocumentRef, id string, versions [2]int64) ([2]change.Version, error) {
+	return storage.Versions(tx, parent, id, versions)
 }

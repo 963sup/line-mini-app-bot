@@ -1,4 +1,4 @@
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { components } from "@repo/api-client";
 import { useSession } from "@/identity/Session";
 import { Button } from "@/shared/ui/button";
@@ -59,6 +59,24 @@ export function ExploreView() {
     [request, run, user],
   );
 
+  useEffect(() => {
+    if (!user) return;
+    function restore() {
+      const name = (new URLSearchParams(window.location.search).get("q") ?? "").trim();
+      setInput(name);
+      setQuery(name);
+      setItems([]);
+      setCursor("");
+      if (name) load(name);
+    }
+    function onShow(event: PageTransitionEvent) {
+      if (event.persisted) restore();
+    }
+    restore();
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, [load, user]);
+
   function submit(event: FormEvent) {
     event.preventDefault();
     const name = input.trim();
@@ -66,6 +84,9 @@ export function ExploreView() {
       setStatus("請輸入儲存庫名稱。");
       return;
     }
+    const url = new URL(window.location.href);
+    url.searchParams.set("q", name);
+    window.history.replaceState(window.history.state, "", url);
     setQuery(name);
     setItems([]);
     setCursor("");

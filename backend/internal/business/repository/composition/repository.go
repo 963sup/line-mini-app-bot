@@ -45,7 +45,7 @@ type Dependencies struct {
 	CountIssues                func(*firestore.Transaction, *firestore.DocumentRef) (repository.IssueCounts, error)
 	CountDiscussions           func(*firestore.Transaction, *firestore.DocumentRef) (int64, error)
 	CountMilestones            func(*firestore.Transaction, *firestore.DocumentRef) (int64, error)
-	CountProjects              func(*firestore.Transaction, string, string, string, string) (int64, error)
+	CountProjects              func(*firestore.Transaction, string, string, string, string) (int64, int64, error)
 }
 
 type Repositories struct {
@@ -99,6 +99,10 @@ func (r *Repositories) ListPublicRepositories(ctx context.Context, actor, cursor
 		return (repoapp.Discovery{}).ListPublicRepositories(ctx, actor, cursor)
 	}
 	return (repoapp.Discovery{Store: &r.store}).ListPublicRepositories(ctx, actor, cursor)
+}
+
+func (r *Repositories) CanReadReference(tx *firestore.Transaction, id, actor string, permission auth.RepositoryPermission) (bool, error) {
+	return r.store.CanReadReference(tx, id, actor, permission)
 }
 
 func (r *Repositories) AllowsRepository(tx *firestore.Transaction, id, owner, actor string, permission auth.RepositoryPermission) (bool, error) {

@@ -241,6 +241,28 @@ D04 的 D24 署名受眾限登入者，須經作者同意並於交付前重驗�
 
 原 36 項已逐項靜態覆核，依最高影響分類為 A 11、B 2、C 6、D 17、E 0。操作、呼叫端、契約及欄位差異見 `.artifacts/api-compat-detailed-review-85c17eea.md`。後續整合快照的 `.artifacts/contract-current-fingerprints.log` 有 43 項 public 待審操作，worker 未回報待審差異。相容性單元測試 8/8 通過。這些結果按快照記錄，修正後仍須重新核對，獨立批准尚待處理。
 
+### main 4b08098a 的 CI 與本機整合
+
+GitHub Actions [Repository checks #1023](https://github.com/963sup/line-mini-app-bot/actions/runs/47029401104) 在 repository verification 的 public 契約比對停止。CI 沒有設定獨立的 SUPPORTED_SHA 或 WORKER_SHA，依 workflow 採用 push 前版本 `85c17eea10392a9322164a3795a4506f6ffb724f`。以該完整值執行 `scripts/tooling/node.sh pnpm verify` 可重現 43 項待審操作；同基準的 worker 單獨通過。證據為 `.artifacts/ci-1023-local.log`、`.artifacts/ci-1023-worker.log` 及逐項處置 `.artifacts/api-compat-disposition-4b08098a.md`。獨立核准與目前工作樹指紋仍待比對。
+
+57 個決策共 124 條明列依賴。傳遞相依數見 `.artifacts/ci-1023-dependencies.txt`，D02 的正常治理可支援下游，僅例外復原需要外部權屬來源。D14 全域導覽與 D44 變更紀錄分別連到 10 與 6 個下游決策。D14 修改後執行前端套件測試，225/225 通過，見 `.artifacts/d14-full-frontend.log`。D04/D24 目前讀取矩陣見 `.artifacts/d04-d24-current.log`。D11 的 LINE 具名庫邀請與 MINI App 取消、拒絕、接受路徑使用 Emulator、Chromium 及 Race Detector 驗證，見 `.artifacts/d11-invitation-race-browser.log`。D15 保全、恢復清除及匯出下載在 `.artifacts/ent-audit-4b08098a.log` 與 `.artifacts/ent-audit-browser-4b08098a.log`。正式保存政策與真實裝置驗收待環境放行。
+
+本地另在整合 D12 刪除還原、D09 專案交付前授權與 D50 所有開啟 Issue 及可見連結專案計數。整合中途 `pnpm verify` 發現能力清冊所列 D12 前端檔案尚未就緒，詳 `.artifacts/ci-1023-worktree-verify.log`。每次契約更新須重新生成與檢查。工作樹尚未通過全庫驗收，P4 待前置批次整合。
+
+D50 增加 totalOpenIssues 與 linkedProjects，分別由 Issue 狀態及 Project 的已連結且可見集合計算。既有 openIssues、inProgressIssues 與初始來源 projects 保留正式語意。統計送出前重驗憑證與來源計數。10／100 筆資料的 Emulator、HTTP 與 Race 驗證均通過，見 `.artifacts/d50-statistics-delivery.log`；交付前數量改變與 principal 重驗案例見 `.artifacts/d50-statistics-guard.log`，跨 Owner 授權計數見 `.artifacts/d09-statistics-matrix.log`。
+
+D14 已通過新版 Chromium 的搜尋、進入及返回流程，見 `.artifacts/d14-chromium.log`。D12 新增刪除與還原交易、90 日邊界及事件投影，見 `.artifacts/d12-deletion-race.log`。D44 來源比較與 D16 組織建立仍在整合。D44 註冊修正後，11 項 dispatch 測試均通過。重新生成後 Go build 與 vet 通過；獨立的全庫 Emulator 回歸發現 Journal／Project 行為需修正，見 `.artifacts/ci-1023-go.jsonl`。後續驗收以當次工作樹為準。
+
+D12 實際 Owner 刪除後由復原清單還原的 Chromium 旅程已通過，見 `.artifacts/d12-chromium-recovery.log`。D44 的 Issue 與 Wiki 版本差異 API 已通過 Emulator 與 Race 測試，見 `.artifacts/d44-emulator.log`。Journal 的 Project 建立測試已接上與正式 bootstrap 一致的授權讀取埠，原有提交及重送時查不到 Project 的拒絕斷言通過，見 `.artifacts/review-journal-d09-race.log`。API 清冊在 166 個操作的快照通過消費端與 dispatch 檢查，見 `.artifacts/ci-1023-inventory.log`。最新全庫重跑紀錄為 `.artifacts/ci-1023-final-local.log`。獨立覆核與全庫整合回歸仍待結案。
+
+最新一輪 `pnpm verify` 已通過 166 項能力清冊、OpenAPI 與生成一致性，隨後在 47 項 public 精確契約差異停止。上一整合快照為 46 項，遠端提交為 43 項。完整兩端指紋見 `.artifacts/ci-1023-final-local.log`。D16 已通過組織建立的併發與撤權重送矩陣，D09 已通過匿名協作與受保護工程資料隔離。Graphify 全庫最後一次重建偵測來源在擷取期間變更，須在穩定快照重建。
+
+### 4b08098a 執行回顧
+
+本輪依 129 份仍可讀的日誌與產物重建失敗及重跑路徑。逐檔索引、雜湊、責任與證據限制見 `.artifacts/execution-retrospective.md`。原 CI 的 public 43 筆與後續快照的 46、47 筆各有不同輸入。回顧時工作樹比對為 48 筆；worker 在同次驗證通過，public 保留原基準與獨立審查。可重現命令與退出狀態見 `.artifacts/retrospective-verify.log`。
+
+生成器已驗證固定契約快照、暖快取離線生成與來源變更拒絕發布；Chromium 測試使用單次建置快照；指定測試的 Emulator 接受條件已改為核對具名 Go 測試事件。執行證據按嘗試保留，避免重跑覆寫最初錯誤。根因分類、重跑條件及記錄方式見[驗證流程](../../workflows/verification.md#失敗重現與重跑)。舊網址子案例已在實際 Chromium 與 Race Detector 下具名通過，見 `.artifacts/retrospective-deep-link-after-composition.log`。全庫重跑另查到複製私人專案的測試帳戶資格缺失，已在相同拒絕斷言下修正並通過，見 `.artifacts/project-copy-active-outsider-race.log`。
+
 ### 相依能力的放行
 
 | 工作                             | 實際所需前置能力                                                                       | 目前狀態                                                  |

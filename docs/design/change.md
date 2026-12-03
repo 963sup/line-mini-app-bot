@@ -83,3 +83,7 @@ flowchart LR
 **等價轉譯。** 以來源保留的修訂比較欄位。工作狀態與結案原因可版本化，無歷史版本則清楚顯示不可比較，不以目前狀態重建歷史。
 
 `GET resource/changes?from={fromVersion}&to={toVersion}`。同資源歷史版本差異。[GitHub 產品參照](https://docs.github.com/en/communities/documenting-your-project-with-wikis/editing-wiki-content)
+
+### 已接線的版本比較
+
+Issue 建立與更新交易保存狀態及結案原因。Wiki 提供同頁已提交的標題與內文修訂。比較 API 在同一讀取交易核對當前儲存庫權限、來源存在及兩個版本，只回傳兩版均可揭露且值不同的欄位。回應交付前再次查詢並核對署名與差異。MINI App 的 Issue 與 Wiki 詳情及公開資源頁可指定起訖版本。已保存版本不足時，畫面顯示不可比較。舊資源的缺版維持缺版。[查詢契約](../../api/contract/change/change.yaml) · [整合驗收](../../backend/internal/bootstrap/repository_visibility_test.go)

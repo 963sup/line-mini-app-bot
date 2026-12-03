@@ -25,21 +25,35 @@ func (s *Store) collaborationRef(repositoryID, actor string) *firestore.Document
 
 // AllowsRepository checks the current repository and grant in the caller's transaction.
 func (s *Store) AllowsRepository(tx *firestore.Transaction, id, owner, actor string, permission auth.RepositoryPermission) (bool, error) {
-	if !repository.ValidID(id) || actor != "" && !identity.ValidUserID(actor) {
+	currentOwner, allowed, err := s.repositoryPermission(tx, id, actor, permission)
+	return currentOwner == owner && allowed, err
+}
+
+// CanReadReference evaluates the permission of the current repository owner for a stable repository ID.
+func (s *Store) CanReadReference(tx *firestore.Transaction, id, actor string, permission auth.RepositoryPermission) (bool, error) {
+	if permission != auth.ViewRepository && permission != auth.ViewRepositoryCollaboration {
 		return false, nil
+	}
+	_, allowed, err := s.repositoryPermission(tx, id, actor, permission)
+	return allowed, err
+}
+
+func (s *Store) repositoryPermission(tx *firestore.Transaction, id, actor string, permission auth.RepositoryPermission) (string, bool, error) {
+	if !repository.ValidID(id) || actor != "" && !identity.ValidUserID(actor) {
+		return "", false, nil
 	}
 	current, err := decode(tx.Get(s.repositoryRef(id)))
 	if err == repository.ErrNotFound {
-		return false, nil
+		return "", false, nil
 	}
 	if err != nil {
-		return false, err
+		return "", false, err
 	}
-	if current.OwnerID != owner || !current.ReadableState() {
-		return false, nil
+	if !current.ReadableState() {
+		return "", false, nil
 	}
 	_, permissions, err := s.repositoryPermissions(tx, current, actor)
-	return err == nil && permissions.Allows(permission), err
+	return current.OwnerID, err == nil && permissions.Allows(permission), err
 }
 
 func (s *Store) repositoryPermissions(tx *firestore.Transaction, current repository.Repository, actor string) ([]string, auth.RepositoryPermissions, error) {

@@ -35,6 +35,12 @@ func withMiddleware(handler http.Handler, wrap func(http.Handler) http.Handler) 
 	return handler
 }
 
+func RegisterChange(public *http.ServeMux, handler ChangeServer) {
+	routes := routeHandler(contractServer{ChangeServer: handler})
+	public.Handle("GET /api/v1/repositories/{repositoryId}/issues/{id}/changes", routes)
+	public.Handle("GET /api/v1/repositories/{repositoryId}/wiki-pages/{id}/changes", routes)
+}
+
 func RegisterAudit(public *http.ServeMux, handler AuditServer) {
 	routes := routeHandler(contractServer{AuditServer: handler})
 	public.Handle("PUT /api/v1/organizations/{organizationId}/audit-exports/{exportId}", routes)
@@ -75,6 +81,9 @@ func RegisterRepositories(public *http.ServeMux, handler RepositoryServer) {
 	public.Handle("GET /api/v1/owners/{ownerType}/{ownerKey}/repositories/{slug}/{kind}/{number}", routes)
 	public.Handle("PATCH /api/v1/repositories/{id}", routes)
 	public.Handle("PUT /api/v1/repositories/{id}/archive", routes)
+	public.Handle("DELETE /api/v1/repositories/{id}", routes)
+	public.Handle("POST /api/v1/repositories/{id}/restore", routes)
+	public.Handle("GET /api/v1/owners/{ownerType}/{ownerId}/deleted-repositories", routes)
 	public.Handle("PATCH /api/v1/repositories/{id}/name", routes)
 	public.Handle("PUT /api/v1/repositories/{id}", routes)
 	public.Handle("PUT /api/v1/repositories/{id}/line-binding", routes)
@@ -85,6 +94,11 @@ func RegisterRepositories(public *http.ServeMux, handler RepositoryServer) {
 	public.Handle("PATCH /api/v1/repositories/{id}/collaborations/{userId}", routes)
 	public.Handle("POST /api/v1/repositories/{id}/collaborations/{userId}/revoke", routes)
 	public.Handle("GET /api/v1/groups/{groupId}/repository", routes)
+}
+
+func RegisterWeather(public *http.ServeMux, handler WeatherServer) {
+	routes := routeHandler(contractServer{WeatherServer: handler})
+	public.Handle("POST /api/v1/weather/forecasts", routes)
 }
 
 func RegisterExplore(public *http.ServeMux, handler ExploreServer) {
@@ -257,6 +271,7 @@ func RegisterTeams(public *http.ServeMux, handler TeamServer) {
 	public.Handle("GET /api/v1/teams/{teamId}/line-binding", routes)
 	public.Handle("GET /api/v1/groups/{groupId}/team", routes)
 	public.Handle("GET /api/v1/organizations/{organizationId}/teams", routes)
+	public.Handle("POST /api/v1/organizations/{organizationId}/teams", routes)
 	public.Handle("PUT /api/v1/organizations/{organizationId}/enterprise-teams/{teamId}", routes)
 	public.Handle("DELETE /api/v1/organizations/{organizationId}/enterprise-teams/{teamId}", routes)
 }

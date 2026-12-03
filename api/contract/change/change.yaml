@@ -1,0 +1,262 @@
+{
+  "paths": {
+    "/api/v1/repositories/{repositoryId}/issues/{id}/changes": {
+      "get": {
+        "operationId": "getIssueChanges",
+        "summary": "Compare two retained Issue resource versions",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repositoryId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized result; no-store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceChange"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "../repository/wiki.yaml#/components/responses/WikiError"
+          },
+          "401": {
+            "$ref": "../repository/wiki.yaml#/components/responses/WikiError"
+          },
+          "403": {
+            "$ref": "../repository/wiki.yaml#/components/responses/WikiForbidden"
+          },
+          "404": {
+            "$ref": "../repository/wiki.yaml#/components/responses/WikiError"
+          },
+          "409": {
+            "$ref": "../repository/wiki.yaml#/components/responses/WikiError"
+          },
+          "415": {
+            "$ref": "../repository/wiki.yaml#/components/responses/WikiError"
+          },
+          "503": {
+            "$ref": "../repository/wiki.yaml#/components/responses/WikiError"
+          }
+        }
+      }
+    },
+    "/api/v1/repositories/{repositoryId}/wiki-pages/{id}/changes": {
+      "get": {
+        "operationId": "getWikiChanges",
+        "summary": "Compare two retained Wiki resource versions",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repositoryId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized result; no-store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceChange"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "../repository/wiki.yaml#/components/responses/WikiError"
+          },
+          "401": {
+            "$ref": "../repository/wiki.yaml#/components/responses/WikiError"
+          },
+          "403": {
+            "$ref": "../repository/wiki.yaml#/components/responses/WikiForbidden"
+          },
+          "404": {
+            "$ref": "../repository/wiki.yaml#/components/responses/WikiError"
+          },
+          "409": {
+            "$ref": "../repository/wiki.yaml#/components/responses/WikiError"
+          },
+          "415": {
+            "$ref": "../repository/wiki.yaml#/components/responses/WikiError"
+          },
+          "503": {
+            "$ref": "../repository/wiki.yaml#/components/responses/WikiError"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ResourceChange": {
+        "type": "object",
+        "required": [
+          "resourceRef",
+          "fromVersion",
+          "toVersion",
+          "fields",
+          "fromAt",
+          "toAt"
+        ],
+        "properties": {
+          "resourceRef": {
+            "type": "object",
+            "required": [
+              "repositoryId",
+              "kind",
+              "id"
+            ],
+            "properties": {
+              "repositoryId": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              }
+            }
+          },
+          "fromVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "toVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "field",
+                "before",
+                "after"
+              ],
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "before": {
+                  "type": "string"
+                },
+                "after": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "fromAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "toAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "fromAuthor": {
+            "$ref": "../identity/identity.yaml#/components/schemas/PublicAttribution"
+          },
+          "toAuthor": {
+            "$ref": "../identity/identity.yaml#/components/schemas/PublicAttribution"
+          }
+        }
+      }
+    }
+  }
+}

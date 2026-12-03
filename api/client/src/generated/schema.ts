@@ -597,7 +597,8 @@ export interface paths {
         /** Create an independently owned repository */
         put: operations["createRepository"];
         post?: never;
-        delete?: never;
+        /** Delete a repository as its formal owner */
+        delete: operations["deleteRepository"];
         options?: never;
         head?: never;
         /** Update the address as the personal owner or current qualified organization owner */
@@ -1374,7 +1375,8 @@ export interface paths {
         /** listOrganizationTeams */
         get: operations["listOrganizationTeams"];
         put?: never;
-        post?: never;
+        /** Create an organization team with its first qualified maintainer */
+        post: operations["createOrganizationTeam"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2029,6 +2031,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/repositories/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore a repository within its retention window */
+        post: operations["restoreRepository"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/owners/{ownerType}/{ownerId}/deleted-repositories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List recoverable repositories in an owned namespace */
+        get: operations["listDeletedRepositories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/repositories/{repositoryId}/issues/{id}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compare two retained Issue resource versions */
+        get: operations["getIssueChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/repositories/{repositoryId}/wiki-pages/{id}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compare two retained Wiki resource versions */
+        get: operations["getWikiChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/weather/forecasts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look up the current CWA regional forecast for a location
+         * @description Coordinates are used for this lookup only. No location or query record is saved.
+         */
+        post: operations["lookupWeatherForecast"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2088,6 +2178,8 @@ export interface components {
             address?: components["schemas"]["RepositoryAddress"];
             archiveReason?: string;
             canChangeArchive?: boolean;
+            /** @description Current actor is an active formal owner eligible to delete this repository. */
+            canDelete?: boolean;
         };
         RepositoryPage: {
             items: components["schemas"]["Repository"][];
@@ -2330,9 +2422,22 @@ export interface components {
             nextCursor: string;
         };
         RepositoryStatistics: {
+            /**
+             * Format: int64
+             * @description Distinct visible projects linked to this repository.
+             */
+            linkedProjects: number;
+            /**
+             * Format: int64
+             * @description All currently open issues, including those in progress.
+             */
+            totalOpenIssues: number;
             /** Format: int64 */
             openIssues: number;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Subset of totalOpenIssues currently in progress.
+             */
             inProgressIssues: number;
             /** Format: int64 */
             completedIssues: number;
@@ -2761,6 +2866,10 @@ export interface components {
             at: string;
             /** Format: int64 */
             revision?: number;
+            /** @description Repository lifecycle state before this action. */
+            previousStatus?: string;
+            /** @description Repository lifecycle state after this action. */
+            status?: string;
         };
         AuditPage: {
             events: components["schemas"]["AuditEvent"][];
@@ -2803,6 +2912,46 @@ export interface components {
          * @enum {string}
          */
         TeamAuditHistoryStatus: "unavailable";
+        RepositoryDeleteRequest: {
+            fullName: string;
+            /** Format: int64 */
+            expectedVersion: number;
+        };
+        RepositoryRestoreRequest: {
+            slug: components["schemas"]["RepositorySlug"];
+            /** Format: int64 */
+            expectedVersion: number;
+        };
+        DeletedRepository: {
+            id: string;
+            name: string;
+            slug: components["schemas"]["RepositorySlug"];
+            /** Format: int64 */
+            version: number;
+            /** Format: date-time */
+            deletedAt: string;
+            /** Format: date-time */
+            restoreUntil: string;
+        };
+        DeletedRepositoryPage: {
+            items: components["schemas"]["DeletedRepository"][];
+            nextCursor?: string;
+        };
+        WeatherPosition: {
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+        };
+        WeatherForecast: {
+            region: string;
+            description: string;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            nearby: boolean;
+        };
         /** @enum {string} */
         RepositoryVisibility: "private" | "internal" | "public";
         RepositoryVisibilitySettings: {
@@ -3285,6 +3434,7 @@ export interface components {
         };
         CreateOrganizationRequest: {
             name: string;
+            requestId: string;
         };
         Organization: {
             organizationId: string;
@@ -3323,7 +3473,7 @@ export interface components {
         };
         TeamManagement: {
             /** @enum {string} */
-            managementScope: "organization" | "enterprise";
+            managementScope: "enterprise";
             managementId: string;
             /** @description Grant this eligible parent member the initial maintainer role during activation. */
             initialMaintainerUserId: string;
@@ -3341,6 +3491,18 @@ export interface components {
             /** @description Whether the actor may activate a Team for this organization. The write also checks the selected group. */
             canBindTeam: boolean;
             teams: components["schemas"]["OrganizationTeamOption"][];
+        };
+        OrganizationTeamCreation: {
+            name: string;
+            requestId: string;
+            /** @description Grant this eligible parent member the initial maintainer role during activation. */
+            initialMaintainerUserId: string;
+        };
+        CreatedTeam: {
+            teamId: string;
+        };
+        CreateEnterpriseRequest: {
+            name: string;
         };
         Enterprise: {
             id: string;
@@ -3513,6 +3675,28 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
             count: number;
+        };
+        ResourceChange: {
+            resourceRef: {
+                repositoryId: string;
+                kind: string;
+                id: string;
+            };
+            /** Format: int64 */
+            fromVersion: number;
+            /** Format: int64 */
+            toVersion: number;
+            fields: {
+                field: string;
+                before: string;
+                after: string;
+            }[];
+            /** Format: date-time */
+            fromAt: string;
+            /** Format: date-time */
+            toAt: string;
+            fromAuthor?: components["schemas"]["PublicAttribution"];
+            toAuthor?: components["schemas"]["PublicAttribution"];
         };
     };
     responses: {
@@ -6457,6 +6641,15 @@ export interface operations {
                     "application/json": components["schemas"]["APIError"];
                 };
             };
+            /** @description Submitted account is disabled or the actor changed before delivery. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
             /** @description Request failed */
             404: {
                 headers: {
@@ -6647,6 +6840,93 @@ export interface operations {
             };
         };
     };
+    deleteRepository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepositoryDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Repository lifecycle change committed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Submitted account is disabled or the actor changed before delivery. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
     updateRepositoryAddress: {
         parameters: {
             query?: never;
@@ -6682,6 +6962,15 @@ export interface operations {
             };
             /** @description Request failed */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Submitted account is disabled or the actor changed before delivery. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9001,6 +9290,24 @@ export interface operations {
                     "application/json": components["schemas"]["APIError"];
                 };
             };
+            /** @description Submitted account is disabled or the actor changed before delivery. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
             /** @description Request failed */
             503: {
                 headers: {
@@ -9139,7 +9446,7 @@ export interface operations {
                     "application/json": components["schemas"]["APIError"];
                 };
             };
-            /** @description Request failed */
+            /** @description Request identifier already used for another name. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -9190,6 +9497,15 @@ export interface operations {
             };
             /** @description Request failed */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Submitted account is disabled or the actor changed before delivery. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9319,6 +9635,15 @@ export interface operations {
             };
             /** @description Request failed */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Submitted account is disabled or the actor changed before delivery. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9874,6 +10199,86 @@ export interface operations {
             };
         };
     };
+    createOrganizationTeam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationTeamCreation"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedTeam"];
+                };
+            };
+            /** @description Request failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
     assignEnterpriseTeam: {
         parameters: {
             query?: never;
@@ -10033,7 +10438,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateOrganizationRequest"];
+                "application/json": components["schemas"]["CreateEnterpriseRequest"];
             };
         };
         responses: {
@@ -12343,6 +12748,15 @@ export interface operations {
                     "application/json": components["schemas"]["APIError"];
                 };
             };
+            /** @description Submitted account is disabled or the actor changed before delivery. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
             /** @description Request failed */
             404: {
                 headers: {
@@ -13129,6 +13543,310 @@ export interface operations {
                 };
             };
             /** @description Request failed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    restoreRepository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepositoryRestoreRequest"];
+            };
+        };
+        responses: {
+            /** @description Repository lifecycle change committed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Submitted account is disabled or the actor changed before delivery. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listDeletedRepositories: {
+        parameters: {
+            query?: {
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                ownerType: "USER" | "ORGANIZATION";
+                ownerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recoverable repositories */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedRepositoryPage"];
+                };
+            };
+            /** @description Request failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Submitted account is disabled or the actor changed before delivery. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Request failed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getIssueChanges: {
+        parameters: {
+            query: {
+                from: number;
+                to: number;
+            };
+            header?: never;
+            path: {
+                repositoryId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized result; no-store */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResourceChange"];
+                };
+            };
+            400: components["responses"]["WikiError"];
+            401: components["responses"]["WikiError"];
+            403: components["responses"]["WikiForbidden"];
+            404: components["responses"]["WikiError"];
+            409: components["responses"]["WikiError"];
+            415: components["responses"]["WikiError"];
+            503: components["responses"]["WikiError"];
+        };
+    };
+    getWikiChanges: {
+        parameters: {
+            query: {
+                from: number;
+                to: number;
+            };
+            header?: never;
+            path: {
+                repositoryId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized result; no-store */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResourceChange"];
+                };
+            };
+            400: components["responses"]["WikiError"];
+            401: components["responses"]["WikiError"];
+            403: components["responses"]["WikiForbidden"];
+            404: components["responses"]["WikiError"];
+            409: components["responses"]["WikiError"];
+            415: components["responses"]["WikiError"];
+            503: components["responses"]["WikiError"];
+        };
+    };
+    lookupWeatherForecast: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for cookie sessions. */
+                "X-CSRF-Token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WeatherPosition"];
+            };
+        };
+        responses: {
+            /** @description Current official regional forecast. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeatherForecast"];
+                };
+            };
+            /** @description Invalid coordinates or JSON body. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Login required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Account or CSRF check rejected. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description JSON required. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Position outside supported coverage. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forecast or identity provider unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;

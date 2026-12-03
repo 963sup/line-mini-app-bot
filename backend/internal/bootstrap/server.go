@@ -40,6 +40,7 @@ import (
 
 	"github.com/963sup/line-mini-app-bot/internal/business/team"
 	teamcomposition "github.com/963sup/line-mini-app-bot/internal/business/team/composition"
+	weather "github.com/963sup/line-mini-app-bot/internal/business/weather/composition"
 	firestoretx "github.com/963sup/line-mini-app-bot/internal/platform/firestore"
 	lineplatform "github.com/963sup/line-mini-app-bot/internal/platform/line"
 	httptransport "github.com/963sup/line-mini-app-bot/internal/transport/http"
@@ -118,6 +119,7 @@ func runServer(listen func(*http.ServeMux) error) (resultErr error) {
 	auth.BindAccounts(accounts.Resolve, sessions)
 	auth.BindProfiles(db)
 	auth.Register(mux)
+	weather.RegisterHTTP(mux, auth, os.Getenv("CWA_API_KEY"))
 	appURL := miniAppURL(auth.LIFFID())
 	lineConfig := messagingEnvironment()
 	if err := lineConfig.validate(); err != nil {
@@ -238,6 +240,7 @@ func runServer(listen func(*http.ServeMux) error) (resultErr error) {
 	explorecomposition.Register(mux, searchcomposition.Repositories(repositories), auth)
 	labelStore, milestoneStore := newRepositoryContentStores(repositoryStore)
 	registerWiki(mux, auth, repositoryStore)
+	registerChanges(mux, auth, repositoryStore)
 	labelcomposition.Register(mux, labelStore, auth)
 	milestonecomposition.Register(mux, milestoneStore, auth)
 	projectcomposition.Register(mux, projects, auth)

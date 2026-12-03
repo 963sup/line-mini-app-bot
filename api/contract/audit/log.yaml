@@ -728,6 +728,14 @@
           "revision": {
             "type": "integer",
             "format": "int64"
+          },
+          "previousStatus": {
+            "type": "string",
+            "description": "Repository lifecycle state before this action."
+          },
+          "status": {
+            "type": "string",
+            "description": "Repository lifecycle state after this action."
           }
         }
       },

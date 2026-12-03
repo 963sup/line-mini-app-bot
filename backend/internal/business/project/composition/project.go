@@ -3,6 +3,7 @@ package composition
 
 import (
 	"context"
+	authorizationapp "github.com/963sup/line-mini-app-bot/internal/business/authorization"
 	"net/http"
 
 	"cloud.google.com/go/firestore"
@@ -19,6 +20,7 @@ type AccessReaders = projectdb.AccessReaders
 type Dependencies struct {
 	Access              AccessReaders
 	OrganizationVisible func(*firestore.Transaction, *firestore.DocumentRef, string, string) (bool, error)
+	ReadReference       func(*firestore.Transaction, string, string, authorizationapp.RepositoryPermission) (bool, error)
 	RepositoryAccess    func(*firestore.Transaction, string, string, string, string) (bool, error)
 	Issue               func(*firestore.Transaction, *firestore.DocumentRef, string, string) (string, string, error)
 	Discussion          func(*firestore.Transaction, *firestore.DocumentRef, string, string) (string, error)
@@ -33,7 +35,7 @@ type Projects struct {
 
 func New(db *firestore.Client, channel string, d Dependencies) *Projects {
 	p := &Projects{store: projectdb.Store{Access: d.Access, Client: db, ChannelID: channel, OrganizationVisible: d.OrganizationVisible,
-		Sources: projectdb.SourceReaders{RepositoryAccess: d.RepositoryAccess, Issue: d.Issue, Discussion: d.Discussion, Object: d.Object}}}
+		Sources: projectdb.SourceReaders{ReadReference: d.ReadReference, RepositoryAccess: d.RepositoryAccess, Issue: d.Issue, Discussion: d.Discussion, Object: d.Object}}}
 	p.service = projectapp.Service{ChangeAccess: p.store.ChangeAccess, Store: &p.store, AuthorizeOrganization: p.store.AuthorizeOrganization, Sources: projectsource.Sources{Lookup: d.LookupRepository}}
 	return p
 }
@@ -55,7 +57,7 @@ func (p *Projects) CheckReference(tx *firestore.Transaction, actor, ownerType, o
 	return p.store.CheckReference(tx, actor, ownerType, ownerID, id)
 }
 
-func (p *Projects) CountRepositoryProjects(tx *firestore.Transaction, actor, ownerType, ownerID, repositoryID string) (int64, error) {
+func (p *Projects) CountRepositoryProjects(tx *firestore.Transaction, actor, ownerType, ownerID, repositoryID string) (int64, int64, error) {
 	return p.store.CountRepositoryProjects(tx, actor, ownerType, ownerID, repositoryID)
 }
 

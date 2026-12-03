@@ -65,10 +65,10 @@ function repositoryRoute(): Route {
     : { ready: true, scope, selected: scope || params.get("selected") || "" };
 }
 
-function useRepositoryState(workflow: string) {
+function useRepositoryState(workflow: string, navigationRevision: number) {
   const { user, epoch, request } = useSession();
   const [input, setRoute] = useState<Route>({ ready: false, scope: "", selected: "" });
-  const actor = user ? `${epoch}:${user.userId}` : "";
+  const actor = user ? `${epoch}:${navigationRevision}:${user.userId}` : "";
   const deepLink = input.resourcePath;
   const [resolution, setResolution] = useState<{
     actor: string;
@@ -142,7 +142,7 @@ function useRepositoryState(workflow: string) {
       window.history.replaceState(window.history.state, "", target.canonicalUrl);
     }
   }, [target, deepLink]);
-  const owner = `${epoch}:${user?.userId || ""}:${route.scope}`;
+  const owner = `${actor}:${route.scope}`;
   const [catalogRequested, setCatalogRequested] = useState(false);
   const [catalog, setCatalog] = useState<Catalog>(emptyCatalog);
   const [detail, setDetail] = useState<Detail>(emptyDetail);
@@ -322,12 +322,14 @@ type RepositoryState = ReturnType<typeof useRepositoryState>;
 const Context = createContext<RepositoryState | null>(null);
 export function RepositoryProvider({
   workflow,
+  navigationRevision = 0,
   children,
 }: {
   workflow: string;
+  navigationRevision?: number;
   children: React.ReactNode;
 }) {
-  const state = useRepositoryState(workflow);
+  const state = useRepositoryState(workflow, navigationRevision);
   return <Context.Provider value={state}>{children}</Context.Provider>;
 }
 export function useRepositories() {

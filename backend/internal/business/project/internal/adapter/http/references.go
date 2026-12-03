@@ -1,6 +1,7 @@
 package projecthttp
 
 import (
+	projectdto "github.com/963sup/line-mini-app-bot/internal/business/project/internal/application/dto"
 	projectDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/project/internal/domain/entity"
 )
 
@@ -46,7 +47,9 @@ func (s *projectServer) ListProjectReferences(w http.ResponseWriter, r *http.Req
 	if p.Cursor != nil {
 		cursor = *p.Cursor
 	}
-	page, e := s.service.ListReferences(r.Context(), authentication.UserID(r.Context()), ownerType, sid, pid, cursor)
+	page, e := readForDelivery(r, func() (projectdto.ReferencePage, error) {
+		return s.service.ListReferences(r.Context(), authentication.UserID(r.Context()), ownerType, sid, pid, cursor)
+	})
 	if writeError(w, e) {
 		return
 	}
@@ -68,14 +71,14 @@ func (s *projectServer) AddProjectReference(w http.ResponseWriter, r *http.Reque
 	}
 	value, e := s.service.AddReference(r.Context(), authentication.UserID(r.Context()), ownerType, sid, pid, ref, input.ExpectedVersion)
 	if !writeError(w, e) {
-		httptransport.WriteJSON(w, 200, view(value, authentication.UserID(r.Context())))
+		s.writeProject(w, r, ownerType, sid, value)
 	}
 }
 
 func (s *projectServer) RemoveProjectReference(w http.ResponseWriter, r *http.Request, ownerType, sid, pid, itemID string, p publicapi.RemoveProjectReferenceParams) {
 	value, e := s.service.RemoveReference(r.Context(), authentication.UserID(r.Context()), ownerType, sid, pid, itemID, p.ExpectedVersion)
 	if !writeError(w, e) {
-		httptransport.WriteJSON(w, 200, view(value, authentication.UserID(r.Context())))
+		s.writeProject(w, r, ownerType, sid, value)
 	}
 }
 
@@ -93,8 +96,11 @@ func (s *projectServer) GetProjectReferenceState(w http.ResponseWriter, r *http.
 	if p.SourceId != nil {
 		ref.SourceID = *p.SourceId
 	}
-	present, matches, err := s.service.ReferenceState(r.Context(), authentication.UserID(r.Context()), ownerType, ownerID, pid, ref, p.DesiredPresent)
+	value, err := readForDelivery(r, func() (publicapi.ProjectReferenceState, error) {
+		present, matches, err := s.service.ReferenceState(r.Context(), authentication.UserID(r.Context()), ownerType, ownerID, pid, ref, p.DesiredPresent)
+		return publicapi.ProjectReferenceState{Present: present, Matches: matches}, err
+	})
 	if !writeError(w, err) {
-		httptransport.WriteJSON(w, 200, publicapi.ProjectReferenceState{Present: present, Matches: matches})
+		httptransport.WriteJSON(w, http.StatusOK, value)
 	}
 }

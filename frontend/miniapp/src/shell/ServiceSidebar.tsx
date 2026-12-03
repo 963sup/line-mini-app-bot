@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   List,
   MapPin,
+  CloudSun,
   FileText,
   Copy,
   X,
@@ -176,6 +177,7 @@ function NavigationSidebar({
     },
   ];
   const tools = [
+    { name: "天氣查詢", url: "/miniapp/weather", icon: CloudSun, isActive: workflow === "weather" },
     {
       name: "文件辨識",
       url: "/miniapp/document-recognition",

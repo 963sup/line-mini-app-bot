@@ -33,6 +33,26 @@
               }
             }
           },
+          "403": {
+            "description": "Submitted account is disabled or the actor changed before delivery.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./../common/transport.yaml#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./../common/transport.yaml#/components/schemas/APIError"
+                }
+              }
+            }
+          },
           "503": {
             "description": "Request failed",
             "content": {
@@ -194,7 +214,7 @@
             }
           },
           "409": {
-            "description": "Request failed",
+            "description": "Request identifier already used for another name.",
             "content": {
               "application/json": {
                 "schema": {
@@ -275,6 +295,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "../common/transport.yaml#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Submitted account is disabled or the actor changed before delivery.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./../common/transport.yaml#/components/schemas/APIError"
                 }
               }
             }
@@ -445,6 +475,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "../common/transport.yaml#/components/schemas/APIError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Submitted account is disabled or the actor changed before delivery.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./../common/transport.yaml#/components/schemas/APIError"
                 }
               }
             }
@@ -830,13 +870,19 @@
       "CreateOrganizationRequest": {
         "type": "object",
         "required": [
-          "name"
+          "name",
+          "requestId"
         ],
         "properties": {
           "name": {
             "type": "string"
+          },
+          "requestId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "OrganizationBaseRole": {
         "type": "string",

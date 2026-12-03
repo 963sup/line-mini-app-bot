@@ -16,6 +16,7 @@ import (
 )
 
 type Store interface {
+	CreateOrganizationTeam(ctx context.Context, actor, organizationID, requestID, name, maintainer string) (string, error)
 	teamapp.ActivationStore
 	teamapp.BindingStore
 	GroupTeam(context.Context, string, string) (*teamdto.LinkedTeam, error)
@@ -63,11 +64,31 @@ func (h Handler) ListTeamAncestors(w http.ResponseWriter, r *http.Request, teamI
 	})
 }
 
+func (h Handler) CreateOrganizationTeam(w http.ResponseWriter, r *http.Request, organizationID string) {
+	h.ErrorResponses.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, actor string) (any, error) {
+		var input publicapi.OrganizationTeamCreation
+		if err := governancehttp.Decode(r, w, &input); err != nil {
+			return nil, err
+		}
+		id, err := h.Store.CreateOrganizationTeam(ctx, actor, organizationID, input.RequestId, input.Name, input.InitialMaintainerUserId)
+		if errors.Is(err, teamdomain.ErrActivationDenied) {
+			return nil, teamdomain.ErrNotFound
+		}
+		if errors.Is(err, teamdomain.ErrActivationConflict) {
+			return nil, teamdomain.ErrConflict
+		}
+		return publicapi.CreatedTeam{TeamId: id}, err
+	})
+}
+
 func (h Handler) SetTeamManagement(w http.ResponseWriter, r *http.Request, teamID string) {
 	h.ErrorResponses.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
 		var input publicapi.TeamManagement
 		if err := governancehttp.Decode(r, w, &input); err != nil {
 			return nil, err
+		}
+		if input.ManagementScope != "enterprise" {
+			return nil, teamdomain.ErrInvalid
 		}
 		groupID := ""
 		if input.GroupId != nil {

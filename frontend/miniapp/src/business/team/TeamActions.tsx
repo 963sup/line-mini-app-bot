@@ -20,7 +20,7 @@ export function TeamManagement({
   onChanged,
   onDenied,
 }: {
-  scope: components["schemas"]["TeamManagement"]["managementScope"];
+  scope: "organization" | "enterprise";
   managementId: string;
   onChanged: () => void;
   onDenied?: (error: unknown) => void;
@@ -30,53 +30,86 @@ export function TeamManagement({
   const [peopleTeam, setPeopleTeam] = useState("");
   return (
     <>
-      <TeamAction
-        key={`${scope}:${managementId}`}
-        label="設定團隊"
-        onChanged={onChanged}
-        onDenied={onDenied}
-        execute={(data, signal) => {
-          const groupId = String(data.get("groupId") || "").trim();
-          if (!String(data.get("teamId") || "").trim()) data.set("teamId", crypto.randomUUID());
-          return request(
-            (api, s) =>
-              teamWrite(
-                api.PUT("/api/v1/teams/{teamId}/management", {
-                  params: { path: { teamId: String(data.get("teamId")).trim() } },
-                  body: {
-                    groupId: groupId || undefined,
-                    managementScope: scope,
-                    managementId,
-                    initialMaintainerUserId: String(data.get("maintainer")).trim(),
-                  },
+      {scope === "organization" ? (
+        <TeamAction
+          label="建立團隊"
+          onChanged={onChanged}
+          onDenied={onDenied}
+          execute={(data, signal) => {
+            if (!data.has("requestId")) data.set("requestId", crypto.randomUUID());
+            return request(
+              (api, s) =>
+                api.POST("/api/v1/organizations/{organizationId}/teams", {
+                  params: { path: { organizationId: managementId } },
                   signal: s,
+                  body: {
+                    name: String(data.get("name")).trim(),
+                    initialMaintainerUserId: String(data.get("maintainer")).trim(),
+                    requestId: String(data.get("requestId")),
+                  },
                 }),
-              ),
-            { signal },
-          );
-        }}
-      >
-        <FormField>
-          LINE 群組 ID（選填，連結時須由指定設定人操作）
-          <Input
-            defaultValue={
-              typeof window !== "undefined"
-                ? new URLSearchParams(window.location.search).get("setupGroup") || ""
-                : ""
-            }
-            name="groupId"
-            pattern="C[0-9a-f]{32}"
-          />
-        </FormField>
-        <FormField>
-          既有團隊 ID（新建時留空）
-          <Input name="teamId" />
-        </FormField>
-        <FormField>
-          初始維護者的平台使用者 ID
-          <Input name="maintainer" required />
-        </FormField>
-      </TeamAction>
+              { signal },
+            );
+          }}
+        >
+          <FormField>
+            團隊名稱
+            <Input name="name" required maxLength={120} />
+          </FormField>
+          <FormField>
+            初始維護者的平台使用者 ID
+            <Input name="maintainer" required />
+          </FormField>
+        </TeamAction>
+      ) : (
+        <TeamAction
+          key={`${scope}:${managementId}`}
+          label="設定團隊"
+          onChanged={onChanged}
+          onDenied={onDenied}
+          execute={(data, signal) => {
+            const groupId = String(data.get("groupId") || "").trim();
+            if (!String(data.get("teamId") || "").trim()) data.set("teamId", crypto.randomUUID());
+            return request(
+              (api, s) =>
+                teamWrite(
+                  api.PUT("/api/v1/teams/{teamId}/management", {
+                    params: { path: { teamId: String(data.get("teamId")).trim() } },
+                    body: {
+                      groupId: groupId || undefined,
+                      managementScope: scope,
+                      managementId,
+                      initialMaintainerUserId: String(data.get("maintainer")).trim(),
+                    },
+                    signal: s,
+                  }),
+                ),
+              { signal },
+            );
+          }}
+        >
+          <FormField>
+            LINE 群組 ID（選填，連結時須由指定設定人操作）
+            <Input
+              defaultValue={
+                typeof window !== "undefined"
+                  ? new URLSearchParams(window.location.search).get("setupGroup") || ""
+                  : ""
+              }
+              name="groupId"
+              pattern="C[0-9a-f]{32}"
+            />
+          </FormField>
+          <FormField>
+            既有團隊 ID（新建時留空）
+            <Input name="teamId" />
+          </FormField>
+          <FormField>
+            初始維護者的平台使用者 ID
+            <Input name="maintainer" required />
+          </FormField>
+        </TeamAction>
+      )}
       <TeamAction
         label="查詢團隊連結"
         onChanged={() => {}}

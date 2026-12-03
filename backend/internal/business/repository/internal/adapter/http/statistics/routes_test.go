@@ -1,28 +1,46 @@
 package statisticshttp
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
+
+	repostats "github.com/963sup/line-mini-app-bot/internal/business/repository/internal/application/statistics"
+	statsentity "github.com/963sup/line-mini-app-bot/internal/business/repository/internal/domain/entity/statistics"
 )
 
-type authenticated struct{}
+type changingProjectCount struct{ reads int }
 
-func (authenticated) Authenticate(http.ResponseWriter, *http.Request) (string, string, bool) {
-	return "actor", "Actor", true
+func (r *changingProjectCount) Statistics(context.Context, string, string) (statsentity.Statistics, error) {
+	r.reads++
+	if r.reads == 1 {
+		return statsentity.Statistics{LinkedProjects: 1}, nil
+	}
+	return statsentity.Statistics{}, nil
 }
 
-func TestStatisticsRouteMethods(t *testing.T) {
+type activeReader struct{}
+
+func (activeReader) Authenticate(w http.ResponseWriter, r *http.Request) (string, string, bool) {
+	if _, cached := authentication.FromContext(r.Context()); cached {
+		http.Error(w, "credential recheck reused cached principal", http.StatusInternalServerError)
+		return "", "", false
+	}
+	return "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "", true
+}
+
+func TestStatisticsWithholdUndeliveredProjectCount(t *testing.T) {
+	counts := &changingProjectCount{}
 	mux := http.NewServeMux()
-	Register(mux, nil, authenticated{})
-	path := "/api/v1/repositories/" + strings.Repeat("a", 32) + "/statistics"
-	// Reads reach the unconfigured service. Writes are rejected by the mux.
-	for method, want := range map[string]int{"GET": 503, "HEAD": 503, "POST": 405, "PATCH": 405} {
-		w := httptest.NewRecorder()
-		mux.ServeHTTP(w, httptest.NewRequest(method, path, nil))
-		if w.Code != want {
-			t.Errorf("%s: got %d, want %d", method, w.Code, want)
-		}
+	Register(mux, &repostats.Service{Store: counts}, activeReader{})
+	request := httptest.NewRequest(http.MethodGet, "/api/v1/repositories/"+strings.Repeat("a", 32)+"/statistics", nil)
+	result := httptest.NewRecorder()
+	mux.ServeHTTP(result, request)
+	if counts.reads != 2 || result.Code != http.StatusNotFound || strings.Contains(result.Body.String(), "linkedProjects") {
+		t.Fatalf("reads=%d status=%d body=%s", counts.reads, result.Code, result.Body.String())
 	}
 }

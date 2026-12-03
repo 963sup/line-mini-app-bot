@@ -18,7 +18,7 @@ import (
 
 	summarycomposition "github.com/963sup/line-mini-app-bot/internal/business/summary/composition"
 	teamcomposition "github.com/963sup/line-mini-app-bot/internal/business/team/composition"
-	"github.com/963sup/line-mini-app-bot/internal/business/weather"
+	weather "github.com/963sup/line-mini-app-bot/internal/business/weather/composition"
 	lineplatform "github.com/963sup/line-mini-app-bot/internal/platform/line"
 	linetransport "github.com/963sup/line-mini-app-bot/internal/transport/line"
 	navigation "github.com/963sup/line-mini-app-bot/internal/transport/line/navigation"

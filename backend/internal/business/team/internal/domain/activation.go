@@ -5,7 +5,7 @@ import (
 )
 
 type (
-	Activation      struct{ Actor, TeamID, GroupID, Scope, ManagementID, Maintainer string }
+	Activation      struct{ Actor, TeamID, GroupID, Scope, ManagementID, Maintainer, Name string }
 	ActivationState struct {
 		Active, Disconnected                   bool
 		Scope, ManagementID, InitialMaintainer string

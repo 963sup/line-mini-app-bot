@@ -1,3 +1,4 @@
+import { PublicResourceChanges } from "@/business/change/ResourceChanges";
 import { createAPIClient } from "@repo/api-client";
 import { useEffect, useState } from "react";
 
@@ -28,7 +29,7 @@ const endpoints = {
   },
 } as const;
 
-type Content = { id: string; title: string; body?: string };
+type Content = { id: string; title: string; body?: string; version?: number };
 type Result = {
   children?: { key: string; title: string; body: string }[];
   items: Content[];
@@ -145,6 +146,15 @@ export function PublicCollaboration({
                   <article key={item.id}>
                     <h3>{item.title}</h3>
                     <p className="whitespace-pre-wrap break-words">{item.body}</p>
+                    {item.version && (collection === "wiki-pages" || collection === "issues") && (
+                      <PublicResourceChanges
+                        key={item.id + ":" + item.version}
+                        kind={collection === "issues" ? "issue" : "wiki"}
+                        repositoryId={repositoryId}
+                        id={item.id}
+                        version={item.version}
+                      />
+                    )}
                   </article>
                 ) : (
                   <p key={item.id}>

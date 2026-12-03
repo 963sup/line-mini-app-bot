@@ -15,6 +15,7 @@ import (
 	orgline "github.com/963sup/line-mini-app-bot/internal/business/organization/internal/adapter/line"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	linetransport "github.com/963sup/line-mini-app-bot/internal/transport/line"
+	"github.com/google/uuid"
 )
 
 type Dependencies struct {
@@ -59,7 +60,7 @@ func CreationHandler(entry *Organization, appURL string) linetransport.Handler {
 
 // Create returns the identifier of the newly opened organization.
 func (o *Organization) Create(ctx context.Context, actor, name string) (string, error) {
-	created, err := o.store.Create(ctx, actor, name)
+	created, err := o.store.Create(ctx, actor, name, uuid.NewString())
 	if err != nil {
 		return "", err
 	}

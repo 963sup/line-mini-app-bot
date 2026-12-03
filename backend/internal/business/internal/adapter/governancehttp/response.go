@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"reflect"
 
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 )
@@ -56,8 +57,32 @@ func (responses ErrorResponses) Serve(w http.ResponseWriter, r *http.Request, au
 	case result == nil:
 		w.WriteHeader(204)
 	default:
-		httptransport.WriteJSON(w, 200, result)
+		WriteResult(w, r, auth, user, result, op, func(err error) bool {
+			for _, response := range responses {
+				if response.Status == 404 && errors.Is(err, response.Cause) {
+					return true
+				}
+			}
+			return false
+		})
 	}
+}
+
+// WriteResult rechecks read-only governance projections before delivery.
+func WriteResult(w http.ResponseWriter, r *http.Request, auth Authenticator, actor string, result any, op func(context.Context, string) (any, error), concealed func(error) bool) {
+	if r.Method == http.MethodGet || r.Method == http.MethodHead {
+		final := w
+		w = httptransport.GuardReadDelivery(w, actor, func() (string, string, bool) {
+			return auth.Authenticate(final, r)
+		}, func() (bool, error) {
+			current, err := op(r.Context(), actor)
+			if err != nil && concealed(err) {
+				return false, nil
+			}
+			return reflect.DeepEqual(result, current), err
+		})
+	}
+	httptransport.WriteJSON(w, http.StatusOK, result)
 }
 
 func Decode(r *http.Request, w http.ResponseWriter, v any) error {

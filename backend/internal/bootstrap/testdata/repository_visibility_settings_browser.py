@@ -28,6 +28,22 @@ with sync_playwright() as playwright:
         expect(dialog).to_contain_text(label)
         dialog.get_by_role("button", name="確認變更", exact=True).click()
         expect(page.get_by_text(f"目前為「{label}」。")).to_be_visible()
+        if option == "public":
+            explore = browser.new_page(ignore_https_errors=True)
+            explore.add_init_script("""window.liff = {init:async()=>{},isLoggedIn:()=>true,
+                isInClient:()=>false,getIDToken:()=>"fixture",getProfile:async()=>({displayName:"Fixture"})};""")
+            explore.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base + "/") else route.abort())
+            assert explore.goto(f"{base}/miniapp/explore").ok
+            search = explore.get_by_role("search")
+            search.get_by_role("textbox").fill("Visibility test")
+            search.get_by_role("button", name="搜尋").click()
+            result = explore.get_by_role("link", name="Visibility test", exact=True)
+            result.click()
+            expect(explore).to_have_url(f"{base}/repository-overview?id={repository_id}")
+            explore.go_back()
+            expect(search.get_by_role("textbox")).to_have_value("Visibility test")
+            expect(result).to_be_visible()
+            explore.close()
     page.get_by_label("封存原因").fill("現場工作已完結")
     page.get_by_label(f"輸入完整名稱 {full_name} 以確認").fill(full_name)
     page.get_by_role("button", name="封存儲存庫", exact=True).click()

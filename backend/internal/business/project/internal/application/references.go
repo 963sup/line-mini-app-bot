@@ -2,7 +2,6 @@ package application
 
 import (
 	"context"
-	"errors"
 
 	projectApplicationDto "github.com/963sup/line-mini-app-bot/internal/business/project/internal/application/dto"
 	projectApplicationPort "github.com/963sup/line-mini-app-bot/internal/business/project/internal/application/port"
@@ -34,14 +33,7 @@ func (s *Service) ListReferences(ctx context.Context, actor, ownerType, ownerID,
 	if len(cursor) > 1024 {
 		return projectApplicationDto.ReferencePage{}, projectDomainEntity.ErrInput
 	}
-	if r.SourceRepositoryID == "" {
-		return s.Store.ListReferences(ctx, r, actor, pid, cursor, false)
-	}
-	_, e = s.Sources.Authorize(ctx, actor, r.SourceRepositoryID, r.OwnerType, r.OwnerID)
-	if errors.Is(e, context.Canceled) || errors.Is(e, context.DeadlineExceeded) {
-		return projectApplicationDto.ReferencePage{}, e
-	}
-	return s.Store.ListReferences(ctx, r, actor, pid, cursor, e == nil)
+	return s.Store.ListReferences(ctx, r, actor, pid, cursor)
 }
 
 func (s *Service) AddReference(ctx context.Context, actor, ownerType, ownerID, pid string, ref projectDomainEntity.Reference, version int64) (projectDomainEntity.Project, error) {

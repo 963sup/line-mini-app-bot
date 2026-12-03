@@ -21,7 +21,22 @@ import (
 	projectcomposition "github.com/963sup/line-mini-app-bot/internal/business/project/composition"
 	firestorekey "github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 	publicapi "github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
+	"google.golang.org/api/iterator"
 )
+
+type projectDeliveryActor struct {
+	actor          string
+	calls          int
+	beforeDelivery func()
+}
+
+func (a *projectDeliveryActor) Authenticate(http.ResponseWriter, *http.Request) (string, string, bool) {
+	a.calls++
+	if a.calls == 2 {
+		a.beforeDelivery()
+	}
+	return a.actor, "", true
+}
 
 func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
@@ -111,6 +126,164 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 		}
 		return w.Body.String()
 	}
+	t.Run("disabled personal owner cannot create or leave receipts", func(t *testing.T) {
+		const inactive = "10101010-1010-4010-8010-101010101010"
+		if _, err := db.Collection("users").Doc(inactive).Set(ctx, map[string]any{"state": "disabled"}); err != nil {
+			t.Fatal(err)
+		}
+		call(t, inactive, http.MethodPost, "/api/v1/owners/user/"+inactive+"/projects", `{"title":"Denied","body":""}`, "disabled-create-key", http.StatusForbidden, nil)
+		parent := root.Collection("users").Doc(inactive)
+		rows, err := parent.Collection("projects").Documents(ctx).GetAll()
+		if err != nil || len(rows) != 0 {
+			t.Fatalf("denied project rows: %v %v", rows, err)
+		}
+		for _, group := range []string{"projects", "projectCreationScopes"} {
+			it := parent.Collection(group).DocumentRefs(ctx)
+			if _, err := it.Next(); err != iterator.Done {
+				t.Fatalf("denied creation touched %s: %v", group, err)
+			}
+		}
+	})
+	t.Run("anonymous reads only public collaboration references", func(t *testing.T) {
+		var p publicapi.Project
+		call(t, owner, http.MethodPost, base, fmt.Sprintf(`{"title":"Public board","body":"","defaultRepositoryId":%q}`, rid), "public-projection-fixture", http.StatusOK, &p)
+		path := base + "/" + p.Id
+		for i, ref := range []struct{ kind, id string }{{"issue", localIssue.ID}, {"object", work.ID}} {
+			call(t, owner, http.MethodPost, path+"/references", fmt.Sprintf(`{"sourceType":%q,"sourceId":%q,"expectedVersion":%d}`, ref.kind, ref.id, i+1), "", http.StatusOK, nil)
+		}
+		call(t, owner, http.MethodPut, path+"/access", `{"visibility":"public","baseRole":"none","expectedVersion":3}`, "", http.StatusNoContent, nil)
+		setVisibility := func(value string) {
+			t.Helper()
+			if _, err := root.Collection("repositories").Doc(rid).Update(ctx, []firestore.Update{{Path: "visibility", Value: value}}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		setVisibility("public")
+		t.Cleanup(func() { setVisibility("private") })
+		var page publicapi.ProjectReferencePage
+		body := call(t, "", http.MethodGet, path+"/references", "", "", http.StatusOK, &page)
+		if len(page.Items) != 1 || page.Items[0].SourceId != localIssue.ID || strings.Contains(body, work.ID) {
+			t.Fatalf("public projection: %s", body)
+		}
+		setVisibility("private")
+		body = call(t, "", http.MethodGet, path+"/references", "", "", http.StatusOK, &page)
+		if len(page.Items) != 0 || page.NextCursor != "" || strings.Contains(body, rid) {
+			t.Fatalf("private source remained: %s", body)
+		}
+	})
+	t.Run("source revoked after snapshot before delivery", func(t *testing.T) {
+		for _, method := range []string{http.MethodGet, http.MethodPatch} {
+			t.Run(method, func(t *testing.T) {
+				var p publicapi.Project
+				call(t, creator, http.MethodPost, base, fmt.Sprintf(`{"title":"Sensitive project","body":"","defaultRepositoryId":%q}`, rid), "snapshot-project-"+method, http.StatusOK, &p)
+				guard := &projectDeliveryActor{actor: creator, beforeDelivery: func() { setRole(t, creator, "") }}
+				t.Cleanup(func() { setRole(t, creator, "write") })
+				mux := http.NewServeMux()
+				projectcomposition.Register(mux, projects, guard)
+				path := base + "/" + p.Id
+				body := ""
+				if method == http.MethodPatch {
+					body = `{"title":"Committed rename","body":"","expectedVersion":1}`
+				}
+				r := httptest.NewRequest(method, path, strings.NewReader(body))
+				if body != "" {
+					r.Header.Set("Content-Type", "application/json")
+				}
+				w := httptest.NewRecorder()
+				mux.ServeHTTP(w, r)
+				if guard.calls != 2 || w.Code != http.StatusNotFound || strings.Contains(w.Body.String(), rid) || strings.Contains(w.Body.String(), p.Id) {
+					t.Fatalf("delivery calls=%d status=%d body=%s", guard.calls, w.Code, w.Body)
+				}
+				var current publicapi.Project
+				call(t, creator, http.MethodGet, path, "", "", http.StatusOK, &current)
+				if current.DefaultRepositoryId != nil || method == http.MethodPatch && (current.Version != 2 || current.Title != "Committed rename") {
+					t.Fatalf("post-delivery state: %+v", current)
+				}
+			})
+		}
+	})
+	t.Run("statistics distinguish initial and currently linked visible projects", func(t *testing.T) {
+		source := strings.Repeat("3", 32)
+		if err := repos.CreateRepository(ctx, owner, source, "Metrics source", "ORGANIZATION", org, "metrics-source"); err != nil {
+			t.Fatal(err)
+		}
+		var primary, personal publicapi.Project
+		call(t, owner, http.MethodPost, base, fmt.Sprintf(`{"title":"Primary","body":"","defaultRepositoryId":%q}`, source), "metrics-first-project", http.StatusOK, &primary)
+		privateBase := "/api/v1/owners/user/" + owner + "/projects"
+		call(t, owner, http.MethodPost, privateBase, `{"title":"Personal","body":""}`, "metrics-personal-project", http.StatusOK, &personal)
+		personalPath := privateBase + "/" + personal.Id
+		call(t, owner, http.MethodPatch, personalPath, fmt.Sprintf(`{"title":"Personal","body":"","expectedVersion":1,"linkRepositoryId":%q}`, source), "", http.StatusOK, nil)
+		assertCounts := func(actor string, initial, linked int64) {
+			t.Helper()
+			mux := http.NewServeMux()
+			repocomposition.Register(mux, repos.Repositories, repositoryTestActor(actor))
+			request := httptest.NewRequest(http.MethodGet, "/api/v1/repositories/"+source+"/statistics", nil)
+			w := httptest.NewRecorder()
+			mux.ServeHTTP(w, request)
+			var stats publicapi.RepositoryStatistics
+			if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &stats) != nil || stats.Projects != initial || stats.LinkedProjects != linked {
+				t.Fatalf("statistics for %s: %d %s, expected initial=%d linked=%d", actor, w.Code, w.Body, initial, linked)
+			}
+		}
+		assertCounts(owner, 1, 2)
+		call(t, owner, http.MethodPatch, base+"/"+primary.Id, fmt.Sprintf(`{"title":"Primary","body":"","expectedVersion":1,"unlinkRepositoryId":%q}`, source), "", http.StatusOK, nil)
+		assertCounts(owner, 1, 1)
+		if err := repocomposition.SeedTestCollaboration(t, ctx, db, root.ID, source, reader, "read"); err != nil {
+			t.Fatal(err)
+		}
+		assertCounts(reader, 0, 0)
+		call(t, owner, http.MethodPut, personalPath+"/grants/user/"+reader, `{"role":"read","expectedVersion":2}`, "", http.StatusNoContent, nil)
+		assertCounts(reader, 0, 1)
+		call(t, owner, http.MethodDelete, personalPath+"/grants/user/"+reader+"?expectedVersion=3", "", "", http.StatusNoContent, nil)
+		assertCounts(reader, 0, 0)
+	})
+	t.Run("enterprise publishing policy and inherited team grant", func(t *testing.T) {
+		set := func(ref *firestore.DocumentRef, values map[string]any) {
+			t.Helper()
+			if _, err := ref.Set(ctx, values, firestore.MergeAll); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var p publicapi.Project
+		call(t, owner, http.MethodPost, base, `{"title":"Governed project","body":""}`, "project-policy-fixture", http.StatusOK, &p)
+		path := base + "/" + p.Id
+		const enterprise = "12345678-1111-4111-8111-123456789abc"
+		ent := root.Collection("enterprises").Doc(enterprise)
+		orgRef := root.Collection("organizations").Doc(org)
+		set(ent, map[string]any{"name": "Governance", "privateProjectsOnly": true})
+		set(orgRef, map[string]any{"enterpriseId": enterprise, "enterpriseLinkRevision": int64(1)})
+		t.Cleanup(func() { set(orgRef, map[string]any{"enterpriseId": "", "enterpriseLinkRevision": int64(2)}) })
+		call(t, owner, http.MethodPut, path+"/access", `{"visibility":"public","baseRole":"none","expectedVersion":1}`, "", http.StatusForbidden, nil)
+		call(t, "", http.MethodGet, path, "", "", http.StatusNotFound, nil)
+		set(ent, map[string]any{"privateProjectsOnly": false})
+		call(t, owner, http.MethodPut, path+"/access", `{"visibility":"public","baseRole":"none","expectedVersion":1}`, "", http.StatusNoContent, nil)
+		call(t, "", http.MethodGet, path, "", "", http.StatusOK, nil)
+		call(t, owner, http.MethodPut, path+"/access", `{"visibility":"private","baseRole":"none","expectedVersion":2}`, "", http.StatusNoContent, nil)
+
+		const ancestor = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
+		const child = "ffffffff-ffff-4fff-8fff-ffffffffffff"
+		for _, id := range []string{ancestor, child} {
+			set(root.Collection("teams").Doc(id), map[string]any{"managementScope": "organization", "managementId": org, "status": "ACTIVE"})
+		}
+		team := root.Collection("teams").Doc(child)
+		set(team, map[string]any{"parentTeamId": ancestor})
+		set(root.Collection("memberships").Doc(firestorekey.Encode("team", child, reader)), map[string]any{"resourceType": "team", "resourceId": child, "userId": reader, "status": "active", "role": "member", "generation": int64(1), "version": int64(1), "parentKind": "organization", "parentId": org, "parentGeneration": int64(1)})
+		call(t, owner, http.MethodPut, path+"/grants/team/"+ancestor, `{"role":"write","expectedVersion":3}`, "", http.StatusNoContent, nil)
+		var asTeam publicapi.Project
+		call(t, reader, http.MethodGet, path, "", "", http.StatusOK, &asTeam)
+		if !asTeam.CanEdit || asTeam.CanManage {
+			t.Fatalf("team rights: %+v", asTeam)
+		}
+		set(team, map[string]any{"parentTeamId": ""})
+		call(t, reader, http.MethodGet, path, "", "", http.StatusNotFound, nil)
+		call(t, owner, http.MethodPut, path+"/grants/user/"+reader, `{"role":"read","expectedVersion":4}`, "", http.StatusNoContent, nil)
+		call(t, owner, http.MethodDelete, path+"/grants/team/"+ancestor+"?expectedVersion=5", "", "", http.StatusNoContent, nil)
+		var direct publicapi.Project
+		call(t, reader, http.MethodGet, path, "", "", http.StatusOK, &direct)
+		if direct.CanEdit || direct.CanManage {
+			t.Fatalf("direct rights: %+v", direct)
+		}
+	})
 	t.Run("project roles do not grant source access", func(t *testing.T) {
 		var p publicapi.Project
 		call(t, creator, http.MethodPost, base, fmt.Sprintf(`{"title":"Project governance","body":"","defaultRepositoryId":%q}`, rid), "governance-project-key", http.StatusOK, &p)
@@ -377,6 +550,12 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 					if err := repocomposition.SeedTestCollaboration(t, ctx, repos.client, repos.channel, secondary, creator, "read"); err != nil {
 						t.Fatal(err)
 					}
+				}
+				if action == "progress" {
+					setRole(t, creator, "")
+					call(t, creator, http.MethodPatch, path, payload(p.Version), "", http.StatusNotFound, nil)
+					unchanged(t, p.Id, before)
+					setRole(t, creator, "write")
 				}
 				setMember(t, creator, "removed")
 				call(t, creator, http.MethodPatch, path, payload(p.Version), "", http.StatusNotFound, nil)

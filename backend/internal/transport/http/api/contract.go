@@ -6,6 +6,11 @@ import (
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
 )
 
+type ChangeServer interface {
+	GetIssueChanges(w http.ResponseWriter, r *http.Request, repositoryId string, id string, params publicapi.GetIssueChangesParams)
+	GetWikiChanges(w http.ResponseWriter, r *http.Request, repositoryId string, id string, params publicapi.GetWikiChangesParams)
+}
+
 type AuditServer interface {
 	CreateOrganizationAuditExport(w http.ResponseWriter, r *http.Request, organizationId string, exportId string)
 	DownloadOrganizationAuditExport(w http.ResponseWriter, r *http.Request, organizationId string, exportId string)
@@ -33,6 +38,7 @@ type TeamServer interface {
 	GetTeamLineBinding(w http.ResponseWriter, r *http.Request, teamId string)
 	RemoveEnterpriseTeam(w http.ResponseWriter, r *http.Request, organizationId string, teamId string)
 	AssignEnterpriseTeam(w http.ResponseWriter, r *http.Request, organizationId string, teamId string)
+	CreateOrganizationTeam(w http.ResponseWriter, r *http.Request, organizationId string)
 	ListOrganizationTeams(w http.ResponseWriter, r *http.Request, organizationId string)
 	SetTeamManagement(w http.ResponseWriter, r *http.Request, teamId string)
 }
@@ -66,7 +72,13 @@ type PDFTextExtractionServer interface {
 	ExtractPopplerText(w http.ResponseWriter, r *http.Request, params publicapi.ExtractPopplerTextParams)
 }
 
+type WeatherServer interface {
+	LookupWeatherForecast(w http.ResponseWriter, r *http.Request, params publicapi.LookupWeatherForecastParams)
+}
+
 type contractServer struct {
+	WeatherServer
+	ChangeServer
 	AuditServer
 	PDFTextExtractionServer
 	EnterpriseServer
@@ -110,6 +122,9 @@ type IdentityServer interface {
 
 // RepositoryServer is the generated operation subset owned by this capability.
 type RepositoryServer interface {
+	DeleteRepository(w http.ResponseWriter, r *http.Request, id string)
+	RestoreRepository(w http.ResponseWriter, r *http.Request, id string)
+	ListDeletedRepositories(w http.ResponseWriter, r *http.Request, ownerType publicapi.ListDeletedRepositoriesParamsOwnerType, ownerId string, params publicapi.ListDeletedRepositoriesParams)
 	GetRepositoryVisibility(w http.ResponseWriter, r *http.Request, id string)
 	UpdateRepositoryVisibility(w http.ResponseWriter, r *http.Request, id string)
 	ListRepositoryTeamGrantOptions(w http.ResponseWriter, r *http.Request, id string)

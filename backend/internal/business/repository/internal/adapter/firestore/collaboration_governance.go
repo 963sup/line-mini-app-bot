@@ -42,21 +42,7 @@ func (s *Store) collaborationOwner(tx *firestore.Transaction, id, actor string) 
 	if !current.ReadableState() {
 		return current, repository.ErrNotFound
 	}
-	owners, err := s.formalOwners(tx, current)
-	if err != nil {
-		return current, err
-	}
-	if !slices.Contains(owners, actor) {
-		return current, repository.ErrNotFound
-	}
-	if s.ActiveAccount == nil {
-		return current, repository.ErrUnavailable
-	}
-	active, err := s.ActiveAccount(tx, actor)
-	if err == nil && !active {
-		err = repository.ErrNotFound
-	}
-	return current, err
+	return current, s.requireFormalOwner(tx, current, actor)
 }
 
 // collaborationManager uses the same effective permissions as the resource's other entry points.

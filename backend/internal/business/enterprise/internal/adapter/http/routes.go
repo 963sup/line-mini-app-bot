@@ -21,7 +21,7 @@ type Handler struct {
 
 func (h Handler) CreateEnterprise(w http.ResponseWriter, r *http.Request) {
 	h.ErrorResponses.Serve(w, r, h.Auth, h.Store != nil, func(ctx context.Context, user string) (any, error) {
-		var input publicapi.CreateOrganizationRequest
+		var input publicapi.CreateEnterpriseRequest
 		if err := governancehttp.Decode(r, w, &input); err != nil {
 			return nil, err
 		}

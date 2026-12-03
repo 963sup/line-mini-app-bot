@@ -1,5 +1,8 @@
 """Regression tests for checks that accept repository verification evidence."""
+import io
 import json
+import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -9,7 +12,7 @@ from xml.etree import ElementTree
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS / "check"))
-from check_go_test_results import verify
+from check_go_test_results import check_filtered, verify
 
 
 class VerificationEvidence(unittest.TestCase):
@@ -29,6 +32,81 @@ class VerificationEvidence(unittest.TestCase):
         events.append(json.dumps({"Action": "build-fail", "ImportPath": "dep"}))
         with self.assertRaisesRegex(ValueError, "dep: build-fail"):
             verify(events, ["pkg"])
+
+    def test_filtered_acceptance_needs_a_named_pass(self):
+        package_pass = {"Action": "pass", "Package": "pkg"}
+        for missing in [[], [{"Test": "TestFoo", "Action": "skip"}]]:
+            with self.assertRaisesRegex(ValueError, "no passed test"):
+                check_filtered(map(json.dumps, [*missing, package_pass]), io.StringIO(), False)
+        events = [json.dumps(event) + "\n" for event in [
+            {"Action": "output", "Output": "observed\n"},
+            {"Action": "pass", "Package": "pkg", "Test": "TestFoo"}, package_pass]]
+        with self.assertRaisesRegex(ValueError, "TestFoo/missing"):
+            check_filtered(events, io.StringIO(), True, "TestFoo/missing")
+        for raw, expected in [(False, "observed\n"), (True, "".join(events))]:
+            out = io.StringIO()
+            check_filtered(events, out, raw)
+            self.assertEqual(out.getvalue(), expected)
+
+    def test_evidence_retains_failed_and_successful_attempts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", "-q", root], check=True)
+            subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.org",
+                            "commit", "--allow-empty", "-qm", "fixture"], cwd=root, check=True)
+            (root / ".gitignore").write_text(".artifacts/\n")
+            for status in (23, 0):
+                result = subprocess.run([SCRIPTS / "tooling/record_check.sh", "sh", "-c",
+                                         f"echo output; exit {status}"], cwd=root, capture_output=True)
+                self.assertEqual(result.returncode, status)
+            attempts = list((root / ".artifacts/checks").iterdir())
+            self.assertEqual(len(attempts), 2)
+            self.assertEqual({(p / "result").read_text() for p in attempts},
+                             {"command=23\nlog=0\nsnapshot=0\nsources=unchanged\n", "command=0\nlog=0\nsnapshot=0\nsources=unchanged\n"})
+            for attempt in attempts:
+                self.assertEqual((attempt / "output.log").read_text(), "output\n")
+                self.assertEqual((attempt / "sources-before.json").read_bytes(),
+                                 (attempt / "sources-after.json").read_bytes())
+
+    def test_recording_finishes_when_runner_is_replaced_during_command(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", "-q", root], check=True)
+            (root / ".gitignore").write_text(".artifacts/\n")
+            subprocess.run(["git", "add", ".gitignore"], cwd=root, check=True)
+            subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.org",
+                            "commit", "-qm", "fixture"], cwd=root, check=True)
+            runner = root / "record_check.sh"
+            shutil.copy2(SCRIPTS / "tooling/record_check.sh", runner)
+            shutil.copy2(SCRIPTS / "tooling/repomix_snapshot.py", root)
+            result = subprocess.run([runner, sys.executable, "-c",
+                                     "from pathlib import Path; Path('record_check.sh').write_text(')')"],
+                                    cwd=root, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            attempt, = (root / ".artifacts/checks").iterdir()
+            self.assertIn("sources=changed", (attempt / "result").read_text())
+
+    def test_public_failure_also_reports_worker_and_blocks_later_stages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            script = root / "scripts/check/verify.sh"
+            script.parent.mkdir(parents=True)
+            shutil.copyfile(SCRIPTS / "check/verify.sh", script)
+            subprocess.run(["git", "init", "-q", root], check=True)
+            subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.org",
+                            "commit", "--allow-empty", "-qm", "fixture"], cwd=root, check=True)
+            sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+            command = root / "pnpm"
+            command.write_text('#!/bin/sh\necho "$*" >> calls\n'
+                               'case "$*" in *"--audience public"*) exit 19;; esac\n')
+            command.chmod(0o755)
+            env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"],
+                       SUPPORTED_SHA=sha, WORKER_SHA=sha)
+            result = subprocess.run(["bash", script], cwd=root, env=env, capture_output=True)
+            self.assertEqual(result.returncode, 19)
+            self.assertEqual((root / "calls").read_text().splitlines(),
+                             ["api:check", f"api:compat --audience public --base {sha}",
+                              f"api:compat --audience worker --base {sha}"])
 
     def test_bundle_verifier_compares_payload(self):
         script = SCRIPTS / "tooling/repomix_snapshot.py"

@@ -25,6 +25,7 @@ type (
 	}
 	statisticsServer struct {
 		service *repostats.Service
+		auth    Authenticator
 	}
 )
 
@@ -35,7 +36,7 @@ func Register(mux *http.ServeMux, service *repostats.Service, auth Authenticator
 	if err != nil {
 		panic(err)
 	}
-	httpapi.RegisterStatistics(mux, &statisticsServer{service}, func(next http.Handler) http.Handler {
+	httpapi.RegisterStatistics(mux, &statisticsServer{service: service, auth: auth}, func(next http.Handler) http.Handler {
 		document := *spec
 		validate := middleware.OapiRequestValidatorWithOptions(&document, &middleware.Options{
 			DoNotValidateServers: true,
@@ -84,5 +85,17 @@ func (s *statisticsServer) GetRepositoryStatistics(w http.ResponseWriter, r *htt
 		}
 		return
 	}
-	httptransport.WriteJSON(w, 200, publicapi.RepositoryStatistics{OpenIssues: v.OpenIssues, InProgressIssues: v.InProgressIssues, CompletedIssues: v.CompletedIssues, Discussions: v.Discussions, Milestones: v.Milestones, Projects: v.Projects, ObservedAt: v.ObservedAt})
+	guarded := httptransport.GuardReadDelivery(w, u.ID, func() (string, string, bool) {
+		// Revalidate the request credentials even when the handler has an authenticated principal.
+		return s.auth.Authenticate(w, r.WithContext(authentication.WithPrincipal(r.Context(), authentication.Principal{})))
+	}, func() (bool, error) {
+		current, err := s.service.Get(r.Context(), u.ID, repositoryID)
+		if errors.Is(err, statsentity.ErrNotFound) {
+			return false, nil
+		}
+		// The observation time changes on every read. Compare the disclosed counts.
+		current.ObservedAt = v.ObservedAt
+		return current == v, err
+	})
+	httptransport.WriteJSON(guarded, 200, publicapi.RepositoryStatistics{TotalOpenIssues: v.TotalOpenIssues, LinkedProjects: v.LinkedProjects, OpenIssues: v.OpenIssues, InProgressIssues: v.InProgressIssues, CompletedIssues: v.CompletedIssues, Discussions: v.Discussions, Milestones: v.Milestones, Projects: v.Projects, ObservedAt: v.ObservedAt})
 }

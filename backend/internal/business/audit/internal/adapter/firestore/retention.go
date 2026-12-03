@@ -23,15 +23,41 @@ func PurgeExport(ctx context.Context, db *firestore.Client, base *firestore.Docu
 			return err
 		}
 		marker := base.Collection("auditExportDeletions").Doc(id)
-		_, err = tx.Get(marker)
+		deletion, err := tx.Get(marker)
 		if err == nil {
+			var receipt struct {
+				DeletedAt      time.Time `firestore:"deletedAt"`
+				PolicyRevision int64     `firestore:"policyRevision"`
+				Watermark      time.Time `firestore:"watermark"`
+			}
+			var restored snapshot
+			if err := deletion.DataTo(&receipt); err != nil {
+				return err
+			}
+			if err := doc.DataTo(&restored); err != nil {
+				return err
+			}
+			if restored.PolicyRevision <= 0 || receipt.PolicyRevision < restored.PolicyRevision || receipt.Watermark.IsZero() || !receipt.Watermark.Equal(restored.Watermark) || receipt.DeletedAt.Before(receipt.Watermark) {
+				return audit.ErrExportPolicy
+			}
 			return tx.Delete(ref)
 		}
 		if status.Code(err) != codes.NotFound {
 			return err
 		}
-		_, err = tx.Get(base.Collection("auditExportHolds").Doc(id))
+		hold, err := tx.Get(base.Collection("auditExportHolds").Doc(id))
 		if err == nil {
+			var terms struct {
+				ApprovedBy       string `firestore:"approvedBy"`
+				Basis            string `firestore:"basis"`
+				ReleaseCondition string `firestore:"releaseCondition"`
+			}
+			if err := hold.DataTo(&terms); err != nil {
+				return err
+			}
+			if terms.ApprovedBy == "" || terms.Basis == "" || terms.ReleaseCondition == "" {
+				return audit.ErrExportPolicy
+			}
 			return nil
 		}
 		if status.Code(err) != codes.NotFound {

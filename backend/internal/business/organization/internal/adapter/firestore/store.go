@@ -212,10 +212,60 @@ func (s Store) Context(ctx context.Context, user string, preference string, writ
 	})
 }
 
-func (s Store) Create(ctx context.Context, user string, name string) (*organizationentity.Organization, error) {
+func (s Store) Create(ctx context.Context, user, name, requestID string) (*organizationentity.Organization, error) {
+	key, err := uuid.Parse(requestID)
+	if err != nil || key.Version() != 4 || key.Variant() != uuid.RFC4122 || key.String() != requestID {
+		return nil, organization.ErrInvalid
+	}
 	id := uuid.NewString()
+	name = strings.TrimSpace(name)
 	return firestoretx.RunChannel(ctx, s.DB, s.Channel, organization.ErrNotFound, func(tx *firestore.Transaction, root *firestore.DocumentRef) (*organizationentity.Organization, error) {
-		return s.createOrganization(tx, root, user, id, strings.TrimSpace(name))
+		if s.ActiveAccount != nil {
+			active, err := s.ActiveAccount(tx, user)
+			if err != nil {
+				return nil, err
+			}
+			if !active {
+				return nil, organization.ErrNotFound
+			}
+		}
+		receipt := root.Collection("organizationCreationRequests").Doc(firestorekey.Encode(user, requestID))
+		prior, err := tx.Get(receipt)
+		if err == nil {
+			var command struct {
+				Name string `firestore:"name"`
+				ID   string `firestore:"organizationId"`
+			}
+			if err := prior.DataTo(&command); err != nil {
+				return nil, err
+			}
+			doc, err := firestoretx.Read[organizationDocument](tx, root.Collection("organizations").Doc(command.ID))
+			if status.Code(err) == codes.NotFound {
+				return nil, organization.ErrNotFound
+			}
+			if err != nil {
+				return nil, err
+			}
+			visible, err := s.organizationVisible(tx, root, command.ID, user, doc)
+			if err != nil {
+				return nil, err
+			}
+			if !visible {
+				return nil, organization.ErrNotFound
+			}
+			if command.Name != name {
+				return nil, organization.ErrConflict
+			}
+			return &organizationentity.Organization{ID: command.ID, Name: doc.Name}, nil
+		}
+		if status.Code(err) != codes.NotFound {
+			return nil, err
+		}
+		created, err := s.createOrganization(tx, root, user, id, name)
+		if err != nil {
+			return nil, err
+		}
+		return created, tx.Create(receipt, map[string]any{"name": name, "organizationId": id})
 	})
 }
 

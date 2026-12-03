@@ -1,6 +1,7 @@
 package firestore
 
 import (
+	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization"
 	projectcontract "github.com/963sup/line-mini-app-bot/internal/business/project"
 	projectApplicationDto "github.com/963sup/line-mini-app-bot/internal/business/project/internal/application/dto"
 	projectApplicationPort "github.com/963sup/line-mini-app-bot/internal/business/project/internal/application/port"
@@ -49,30 +50,38 @@ func (s *Store) checkSourceRepository(tx *firestore.Transaction, actor string, s
 }
 
 func (s *Store) sourceReference(tx *firestore.Transaction, actor string, source projectDomainEntity.Source, ref projectDomainEntity.Reference) (projectDomainEntity.Reference, error) {
-	ref.SourceRepositoryID = source.ID
-	if ref.SourceType == "issue" {
-		i, err := s.sourceIssue(tx, actor, source, ref.SourceID)
-		if err != nil {
-			return projectDomainEntity.Reference{}, err
-		}
-		ref.SourceTitle, ref.SourceState = i.Title, i.State
-		return ref, nil
-	}
 	if err := s.checkSourceRepository(tx, actor, source); err != nil {
 		return projectDomainEntity.Reference{}, err
+	}
+	ref.SourceRepositoryID = source.ID
+	return s.readReference(tx, ref)
+}
+
+func referenceReadPermission(kind string) auth.RepositoryPermission {
+	if kind == "issue" || kind == "discussion" {
+		return auth.ViewRepositoryCollaboration
+	}
+	return auth.ViewRepository
+}
+
+func (s *Store) readReference(tx *firestore.Transaction, ref projectDomainEntity.Reference) (projectDomainEntity.Reference, error) {
+	if ref.SourceType == "issue" {
+		i, err := s.readIssue(tx, ref.SourceRepositoryID, ref.SourceID)
+		ref.SourceTitle, ref.SourceState = i.Title, i.State
+		return ref, err
 	}
 	if ref.SourceType == "discussion" {
 		if s.Sources.Discussion == nil {
 			return projectDomainEntity.Reference{}, projectDomainEntity.ErrUnavailable
 		}
-		title, err := s.Sources.Discussion(tx, s.channel(), source.ID, ref.SourceID)
+		title, err := s.Sources.Discussion(tx, s.channel(), ref.SourceRepositoryID, ref.SourceID)
 		ref.SourceTitle = title
 		return ref, err
 	}
 	if s.Sources.Object == nil {
 		return projectDomainEntity.Reference{}, projectDomainEntity.ErrUnavailable
 	}
-	obj, err := s.Sources.Object(tx, s.channel(), source.ID, ref.SourceID)
+	obj, err := s.Sources.Object(tx, s.channel(), ref.SourceRepositoryID, ref.SourceID)
 	if err != nil {
 		return projectDomainEntity.Reference{}, err
 	}
@@ -81,7 +90,7 @@ func (s *Store) sourceReference(tx *firestore.Transaction, actor string, source 
 	return ref, nil
 }
 
-func (s *Store) ListReferences(ctx context.Context, r projectApplicationPort.Scope, actor, pid, token string, hydrate bool) (result projectApplicationDto.ReferencePage, err error) {
+func (s *Store) ListReferences(ctx context.Context, r projectApplicationPort.Scope, actor, pid, token string) (result projectApplicationDto.ReferencePage, err error) {
 	defer func() { err = firestoreutil.NormalizeContextError(err) }()
 	if !s.ready() {
 		return result, projectDomainEntity.ErrUnavailable
@@ -93,13 +102,20 @@ func (s *Store) ListReferences(ctx context.Context, r projectApplicationPort.Sco
 	if e != nil {
 		return result, e
 	}
-	authorized := make(map[string]projectDomainEntity.Source)
+	if s.Sources.ReadReference == nil {
+		return result, projectDomainEntity.ErrUnavailable
+	}
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		result = projectApplicationDto.ReferencePage{Items: []projectDomainEntity.Reference{}}
 		snap, e := tx.Get(parent)
 		if _, e = s.readProject(tx, snap, e, r); e != nil {
 			return e
 		}
+		type decision struct {
+			repositoryID string
+			permission   auth.RepositoryPermission
+		}
+		authorized := map[decision]bool{}
 		rows := tx.Documents(q)
 		defer rows.Stop()
 		for {
@@ -115,40 +131,27 @@ func (s *Store) ListReferences(ctx context.Context, r projectApplicationPort.Sco
 				return e
 			}
 			ref := itemReference(d)
-			selected := projectDomainEntity.Source{ID: r.SourceRepositoryID, OwnerType: r.OwnerType, OwnerID: r.OwnerID}
-			allowed := hydrate
-			if ref.SourceRepositoryID != r.SourceRepositoryID {
-				allowed = false
-				source, checked := authorized[ref.SourceRepositoryID]
-				if !checked && r.Sources != nil {
-					var authErr error
-					source, authErr = r.Sources.Authorize(ctx, actor, ref.SourceRepositoryID, "", "")
-					if errors.Is(authErr, context.Canceled) || errors.Is(authErr, context.DeadlineExceeded) {
-						return authErr
-					}
-					if authErr != nil {
-						source = projectDomainEntity.Source{}
-					}
-					authorized[ref.SourceRepositoryID] = source
+			permission := referenceReadPermission(ref.SourceType)
+			key := decision{ref.SourceRepositoryID, permission}
+			allowed, checked := authorized[key]
+			if !checked {
+				allowed, e = s.Sources.ReadReference(tx, ref.SourceRepositoryID, actor, permission)
+				if e != nil {
+					return e
 				}
-				if source.ID == ref.SourceRepositoryID {
-					selected = source
-					allowed = true
-				}
-			} else {
-				ref.SourceRepositoryID = r.SourceRepositoryID
+				authorized[key] = allowed
 			}
 			if !allowed {
 				continue
 			}
-			_, err = tx.Get(parent.Collection("linkedRepositories").Doc(selected.ID))
+			_, err = tx.Get(parent.Collection("linkedRepositories").Doc(ref.SourceRepositoryID))
 			if status.Code(err) == codes.NotFound {
 				continue
 			}
 			if err != nil {
 				return err
 			}
-			current, err := s.sourceReference(tx, actor, selected, ref)
+			current, err := s.readReference(tx, ref)
 			if err != nil {
 				if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || status.Code(err) == codes.Canceled || status.Code(err) == codes.DeadlineExceeded {
 					return err

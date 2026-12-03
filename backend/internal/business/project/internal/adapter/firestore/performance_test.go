@@ -134,7 +134,7 @@ func TestEmulatorPerformanceBaseline(t *testing.T) {
 			rid, pid := fmt.Sprintf("%032x", 1), strings.Repeat("f", 32)
 			parent := root.Collection("repositories").Doc(rid)
 			project := root.Collection("users").Doc(actor).Collection("projects").Doc(pid)
-			ps := &projectdb.Store{Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}
+			ps := &projectdb.Store{Access: projectAccessFixture(t, client, actor), Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel}
 			rs := repocomposition.New(client, channel, repocomposition.Dependencies{CountIssues: issuecomposition.RepositoryIssueCounts, CountDiscussions: discussioncomposition.CountRepositoryDiscussions, CountMilestones: milestonecomposition.CountRepositoryMilestones, CountProjects: ps.CountRepositoryProjects})
 			repositories := rs
 			proj := &projectapp.Service{Store: ps, Sources: projectsource.Sources{Lookup: repositories.LookupVisibleReference}}
@@ -145,8 +145,8 @@ func TestEmulatorPerformanceBaseline(t *testing.T) {
 			summaries := summarycomposition.New(client, channel, summarycomposition.Dependencies{Model: external, Sender: external})
 			now := time.Now().Add(-time.Minute).UTC()
 			batch := client.Batch()
-			batch.Set(project, map[string]any{"schemaVersion": 1, "id": pid, "ownerId": actor, "defaultRepositoryId": rid, "title": "Project", "creatorId": actor, "version": 1, "createdAt": now, "updatedAt": now})
-			batch.Set(project.Collection("linkedRepositories").Doc(rid), map[string]any{"repositoryId": rid})
+			batch.Set(project, map[string]any{"visibility": "private", "baseRole": "none", "schemaVersion": 1, "id": pid, "ownerId": actor, "defaultRepositoryId": rid, "title": "Project", "creatorId": actor, "version": 1, "createdAt": now, "updatedAt": now})
+			batch.Set(project.Collection("linkedRepositories").Doc(rid), map[string]any{"repositoryKey": firestorekey.Encode(channel, rid)})
 			for i := 1; i <= size; i++ {
 				id := fmt.Sprintf("%032x", i)
 				name := "ordinary"
@@ -154,7 +154,13 @@ func TestEmulatorPerformanceBaseline(t *testing.T) {
 					name = "needle"
 				}
 				batch.Set(root.Collection("repositories").Doc(id), map[string]any{"id": id, "slug": "fixture-" + id, "ownerType": "USER", "ownerId": actor, "status": "ACTIVE", "version": 1, "name": name, "visibility": "public"})
-				batch.Set(parent.Collection("issues").Doc(id), map[string]any{"schemaVersion": 1, "id": id, "repositoryId": rid, "title": "Issue", "state": "completed"})
+				state := "completed"
+				if i == 1 {
+					state = "open"
+				} else if i == 2 {
+					state = "in_progress"
+				}
+				batch.Set(parent.Collection("issues").Doc(id), map[string]any{"schemaVersion": 1, "id": id, "repositoryId": rid, "title": "Issue", "state": state})
 				itemID := firestorekey.JSONDigest([]string{"project-repository-reference", pid, rid, "issue", "", id})[:32]
 				batch.Set(project.Collection("items").Doc(itemID), map[string]any{"schemaVersion": 2, "id": itemID, "projectId": pid, "sourceRepositoryId": rid, "sourceType": "issue", "sourceId": id, "createdBy": actor, "createdAt": now})
 			}
@@ -168,7 +174,7 @@ func TestEmulatorPerformanceBaseline(t *testing.T) {
 			}
 			measurePath(t, trace, "Project", func(_ int) error {
 				p, err := proj.Get(ctx, actor, "user", actor, pid)
-				if err == nil && (p.IssueCount != int64(size) || p.CompletedIssueCount != int64(size)) {
+				if err == nil && (p.IssueCount != int64(size) || p.CompletedIssueCount != int64(size-2)) {
 					return fmt.Errorf("wrong project counts: %+v", p)
 				}
 				return err
@@ -183,7 +189,7 @@ func TestEmulatorPerformanceBaseline(t *testing.T) {
 				}
 				var s publicapi.RepositoryStatistics
 				err := json.Unmarshal(res.Body.Bytes(), &s)
-				if err == nil && (s.CompletedIssues != int64(size) || s.Projects != 1) {
+				if err == nil && (s.TotalOpenIssues != 2 || s.OpenIssues != 1 || s.InProgressIssues != 1 || s.CompletedIssues != int64(size-2) || s.Projects != 1) {
 					return fmt.Errorf("wrong repository counts: %+v", s)
 				}
 				return err

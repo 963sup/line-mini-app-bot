@@ -620,6 +620,14 @@ export function ProjectView({
           )}
         </PagePanel>
       )}
+      {selected?.visibility === "public" && (
+        <a
+          className="underline"
+          href={`/project-overview?${new URLSearchParams({ ownerType, ownerId, id: selected.id })}`}
+        >
+          開啟公開專案
+        </a>
+      )}
       {selected?.canManage && !dirty && !busy && (
         <ProjectAccessEditor
           key={`access:${selected.id}:${selected.version}`}

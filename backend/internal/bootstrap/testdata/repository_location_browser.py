@@ -21,10 +21,10 @@ with sync_playwright() as playwright:
     repository_canonical = canonical.rsplit("/issues/", 1)[0]
     for address in (repository_alias, "/miniapp?liff.state=" + quote(repository_alias, safe="")):
         assert page.goto(base + address).ok
-        expect(page.get_by_role("heading", name=repository_name, exact=True)).to_be_visible()
+        expect(page.get_by_role("heading", name=repository_name, level=2, exact=True)).to_be_visible()
         expect(page).to_have_url(base + repository_canonical)
     assert page.reload().ok
-    expect(page.get_by_role("heading", name=repository_name, exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name=repository_name, level=2, exact=True)).to_be_visible()
     for address in (alias, "/miniapp?liff.state=" + quote(alias, safe="")):
         assert page.goto(base + address).ok
         expect(page.get_by_label("標題", exact=True)).to_have_value(title)

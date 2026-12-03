@@ -196,11 +196,17 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 		}
 	}
 	access.denied = true
+	if _, err := repository.Update(ctx, []firestore.Update{{Path: "status", Value: "DELETED"}}); err != nil {
+		t.Fatal(err)
+	}
 	hiddenPage, err := svc.ListReferences(ctx, projectMember, "organization", gid, project.ID, "")
 	if err != nil || len(hiddenPage.Items) != 0 || hiddenPage.NextCursor != "" {
 		t.Fatalf("more than a page of revoked sources exposed rows or continuation: %+v, %v", hiddenPage, err)
 	}
 	access.denied = false
+	if _, err := repository.Update(ctx, []firestore.Update{{Path: "status", Value: "ACTIVE"}}); err != nil {
+		t.Fatal(err)
+	}
 	oldPage, err := svc.ListItems(ctx, projectOwner, "organization", gid, project.ID, "")
 	if err != nil || len(oldPage.Items) != 1 || oldPage.Items[0].IssueID != iid || oldPage.NextCursor != "" {
 		t.Fatalf("unrelated references affected issue-only pagination: %+v, %v", oldPage, err)
@@ -446,6 +452,9 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 		t.Fatal("submitted on deleted source")
 	}
 	access.denied = true
+	if _, err := repository.Update(ctx, []firestore.Update{{Path: "status", Value: "DELETED"}}); err != nil {
+		t.Fatal(err)
+	}
 	if _, e = svc.Inspections(ctx, projectMember, "organization", gid, project.ID, ids["child"], nil); !errors.Is(e, projectcontract.ErrNotFound) {
 		t.Fatal("revoked inspection readable", e)
 	}

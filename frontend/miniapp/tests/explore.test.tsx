@@ -29,6 +29,7 @@ test("discovery offers a repository link and refresh removes withdrawn results",
       });
     };
     await search();
+    assert.equal(new URLSearchParams(window.location.search).get("q"), "Alpha");
     const result = () => document.querySelector<HTMLAnchorElement>('ul[aria-label="搜尋結果"] a');
     assert.equal(result()?.getAttribute("href"), "/repository-overview?id=" + id);
     assert.equal(
@@ -38,6 +39,21 @@ test("discovery offers a repository link and refresh removes withdrawn results",
     isPublic = false;
     await search();
     assert.equal(result(), null);
+    assert.match(document.body.textContent!, /找不到結果/);
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("returning to an Explore URL restores the filter and reads current results", async () => {
+  const f = await fixture(<ExploreView />, "?q=Alpha", async (req, next) => {
+    const url = new URL(req.url);
+    if (url.pathname !== "/api/v1/explore") return next(req);
+    assert.equal(url.searchParams.get("q"), "Alpha");
+    return Response.json({ items: [], nextCursor: "" });
+  });
+  try {
+    assert.equal(document.querySelector("input")?.value, "Alpha");
     assert.match(document.body.textContent!, /找不到結果/);
   } finally {
     await f.dispose();

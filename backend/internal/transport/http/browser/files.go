@@ -36,7 +36,7 @@ func Root() string {
 func ReadFile(name string) ([]byte, error) { return fs.ReadFile(os.DirFS(Root()), name) }
 
 func Validate() error {
-	for _, name := range []string{"miniapp/document-recognition.html", "miniapp/object-templates.html", "miniapp/pdf-text-extraction.html", "miniapp.html", "miniapp/punch.html", "miniapp/attendance.html", "miniapp/leave.html", "miniapp/correction.html", "miniapp/missing-punch.html", "miniapp/review.html", "miniapp/repositories.html", "miniapp/projects.html", "miniapp/explore.html", "miniapp/dashboard.html", "miniapp/feed.html", "geolocation-test.html", "repository-overview.html"} {
+	for _, name := range []string{"miniapp/document-recognition.html", "miniapp/object-templates.html", "miniapp/pdf-text-extraction.html", "miniapp/weather.html", "miniapp.html", "miniapp/punch.html", "miniapp/attendance.html", "miniapp/leave.html", "miniapp/correction.html", "miniapp/missing-punch.html", "miniapp/review.html", "miniapp/repositories.html", "miniapp/projects.html", "miniapp/explore.html", "miniapp/dashboard.html", "miniapp/feed.html", "geolocation-test.html", "repository-overview.html", "project-overview.html"} {
 		if _, err := ReadFile(name); err != nil {
 			return err
 		}

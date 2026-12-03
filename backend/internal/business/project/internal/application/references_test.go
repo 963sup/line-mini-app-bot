@@ -17,16 +17,11 @@ import (
 
 type referenceStore struct {
 	store
-	hydrate bool
 	changes int
 }
 
-func (s *referenceStore) ListReferences(_ context.Context, _ projectApplicationPort.Scope, _, _, _ string, hydrate bool) (projectApplicationDto.ReferencePage, error) {
-	s.hydrate = hydrate
-	if !hydrate {
-		return projectApplicationDto.ReferencePage{Items: []projectDomainEntity.Reference{}}, nil
-	}
-	return projectApplicationDto.ReferencePage{Items: []projectDomainEntity.Reference{{SourceType: "object"}}}, nil
+func (s *referenceStore) ListReferences(_ context.Context, _ projectApplicationPort.Scope, _, _, _ string) (projectApplicationDto.ReferencePage, error) {
+	return projectApplicationDto.ReferencePage{Items: []projectDomainEntity.Reference{}}, nil
 }
 
 func (s *referenceStore) ChangeReference(context.Context, projectApplicationPort.Scope, string, string, projectDomainEntity.Reference, bool, int64) (projectDomainEntity.Project, error) {
@@ -53,7 +48,7 @@ func TestReferenceIdentityAndIndependentAuthorization(t *testing.T) {
 	src := &sources{denied: true, space: gid}
 	svc := &projectapp.Service{AuthorizeOrganization: (&organizationAccess{}).authorize, Sources: src, Store: st}
 	page, e := svc.ListReferences(context.Background(), "owner", "organization", gid, id, "")
-	if e != nil || st.hydrate || len(page.Items) != 0 {
+	if e != nil || len(page.Items) != 0 {
 		t.Fatal(page, e)
 	}
 	if _, e = svc.AddReference(context.Background(), "owner", "organization", gid, id, projectDomainEntity.Reference{SourceType: "object", SourceID: id}, 1); !errors.Is(e, projectcontract.ErrNotFound) || st.changes != 0 {

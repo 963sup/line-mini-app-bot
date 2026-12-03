@@ -1,3 +1,4 @@
+import { ResourceChanges } from "@/business/change/ResourceChanges";
 import {
   Accordion,
   AccordionItem,
@@ -280,6 +281,13 @@ export function RepositoryWikiView({
               <a href={link(page.id)}>此頁永久連結</a>
             </Button>
           </div>
+          <ResourceChanges
+            key={page.id + ":" + page.version}
+            kind="wiki"
+            repositoryId={repositoryId}
+            id={page.id}
+            version={page.version}
+          />
           {history.length > 0 && (
             <Accordion type="multiple" key={page.id}>
               {history.map((p) => (

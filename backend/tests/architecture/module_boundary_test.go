@@ -17,7 +17,7 @@ func TestPublicModuleBoundaries(t *testing.T) {
 	modules := []struct {
 		name                  string
 		contract, composition bool
-	}{{"attendance", false, true}, {"audit", true, true}, {"authorization", true, true}, {"discussion", true, true}, {"enterprise", true, true}, {"explore", true, true}, {"identity", true, true}, {"issue", true, true}, {"journal", true, true}, {"label", true, true}, {"membership", true, true}, {"milestone", true, true}, {"object", true, true}, {"organization", true, true}, {"project", true, true}, {"repository", true, true}, {"search", true, true}, {"summary", true, true}, {"team", true, true}, {"topic", true, false}, {"weather", true, false}, {"wiki", false, true}}
+	}{{"attendance", false, true}, {"audit", true, true}, {"authorization", true, true}, {"change", true, true}, {"discussion", true, true}, {"enterprise", true, true}, {"explore", true, true}, {"identity", true, true}, {"issue", true, true}, {"journal", true, true}, {"label", true, true}, {"membership", true, true}, {"milestone", true, true}, {"object", true, true}, {"organization", true, true}, {"project", true, true}, {"repository", true, true}, {"search", true, true}, {"summary", true, true}, {"team", true, true}, {"topic", true, false}, {"weather", false, true}, {"wiki", false, true}}
 	business := filepath.Join("..", "..", "internal", "business")
 	entries, err := os.ReadDir(business)
 	if err != nil {
@@ -223,11 +223,5 @@ func allowedBusinessContractImport(business, module, dependency string) bool {
 	if local && !strings.Contains(target, "/") && target != "internal" {
 		return true
 	}
-	if module == "identity" && dependency == business+"identity/internal/domain" {
-		return true
-	}
-	// Weather exposes a LINE handler and has no Go business consumer.
-	return module == "weather" && (dependency == business+"weather/internal/adapter/cwa/forecast" ||
-		dependency == business+"weather/internal/adapter/line/forecast" ||
-		dependency == "github.com/963sup/line-mini-app-bot/internal/transport/line")
+	return module == "identity" && dependency == business+"identity/internal/domain"
 }

@@ -41,6 +41,7 @@ func TestMiniAppAttendanceGetsDedicatedPage(t *testing.T) {
 		{"/miniapp?liff.state=%3Flaunch%3Dtoken", true, "確認並完成打卡"},
 		{"/miniapp/attendance", false, `"page":"/miniapp/attendance"`},
 		{"/miniapp/leave", false, "請假"},
+		{"/miniapp/weather", false, `"page":"/miniapp/weather"`},
 		{"/miniapp/correction", false, `"page":"/miniapp/correction"`},
 		{"/miniapp/missing-punch", false, `"page":"/miniapp/missing-punch"`},
 		{"/miniapp/review", false, `"page":"/miniapp/review"`},

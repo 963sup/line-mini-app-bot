@@ -33,7 +33,10 @@ with sync_playwright() as playwright:
     expect(page.get_by_text("治理版次 5", exact=True)).to_be_visible()
     now = datetime.now()
     page.get_by_label("起始時間").fill((now - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M"))
-    page.get_by_label("結束時間（不含）").fill(datetime.now().isoformat(timespec="milliseconds"))
+    end = datetime.now().isoformat(timespec="milliseconds").rstrip("0").rstrip(".")
+    if end.endswith(":00"):
+        end = end[:-3]
+    page.get_by_label("結束時間（不含）").fill(end)
     with page.expect_download() as download:
         page.get_by_role("button", name="匯出 JSON").click()
     with open(download.value.path(), encoding="utf-8") as saved:

@@ -133,6 +133,8 @@ func (s receiptSource) event(d *firestore.DocumentSnapshot, scope audit.Scope) (
 		Role                 string    `firestore:"role"`
 		PreviousEnterpriseID string    `firestore:"previousEnterpriseId"`
 		EnterpriseID         string    `firestore:"enterpriseId"`
+		PreviousStatus       string    `firestore:"previousStatus"`
+		Status               string    `firestore:"status"`
 		PreviousVisibility   string    `firestore:"previousVisibility"`
 		Visibility           string    `firestore:"visibility"`
 		RepositoryID         string    `firestore:"repositoryId"`
@@ -172,7 +174,14 @@ func (s receiptSource) event(d *firestore.DocumentSnapshot, scope audit.Scope) (
 	result.Resource = s.repository
 	switch s.collection {
 	case "changes":
-		if record.OwnerType != "ORGANIZATION" || record.OwnerID != scope.ID || record.Action != "visibility_changed" {
+		if record.OwnerType != "ORGANIZATION" || record.OwnerID != scope.ID {
+			return audit.Event{}, nil
+		}
+		switch record.Action {
+		case "visibility_changed":
+		case "deleted", "restored", "archived", "unarchived":
+			result.PreviousStatus, result.Status = record.PreviousStatus, record.Status
+		default:
 			return audit.Event{}, nil
 		}
 	case "teamGrantChanges":

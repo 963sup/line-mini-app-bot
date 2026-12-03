@@ -3,6 +3,7 @@ package composition
 
 import (
 	"context"
+	"github.com/963sup/line-mini-app-bot/internal/business/change"
 	"github.com/963sup/line-mini-app-bot/internal/business/identity"
 	"net/http"
 
@@ -33,4 +34,8 @@ func Register(mux *http.ServeMux, auth interface {
 		}
 	}
 	wikihttp.Register(mux, service, auth)
+}
+
+func Versions(tx *firestore.Transaction, parent *firestore.DocumentRef, id string, versions [2]int64) ([2]change.Version, error) {
+	return wikidb.Versions(tx, parent, id, versions)
 }

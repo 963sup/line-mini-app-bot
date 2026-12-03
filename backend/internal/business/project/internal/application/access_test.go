@@ -197,7 +197,7 @@ func TestOwnStorageAndCancellationErrorsPropagate(t *testing.T) {
 	}
 }
 
-func (s *store) ListReferences(context.Context, projectApplicationPort.Scope, string, string, string, bool) (projectApplicationDto.ReferencePage, error) {
+func (s *store) ListReferences(context.Context, projectApplicationPort.Scope, string, string, string) (projectApplicationDto.ReferencePage, error) {
 	return projectApplicationDto.ReferencePage{}, nil
 }
 

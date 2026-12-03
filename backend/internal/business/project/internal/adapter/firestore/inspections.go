@@ -58,7 +58,7 @@ func (s *Store) Inspections(ctx context.Context, r projectApplicationPort.Scope,
 	}
 	collection := item.Collection(submissions)
 	newID := collection.NewDoc().ID
-	now := time.Now().UTC()
+	now := time.Now().UTC().Truncate(time.Microsecond)
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		result = []projectDomainEntity.InspectionSubmission{}
 		snap, err := tx.Get(project)

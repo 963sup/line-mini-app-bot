@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	repocomposition "github.com/963sup/line-mini-app-bot/internal/business/repository/composition"
+	"github.com/963sup/line-mini-app-bot/internal/transport/http/browser"
 	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"slices"
 	"strings"
 	"testing"
@@ -61,7 +63,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	channel := uuid.NewString()
 	owner := actor("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
 	other := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-	for _, user := range []string{string(owner), other, "11111111-1111-4111-8111-111111111111", "cccccccc-cccc-4ccc-8ccc-cccccccccccc"} {
+	for _, user := range []string{string(owner), other, "11111111-1111-4111-8111-111111111111", "cccccccc-cccc-4ccc-8ccc-cccccccccccc", "87654321-4444-4444-8444-876543218765"} {
 		if _, err := db.Collection("users").Doc(user).Set(ctx, map[string]any{"state": "active"}); err != nil {
 			t.Fatal(err)
 		}
@@ -120,10 +122,16 @@ func TestWorkspaceLifecycle(t *testing.T) {
 		return callAt(t, method, path, body, code)
 	}
 	var org publicapi.Organization
-	if err = json.Unmarshal(call("POST", "organizations", `{"name":"Taipei"}`, 200), &org); err != nil {
+	if err = json.Unmarshal(call("POST", "organizations", `{"name":"Taipei","requestId":"630c6024-284d-4662-9086-2eca69371b54"}`, 200), &org); err != nil {
 		t.Fatal(err)
 	}
 	root := db.Collection("channels").Doc(channel)
+	var replay publicapi.Organization
+	if err := json.Unmarshal(call("POST", "organizations", `{"name":"Taipei","requestId":"630c6024-284d-4662-9086-2eca69371b54"}`, 200), &replay); err != nil || replay != org {
+		t.Fatalf("creation replay: %+v %v", replay, err)
+	}
+	call("POST", "organizations", `{"name":"Renamed","requestId":"630c6024-284d-4662-9086-2eca69371b54"}`, 409)
+	call("POST", "organizations", `{"name":"No key"}`, 400)
 	id := org.OrganizationId
 	var provisioned publicapi.EnterpriseLink
 	teamID := uuid.NewString()
@@ -149,7 +157,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 		return versions
 	}
 	t.Run("organization_creation", func(t *testing.T) {
-		collections := []string{"organizations", "resourceMembershipStates", "memberships"}
+		collections := []string{"organizations", "resourceMembershipStates", "memberships", "organizationCreationRequests"}
 		before := resourceVersions(t, collections...)
 		r := httptest.NewRequest(http.MethodPost, "/api/v1/organizations", strings.NewReader(`{"name":"Anonymous"}`))
 		w := httptest.NewRecorder()
@@ -157,7 +165,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 		if w.Code != http.StatusUnauthorized {
 			t.Fatalf("anonymous owner: %d %s", w.Code, w.Body)
 		}
-		callAt(t, "POST", "organizations", `{"name":"  "}`, http.StatusBadRequest)
+		callAt(t, "POST", "organizations", `{"name":"  ","requestId":"f88d98f9-6e07-44f4-820e-fa71924d7709"}`, http.StatusBadRequest)
 		if !maps.Equal(before, resourceVersions(t, collections...)) {
 			t.Fatal("invalid actor or input changed the resource tree")
 		}
@@ -165,13 +173,31 @@ func TestWorkspaceLifecycle(t *testing.T) {
 		defer func() { owner = savedActor }()
 		const independent actor = "87654321-4444-4444-8444-876543218765"
 		owner = independent
+		responses := make(chan *httptest.ResponseRecorder, 2)
+		for range 2 {
+			go func() {
+				recorder := httptest.NewRecorder()
+				req := httptest.NewRequest(http.MethodPost, "/api/v1/organizations", strings.NewReader(`{"name":"Independent","requestId":"4781c1ac-7088-4b2a-a276-e53316cdc6de"}`))
+				req.Header.Set("Authorization", "Bearer fixture")
+				mux.ServeHTTP(recorder, req)
+				responses <- recorder
+			}()
+		}
 		var created publicapi.Organization
-		if err := json.Unmarshal(callAt(t, "POST", "organizations", `{"name":"Independent"}`, http.StatusOK), &created); err != nil || created.OrganizationId == "" || created.OrganizationId == id {
-			t.Fatalf("organization creation: %+v (%v)", created, err)
+		for range 2 {
+			res := <-responses
+			var received publicapi.Organization
+			if err := json.Unmarshal(res.Body.Bytes(), &received); err != nil || res.Code != 200 || received.OrganizationId == "" || received.OrganizationId == id {
+				t.Fatalf("creation %d %s: %v", res.Code, res.Body, err)
+			}
+			if created.OrganizationId != "" && received != created {
+				t.Fatalf("concurrent commands created multiple organizations: %+v %+v", created, received)
+			}
+			created = received
 		}
 		after := resourceVersions(t, collections...)
-		if len(after) != len(before)+3 {
-			t.Fatal("organization, owner state and relationship did not commit together")
+		if len(after) != len(before)+4 {
+			t.Fatal("organization, owner state, membership and command receipt did not commit together")
 		}
 		for ref, version := range before {
 			if !after[ref].Equal(version) {
@@ -211,6 +237,38 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	if !strings.Contains(string(call("POST", "enterprises", `{"name":"HQ"}`, 200)), enterprise) {
 		t.Fatal("duplicate enterprise on retry")
 	}
+	t.Run("organization team opens independently of a chat", func(t *testing.T) {
+		var parent publicapi.Organization
+		if err := json.Unmarshal(callAt(t, "POST", "organizations", `{"name":"Crew parent","requestId":"5966ca06-d747-4134-850d-350694b3f23d"}`, 200), &parent); err != nil {
+			t.Fatal(err)
+		}
+		path := "organizations/" + parent.OrganizationId + "/teams"
+		command := `{"name":"Repairs","requestId":"e192b14b-a566-491f-8c48-b6ce2d554f97","initialMaintainerUserId":"` + string(owner) + `"}`
+		var created publicapi.CreatedTeam
+		if err := json.Unmarshal(callAt(t, "POST", path, command, 200), &created); err != nil || uuid.Validate(created.TeamId) != nil {
+			t.Fatalf("create team %+v %v", created, err)
+		}
+		collections := []string{"teams", "memberships", "membershipAudits", "teamLineGroups"}
+		stable := resourceVersions(t, collections...)
+		var retry publicapi.CreatedTeam
+		if err := json.Unmarshal(callAt(t, "POST", path, command, 200), &retry); err != nil || retry != created {
+			t.Fatalf("team replay %+v %v", retry, err)
+		}
+		callAt(t, "POST", path, strings.Replace(command, "Repairs", "Other", 1), 409)
+		callAt(t, "POST", path, strings.Replace(command, string(owner), other, 1), 409)
+		callAt(t, "POST", path, strings.Replace(strings.Replace(command, string(owner), other, 1), "e192b14b-a566-491f-8c48-b6ce2d554f97", uuid.NewString(), 1), 404)
+		original := owner
+		owner = actor(other)
+		callAt(t, "POST", path, command, 404)
+		owner = original
+		if !maps.Equal(stable, resourceVersions(t, collections...)) {
+			t.Fatal("denied or repeated team opening wrote new state")
+		}
+		body := string(callAt(t, "GET", path, "", 200))
+		if !strings.Contains(body, created.TeamId) || !strings.Contains(body, "Repairs") {
+			t.Fatal(body)
+		}
+	})
 	t.Run("enterprise_creation_receipt", func(t *testing.T) {
 		firm := root.Collection("enterprises").Doc(enterprise)
 		ownerMembership := root.Collection("memberships").Doc(firestorekey.Encode("enterprise", enterprise, string(owner)))
@@ -454,12 +512,12 @@ func TestWorkspaceLifecycle(t *testing.T) {
 		defer func() { owner = originalActor }()
 		const guest actor = "11111111-1111-4111-8111-111111111111"
 		var target publicapi.Organization
-		if err := json.Unmarshal(callAt(t, "POST", "organizations", `{"name":"Context matrix"}`, 200), &target); err != nil {
+		if err := json.Unmarshal(callAt(t, "POST", "organizations", `{"name":"Context matrix","requestId":"97b5cd92-80ff-4d92-a7f9-5fde369d61ba"}`, 200), &target); err != nil {
 			t.Fatal(err)
 		}
 		owner = guest
 		var owned publicapi.Organization
-		if err := json.Unmarshal(callAt(t, "POST", "organizations", `{"name":"Other tenant"}`, 200), &owned); err != nil {
+		if err := json.Unmarshal(callAt(t, "POST", "organizations", `{"name":"Other tenant","requestId":"3f036c3e-caa6-4e45-91cd-e2b370262b83"}`, 200), &owned); err != nil {
 			t.Fatal(err)
 		}
 		const path = "me/organization-context"
@@ -612,7 +670,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	call("PUT", "organizations/"+foreignID+"/enterprise-teams/"+teamID, "", 404)
-	call("PUT", mgmt, `{"groupId":"`+gid+`","managementScope":"organization","managementId":"`+id+`","initialMaintainerUserId":"`+string(owner)+`"}`, 409)
+	call("PUT", mgmt, `{"groupId":"`+gid+`","managementScope":"organization","managementId":"`+id+`","initialMaintainerUserId":"`+string(owner)+`"}`, 400)
 	assignment := root.Collection("organizations").Doc(id).Collection("enterpriseTeams").Doc(teamID)
 	const outsider actor = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
 	t.Run("assign_enterprise_team", func(t *testing.T) {
@@ -854,5 +912,28 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	owner = actor(other)
 	if !strings.Contains(string(call("GET", orgPath+"/members", "", 200)), `"canRemove":true`) {
 		t.Fatal("successor does not have owner capabilities")
+	}
+	call("POST", "organizations", `{"name":"Taipei","requestId":"630c6024-284d-4662-9086-2eca69371b54"}`, 200)
+	owner = original
+	call("POST", "organizations", `{"name":"Taipei","requestId":"630c6024-284d-4662-9086-2eca69371b54"}`, 404)
+	if out := os.Getenv("MINIAPP_BROWSER_EXPORT"); out != "" {
+		t.Run("organization creation resumes after a lost response", func(t *testing.T) {
+			owner = actor(uuid.NewString())
+			save(db.Collection("users").Doc(string(owner)), map[string]any{"state": "active"})
+			save(db.Collection("externalIdentities").Doc(firestorekey.Encode("fixture", channel, string(owner))), map[string]any{"userId": string(owner), "issuer": "fixture", "provider": channel, "subject": string(owner)})
+			save(root.Collection("enterpriseEntitlements").Doc(firestorekey.Digest([]byte(owner))), map[string]any{"enabled": true})
+			t.Setenv("FRONTEND_DIR", out)
+			pages := http.NewServeMux()
+			pages.Handle("/api/", mux)
+			if err := browser.Register(pages); err != nil {
+				t.Fatal(err)
+			}
+			server := httptest.NewTLSServer(pages)
+			defer server.Close()
+			cmd := exec.CommandContext(t.Context(), "python3", "testdata/create_organization.py", server.URL)
+			if output, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("%v\n%s", err, output)
+			}
+		})
 	}
 }

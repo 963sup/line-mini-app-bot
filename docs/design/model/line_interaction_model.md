@@ -142,6 +142,7 @@ sequenceDiagram
 | `我的工程`                                              | 查詢本人可存取的工程儲存庫及入口。                                            |
 | `建立組織`、`建立企業`                                  | 開始建立流程，五分鐘內回覆名稱；流程中可輸入 `取消`。企業建立須符合開通資格。 |
 | `邀請加入 組織ID 帳戶名稱`                              | 有組織邀請權限時產生邀請碼。                                                  |
+| `邀請庫協作 儲存庫ID 帳戶名稱 角色`                     | 具儲存庫邀請權限者可建立具名協作邀請，受邀者可在私訊或 MINI App 回覆。        |
 | `接受邀請 邀請碼`、`拒絕邀請 邀請碼`、`撤銷邀請 邀請碼` | 指定受邀者可接受或拒絕，具管理資格者可取消。                                  |
 
 [工程入口實作](../../../backend/internal/business/repository/internal/adapter/line/my_engineering.go) · [建立流程實作](../../../backend/internal/business/organization/internal/adapter/line/creation_line.go) · [邀請指令實作](../../../backend/internal/business/membership/internal/adapter/line/invitations.go)

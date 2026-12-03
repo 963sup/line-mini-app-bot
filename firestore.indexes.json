@@ -68,6 +68,11 @@
   ],
   "fieldOverrides": [
     {
+      "collectionGroup": "linkedRepositories",
+      "fieldPath": "repositoryKey",
+      "indexes": [{"order": "ASCENDING", "queryScope": "COLLECTION_GROUP"}]
+    },
+    {
       "collectionGroup": "sessions",
       "fieldPath": "expiresAt",
       "ttl": true,

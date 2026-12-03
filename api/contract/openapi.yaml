@@ -355,6 +355,21 @@
     },
     "/api/v1/enterprises/{enterpriseId}/audit-exports/{exportId}": {
       "$ref": "./audit/log.yaml#/paths/~1api~1v1~1enterprises~1{enterpriseId}~1audit-exports~1{exportId}"
+    },
+    "/api/v1/repositories/{id}/restore": {
+      "$ref": "./repository/repositories.yaml#/paths/~1api~1v1~1repositories~1{id}~1restore"
+    },
+    "/api/v1/owners/{ownerType}/{ownerId}/deleted-repositories": {
+      "$ref": "./repository/repositories.yaml#/paths/~1api~1v1~1owners~1{ownerType}~1{ownerId}~1deleted-repositories"
+    },
+    "/api/v1/repositories/{repositoryId}/issues/{id}/changes": {
+      "$ref": "./change/change.yaml#/paths/~1api~1v1~1repositories~1{repositoryId}~1issues~1{id}~1changes"
+    },
+    "/api/v1/repositories/{repositoryId}/wiki-pages/{id}/changes": {
+      "$ref": "./change/change.yaml#/paths/~1api~1v1~1repositories~1{repositoryId}~1wiki-pages~1{id}~1changes"
+    },
+    "/api/v1/weather/forecasts": {
+      "$ref": "./weather/forecasts.yaml#/paths/~1api~1v1~1weather~1forecasts"
     }
   },
   "components": {
@@ -619,6 +634,24 @@
       },
       "TeamAuditHistoryStatus": {
         "$ref": "./common/transport.yaml#/components/schemas/TeamAuditHistoryStatus"
+      },
+      "RepositoryDeleteRequest": {
+        "$ref": "./repository/repositories.yaml#/components/schemas/RepositoryDeleteRequest"
+      },
+      "RepositoryRestoreRequest": {
+        "$ref": "./repository/repositories.yaml#/components/schemas/RepositoryRestoreRequest"
+      },
+      "DeletedRepository": {
+        "$ref": "./repository/repositories.yaml#/components/schemas/DeletedRepository"
+      },
+      "DeletedRepositoryPage": {
+        "$ref": "./repository/repositories.yaml#/components/schemas/DeletedRepositoryPage"
+      },
+      "WeatherPosition": {
+        "$ref": "./weather/forecasts.yaml#/components/schemas/WeatherPosition"
+      },
+      "WeatherForecast": {
+        "$ref": "./weather/forecasts.yaml#/components/schemas/WeatherForecast"
       }
     },
     "securitySchemes": {

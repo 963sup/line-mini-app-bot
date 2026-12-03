@@ -1,27 +1,27 @@
-# 天氣預報
+# 天氣查詢（Weather）
 
 ## 目標、需求與範圍
 
-- **Objective**。將 LINE 群組分享的位置轉成可讀的官方縣市預報。
+- **Objective**。依 LINE 群組分享的位置或 MINI App 使用者主動提供的定位查詢官方縣市預報。
 - **Requirements**。回覆有效時段的溫度、降雨與官方描述，明示鄰近縣市的近似結果。
 
 ### Bounded Context — 單一界限上下文
 
-| 責任面向 | 本領域的界定                                                          |
-| -------- | --------------------------------------------------------------------- |
-| 業務目的 | 將 LINE 群組分享的位置轉成可讀的官方縣市預報。                        |
-| 責任分界 | Weather 提供預報估算，LINE 提供位置輸入，定位診斷和打卡是另外的流程。 |
+| 責任面向 | 本領域的界定                                                                          |
+| -------- | ------------------------------------------------------------------------------------- |
+| 業務目的 | 依 LINE 群組分享的位置或 MINI App 使用者主動提供的定位查詢官方縣市預報。              |
+| 責任分界 | Weather 提供預報估算，LINE 群組或 MINI App 提供位置輸入，定位診斷和打卡是另外的流程。 |
 
 用例流程：查詢位置預報。
 
 ```mermaid
 flowchart TD
-  input["LINE 位置與目前時間"] --> decision{"可對應預報區域且有有效預報？"}
+  input["位置與目前時間"] --> decision{"可對應預報區域且有有效預報？"}
   decision -->|是| accept["回覆適用時段與預報"]
   decision -->|否| reject["回覆位置無法比對或預報不可用"]
 ```
 
-Weather 以 LINE 群組分享的位置查詢目前有效時段的官方縣市預報。
+MINI App 的「工具 → 天氣查詢」在登入者點選查詢後才要求裝置定位。瀏覽器只送出經緯度，後端以相同的 CWA 查詢比對鄰近縣市，回傳適用時段及官方描述。
 
 ## 主體、資源與所有權
 
@@ -34,14 +34,14 @@ Weather 以 LINE 群組分享的位置查詢目前有效時段的官方縣市預
 | 標準縣市名稱 | 連結位置與官方預報的區域名稱   |
 | 有效預報     | 目前時間落在適用時段的資料     |
 
-- **Actor**。LINE 群組內分享位置的使用者及負責回覆的 Bot。
-- **Resource**。單次位置事件、標準縣市名稱、代表點與目前預報時段。
+- **Actor**。分享位置的 LINE 群組使用者、負責回覆的 Bot，以及主動定位的 MINI App 登入者。
+- **Resource**。單次位置輸入、標準縣市名稱、代表點與目前預報時段。
 
 ## 操作、流程與授權
 
 - **Behavior**。比對縣市或鄰近代表點，查詢有效預報後回覆。
 - **Workflow**。使用者在群組分享內建位置，Bot 將查詢結果回傳同一群組。
-- **Authorization**。只接已驗證 Webhook 的群組位置事件，私聊位置與一般訊息不進入預報用例。
+- **Authorization**。LINE 入口只接已驗證 Webhook 的群組位置事件，私聊位置與一般訊息不進入預報用例。
 
 ### 操作與責任邊界
 
@@ -72,7 +72,7 @@ Weather 以 LINE 群組分享的位置查詢目前有效時段的官方縣市預
 
 ## 介面、依賴與時序
 
-- **Interface**。weather.forecast 的 LINE 分派與事件入口見清冊。
+- **Interface**。weather.forecast 的 MINI App HTTP 操作與 LINE 分派見清冊。
 - **Sequence**。接收群組位置 → 比對代表點及時間 → 取得當前預報 → 回覆適用結果。
 
 ### Context Mapping — 上下文映射
@@ -85,6 +85,8 @@ flowchart LR
   n1["Weather"]
   n2["氣象署"]
   n0 -->|"位置輸入"| n1
+  mini["MINI App"] -->|"使用者授權定位"| n1
+  n1 -->|"目前有效預報"| mini
   n2 -->|"官方預報"| n1
   n1 -->|"對應位置的預報回覆"| n0
 ```
@@ -103,7 +105,7 @@ flowchart LR
 
 ### 操作與呼叫端清冊
 
-`weather.forecast` 從群組位置事件進入。查 `lineDispatch` 的一般指令及 `events` 的事件契約。此能力沒有公開 HTTP 操作。
+`weather.forecast` 從群組位置事件進入。查 `lineDispatch` 的一般指令及 `events` 的事件契約。MINI App 使用登入保護的 `POST /api/v1/weather/forecasts`，Cookie Session 須通過 CSRF 驗證。座標僅放在 JSON 請求本文，CWA 憑證由伺服器管理。詳見[天氣查詢契約](../../api/contract/weather/forecasts.yaml)。
 
 能力鍵為 `weather.forecast`。[契約清冊](../../api/contract/capabilities.json)
 
@@ -113,8 +115,9 @@ flowchart LR
 
 ### 規則驗收對照
 
-| 情境            | 預期結果                                                                   | 證據或完成條件                                                                                                                                                          |
-| --------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| LINE 事件與例外 | 只處理可回覆的群組位置訊息，無法比對及上游錯誤回傳相應訊息。               | [測試原始碼](../../backend/internal/business/weather/internal/adapter/line/forecast/forecast_test.go)中的 `TestWeatherOnlyGroupLocation`、`TestWeatherFailureReplies`   |
-| 資料來源與時段  | 以當下有效的區域預報回覆。無效座標、無適用資料或過期預報不得當作有效結果。 | [測試原始碼](../../backend/internal/business/weather/internal/adapter/cwa/forecast/cwa_test.go)中的 `TestLookupRejectsInvalidCoordinates`、`TestSelectRegionalForecast` |
-| 正式整合        | 在正式 LINE 測試群組分享支援區域及區域外的位置，對照正式預報內容。         | **待正式驗收**。須有 LINE 測試群組及已設定的天氣來源。                                                                                                                  |
+| 情境            | 預期結果                                                                             | 證據或完成條件                                                                                                                                                          |
+| --------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| LINE 事件與例外 | 只處理可回覆的群組位置訊息，無法比對及上游錯誤回傳相應訊息。                         | [測試原始碼](../../backend/internal/business/weather/internal/adapter/line/forecast/forecast_test.go)中的 `TestWeatherOnlyGroupLocation`、`TestWeatherFailureReplies`   |
+| 資料來源與時段  | 以當下有效的區域預報回覆。無效座標、無適用資料或過期預報不得當作有效結果。           | [測試原始碼](../../backend/internal/business/weather/internal/adapter/cwa/forecast/cwa_test.go)中的 `TestLookupRejectsInvalidCoordinates`、`TestSelectRegionalForecast` |
+| MINI App 查詢   | 從工具選單進入，主動定位後顯示縣市、近似標記、臺灣時間與官方描述。拒絕定位時可重試。 | [頁面測試](../../frontend/miniapp/tests/weather.test.tsx) · [HTTP 測試](../../backend/internal/business/weather/internal/adapter/http/forecast_test.go)                 |
+| 正式整合        | 在正式 LINE 測試群組分享支援區域及區域外的位置，對照正式預報內容。                   | **待正式驗收**。須有 LINE 測試群組及已設定的天氣來源。                                                                                                                  |

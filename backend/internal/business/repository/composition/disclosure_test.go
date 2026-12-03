@@ -2,7 +2,7 @@ package composition
 
 import (
 	"cloud.google.com/go/firestore"
-	identitycomposition "github.com/963sup/line-mini-app-bot/internal/business/identity/composition"
+	accountfixture "github.com/963sup/line-mini-app-bot/internal/bootstrap/testfixture"
 	"github.com/google/uuid"
 	"net/http"
 	"net/http/httptest"
@@ -37,11 +37,8 @@ func TestProtectedRepositoryDisclosureBeforeDelivery(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 	root := db.Collection("channels").NewDoc()
 	owner := uuid.NewString()
-	if _, err := db.Collection("users").Doc(owner).Set(ctx, map[string]string{"state": "active"}); err != nil {
-		t.Fatal(err)
-	}
 	id := strings.ReplaceAll(uuid.NewString(), "-", "")
-	repos := New(db, root.ID, Dependencies{ActiveAccount: identitycomposition.ActiveAccountLookup(db)})
+	repos := New(db, root.ID, Dependencies{ActiveAccount: accountfixture.ActiveAccounts(t, db, owner)})
 	if err := repos.CreateRepository(ctx, owner, id, "Protected", "USER", owner, "protected"); err != nil {
 		t.Fatal(err)
 	}
@@ -77,4 +74,21 @@ func TestProtectedRepositoryDisclosureBeforeDelivery(t *testing.T) {
 			actor.id = owner
 		})
 	}
+	actor.checks, actor.beforeDelivery = 0, func() { actor.id = uuid.NewString() }
+	req := httptest.NewRequestWithContext(ctx, http.MethodPatch, "/api/v1/repositories/"+id, strings.NewReader(`{"expectedVersion":1,"address":{"countryCode":"TW","postalCode":"100","addressLine":"Committed address"}}`))
+	req.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, req)
+	if response.Code != http.StatusForbidden || strings.Contains(response.Body.String(), "Committed address") {
+		t.Fatalf("write delivery: %d %s", response.Code, response.Body)
+	}
+	saved, err := doc.Get(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	line, err := saved.DataAt("address.addressLine")
+	if err != nil || line != "Committed address" || saved.Data()["version"] != int64(2) {
+		t.Fatalf("unexpected committed address or version: %v %v %v", line, saved.Data()["version"], err)
+	}
+
 }

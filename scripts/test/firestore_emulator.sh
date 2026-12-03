@@ -19,12 +19,18 @@ run=$(mktemp -d "$temp_root/firestore.XXXXXXXX")
 pid=
 cleanup() {
   if [[ -n $pid ]]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi
+  rm -rf -- "$run/miniapp-export"
   rm -f "$run/emulator.log"
   rmdir "$run"
 }
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+
+if [[ -n ${MINIAPP_BROWSER_EXPORT:-} && $(realpath -m -- "$MINIAPP_BROWSER_EXPORT") == "$root/frontend/miniapp/out" ]]; then
+  bash "$root/frontend/miniapp/scripts/static_export.sh" snapshot "$run/miniapp-export"
+  export MINIAPP_BROWSER_EXPORT="$run/miniapp-export"
+fi
 
 fetch() {
   local url=$1 file=$2 digest=$3
@@ -60,7 +66,38 @@ for ((attempt=0; attempt<60; attempt++)); do
   if curl --noproxy '*' --max-time 1 -fsS "http://$FIRESTORE_EMULATOR_HOST/" >/dev/null 2>&1; then
     cd "$backend"
     if (( $# == 0 )); then set -- ./internal/business/team/internal/adapter/firestore/group ./internal/business/team/internal/adapter/firestore; fi
-    "$go_tool" test -count=1 -v "$@"
+    filtered=false
+    output=text
+    for arg in "$@"; do
+      case "$arg" in
+        -args|--) break ;;
+        -run|--run|-run=*|--run=*) filtered=true ;;
+        -json|--json|-json=true|--json=true) output=json ;;
+        -json=false|--json=false) output=text ;;
+        -bench|--bench|-bench=*|--bench=*|-list|--list|-list=*|--list=*) filtered=false; break ;;
+      esac
+    done
+    if [[ $filtered == true ]]; then
+      test_args=()
+      while (( $# )); do
+        case "$1" in
+          -args|--) test_args+=("$@"); break ;;
+          -json|--json|-json=*|--json=*) ;;
+          *) test_args+=("$1") ;;
+        esac
+        shift
+      done
+      if "$go_tool" test -count=1 -v -json "${test_args[@]}" |
+          python3 "$root/scripts/check/check_go_test_results.py" "--filtered-$output"; then
+        exit 0
+      else
+        statuses=("${PIPESTATUS[@]}")
+        if (( statuses[0] != 0 )); then exit "${statuses[0]}"; fi
+        exit "${statuses[1]}"
+      fi
+    else
+      "$go_tool" test -count=1 -v "$@"
+    fi
     exit 0
   fi
   sleep 1

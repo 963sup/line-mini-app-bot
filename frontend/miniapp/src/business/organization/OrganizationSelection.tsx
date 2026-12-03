@@ -10,6 +10,7 @@ type Snapshot = {
   saving: boolean;
 };
 type Selection = Omit<Snapshot, "owner"> & {
+  navigationRevision: number;
   refresh: () => void;
   select: (organizationId: string, onSelected: (id: string) => void) => void;
 };
@@ -19,6 +20,7 @@ const empty: Snapshot = { owner: "", error: "", saving: false };
 export function OrganizationSelectionProvider({ children }: { children: ReactNode }) {
   const { epoch, user, request } = useSession();
   const owner = user ? epoch + ":" + user.userId : "";
+  const [navigationRevision, setNavigationRevision] = useState(0);
   const [snapshot, setSnapshot] = useState(empty);
   const current = owner && snapshot.owner === owner ? snapshot : empty;
   const { run, cancel } = useLatestRequest();
@@ -56,6 +58,7 @@ export function OrganizationSelectionProvider({ children }: { children: ReactNod
         ),
       (context) => {
         setSnapshot({ owner, context, error: "", saving: false });
+        setNavigationRevision((revision) => revision + 1);
         onSelected(organizationId);
       },
       (cause) => {
@@ -69,6 +72,7 @@ export function OrganizationSelectionProvider({ children }: { children: ReactNod
     <SelectionContext.Provider
       value={{
         ...current,
+        navigationRevision,
         select,
         refresh: () => {
           void load();

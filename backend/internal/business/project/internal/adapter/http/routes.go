@@ -3,6 +3,7 @@ package projecthttp
 import (
 	projectcontract "github.com/963sup/line-mini-app-bot/internal/business/project"
 	projectapp "github.com/963sup/line-mini-app-bot/internal/business/project/internal/application"
+	projectdto "github.com/963sup/line-mini-app-bot/internal/business/project/internal/application/dto"
 	projectDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/project/internal/domain/entity"
 )
 
@@ -91,7 +92,7 @@ func Register(mux *http.ServeMux, service *projectapp.Service, auth Authenticato
 			}
 			ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 			defer cancel()
-			validate.ServeHTTP(w, r.WithContext(authentication.WithPrincipal(ctx, authentication.Principal{ID: user, Name: name})))
+			httptransport.ServePublicRead(w, r, authentication.WithPrincipal(ctx, authentication.Principal{ID: user, Name: name}), auth, user, withDisclosure, validate)
 		}))
 	}
 	httpapi.RegisterOwnerProjects(mux, &projectServer{service}, wrap)
@@ -120,7 +121,9 @@ func view(i projectDomainEntity.Project, actor string) publicapi.Project {
 		}
 	}
 	var ownerID *string
-	if owner!="" {ownerID=&owner}
+	if owner != "" {
+		ownerID = &owner
+	}
 	visibility := publicapi.ProjectVisibility(i.Visibility)
 	return publicapi.Project{Visibility: &visibility, CanManage: i.ViewerRole == projectDomainEntity.Admin, Settings: &settings, CanEdit: i.CanEdit(actor), Id: i.ID, Title: i.Title, Body: i.Body, CreatorId: creator, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt, IssueCount: i.IssueCount, CompletedIssueCount: i.CompletedIssueCount, OwnerId: ownerID, DefaultRepositoryId: source, LinkedRepositoryIds: &i.LinkedRepositoryIDs, SourceAvailable: &i.SourceAvailable}
 }
@@ -155,7 +158,9 @@ func (s *projectServer) ListOwnerProjects(w http.ResponseWriter, r *http.Request
 	if p.Cursor != nil {
 		cursor = *p.Cursor
 	}
-	page, e := s.service.List(r.Context(), authentication.UserID(r.Context()), ownerType, ownerID, cursor)
+	page, e := readForDelivery(r, func() (projectdto.Page, error) {
+		return s.service.List(r.Context(), authentication.UserID(r.Context()), ownerType, ownerID, cursor)
+	})
 	if writeError(w, e) {
 		return
 	}
@@ -169,7 +174,7 @@ func (s *projectServer) ListOwnerProjects(w http.ResponseWriter, r *http.Request
 func (s *projectServer) GetOwnerProject(w http.ResponseWriter, r *http.Request, ownerType, ownerID, id string) {
 	i, e := s.service.Get(r.Context(), authentication.UserID(r.Context()), ownerType, ownerID, id)
 	if !writeError(w, e) {
-		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
+		s.writeProject(w, r, ownerType, ownerID, i)
 	}
 }
 
@@ -200,7 +205,7 @@ func (s *projectServer) UpdateOwnerProject(w http.ResponseWriter, r *http.Reques
 	}
 	i, e := s.service.Update(r.Context(), authentication.UserID(r.Context()), ownerType, ownerID, id, update)
 	if !writeError(w, e) {
-		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
+		s.writeProject(w, r, ownerType, ownerID, i)
 	}
 }
 
@@ -209,7 +214,9 @@ func (s *projectServer) ListOwnerProjectItems(w http.ResponseWriter, r *http.Req
 	if p.Cursor != nil {
 		cursor = *p.Cursor
 	}
-	page, e := s.service.ListItems(r.Context(), authentication.UserID(r.Context()), ownerType, ownerID, id, cursor)
+	page, e := readForDelivery(r, func() (projectDomainEntity.ItemPage, error) {
+		return s.service.ListItems(r.Context(), authentication.UserID(r.Context()), ownerType, ownerID, id, cursor)
+	})
 	if writeError(w, e) {
 		return
 	}
@@ -227,14 +234,14 @@ func (s *projectServer) AddOwnerProjectItem(w http.ResponseWriter, r *http.Reque
 	}
 	i, e := s.service.ChangeItem(r.Context(), authentication.UserID(r.Context()), ownerType, ownerID, id, input.IssueId, true, input.ExpectedVersion)
 	if !writeError(w, e) {
-		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
+		s.writeProject(w, r, ownerType, ownerID, i)
 	}
 }
 
 func (s *projectServer) RemoveOwnerProjectItem(w http.ResponseWriter, r *http.Request, ownerType, ownerID, id, itemID string, p publicapi.RemoveOwnerProjectItemParams) {
 	i, e := s.service.ChangeItem(r.Context(), authentication.UserID(r.Context()), ownerType, ownerID, id, itemID, false, p.ExpectedVersion)
 	if !writeError(w, e) {
-		httptransport.WriteJSON(w, 200, view(i, authentication.UserID(r.Context())))
+		s.writeProject(w, r, ownerType, ownerID, i)
 	}
 }
 
@@ -257,6 +264,6 @@ func (s *projectServer) CreateOwnerProject(w http.ResponseWriter, r *http.Reques
 	}
 	value, e := s.service.Create(r.Context(), authentication.UserID(r.Context()), ownerType, ownerID, p.IdempotencyKey, content)
 	if !writeError(w, e) {
-		httptransport.WriteJSON(w, 200, view(value, authentication.UserID(r.Context())))
+		s.writeProject(w, r, ownerType, ownerID, value)
 	}
 }

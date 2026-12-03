@@ -2,10 +2,15 @@ package bootstrap
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"github.com/963sup/line-mini-app-bot/internal/business/membership"
 	repocomposition "github.com/963sup/line-mini-app-bot/internal/business/repository/composition"
+	linetransport "github.com/963sup/line-mini-app-bot/internal/transport/line"
+	"github.com/line/line-bot-sdk-go/v8/linebot/messaging_api"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"maps"
@@ -206,7 +211,7 @@ func TestInvitationHTTPGovernance(t *testing.T) {
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("%v\n%s", err, out)
 		}
-		if !member(extra) || audits() != 9 {
+		if !member(extra) || audits() != 13 {
 			t.Fatal("browser acceptance failed to commit membership and receipts")
 		}
 	}
@@ -279,6 +284,30 @@ func TestInvitationHTTPGovernance(t *testing.T) {
 		if member(recipient) || !maps.Equal(before, invitationDocuments(t, roots...)) {
 			t.Fatal("receipt replay recreated access or emitted a side effect")
 		}
+
+		// Issue via the verified LINE transport and decline through the same API as the MINI App.
+		var message string
+		bot := linetransport.WebhookHandler("fixture", func(_ context.Context, _ string, reply messaging_api.MessageInterface) error {
+			message = reply.(*messaging_api.TextMessage).Text
+			return nil
+		}, linetransport.Dispatch{Commands: []linetransport.Handler{membershipdb.LINEHandler(inv)}, ResolveAccount: func(context.Context, string) (string, error) { return successor, nil }})
+		body := fmt.Sprintf(`{"events":[{"type":"message","mode":"active","source":{"type":"user","userId":"Uaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"webhookEventId":%q,"replyToken":"reply","message":{"type":"text","text":%q}}]}`, uuid.NewString(), "邀請庫協作 "+repoID+" "+recipientHandle+" read")
+		mac := hmac.New(sha256.New, []byte("fixture"))
+		mac.Write([]byte(body))
+		request := httptest.NewRequest(http.MethodPost, "/webhook", strings.NewReader(body))
+		request.Header.Set("X-Line-Signature", base64.StdEncoding.EncodeToString(mac.Sum(nil)))
+		reply := httptest.NewRecorder()
+		bot.ServeHTTP(reply, request)
+		_, secret, issued := strings.Cut(message, "\n\n接受邀請 ")
+		if reply.Code != 200 || !issued || len(secret) != 43 {
+			t.Fatal("private LINE issuance failed", reply.Code, message)
+		}
+		pending := fmt.Sprintf(`{"code":%q}`, secret)
+		check(t, send(recipient, "GET", repoPath, "", ""), 404)
+		check(t, send(recipient, "POST", "/api/v1/invitations/decline", "", pending), 204)
+		check(t, send(recipient, "POST", "/api/v1/invitations/accept", uuid.NewString(), pending), 404)
+		check(t, send(recipient, "GET", repoPath, "", ""), 404)
+
 	})
 
 }

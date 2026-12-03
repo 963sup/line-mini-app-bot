@@ -242,15 +242,16 @@ for (const [name, collection] of [
       await f.click(`編輯${name}：測試項目`);
       const editor = document.querySelector(`[aria-label="${name}編輯"]`)!;
       assert.ok(editor.closest('[data-slot="item"]'));
-      assert.equal(document.activeElement, editor.querySelector("input:not([type=date])"));
+      const titleInput = [...editor.querySelectorAll("label")]
+        .find((label) => label.textContent?.trim() === "標題")
+        ?.querySelector("input");
+      assert.ok(titleInput, "編輯器應包含標題輸入框");
+      assert.ok(document.activeElement === titleInput, "開啟編輯器後應聚焦標題");
       await f.fill("標題", "更新標題");
       await f.click("標籤");
       assert.ok(document.querySelector("[role=alertdialog]"));
       await f.click("繼續編輯");
-      assert.equal(
-        editor.querySelector<HTMLInputElement>("input:not([type=date])")!.value,
-        "更新標題",
-      );
+      assert.equal(titleInput.value, "更新標題");
       await f.click("儲存內容");
       assert.equal(patches[0].expectedVersion, 2);
       assert.equal(
@@ -1022,8 +1023,10 @@ for (const visible of [true, false]) {
         requests.push(path);
         return visible
           ? Response.json({
-              openIssues: 7,
-              inProgressIssues: 0,
+              totalOpenIssues: 7,
+              openIssues: 5,
+              linkedProjects: 1,
+              inProgressIssues: 2,
               completedIssues: 0,
               discussions: 0,
               milestones: 0,
@@ -1041,7 +1044,8 @@ for (const visible of [true, false]) {
       assert.equal(Boolean(stats), visible);
       assert.deepEqual(requests, [`/api/v1/repositories/${rid}/statistics`]);
       if (visible) {
-        assert.ok(stats?.querySelector('[aria-label="開啟問題（不含舊版進行中）：7"]'));
+        assert.ok(stats?.querySelector('[aria-label="所有開啟問題：7"]'));
+        assert.ok(stats?.querySelector('[aria-label="其中進行中：2"]'));
       } else {
         assert.match(document.body.textContent!, /找不到儲存庫/);
         const retry = [...document.querySelectorAll("button")].find(

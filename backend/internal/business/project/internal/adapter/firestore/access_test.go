@@ -1,6 +1,6 @@
 package firestore_test
 
-import identitycomposition "github.com/963sup/line-mini-app-bot/internal/business/identity/composition"
+import accountfixture "github.com/963sup/line-mini-app-bot/internal/bootstrap/testfixture"
 import objectcomposition "github.com/963sup/line-mini-app-bot/internal/business/object/composition"
 
 import (
@@ -48,13 +48,12 @@ import (
 )
 
 type sourceAccess struct {
-	root               *firestore.DocumentRef
-	denied             bool
-	deniedRepositoryID string
+	root   *firestore.DocumentRef
+	denied bool
 }
 
 func (s *sourceAccess) Authorize(ctx context.Context, actor, id, expectedKind, expectedOwnerID string) (projectDomainEntity.Source, error) {
-	if s.denied || id == s.deniedRepositoryID || actor == "outsider" {
+	if s.denied || actor == "outsider" {
 		return projectDomainEntity.Source{}, projectcontract.ErrNotFound
 	}
 	snap, err := s.root.Collection("repositories").Doc(id).Get(ctx)
@@ -532,12 +531,15 @@ func TestPersonalRepositoryAndProject(t *testing.T) {
 		t.Fatal("foreign project read", err)
 	}
 	organization := "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
-	if _, err = membershiptest.Organization(ctx, root.Collection("organizations").Doc(organization), owner); err != nil {
+	if _, err = membershiptest.Organization(ctx, root.Collection("organizations").Doc(organization), other); err != nil {
 		t.Fatal(err)
 	}
 	orgRepo := strings.Repeat("d", 32)
 	orgRepository := root.Collection("repositories").Doc(orgRepo)
 	if _, err = orgRepository.Set(ctx, map[string]any{"id": orgRepo, "slug": "fixture-" + orgRepo, "visibility": "private", "ownerType": "ORGANIZATION", "ownerId": organization, "status": "ACTIVE", "version": int64(1)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := SeedTestCollaboration(t, ctx, client, channel, orgRepo, owner, "read"); err != nil {
 		t.Fatal(err)
 	}
 	issue := strings.Repeat("e", 32)
@@ -556,7 +558,9 @@ func TestPersonalRepositoryAndProject(t *testing.T) {
 	if err != nil || len(before.Items) != 1 || before.Items[0].SourceTitle != "Organization issue" {
 		t.Fatal(before, err)
 	}
-	access.deniedRepositoryID = orgRepo
+	if err := SeedTestCollaboration(t, ctx, client, channel, orgRepo, owner, ""); err != nil {
+		t.Fatal(err)
+	}
 	after, err := svc.ListReferences(ctx, owner, "user", owner, value.ID, "")
 	if err != nil || len(after.Items) != 0 || after.NextCursor != "" {
 		t.Fatal(after, err)
@@ -586,10 +590,11 @@ func TestCopyPersonalProjectToOrganization(t *testing.T) {
 		}
 	})
 	channel := "copy-" + strconv.FormatInt(time.Now().UnixNano(), 10)
-	store := &projectdb.Store{Access: projectAccessFixture(t, client, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"), Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel, OrganizationVisible: (orgcomposition.New(nil, "", orgcomposition.Dependencies{OrganizationMember: (membershipdb.New(nil, "", membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope})).OrganizationMember})).VisibleTo}
+	const actor = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	const outsider = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+	store := &projectdb.Store{Access: projectAccessFixture(t, client, actor, outsider), Sources: projectSourceReaders(client, channel), Client: client, ChannelID: channel, OrganizationVisible: (orgcomposition.New(nil, "", orgcomposition.Dependencies{OrganizationMember: (membershipdb.New(nil, "", membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope})).OrganizationMember})).VisibleTo}
 	root := client.Collection("channels").Doc(store.ChannelID)
 	// A user and an organization may have identical IDs in separate owner namespaces.
-	actor := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	org := actor
 	orgRef := root.Collection("organizations").Doc(org)
 	qual := root.Collection("memberships").Doc(firestorekey.Encode("organization", org, actor))
@@ -645,7 +650,6 @@ func TestCopyPersonalProjectToOrganization(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(unchanged.Settings, settings) {
 		t.Fatal("copy changed original", err)
 	}
-	outsider := "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 	if _, err = svc.Create(ctx, outsider, "user", outsider, "project-copy-denied", input); !errors.Is(err, projectcontract.ErrNotFound) {
 		t.Fatal("source read should be denied", err)
 	}
@@ -697,7 +701,7 @@ func TestCopyPersonalProjectToOrganization(t *testing.T) {
 
 func projectSourceReaders(client *firestore.Client, channel string) projectdb.SourceReaders {
 	repos := projectRepositoryStore(client, channel)
-	return projectdb.SourceReaders{RepositoryAccess: repos.CanReadOwned, Issue: issuecomposition.ProjectReference, Discussion: discussioncomposition.ProjectReference, Object: func(tx *firestore.Transaction, root *firestore.DocumentRef, repositoryID, id string) (projectcontract.ObjectProgress, error) {
+	return projectdb.SourceReaders{ReadReference: repos.CanReadReference, RepositoryAccess: repos.CanReadOwned, Issue: issuecomposition.ProjectReference, Discussion: discussioncomposition.ProjectReference, Object: func(tx *firestore.Transaction, root *firestore.DocumentRef, repositoryID, id string) (projectcontract.ObjectProgress, error) {
 		value, err := objectcomposition.ProjectReference(tx, root, repositoryID, id)
 		return projectcontract.ObjectProgress(value), err
 	}}
@@ -713,13 +717,8 @@ func projectOrganizationOwner() func(*firestore.Transaction, *firestore.Document
 
 func projectAccessFixture(t *testing.T, db *firestore.Client, actors ...string) projectdb.AccessReaders {
 	t.Helper()
-	for _, actor := range actors {
-		if _, err := db.Collection("users").Doc(actor).Set(t.Context(), map[string]any{"state": "active"}); err != nil {
-			t.Fatal(err)
-		}
-	}
 	return projectdb.AccessReaders{
-		ActiveAccount: identitycomposition.ActiveAccountLookup(db), OrganizationOwners: projectOrganizationOwner(),
+		ActiveAccount: accountfixture.ActiveAccounts(t, db, actors...), OrganizationOwners: projectOrganizationOwner(),
 		MemberGeneration: membershipdb.New(db, "", membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope}).OrganizationMemberGeneration,
 	}
 }

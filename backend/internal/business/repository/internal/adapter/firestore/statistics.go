@@ -49,11 +49,12 @@ func (s *Store) Statistics(ctx context.Context, actor, id string) (result statse
 			return err
 		}
 		result.OpenIssues, result.InProgressIssues, result.CompletedIssues = issues.Open, issues.InProgress, issues.Completed
+		result.TotalOpenIssues = issues.Open + issues.InProgress
 		result.Discussions, err = s.CountDiscussions(tx, parent)
 		if err != nil {
 			return err
 		}
-		result.Projects, err = s.CountProjects(tx, actor, strings.ToLower(string(r.OwnerType)), r.OwnerID, r.ID)
+		result.Projects, result.LinkedProjects, err = s.CountProjects(tx, actor, strings.ToLower(string(r.OwnerType)), r.OwnerID, r.ID)
 		if err != nil {
 			return err
 		}

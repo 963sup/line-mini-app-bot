@@ -270,6 +270,8 @@ flowchart LR
 
 現行封存操作採 `PUT /api/v1/repositories/{id}/archive`。具治理權者在儲存庫總覽輸入顯示的完整名稱（Owner ID／slug）、封存原因與目前版本後提交；解除時留空原因。封存狀態在現行授權集合上只保留讀取與封存治理，因此撤權後的私有內容也會立即隱藏。封存、解除與版本化收據同一交易提交，相同操作者的同版重送可取得原結果。[公開契約](../../api/contract/repository/repositories.yaml) · [驗收](../../backend/internal/bootstrap/repository_visibility_test.go)
 
+刪除命令需要完整名稱及版次。交易釋出目前名稱、移除個人和團隊直接授權並解除 LINE 綁定，仍保存原有內容與編號。現任正式 Owner 可查看 90 日內可還原的庫，提交目標網址名稱後恢復原 ID 與工作狀態。新庫已占用舊名稱時需指定其他名稱。舊名稱仍可用時，改用新名稱還原會建立舊網址別名。刪除、還原與封存操作的組織治理稽核顯示前後狀態。[交易驗證](../../backend/internal/business/repository/internal/adapter/firestore/deletion_test.go) · [HTTP 與 Chromium 驗證](../../backend/internal/bootstrap/repository_recovery_test.go)
+
 契約沿用名稱更新與 transfers 子資源，另給 archive、DELETE R、Owner 範圍內 deleted-repositories 清單及 restore 操作。清除由生命週期驅動，不向一般使用者公開 purge 命令。
 
 ### D22

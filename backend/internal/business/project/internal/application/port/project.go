@@ -20,7 +20,7 @@ type Store interface {
 	ChangeItem(context.Context, Scope, string, string, string, bool, int64) (projectDomainEntity.Project, error)
 	Progress(context.Context, Scope, *projectDomainEntity.Project) error
 	Inspections(context.Context, Scope, string, string, string) ([]projectDomainEntity.InspectionSubmission, error)
-	ListReferences(context.Context, Scope, string, string, string, bool) (projectApplicationDto.ReferencePage, error)
+	ListReferences(context.Context, Scope, string, string, string) (projectApplicationDto.ReferencePage, error)
 	ChangeReference(context.Context, Scope, string, string, projectDomainEntity.Reference, bool, int64) (projectDomainEntity.Project, error)
 }
 

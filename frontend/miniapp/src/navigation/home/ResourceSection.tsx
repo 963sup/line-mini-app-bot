@@ -1,3 +1,4 @@
+import { CreateOrganization } from "@/business/organization/CreateOrganization";
 import { AccountSettings } from "@/identity/AccountSettings";
 import { PublicProfile } from "@/identity/PublicProfile";
 import { GroupBindingRequest } from "./GroupBindingRequest";
@@ -243,6 +244,7 @@ export function ResourceSection({ section, group }: { section: string; group: st
           </li>
         ))}
       </ul>
+      {!enterprise && !teams && <CreateOrganization key={user.userId} actor={user.userId} />}
       {enterprise && context?.canCreateEnterprise && (
         <Link href="/miniapp?enterprise=new">建立企業</Link>
       )}

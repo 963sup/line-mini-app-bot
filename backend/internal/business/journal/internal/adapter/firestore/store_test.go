@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore"
+	accountfixture "github.com/963sup/line-mini-app-bot/internal/bootstrap/testfixture"
 	membershiptest "github.com/963sup/line-mini-app-bot/internal/business/internal/testfixture"
 	"github.com/963sup/line-mini-app-bot/internal/business/journal"
 	journalquery "github.com/963sup/line-mini-app-bot/internal/business/journal/internal/application/query"
@@ -65,7 +66,9 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	organizations := orgcomposition.New(client, channel, orgcomposition.Dependencies{OrganizationMember: (membershipdb.New(nil, "", membershipdb.ResourceReaders{OrganizationScope: orgcomposition.MembershipScope})).OrganizationMember, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs})
+	activeAccount := accountfixture.ActiveAccounts(t, client, journalWriter)
+	members := membershipdb.New(client, channel, membershipdb.ResourceReaders{ActiveAccount: activeAccount, OrganizationScope: orgcomposition.MembershipScope})
+	organizations := orgcomposition.New(client, channel, orgcomposition.Dependencies{OrganizationMember: members.OrganizationMember, ActiveAccount: activeAccount, OpenOrganization: membershipdb.OpenOrganization, ParentIDs: membershipdb.ParentIDs})
 	if _, err := membershiptest.Organization(ctx, client.Collection("channels").Doc(channel).Collection("organizations").Doc(owner), journalWriter); err != nil {
 		t.Fatal(err)
 	}
@@ -114,6 +117,7 @@ func TestPublishingAndScopedPagination(t *testing.T) {
 
 	// A linked repository can become unavailable while the publishing group remains readable.
 	projects := projectcomposition.New(client, channel, projectcomposition.Dependencies{
+		Access:              projectcomposition.AccessReaders{ActiveAccount: activeAccount, OrganizationOwners: organizations.FormalOwners, MemberGeneration: members.OrganizationMemberGeneration},
 		OrganizationVisible: organizations.VisibleTo, LookupRepository: repositories.LookupVisibleReference,
 	})
 	store.LookupVisibleProjectOwnerID = projects.LookupVisibleOwnerID

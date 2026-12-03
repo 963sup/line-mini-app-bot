@@ -9,12 +9,12 @@ import { Card, CardHeader, CardDescription, CardContent } from "@/shared/ui/card
 import { Skeleton } from "@/shared/ui/skeleton";
 
 const metrics = [
-  ["openIssues", "開啟問題（不含舊版進行中）"],
-  ["inProgressIssues", "開啟問題（原進行中）"],
+  ["totalOpenIssues", "所有開啟問題"],
+  ["inProgressIssues", "其中進行中"],
   ["completedIssues", "已關閉問題"],
   ["discussions", "討論"],
   ["milestones", "里程碑"],
-  ["projects", "以本庫為初始來源的專案"],
+  ["linkedProjects", "連結專案"],
 ] as const;
 export function RepositoryInsightsView({ repositoryId }: { repositoryId: string }) {
   const displayTime = useDisplayTime();

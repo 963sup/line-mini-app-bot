@@ -1,6 +1,7 @@
 package line
 
 import (
+	"github.com/963sup/line-mini-app-bot/internal/business/weather/internal/application"
 	weatherDomainEntityForecast "github.com/963sup/line-mini-app-bot/internal/business/weather/internal/domain/entity/forecast"
 )
 
@@ -64,7 +65,7 @@ func TestWeatherOnlyGroupLocation(t *testing.T) {
 
 func TestWeatherFailureReplies(t *testing.T) {
 	e := webhook.MessageEvent{Mode: "active", ReplyToken: "reply", Source: webhook.GroupSource{GroupId: "group"}, Message: webhook.LocationMessageContent{Latitude: 25, Longitude: 121}}
-	for _, client := range []ForecastLookup{nil, &weatherStub{err: errors.New("upstream failure")}} {
+	for _, client := range []application.ForecastLookup{nil, &weatherStub{err: errors.New("upstream failure")}} {
 		r, handled := ReplyForEvent(context.Background(), e, client)
 		if !handled || r.Message == nil {
 			t.Fatal("configuration and upstream failure must get a short reply")

@@ -10,7 +10,9 @@ import (
 )
 
 func (s *projectServer) ListProjectGrants(w http.ResponseWriter, r *http.Request, kind, owner, id string) {
-	p, err := s.service.ManageAccess(r.Context(), authentication.UserID(r.Context()), kind, owner, id, nil)
+	p, err := readForDelivery(r, func() (entity.Project, error) {
+		return s.service.ManageAccess(r.Context(), authentication.UserID(r.Context()), kind, owner, id, nil)
+	})
 	if writeError(w, err) {
 		return
 	}

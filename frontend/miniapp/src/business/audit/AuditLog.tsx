@@ -205,6 +205,12 @@ function AuditResults({ kind, id }: Scope) {
                     {e.role}
                   </span>
                 )}
+                {e.status && (
+                  <span>
+                    儲存庫狀態 {e.previousStatus && e.previousStatus + " → "}
+                    {e.status}
+                  </span>
+                )}
                 {e.visibility && (
                   <span>
                     可見性 {e.previousVisibility && e.previousVisibility + " → "}

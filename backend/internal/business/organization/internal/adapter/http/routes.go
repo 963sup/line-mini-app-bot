@@ -19,7 +19,7 @@ import (
 
 type Store interface {
 	Context(ctx context.Context, user string, preference string, write bool) (*organizationdto.Context, error)
-	Create(ctx context.Context, user string, name string) (*organizationentity.Organization, error)
+	Create(ctx context.Context, user, name, requestID string) (*organizationentity.Organization, error)
 	GetBasePermission(ctx context.Context, id, actor string) (*organizationdto.BasePermission, error)
 	SetBasePermission(ctx context.Context, id, actor string, role auth.RepositoryRole, version int64) (*organizationdto.BasePermission, error)
 	GetOwners(ctx context.Context, id string, actor string) (*organizationdto.OwnerGovernance, error)
@@ -54,7 +54,7 @@ func (h Handler) CreateOrganization(w http.ResponseWriter, r *http.Request) {
 		if err := governancehttp.Decode(r, w, &input); err != nil {
 			return nil, err
 		}
-		return organizationResponse(h.Store.Create(ctx, user, input.Name))
+		return organizationResponse(h.Store.Create(ctx, user, input.Name, input.RequestId))
 	})
 }
 

@@ -1,4 +1,5 @@
 import { useDisplayTime } from "@/identity/DisplayPreferences";
+import { DeleteRepository, RepositoryRecovery } from "./RepositoryRecovery";
 import { CreateRepository, RepositoryChat, RepositoryNameEditor } from "./Governance";
 import { TeamGrantEditor } from "./TeamGrantEditor";
 import { ArchiveEditor } from "./ArchiveEditor";
@@ -263,6 +264,13 @@ function Content() {
                 open={(id) => window.location.assign(repositories.href(id))}
               />
             )}
+            {user && (
+              <RepositoryRecovery
+                key={user.userId}
+                actor={user.userId}
+                open={(id) => window.location.assign(repositories.href(id))}
+              />
+            )}
             {repositories.items.length > 0 && (
               <FormField>
                 儲存庫
@@ -395,6 +403,12 @@ function Content() {
                       </Button>
                     </div>
                   </PagePanel>
+                  {selected.canDelete && (
+                    <DeleteRepository
+                      repository={selected}
+                      onDeleted={() => window.location.assign("/miniapp/repositories")}
+                    />
+                  )}
                   {selected.canChangeArchive && (
                     <ArchiveEditor
                       key={selected.id + "-" + selected.version}

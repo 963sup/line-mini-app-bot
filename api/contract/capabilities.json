@@ -237,7 +237,9 @@
       "kind": "event",
       "document": "docs/design/weather.md",
       "core": "backend/internal/business/weather/internal/domain/entity/forecast/forecast.go",
-      "specification": "docs/design/weather.md"
+      "specification": "docs/design/weather.md",
+      "contract": "weather/forecasts.yaml",
+      "adapter": "backend/internal/business/weather/internal/adapter/http/forecast.go"
     },
     "delivery": {
       "contract": "delivery/worker.yaml",
@@ -256,6 +258,12 @@
       "adapter": "backend/internal/business/project/internal/adapter/http/access.go",
       "core": "backend/internal/business/project/internal/adapter/firestore/access.go",
       "specification": "docs/design/project.md"
+    },
+    "resource.change": {
+      "contract": "change/change.yaml",
+      "adapter": "backend/internal/business/change/internal/adapter/http/change.go",
+      "core": "backend/internal/business/change/change.go",
+      "specification": "docs/design/change.md"
     }
   },
   "operations": [
@@ -1348,9 +1356,11 @@
       "owner": "organization",
       "adapter": "backend/internal/business/organization/internal/adapter/http/routes.go",
       "handler": "CreateOrganization",
-      "core": "backend/internal/business/organization/internal/application/dto/context.go",
+      "core": "backend/internal/business/organization/internal/adapter/firestore/store.go",
       "specification": "docs/design/organization.md",
-      "consumers": []
+      "consumers": [
+        "frontend/miniapp/src/business/organization/CreateOrganization.tsx"
+      ]
     },
     {
       "operationId": "getOrganizationBasePermission",
@@ -1461,7 +1471,8 @@
       "core": "backend/internal/business/project/internal/domain/entity/project.go",
       "specification": "docs/design/project.md",
       "consumers": [
-        "frontend/miniapp/src/business/project/ProjectView.tsx"
+        "frontend/miniapp/src/business/project/ProjectView.tsx",
+        "frontend/miniapp/src/pages/project-overview.tsx"
       ]
     },
     {
@@ -1568,7 +1579,8 @@
       "core": "backend/internal/business/project/internal/domain/entity/references.go",
       "specification": "docs/design/project.md",
       "consumers": [
-        "frontend/miniapp/src/business/project/ProjectItems.tsx"
+        "frontend/miniapp/src/business/project/ProjectItems.tsx",
+        "frontend/miniapp/src/pages/project-overview.tsx"
       ]
     },
     {
@@ -2120,6 +2132,20 @@
       ]
     },
     {
+      "operationId": "createOrganizationTeam",
+      "audience": "public",
+      "method": "POST",
+      "path": "/api/v1/organizations/{organizationId}/teams",
+      "owner": "team",
+      "adapter": "backend/internal/business/team/internal/adapter/http/routes.go",
+      "handler": "CreateOrganizationTeam",
+      "core": "backend/internal/business/team/internal/adapter/firestore/store.go",
+      "specification": "docs/design/team.md",
+      "consumers": [
+        "frontend/miniapp/src/business/team/TeamActions.tsx"
+      ]
+    },
+    {
       "operationId": "getTeamLineBinding",
       "audience": "public",
       "method": "GET",
@@ -2540,6 +2566,90 @@
       "consumers": [
         "frontend/miniapp/src/business/audit/AuditLog.tsx"
       ]
+    },
+    {
+      "operationId": "deleteRepository",
+      "audience": "public",
+      "method": "DELETE",
+      "path": "/api/v1/repositories/{id}",
+      "owner": "repository",
+      "adapter": "backend/internal/business/repository/internal/adapter/http/deletion.go",
+      "handler": "DeleteRepository",
+      "core": "backend/internal/business/repository/internal/adapter/firestore/deletion.go",
+      "specification": "docs/design/repository.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/RepositoryRecovery.tsx"
+      ]
+    },
+    {
+      "operationId": "restoreRepository",
+      "audience": "public",
+      "method": "POST",
+      "path": "/api/v1/repositories/{id}/restore",
+      "owner": "repository",
+      "adapter": "backend/internal/business/repository/internal/adapter/http/deletion.go",
+      "handler": "RestoreRepository",
+      "core": "backend/internal/business/repository/internal/adapter/firestore/deletion.go",
+      "specification": "docs/design/repository.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/RepositoryRecovery.tsx"
+      ]
+    },
+    {
+      "operationId": "listDeletedRepositories",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/owners/{ownerType}/{ownerId}/deleted-repositories",
+      "owner": "repository",
+      "adapter": "backend/internal/business/repository/internal/adapter/http/deletion.go",
+      "handler": "ListDeletedRepositories",
+      "core": "backend/internal/business/repository/internal/adapter/firestore/deletion.go",
+      "specification": "docs/design/repository.md",
+      "consumers": [
+        "frontend/miniapp/src/business/repository/RepositoryRecovery.tsx"
+      ]
+    },
+    {
+      "operationId": "getIssueChanges",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/repositories/{repositoryId}/issues/{id}/changes",
+      "owner": "resource.change",
+      "handler": "GetIssueChanges",
+      "consumers": [
+        "frontend/miniapp/src/business/change/ResourceChanges.tsx"
+      ],
+      "adapter": "backend/internal/business/change/internal/adapter/http/change.go",
+      "core": "backend/internal/business/change/change.go",
+      "specification": "docs/design/change.md"
+    },
+    {
+      "operationId": "getWikiChanges",
+      "audience": "public",
+      "method": "GET",
+      "path": "/api/v1/repositories/{repositoryId}/wiki-pages/{id}/changes",
+      "owner": "resource.change",
+      "handler": "GetWikiChanges",
+      "consumers": [
+        "frontend/miniapp/src/business/change/ResourceChanges.tsx"
+      ],
+      "adapter": "backend/internal/business/change/internal/adapter/http/change.go",
+      "core": "backend/internal/business/change/change.go",
+      "specification": "docs/design/change.md"
+    },
+    {
+      "operationId": "lookupWeatherForecast",
+      "audience": "public",
+      "method": "POST",
+      "path": "/api/v1/weather/forecasts",
+      "owner": "weather.forecast",
+      "adapter": "backend/internal/business/weather/internal/adapter/http/forecast.go",
+      "handler": "LookupWeatherForecast",
+      "core": "backend/internal/business/weather/internal/adapter/cwa/forecast/cwa.go",
+      "specification": "docs/design/weather.md",
+      "consumers": [
+        "frontend/miniapp/src/business/weather/WeatherQuery.tsx"
+      ]
     }
   ],
   "events": [
@@ -2589,7 +2699,7 @@
       "contract": "docs/design/weather.md",
       "adapter": "backend/internal/business/weather/internal/adapter/line/forecast/forecast.go",
       "handler": "ReplyForEvent",
-      "note": "LINE location event; no public HTTP operation."
+      "note": "Group location events are handled through the LINE webhook."
     }
   ],
   "resources": [
@@ -2760,6 +2870,20 @@
       "path": "/api/v1/organizations/{organizationId}/invitations",
       "owner": "membership",
       "kind": "projection"
+    },
+    {
+      "entity": "DeletedRepository",
+      "collection": "deleted-repositories",
+      "path": "/api/v1/owners/{ownerType}/{ownerId}/deleted-repositories",
+      "owner": "repository",
+      "kind": "projection"
+    },
+    {
+      "entity": "WeatherForecast",
+      "collection": "forecasts",
+      "path": "/api/v1/weather/forecasts",
+      "owner": "weather.forecast",
+      "kind": "projection"
     }
   ],
   "namingExceptions": {
@@ -2876,7 +3000,7 @@
         "owner": "weather.forecast",
         "action": "Forecast from LINE group location",
         "binding": "weather.Handler(os.Getenv(\"CWA_API_KEY\"))",
-        "adapter": "backend/internal/business/weather/weather.go",
+        "adapter": "backend/internal/business/weather/composition/weather.go",
         "handler": "Handler"
       },
       {

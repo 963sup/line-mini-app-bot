@@ -101,7 +101,7 @@ func responsePage(events []audit.Event, next string) publicapi.AuditPage {
 	response := publicapi.AuditPage{Events: make([]publicapi.AuditEvent, 0, len(events))}
 	for _, e := range events {
 		response.Events = append(response.Events, publicapi.AuditEvent{Id: e.ID, Action: e.Action, Actor: e.Actor, Resource: e.Resource, Result: e.Result, At: e.At, ScopeId: e.ScopeID, ScopeType: e.ScopeType,
-			RequestId: optional(e.RequestID), Revision: optional(e.Revision), PreviousRole: optional(e.PreviousRole), Role: optional(e.Role), PreviousVisibility: optional(e.PreviousVisibility), Visibility: optional(e.Visibility),
+			RequestId: optional(e.RequestID), Revision: optional(e.Revision), PreviousRole: optional(e.PreviousRole), Role: optional(e.Role), PreviousStatus: optional(e.PreviousStatus), Status: optional(e.Status), PreviousVisibility: optional(e.PreviousVisibility), Visibility: optional(e.Visibility),
 			PreviousEnterpriseId: optional(e.PreviousEnterpriseID), EnterpriseId: optional(e.EnterpriseID)})
 	}
 	response.NextCursor = optional(next)

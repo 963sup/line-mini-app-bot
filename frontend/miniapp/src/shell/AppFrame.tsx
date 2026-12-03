@@ -20,6 +20,7 @@ type FrameProps = {
   title: string;
   workflow: string;
   children: React.ReactNode;
+  trail?: { name: string; href: string }[];
   account?: AccountMenu;
   repositoryItem?: NavItem;
   wide?: boolean;
@@ -48,6 +49,7 @@ function NavigationTrigger() {
 export function AppFrame({
   title,
   workflow,
+  trail,
   children,
   account,
   repositoryItem,
@@ -92,6 +94,16 @@ export function AppFrame({
                   <BreadcrumbSeparator />
                 </>
               )}
+              {trail?.map((item) => (
+                <React.Fragment key={item.href}>
+                  <BreadcrumbItem>
+                    <BreadcrumbLink asChild className="inline-flex min-h-11 items-center">
+                      <Link href={item.href}>{item.name}</Link>
+                    </BreadcrumbLink>
+                  </BreadcrumbItem>
+                  <BreadcrumbSeparator />
+                </React.Fragment>
+              ))}
               <BreadcrumbItem>
                 <h1>
                   <BreadcrumbPage className="text-base font-semibold leading-snug">

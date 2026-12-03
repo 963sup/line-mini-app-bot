@@ -246,7 +246,11 @@ func (s *Store) Create(ctx context.Context, repo repository.ContentScope, actorI
 	}
 	reference, err := s.Numbers.CreateNumberedResource(ctx, repository.NumberedCreation{RepositoryID: repo.ID, OwnerID: repo.OwnerID, ActorID: actorID, ResourceType: "issue", IdempotencyKey: idempotencyKey, PayloadHash: firestorekey.Digest(payload)}, func(_ context.Context, tx *firestore.Transaction, ref repository.NumberedResource) error {
 		i := issue.Issue{ID: ref.ResourceID, RepositoryID: repo.ID, Number: ref.Number, Title: c.Title, Body: c.Body, State: "open", CreatorID: actorID, Version: 1, CreatedAt: ref.CreatedAt, UpdatedAt: ref.CreatedAt}
-		return tx.Create(s.repositoryRef(repo.ID).Collection("issues").Doc(i.ID), encode(i))
+		doc := s.repositoryRef(repo.ID).Collection("issues").Doc(i.ID)
+		if err := tx.Create(doc, encode(i)); err != nil {
+			return err
+		}
+		return tx.Create(doc.Collection("changes").Doc("1"), change{To: i.State, Version: 1, ActorID: actorID, At: i.CreatedAt})
 	})
 	if err != nil {
 		return result, err

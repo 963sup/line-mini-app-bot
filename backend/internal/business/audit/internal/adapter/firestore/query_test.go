@@ -105,6 +105,19 @@ func TestEmulatorRepositoryReceiptsRequireBothOwnershipFacts(t *testing.T) {
 	if event.Resource != owned.ID || event.ScopeID != scope.ID || event.PreviousRole != "read" || event.Role != "admin" {
 		t.Fatal(event)
 	}
+	for _, change := range []struct{ action, before, after string }{{"archived", "ACTIVE", "ARCHIVED"}, {"unarchived", "ARCHIVED", "ACTIVE"}, {"deleted", "ACTIVE", "DELETED"}, {"restored", "DELETED", "ACTIVE"}} {
+		for _, org := range []string{scope.ID, "foreign"} {
+			set(owned.Collection("changes").Doc(change.action+org), map[string]any{"action": change.action, "repositoryId": owned.ID, "ownerType": "ORGANIZATION", "ownerId": org, "actorUserId": "owner", "version": int64(4), "previousStatus": change.before, "status": change.after, "at": firestore.ServerTimestamp})
+		}
+		page, err := store.List(ctx, "owner", scope, audit.Filter{Action: change.action, Limit: 10}, nil)
+		if err != nil || len(page.Events) != 1 {
+			t.Fatalf("%s page: %+v %v", change.action, page, err)
+		}
+		event := page.Events[0]
+		if event.PreviousStatus != change.before || event.Status != change.after || event.Revision != 4 {
+			t.Fatalf("incomplete lifecycle receipt: %+v", event)
+		}
+	}
 	if _, err := owned.Update(ctx, []firestore.Update{{Path: "ownerId", Value: "new-owner"}}); err != nil {
 		t.Fatal(err)
 	}

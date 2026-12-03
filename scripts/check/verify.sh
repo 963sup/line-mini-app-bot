@@ -3,8 +3,10 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 check() {
-  [[ "$2" =~ ^[0-9a-f]{40}$ ]]
-  git merge-base --is-ancestor "$2" HEAD
+  if ! [[ "$2" =~ ^[0-9a-f]{40}$ ]] || ! git merge-base --is-ancestor "$2" HEAD; then
+    echo "Invalid $1 contract baseline: expected an ancestor commit with a full SHA." >&2
+    return 2
+  fi
   pnpm api:compat --audience "$1" --base "$2"
 }
 tag=$(git for-each-ref --merged=HEAD --sort=-version:refname --format='%(objecttype) %(refname:short)' refs/tags |
@@ -15,25 +17,28 @@ if [[ -z $public_base ]]; then
   exit 2
 fi
 pnpm api:check
-check public "$public_base"
+contract_status=0
+check public "$public_base" || contract_status=$?
 if [[ -n "$tag" ]]; then
   published=$(git rev-parse --verify "$tag^{commit}")
-  if [[ "$published" != "$public_base" ]]; then check public "$published"; fi
+  if [[ "$published" != "$public_base" ]]; then check public "$published" || contract_status=$?; fi
 fi
-check worker "${WORKER_SHA:-$public_base}"
+check worker "${WORKER_SHA:-$public_base}" || contract_status=$?
+if (( contract_status != 0 )); then exit "$contract_status"; fi
 
 python3 scripts/check/check_config.py --only build
 python3 scripts/test/test_release_gate.py
 python3 scripts/test/test_verification_evidence.py
+python3 scripts/test/test_miniapp_export.py
 pnpm --filter @repo/miniapp check
 pnpm --filter @repo/miniapp test
-pnpm --filter @repo/miniapp build
 
 temp_root="$PWD/.cache/tmp"
 mkdir -p "$temp_root"
 results=$(mktemp -d "$temp_root/verify.XXXXXXXX")
 trap 'rm -rf -- "$results"' EXIT
-export MINIAPP_BROWSER_EXPORT="$PWD/frontend/miniapp/out"
+export MINIAPP_BROWSER_EXPORT="$results/miniapp"
+MINIAPP_BUILD_SNAPSHOT="$MINIAPP_BROWSER_EXPORT" pnpm --filter @repo/miniapp build
 scripts/tooling/go.sh -C backend list ./... > "$results/packages"
 bash scripts/test/firestore_emulator.sh -json ./... | tee "$results/go-results"
 python3 scripts/check/check_go_test_results.py "$results/go-results" "$results/packages"

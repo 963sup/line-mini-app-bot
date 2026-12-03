@@ -78,6 +78,13 @@ func TestEmulatorControlledExportRetention(t *testing.T) {
 	set(ref, rec)
 	hold := base.Collection("auditExportHolds").Doc(exportID)
 	set(hold, map[string]any{"approvedBy": "custodian", "basis": "test"})
+	if err := PurgeExport(ctx, db, base, exportID); !errors.Is(err, audit.ErrExportPolicy) {
+		t.Fatalf("incomplete hold: %v", err)
+	}
+	if _, err := ref.Get(ctx); err != nil {
+		t.Fatal(err)
+	}
+	set(hold, map[string]any{"approvedBy": "custodian", "basis": "test", "releaseCondition": "proceeding closed"})
 	run(actor, nil, audit.ErrNotFound)
 	purge := func() {
 		t.Helper()
@@ -94,6 +101,16 @@ func TestEmulatorControlledExportRetention(t *testing.T) {
 	}
 	purge()
 	if _, err := ref.Get(ctx); status.Code(err) != codes.NotFound {
+		t.Fatal(err)
+	}
+	// A restored snapshot with a different watermark requires review.
+	foreign := rec
+	foreign.Watermark = rec.Watermark.Add(time.Second)
+	set(ref, foreign)
+	if err := PurgeExport(ctx, db, base, exportID); !errors.Is(err, audit.ErrExportPolicy) {
+		t.Fatalf("ambiguous deletion receipt: %v", err)
+	}
+	if _, err := ref.Get(ctx); err != nil {
 		t.Fatal(err)
 	}
 	set(ref, rec)

@@ -31,6 +31,8 @@ type Event struct {
 	Role                 string
 	PreviousEnterpriseID string
 	EnterpriseID         string
+	PreviousStatus       string
+	Status               string
 	PreviousVisibility   string
 	Visibility           string
 	Revision             int64

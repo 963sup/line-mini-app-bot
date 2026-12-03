@@ -85,6 +85,7 @@ func TestDependencyBoundaries(t *testing.T) {
 		"business/discussion/application/query":   {"business/repository", "business/discussion"},
 		"business/discussion":                     {"business/identity"},
 		"business/issue":                          {"business/identity"},
+		"business/change":                         {"business/identity"},
 		"business/object/application":             {"business/repository"},
 		"business/object/application/command":     {"business/repository"},
 		"business/object/application/query":       {"business/repository"},

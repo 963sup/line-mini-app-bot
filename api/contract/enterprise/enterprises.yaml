@@ -90,7 +90,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "../organization/context.yaml#/components/schemas/CreateOrganizationRequest"
+                "$ref": "#/components/schemas/CreateEnterpriseRequest"
               }
             }
           }
@@ -741,6 +741,17 @@
             "minimum": 0,
             "maximum": 9007199254740991,
             "x-go-type": "*int64"
+          }
+        }
+      },
+      "CreateEnterpriseRequest": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
           }
         }
       }

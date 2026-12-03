@@ -17,6 +17,7 @@ import (
 	discussioncomposition "github.com/963sup/line-mini-app-bot/internal/business/discussion/composition"
 	enterprisecontract "github.com/963sup/line-mini-app-bot/internal/business/enterprise"
 	enterprisecomposition "github.com/963sup/line-mini-app-bot/internal/business/enterprise/composition"
+	explorecomposition "github.com/963sup/line-mini-app-bot/internal/business/explore/composition"
 	identitycomposition "github.com/963sup/line-mini-app-bot/internal/business/identity/composition"
 	"github.com/963sup/line-mini-app-bot/internal/business/issue"
 	issuecomposition "github.com/963sup/line-mini-app-bot/internal/business/issue/composition"
@@ -26,6 +27,7 @@ import (
 	objectcomposition "github.com/963sup/line-mini-app-bot/internal/business/object/composition"
 	orgcomposition "github.com/963sup/line-mini-app-bot/internal/business/organization/composition"
 	repocomposition "github.com/963sup/line-mini-app-bot/internal/business/repository/composition"
+	searchcomposition "github.com/963sup/line-mini-app-bot/internal/business/search/composition"
 	teamcomposition "github.com/963sup/line-mini-app-bot/internal/business/team/composition"
 	"github.com/963sup/line-mini-app-bot/internal/platform/authentication"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/browser"
@@ -99,8 +101,9 @@ func TestRepositoryVisibilityHTTPAuthorization(t *testing.T) {
 		t.Fatal(err)
 	}
 	issueOps := newIssues(nil, nil, repos)
-	if created, err := issueOps.Create(ctx, owner, repositoryID, "visibility-issue", issue.Content{Title: "Test issue"}); err != nil || created.Number != 1 {
-		t.Fatalf("create issue: %+v, %v", created, err)
+	createdIssue, err := issueOps.Create(ctx, owner, repositoryID, "visibility-issue", issue.Content{Title: "Test issue"})
+	if err != nil || createdIssue.Number != 1 {
+		t.Fatalf("create issue: %+v, %v", createdIssue, err)
 	}
 	mux := http.NewServeMux()
 	authenticator := identitycomposition.NewAuthenticator(root.ID, "", nil)
@@ -117,6 +120,7 @@ func TestRepositoryVisibilityHTTPAuthorization(t *testing.T) {
 	discussioncomposition.Register(mux, newDiscussions(labels, repos), authenticator)
 	milestonecomposition.Register(mux, milestones, authenticator)
 	registerWiki(mux, authenticator, repos)
+	registerChanges(mux, authenticator, repos)
 	labelcomposition.Register(mux, labels, authenticator)
 	detail := "/api/v1/repositories/" + repositoryID
 	rename := httptest.NewRequest(http.MethodPatch, detail+"/name", strings.NewReader(`{"name":"Visibility test","slug":"new-slug","expectedVersion":1}`))
@@ -249,7 +253,27 @@ func TestRepositoryVisibilityHTTPAuthorization(t *testing.T) {
 			t.Fatalf("invalid %s credential: %d %s", header.name, res.Code, res.Body)
 		}
 	}
-	children := []string{}
+	issuePath := detail + "/issues/" + createdIssue.ID
+	for _, body := range []string{`{"title":"Test issue","body":"","state":"completed","closeReason":"not_planned","expectedVersion":1}`, `{"title":"Test issue","body":"","state":"open","expectedVersion":2}`} {
+		if res := write(owner, "PATCH", issuePath, body); res.Code != 200 {
+			t.Fatal(res.Code, res.Body)
+		}
+	}
+	historyPath := issuePath + "/changes?from=2&to=3"
+	reopen := check("", historyPath, 200)
+	for _, fragment := range []string{`"before":"not_planned"`, `"after":"open"`, `"field":"closeReason"`} {
+		if !strings.Contains(reopen.Body.String(), fragment) {
+			t.Fatal(reopen.Body)
+		}
+	}
+	check("", issuePath+"/changes?from=3&to=2", 400)
+	check("", issuePath+"/changes?from=2&to=3&toResource=foreign", 400)
+	check("", issuePath+"/changes?from=1&to=4", 404)
+	if unchanged := check("", issuePath+"/changes?from=1&to=3", 200); !strings.Contains(unchanged.Body.String(), `"fields":[]`) {
+		t.Fatal(unchanged.Body)
+	}
+	children := []string{historyPath}
+	var wikiID string
 	for _, fixture := range []struct{ section, body string }{
 		{"discussions", `{"title":"Test discussion","body":"Opening post"}`},
 		{"milestones", `{"title":"Test milestone","body":"Acceptance","dueDate":""}`},
@@ -265,7 +289,16 @@ func TestRepositoryVisibilityHTTPAuthorization(t *testing.T) {
 		children = append(children, path)
 		switch fixture.section {
 		case "wiki-pages":
-			children = append(children, path+"/revisions")
+			wikiID = resource.ID
+			if edit := write(owner, "PATCH", path, `{"title":"Test wiki","body":"Revised notes","expectedVersion":1}`); edit.Code != 200 {
+				t.Fatal(edit.Code, edit.Body)
+			}
+			comparison := path + "/changes?from=1&to=2"
+			wikiDiff := check("", comparison, 200)
+			if !strings.Contains(wikiDiff.Body.String(), `"before":"Field notes"`) || !strings.Contains(wikiDiff.Body.String(), `"after":"Revised notes"`) {
+				t.Fatal(wikiDiff.Body)
+			}
+			children = append(children, path+"/revisions", comparison)
 		case "discussions":
 			path += "/comments"
 			comment := write(owner, http.MethodPost, path, `{"body":"Test reply"}`)
@@ -282,6 +315,13 @@ func TestRepositoryVisibilityHTTPAuthorization(t *testing.T) {
 				t.Fatalf("unexpected attribution in %s: %s", path, response.Body)
 			}
 		}
+	}
+	// When the source has removed a revision, historical text must not be reconstructed.
+	if _, err := repo.Collection("wikiPages").Doc(wikiID).Collection("revisions").Doc("0000000000000001").Delete(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if hidden := check("", detail+"/wiki-pages/"+wikiID+"/changes?from=1&to=2", 404); strings.Contains(hidden.Body.String(), "Field notes") {
+		t.Fatal(hidden.Body)
 	}
 	labelResult := check("", labelsPath, http.StatusOK)
 	if !strings.Contains(labelResult.Body.String(), "Public label") || strings.Contains(labelResult.Body.String(), owner) {
@@ -366,6 +406,7 @@ func TestRepositoryVisibilityHTTPAuthorization(t *testing.T) {
 			admin := http.NewServeMux()
 			enterprisecomposition.Register(admin, repositoryTestActor(owner), governanceErrors, enterpriseEntry, links)
 			repocomposition.Register(admin, repos.Repositories, repositoryTestActor(owner))
+			explorecomposition.Register(admin, searchcomposition.Repositories(repos.Repositories), repositoryTestActor(owner))
 			admin.HandleFunc("GET /api/v1/miniapp/config", func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				_, _ = w.Write([]byte(`{"liffId":"fixture"}`))

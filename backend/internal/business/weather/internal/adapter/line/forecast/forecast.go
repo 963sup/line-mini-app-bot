@@ -1,6 +1,7 @@
 package line
 
 import (
+	"github.com/963sup/line-mini-app-bot/internal/business/weather/internal/application"
 	weatherDomainEntityForecast "github.com/963sup/line-mini-app-bot/internal/business/weather/internal/domain/entity/forecast"
 )
 
@@ -13,18 +14,14 @@ import (
 	"github.com/line/line-bot-sdk-go/v8/linebot/webhook"
 )
 
-type ForecastLookup interface {
-	Lookup(context.Context, float64, float64, string) (weatherDomainEntityForecast.Forecast, error)
-}
-
-func Handler(client ForecastLookup) linetransport.Handler {
+func Handler(client application.ForecastLookup) linetransport.Handler {
 	return linetransport.Handler{Handle: func(ctx context.Context, event webhook.EventInterface) (linetransport.Reply, bool, error) {
 		reply, handled := ReplyForEvent(ctx, event, client)
 		return reply, handled, nil
 	}}
 }
 
-func ReplyForEvent(ctx context.Context, event webhook.EventInterface, client ForecastLookup) (linetransport.Reply, bool) {
+func ReplyForEvent(ctx context.Context, event webhook.EventInterface, client application.ForecastLookup) (linetransport.Reply, bool) {
 	e, ok := event.(webhook.MessageEvent)
 	if !ok || !linetransport.CanReply(e.Mode, e.ReplyToken, e.DeliveryContext) {
 		return linetransport.Reply{}, false
