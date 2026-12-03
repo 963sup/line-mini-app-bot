@@ -92,11 +92,6 @@ func TestAttendanceRecordAuthorizationMatrix(t *testing.T) {
 	// Historic reads depend on the account owning the record, including after LINE membership is lost.
 	member = false
 	t.Run("groups", func(t *testing.T) {
-		var groups []publicapi.GroupItem
-		call(t, owner, "/groups", http.StatusOK, &groups)
-		if len(groups) != 2 || groups[0].Id == foreign || groups[1].Id == foreign || groups[0].Id == groups[1].Id {
-			t.Fatalf("unexpected owner groups: %+v", groups)
-		}
 		var first, second publicapi.GroupPage
 		call(t, owner, "/groups/page?pageSize=1", http.StatusOK, &first)
 		if len(first.Items) != 1 || first.NextCursor == "" {
@@ -104,22 +99,10 @@ func TestAttendanceRecordAuthorizationMatrix(t *testing.T) {
 		}
 		path := "/groups/page?pageSize=1&cursor=" + url.QueryEscape(first.NextCursor)
 		call(t, owner, path, http.StatusOK, &second)
-		if len(second.Items) != 1 || second.NextCursor != "" || second.Items[0].Id == first.Items[0].Id {
+		if len(second.Items) != 1 || second.NextCursor != "" || second.Items[0].Id == first.Items[0].Id || first.Items[0].Id == foreign || second.Items[0].Id == foreign {
 			t.Fatalf("invalid group continuation: %+v", second)
 		}
 		call(t, other, path, http.StatusBadRequest, nil)
-		call(t, "", "/groups", http.StatusUnauthorized, nil)
-		call(t, "", path, http.StatusUnauthorized, nil)
-	})
-	t.Run("monthly_report", func(t *testing.T) {
-		path := "/monthly?" + month
-		var own, another, outside publicapi.MonthlyReport
-		body := call(t, owner, path, http.StatusOK, &own)
-		call(t, other, path, http.StatusOK, &another)
-		call(t, owner, strings.Replace(path, group, foreign, 1), http.StatusOK, &outside)
-		if own.Records == nil || len(*own.Records) != 2 || another.Records == nil || len(*another.Records) != 1 || outside.Records != nil && len(*outside.Records) != 0 || strings.Contains(body, "other-same-group") {
-			t.Fatalf("out-of-scope monthly report: %s", body)
-		}
 		call(t, "", path, http.StatusUnauthorized, nil)
 	})
 	t.Run("monthly_summary", func(t *testing.T) {

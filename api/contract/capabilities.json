@@ -547,18 +547,6 @@
       ]
     },
     {
-      "operationId": "listAttendanceGroups",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/attendance/groups",
-      "owner": "attendance.records",
-      "adapter": "backend/internal/business/attendance/internal/adapter/http/attendance_correction.go",
-      "handler": "ListAttendanceGroups",
-      "core": "backend/internal/business/attendance/internal/application/port/store.go",
-      "specification": "docs/design/attendance.md",
-      "consumers": []
-    },
-    {
       "operationId": "listAttendanceGroupPage",
       "audience": "public",
       "method": "GET",
@@ -566,18 +554,6 @@
       "owner": "attendance.records",
       "adapter": "backend/internal/business/attendance/internal/adapter/http/records.go",
       "handler": "ListAttendanceGroupPage",
-      "core": "backend/internal/business/attendance/internal/application/port/store.go",
-      "specification": "docs/design/attendance.md",
-      "consumers": []
-    },
-    {
-      "operationId": "getAttendanceMonthlyReport",
-      "audience": "public",
-      "method": "GET",
-      "path": "/api/v1/attendance/monthly",
-      "owner": "attendance.records",
-      "adapter": "backend/internal/business/attendance/internal/adapter/http/attendance_correction.go",
-      "handler": "GetAttendanceMonthlyReport",
       "core": "backend/internal/business/attendance/internal/application/port/store.go",
       "specification": "docs/design/attendance.md",
       "consumers": []
@@ -2727,13 +2703,6 @@
       "kind": "command-result"
     },
     {
-      "entity": "GroupItem",
-      "collection": "groups",
-      "path": "/api/v1/attendance/groups",
-      "owner": "attendance.records",
-      "kind": "projection"
-    },
-    {
       "entity": "AttendanceRecord",
       "collection": "records",
       "path": "/api/v1/attendance/records",
@@ -2902,7 +2871,6 @@
     "/api/v1/repositories/{id}/team-grants/{teamId}": "Direct repository grant scoped to one team.",
     "/api/v1/attendance/daily-headcount": "Read-only attendance aggregate scoped to one authorized group and work date.",
     "/api/v1/attendance/launch": "Existing launch exchange, not a resource collection.",
-    "/api/v1/attendance/monthly": "Existing deprecated monthly query.",
     "/api/v1/attendance/monthly/summary": "Existing monthly summary query.",
     "/api/v1/explore": "Read-only cross-resource discovery query; it does not own discovered resources.",
     "/api/v1/groups/{groupId}/repository": "Singleton repository linked to the external group.",
@@ -2925,7 +2893,8 @@
     "/api/v1/invitations/decline": "Recipient declines an invitation by secret in the request body; the scope is derived from its stored record.",
     "/api/v1/me/profile": "Authenticated account profile singleton.",
     "/api/v1/me/preferences": "Authenticated account display preferences singleton.",
-    "/api/v1/profiles/{handle}": "Current public profile projection, addressed by a unique handle or retained alias."
+    "/api/v1/profiles/{handle}": "Current public profile projection, addressed by a unique handle or retained alias.",
+    "/api/v1/attendance/groups/page": "Paginated projection of groups in the authenticated user’s attendance records."
   },
   "diagnostics": [
     {

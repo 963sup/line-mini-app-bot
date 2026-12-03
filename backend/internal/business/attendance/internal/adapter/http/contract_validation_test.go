@@ -8,8 +8,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -17,7 +15,6 @@ import (
 	attendancedto "github.com/963sup/line-mini-app-bot/internal/business/attendance/internal/application/dto"
 	attendanceport "github.com/963sup/line-mini-app-bot/internal/business/attendance/internal/application/port"
 	attendanceentity "github.com/963sup/line-mini-app-bot/internal/business/attendance/internal/domain/entity"
-	attendanceservice "github.com/963sup/line-mini-app-bot/internal/business/attendance/internal/domain/service"
 	attendancevalueobject "github.com/963sup/line-mini-app-bot/internal/business/attendance/internal/domain/valueobject"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api"
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -44,11 +41,6 @@ func (s *contractStore) RecordsPage(context.Context, string, string, time.Time, 
 func (s *contractStore) Record(context.Context, string, string, string) (attendanceentity.Record, error) {
 	s.reads++
 	return attendanceentity.Record{RecordID: "r1", GroupID: "g"}, nil
-}
-
-func (s *contractStore) ProposeCorrection(context.Context, string, attendanceentity.Correction, time.Time) (string, error) {
-	s.writes++
-	return "c1", nil
 }
 
 func (s *contractStore) ProposeCorrectionOnce(_ context.Context, _ string, key string, _ attendanceentity.Correction, _ time.Time) (string, error) {
@@ -118,6 +110,9 @@ func contractRequest(method, path, body string) *http.Request {
 func TestContractRejectsInvalidRequestsBeforeStore(t *testing.T) {
 	for _, tc := range []struct{ method, path, body, code string }{
 		{"GET", "/api/v1/attendance/records?group=g&month=2026-11&pageSize=101", "", "invalid_input"},
+		{"GET", "/api/v1/attendance/groups/page?pageSize=", "", "invalid_input"},
+		{"GET", "/api/v1/attendance/groups/page?cursor=", "", "invalid_cursor"},
+		{"GET", "/api/v1/attendance/groups/page?cursor=&cursor=other", "", "invalid_cursor"},
 		{"GET", "/api/v1/attendance/records?group=g&month=2026-13", "", "invalid_input"},
 		{"GET", "/api/v1/attendance/records?group=g&month=2026-11&cursor=" + strings.Repeat("a", 4097), "", "invalid_cursor"},
 		{"POST", "/api/v1/attendance/launch", `{"launch":"secret-invalid"}`, "invalid_launch"},
@@ -128,7 +123,11 @@ func TestContractRejectsInvalidRequestsBeforeStore(t *testing.T) {
 			store := &contractStore{}
 			handler, authCalls := contractTestHandler(t, store)
 			w := httptest.NewRecorder()
-			handler.ServeHTTP(w, contractRequest(tc.method, tc.path, tc.body))
+			req := contractRequest(tc.method, tc.path, tc.body)
+			if tc.path == "/api/v1/attendance/corrections" {
+				req.Header.Set("Idempotency-Key", "00000000-0000-4000-8000-000000000001")
+			}
+			handler.ServeHTTP(w, req)
 			if w.Code != 400 || !strings.Contains(w.Body.String(), `"code":"`+tc.code+`"`) {
 				t.Fatalf("unexpected error: %d %s", w.Code, w.Body.String())
 			}
@@ -151,6 +150,12 @@ func TestContractPreservesAuthAndIdempotency(t *testing.T) {
 	handler.ServeHTTP(w, req)
 	if w.Code != 401 || *calls != 0 || store.writes != 0 {
 		t.Fatalf("unauthenticated request reached identity service or store")
+	}
+	req = contractRequest("POST", "/api/v1/attendance/corrections", `{"groupId":"g","recordId":"r1"}`)
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+	if w.Code != 400 || !strings.Contains(w.Body.String(), "invalid_idempotency_key") || store.writes != 0 {
+		t.Fatalf("missing key: %d %s, writes %d", w.Code, w.Body.String(), store.writes)
 	}
 	key := "00000000-0000-4000-8000-000000000001"
 	for _, conflict := range []bool{false, true} {
@@ -190,12 +195,10 @@ func TestAttendanceResponsesConformToContract(t *testing.T) {
 	store := &contractStore{}
 	handler, _ := contractTestHandler(t, store)
 	cases := []struct{ method, path, body string }{
-		{"GET", "/api/v1/attendance/groups", ""},
 		{"GET", "/api/v1/attendance/groups/page", ""},
-		{"GET", "/api/v1/attendance/groups/page?pageSize=&cursor=", ""},
+
 		{"GET", "/api/v1/attendance/records?group=g&month=2026-11", ""},
 		{"GET", "/api/v1/attendance/records/r1?group=g", ""},
-		{"GET", "/api/v1/attendance/monthly?group=g&month=2026-11", ""},
 		{"GET", "/api/v1/attendance/monthly/summary?group=g&month=2026-11", ""},
 		{"GET", "/api/v1/attendance/corrections/c1", ""},
 		{"GET", "/api/v1/attendance/corrections/c1/review", ""},
@@ -208,6 +211,9 @@ func TestAttendanceResponsesConformToContract(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.path, func(t *testing.T) {
 			req := contractRequest(tc.method, tc.path, tc.body)
+			if tc.path == "/api/v1/attendance/corrections" {
+				req.Header.Set("Idempotency-Key", "00000000-0000-4000-8000-000000000001")
+			}
 			w := httptest.NewRecorder()
 			handler.ServeHTTP(w, req)
 			if w.Code >= 500 {
@@ -242,50 +248,6 @@ func TestAttendanceResponsesConformToContract(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-func TestContractDTOPreservesLegacyWireValues(t *testing.T) {
-	now := time.Date(2026, 11, 1, 8, 30, 0, 123, time.UTC)
-	for _, empty := range []bool{false, true} {
-		record := attendanceentity.Record{RecordID: "r1", GroupID: "g", ClockInAt: now, ClockOutAt: now.Add(time.Hour), ClockInPosition: &attendancevalueobject.Position{Latitude: 25.1234567890123, Longitude: 121.9876543210123, AccuracyMeters: 1.123456789, CapturedAt: now}, RestConfirmed: true, Revision: 7, EventSequence: 9, SchemaVersion: 2}
-		if empty {
-			record.Breaks = []attendancevalueobject.Interval{}
-			record.RebuildIssues = []string{}
-			record.SourceEventIDs = []string{}
-		}
-		report := attendanceservice.CalculateMonthlyAttendance([]attendanceentity.Record{record}, now)
-		name := "nil"
-		if empty {
-			name = "empty"
-		}
-		original, err := os.ReadFile("testdata/legacy_monthly_" + name + ".json")
-		if err != nil {
-			t.Fatal(err)
-		}
-		converted, err := json.Marshal(monthlyView(attendancedto.MonthlyReport(report)))
-		if err != nil {
-			t.Fatal(err)
-		}
-		var before, after any
-		if err := json.Unmarshal(original, &before); err != nil {
-			t.Fatal(err)
-		}
-		if err := json.Unmarshal(converted, &after); err != nil {
-			t.Fatal(err)
-		}
-		beforeCalc := before.(map[string]any)["Calculation"].(map[string]any)
-		afterCalc := after.(map[string]any)["Calculation"].(map[string]any)
-		for _, key := range []string{"AttendanceMinutes", "EstimatedMinutes", "Unconfirmed", "Uncalculable"} {
-			if _, exists := afterCalc[key]; !exists {
-				t.Fatalf("missing additive metric %s", key)
-			}
-			delete(afterCalc, key)
-		}
-		beforeCalc["Version"] = attendanceservice.Version
-		if !reflect.DeepEqual(before, after) {
-			t.Fatalf("DTO changed legacy JSON or location precision:\n%s\n%s", original, converted)
-		}
 	}
 }
 

@@ -143,27 +143,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/attendance/groups": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * listAttendanceGroups
-         * @deprecated
-         * @description Existing compatibility endpoint. Prefer the paginated records and independent monthly summary endpoints.
-         */
-        get: operations["listAttendanceGroups"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/attendance/groups/page": {
         parameters: {
             query?: never;
@@ -224,27 +203,6 @@ export interface paths {
         };
         /** getAttendanceRecord */
         get: operations["getAttendanceRecord"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/attendance/monthly": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * getAttendanceMonthlyReport
-         * @deprecated
-         * @description Existing compatibility endpoint. Prefer the paginated records and independent monthly summary endpoints.
-         */
-        get: operations["getAttendanceMonthlyReport"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3095,41 +3053,6 @@ export interface components {
             asOf: string;
             queryMode: string;
         };
-        NullablePosition: {
-            /** Format: double */
-            latitude: number;
-            /** Format: double */
-            longitude: number;
-            /** Format: double */
-            accuracyMeters: number;
-            /** Format: date-time */
-            capturedAt: string;
-        } | null;
-        StoredRecord: {
-            RecordID: string;
-            GroupID: string;
-            /** Format: date-time */
-            ClockInAt: string;
-            /** Format: date-time */
-            ClockOutAt: string;
-            /** Format: int64 */
-            Revision: number;
-            /** Format: int64 */
-            EventSequence: number;
-            Breaks: components["schemas"]["Interval"][] | null;
-            /** Format: date-time */
-            BreakStartedAt: string;
-            RestConfirmed: boolean;
-            RebuildIssues: string[] | null;
-            CorrectionID: string;
-            /** Format: date-time */
-            LastAppliedAt: string;
-            SourceEventIDs: string[] | null;
-            /** Format: int64 */
-            SchemaVersion: number;
-            ClockInPosition: components["schemas"]["NullablePosition"];
-            ClockOutPosition: components["schemas"]["NullablePosition"];
-        };
         CalculationIssue: {
             SessionID: string;
             Code: string;
@@ -3176,13 +3099,6 @@ export interface components {
              * @description Shifts excluded from work totals because times, breaks or evidence are invalid.
              */
             Uncalculable?: number;
-        };
-        MonthlyReport: {
-            /** Format: date-time */
-            Start: string;
-            Records: components["schemas"]["StoredRecord"][] | null;
-            Calculation: components["schemas"]["Calculation"];
-            CorrectionIDs: string[] | null;
         };
         MonthlySummary: {
             Calculation: components["schemas"]["Calculation"];
@@ -4628,89 +4544,6 @@ export interface operations {
             };
         };
     };
-    listAttendanceGroups: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GroupItem"][];
-                };
-            };
-            /** @description Request failed */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIError"];
-                };
-            };
-            /** @description Request failed */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIError"];
-                };
-            };
-            /** @description Request failed */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIError"];
-                };
-            };
-            /** @description Request failed */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIError"];
-                };
-            };
-            /** @description Request failed */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIError"];
-                };
-            };
-            /** @description Request failed */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIError"];
-                };
-            };
-            /** @description Request failed */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIError"];
-                };
-            };
-        };
-    };
     listAttendanceGroupPage: {
         parameters: {
             query?: {
@@ -4967,93 +4800,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttendanceRecord"];
-                };
-            };
-            /** @description Request failed */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIError"];
-                };
-            };
-            /** @description Request failed */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIError"];
-                };
-            };
-            /** @description Request failed */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIError"];
-                };
-            };
-            /** @description Request failed */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIError"];
-                };
-            };
-            /** @description Request failed */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIError"];
-                };
-            };
-            /** @description Request failed */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIError"];
-                };
-            };
-            /** @description Request failed */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["APIError"];
-                };
-            };
-        };
-    };
-    getAttendanceMonthlyReport: {
-        parameters: {
-            query: {
-                group: string;
-                /** @description Calendar month in Asia/Taipei; cross-month shifts are clipped by business rules. */
-                month: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MonthlyReport"];
                 };
             };
             /** @description Request failed */

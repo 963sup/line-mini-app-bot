@@ -12,9 +12,7 @@ import (
 
 	attendancecommand "github.com/963sup/line-mini-app-bot/internal/business/attendance/internal/application/command"
 	attendancedto "github.com/963sup/line-mini-app-bot/internal/business/attendance/internal/application/dto"
-	attendancequery "github.com/963sup/line-mini-app-bot/internal/business/attendance/internal/application/query"
 	attendanceentity "github.com/963sup/line-mini-app-bot/internal/business/attendance/internal/domain/entity"
-	attendancepolicy "github.com/963sup/line-mini-app-bot/internal/business/attendance/internal/domain/policy"
 	attendancevalueobject "github.com/963sup/line-mini-app-bot/internal/business/attendance/internal/domain/valueobject"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http"
 	"github.com/963sup/line-mini-app-bot/internal/transport/http/api/generated/public"
@@ -92,66 +90,6 @@ func (s *attendanceServer) correct(w http.ResponseWriter, r *http.Request, id st
 		return
 	}
 	httptransport.WriteJSON(w, 200, publicapi.CorrectionApproved{Status: publicapi.Approved})
-}
-
-func (s *attendanceServer) GetAttendanceMonthlyReport(w http.ResponseWriter, r *http.Request, params publicapi.GetAttendanceMonthlyReportParams) {
-	bot, app := s.bot, s.app
-
-	if bot == nil {
-		httptransport.WriteAPIError(w, 503, "not_configured", "出勤尚未啟用。")
-		return
-	}
-	user, _, ok := app.Authenticate(w, r)
-	if !ok {
-		return
-	}
-	store := bot.store
-	zone := bot.zone
-	if zone == nil {
-		zone = attendancepolicy.FixedBusinessLocation()
-	}
-	month, err := time.ParseInLocation("2006-01", params.Month, zone)
-	group := params.Group
-	if err != nil || group == "" || len(group) > 128 {
-		httptransport.WriteAPIError(w, 400, "invalid_input", "請提供群組與 YYYY-MM 月份。")
-		return
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
-	defer cancel()
-	report, err := attendancequery.ReadMonthlyReport(ctx, store, user, group, month)
-	if err != nil {
-		httptransport.WriteAPIError(w, 503, "unavailable", "暫時無法讀取紀錄。")
-		return
-	}
-	w.Header().Set("Cache-Control", "no-store")
-	httptransport.WriteJSON(w, 200, monthlyView(report))
-}
-
-func (s *attendanceServer) ListAttendanceGroups(w http.ResponseWriter, r *http.Request) {
-	bot, app := s.bot, s.app
-
-	if bot == nil {
-		httptransport.WriteAPIError(w, 503, "not_configured", "出勤尚未啟用。")
-		return
-	}
-	user, _, ok := app.Authenticate(w, r)
-	if !ok {
-		return
-	}
-	store := bot.store
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
-	defer cancel()
-	groups, err := store.Groups(ctx, user)
-	if err != nil {
-		httptransport.WriteAPIError(w, 503, "unavailable", "暫時無法查詢群組。")
-		return
-	}
-	items := []publicapi.GroupItem{}
-	for _, id := range groups {
-		items = append(items, publicapi.GroupItem{Id: id, Name: bot.historyGroupName(ctx, id)})
-	}
-	w.Header().Set("Cache-Control", "no-store")
-	httptransport.WriteJSON(w, 200, items)
 }
 
 func writeCorrectionError(w http.ResponseWriter, err error) bool {

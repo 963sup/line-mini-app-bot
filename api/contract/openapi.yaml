@@ -35,9 +35,6 @@
     "/api/v1/me": {
       "$ref": "./identity/identity.yaml#/paths/~1api~1v1~1me"
     },
-    "/api/v1/attendance/groups": {
-      "$ref": "./attendance/records.yaml#/paths/~1api~1v1~1attendance~1groups"
-    },
     "/api/v1/attendance/groups/page": {
       "$ref": "./attendance/records.yaml#/paths/~1api~1v1~1attendance~1groups~1page"
     },
@@ -49,9 +46,6 @@
     },
     "/api/v1/attendance/records/{id}": {
       "$ref": "./attendance/records.yaml#/paths/~1api~1v1~1attendance~1records~1{id}"
-    },
-    "/api/v1/attendance/monthly": {
-      "$ref": "./attendance/records.yaml#/paths/~1api~1v1~1attendance~1monthly"
     },
     "/api/v1/attendance/monthly/summary": {
       "$ref": "./attendance/records.yaml#/paths/~1api~1v1~1attendance~1monthly~1summary"

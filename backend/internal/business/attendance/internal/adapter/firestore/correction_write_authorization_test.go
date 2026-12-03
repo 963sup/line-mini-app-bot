@@ -63,6 +63,7 @@ func TestCorrectionWriteAuthorizationMatrix(t *testing.T) {
 		body := fmt.Sprintf(`{"groupId":%q,"reason":"漏打卡","start":%q,"end":%q,"restConfirmed":true}`, group, proposal.Start.Format(time.RFC3339), proposal.End.Format(time.RFC3339))
 		key := uuid.NewString()
 		before := correctionSnapshot(t, ctx, root, applicant, other)
+		call(t, bot, applicant, "", body, "", http.StatusBadRequest)
 		call(t, bot, other, "", body, key, http.StatusForbidden)
 		call(t, bot, applicant, "", strings.Replace(body, group, foreignGroup, 1), key, http.StatusForbidden)
 		future := strings.Replace(body, proposal.End.Format(time.RFC3339), now.Add(time.Hour).Format(time.RFC3339), 1)

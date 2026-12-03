@@ -55,29 +55,6 @@ func correctionView(source attendanceentity.Correction) publicapi.CorrectionRevi
 	return publicapi.CorrectionReview{Id: source.ID, GroupId: source.GroupID, RecordId: source.RecordID, ExpectedEventSequence: source.ExpectedEventSequence, ExpectedRevision: source.ExpectedRevision, Reason: source.Reason, Start: source.Start, End: source.End, Breaks: &breaks, RestConfirmed: source.RestConfirmed}
 }
 
-func positionView(source *attendancevalueobject.Position) *publicapi.NullablePosition {
-	if source == nil {
-		return nil
-	}
-	return &publicapi.NullablePosition{Latitude: source.Latitude, Longitude: source.Longitude, AccuracyMeters: source.AccuracyMeters, CapturedAt: source.CapturedAt}
-}
-
-func legacyRecordView(source attendanceentity.Record) publicapi.StoredRecord {
-	view := recordView(source)
-	return publicapi.StoredRecord{BreakStartedAt: view.BreakStartedAt, Breaks: view.Breaks, ClockInAt: view.ClockInAt, ClockOutAt: view.ClockOutAt, EventSequence: view.EventSequence, GroupID: view.GroupID, RebuildIssues: view.RebuildIssues, RecordID: view.RecordID, RestConfirmed: view.RestConfirmed, Revision: view.Revision, CorrectionID: source.CorrectionID, LastAppliedAt: source.LastAppliedAt, SourceEventIDs: &source.SourceEventIDs, SchemaVersion: int64(source.SchemaVersion), ClockInPosition: positionView(source.ClockInPosition), ClockOutPosition: positionView(source.ClockOutPosition)}
-}
-
-func monthlyView(source attendancedto.MonthlyReport) publicapi.MonthlyReport {
-	var records []publicapi.StoredRecord
-	if source.Records != nil {
-		records = make([]publicapi.StoredRecord, len(source.Records))
-		for i, v := range source.Records {
-			records[i] = legacyRecordView(v)
-		}
-	}
-	return publicapi.MonthlyReport{Start: source.Start, Records: &records, Calculation: calculationView(source.Calculation), CorrectionIDs: &source.CorrectionIDs}
-}
-
 func pointerInt64(value int) *int64 { converted := int64(value); return &converted }
 
 func correctionDetailsView(source attendancedto.CorrectionDetails, review bool) publicapi.CorrectionReview {

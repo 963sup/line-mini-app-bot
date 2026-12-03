@@ -21,7 +21,6 @@ type Attendance struct {
 // Individual application use cases continue to receive their narrow ports.
 type Backend interface {
 	attendanceport.Store
-	attendanceport.GroupHistoryReader
 	attendanceport.LeaveStore
 	attendanceport.DailyHeadcountReader
 	attendanceport.RecordQueries

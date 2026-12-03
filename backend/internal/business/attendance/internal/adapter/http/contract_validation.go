@@ -62,17 +62,16 @@ func validateAttendanceContract(spec *openapi3.T, next http.Handler, bot *Attend
 			r = r.Clone(r.Context())
 			r.Method = http.MethodGet
 		}
-		// Legacy optional empty pagination values mean "use defaults".
 		query := r.URL.Query()
-		changed := false
-		for _, name := range []string{"pageSize", "cursor"} {
-			if values, exists := query[name]; exists && len(values) > 0 && values[0] == "" {
-				query.Del(name)
-				changed = true
+		for _, field := range []string{"pageSize", "cursor"} {
+			if values, present := query[field]; present && (len(values) != 1 || values[0] == "") {
+				code := "invalid_input"
+				if field == "cursor" {
+					code = "invalid_cursor"
+				}
+				httptransport.WriteRequestError(w, 400, code, "請提供有效的分頁參數。", false)
+				return
 			}
-		}
-		if changed {
-			r.URL.RawQuery = query.Encode()
 		}
 		// Preserve existing media and payload limits before the validator reads the body.
 		if r.Method == http.MethodPost && !strings.HasSuffix(r.URL.Path, "/approve") && !strings.HasSuffix(r.URL.Path, "/cancel") {
@@ -90,8 +89,8 @@ func validateAttendanceContract(spec *openapi3.T, next http.Handler, bot *Attend
 			}
 			r.Body = http.MaxBytesReader(w, r.Body, limit)
 		}
-		if r.Method == http.MethodPost && r.URL.Path == "/api/v1/attendance/corrections" && len(r.Header.Values("Idempotency-Key")) > 1 {
-			httptransport.WriteAPIError(w, http.StatusBadRequest, "invalid_idempotency_key", "重試識別碼無效。")
+		if r.Method == http.MethodPost && r.URL.Path == "/api/v1/attendance/corrections" && len(r.Header.Values("Idempotency-Key")) != 1 {
+			httptransport.WriteRequestError(w, http.StatusBadRequest, "invalid_idempotency_key", "重試識別碼無效。", false)
 			return
 		}
 		validate.ServeHTTP(w, r.WithContext(authentication.WithPrincipal(r.Context(), authentication.Principal{ID: user, Name: name})))
@@ -117,5 +116,5 @@ func contractValidationError(_ context.Context, err error, w http.ResponseWriter
 		code = "invalid_position"
 	}
 	// Never return validator details: they can contain token, location or proposal data.
-	httptransport.WriteAPIError(w, http.StatusBadRequest, code, "請求資料不符合 API 契約，請確認內容。")
+	httptransport.WriteRequestError(w, http.StatusBadRequest, code, "請求資料不符合 API 契約，請確認內容。", false)
 }
