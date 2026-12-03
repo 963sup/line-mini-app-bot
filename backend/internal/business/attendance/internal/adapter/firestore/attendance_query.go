@@ -245,12 +245,13 @@ func (s *Attendance) Record(ctx context.Context, user, group, id string) (_ atte
 	if err != nil {
 		return attendanceentity.Record{}, err
 	}
+	storedGroup, err := doc.DataAt("groupID")
+	if err != nil || storedGroup != group {
+		return attendanceentity.Record{}, attendanceentity.ErrRecordNotFound
+	}
 	records, err := decodeAttendance([]*firestore.DocumentSnapshot{doc})
 	if err != nil {
 		return attendanceentity.Record{}, err
-	}
-	if records[0].GroupID != group {
-		return attendanceentity.Record{}, attendanceentity.ErrRecordNotFound
 	}
 	records, err = s.verifyAndRebuildRecords(ctx, user, group, records)
 	if err != nil {

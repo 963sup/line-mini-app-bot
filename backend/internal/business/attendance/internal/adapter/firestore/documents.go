@@ -1,11 +1,14 @@
 package firestore
 
 import (
+	"fmt"
+	attendanceport "github.com/963sup/line-mini-app-bot/internal/business/attendance/internal/application/port"
 	"time"
 
 	"cloud.google.com/go/firestore"
 	attendancedto "github.com/963sup/line-mini-app-bot/internal/business/attendance/internal/application/dto"
 	attendanceentity "github.com/963sup/line-mini-app-bot/internal/business/attendance/internal/domain/entity"
+	attendanceservice "github.com/963sup/line-mini-app-bot/internal/business/attendance/internal/domain/service"
 	attendancevalueobject "github.com/963sup/line-mini-app-bot/internal/business/attendance/internal/domain/valueobject"
 )
 
@@ -85,9 +88,19 @@ func (v recordDocument) domain() attendanceentity.Record {
 	return attendanceentity.Record{IsOpen: v.IsOpen, Revision: v.Revision, CorrectionID: v.CorrectionID, RebuildIssues: v.RebuildIssues, LastAppliedAt: v.LastAppliedAt, SourceEventIDs: v.SourceEventIDs, EventSequence: v.EventSequence, RecordID: v.RecordID, Breaks: v.Breaks, BreakStartedAt: v.BreakStartedAt, RestConfirmed: v.RestConfirmed, SchemaVersion: v.SchemaVersion, GroupID: v.GroupID, ClockInAt: v.ClockInAt, ClockOutAt: v.ClockOutAt, ClockInPosition: positionDomain(v.ClockInPosition), ClockOutPosition: positionDomain(v.ClockOutPosition)}
 }
 
+func (v recordDocument) validateSchema() error {
+	if v.SchemaVersion != 3 {
+		return fmt.Errorf("unsupported attendance record schema %d: %w", v.SchemaVersion, attendanceport.ErrUnavailable)
+	}
+	return nil
+}
+
 func decodeRecord(snapshot *firestore.DocumentSnapshot, target *attendanceentity.Record) error {
 	var value recordDocument
 	if err := snapshot.DataTo(&value); err != nil {
+		return err
+	}
+	if err := value.validateSchema(); err != nil {
 		return err
 	}
 	*target = value.domain()
@@ -106,6 +119,11 @@ func decodeResult(snapshot *firestore.DocumentSnapshot, target *attendancedto.Pu
 	var value resultDocument
 	if err := snapshot.DataTo(&value); err != nil {
 		return err
+	}
+	if attendanceservice.AcceptedCode(value.Code) || value.Record.RecordID != "" {
+		if err := value.Record.validateSchema(); err != nil {
+			return err
+		}
 	}
 	*target = value.domain()
 	return nil

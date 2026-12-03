@@ -155,6 +155,15 @@ func TestAttendanceCorrectionRoundTrip(t *testing.T) {
 	}
 	// A corrupt approval must fail in both status and the monthly report.
 	audit := client.Collection("channels").Doc(s.ChannelID).Collection("attendanceCorrections").Doc(id)
+	if _, err := audit.Update(ctx, []firestore.Update{{Path: "after.schemaVersion", Value: 2}}); err != nil {
+		t.Fatal(err)
+	}
+	if state, err := s.CorrectionStatus(ctx, "employee", id); err != nil || state != "invalid" {
+		t.Fatalf("unsupported approval schema: %s, %v", state, err)
+	}
+	if _, err := audit.Update(ctx, []firestore.Update{{Path: "after.schemaVersion", Value: 3}}); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := audit.Update(ctx, []firestore.Update{{Path: "proposal.reason", Value: ""}}); err != nil {
 		t.Fatal(err)
 	}

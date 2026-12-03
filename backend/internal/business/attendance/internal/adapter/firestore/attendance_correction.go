@@ -511,6 +511,9 @@ func decodeCorrectionAudit(snapshot *firestore.DocumentSnapshot, userKey, id str
 	if err := snapshot.DataTo(&stored); err != nil {
 		return audit, err
 	}
+	if stored.After.validateSchema() != nil || (!stored.Proposal.NewRecord && stored.Before.validateSchema() != nil) {
+		return audit, attendanceentity.ErrCorrection
+	}
 	audit = correctionAudit{Proposal: stored.Proposal.domain(), Before: stored.Before.domain(), After: stored.After.domain(), ReviewerKey: stored.ReviewerKey, ApprovedAt: stored.ApprovedAt}
 	if audit.Proposal.UserKey != userKey || audit.Proposal.ID != id || audit.ReviewerKey == "" || audit.ReviewerKey == audit.Proposal.UserKey || audit.ApprovedAt.IsZero() {
 		return audit, attendanceentity.ErrCorrection

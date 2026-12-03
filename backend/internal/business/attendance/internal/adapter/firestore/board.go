@@ -160,6 +160,10 @@ func (s *Attendance) DailyHeadcount(ctx context.Context, group string, start, en
 				return err
 			}
 			if len(docs) != 0 {
+				var shift attendanceentity.Record
+				if err := decodeRecord(docs[0], &shift); err != nil {
+					return err
+				}
 				count++
 			}
 		}

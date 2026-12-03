@@ -274,7 +274,7 @@ func (s *Attendance) RecordsOverlappingMonth(ctx context.Context, user, group st
 func (s *Attendance) verifyAndRebuildRecords(ctx context.Context, user, group string, records []attendanceentity.Record) ([]attendanceentity.Record, error) {
 	rawDocs := []*firestore.DocumentSnapshot{}
 	for _, r := range records {
-		if r.SchemaVersion < 3 || r.Revision > 0 {
+		if r.Revision > 0 || r.CorrectionID != "" {
 			continue
 		}
 		docs, e := readQuery(ctx, s.user(user).Collection("attendanceRawEvents").Where("recordID", "==", r.RecordID).OrderBy(firestore.DocumentID, firestore.Asc))
@@ -317,9 +317,6 @@ func (s *Attendance) verifyAndRebuildRecords(ctx context.Context, user, group st
 			}
 			continue
 		}
-		if record.SchemaVersion < 3 {
-			continue
-		} // Legacy records have no complete raw-event history.
 		recordGroup := group
 		if recordGroup == "" {
 			recordGroup = record.GroupID
