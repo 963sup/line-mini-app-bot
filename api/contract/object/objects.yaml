@@ -1018,7 +1018,6 @@
           "version",
           "createdAt",
           "updatedAt",
-          "status",
           "canEdit",
           "requiresProgressReset"
         ],
@@ -1090,7 +1089,7 @@
               "in_progress",
               "completed"
             ],
-            "description": "Derived from completedQuantity for managed work. For non_work this technical three-state value is retained only for compatibility; UI displays not applicable. Legacy records without progress retain their original status."
+            "description": "Derived from the exact completed and total quantities for measured work. Omitted for unmeasured objects."
           },
           "completedQuantity": {
             "$ref": "#/components/schemas/ObjectCompletedQuantity"
@@ -1108,14 +1107,6 @@
           "canEdit": {
             "type": "boolean",
             "description": "Whether the authenticated actor may edit this object. Creating a child uses repository creation permission, independent of this flag. Writes recheck authorization."
-          },
-          "workConversionDefault": {
-            "description": "When converting a legacy object to work, prefill zero or the current draft quantity. Otherwise let the user enter the value.",
-            "type": "string",
-            "enum": [
-              "zero",
-              "quantity"
-            ]
           },
           "requiresProgressReset": {
             "type": "boolean",
@@ -1243,15 +1234,6 @@
           },
           "quantity": {
             "$ref": "#/components/schemas/ObjectQuantity"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "not_started",
-              "in_progress",
-              "completed"
-            ],
-            "description": "Optional legacy status. Work status is derived from completedQuantity; explicit contradictory status is rejected. Omission preserves historical status."
           },
           "expectedVersion": {
             "type": "integer",
