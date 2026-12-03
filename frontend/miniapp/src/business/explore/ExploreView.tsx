@@ -10,6 +10,8 @@ type Item = components["schemas"]["ExploreItem"];
 
 export function ExploreView() {
   const { user, request } = useSession();
+  const [restoredUser, setRestoredUser] = useState<string>();
+  const ready = !!user && restoredUser === user.userId;
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<Item[]>([]);
@@ -77,6 +79,7 @@ export function ExploreView() {
       if (event.persisted) restore();
     }
     restore();
+    setRestoredUser(user.userId);
     window.addEventListener("pageshow", onShow);
     return () => window.removeEventListener("pageshow", onShow);
   }, [load, user]);
@@ -111,13 +114,13 @@ export function ExploreView() {
       <form className="flex gap-2" onSubmit={submit} role="search">
         <Input
           aria-label="儲存庫名稱"
-          disabled={!user}
+          disabled={!ready}
           maxLength={128}
           value={input}
           onChange={(event) => setInput(event.target.value)}
           placeholder="搜尋儲存庫"
         />
-        <Button type="submit" disabled={!user || busy}>
+        <Button type="submit" disabled={!ready || busy}>
           搜尋
         </Button>
       </form>

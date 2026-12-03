@@ -1,6 +1,7 @@
 import React, { act } from "react";
 import assert from "node:assert/strict";
 import test from "node:test";
+import { useSession } from "../src/identity/Session";
 import { ExploreView } from "../src/business/explore/ExploreView";
 import { fixture, flush } from "./workflow_fixture";
 
@@ -46,14 +47,29 @@ test("discovery offers a repository link and refresh removes withdrawn results",
 });
 
 test("returning to an Explore URL restores the filter and reads current results", async () => {
-  const f = await fixture(<ExploreView />, "?q=Alpha", async (req, next) => {
+  let observedSession = false;
+  function ReturningPage() {
+    const { user } = useSession();
+    React.useLayoutEffect(() => {
+      if (!user) return;
+      observedSession = true;
+      // The first authenticated render can precede restoration of the URL filter.
+      const input = document.querySelector<HTMLInputElement>('form[role=search] input')!;
+      assert.ok(input.disabled || input.value === "Alpha", "editable before query restoration");
+    }, [user]);
+    return <ExploreView />;
+  }
+  const f = await fixture(<ReturningPage />, "?q=Alpha", async (req, next) => {
     const url = new URL(req.url);
     if (url.pathname !== "/api/v1/explore") return next(req);
     assert.equal(url.searchParams.get("q"), "Alpha");
     return Response.json({ items: [], nextCursor: "" });
   });
   try {
-    assert.equal(document.querySelector("input")?.value, "Alpha");
+    assert.ok(observedSession);
+    const input = document.querySelector<HTMLInputElement>('form[role=search] input')!;
+    assert.equal(input.disabled, false);
+    assert.equal(input.value, "Alpha");
     assert.match(document.body.textContent!, /找不到結果/);
   } finally {
     await f.dispose();
