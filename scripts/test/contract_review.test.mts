@@ -38,6 +38,12 @@ test("review joins historical and candidate evidence and preserves the exact app
   assert.equal(changes[0].before?.evidence?.operationId, "readOld");
   assert.equal(changes[0].after?.evidence?.operationId, "readNew");
   assert.equal(changes[1].after, null);
+  assert.deepEqual(changes[1].transition, {
+    operation: "POST /gone",
+    before: contractFingerprint(old),
+    after: contractFingerprint(undefined),
+  });
+  assert.equal(changes[2].transition, undefined);
   assert.equal(changes[2].before, null);
   const approvals = [
     { operation: "GET /item", before: contractFingerprint(old), after: contractFingerprint(next) },

@@ -84,7 +84,7 @@ scripts/tooling/node.sh pnpm --silent api:compat --audience public --base "$BASE
 scripts/tooling/node.sh pnpm --silent api:compat --audience worker --base "$BASE" --review-report > ".artifacts/worker-$BASE.json" 2> ".artifacts/worker-$BASE.log"
 ```
 
-比對出待審操作時，工具會輸出 JSON 與非零退出碼。核對 JSON 的 `baseCommit`、`candidateHead`、`reports[].audience` 和每筆 `gate`。以具名操作的 method/path、operationId、兩端完整 SHA-256 指紋、設計依據、受影響消費端、測試與實際切換方案，向具可核驗委任的批准者請求逐項決定。移除操作時，JSON 的 `after` 為 null，核准清冊所需的完整 after 指紋由同次 checker 的錯誤輸出提供。
+比對出待審操作時，工具會輸出 JSON 與非零退出碼。核對 JSON 的 `baseCommit`、`candidateHead`、`reports[].audience` 和每筆 `gate`。以具名操作的 method/path、operationId、兩端完整 SHA-256 指紋、設計依據、受影響消費端、測試與實際切換方案，向具可核驗委任的批准者請求逐項決定。待審操作的 `transition` 包含檢查器使用的操作名稱與兩端指紋。移除操作時，`after` 為 null，`transition.after` 保存刪除後的精確指紋。
 
 收到獨立核准後，僅將獲准的公開操作加入[公開契約核准清冊](../../api/contract/approved-public-changes.json)。每項使用 `{"operation":"METHOD /path","before":"<64 hex>","after":"<64 hex>"}`，與同次 checker 回報逐字相符，並在審查紀錄連結批准者的決定。Worker 比對不讀取公開清冊；仍有能重送舊格式的工作時須維持相容，或取得停用及回退證據後重新決定基準。重新執行 `pnpm verify contracts` 與完整 `pnpm verify`，核對所有選定基準、已批准與待審項數及 GitHub 上同一提交的必須檢查。工程步驟成功、版本號調整或空白的倉內消費端欄位均不足以批准發布。
 

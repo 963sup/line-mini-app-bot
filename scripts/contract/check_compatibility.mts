@@ -158,9 +158,14 @@ export function contractReview(
   currentEvidence: readonly Evidence[],
 ) {
   const approved = new Set<string>();
+  const transitions = new Map<string, ApprovedChange>();
   const pending = new Set(
-    incompatibleOperations(before, after, audience === "public" ? approvals : [], (key) =>
-      approved.add(key),
+    incompatibleOperations(
+      before,
+      after,
+      audience === "public" ? approvals : [],
+      (key) => approved.add(key),
+      (change) => transitions.set(change.operation, change),
     ),
   );
   function surface(doc: Document, evidence: readonly Evidence[]) {
@@ -237,6 +242,7 @@ export function contractReview(
       gate,
       before: old,
       after: next,
+      transition: transitions.get(key),
       ...(isOperation
         ? {}
         : {
