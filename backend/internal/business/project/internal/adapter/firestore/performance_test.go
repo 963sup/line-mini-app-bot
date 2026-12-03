@@ -162,7 +162,7 @@ func TestEmulatorPerformanceBaseline(t *testing.T) {
 				}
 				batch.Set(parent.Collection("issues").Doc(id), map[string]any{"schemaVersion": 1, "id": id, "repositoryId": rid, "title": "Issue", "state": state})
 				itemID := firestorekey.JSONDigest([]string{"project-repository-reference", pid, rid, "issue", "", id})[:32]
-				batch.Set(project.Collection("items").Doc(itemID), map[string]any{"schemaVersion": 2, "id": itemID, "projectId": pid, "sourceRepositoryId": rid, "sourceType": "issue", "sourceId": id, "createdBy": actor, "createdAt": now})
+				batch.Set(project.Collection("items").Doc(itemID), map[string]any{"schemaVersion": 2, "id": itemID, "projectId": pid, "itemStatus": "todo", "sourceRepositoryId": rid, "sourceType": "issue", "sourceId": id, "createdBy": actor, "createdAt": now})
 			}
 			if _, err := batch.Commit(ctx); err != nil {
 				t.Fatal(err)

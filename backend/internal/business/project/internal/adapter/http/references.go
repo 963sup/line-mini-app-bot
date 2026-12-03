@@ -23,8 +23,7 @@ func referenceView(ref projectDomainEntity.Reference) publicapi.ProjectReference
 			out.InspectionMode = "submit_if_empty"
 		}
 	}
-	status := publicapi.ProjectItemStatus(ref.ItemStatus)
-	out.ItemStatus = &status
+	out.ItemStatus = publicapi.ProjectItemStatus(ref.ItemStatus)
 	if !ref.SourceUnavailable {
 		if ref.Quantity != "" {
 			out.Quantity = &ref.Quantity

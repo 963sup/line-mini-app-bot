@@ -9,6 +9,12 @@ type Reference struct {
 	SourceTitle, SourceState, Quantity, Unit, CompletedQuantity, Type string
 }
 
+const InitialItemStatus = "todo"
+
+func ValidItemStatus(status string) bool {
+	return status == InitialItemStatus || status == "in_progress" || status == "done"
+}
+
 func (r Reference) SupportsInspection() bool {
 	return r.SourceType == "object"
 }

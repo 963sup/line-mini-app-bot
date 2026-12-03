@@ -137,9 +137,30 @@ func TestEmulatorProjectTypedReferencesLatestAndRevokedSources(t *testing.T) {
 		t.Fatal(e)
 	}
 	for _, snap := range raw {
+		if snap.Data()["itemStatus"] != "todo" {
+			t.Fatalf("new item must persist its own todo status: %v", snap.Data())
+		}
 		for _, forbidden := range []string{"title", "name", "sourceTitle", "quantity", "completedQuantity"} {
 			if _, ok := snap.Data()[forbidden]; ok {
 				t.Fatal("snapshot stored", forbidden)
+			}
+		}
+	}
+	// A malformed stored item must fail the board read and cannot be repaired by an ordinary update.
+	for _, field := range []string{"itemStatus", "sourceRepositoryId", "sourceType", "sourceId"} {
+		for _, invalid := range []any{firestore.Delete, "", "unknown"} {
+			item := raw[0]
+			if _, err := item.Ref.Update(ctx, []firestore.Update{{Path: field, Value: invalid}}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := svc.ListReferences(ctx, projectOwner, "organization", gid, project.ID, ""); !errors.Is(err, projectDomainEntity.ErrUnavailable) {
+				t.Fatalf("list with invalid %s: %v", field, err)
+			}
+			if _, err := svc.Update(ctx, projectOwner, "organization", gid, project.ID, projectDomainEntity.Update{Content: projectDomainEntity.Content{Title: project.Title, Body: project.Body}, ExpectedVersion: project.Version, ItemID: item.Ref.ID, ItemStatus: "done"}); !errors.Is(err, projectDomainEntity.ErrUnavailable) {
+				t.Fatalf("update with invalid %s: %v", field, err)
+			}
+			if _, err := item.Ref.Update(ctx, []firestore.Update{{Path: field, Value: item.Data()[field]}}); err != nil {
+				t.Fatal(err)
 			}
 		}
 	}

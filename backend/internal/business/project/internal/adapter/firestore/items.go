@@ -21,15 +21,23 @@ import (
 )
 
 type itemDocument struct {
-	ItemStatus         string    `firestore:"itemStatus,omitempty"`
-	SourceRepositoryID string    `firestore:"sourceRepositoryId,omitempty"`
+	ItemStatus         string    `firestore:"itemStatus"`
+	SourceRepositoryID string    `firestore:"sourceRepositoryId"`
 	SchemaVersion      int64     `firestore:"schemaVersion"`
 	ID                 string    `firestore:"id"`
 	ProjectID          string    `firestore:"projectId"`
-	SourceType         string    `firestore:"sourceType,omitempty"`
-	SourceID           string    `firestore:"sourceId,omitempty"`
+	SourceType         string    `firestore:"sourceType"`
+	SourceID           string    `firestore:"sourceId"`
 	CreatedBy          string    `firestore:"createdBy"`
 	CreatedAt          time.Time `firestore:"createdAt"`
+}
+
+func newItemDocument(projectID, id, actor string, at time.Time, ref projectDomainEntity.Reference) itemDocument {
+	return itemDocument{
+		SchemaVersion: 2, ProjectID: projectID, ID: id, ItemStatus: projectDomainEntity.InitialItemStatus,
+		SourceRepositoryID: ref.SourceRepositoryID, SourceType: ref.SourceType, SourceID: ref.SourceID,
+		CreatedBy: actor, CreatedAt: at,
+	}
 }
 
 func (s *Store) sourceIssue(tx *firestore.Transaction, actor string, source projectDomainEntity.Source, id string) (projectDomainEntity.Item, error) {
@@ -59,7 +67,7 @@ func decodeItem(snap *firestore.DocumentSnapshot, pid string) (itemDocument, err
 	if d.ID != snap.Ref.ID || !projectDomainEntity.ValidID(d.ID) || d.ProjectID != pid || d.CreatedBy == "" || d.CreatedAt.IsZero() || !projectDomainEntity.ValidReference(ref) || d.ID != referenceID(pid, ref) {
 		return itemDocument{}, projectDomainEntity.ErrUnavailable
 	}
-	if d.SchemaVersion != 2 || !projectDomainEntity.ValidID(d.SourceRepositoryID) {
+	if !projectDomainEntity.ValidItemStatus(d.ItemStatus) || d.SchemaVersion != 2 || !projectDomainEntity.ValidID(d.SourceRepositoryID) {
 		return itemDocument{}, projectDomainEntity.ErrUnavailable
 	}
 	return d, nil
@@ -245,7 +253,7 @@ func (s *Store) ChangeItem(ctx context.Context, r projectApplicationPort.Scope, 
 		updated := current
 		updated.Version++
 		if add {
-			if e := tx.Create(ref, itemDocument{SchemaVersion: 2, ID: itemID, ProjectID: pid, SourceRepositoryID: r.SourceRepositoryID, SourceType: "issue", SourceID: target, CreatedBy: actor, CreatedAt: now}); e != nil {
+			if e := tx.Create(ref, newItemDocument(pid, itemID, actor, now, projectDomainEntity.Reference{SourceRepositoryID: r.SourceRepositoryID, SourceType: "issue", SourceID: target})); e != nil {
 				return e
 			}
 		} else {

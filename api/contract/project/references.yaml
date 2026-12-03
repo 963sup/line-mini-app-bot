@@ -366,6 +366,7 @@
           "sourceUnavailable",
           "sourceTitle",
           "sourceState",
+          "itemStatus",
           "inspectionMode"
         ],
         "properties": {

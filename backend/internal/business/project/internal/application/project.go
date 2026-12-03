@@ -181,7 +181,7 @@ func (s *Service) Update(ctx context.Context, actor, ownerType, ownerID, id stri
 		return projectDomainEntity.Project{}, projectcontract.ErrNotFound
 	}
 	if input.ItemID != "" || input.ItemStatus != "" {
-		if !projectDomainEntity.ValidID(input.ItemID) || (input.ItemStatus != "todo" && input.ItemStatus != "in_progress" && input.ItemStatus != "done") || input.LinkRepositoryID != "" || input.UnlinkRepositoryID != "" {
+		if !projectDomainEntity.ValidID(input.ItemID) || !projectDomainEntity.ValidItemStatus(input.ItemStatus) || input.LinkRepositoryID != "" || input.UnlinkRepositoryID != "" {
 			return projectDomainEntity.Project{}, projectDomainEntity.ErrInput
 		}
 	}

@@ -25,9 +25,6 @@ import (
 )
 
 func itemReference(d itemDocument) projectDomainEntity.Reference {
-	if d.ItemStatus == "" {
-		d.ItemStatus = "todo"
-	}
 	return projectDomainEntity.Reference{ItemStatus: d.ItemStatus, ID: d.ID, SourceRepositoryID: d.SourceRepositoryID, SourceType: d.SourceType, SourceID: d.SourceID}
 }
 
@@ -240,7 +237,7 @@ func (s *Store) ChangeReference(ctx context.Context, r projectApplicationPort.Sc
 		action := "remove_reference"
 		if add {
 			action = "add_reference"
-			d := itemDocument{SourceRepositoryID: ref.SourceRepositoryID, SchemaVersion: 2, ID: itemID, ProjectID: pid, SourceType: ref.SourceType, SourceID: ref.SourceID, CreatedBy: actor, CreatedAt: now}
+			d := newItemDocument(pid, itemID, actor, now, ref)
 			if e = tx.Create(item, d); e != nil {
 				return e
 			}
