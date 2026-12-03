@@ -121,7 +121,7 @@ bash scripts/setup/install_shadcn.sh --install-only
 bash scripts/setup/install_next_devtools.sh --install-only
 ```
 
-首次安裝或空快取重建需要網路。Node、uv 與 Graphify Python 的版本由 `scripts/tooling/runtime-versions.sh` 記錄。npm 和 npx 隨 Node 安裝，pnpm 讀取根目錄 `package.json` 的 `packageManager`，Go 讀取 `backend/go.mod`。CLI 與本地 MCP 啟動使用 `.cache/codex-mcp` 內的工具，無須即時下載套件。Graphify 保留 stdio 相容層，Repomix 的 sandbox 範圍為本儲存庫。
+首次安裝或空快取重建需要網路。Node 版本由根目錄 `.nvmrc` 指定，uv 與 Graphify Python 的版本由 `scripts/tooling/runtime-versions.sh` 記錄。npm 和 npx 隨 Node 安裝，pnpm 讀取根目錄 `package.json` 的 `packageManager`，Go 讀取 `backend/go.mod`。CLI 與本地 MCP 啟動使用 `.cache/codex-mcp` 內的工具，無須即時下載套件。Graphify 保留 stdio 相容層，Repomix 的 sandbox 範圍為本儲存庫。
 
 可在獨立專案副本執行上述安裝指令，建立副本的工具快取。執行 `python3 scripts/test/check_local_mcp.py` 核對五個本地服務的初始化、工作目錄及流程需要的工具名稱。需要讓後續 Codex 工作階段使用這份 checkout 時，再執行 `bash scripts/setup/register_mcp.sh`；註冊會將使用者設定指向此次 checkout，即使從獨立副本執行亦然。
 

@@ -1,4 +1,4 @@
-// Package search implements cross-resource search over authorized candidates.
+// Package search implements name search over discoverable repositories.
 package search
 
 import (
@@ -30,28 +30,13 @@ type RepositorySource interface {
 	ListPublicRepositories(context.Context, string, string) (Page, error)
 }
 
-// Source searches a single category using the owning domain's current read policy.
-type Source interface {
-	SearchVisible(ctx context.Context, actor, text, position string) (Page, error)
-}
-
 type Service struct {
 	Repositories RepositorySource
-	Sources      map[string]Source
-}
-
-func supportedKind(kind string) bool {
-	switch kind {
-	case "repository", "issue", "discussion", "user", "topic", "wiki":
-		return true
-	default:
-		return false
-	}
 }
 
 func (s Service) Search(ctx context.Context, actor, kind, name, cursor string) (Page, error) {
 	query := strings.ToLower(strings.TrimSpace(name))
-	if actor == "" || !supportedKind(kind) || query == "" || utf8.RuneCountInString(name) > 128 || len(cursor) > 1024 {
+	if actor == "" || kind != "repository" || query == "" || utf8.RuneCountInString(name) > 128 || len(cursor) > 1024 {
 		return Page{}, ErrInput
 	}
 	scopeBytes, _ := json.Marshal([]string{"explore-v1", actor, kind, query})
@@ -65,22 +50,7 @@ func (s Service) Search(ctx context.Context, actor, kind, name, cursor string) (
 			return Page{}, ErrInput
 		}
 	}
-	page, err := s.searchPage(ctx, actor, kind, query, position)
-	if err != nil {
-		return Page{}, err
-	}
-	result := Page{Items: page.Items}
-	if page.NextCursor != "" {
-		result.NextCursor = prefix + page.NextCursor
-	}
-	return result, nil
-}
-
-func (s Service) searchPage(ctx context.Context, actor, kind, query, position string) (Page, error) {
-	if source := s.Sources[kind]; source != nil {
-		return source.SearchVisible(ctx, actor, query, position)
-	}
-	if kind != "repository" || s.Repositories == nil {
+	if s.Repositories == nil {
 		return Page{}, ErrUnavailable
 	}
 	page, err := s.Repositories.ListPublicRepositories(ctx, actor, position)
@@ -92,6 +62,9 @@ func (s Service) searchPage(ctx context.Context, actor, kind, query, position st
 		if strings.Contains(strings.ToLower(item.DisplayName), query) {
 			items = append(items, item)
 		}
+	}
+	if page.NextCursor != "" {
+		page.NextCursor = prefix + page.NextCursor
 	}
 	return Page{Items: items, NextCursor: page.NextCursor}, nil
 }
