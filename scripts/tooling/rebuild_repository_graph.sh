@@ -27,7 +27,7 @@ if [[ ${1:-} == --force ]]; then
 fi
 mkdir -p "$cache"
 "$graphify_python" "$root/scripts/tooling/build_repository_graph.py" "$stage" "$cache"
-"$graphify_bin" cluster-only "$stage" --no-label
+"$root/scripts/tooling/run" graphify cluster-only "$stage" --no-label
 (
   cd "$stage/graphify-out"
   sha256sum graph.json source_hashes.json > graph.sha256

@@ -10,7 +10,8 @@
 - To locate a feature, use the [backend domain index](docs/architecture/boundaries.md#%E6%A5%AD%E5%8B%99%E7%9B%AE%E9%8C%84%E7%B4%A2%E5%BC%95) and the [frontend guide](docs/architecture/frontend.md). For an API operation, find its contract, handler, and consumers in [capabilities.json](api/contract/capabilities.json).
 - Start with the relevant source code, contracts, and tests. Follow the [engineering standards](docs/standards/engineering.md) and applicable [topic-specific standards](docs/README.md#%E8%A6%8F%E7%AF%84).
 - Choose [development tools](docs/workflows/development.md#%E4%BB%BB%E5%8B%99%E5%B7%A5%E5%85%B7) or [project Skills](docs/workflows/development.md#%E5%B0%88%E6%A1%88-skills) according to the task.
-- Run Go through `scripts/tooling/go.sh`, Node package tools through `scripts/tooling/node.sh`, and gcloud through `scripts/tooling/gcloud.sh`. Use `scripts/tooling/in_tmpdir.sh` for one-off projects.
+- For an installed project tool, use `scripts/tooling/run <tool> [args...]` from the repository root (from `backend`, use `../scripts/tooling/run`). It preserves the working directory, checks the project version, and reports missing tools without installing them. Use this entry in read-only sessions. For example, run `../scripts/tooling/run gopls symbols main.go` in `backend`. Point writable caches such as `GOCACHE` at an allowed directory when required.
+- For workflows that bootstrap runtimes when missing, run Go through `scripts/tooling/go.sh`, Node package tools through `scripts/tooling/node.sh`, and gcloud through `scripts/tooling/gcloud.sh`. Use `scripts/tooling/in_tmpdir.sh` for one-off projects.
 
 ## Verify and release
 

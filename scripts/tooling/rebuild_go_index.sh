@@ -38,13 +38,13 @@ if [[ $mode != packages ]]; then
 fi
 
 if [[ $mode == graph || $mode == all ]]; then
-  "$root/.cache/codex-mcp/graphify/bin/graphify" extract "$output/source" --code-only --no-cluster
+  "$root/scripts/tooling/run" graphify extract "$output/source" --code-only --no-cluster
   test -s "$output/source/graphify-out/graph.json"
 fi
 
 if [[ $mode == bundle || $mode == all ]]; then
   # Only the Git-selected Go snapshot is in scope. Its parent cache is Git-ignored.
-  (cd "$output/source" && "$root/scripts/tooling/node.sh" node "$root/.cache/codex-mcp/repomix/bin/repomix" \
+  (cd "$output/source" && "$root/scripts/tooling/run" repomix \
     --no-gitignore --include '**/*.go' --style xml --parsable-style --output "$output/go.xml")
   python3 - "$output" <<'PYTHON'
 from pathlib import Path

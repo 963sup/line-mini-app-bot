@@ -3,7 +3,8 @@ set -euo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 prefix="$root/.cache/codex-mcp/repomix"
-readonly package='repomix@1.19.0'
+source "$root/scripts/tooling/runtime-versions.sh"
+readonly package="repomix@$repomix_version"
 if (( $# > 1 )) || [[ $# == 1 && $1 != --update && $1 != --register-only ]]; then
   echo "Usage: $0 [--update | --register-only]" >&2
   exit 2

@@ -6,7 +6,8 @@ version=$(awk '$1 == "go" {print $2; exit}' "$root/backend/go.mod")
 tool_root="$root/.cache/codex-mcp"
 bin="$tool_root/gopls/bin"
 sdk="$tool_root/go-$version"
-readonly gopls_package='golang.org/x/tools/gopls@v0.24.0'
+source "$root/scripts/tooling/runtime-versions.sh"
+readonly gopls_package="golang.org/x/tools/gopls@$gopls_version"
 export PATH="$bin:$sdk/bin:$PATH"
 if (( $# > 1 )) || [[ $# == 1 && $1 != --update && $1 != --sdk-only ]]; then
   echo "Usage: $0 [--update|--sdk-only]" >&2

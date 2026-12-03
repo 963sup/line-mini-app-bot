@@ -13,14 +13,8 @@ checksum="$output.sha256"
 manifest="$output.sources.json"
 trap 'rm -f -- "$temporary" "$checksum.tmp" "$manifest.tmp"' EXIT
 source_sha=$(git rev-parse HEAD)
-repomix="$root/.cache/codex-mcp/repomix/bin/repomix"
-if [[ ! -x $repomix ]]; then
-  echo 'Repomix is required. Run scripts/setup/install_repomix.sh first.' >&2
-  exit 1
-fi
-
 python3 scripts/tooling/repomix_snapshot.py "$manifest.tmp"
-"$root/scripts/tooling/node.sh" node "$repomix" --style xml --parsable-style --output "$temporary"
+"$root/scripts/tooling/run" repomix --style xml --parsable-style --output "$temporary"
 python3 scripts/tooling/repomix_snapshot.py "$manifest.tmp" --bundle "$temporary"
 digest=$(sha256sum "$temporary")
 printf '%s  %s\n' "${digest%% *}" "${output##*/}" > "$checksum.tmp"

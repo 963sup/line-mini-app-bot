@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+source "$root/scripts/tooling/runtime-versions.sh"
+cache="$root/.cache/codex-mcp"
+node_bin="$cache/node-$node_version/bin"
+go_version=$(awk '$1 == "go" {print $2; exit}' "$root/backend/go.mod")
+go_bin="$cache/go-$go_version/bin"
+pnpm_package=$(sed -n 's/^[[:space:]]*"packageManager": "\(pnpm@[^"]*\)".*/\1/p' "$root/package.json")
+pnpm_bin="$cache/$pnpm_package/bin"
+export PATH="$go_bin:$cache/gopls/bin:$node_bin:$pnpm_bin:$cache/repomix/bin:$cache/graphify/bin:$PATH"
+
+check_tool() {
+  local executable=$1 setup=$2 expected=$3 actual
+  shift 3
+  if [[ ! -x $executable ]]; then
+    printf 'Missing project tool: %s\nFrom the repository root run: %s\n' "$executable" "$setup" >&2
+    exit 127
+  fi
+  if ! actual=$("$executable" "$@"); then
+    printf 'Cannot read version of %s. Repair with: %s\n' "$executable" "$setup" >&2
+    exit 1
+  fi
+  if [[ $actual != "$expected" ]]; then
+    printf 'Version mismatch for %s: expected "%s", got "%s". Check the project cache and installer: %s\n' "$executable" "$expected" "$actual" "$setup" >&2
+    exit 1
+  fi
+}
+
+tool=${1:-}
+case "$tool" in
+  go|gopls)
+    export GOTOOLCHAIN=local
+    export GOPATH="${GOPATH:-$root/.cache/gopath}"
+    export GOCACHE="${GOCACHE:-$root/.cache/go-build}"
+    export GOMODCACHE="${GOMODCACHE:-$root/.cache/go-mod}"
+    executable="$go_bin/go"
+    check_tool "$executable" 'bash scripts/setup/install_gopls.sh --sdk-only' "go$go_version" env GOVERSION
+    if [[ $tool == gopls ]]; then
+      executable="$cache/gopls/bin/gopls"
+      check_tool "$executable" 'bash scripts/setup/install_gopls.sh --update' "golang.org/x/tools/gopls $gopls_version" version
+    fi
+    ;;
+  node|npm|npx|pnpm|repomix)
+    check_tool "$node_bin/node" 'bash scripts/setup/install_runtimes.sh node' "v$node_version" --version
+    executable="$node_bin/$tool"
+    export npm_config_cache="${npm_config_cache:-$root/.cache/npm}"
+    if [[ $tool == pnpm ]]; then
+      executable="$pnpm_bin/pnpm"
+      export pnpm_config_store_dir="${pnpm_config_store_dir:-$root/.cache/pnpm-store}"
+      # Probe the installed binary without asking pnpm to resolve a package manager.
+      check_tool "$executable" 'bash scripts/setup/install_runtimes.sh pnpm' "${pnpm_package#pnpm@}" --pm-on-fail=ignore --version
+      if [[ $# == 2 && ( $2 == --version || $2 == -v ) ]]; then
+        printf '%s\n' "${pnpm_package#pnpm@}"
+        exit 0
+      fi
+    elif [[ $tool == repomix ]]; then
+      executable="$cache/repomix/bin/repomix"
+      check_tool "$executable" 'bash scripts/setup/install_repomix.sh --update' "$repomix_version" --version
+    elif [[ ! -x $executable ]]; then
+      printf 'Missing bundled tool %s. Check scripts/setup/install_runtimes.sh node.\n' "$executable" >&2
+      exit 127
+    fi
+    ;;
+  graphify)
+    executable="$cache/graphify/bin/graphify"
+    graphify_package=$(<"$root/scripts/tooling/graphify-package.txt")
+    export PYTHONDONTWRITEBYTECODE=1
+    check_tool "$executable" 'bash scripts/setup/install_runtimes.sh && bash scripts/setup/install_graphify.sh --update' "graphify ${graphify_package##*==}" --version
+    ;;
+  *)
+    echo 'Usage: scripts/tooling/run {go|gopls|node|npm|npx|pnpm|graphify|repomix} [args...]' >&2
+    exit 2
+    ;;
+esac
+shift
+exec "$executable" "$@"
