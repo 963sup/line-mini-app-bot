@@ -23,23 +23,31 @@ def render_graph():
         text=True,
     )
     prefix = "github.com/963sup/line-mini-app-bot/internal/business/"
+    shared_packages = {
+        "internal/adapter/governancehttp": ("sharedHTTP", "business/internal HTTP 回應"),
+        "internal/number": ("sharedNumber", "business/internal 瀏覽器安全整數"),
+    }
     edges = defaultdict(set)
     for line in output.splitlines():
         package, *imports = line.split()
         owner = package.removeprefix(prefix).split("/")[0]
         for dependency in imports:
             if dependency.startswith(prefix):
-                edges[owner].add(dependency.removeprefix(prefix).split("/")[0])
+                target = dependency.removeprefix(prefix)
+                module = target.split("/")[0]
+                if module == "internal":
+                    module, _ = shared_packages[target]
+                edges[owner].add(module)
         edges[owner].discard(owner)
 
     rows = ["flowchart LR"]
     for owner, dependencies in sorted(edges.items()):
         if owner == "internal":
             continue
-        targets = [name if name != "internal" else "sharedHTTP" for name in sorted(dependencies)]
-        rows.append(f"  {owner}" + (" --> " + " & ".join(sorted(targets)) if targets else ""))
-    if any("internal" in targets for targets in edges.values()):
-        rows.append('  sharedHTTP["business/internal HTTP 回應"]')
+        rows.append(f"  {owner}" + (" --> " + " & ".join(sorted(dependencies)) if dependencies else ""))
+    for node, label in shared_packages.values():
+        if any(node in targets for targets in edges.values()):
+            rows.append(f'  {node}["{label}"]')
     return "\n".join(rows) + "\n"
 
 

@@ -6,8 +6,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/963sup/line-mini-app-bot/internal/business/internal/number"
 	"github.com/963sup/line-mini-app-bot/internal/business/milestone"
-	"github.com/963sup/line-mini-app-bot/internal/business/repository"
 )
 
 var ErrInput = errors.New("invalid milestones input")
@@ -67,7 +67,7 @@ func ApplyUpdate(current milestone.Milestone, input milestone.Update) (milestone
 	if c.Title == current.Title && c.Body == current.Body && c.DueDate == current.DueDate && input.State == current.State {
 		return current, nil
 	}
-	if current.Version >= repository.MaxResourceNumber {
+	if current.Version >= number.MaxSafeInteger {
 		return milestone.Milestone{}, ErrConflict
 	}
 	current.Title = c.Title

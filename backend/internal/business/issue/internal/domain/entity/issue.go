@@ -2,6 +2,7 @@ package entity
 
 import (
 	"github.com/963sup/line-mini-app-bot/internal/business/identity"
+	"github.com/963sup/line-mini-app-bot/internal/business/internal/number"
 	"github.com/963sup/line-mini-app-bot/internal/business/issue"
 	"github.com/963sup/line-mini-app-bot/internal/business/label"
 	"github.com/963sup/line-mini-app-bot/internal/business/repository"
@@ -96,7 +97,7 @@ func ApplyAuthorizedUpdate(current issue.Issue, actor string, input issue.Update
 	if slices.Equal(assignment, current.AssigneeIDs) && reason == current.CloseReason && milestoneID == current.MilestoneID && current.Title == content.Title && current.Body == content.Body && current.State == input.State && slices.Equal(current.LabelIDs, ids) {
 		return current, nil
 	}
-	if current.Version >= repository.MaxResourceNumber {
+	if current.Version >= number.MaxSafeInteger {
 		return issue.Issue{}, ErrConflict
 	}
 	current.Title, current.Body, current.State = content.Title, content.Body, input.State

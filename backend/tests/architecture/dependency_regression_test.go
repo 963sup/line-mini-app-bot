@@ -33,6 +33,7 @@ func TestUnregisteredBusinessContextBoundaries(t *testing.T) {
 		{"known core can use new domain package", "business/attendance/internal/application/query", "business/attendance/internal/domain/calendar", false},
 		{"domain cannot use application", "business/attendance/internal/domain/calendar", "business/attendance/internal/application/query", true},
 		{"same context remains local", "business/future/internal/application", "business/future/internal/domain", false},
+		{"domain can use the shared browser integer limit", "business/future/internal/domain", "business/internal/number", false},
 		{"new core package can use its own public contract", "business/future/internal/domain", "business/future", false},
 		{"public contract can expose its own domain value", "business/future", "business/future/internal/domain", false},
 		{"public contract cannot expose an application implementation", "business/future", "business/future/internal/application", true},

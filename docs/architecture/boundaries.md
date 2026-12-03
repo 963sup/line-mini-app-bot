@@ -120,25 +120,26 @@ flowchart LR
   audit --> sharedHTTP
   authorization --> identity
   change --> authorization & identity & repository
-  discussion --> authorization & identity & label & repository
+  discussion --> authorization & identity & label & repository & sharedNumber
   enterprise --> identity & sharedHTTP
   explore --> search
   identity
-  issue --> authorization & change & identity & label & repository
+  issue --> authorization & change & identity & label & repository & sharedNumber
   journal --> authorization & project
   label --> authorization & repository
   membership --> identity & sharedHTTP
-  milestone --> authorization & identity & repository
+  milestone --> authorization & identity & repository & sharedNumber
   object --> authorization & repository
   organization --> authorization & enterprise & membership & sharedHTTP
   project --> authorization & enterprise & identity & organization
-  repository --> authorization & identity & organization
+  repository --> authorization & identity & organization & sharedNumber
   search --> repository
   summary
   team --> authorization & enterprise & identity & membership & organization & sharedHTTP
   weather
-  wiki --> authorization & change & identity & repository
+  wiki --> authorization & change & identity & repository & sharedNumber
   sharedHTTP["business/internal HTTP 回應"]
+  sharedNumber["business/internal 瀏覽器安全整數"]
 ```
 
 Repository 定義統計所需的 IssueCounts。Issue 在呼叫端的交易內讀取議題，將狀態計數轉成這份投影；bootstrap 將讀取函式注入 Repository。企業開通遭拒由 Enterprise 定義，Organization 的建立對話依此決定回覆，共用 HTTP 轉譯器負責映射為 403。
@@ -154,6 +155,20 @@ Repository 與 Project 都經 Team 的 `ActiveOrganizationTeam` 判定團隊是�
 業務模組的公開根套件可以公開自己的 Domain 型別。模組內的 Domain 與 Application 可以引用自己的公開契約，Go 編譯器檢查循環依賴。這兩個方向由通用規則檢查；跨領域公開契約仍需明確登錄。公開根套件、Domain 與 Application 均檢查序列化標籤及基礎設施依賴。 Go 編譯器負責攔截其他模組匯入私有 Adapter 或 Domain；依賴檢查仍負責公開契約、模組內層級與集合所有權。
 
 [邊界測試](../../backend/tests/architecture/dependency_test.go)掃描整個 `backend/` 的 Go 生產程式碼（含主程式與 CLI），依領域擁有者與 Domain／Application 依賴方向判定同領域核心套件；跨領域例外以該目錄下的套件路徑登錄。[回歸測試](../../backend/tests/architecture/dependency_regression_test.go)在暫存 Go module 執行同一支掃描器，驗證允許與拒絕案例。執行方式見[驗證流程](../workflows/verification.md#後端架構測試)。
+
+### 公開契約例外的保留理由
+
+依賴表只登錄實際匯入的套件對。下表依被引用的權威契約整理理由；具體消費套件以[依賴測試](../../backend/tests/architecture/dependency_test.go)為準。其未使用例外檢查會在呼叫者移除後要求清理表項。
+
+| 契約來源               | 維持的語意                                                                                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Identity、Organization | 帳號及組織的正式識別格式由擁有者驗證。稽核與內容作者使用 Identity 的歸屬投影。                                                                               |
+| Authorization          | 權限、角色、Owner 範圍及 LINE 綁定操作由授權契約提供，內容操作與組織基礎權限使用同一套角色。                                                                 |
+| Repository             | 內容模組使用公開的資源識別、`ContentScope` 和查無資源錯誤。各模組在自己的交易套用政策並保存自己的資料。                                                      |
+| Label                  | Issue 與 Discussion 共用 Label 的分類識別正規化。                                                                                                            |
+| Search                 | Explore 的讀取入口直接轉譯 Search 的分頁投影。                                                                                                               |
+| 共用值                 | `business/internal/number` 提供瀏覽器可精確表示的整數上限，Domain 的版本上限不需匯入 Repository。                                                            |
+| 模組內組裝             | Project 的 Repository 查詢 Adapter 把來源資料對應到本模組 Domain 契約；公開的 Project 錯誤仍由 Project 定義。LINE 識別值與平台驗證型別只允許各自登錄的依賴。 |
 
 ## 目標模組與資料所有權
 
@@ -181,6 +196,15 @@ Repository 與 Project 都經 Team 的 `ActiveOrganizationTeam` 判定團隊是�
 | Membership   | 擁有資格、世代及邀請狀態。Organization、Enterprise、Team 和 Repository 透過資格查詢或交易操作取得結果。                                                                                                                 |
 
 Bootstrap 注入上述讀取操作。呼叫端傳遞當次 Firestore 交易，讓停用、撤權、Owner 變更和後續寫入在重試時重新核對。
+
+具名交易讀取由資料擁有者提供。Bootstrap 中自行組合的回呼依下列方式維持責任：
+
+| 組裝                              | 責任與交易邊界                                                                                                                                                                                             |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Repository 團隊角色與編號資源定位 | Team 判定組織與啟用狀態，Membership 回傳角色。編號依資源種類分派至 Issue 或 Discussion。Repository 在寫入或定位交易內使用結果。[接線](../../backend/internal/bootstrap/repository.go)                      |
+| Project 物件投影與團隊清單        | Object 回傳來源事實，Bootstrap 只轉成 Project 消費的型別。Membership 提供候選團隊，Team 根據組織範圍核對，資格讀取共用呼叫端交易。[接線](../../backend/internal/bootstrap/project.go)                      |
+| Audit 授權及儲存庫來源            | Audit 決定組織與企業 Owner 所需的資格，Bootstrap 注入 Identity、Organization、Membership 與 Repository 的讀取。資格、目前歸屬及收據在同一查詢交易內核對。[接線](../../backend/internal/bootstrap/audit.go) |
+| Membership 帳號狀態               | Bootstrap 注入 Identity 的帳號狀態讀取。Membership 自行決定哪些交易須確認帳號資格。[接線](../../backend/internal/bootstrap/membership.go)                                                                  |
 
 ### 查詢、整合與共用套件
 

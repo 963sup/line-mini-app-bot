@@ -1,12 +1,14 @@
 package repository
 
 import (
+	"github.com/963sup/line-mini-app-bot/internal/business/internal/number"
+
 	"errors"
 	"time"
 )
 
 // MaxResourceNumber is the largest integer represented exactly by browser clients.
-const MaxResourceNumber int64 = 1<<53 - 1
+const MaxResourceNumber = number.MaxSafeInteger
 
 var ErrCreationConflict = errors.New("creation key already used for different content")
 

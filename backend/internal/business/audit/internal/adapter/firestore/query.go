@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -16,6 +17,26 @@ import (
 )
 
 type AuthorizeOwner func(*firestore.Transaction, *firestore.DocumentRef, audit.Scope, string) (bool, error)
+
+// OwnerReaders supplies authority facts in the audit transaction.
+type OwnerReaders struct {
+	OrganizationOwners func(*firestore.Transaction, *firestore.DocumentRef, string) ([]string, error)
+	ActiveAccount      func(*firestore.Transaction, string) (bool, error)
+	EnterpriseRole     func(*firestore.Transaction, *firestore.DocumentRef, string, string) (string, error)
+}
+
+func (r OwnerReaders) Allows(tx *firestore.Transaction, root *firestore.DocumentRef, scope audit.Scope, actor string) (bool, error) {
+	if scope.Kind == "organization" {
+		owners, err := r.OrganizationOwners(tx, root, scope.ID)
+		return slices.Contains(owners, actor), err
+	}
+	ok, err := r.ActiveAccount(tx, actor)
+	if err != nil || !ok {
+		return false, err
+	}
+	role, err := r.EnterpriseRole(tx, root, scope.ID, actor)
+	return role == "owner", err
+}
 
 type Store struct {
 	DB           *firestore.Client

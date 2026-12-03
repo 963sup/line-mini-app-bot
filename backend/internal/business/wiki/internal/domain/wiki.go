@@ -9,7 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/963sup/line-mini-app-bot/internal/business/repository"
+	"github.com/963sup/line-mini-app-bot/internal/business/internal/number"
 )
 
 var (
@@ -62,7 +62,7 @@ func (p Page) Revise(expected int64, actor, title, body string, now time.Time) (
 	if title == p.Title && body == p.Body {
 		return p, false, nil
 	}
-	if p.Version >= repository.MaxResourceNumber {
+	if p.Version >= number.MaxSafeInteger {
 		return p, false, ErrLimit
 	}
 	p.Title, p.Body, p.AuthorID = title, body, actor

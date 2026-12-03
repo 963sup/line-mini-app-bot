@@ -39,18 +39,18 @@ func TestDependencyBoundaries(t *testing.T) {
 		"business/label":                               {"business/repository"},
 		"business/milestone/internal/application":      {"business/repository"},
 		"business/milestone/internal/application/port": {"business/repository"},
-		"business/milestone/internal/domain":           {"business/repository"},
 		"business/milestone":                           {"business/identity"},
 		"business/wiki/internal/application":           {"business/repository"},
 		"business/wiki/internal/application/port":      {"business/repository"},
-		"business/wiki/internal/domain":                {"business/repository", "business/identity"},
+		"business/wiki/internal/domain":                {"business/identity"},
 		"business/project/internal/application":        {"business/authorization"},
 		// Organization owns transfers; Membership owns opaque member references.
 
+		"business/internal/number":                         {},
 		"platform/line/lineid":                             {},
 		"business/project/internal/domain/entity":          {"business/identity", "business/organization"},
 		"business/repository/internal/domain/entity":       {"business/authorization", "business/identity", "business/organization"},
-		"business/discussion/internal/domain/entity":       {"business/repository", "business/label"},
+		"business/discussion/internal/domain/entity":       {"business/label"},
 		"business/discussion/internal/application/port":    {"business/authorization", "business/repository"},
 		"business/discussion/internal/application/command": {"business/authorization", "business/repository"},
 		"business/discussion/internal/application/query":   {"business/repository"},
@@ -215,7 +215,7 @@ func TestDependencyBoundaries(t *testing.T) {
 							parts[3] == "application" && strings.HasPrefix(target+"/", contract+"/internal/application/")
 					}
 				}
-				permitted := strings.HasPrefix(dependency, module) && (sameCore || slices.Contains(allowed, target))
+				permitted := strings.HasPrefix(dependency, module) && (sameCore || target == "business/internal/number" || slices.Contains(allowed, target))
 				if strings.Contains(strings.Split(dependency, "/")[0], ".") && !permitted {
 					t.Errorf("core %s imports non-core implementation %s", rel, dependency)
 				}

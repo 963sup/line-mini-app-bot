@@ -537,7 +537,7 @@
       "core": "backend/internal/business/attendance/internal/application/port/store.go",
       "specification": "docs/design/attendance.md",
       "consumers": [
-        "frontend/miniapp/src/business/journal/Composer.tsx"
+        "frontend/miniapp/src/business/journal/AttendanceReference.tsx"
       ]
     },
     {
@@ -1348,7 +1348,7 @@
       "core": "backend/internal/business/organization/internal/adapter/firestore/base_permission.go",
       "specification": "docs/design/authorization.md",
       "consumers": [
-        "frontend/miniapp/src/business/organization/OrganizationPage.tsx"
+        "frontend/miniapp/src/business/organization/BasePermissionSettings.tsx"
       ]
     },
     {
@@ -1362,7 +1362,7 @@
       "core": "backend/internal/business/organization/internal/adapter/firestore/base_permission.go",
       "specification": "docs/design/authorization.md",
       "consumers": [
-        "frontend/miniapp/src/business/organization/OrganizationPage.tsx"
+        "frontend/miniapp/src/business/organization/BasePermissionSettings.tsx"
       ]
     },
     {

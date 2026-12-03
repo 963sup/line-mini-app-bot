@@ -2,8 +2,8 @@ package entity
 
 import (
 	"github.com/963sup/line-mini-app-bot/internal/business/discussion"
+	"github.com/963sup/line-mini-app-bot/internal/business/internal/number"
 	"github.com/963sup/line-mini-app-bot/internal/business/label"
-	"github.com/963sup/line-mini-app-bot/internal/business/repository"
 )
 
 import (
@@ -57,7 +57,7 @@ func ApplyUpdate(current discussion.Discussion, actor string, input discussion.U
 	if c.Title == current.Title && c.Body == current.Body && slices.Equal(current.LabelIDs, ids) {
 		return current, nil
 	}
-	if current.Version >= repository.MaxResourceNumber {
+	if current.Version >= number.MaxSafeInteger {
 		return discussion.Discussion{}, ErrConflict
 	}
 	current.Title, current.Body = c.Title, c.Body
@@ -80,7 +80,7 @@ func ApplyCommentUpdate(current discussion.Comment, actor, body string, version 
 	if body == current.Body {
 		return current, nil
 	}
-	if current.Version >= repository.MaxResourceNumber {
+	if current.Version >= number.MaxSafeInteger {
 		return discussion.Comment{}, ErrConflict
 	}
 	current.Body = body
