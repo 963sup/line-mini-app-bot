@@ -246,11 +246,29 @@ func TestSummaryRemainsCurrentAfterUnrelatedWithdrawal(t *testing.T) {
 	if rows, err := s.Messages(ctx, job); err != nil || len(rows) != 2 {
 		t.Fatalf("claimed source read: %d %v", len(rows), err)
 	}
+	// Empty-input summaries have a verified empty source set on subsequent reads.
+	job.Result, job.Sources, job.SourceEdits = "empty", []string{}, []int64{}
+	if err := s.SaveResult(ctx, job); err != nil {
+		t.Fatal(err)
+	}
+	if current, err := s.CanPublish(ctx, job); err != nil || !current {
+		t.Fatalf("empty source proof: %v, %v", current, err)
+	}
 	job.Result, job.Sources, job.SourceEdits = "result", []string{"source"}, []int64{0}
 	if err := s.Edit(ctx, "group", "other", "changed", time.Now().UnixMilli()); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.SaveResult(ctx, job); err != nil {
+		t.Fatal(err)
+	}
+	ref := s.group("group").Collection("summaryJobs").Doc(job.ID)
+	if _, err := ref.Update(ctx, []firestore.Update{{Path: "SourceEdits", Value: firestore.Delete}}); err != nil {
+		t.Fatal(err)
+	}
+	if current, err := s.CanPublish(ctx, job); err == nil || current {
+		t.Fatalf("cached result without source proof: %v, %v", current, err)
+	}
+	if _, err := ref.Update(ctx, []firestore.Update{{Path: "SourceEdits", Value: job.SourceEdits}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Unsend(ctx, "group", "other"); err != nil {

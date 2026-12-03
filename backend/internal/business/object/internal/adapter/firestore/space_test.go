@@ -11,24 +11,6 @@ import (
 	"time"
 )
 
-func TestSpaceCreationHashKeepsLegacyAndBindsAssignment(t *testing.T) {
-	c := testContent()
-	old := creationHash(c)
-	c.SpaceID = strings.Repeat("a", 32)
-	if creationHash(c) == old {
-		t.Fatal("space assignment absent from creation intent")
-	}
-	assigned := creationHash(c)
-	c.SpaceID = strings.Repeat("b", 32)
-	if creationHash(c) == assigned {
-		t.Fatal("different space shares intent")
-	}
-	c.SpaceID = ""
-	if creationHash(c) != old {
-		t.Fatal("unassigned legacy hash changed")
-	}
-}
-
 func TestEmulatorRepositorySpaceAssignment(t *testing.T) {
 	ctx, store, r := emulatorStore(t)
 	spaceID := strings.Repeat("d", 32)
@@ -61,6 +43,15 @@ func TestEmulatorRepositorySpaceAssignment(t *testing.T) {
 	replay, err := store.Create(ctx, r, objectOwner, "same-space-key-0001", c)
 	if err != nil || replay.ID != first.ID {
 		t.Fatal("reply-lost retry", replay, err)
+	}
+	secondSpace := strings.Repeat("c", 32)
+	doc["id"] = secondSpace
+	if _, err := store.repositoryRef(r.ID).Collection("spaces").Doc(secondSpace).Set(ctx, doc); err != nil {
+		t.Fatal(err)
+	}
+	c.SpaceID = secondSpace
+	if _, err := store.Create(ctx, r, objectOwner, "same-space-key-0001", c); !errors.Is(err, objectentity.ErrCreationConflict) {
+		t.Fatalf("different space reused creation key: %v", err)
 	}
 	c.SpaceID = ""
 	if _, err := store.Create(ctx, r, objectOwner, "same-space-key-0001", c); !errors.Is(err, objectentity.ErrCreationConflict) {

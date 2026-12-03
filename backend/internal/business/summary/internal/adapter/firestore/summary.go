@@ -384,9 +384,9 @@ func (s *Summary) canPublishOperation(ctx context.Context, j summaryentity.Job) 
 		if !publishable(stored, st, now) || stored.Result != j.Result {
 			return nil
 		}
-		// Unstarted jobs have no sources yet. The revision is a fast path for
-		// verified results and a conservative fence for legacy cached results.
-		if stored.Result == "" || stored.Revision == st.Revision {
+		// Before generation there are no selected messages. Cached results must
+		// still match the current source versions and message expiry.
+		if stored.Result == "" {
 			current = true
 			return nil
 		}

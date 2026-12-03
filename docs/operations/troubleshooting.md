@@ -37,6 +37,12 @@ go -C backend run . check-firestore -document COLLECTION/DOCUMENT
 
 [檢查程式](../../backend/internal/bootstrap/firestore_check.go)對指定文件執行一次 `Get`。成功代表目前身分可讀該文件；程式不印出文件內容，也不寫入資料。若收到 `NotFound`，請核對資料庫和文件路徑，讀取權限仍待確認。
 
+## 建立收據與摘要任務的發布條件
+
+Object 建立收據使用 `schemaVersion=2`，由正規化後的完整建立內容計算 `payloadHash`。同一 actor、儲存庫與重試鍵必須對應同一份建立意圖。遇到版本 1 收據時系統會拒絕重播。發布前須確認所有仍可能重試的呼叫都使用現行收據；舊鍵仍可能送達時應阻擋切換，避免使用新鍵重送造成重複建立。
+
+摘要任務已保存的結果必須有與 `Sources` 逐項對應的 `SourceEdits` 陣列；無來源的結果使用空陣列。發布前確認既有待投遞結果符合此契約，並確認舊任務生產者已停止。證據不足時暫緩發布。正常的未完成任務仍由原有租約與重試流程處理。上述檢查使用唯讀證據，資料與佇列處置需另行授權。
+
 ## Rich Menu 發布與重試
 
 有 Rich Menu、Alias 或 LIFF 入口變更時，才執行 `line-navigation-publisher` Cloud Run Job。先確認沒有其他發布或選單寫入，核對目標 channel、Job 身分、環境值和 Secret 版本，將 Job 映像更新到已驗收的 Cloud Run digest，讀回後再執行。一般同步保持 `LINE_RICH_MENU_RESET_ALLOWED=false`。

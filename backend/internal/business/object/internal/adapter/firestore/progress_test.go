@@ -2,6 +2,7 @@ package firestore
 
 import (
 	"github.com/963sup/line-mini-app-bot/internal/business/repository"
+	"github.com/963sup/line-mini-app-bot/internal/platform/firestore/key"
 )
 
 import (
@@ -69,16 +70,19 @@ func TestEmulatorExactProgressAndLegacyDocuments(t *testing.T) {
 	if e != nil || snap.Data()["completedQuantity"] != done {
 		t.Fatal("stored exact value", e)
 	}
-	// Recreate a historical document+receipt with no new field and the original v1 hash.
+	// A retired receipt must block the key without rewriting its resource.
 	legacy := testContent()
 	legacy.Type = objectentity.TypeWork
 	old, e := store.Create(ctx, r, objectOwner, "legacy-work-key-001", legacy)
 	if e != nil {
 		t.Fatal(e)
 	}
-	replay, e = service.Create(ctx, objectOwner, r.ID, "legacy-work-key-001", legacy)
-	if e != nil || replay.ID != old.ID || replay.CompletedQuantity != "" {
-		t.Fatal("legacy receipt", replay, e)
+	receiptRef := store.repositoryRef(r.ID).Collection("objectCreationReceipts").Doc(firestorekey.JSONDigest([]string{objectOwner, "legacy-work-key-001"}))
+	if _, e := receiptRef.Update(ctx, []firestore.Update{{Path: "schemaVersion", Value: 1}}); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = service.Create(ctx, objectOwner, r.ID, "legacy-work-key-001", legacy); !errors.Is(e, objectentity.ErrUnavailable) {
+		t.Fatal("retired receipt", e)
 	}
 	read, e := service.Get(ctx, objectOwner, r.ID, old.ID)
 	if e != nil || read.CompletedQuantity != "" {

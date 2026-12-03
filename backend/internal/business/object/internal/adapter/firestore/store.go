@@ -237,7 +237,7 @@ func (s *Store) Create(ctx context.Context, r repository.ContentScope, actor, ke
 	ref := parent.Collection("objects").Doc(id)
 	// Unnumbered Object receipts use their own namespace; no counter or number allocation.
 	rec := parent.Collection("objectCreationReceipts").Doc(firestorekey.JSONDigest([]string{actor, key}))
-	payload := creationHash(c)
+	payload := firestorekey.JSONDigest(c)
 	err = s.Client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		result = objectentity.Object{}
 		if e := s.requireRepositoryWriteAccess(tx, r, actor); e != nil {
@@ -252,7 +252,7 @@ func (s *Store) Create(ctx context.Context, r repository.ContentScope, actor, ke
 			if e = prior.DataTo(&old); e != nil {
 				return e
 			}
-			if old.SchemaVersion != 1 || !objectentity.ValidID(old.ID) || len(old.PayloadHash) != 64 {
+			if old.SchemaVersion != 2 || !objectentity.ValidID(old.ID) || len(old.PayloadHash) != 64 {
 				return objectentity.ErrUnavailable
 			}
 			if old.PayloadHash != payload {
@@ -282,7 +282,7 @@ func (s *Store) Create(ctx context.Context, r repository.ContentScope, actor, ke
 		if e = tx.Create(ref, encode(result)); e != nil {
 			return e
 		}
-		return tx.Create(rec, receipt{1, id, payload})
+		return tx.Create(rec, receipt{2, id, payload})
 	})
 	if err != nil {
 		return objectentity.Object{}, err
@@ -362,39 +362,6 @@ func (s *Store) validateSpace(tx *firestore.Transaction, parent *firestore.Docum
 		return objectentity.ErrInput
 	}
 	return nil
-}
-
-// Preserve immutable v1 receipts for every legacy input; progress uses a new intent shape.
-func creationHash(c objectentity.Content) string {
-	if c.ParentID != "" {
-		parentID := c.ParentID
-		c.ParentID = ""
-		return firestorekey.JSONDigest(struct {
-			Version               int
-			ContentHash, ParentID string
-		}{4, creationHash(c), parentID})
-	}
-	if c.SpaceID != "" {
-		spaceID := c.SpaceID
-		c.SpaceID = ""
-		return firestorekey.JSONDigest(struct {
-			Version              int
-			ContentHash, SpaceID string
-		}{3, creationHash(c), spaceID})
-	}
-	type legacyContent struct{ Name, Description, Type, Quantity, Unit, SourceDocument, SourceRevision, SourceItemNo, SourcePages, MaterialCode string }
-	old := legacyContent{c.Name, c.Description, c.Type, c.Quantity, c.Unit, c.SourceDocument, c.SourceRevision, c.SourceItemNo, c.SourcePages, c.MaterialCode}
-	if c.CompletedQuantity == "" || (c.Type == objectentity.TypeWork && c.CompletedQuantity == "0") {
-		return firestorekey.JSONDigest(struct {
-			Version int
-			Content legacyContent
-		}{1, old})
-	}
-	return firestorekey.JSONDigest(struct {
-		Version           int
-		Content           legacyContent
-		CompletedQuantity string
-	}{2, old, c.CompletedQuantity})
 }
 
 func quantityEventID(rev event.Revision) string {

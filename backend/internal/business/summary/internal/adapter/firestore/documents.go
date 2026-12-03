@@ -41,7 +41,7 @@ type jobDocument struct {
 	Lease                                       string
 	// Sources contain identifiers only; no additional copy of chat content.
 	Sources     []string
-	SourceEdits []int64 // Positional versions of Sources; nil for legacy results.
+	SourceEdits []int64 // Positional versions of the selected messages.
 }
 
 func decodeJob(snap *firestore.DocumentSnapshot, target *summaryentity.Job) error {
@@ -52,6 +52,17 @@ func decodeJob(snap *firestore.DocumentSnapshot, target *summaryentity.Job) erro
 	group := snap.Ref.Parent.Parent
 	if group == nil || value.ID != snap.Ref.ID || value.GroupID == "" || strings.Contains(value.GroupID, "/") || group.ID != firestorekey.Encode(value.GroupID) {
 		return errors.New("summary job identity mismatch")
+	}
+	if value.Result != "" {
+		// Firestore decodes an empty array into a nil Go slice. Check the persisted
+		// type so a valid empty summary remains distinct from a missing proof.
+		raw, err := snap.DataAt("SourceEdits")
+		if _, ok := raw.([]any); err != nil || !ok || len(value.Sources) != len(value.SourceEdits) {
+			return errors.New("summary result missing source versions")
+		}
+		if value.SourceEdits == nil {
+			value.SourceEdits = []int64{}
+		}
 	}
 	*target = summaryentity.Job(value)
 	return nil
