@@ -10,7 +10,6 @@ func NavigationActions() []navigation.PrivateAction {
 	return []navigation.PrivateAction{
 		{Action: "clock-in", Reply: "請在上班的群組輸入「打卡」，再選擇「上班」。"},
 		{Action: "support", Reply: supportReply},
-		{Action: "transfer", Reply: supportReply},
 		{Action: "clock-out", Reply: "請在要結束班次的原群組輸入「打卡」，再選擇「下班」。可在這裡輸入「出勤紀錄」查詢本人紀錄。"},
 	}
 }

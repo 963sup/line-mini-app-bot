@@ -9,7 +9,6 @@ import (
 
 func redirectMiniAppPath(w http.ResponseWriter, r *http.Request, path string) {
 	query := r.URL.Query()
-	query.Del("tab")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	target := path
@@ -75,28 +74,11 @@ func serveMiniApp(w http.ResponseWriter, r *http.Request) {
 		} else if query.Has("launch") || query.Has("liff.state") {
 			page = "miniapp/punch.html"
 		}
-	case "/miniapp/history":
-		redirectMiniAppPath(w, r, "/miniapp/attendance")
-		return
 	case "/project-overview":
 		page = "project-overview.html"
 	case "/repository-overview":
 		page = "repository-overview.html"
-	case "/miniapp/attendance":
-		if tab := r.URL.Query().Get("tab"); tab != "" {
-			path := map[string]string{
-				"history":    "/miniapp/attendance",
-				"leave":      "/miniapp/leave",
-				"correction": "/miniapp/correction",
-				"review":     "/miniapp/review",
-			}[tab]
-			if path != "" {
-				redirectMiniAppPath(w, r, path)
-				return
-			}
-		}
-		page = "miniapp/attendance.html"
-	case "/miniapp/leave", "/miniapp/missing-punch", "/miniapp/correction", "/miniapp/review", "/miniapp/document-recognition", "/miniapp/object-templates", "/miniapp/pdf-text-extraction", "/miniapp/weather", "/miniapp/punch", "/miniapp/repositories", "/miniapp/projects", "/miniapp/explore", "/miniapp/dashboard", "/miniapp/feed":
+	case "/miniapp/attendance", "/miniapp/leave", "/miniapp/missing-punch", "/miniapp/correction", "/miniapp/review", "/miniapp/document-recognition", "/miniapp/object-templates", "/miniapp/pdf-text-extraction", "/miniapp/weather", "/miniapp/punch", "/miniapp/repositories", "/miniapp/projects", "/miniapp/explore", "/miniapp/dashboard", "/miniapp/feed":
 		page = strings.TrimPrefix(r.URL.Path, "/") + ".html"
 	default:
 		if !repositoryPath.MatchString(r.URL.Path) {
@@ -128,7 +110,7 @@ func Register(mux *http.ServeMux) error {
 	}
 	mux.HandleFunc("GET /project-overview", serveMiniApp)
 	mux.HandleFunc("GET /repository-overview", serveMiniApp)
-	for _, route := range []string{"/miniapp/document-recognition", "/miniapp/object-templates", "/miniapp/pdf-text-extraction", "/miniapp/weather", "/miniapp", "/miniapp/attendance", "/miniapp/history", "/miniapp/missing-punch", "/miniapp/correction", "/miniapp/review", "/miniapp/punch", "/miniapp/leave", "/miniapp/repositories", "/miniapp/projects", "/miniapp/explore", "/miniapp/dashboard", "/miniapp/feed"} {
+	for _, route := range []string{"/miniapp/document-recognition", "/miniapp/object-templates", "/miniapp/pdf-text-extraction", "/miniapp/weather", "/miniapp", "/miniapp/attendance", "/miniapp/missing-punch", "/miniapp/correction", "/miniapp/review", "/miniapp/punch", "/miniapp/leave", "/miniapp/repositories", "/miniapp/projects", "/miniapp/explore", "/miniapp/dashboard", "/miniapp/feed"} {
 		mux.HandleFunc("GET "+route, serveMiniApp)
 	}
 	for _, owner := range []string{"u", "o"} {

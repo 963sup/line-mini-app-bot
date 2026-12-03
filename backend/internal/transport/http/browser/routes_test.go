@@ -79,7 +79,7 @@ func TestDocumentRecognitionToolRoute(t *testing.T) {
 	}
 }
 
-func TestLegacyAttendanceLinksPreserveQuery(t *testing.T) {
+func TestAttendanceLaunchLinksPreserveQuery(t *testing.T) {
 	mux := http.NewServeMux()
 	if err := Register(mux); err != nil {
 		t.Fatal(err)
@@ -88,10 +88,6 @@ func TestLegacyAttendanceLinksPreserveQuery(t *testing.T) {
 		"/miniapp?menu=missing-punch":                          "/miniapp/missing-punch",
 		"/miniapp?menu=review":                                 "/miniapp/review",
 		"/miniapp?liff.state=%3Fmenu%3Dattendance%26group%3Dg": "/miniapp/attendance?attendanceGroup=g&liff.state=%3Fmenu%3Dattendance%26group%3Dg",
-		"/miniapp/history?month=2026-11":                       "/miniapp/attendance?month=2026-11",
-		"/miniapp/attendance?tab=correction&group=g":           "/miniapp/correction?group=g",
-		"/miniapp/attendance?tab=review&id=r":                  "/miniapp/review?id=r",
-		"/miniapp/attendance?tab=leave&leave=token":            "/miniapp/leave?leave=token",
 		"/miniapp?liff.state=%3Fleave%3Dtoken":                 "/miniapp/leave?liff.state=%3Fleave%3Dtoken",
 	} {
 		recorder := httptest.NewRecorder()
