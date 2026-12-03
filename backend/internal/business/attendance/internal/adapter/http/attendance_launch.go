@@ -79,7 +79,7 @@ func (bot *Attendance) requireGroupMember(w http.ResponseWriter, ctx context.Con
 		return true
 	}
 	if err == nil {
-		httptransport.WriteAPIError(w, 403, "not_member", "無法確認你是此群組成員。")
+		httptransport.WriteRequestError(w, 403, "not_member", "無法確認你是此群組成員。", false)
 	} else {
 		httptransport.WriteAPIError(w, 503, "unavailable", "暫時無法確認群組身分，未送出申請。")
 	}

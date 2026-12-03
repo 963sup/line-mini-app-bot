@@ -119,7 +119,7 @@ export function AttendanceLeaveView() {
             loadLeaveHistory();
             return;
           }
-          if (!uncertain && rejectedAttempt(error, [])) {
+          if (!uncertain && rejectedAttempt(error)) {
             setUncertain(false);
             setStatus(errorMessage(error));
             return;

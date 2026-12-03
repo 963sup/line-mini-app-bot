@@ -247,7 +247,7 @@ test("template validation rejection unlocks editing and permits a corrected requ
     tries++;
     if (tries === 1)
       return Response.json(
-        { error: { code: "invalid_input", message: "範本無效" } },
+        { error: { code: "invalid_input", message: "範本無效", retrySameRequest: false } },
         { status: 400 },
       );
     return Response.json(snapshot);
@@ -634,7 +634,7 @@ test("a stale personal revision reloads the library before editing the latest ve
     submitted.push(body.baseVersion);
     if (body.baseVersion !== currentVersion)
       return Response.json(
-        { error: { code: "version_conflict", message: "範本已有新版" } },
+        { error: { code: "version_conflict", message: "範本已有新版", retrySameRequest: false } },
         { status: 409 },
       );
     return Response.json({

@@ -533,7 +533,7 @@ test("child pencil opens a fresh inline editor; failure retains draft and cancel
     if (request.method === "PATCH") {
       writes++;
       return Response.json(
-        { error: { code: "version_conflict", message: "版本衝突" } },
+        { error: { code: "version_conflict", message: "版本衝突", retrySameRequest: false } },
         { status: 409 },
       );
     }

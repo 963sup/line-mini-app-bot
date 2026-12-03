@@ -47,7 +47,7 @@ export function ResourceAction({
             writing.current = false;
             setBusy(false);
             const response = error as { httpStatus?: number } | undefined;
-            const uncertain = retry || !rejectedAttempt(error, ["conflict", "not_configured"]);
+            const uncertain = retry || !rejectedAttempt(error);
             if (!uncertain) pending.current = null;
             setRetry(uncertain);
             setMessage(errorMessage(error) + (uncertain ? " 結果待確認，請重試原操作。" : ""));

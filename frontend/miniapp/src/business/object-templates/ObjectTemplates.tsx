@@ -170,8 +170,7 @@ export function ObjectTemplates({ onApplied }: Props) {
     const failed = (error: unknown) => {
       lock.current = false;
       setBusy(false);
-      const rejected =
-        !wasUnknown && rejectedAttempt(error, ["idempotency_conflict", "version_conflict"]);
+      const rejected = !wasUnknown && rejectedAttempt(error);
       if (rejected) {
         setUncertain(false);
         guard.block(false);

@@ -15,7 +15,7 @@ func ReadJSON(w http.ResponseWriter, r *http.Request, target any, invalidMessage
 	d := json.NewDecoder(r.Body)
 	d.DisallowUnknownFields()
 	if d.Decode(target) != nil || d.Decode(new(any)) != io.EOF {
-		WriteAPIError(w, http.StatusBadRequest, "invalid_input", invalidMessage)
+		WriteRequestError(w, http.StatusBadRequest, "invalid_input", invalidMessage, false)
 		return false
 	}
 	return true

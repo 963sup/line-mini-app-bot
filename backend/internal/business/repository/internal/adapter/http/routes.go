@@ -351,13 +351,13 @@ func writeError(w http.ResponseWriter, err error) bool {
 	case errors.Is(err, repositoryentity.ErrCursor):
 		httptransport.WriteServiceError(w, 400, "invalid_cursor", "分頁已失效，請重新查詢。", err)
 	case errors.Is(err, repositoryentity.ErrInput):
-		httptransport.WriteServiceError(w, 400, "invalid_input", "儲存庫操作內容無效。", err)
+		httptransport.WriteResourceError(w, 400, "invalid_input", "儲存庫操作內容無效。", err, false)
 	case errors.Is(err, repositoryentity.ErrInvitationRequired):
 		httptransport.WriteServiceError(w, 409, "invitation_required", "請使用具名邀請，待對方接受後開通庫權。", err)
 	case errors.Is(err, repositoryentity.ErrSlugTaken):
 		httptransport.WriteResourceError(w, 409, "repository_slug_taken", "此擁有者已使用這個網址名稱。", err, false)
 	case errors.Is(err, repositoryentity.ErrConflict):
-		httptransport.WriteServiceError(w, 409, "conflict", "空間資料已更新，請重新載入。", err)
+		httptransport.WriteResourceError(w, 409, "conflict", "空間資料已更新，請重新載入。", err, false)
 	default:
 		httptransport.WriteServiceError(w, 503, "unavailable", "暫時無法讀取空間，請重試。", err)
 	}

@@ -143,10 +143,7 @@ export function RepositoryLabelsView({
         lock.current = false;
         setBusy(false);
         const code = (error as { code?: string })?.code;
-        if (
-          !wasUnknown &&
-          rejectedAttempt(error, ["name_conflict", "idempotency_conflict", "version_conflict"])
-        ) {
+        if (!wasUnknown && rejectedAttempt(error)) {
           setUncertain(false);
           guard.block(false);
         }

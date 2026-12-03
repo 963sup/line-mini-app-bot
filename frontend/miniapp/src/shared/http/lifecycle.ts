@@ -24,18 +24,10 @@ export function untilAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise
     );
   });
 }
-// New servers supply recovery guidance. Preserve each older endpoint's error contract during rollout.
-export function rejectedAttempt(
-  error: unknown,
-  legacyConflicts: readonly string[] = ["idempotency_conflict"],
-): boolean {
+// Only a definitive rejection of this attempt permits a different payload or key.
+export function rejectedAttempt(error: unknown): boolean {
   const detail = error as Partial<components["schemas"]["APIError"]["error"]> | null;
-  if (typeof detail?.retrySameRequest === "boolean") return !detail.retrySameRequest;
-  return (
-    !!detail?.code &&
-    (["invalid_input", "forbidden", "not_found"].includes(detail.code) ||
-      legacyConflicts.includes(detail.code))
-  );
+  return detail?.retrySameRequest === false;
 }
 
 export function isTemporaryReadError(error: unknown): boolean {

@@ -197,7 +197,7 @@ export function RepositoryWikiView({
       (e) => {
         lock.current = false;
         const { code, conflictReason } = e as { code?: string; conflictReason?: string };
-        const unknown = uncertain || !rejectedAttempt(e, ["conflict"]);
+        const unknown = uncertain || !rejectedAttempt(e);
         guard.block(unknown);
         setUncertain(unknown);
         setCompare(

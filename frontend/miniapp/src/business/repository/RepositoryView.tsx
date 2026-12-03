@@ -133,7 +133,7 @@ function AddressEditor({
       },
       (error) => {
         setBusy(false);
-        const unknown = !rejectedAttempt(error, ["invalid_input", "conflict"]);
+        const unknown = !rejectedAttempt(error);
         setUncertain(unknown);
         guard.block(unknown);
         setStatus(

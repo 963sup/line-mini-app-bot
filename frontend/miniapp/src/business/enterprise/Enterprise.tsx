@@ -147,9 +147,7 @@ export function Enterprise({
             (e) => {
               writing.current = false;
               setBusy(false);
-              const unknown =
-                (retry && kind !== "membership") ||
-                !rejectedAttempt(e, ["conflict", "not_configured"]);
+              const unknown = (retry && kind !== "membership") || !rejectedAttempt(e);
               if (unknown) setPending({ kind, value, change });
               if (kind === "membership" && !unknown) {
                 setPending(undefined);

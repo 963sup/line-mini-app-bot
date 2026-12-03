@@ -156,7 +156,7 @@ export function AttendanceCorrectionsView({ mode }: { mode: Mode }) {
               c.POST("/api/v1/attendance/corrections", {
                 signal: s,
                 body,
-                headers: { "Idempotency-Key": key },
+                params: { header: { "Idempotency-Key": key } },
               }),
             { signal },
           ),
@@ -170,13 +170,7 @@ export function AttendanceCorrectionsView({ mode }: { mode: Mode }) {
         (error) => {
           lock.current = false;
           setBusy(false);
-          const unknown =
-            retry ||
-            !rejectedAttempt(error, [
-              "invalid_correction",
-              "invalid_idempotency_key",
-              "not_member",
-            ]);
+          const unknown = retry || !rejectedAttempt(error);
           if (!unknown) attempt.current = null;
           setUncertain(unknown);
           setStatus(errorMessage(error) + " 結果未確認時，請保留本頁並以相同內容重試。");

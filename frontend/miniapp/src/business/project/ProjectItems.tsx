@@ -413,7 +413,7 @@ export function ProjectItems({
       (error) => {
         lock.current = false;
         setBusy(false);
-        const rejected = rejectedAttempt(error, ["version_conflict", "conflict"]);
+        const rejected = rejectedAttempt(error);
         if (rejected && !wasUnknown) {
           pending.current = null;
           block(false);

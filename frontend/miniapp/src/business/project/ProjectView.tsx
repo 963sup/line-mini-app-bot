@@ -391,7 +391,7 @@ export function ProjectView({
       (error) => {
         lock.current = false;
         setBusy(false);
-        const rejected = rejectedAttempt(error, ["version_conflict", "conflict"]);
+        const rejected = rejectedAttempt(error);
         if (rejected && (error as { code?: string })?.code === "invalid_input") {
           block(false);
           setStatus(errorMessage(error));
