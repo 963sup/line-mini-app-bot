@@ -237,8 +237,13 @@ function View({
                       </p>
                     )}
                     {item.reference?.type === "repository" && (
-                      <Button asChild variant="link" className="self-start">
-                        <a href={"/miniapp/repositories?selected=" + item.reference.id}>儲存庫</a>
+                      <Button
+                        nativeButton={false}
+                        render={<a href={"/miniapp/repositories?selected=" + item.reference.id} />}
+                        variant="link"
+                        className="self-start"
+                      >
+                        儲存庫
                       </Button>
                     )}
                   </ItemContent>
@@ -256,15 +261,20 @@ function View({
       ))}
       {detail && j.repositoryId && <CopyJournalLink id={j.id} repositoryId={j.repositoryId} />}
       {!detail && (
-        <Button asChild variant="outline" className="self-start">
-          <a
-            href={
-              "/miniapp/feed?" +
-              new URLSearchParams({ journalId: j.id, ...(repositoryId ? { repositoryId } : {}) })
-            }
-          >
-            查看原文
-          </a>
+        <Button
+          nativeButton={false}
+          render={
+            <a
+              href={
+                "/miniapp/feed?" +
+                new URLSearchParams({ journalId: j.id, ...(repositoryId ? { repositoryId } : {}) })
+              }
+            />
+          }
+          variant="outline"
+          className="self-start"
+        >
+          查看原文
         </Button>
       )}
     </PagePanel>
@@ -273,21 +283,29 @@ function View({
     <div className="flex min-w-0 flex-col gap-4">
       <PagePanel heading={dashboard ? "工程概況" : repositoryId ? "動態" : "工作牆"}>
         {detail ? (
-          <Button asChild variant="outline" className="self-start">
-            <a
-              href={
-                "/miniapp/feed" +
-                (repositoryId ? "?repositoryId=" + encodeURIComponent(repositoryId) : "")
-              }
-            >
-              返回日誌
-            </a>
+          <Button
+            nativeButton={false}
+            render={
+              <a
+                href={
+                  "/miniapp/feed" +
+                  (repositoryId ? "?repositoryId=" + encodeURIComponent(repositoryId) : "")
+                }
+              />
+            }
+            variant="outline"
+            className="self-start"
+          >
+            返回日誌
           </Button>
         ) : repositoryId ? (
-          <Button asChild>
-            <a href={"/miniapp/feed?" + new URLSearchParams({ repositoryId, compose: "1" })}>
-              寫日誌
-            </a>
+          <Button
+            nativeButton={false}
+            render={
+              <a href={"/miniapp/feed?" + new URLSearchParams({ repositoryId, compose: "1" })} />
+            }
+          >
+            寫日誌
           </Button>
         ) : null}
         <FieldGroup>

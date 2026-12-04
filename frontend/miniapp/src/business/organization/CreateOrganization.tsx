@@ -121,7 +121,7 @@ export function CreateOrganization({ actor }: { actor: string }) {
           </Button>
         </>
       ) : (
-        <Button disabled={!ready || busy || !name.trim()}>
+        <Button type="submit" disabled={!ready || busy || !name.trim()}>
           {command ? "重試建立組織" : "確認建立組織"}
         </Button>
       )}

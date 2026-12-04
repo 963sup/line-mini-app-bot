@@ -67,7 +67,9 @@ export function ArchiveEditor({
           輸入完整名稱 {fullName} 以確認
           <Input name="fullName" required autoComplete="off" />
         </label>
-        <Button disabled={busy}>{action}</Button>
+        <Button type="submit" disabled={busy}>
+          {action}
+        </Button>
         {message && <p role="status">{message}</p>}
       </form>
     </PagePanel>

@@ -466,8 +466,12 @@ export function ComposeView({
               <AlertDescription>
                 {error}
                 {repositoryId && (
-                  <Button asChild variant="outline">
-                    <a href="/miniapp/feed?compose=1">改選儲存庫</a>
+                  <Button
+                    nativeButton={false}
+                    render={<a href="/miniapp/feed?compose=1" />}
+                    variant="outline"
+                  >
+                    改選儲存庫
                   </Button>
                 )}
                 <Button type="button" variant="outline" onClick={() => retry((value) => value + 1)}>

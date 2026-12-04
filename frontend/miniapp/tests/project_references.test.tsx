@@ -233,7 +233,7 @@ test("reference source-kind change synchronously invalidates old selected source
       (node) => node.textContent === "加入專案",
     )!;
     await act(async () => {
-      document.querySelector<HTMLButtonElement>('[role="radio"][value="discussion"]')!.click();
+      document.querySelector<HTMLButtonElement>('[role="radio"][aria-label="討論"]')!.click();
       add.click();
       await flush();
     });

@@ -81,14 +81,17 @@ export function AppFrame({
       <SidebarInset className="min-w-0 bg-muted">
         <header className="z-20 flex min-h-14 items-center gap-2 border-b bg-background px-3 max-md:sticky max-md:top-0 sm:gap-3 sm:px-6">
           <NavigationTrigger />
-          <Separator orientation="vertical" className="data-[orientation=vertical]:h-4" />
+          <Separator orientation="vertical" className="data-vertical:h-4" />
           <Breadcrumb aria-label="頁面導覽">
             <BreadcrumbList>
               {(workflow !== "home" || title !== "首頁") && (
                 <>
                   <BreadcrumbItem>
-                    <BreadcrumbLink asChild className="inline-flex min-h-11 items-center">
-                      <Link href="/miniapp">首頁</Link>
+                    <BreadcrumbLink
+                      render={<Link href="/miniapp" />}
+                      className="inline-flex min-h-11 items-center"
+                    >
+                      首頁
                     </BreadcrumbLink>
                   </BreadcrumbItem>
                   <BreadcrumbSeparator />
@@ -97,8 +100,11 @@ export function AppFrame({
               {trail?.map((item) => (
                 <React.Fragment key={item.href}>
                   <BreadcrumbItem>
-                    <BreadcrumbLink asChild className="inline-flex min-h-11 items-center">
-                      <Link href={item.href}>{item.name}</Link>
+                    <BreadcrumbLink
+                      render={<Link href={item.href} />}
+                      className="inline-flex min-h-11 items-center"
+                    >
+                      {item.name}
                     </BreadcrumbLink>
                   </BreadcrumbItem>
                   <BreadcrumbSeparator />

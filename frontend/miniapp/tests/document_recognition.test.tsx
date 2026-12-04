@@ -93,7 +93,7 @@ test("batch import only retries unknown selected rows with their original keys",
       input.dispatchEvent(new window.Event("change", { bubbles: true }));
     });
     await f.click("辨識候選");
-    const all = document.querySelector<HTMLButtonElement>('button[role="checkbox"]')!;
+    const all = document.querySelector<HTMLElement>('[role="checkbox"]')!;
     const confirm = () =>
       [...document.querySelectorAll("button")].find((b) => b.textContent?.startsWith("確認匯入"))!;
     assert.equal(confirm().disabled, true);
@@ -102,7 +102,9 @@ test("batch import only retries unknown selected rows with their original keys",
     await act(async () => all.click());
     assert.equal(confirm().disabled, true);
     await act(async () => {
-      const boxes = document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+      const boxes = document.querySelectorAll<HTMLInputElement>(
+        'input[type="checkbox"]:not([aria-hidden="true"])',
+      );
       boxes[0].click();
       boxes[1].click();
     });

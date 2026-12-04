@@ -177,21 +177,25 @@ export function AttendanceRecordsView() {
                           : ""}
                 </TableCell>
                 <TableCell>
-                  <Button asChild variant="link">
-                    <a
-                      href={
-                        (taiwan(record.ClockInAt) && taiwan(record.ClockOutAt)
-                          ? "/miniapp/correction?"
-                          : "/miniapp/missing-punch?") +
-                        new URLSearchParams({
-                          group: record.GroupID,
-                          month,
-                          record: record.RecordID,
-                        })
-                      }
-                    >
-                      {taiwan(record.ClockInAt) && taiwan(record.ClockOutAt) ? "更正" : "補卡"}
-                    </a>
+                  <Button
+                    nativeButton={false}
+                    render={
+                      <a
+                        href={
+                          (taiwan(record.ClockInAt) && taiwan(record.ClockOutAt)
+                            ? "/miniapp/correction?"
+                            : "/miniapp/missing-punch?") +
+                          new URLSearchParams({
+                            group: record.GroupID,
+                            month,
+                            record: record.RecordID,
+                          })
+                        }
+                      />
+                    }
+                    variant="link"
+                  >
+                    {taiwan(record.ClockInAt) && taiwan(record.ClockOutAt) ? "更正" : "補卡"}
                   </Button>
                 </TableCell>
               </TableRow>

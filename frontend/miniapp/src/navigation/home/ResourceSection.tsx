@@ -205,7 +205,7 @@ export function ResourceSection({ section, group }: { section: string; group: st
               pattern={kind === "repository" ? "[a-f0-9]{32}" : "[a-f0-9-]{36}"}
             />
           </FormField>
-          <Button>開啟資源</Button>
+          <Button type="submit">開啟資源</Button>
         </form>
         <details>
           <summary>建立新儲存庫</summary>

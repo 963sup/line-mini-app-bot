@@ -207,7 +207,7 @@ export function TeamManagement({
               pattern="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
             />
           </FormField>
-          <Button>開啟成員名單</Button>
+          <Button type="submit">開啟成員名單</Button>
         </form>
         {peopleTeam && <TeamPeople key={peopleTeam} teamId={peopleTeam} />}
       </details>

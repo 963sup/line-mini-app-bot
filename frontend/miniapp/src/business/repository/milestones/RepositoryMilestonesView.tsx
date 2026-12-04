@@ -1,4 +1,4 @@
-import { Progress } from "./MilestoneProgress";
+import { Progress } from "@/shared/ui/progress";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRepositoryGuard } from "../NavigationGuard";
 import { useDiscardChanges } from "@/shared/useDiscardChanges";

@@ -37,21 +37,19 @@ export function NavProjects({
           {projects.map((item) => (
             <SidebarMenuItem key={item.name}>
               <SidebarMenuButton
-                asChild
+                render={<a href={item.url} aria-current={item.isActive ? "page" : undefined} />}
                 isActive={item.isActive}
                 onClick={() => setOpenMobile(false)}
               >
-                <a href={item.url} aria-current={item.isActive ? "page" : undefined}>
-                  <item.icon aria-hidden="true" />
-                  <span>{item.name}</span>
-                </a>
+                <item.icon aria-hidden="true" />
+                <span>{item.name}</span>
               </SidebarMenuButton>
               <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <SidebarMenuAction showOnHover aria-label={item.name + "選項"}>
-                    <MoreHorizontal />
-                    <span className="sr-only">更多</span>
-                  </SidebarMenuAction>
+                <DropdownMenuTrigger
+                  render={<SidebarMenuAction showOnHover aria-label={item.name + "選項"} />}
+                >
+                  <MoreHorizontal />
+                  <span className="sr-only">更多</span>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
                   className="w-48 rounded-lg"
@@ -59,11 +57,11 @@ export function NavProjects({
                   align={isMobile ? "end" : "start"}
                 >
                   <DropdownMenuGroup>
-                    <DropdownMenuItem asChild>
-                      <a href={item.url} target="_blank" rel="noopener noreferrer">
-                        <ExternalLink />
-                        <span>在新分頁開啟</span>
-                      </a>
+                    <DropdownMenuItem
+                      render={<a href={item.url} target="_blank" rel="noopener noreferrer" />}
+                    >
+                      <ExternalLink />
+                      <span>在新分頁開啟</span>
                     </DropdownMenuItem>
                   </DropdownMenuGroup>
                 </DropdownMenuContent>

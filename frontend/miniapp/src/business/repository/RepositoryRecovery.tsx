@@ -119,7 +119,9 @@ export function RepositoryRecovery({ actor, open }: { actor: string; open: (id: 
             }}
           />
         </FormField>
-        <Button disabled={busy}>查詢可還原的儲存庫</Button>
+        <Button type="submit" disabled={busy}>
+          查詢可還原的儲存庫
+        </Button>
       </form>
       {message && <p role="status">{message}</p>}
       {page?.length === 0 && <p>目前沒有可還原的儲存庫。</p>}

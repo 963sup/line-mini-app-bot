@@ -118,7 +118,7 @@ for (const width of [1024, 375])
       await act(async () => {
         document
           .querySelector<HTMLElement>('[aria-label="身分選單"]')!
-          .dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+          .dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
         await flush();
       });
     };
@@ -195,7 +195,7 @@ for (const width of [1024, 375])
       await act(async () => {
         document
           .querySelector<HTMLElement>('[aria-label="切換組織"]')!
-          .dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+          .dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
         await flush();
       });
       assert.ok(document.querySelector('a[href="/miniapp?enterprise=hq"]'));
@@ -382,7 +382,7 @@ test("changing organizations keeps the authenticated context across Next.js page
   await act(async () => {
     document
       .querySelector('[aria-label="切換組織"]')!
-      .dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      .dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
     await flush();
   });
   assert.equal(writes, 0);
@@ -401,7 +401,7 @@ test("changing organizations keeps the authenticated context across Next.js page
   await act(async () => {
     document
       .querySelector('[aria-label="切換組織"]')!
-      .dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      .dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
     await flush();
   });
   assert.doesNotMatch(

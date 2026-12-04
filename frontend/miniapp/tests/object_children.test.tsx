@@ -140,7 +140,7 @@ async function fixture(
       await act(async () => {
         document
           .querySelector<HTMLElement>('[aria-label="身分選單"]')!
-          .dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+          .dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
         await flush();
       });
       await act(async () => {
@@ -485,7 +485,7 @@ for (const first of ["child", "parent"])
       );
       if (first === "parent") assert.ok(document.querySelector("[role=alertdialog]"));
       if (first === "child") {
-        assert.equal(tab.disabled, true);
+        assert.equal(tab.getAttribute("aria-disabled") === "true", true);
         assert.match(document.body.textContent!, /重試原子物件建立請求/);
       }
     } finally {

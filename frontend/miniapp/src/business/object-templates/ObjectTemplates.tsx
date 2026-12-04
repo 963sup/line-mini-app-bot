@@ -417,20 +417,22 @@ export function ObjectTemplates({ onApplied }: Props) {
                         style={{ marginInlineStart: Math.min(depth, 6) * 16 }}
                         className="py-1"
                       >
-                        <CollapsibleTrigger asChild>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            className="h-auto min-h-11 w-full justify-between gap-3 whitespace-normal text-start"
-                          >
-                            <span>{node.name || "未命名物件"}</span>
-                            <span className="flex shrink-0 items-center gap-2 text-muted-foreground">
-                              {removed
-                                ? "本次不建立"
-                                : [node.quantity, node.unit].filter(Boolean).join(" ")}
-                              <ChevronDown aria-hidden="true" />
-                            </span>
-                          </Button>
+                        <CollapsibleTrigger
+                          render={
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              className="h-auto min-h-11 w-full justify-between gap-3 whitespace-normal text-start"
+                            />
+                          }
+                        >
+                          <span>{node.name || "未命名物件"}</span>
+                          <span className="flex shrink-0 items-center gap-2 text-muted-foreground">
+                            {removed
+                              ? "本次不建立"
+                              : [node.quantity, node.unit].filter(Boolean).join(" ")}
+                            <ChevronDown aria-hidden="true" />
+                          </span>
                         </CollapsibleTrigger>
                         <CollapsibleContent>
                           <FieldSet className="px-2 pb-4">
@@ -646,16 +648,18 @@ export function ObjectTemplates({ onApplied }: Props) {
                               )}
 
                               {creating && node.parentId ? (
-                                <CollapsibleTrigger asChild>
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    aria-label="工項設定"
-                                    title="工項設定"
-                                  >
-                                    <Ellipsis />
-                                  </Button>
+                                <CollapsibleTrigger
+                                  render={
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon-sm"
+                                      aria-label="工項設定"
+                                      title="工項設定"
+                                    />
+                                  }
+                                >
+                                  <Ellipsis />
                                 </CollapsibleTrigger>
                               ) : (
                                 <span className="size-8 shrink-0" />

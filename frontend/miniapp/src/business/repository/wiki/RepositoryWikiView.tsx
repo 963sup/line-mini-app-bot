@@ -242,14 +242,10 @@ export function RepositoryWikiView({
           <ItemGroup className="gap-3">
             {items.map((p) => (
               <div key={p.id} role="listitem">
-                <Item asChild variant="outline">
-                  <a href={link(p.id)}>
-                    <ItemContent className="min-w-0">
-                      <ItemTitle className="max-w-full [overflow-wrap:anywhere]">
-                        {p.title}
-                      </ItemTitle>
-                    </ItemContent>
-                  </a>
+                <Item render={<a href={link(p.id)} />} variant="outline">
+                  <ItemContent className="min-w-0">
+                    <ItemTitle className="max-w-full [overflow-wrap:anywhere]">{p.title}</ItemTitle>
+                  </ItemContent>
                 </Item>
               </div>
             ))}
@@ -277,8 +273,8 @@ export function RepositoryWikiView({
             <Button variant="outline" disabled={busy} onClick={() => versions()}>
               版本歷史
             </Button>
-            <Button asChild variant="outline">
-              <a href={link(page.id)}>此頁永久連結</a>
+            <Button nativeButton={false} render={<a href={link(page.id)} />} variant="outline">
+              此頁永久連結
             </Button>
           </div>
           <ResourceChanges
@@ -289,7 +285,7 @@ export function RepositoryWikiView({
             version={page.version}
           />
           {history.length > 0 && (
-            <Accordion type="multiple" key={page.id}>
+            <Accordion multiple key={page.id}>
               {history.map((p) => (
                 <AccordionItem key={p.version} value={String(p.version)}>
                   <AccordionTrigger>
@@ -388,16 +384,18 @@ export function RepositoryWikiView({
             )}
             {page && (
               <Collapsible key={page.version}>
-                <CollapsibleTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-auto max-w-full whitespace-normal text-left"
-                  >
-                    <span className="min-w-0 break-words">
-                      對照第 {page.version} 版 · {page.title}
-                    </span>
-                  </Button>
+                <CollapsibleTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-auto max-w-full whitespace-normal text-left"
+                    />
+                  }
+                >
+                  <span className="min-w-0 break-words">
+                    對照第 {page.version} 版 · {page.title}
+                  </span>
                 </CollapsibleTrigger>
                 <CollapsibleContent>
                   <Markdown body={page.body} />

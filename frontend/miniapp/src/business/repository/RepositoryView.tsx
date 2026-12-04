@@ -324,7 +324,6 @@ function Content() {
             </div>
             <Tabs
               value={page}
-              activationMode="manual"
               onValueChange={(value) =>
                 guard.navigate(() => {
                   setInitialLocation(undefined);
@@ -333,8 +332,9 @@ function Content() {
               }
             >
               <TabsList
+                activateOnFocus={false}
                 aria-label="空間功能"
-                className="max-w-full flex-wrap justify-start group-data-[orientation=horizontal]/tabs:h-auto"
+                className="max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto"
               >
                 {navigation.map(({ key, title, icon: Icon }) => (
                   <TabsTrigger
@@ -377,24 +377,31 @@ function Content() {
                   </PagePanel>
                   <PagePanel heading="動態">
                     <div className="flex flex-wrap gap-2">
-                      <Button asChild>
-                        <a
-                          href={
-                            "/miniapp/feed?" +
-                            new URLSearchParams({ repositoryId: selected.id, compose: "1" })
-                          }
-                        >
-                          寫日誌
-                        </a>
+                      <Button
+                        nativeButton={false}
+                        render={
+                          <a
+                            href={
+                              "/miniapp/feed?" +
+                              new URLSearchParams({ repositoryId: selected.id, compose: "1" })
+                            }
+                          />
+                        }
+                      >
+                        寫日誌
                       </Button>
-                      <Button asChild variant="outline">
-                        <a
-                          href={
-                            "/miniapp/feed?" + new URLSearchParams({ repositoryId: selected.id })
-                          }
-                        >
-                          查看日誌
-                        </a>
+                      <Button
+                        nativeButton={false}
+                        render={
+                          <a
+                            href={
+                              "/miniapp/feed?" + new URLSearchParams({ repositoryId: selected.id })
+                            }
+                          />
+                        }
+                        variant="outline"
+                      >
+                        查看日誌
                       </Button>
                     </div>
                   </PagePanel>

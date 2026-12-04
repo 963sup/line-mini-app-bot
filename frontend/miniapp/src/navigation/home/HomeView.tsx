@@ -18,16 +18,14 @@ export function HomeView() {
         <ul className="grid gap-2 sm:grid-cols-2">
           {destinations.map(({ title, href, icon: Icon }) => (
             <li key={href}>
-              <Item asChild variant="outline" size="sm" className="min-h-11">
-                <Link href={href}>
-                  <ItemMedia className="text-muted-foreground">
-                    <Icon aria-hidden="true" />
-                  </ItemMedia>
-                  <ItemContent>
-                    <ItemTitle>{title}</ItemTitle>
-                  </ItemContent>
-                  <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
-                </Link>
+              <Item render={<Link href={href} />} variant="outline" size="sm" className="min-h-11">
+                <ItemMedia className="text-muted-foreground">
+                  <Icon aria-hidden="true" />
+                </ItemMedia>
+                <ItemContent>
+                  <ItemTitle>{title}</ItemTitle>
+                </ItemContent>
+                <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
               </Item>
             </li>
           ))}

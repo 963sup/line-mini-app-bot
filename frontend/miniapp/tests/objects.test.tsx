@@ -144,7 +144,12 @@ test("repository tab focus keeps the current panel until keyboard activation", a
     assert.equal(issues.getAttribute("aria-selected"), "false");
     assert.ok(!reads.some((path) => path.endsWith("/issues")));
     await act(async () => {
-      issues.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      if (
+        issues.dispatchEvent(
+          new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+        )
+      )
+        issues.click();
       await flush();
     });
     assert.equal(issues.getAttribute("aria-selected"), "true");
@@ -173,7 +178,12 @@ test("repository exposes Problems and Objects and retains an uncertain creation 
     await f.click("新增物件");
     await f.fill("物件名稱", "保留請求");
     await f.click("建立物件");
-    assert.equal(document.querySelector<HTMLButtonElement>('[aria-label="問題"]')!.disabled, true);
+    assert.equal(
+      document
+        .querySelector<HTMLButtonElement>('[aria-label="問題"]')!
+        .getAttribute("aria-disabled") === "true",
+      true,
+    );
     await f.click("問題");
     assert.match(document.body.textContent!, /重試原物件建立請求/);
     assert.equal(
@@ -286,9 +296,9 @@ test("object list displays five labeled lines and omits source item metadata", a
     assert.ok(item.querySelector(`[aria-label="在「${name}」下新增子物件"]`));
     assert.equal(item.querySelectorAll("button button").length, 0);
     assert.match(item.textContent!, /9007199254740993\.123456 SET/);
-    const lines = [
-      ...item.querySelectorAll('[data-slot="item-title"] button[data-variant="link"],p'),
-    ].map((node) => node.textContent);
+    const lines = [...item.querySelectorAll('[data-slot="item-title"] button .sr-only,p')].map(
+      (node) => node.textContent,
+    );
     assert.deepEqual(lines, [
       `名稱：${name}`,
       "數量：9007199254740993.123456 SET",
@@ -465,7 +475,7 @@ test("object editor stays in its row, cancel preserves a draft until confirmed, 
     assert.equal(document.activeElement?.textContent, "繼續編輯");
     const input = row.querySelector("input")!;
     async function continueEditing() {
-      // Radix restores focus from a timer after the dialog unmounts.
+      // The dialog restores focus from a timer after the dialog unmounts.
       await Promise.all([
         once(input, "focus", { signal: AbortSignal.timeout(2_000) }),
         f.click("繼續編輯"),

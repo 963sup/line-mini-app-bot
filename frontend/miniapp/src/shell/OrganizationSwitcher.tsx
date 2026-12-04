@@ -9,6 +9,7 @@ import {
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuItem,
   DropdownMenuRadioGroup,
@@ -24,14 +25,14 @@ export function OrganizationSwitcher() {
           <SidebarMenuButton
             size="lg"
             className="group-data-[collapsible=icon]:justify-center"
-            asChild
+            render={
+              <div role="status" aria-label="組織切換狀態" aria-busy={session?.busy ?? false} />
+            }
           >
-            <div role="status" aria-label="組織切換狀態" aria-busy={session?.busy ?? false}>
-              <Building2 aria-hidden="true" />
-              <span className="group-data-[collapsible=icon]:hidden">
-                {session?.busy ? "正在驗證身分…" : (session?.status ?? "尚未驗證身分")}
-              </span>
-            </div>
+            <Building2 aria-hidden="true" />
+            <span className="group-data-[collapsible=icon]:hidden">
+              {session?.busy ? "正在驗證身分…" : (session?.status ?? "尚未驗證身分")}
+            </span>
           </SidebarMenuButton>
         </SidebarMenuItem>
       </SidebarMenu>
@@ -71,22 +72,26 @@ function Switcher() {
       <SidebarMenuItem>
         {context?.canSwitch ? (
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <SidebarMenuButton
-                size="lg"
-                className="group-data-[collapsible=icon]:justify-center"
-                aria-label="切換組織"
-                disabled={saving}
-              >
-                {label}
-                <ChevronsUpDown
-                  className="ml-auto group-data-[collapsible=icon]:hidden"
-                  aria-hidden="true"
+            <DropdownMenuTrigger
+              render={
+                <SidebarMenuButton
+                  size="lg"
+                  className="group-data-[collapsible=icon]:justify-center"
+                  aria-label="切換組織"
+                  disabled={saving}
                 />
-              </SidebarMenuButton>
+              }
+            >
+              {label}
+              <ChevronsUpDown
+                className="ml-auto group-data-[collapsible=icon]:hidden"
+                aria-hidden="true"
+              />
             </DropdownMenuTrigger>
             <DropdownMenuContent side={isMobile ? "bottom" : "right"} align="start">
-              <DropdownMenuLabel>切換組織</DropdownMenuLabel>
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>切換組織</DropdownMenuLabel>
+              </DropdownMenuGroup>
               <DropdownMenuRadioGroup
                 value={context.selected?.organizationId}
                 onValueChange={(id) => select(id, onSelected)}
@@ -94,17 +99,19 @@ function Switcher() {
                 {context.groups.map((group) => (
                   <React.Fragment key={group.enterpriseId ?? "independent"}>
                     {group.enterpriseId ? (
-                      <DropdownMenuItem asChild>
-                        <Link
-                          href={
-                            "/miniapp?" +
-                            new URLSearchParams({
-                              enterprise: group.enterpriseId,
-                            })
-                          }
-                        >
-                          {group.label}
-                        </Link>
+                      <DropdownMenuItem
+                        render={
+                          <Link
+                            href={
+                              "/miniapp?" +
+                              new URLSearchParams({
+                                enterprise: group.enterpriseId,
+                              })
+                            }
+                          />
+                        }
+                      >
+                        {group.label}
                       </DropdownMenuItem>
                     ) : (
                       <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
@@ -123,41 +130,44 @@ function Switcher() {
           <SidebarMenuButton
             size="lg"
             className="group-data-[collapsible=icon]:justify-center"
-            asChild
+            render={
+              <Link
+                href={
+                  "/miniapp?" +
+                  new URLSearchParams({
+                    organization: context.selected.organizationId,
+                  })
+                }
+              />
+            }
           >
-            <Link
-              href={
-                "/miniapp?" +
-                new URLSearchParams({
-                  organization: context.selected.organizationId,
-                })
-              }
-            >
-              {label}
-            </Link>
+            {label}
           </SidebarMenuButton>
         ) : (
           <SidebarMenuButton
             size="lg"
             className="group-data-[collapsible=icon]:justify-center"
-            asChild
+            render={<div role="status" aria-busy={!context && !error} />}
           >
-            <div role="status" aria-busy={!context && !error}>
-              {label}
-            </div>
+            {label}
           </SidebarMenuButton>
         )}
         {context?.enterprises?.map((ent) => (
-          <SidebarMenuButton key={ent.id} className="group-data-[collapsible=icon]:hidden" asChild>
-            <Link href={"/miniapp?" + new URLSearchParams({ enterprise: ent.id })}>
-              <Building2 />
-              {ent.name}
-            </Link>
+          <SidebarMenuButton
+            key={ent.id}
+            className="group-data-[collapsible=icon]:hidden"
+            render={<Link href={"/miniapp?" + new URLSearchParams({ enterprise: ent.id })} />}
+          >
+            <Building2 />
+            {ent.name}
           </SidebarMenuButton>
         ))}
         {context?.canCreateEnterprise && (
-          <SidebarMenuButton className="group-data-[collapsible=icon]:hidden" asChild>
-            <Link href="/miniapp?enterprise=new">建立企業</Link>
+          <SidebarMenuButton
+            className="group-data-[collapsible=icon]:hidden"
+            render={<Link href="/miniapp?enterprise=new" />}
+          >
+            建立企業
           </SidebarMenuButton>
         )}
         {failedHref && (

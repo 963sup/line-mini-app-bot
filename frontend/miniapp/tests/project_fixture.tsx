@@ -130,7 +130,7 @@ export async function fixture(
       await act(async () => {
         document
           .querySelector<HTMLElement>('[aria-label="身分選單"]')!
-          .dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+          .dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
         await flush();
       });
       await act(async () => {

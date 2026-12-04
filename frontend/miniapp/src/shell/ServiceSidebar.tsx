@@ -64,15 +64,15 @@ function DestinationGroup({
           {links.map(({ name, url, icon: Icon, isActive }) => (
             <SidebarMenuItem key={url}>
               <SidebarMenuButton
-                asChild
+                render={
+                  <a href={url} aria-label={name} aria-current={isActive ? "page" : undefined} />
+                }
                 tooltip={name}
                 isActive={isActive}
                 onClick={() => setOpenMobile(false)}
               >
-                <a href={url} aria-label={name} aria-current={isActive ? "page" : undefined}>
-                  <Icon aria-hidden="true" />
-                  <span>{name}</span>
-                </a>
+                <Icon aria-hidden="true" />
+                <span>{name}</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))}

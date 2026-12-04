@@ -43,6 +43,7 @@ export function VisibilityEditor({
   const { run } = useLatestRequest();
   const [settings, setSettings] = useState<Settings>();
   const [value, setValue] = useState<Visibility>("private");
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -131,9 +132,11 @@ export function VisibilityEditor({
               <NativeSelectOption value="public">公開</NativeSelectOption>
             </NativeSelect>
           </FormField>
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button disabled={busy || settings.visibility === value}>變更可見性</Button>
+          <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+            <AlertDialogTrigger
+              render={<Button disabled={busy || settings.visibility === value} />}
+            >
+              變更可見性
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
@@ -142,7 +145,14 @@ export function VisibilityEditor({
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>取消</AlertDialogCancel>
-                <AlertDialogAction onClick={change}>確認變更</AlertDialogAction>
+                <AlertDialogAction
+                  onClick={() => {
+                    setConfirmOpen(false);
+                    change();
+                  }}
+                >
+                  確認變更
+                </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>

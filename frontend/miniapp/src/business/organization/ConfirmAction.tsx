@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactElement } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,15 +18,16 @@ export function ConfirmAction({
   action,
   onConfirm,
 }: {
-  trigger: ReactNode;
+  trigger: ReactElement;
   title: string;
   description: string;
   action: string;
   onConfirm: () => void;
 }) {
+  const [open, setOpen] = useState(false);
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
+    <AlertDialog open={open} onOpenChange={setOpen}>
+      <AlertDialogTrigger render={trigger} />
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle className="[overflow-wrap:anywhere]">{title}</AlertDialogTitle>
@@ -36,7 +37,13 @@ export function ConfirmAction({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>取消</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" onClick={onConfirm}>
+          <AlertDialogAction
+            variant="destructive"
+            onClick={() => {
+              setOpen(false);
+              onConfirm();
+            }}
+          >
             {action}
           </AlertDialogAction>
         </AlertDialogFooter>

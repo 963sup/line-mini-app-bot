@@ -44,7 +44,7 @@ export function NavMain({ items }: { items: NavItem[] }) {
             item.items ? (
               <Collapsible
                 key={item.title}
-                asChild
+                render={<SidebarMenuItem />}
                 open={openGroups[item.title] ?? !!item.isActive}
                 onOpenChange={(open) => {
                   setOpenGroups((previous) => ({ ...previous, [item.title]: open }));
@@ -52,8 +52,8 @@ export function NavMain({ items }: { items: NavItem[] }) {
                 }}
                 className="group/collapsible"
               >
-                <SidebarMenuItem>
-                  <CollapsibleTrigger asChild>
+                <CollapsibleTrigger
+                  render={
                     <SidebarMenuButton
                       tooltip={item.title}
                       isActive={item.isActive}
@@ -68,59 +68,55 @@ export function NavMain({ items }: { items: NavItem[] }) {
                           }));
                         }
                       }}
-                    >
-                      {item.icon && <item.icon aria-hidden="true" />}
-                      <span>{item.title}</span>
-                      <ChevronRight
-                        className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90"
-                        aria-hidden="true"
-                      />
-                    </SidebarMenuButton>
-                  </CollapsibleTrigger>
-                  <CollapsibleContent>
-                    <SidebarMenuSub>
-                      {item.items.map((subItem) => (
-                        <SidebarMenuSubItem key={subItem.url || subItem.title}>
-                          {subItem.status ? (
-                            <p role="status" className="px-2 py-1 text-xs text-muted-foreground">
-                              {subItem.title}
-                            </p>
-                          ) : (
-                            <SidebarMenuSubButton
-                              asChild
-                              isActive={subItem.isActive}
-                              aria-current={subItem.isActive ? "page" : undefined}
-                              onClick={() => select(subItem)}
-                            >
-                              {subItem.url ? (
-                                <a href={subItem.url}>
-                                  <span>{subItem.title}</span>
-                                </a>
+                    />
+                  }
+                >
+                  {item.icon && <item.icon aria-hidden="true" />}
+                  <span>{item.title}</span>
+                  <ChevronRight
+                    className="ml-auto transition-transform duration-200 group-data-panel-open/collapsible:rotate-90"
+                    aria-hidden="true"
+                  />
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                  <SidebarMenuSub>
+                    {item.items.map((subItem) => (
+                      <SidebarMenuSubItem key={subItem.url || subItem.title}>
+                        {subItem.status ? (
+                          <p role="status" className="px-2 py-1 text-xs text-muted-foreground">
+                            {subItem.title}
+                          </p>
+                        ) : (
+                          <SidebarMenuSubButton
+                            render={
+                              subItem.url ? (
+                                <a href={subItem.url} />
                               ) : (
-                                <button type="button" disabled={subItem.disabled}>
-                                  {subItem.title}
-                                </button>
-                              )}
-                            </SidebarMenuSubButton>
-                          )}
-                        </SidebarMenuSubItem>
-                      ))}
-                    </SidebarMenuSub>
-                  </CollapsibleContent>
-                </SidebarMenuItem>
+                                <button type="button" disabled={subItem.disabled} />
+                              )
+                            }
+                            isActive={subItem.isActive}
+                            aria-current={subItem.isActive ? "page" : undefined}
+                            onClick={() => select(subItem)}
+                          >
+                            <span>{subItem.title}</span>
+                          </SidebarMenuSubButton>
+                        )}
+                      </SidebarMenuSubItem>
+                    ))}
+                  </SidebarMenuSub>
+                </CollapsibleContent>
               </Collapsible>
             ) : (
               <SidebarMenuItem key={item.title}>
                 <SidebarMenuButton
-                  asChild
+                  render={<a href={item.url} aria-current={item.isActive ? "page" : undefined} />}
                   isActive={item.isActive}
                   tooltip={item.title}
                   onClick={() => select(item)}
                 >
-                  <a href={item.url} aria-current={item.isActive ? "page" : undefined}>
-                    {item.icon && <item.icon aria-hidden="true" />}
-                    <span>{item.title}</span>
-                  </a>
+                  {item.icon && <item.icon aria-hidden="true" />}
+                  <span>{item.title}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             ),

@@ -97,10 +97,8 @@ export default function RepositoryChart({ entries, name }: { entries: Journal[];
             </ChartContainer>
           </div>
           <Collapsible>
-            <CollapsibleTrigger asChild>
-              <Button type="button" variant="outline">
-                進度資料
-              </Button>
+            <CollapsibleTrigger render={<Button type="button" variant="outline" />}>
+              進度資料
             </CollapsibleTrigger>
             <CollapsibleContent>
               <Table>

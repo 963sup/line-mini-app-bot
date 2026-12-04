@@ -255,14 +255,18 @@ for (const [name, collection] of [
       await f.click("儲存內容");
       assert.equal(patches[0].expectedVersion, 2);
       assert.equal(
-        document.querySelector<HTMLButtonElement>('[aria-label="標籤"]')!.disabled,
+        document
+          .querySelector<HTMLButtonElement>('[aria-label="標籤"]')!
+          .getAttribute("aria-disabled") === "true",
         true,
       );
       conflict = false;
       await f.click(`重新讀取${name}`);
       await f.click("放棄修改");
       assert.equal(
-        document.querySelector<HTMLButtonElement>('[aria-label="標籤"]')!.disabled,
+        document
+          .querySelector<HTMLButtonElement>('[aria-label="標籤"]')!
+          .getAttribute("aria-disabled") === "true",
         false,
       );
       await f.fill("標題", "更新標題");
@@ -295,7 +299,9 @@ for (const [name, collection] of [
       await f.click(`建立${name}`);
       await f.click("重試原建立請求");
       assert.equal(
-        document.querySelector<HTMLButtonElement>('[aria-label="標籤"]')!.disabled,
+        document
+          .querySelector<HTMLButtonElement>('[aria-label="標籤"]')!
+          .getAttribute("aria-disabled") === "true",
         true,
       );
       const reload = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
@@ -347,13 +353,18 @@ test("comment draft participates in repository confirmation and unknown send kee
     await f.fill("新增留言", "留言草稿");
     await f.click("問題");
     await f.click("繼續編輯");
-    // Radix restores focus from a timer when its focus scope unmounts.
+    // The dialog restores focus from a timer when its focus scope unmounts.
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     assert.equal(document.activeElement?.tagName, "TEXTAREA");
     await f.click("送出留言");
-    assert.equal(document.querySelector<HTMLButtonElement>('[aria-label="問題"]')!.disabled, true);
+    assert.equal(
+      document
+        .querySelector<HTMLButtonElement>('[aria-label="問題"]')!
+        .getAttribute("aria-disabled") === "true",
+      true,
+    );
     assert.ok(
       [...document.querySelectorAll("button")].some((node) => node.textContent === "重試原留言"),
     );
@@ -390,7 +401,7 @@ for (const name of ["問題", "里程碑"] as const)
         });
         assert.equal(writes, first === "write" ? 1 : 0);
         if (first === "navigation") assert.ok(document.querySelector("[role=alertdialog]"));
-        else assert.equal(tab.disabled, true);
+        else assert.equal(tab.getAttribute("aria-disabled") === "true", true);
       } finally {
         await f.dispose();
       }
@@ -421,7 +432,9 @@ for (const [name, collection, create, field, save, retry] of [
       await f.click(save);
       await f.click(retry);
       assert.equal(
-        document.querySelector<HTMLButtonElement>('[aria-label="物件"]')!.disabled,
+        document
+          .querySelector<HTMLButtonElement>('[aria-label="物件"]')!
+          .getAttribute("aria-disabled") === "true",
         true,
       );
       await f.click(retry);
@@ -458,7 +471,12 @@ test("object create retains its original retry after unknown then forbidden unde
     await f.fill("物件名稱", "原始物件");
     await f.click("建立物件");
     await f.click("重試原物件建立請求");
-    assert.equal(document.querySelector<HTMLButtonElement>('[aria-label="問題"]')!.disabled, true);
+    assert.equal(
+      document
+        .querySelector<HTMLButtonElement>('[aria-label="問題"]')!
+        .getAttribute("aria-disabled") === "true",
+      true,
+    );
     await f.click("重試原物件建立請求");
     assert.equal(attempts.length, 3);
     assert.deepEqual(attempts[0], attempts[1]);
@@ -618,17 +636,17 @@ test("unconfirmed comment update stays locked across unrelated pages and resolve
     await f.fill("編輯自己的留言", "可能已提交的修改");
     await f.click("儲存留言");
     const tab = () => document.querySelector<HTMLButtonElement>('[aria-label="問題"]')!;
-    assert.equal(tab().disabled, true);
+    assert.equal(tab().getAttribute("aria-disabled") === "true", true);
     await f.click("載入更多留言");
-    assert.equal(tab().disabled, true);
+    assert.equal(tab().getAttribute("aria-disabled") === "true", true);
     assert.ok(
       [...document.querySelectorAll("textarea")].some((node) => node.value === "可能已提交的修改"),
     );
     await f.click("重新載入留言");
-    assert.equal(tab().disabled, true);
+    assert.equal(tab().getAttribute("aria-disabled") === "true", true);
     assert.equal(document.querySelector("[role=alertdialog]"), null);
     await f.click("載入更多留言");
-    assert.equal(tab().disabled, false);
+    assert.equal(tab().getAttribute("aria-disabled") === "true", false);
     assert.ok(
       [...document.querySelectorAll("textarea")].some((node) => node.value === "伺服器確認的內容"),
     );
@@ -775,7 +793,12 @@ test("an interrupted label rename keeps its original target through a later deni
     await f.fill("標籤名稱", "新名稱");
     await f.click("儲存新名稱");
     await f.click("重試改名");
-    assert.equal(document.querySelector<HTMLButtonElement>('[aria-label="物件"]')!.disabled, true);
+    assert.equal(
+      document
+        .querySelector<HTMLButtonElement>('[aria-label="物件"]')!
+        .getAttribute("aria-disabled") === "true",
+      true,
+    );
     await f.click("重試改名");
     assert.deepEqual(bodies, Array(3).fill({ name: "新名稱", expectedName: "原名稱" }));
   } finally {

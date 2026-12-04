@@ -189,7 +189,7 @@ export function Enterprise({
             </select>
           </label>
         )}
-        <Button disabled={blocked}>
+        <Button type="submit" disabled={blocked}>
           {retry ? (kind === "create" ? "重試原企業名稱" : "重試原操作") : action}
         </Button>
       </form>

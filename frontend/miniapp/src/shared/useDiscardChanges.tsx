@@ -37,9 +37,9 @@ export function useDiscardChanges(dirty: boolean, focusEditor: () => void) {
       }}
     >
       <AlertDialogContent
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
+        finalFocus={() => {
           if (!approved.current) focusEditor();
+          return false;
         }}
       >
         <AlertDialogHeader>

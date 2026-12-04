@@ -442,37 +442,35 @@ export function ProjectView({
             {items.map((item) => (
               <div key={item.id} role="listitem">
                 <Item
-                  asChild
+                  render={
+                    <button
+                      type="button"
+                      aria-current={projectId === item.id ? "page" : undefined}
+                      disabled={busy || detailBusy || uncertain || referencesBlocked}
+                      onClick={() => {
+                        if (lock.current || unknown.current || referenceLock.current || !canWrite())
+                          return;
+                        if (projectId === item.id) {
+                          editorHeading.current?.focus();
+                          return;
+                        }
+                        discard.navigate(() => {
+                          focusOnOpen.current = true;
+                          navigation.current = true;
+                          onSelect(item.id);
+                        });
+                      }}
+                    />
+                  }
                   variant="outline"
                   size="sm"
                   className="min-h-11 w-full cursor-pointer flex-nowrap justify-between text-left hover:bg-accent disabled:cursor-default disabled:opacity-50"
                 >
-                  <button
-                    type="button"
-                    aria-current={projectId === item.id ? "page" : undefined}
-                    disabled={busy || detailBusy || uncertain || referencesBlocked}
-                    onClick={() => {
-                      if (lock.current || unknown.current || referenceLock.current || !canWrite())
-                        return;
-                      if (projectId === item.id) {
-                        editorHeading.current?.focus();
-                        return;
-                      }
-                      discard.navigate(() => {
-                        focusOnOpen.current = true;
-                        navigation.current = true;
-                        onSelect(item.id);
-                      });
-                    }}
-                  >
-                    <span className="min-w-0 font-medium [overflow-wrap:anywhere]">
-                      {item.title}
-                    </span>
-                    <ChevronRight
-                      className="size-4 shrink-0 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                  </button>
+                  <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{item.title}</span>
+                  <ChevronRight
+                    className="size-4 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                 </Item>
               </div>
             ))}

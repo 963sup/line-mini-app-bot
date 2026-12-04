@@ -59,7 +59,7 @@ export function ResourceAction({
       <fieldset disabled={busy || retry} className="grid min-w-0 gap-2">
         {children}
       </fieldset>
-      <Button className="justify-self-start" disabled={busy}>
+      <Button type="submit" className="justify-self-start" disabled={busy}>
         {retry ? "重試原操作" : label}
       </Button>
       {message && <p role="status">{message}</p>}

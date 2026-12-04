@@ -1,4 +1,4 @@
-// jsdom lacks the browser surfaces used by Radix portals and sidebar sizing.
+// jsdom lacks the browser surfaces used by component portals and sidebar sizing.
 for (const key of [
   "DocumentFragment",
   "Element",
@@ -34,7 +34,7 @@ window.matchMedia = (query) => ({
   },
 });
 
-// Radix tabs activate on primary mousedown. HTMLElement.click() alone omits it.
+// Include the primary mouse press before click.
 export function pressButton(button: HTMLButtonElement) {
   if (button.disabled) return;
   button.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true, button: 0 }));

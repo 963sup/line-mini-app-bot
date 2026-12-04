@@ -24,15 +24,18 @@ function ObjectTemplateLibraryContent() {
       {created ? (
         <PagePanel heading={`已建立 ${created.count} 個物件`}>
           <div className="flex flex-wrap gap-2">
-            <Button asChild>
-              <a
-                href={
-                  "/miniapp/repositories?" +
-                  new URLSearchParams({ id: created.repositoryId, object: created.root })
-                }
-              >
-                前往儲存庫查看根物件
-              </a>
+            <Button
+              nativeButton={false}
+              render={
+                <a
+                  href={
+                    "/miniapp/repositories?" +
+                    new URLSearchParams({ id: created.repositoryId, object: created.root })
+                  }
+                />
+              }
+            >
+              前往儲存庫查看根物件
             </Button>
             <Button variant="outline" onClick={() => setCreated(undefined)}>
               返回我的範本

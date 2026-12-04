@@ -32,34 +32,31 @@ export function NavUser({ user }: { user: AccountMenu }) {
     <SidebarMenu>
       <SidebarMenuItem>
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <SidebarMenuButton
-              size="lg"
-              aria-label="身分選單"
-              className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
-            >
-              <Avatar className="size-8 rounded-lg">
-                <AvatarImage src={user.avatar} alt={user.name} />
-                <AvatarFallback className="rounded-lg">
-                  <UserRound className="size-4" />
-                </AvatarFallback>
-              </Avatar>
-              <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-medium">{user.name}</span>
-                <span
-                  id="mini-status"
-                  role="status"
-                  aria-live="polite"
-                  className="truncate text-xs"
-                >
-                  {user.status}
-                </span>
-              </div>
-              <ChevronsUpDown className="ml-auto size-4" />
-            </SidebarMenuButton>
+          <DropdownMenuTrigger
+            render={
+              <SidebarMenuButton
+                size="lg"
+                aria-label="身分選單"
+                className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground"
+              />
+            }
+          >
+            <Avatar className="size-8 rounded-lg">
+              <AvatarImage src={user.avatar} alt={user.name} />
+              <AvatarFallback className="rounded-lg">
+                <UserRound className="size-4" />
+              </AvatarFallback>
+            </Avatar>
+            <div className="grid flex-1 text-left text-sm leading-tight">
+              <span className="truncate font-medium">{user.name}</span>
+              <span id="mini-status" role="status" aria-live="polite" className="truncate text-xs">
+                {user.status}
+              </span>
+            </div>
+            <ChevronsUpDown className="ml-auto size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
+            className="w-(--anchor-width) min-w-56 rounded-lg"
             side={isMobile ? "bottom" : "right"}
             align="end"
             sideOffset={4}
@@ -87,10 +84,10 @@ export function NavUser({ user }: { user: AccountMenu }) {
                   key={action.label}
                   id={action.id}
                   disabled={action.disabled}
-                  onSelect={action.onSelect}
-                  asChild={!!action.url}
+                  onClick={action.onSelect}
+                  render={action.url ? <a href={action.url} /> : undefined}
                 >
-                  {action.url ? <a href={action.url}>{action.label}</a> : action.label}
+                  {action.label}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuGroup>

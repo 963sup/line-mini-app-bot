@@ -6,7 +6,7 @@ import { useSession } from "@/identity/Session";
 import { errorMessage, rejectedAttempt, useLatestRequest } from "@/shared/http/lifecycle";
 import { useRepositoryGuard } from "../repository/NavigationGuard";
 import { Button } from "@/shared/ui/button";
-import { Checkbox } from "@/business/object/SelectionCheckbox";
+import { Checkbox } from "@/shared/ui/checkbox";
 import { Input } from "@/shared/ui/input";
 
 type ImportRow = {
@@ -259,7 +259,9 @@ export function DocumentRecognitionCandidates({
         <div className="grid gap-2">
           <label className="flex items-center gap-2">
             <Checkbox
-              checked={selected.size === available.length || (selected.size > 0 && "indeterminate")}
+              checked={selected.size === available.length}
+              className="data-indeterminate:border-primary data-indeterminate:bg-primary data-indeterminate:before:h-0.5 data-indeterminate:before:w-2 data-indeterminate:before:bg-primary-foreground data-indeterminate:[&_svg]:hidden"
+              indeterminate={selected.size > 0 && selected.size < available.length}
               disabled={disabled || recovery}
               onCheckedChange={(checked) =>
                 setSelected((previous) =>

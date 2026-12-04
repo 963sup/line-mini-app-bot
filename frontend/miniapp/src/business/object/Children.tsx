@@ -67,23 +67,25 @@ export function ObjectRows({
           <Item role="listitem" className="w-full min-w-0 border-0 px-0 py-0.5">
             <ItemContent className="w-full min-w-0">
               <ItemTitle className="w-full min-w-0 max-w-full">
-                <CollapsibleTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="min-w-0 flex-1 justify-start font-normal"
-                    disabled={tree.locked || tree.editingBranch}
-                    aria-label={`子物件：${item.name}`}
-                    title={expanded === item.id ? "收合子物件" : "展開子物件"}
-                  >
-                    {expanded === item.id ? (
-                      <ChevronDownIcon aria-hidden="true" />
-                    ) : (
-                      <ChevronRightIcon aria-hidden="true" />
-                    )}
-                    <Folder aria-hidden="true" />
-                    <span className="truncate">{item.name}</span>
-                  </Button>
+                <CollapsibleTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="min-w-0 flex-1 justify-start font-normal"
+                      disabled={tree.locked || tree.editingBranch}
+                      aria-label={`子物件：${item.name}`}
+                      title={expanded === item.id ? "收合子物件" : "展開子物件"}
+                    />
+                  }
+                >
+                  {expanded === item.id ? (
+                    <ChevronDownIcon aria-hidden="true" />
+                  ) : (
+                    <ChevronRightIcon aria-hidden="true" />
+                  )}
+                  <Folder aria-hidden="true" />
+                  <span className="truncate">{item.name}</span>
                 </CollapsibleTrigger>
                 <Button
                   variant="link"

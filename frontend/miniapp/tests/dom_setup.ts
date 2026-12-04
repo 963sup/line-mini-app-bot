@@ -11,6 +11,12 @@ for (const key of [
   "Node",
   "FormData",
   "HTMLElement",
+  "Element",
+  "HTMLInputElement",
+  "HTMLButtonElement",
+  "DocumentFragment",
+  "MutationObserver",
+  "PointerEvent",
   "Event",
   "MouseEvent",
   "PageTransitionEvent",
@@ -21,10 +27,15 @@ for (const key of [
     configurable: true,
     writable: true,
   });
-Object.assign(globalThis, { self: dom.window, IS_REACT_ACT_ENVIRONMENT: true });
+Object.assign(globalThis, {
+  requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+  cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
+  self: dom.window,
+  IS_REACT_ACT_ENVIRONMENT: true,
+});
 Object.defineProperty(window, "isSecureContext", { value: true });
 
-// JSDOM has no layout engine. Radix Checkbox observes its hidden form input size.
+// JSDOM has no layout engine. components observe element sizes.
 class TestResizeObserver {
   observe() {}
   unobserve() {}

@@ -89,7 +89,7 @@ export function OrganizationAffiliation({
           {state.attached ? "解除後，依此企業關聯取得的儲存庫讀權會失效。" : "此組織尚未加入企業。"}
         </p>
       )}
-      <Button disabled={blocked || !organizationId.trim()}>
+      <Button type="submit" disabled={blocked || !organizationId.trim()}>
         {state ? (state.attached ? "確認解除企業關聯" : "確認加入組織") : "讀取組織關聯"}
       </Button>
       {message && <p role="status">{message}</p>}

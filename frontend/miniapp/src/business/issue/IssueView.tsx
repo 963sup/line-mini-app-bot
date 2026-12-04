@@ -609,12 +609,11 @@ export function IssueView({
             <FieldSet>
               <FieldLegend>狀態</FieldLegend>
               <ToggleGroup
-                type="single"
-                value={state || "all"}
+                value={[state || "all"]}
                 variant="outline"
                 className="max-w-full flex-wrap justify-start"
                 aria-label="問題狀態篩選"
-                onValueChange={(value) => {
+                onValueChange={([value]) => {
                   if (value === "all") setState("");
                   else if (value in states) setState(value as Issue["state"]);
                 }}
