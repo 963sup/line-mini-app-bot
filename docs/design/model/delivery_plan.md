@@ -296,6 +296,17 @@ D12 實際 Owner 刪除後由復原清單還原的 Chromium 旅程已通過，�
 
 P4 接在 P0～P3 的六批之後，使用來源、依賴圖、gopls、契約與授權測試逐域查核資料與規則的唯一權威。驗收核對全部 57 項原始決策，不另加編號。被移除的入口須同時從正式契約、生成物、呼叫端及測試矩陣消失。對外發布另需正式環境證據。
 
+### 舊制與相容路徑盤點
+
+以 `7fbc3cce` 的 Repomix 內容快照（863 個檔案）查找舊制、相容及歷史路徑，並回讀快照排除的測試。這批證據涵蓋下列項目。P4 仍以逐項對照 57 個原始決策完成驗收。
+
+| 項目                      | 基線行為                                                                  | 證據                                                                                                                                                                                                                   |
+| ------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Object 數量事件           | 事件必須帶 `occurredAt`。缺少時間的事件保留待處理，掃描繼續處理其他事件。 | [讀寫實作](../../../backend/internal/business/object/internal/adapter/firestore/store.go) · [掃描測試](../../../backend/internal/business/object/internal/adapter/firestore/store_test.go)                             |
+| Repository 名稱與歷史網址 | D01 建立契約使用名稱及 slug。D12 保留改名前的網址，解析時重驗當前讀權。   | [儲存庫設計](../repository.md#d01) · [別名交易](../../../backend/internal/business/repository/internal/adapter/firestore/governance.go)                                                                                |
+| Identity 舊 Session       | 舊格式無法登入或續期；登出依既有 Channel 與 CSRF 憑證撤銷文件。           | [Session 儲存](../../../backend/internal/business/identity/internal/adapter/firestore/session_store.go) · [生命週期測試](../../../backend/internal/business/identity/internal/adapter/firestore/session_store_test.go) |
+| Cloud Run 歷史部署版本    | 發布前檢查所有仍可透過標籤存取的版本，並拒絕具有舊角色設定的版本。        | [發布檢查](../../../scripts/release/promote.py)                                                                                                                                                                        |
+
 ## 環境參數的放行條件
 
 下列是第二階段使用的配置與量測契約。本階段不改環境。每筆配置需帶適用租戶／環境、有效起日、政策版本、依據、核准人與回退版本。安全語意、產品期限與物理作業水位分開管理。

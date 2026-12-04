@@ -69,8 +69,7 @@ mkdir -p "$cache"
     -regex '.*/[0-9a-f]{64}' ! -name "$revision" -exec rm -rf -- {} +
 ) 9>"$cache/update.lock"
 
-(cd backend && ../scripts/tooling/run gopls stats >/dev/null)
-scripts/tooling/run graphify update .
+python3 scripts/tooling/context_catalog.py
 scripts/tooling/run uv run --script scripts/test/check_local_mcp.py
 
 git status --short --branch

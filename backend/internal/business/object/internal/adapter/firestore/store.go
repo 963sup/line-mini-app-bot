@@ -394,11 +394,9 @@ func (s *Store) PendingQuantityEvents(ctx context.Context) ([]event.PendingRevis
 	pending := make([]event.PendingRevision, 0, len(docs))
 	for _, doc := range docs {
 		var rev event.Revision
-		if err := doc.DataTo(&rev); err != nil || rev.ChannelID != s.ChannelID || doc.Ref.ID != quantityEventID(rev) || rev.Version < 2 || !repository.ValidResourceID(rev.RepositoryID) || !objectentity.ValidID(rev.ObjectID) {
+		if err := doc.DataTo(&rev); err != nil || rev.ChannelID != s.ChannelID || doc.Ref.ID != quantityEventID(rev) || rev.Version < 2 || rev.OccurredAt == "" || !repository.ValidResourceID(rev.RepositoryID) || !objectentity.ValidID(rev.ObjectID) {
 			// Keep malformed records pending and continue the scan past their IDs.
 			rev = event.Revision{}
-		} else if rev.OccurredAt == "" {
-			rev.OccurredAt = doc.CreateTime.UTC().Format(time.RFC3339Nano)
 		}
 		// Compare server timestamps. The write precondition below rejects this
 		// observation if another publisher renews the claim after the scan.

@@ -533,11 +533,15 @@ func TestQuantityOutboxRetriesCommittedRevision(t *testing.T) {
 func TestOutboxProgressesPastMalformedAndRejectedEvents(t *testing.T) {
 	ctx, s, _ := emulatorStore(t)
 	revision := event.Revision{ChannelID: s.ChannelID, Version: 2, ObjectID: strings.Repeat("b", 32), RepositoryID: strings.Repeat("a", 32)}
+	missingTime := revision
+	missingTime.Version++
+	missingTimeID := quantityEventID(missingTime)
+	revision.OccurredAt = "2026-01-01T00:00:00Z"
 	rejected := quantityEventID(revision)
 	next := revision
-	next.Version++
+	next.Version = missingTime.Version + 1
 	accepted := quantityEventID(next)
-	for id, rev := range map[string]any{"a": map[string]any{"Version": "wrong"}, rejected: revision, accepted: next, "incorrect-path": next} {
+	for id, rev := range map[string]any{"a": map[string]any{"Version": "wrong"}, rejected: revision, missingTimeID: missingTime, accepted: next, "incorrect-path": next} {
 		if _, err := s.quantityOutbox().Doc(id).Set(ctx, rev); err != nil {
 			t.Fatal(err)
 		}
@@ -547,9 +551,8 @@ func TestOutboxProgressesPastMalformedAndRejectedEvents(t *testing.T) {
 		if id == rejected {
 			return context.DeadlineExceeded
 		}
-		doc, err := s.quantityOutbox().Doc(id).Get(ctx)
-		if err != nil || rev.OccurredAt != doc.CreateTime.UTC().Format(time.RFC3339Nano) {
-			t.Fatalf("legacy event time %q, snapshot error %v", rev.OccurredAt, err)
+		if id != accepted || rev.OccurredAt != next.OccurredAt {
+			t.Fatalf("unexpected event %q at %q", id, rev.OccurredAt)
 		}
 		delivered = id
 		return nil
@@ -558,14 +561,14 @@ func TestOutboxProgressesPastMalformedAndRejectedEvents(t *testing.T) {
 		t.Fatalf("failure isolation: delivered=%q err=%v", delivered, err)
 	}
 	rows, err := s.PendingQuantityEvents(ctx)
-	if err != nil || len(rows) != 3 {
+	if err != nil || len(rows) != 4 {
 		t.Fatalf("restart scan: %+v %v", rows, err)
 	}
 }
 
 func TestConcurrentQuantityClaimFencesPublisher(t *testing.T) {
 	ctx, store, _ := emulatorStore(t)
-	rev := event.Revision{ChannelID: store.ChannelID, Version: 2, ObjectID: strings.Repeat("c", 32), RepositoryID: strings.Repeat("a", 32)}
+	rev := event.Revision{OccurredAt: "2026-01-01T00:00:00Z", ChannelID: store.ChannelID, Version: 2, ObjectID: strings.Repeat("c", 32), RepositoryID: strings.Repeat("a", 32)}
 	if _, err := store.quantityOutbox().Doc(quantityEventID(rev)).Set(ctx, rev); err != nil {
 		t.Fatal(err)
 	}

@@ -4,7 +4,7 @@ GRAPHIFY_NO_BACKUP = "1"
 # Resolve the checkout even when Codex starts in a nested directory.
 [mcp_servers.graphify]
 command = "sh"
-args = ["-ec", 'cd "$(git rev-parse --show-toplevel)" && exec .cache/codex-mcp/graphify/bin/graphify-mcp --graph graphify-out/graph.json']
+args = ["-ec", 'cd "$(git rev-parse --show-toplevel)" && exec scripts/tooling/run graphify mcp']
 
 [mcp_servers.repomix]
 command = "sh"

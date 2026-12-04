@@ -81,6 +81,27 @@ case "$tool" in
     executable="$cache/graphify/bin/graphify"
     export PYTHONDONTWRITEBYTECODE=1
     check_tool "$executable" 'bash scripts/setup/install_runtimes.sh && bash scripts/setup/install_graphify.sh --update' "graphify $graphify_version" --version
+    case "${2:-}" in
+      query|path|explain)
+        use_shared_graph=true
+        for arg in "${@:3}"; do
+          case "$arg" in
+            --graph|--graph=*|--help|-h) use_shared_graph=false ;;
+          esac
+        done
+        if [[ $use_shared_graph == true ]]; then
+          graph=$(python3 "$root/scripts/tooling/context_catalog.py" --graph-path)
+          set -- "$@" --graph "$graph"
+        fi
+        ;;
+      mcp)
+        if [[ $# == 2 ]]; then
+          graph=$(python3 "$root/scripts/tooling/context_catalog.py" --graph-path)
+          executable="$cache/graphify/bin/graphify-mcp"
+          set -- "$tool" --graph "$graph"
+        fi
+        ;;
+    esac
     ;;
   *)
     echo 'Usage: scripts/tooling/run {go|gopls|deadcode|ssadump|callgraph|govulncheck|oasdiff|st|node|npm|npx|pnpm|uv|graphify|repomix} [args...]' >&2

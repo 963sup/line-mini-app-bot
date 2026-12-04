@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import sqlite3
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -93,11 +94,22 @@ def build(source, stage, head):
     (stage / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
 
-def worktree():
+def worktree(*, read_only=False):
     # A private Git index captures staged, unstaged and non-ignored new files
     # without changing the developer's index or creating a branch.
     with tempfile.TemporaryDirectory() as temp:
         env = {**os.environ, "GIT_INDEX_FILE": str(Path(temp) / "index")}
+        if read_only:
+            objects = subprocess.check_output(
+                ["git", "rev-parse", "--path-format=absolute", "--git-path", "objects"],
+                cwd=ROOT, text=True,
+            ).strip()
+            private_objects = Path(temp) / "objects"
+            private_objects.mkdir()
+            env["GIT_OBJECT_DIRECTORY"] = str(private_objects)
+            env["GIT_ALTERNATE_OBJECT_DIRECTORIES"] = os.pathsep.join(
+                value for value in (objects, env.get("GIT_ALTERNATE_OBJECT_DIRECTORIES")) if value
+            )
         def git(*args):
             return subprocess.check_output(["git", *args], cwd=ROOT, env=env, text=True).strip()
         head = git("rev-parse", "HEAD")
@@ -108,6 +120,21 @@ def worktree():
         shutil.copyfile(index, env["GIT_INDEX_FILE"])
         git("add", "-A", "--", ".")
         return head, git("write-tree")
+
+
+def graph_path():
+    directory = (BASE / "current").resolve()
+    graph = directory / "graph.json"
+    try:
+        manifest = json.loads((directory / "manifest.json").read_text())
+        head, tree = worktree(read_only=True)
+        if (manifest["worktreeHead"], manifest["tree"]) != (head, tree):
+            raise ValueError("worktree has changed")
+        if digest(graph) != manifest["digests"]["graph.json"]:
+            raise ValueError("graph checksum mismatch")
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
+        raise SystemExit(f"Cannot use the shared Graphify index ({exc}). Run pnpm verify:index.") from exc
+    print(graph)
 
 
 def main():
@@ -151,4 +178,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["--graph-path"]:
+        graph_path()
+    elif len(sys.argv) == 1:
+        main()
+    else:
+        raise SystemExit("Usage: context_catalog.py [--graph-path]")
