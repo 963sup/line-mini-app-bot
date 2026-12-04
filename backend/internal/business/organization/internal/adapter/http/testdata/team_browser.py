@@ -76,7 +76,7 @@ with sync_playwright() as playwright:
     page.locator("#correction-start").fill(yesterday + "T09:00")
     page.locator("#correction-end").fill(yesterday + "T18:00")
     page.locator("#correction-reason").fill("Browser attendance regression")
-    page.locator("#correction-confirm").click()
+    page.get_by_role("checkbox", name="我已確認上下班及休息時間。未填休息時間表示沒有休息。").check()
     with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/corrections")) as correction:
         page.locator("#submit-correction").click()
     assert correction.value.request.post_data_json["groupId"] == group
