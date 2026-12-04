@@ -3,15 +3,13 @@ package space
 import (
 	"context"
 	"errors"
-	"regexp"
 
+	"github.com/963sup/line-mini-app-bot/internal/business/internal/creationkey"
 	spacedto "github.com/963sup/line-mini-app-bot/internal/business/repository/internal/application/dto/space"
 	spaceport "github.com/963sup/line-mini-app-bot/internal/business/repository/internal/application/port/space"
 	repositoryentity "github.com/963sup/line-mini-app-bot/internal/business/repository/internal/domain/entity"
 	spaceentity "github.com/963sup/line-mini-app-bot/internal/business/repository/internal/domain/entity/space"
 )
-
-var creationKey = regexp.MustCompile(`^[A-Za-z0-9_-]{16,128}$`)
 
 type Service struct {
 	Repositories spaceport.Repositories
@@ -66,7 +64,7 @@ func (s *Service) Create(ctx context.Context, actor, rid, key, name string) (spa
 		return spaceentity.Space{}, e
 	}
 	name, e = spaceentity.NormalizeName(name)
-	if e != nil || !creationKey.MatchString(key) {
+	if e != nil || !creationkey.Valid(key) {
 		return spaceentity.Space{}, spaceentity.ErrInput
 	}
 	return s.Store.Create(ctx, r, actor, key, name)

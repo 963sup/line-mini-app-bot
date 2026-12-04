@@ -23,11 +23,7 @@ def render_graph():
         text=True,
     )
     prefix = "github.com/963sup/line-mini-app-bot/internal/business/"
-    shared_packages = {
-        "internal/adapter/governancehttp": ("sharedHTTP", "business/internal HTTP 回應"),
-        "internal/resourceid": ("sharedResourceID", "business/internal 儲存庫資源 ID 格式"),
-        "internal/number": ("sharedNumber", "business/internal 瀏覽器安全整數"),
-    }
+    shared_packages = {}
     edges = defaultdict(set)
     for line in output.splitlines():
         package, *imports = line.split()
@@ -37,7 +33,7 @@ def render_graph():
                 target = dependency.removeprefix(prefix)
                 module = target.split("/")[0]
                 if module == "internal":
-                    module, _ = shared_packages[target]
+                    module = shared_packages.setdefault(target, f"shared{len(shared_packages)}")
                 edges[owner].add(module)
         edges[owner].discard(owner)
 
@@ -46,9 +42,8 @@ def render_graph():
         if owner == "internal":
             continue
         rows.append(f"  {owner}" + (" --> " + " & ".join(sorted(dependencies)) if dependencies else ""))
-    for node, label in shared_packages.values():
-        if any(node in targets for targets in edges.values()):
-            rows.append(f'  {node}["{label}"]')
+    for path, node in sorted(shared_packages.items()):
+        rows.append(f'  {node}["business/{path}"]')
     return "\n".join(rows) + "\n"
 
 

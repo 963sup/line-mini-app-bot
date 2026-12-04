@@ -3,16 +3,14 @@ package application
 import (
 	"context"
 	"errors"
-	"regexp"
 
+	"github.com/963sup/line-mini-app-bot/internal/business/internal/creationkey"
 	"github.com/963sup/line-mini-app-bot/internal/business/label"
 	labeldto "github.com/963sup/line-mini-app-bot/internal/business/label/internal/application/dto"
 	labelport "github.com/963sup/line-mini-app-bot/internal/business/label/internal/application/port"
 	labeldomain "github.com/963sup/line-mini-app-bot/internal/business/label/internal/domain"
 	"github.com/963sup/line-mini-app-bot/internal/business/repository"
 )
-
-var creationKey = regexp.MustCompile(`^[A-Za-z0-9_-]{16,128}$`)
 
 type Service struct {
 	Repositories labelport.Repositories
@@ -47,7 +45,7 @@ func (s *Service) Create(ctx context.Context, actor, id, key, name string) (labe
 		return label.Label{}, err
 	}
 	name, err = labeldomain.NormalizeName(name)
-	if err != nil || !creationKey.MatchString(key) {
+	if err != nil || !creationkey.Valid(key) {
 		return label.Label{}, labeldomain.ErrInput
 	}
 	return s.Store.CreateLabel(ctx, r, actor, key, name)

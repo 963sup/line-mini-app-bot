@@ -117,30 +117,31 @@ HTTP 與 LINE 入口在啟動時接線。Group HTTP 使用 Team 的聊天室目�
 ```mermaid
 flowchart LR
   attendance
-  audit --> sharedHTTP
-  authorization --> identity
+  audit --> shared0
+  authorization --> identity & shared1
   change --> authorization & identity & repository
-  discussion --> authorization & identity & label & repository & sharedNumber
-  enterprise --> identity & sharedHTTP
+  discussion --> authorization & identity & label & repository & shared2 & shared3
+  enterprise --> identity & shared0
   explore --> search
   identity
-  issue --> authorization & change & identity & label & repository & sharedNumber & sharedResourceID
-  journal --> authorization & project
-  label --> authorization & repository
-  membership --> identity & sharedHTTP
-  milestone --> authorization & identity & repository & sharedNumber
-  object --> authorization & repository & sharedResourceID
-  organization --> authorization & enterprise & membership & sharedHTTP
-  project --> authorization & enterprise & identity & organization
-  repository --> authorization & identity & organization & sharedNumber & sharedResourceID
+  issue --> authorization & change & identity & label & repository & shared1 & shared2 & shared3
+  journal --> authorization & project & shared1
+  label --> authorization & repository & shared2
+  membership --> identity & shared0
+  milestone --> authorization & identity & repository & shared2 & shared3
+  object --> authorization & repository & shared1 & shared2
+  organization --> authorization & enterprise & membership & shared0
+  project --> authorization & enterprise & identity & organization & shared1 & shared2
+  repository --> authorization & identity & organization & shared1 & shared2 & shared3
   search --> repository
   summary
-  team --> authorization & enterprise & identity & membership & organization & sharedHTTP
+  team --> authorization & enterprise & identity & membership & organization & shared0
   weather
-  wiki --> authorization & change & identity & repository & sharedNumber
-  sharedHTTP["business/internal HTTP 回應"]
-  sharedResourceID["business/internal 儲存庫資源 ID 格式"]
-  sharedNumber["business/internal 瀏覽器安全整數"]
+  wiki --> authorization & change & identity & repository & shared3
+  shared0["business/internal/adapter/governancehttp"]
+  shared2["business/internal/creationkey"]
+  shared3["business/internal/number"]
+  shared1["business/internal/resourceid"]
 ```
 
 Repository 定義統計所需的 IssueCounts。Issue 在呼叫端的交易內讀取議題，將狀態計數轉成這份投影；bootstrap 將讀取函式注入 Repository。企業開通遭拒由 Enterprise 定義，Organization 的建立對話依此決定回覆，共用 HTTP 轉譯器負責映射為 403。
@@ -161,15 +162,15 @@ Repository 與 Project 都經 Team 的 `ActiveOrganizationTeam` 判定團隊是�
 
 依賴表只登錄實際匯入的套件對。下表依被引用的權威契約整理理由；具體消費套件以[依賴測試](../../backend/tests/architecture/dependency_test.go)為準。其未使用例外檢查會在呼叫者移除後要求清理表項。
 
-| 契約來源               | 維持的語意                                                                                                                                                   |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Identity、Organization | 帳號及組織的正式識別格式由擁有者驗證。稽核與內容作者使用 Identity 的歸屬投影。                                                                               |
-| Authorization          | 權限、角色、Owner 範圍及 LINE 綁定操作由授權契約提供，內容操作與組織基礎權限使用同一套角色。                                                                 |
-| Repository             | 內容模組使用公開的資源識別、`ContentScope` 和查無資源錯誤。各模組在自己的交易套用政策並保存自己的資料。                                                      |
-| Label                  | Issue 與 Discussion 共用 Label 的分類識別正規化。                                                                                                            |
-| Search                 | Explore 的讀取入口直接轉譯 Search 的分頁投影。                                                                                                               |
-| 共用值                 | `business/internal/number` 提供瀏覽器可精確表示的整數上限，`business/internal/resourceid` 提供儲存庫資源 ID 的格式判斷，Issue 與 Object 可直接使用。         |
-| 模組內組裝             | Project 的 Repository 查詢 Adapter 把來源資料對應到本模組 Domain 契約；公開的 Project 錯誤仍由 Project 定義。LINE 識別值與平台驗證型別只允許各自登錄的依賴。 |
+| 契約來源               | 維持的語意                                                                                                                                                                         |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Identity、Organization | 帳號及組織的正式識別格式由擁有者驗證。稽核與內容作者使用 Identity 的歸屬投影。                                                                                                     |
+| Authorization          | 權限、角色、Owner 範圍及 LINE 綁定操作由授權契約提供，內容操作與組織基礎權限使用同一套角色。                                                                                       |
+| Repository             | 內容模組使用公開的資源識別、`ContentScope` 和查無資源錯誤。各模組在自己的交易套用政策並保存自己的資料。                                                                            |
+| Label                  | Issue 與 Discussion 共用 Label 的分類識別正規化。                                                                                                                                  |
+| Search                 | Explore 的讀取入口直接轉譯 Search 的分頁投影。                                                                                                                                     |
+| 共用值                 | `business/internal/number` 提供瀏覽器可精確表示的整數上限，`business/internal/resourceid` 提供儲存庫資源 ID 的格式判斷，`business/internal/creationkey` 驗證資源建立操作的冪等鍵。 |
+| 模組內組裝             | Project 的 Repository 查詢 Adapter 把來源資料對應到本模組 Domain 契約；公開的 Project 錯誤仍由 Project 定義。LINE 識別值與平台驗證型別只允許各自登錄的依賴。                       |
 
 ## 目標模組與資料所有權
 

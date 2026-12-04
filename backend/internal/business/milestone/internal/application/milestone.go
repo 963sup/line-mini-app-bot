@@ -3,15 +3,14 @@ package application
 import (
 	"context"
 	"errors"
+
+	"github.com/963sup/line-mini-app-bot/internal/business/internal/creationkey"
 	"github.com/963sup/line-mini-app-bot/internal/business/milestone"
-	"regexp"
 
 	milestoneport "github.com/963sup/line-mini-app-bot/internal/business/milestone/internal/application/port"
 	milestonedomain "github.com/963sup/line-mini-app-bot/internal/business/milestone/internal/domain"
 	"github.com/963sup/line-mini-app-bot/internal/business/repository"
 )
-
-var creationKey = regexp.MustCompile(`^[A-Za-z0-9_-]{16,128}$`)
 
 type Service struct {
 	Repositories milestoneport.Repositories
@@ -57,7 +56,7 @@ func (s *Service) Create(ctx context.Context, actor, rid, key string, c mileston
 		return milestone.Milestone{}, e
 	}
 	c, e = milestonedomain.Normalize(c)
-	if e != nil || !creationKey.MatchString(key) {
+	if e != nil || !creationkey.Valid(key) {
 		return milestone.Milestone{}, milestonedomain.ErrInput
 	}
 	return s.Store.CreateMilestone(ctx, r, actor, key, c)

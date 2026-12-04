@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 
+	"github.com/963sup/line-mini-app-bot/internal/business/internal/creationkey"
 	"github.com/963sup/line-mini-app-bot/internal/business/issue"
 	issueentity "github.com/963sup/line-mini-app-bot/internal/business/issue/internal/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/business/repository"
@@ -17,7 +18,7 @@ func (s *Operations) CreateComment(ctx context.Context, actor, repositoryID, id,
 		return issue.Comment{}, issue.ErrNotFound
 	}
 	body, err = issueentity.NormalizeComment(body)
-	if err != nil || !creationKey.MatchString(key) {
+	if err != nil || !creationkey.Valid(key) {
 		return issue.Comment{}, issue.ErrInput
 	}
 	return s.Store.CreateComment(ctx, r, actor, id, key, body)

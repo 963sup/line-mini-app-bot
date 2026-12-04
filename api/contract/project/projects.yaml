@@ -7,8 +7,7 @@
         "name": "Idempotency-Key",
         "required": true,
         "schema": {
-          "type": "string",
-          "pattern": "^[A-Za-z0-9_-]{16,128}$"
+          "$ref": "../common/transport.yaml#/components/schemas/CreationIdempotencyKey"
         },
         "description": "Project creation is deduplicated per verified actor, target owner and initial source repository (including no source). After an ambiguous result, retry the same key and normalized content in the same scope. Reusing the key in that scope with different content returns 409 idempotency_conflict."
       },

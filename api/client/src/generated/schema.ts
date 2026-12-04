@@ -3250,6 +3250,7 @@ export interface components {
             handle: string;
             displayName: string;
         };
+        CreationIdempotencyKey: string;
         ProjectField: {
             id: string;
             name: string;
@@ -3737,7 +3738,7 @@ export interface components {
         ProjectOwnerTypePath: string;
         ProjectOwnerIdPath: components["schemas"]["OwnerId"];
         /** @description Project creation is deduplicated per verified actor, target owner and initial source repository (including no source). After an ambiguous result, retry the same key and normalized content in the same scope. Reusing the key in that scope with different content returns 409 idempotency_conflict. */
-        ProjectCreationKey: string;
+        ProjectCreationKey: components["schemas"]["CreationIdempotencyKey"];
     };
     requestBodies: never;
     headers: never;
@@ -7170,7 +7171,7 @@ export interface operations {
             query?: never;
             header: {
                 /** @description Reuse the same key and normalized content after an ambiguous result. Scoped to the verified actor and repository across resource types. */
-                "Idempotency-Key": string;
+                "Idempotency-Key": components["schemas"]["CreationIdempotencyKey"];
                 /** @description Required for Cookie Session writes; validated by the existing session authenticator. */
                 "X-CSRF-Token"?: string;
             };
@@ -7306,7 +7307,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "Idempotency-Key": string;
+                "Idempotency-Key": components["schemas"]["CreationIdempotencyKey"];
                 /** @description Required for Cookie Session writes; existing session validation applies. */
                 "X-CSRF-Token"?: string;
             };
@@ -7376,7 +7377,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "Idempotency-Key": string;
+                "Idempotency-Key": components["schemas"]["CreationIdempotencyKey"];
                 /** @description Required for Cookie Session writes; existing session validation applies. */
                 "X-CSRF-Token"?: string;
             };
@@ -7512,7 +7513,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "Idempotency-Key": string;
+                "Idempotency-Key": components["schemas"]["CreationIdempotencyKey"];
                 /** @description Required for Cookie Session writes; existing session validation applies. */
                 "X-CSRF-Token"?: string;
             };
@@ -7619,7 +7620,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "Idempotency-Key": string;
+                "Idempotency-Key": components["schemas"]["CreationIdempotencyKey"];
                 /** @description Required for Cookie Session writes by existing session validation. */
                 "X-CSRF-Token"?: string;
             };
@@ -7688,7 +7689,7 @@ export interface operations {
             query?: never;
             header: {
                 /** @description Reuse the same key and normalized content after an ambiguous result. Scoped to the verified actor and repository across resource types. */
-                "Idempotency-Key": string;
+                "Idempotency-Key": components["schemas"]["CreationIdempotencyKey"];
                 /** @description Required for Cookie Session writes; validated by the existing session authenticator. */
                 "X-CSRF-Token"?: string;
             };
@@ -8111,7 +8112,7 @@ export interface operations {
             query?: never;
             header: {
                 /** @description Scoped to actor and repository within Object creation only. Reuse the original key after an unknown result; same key with different normalized content conflicts. */
-                "Idempotency-Key": string;
+                "Idempotency-Key": components["schemas"]["CreationIdempotencyKey"];
                 /** @description Required for Cookie Session writes; validated by the existing session authenticator. */
                 "X-CSRF-Token"?: string;
             };
@@ -8353,7 +8354,7 @@ export interface operations {
             query?: never;
             header: {
                 /** @description Scoped to actor and repository within Object creation only. Reuse the original key after an unknown result; same key with different normalized content conflicts. */
-                "Idempotency-Key": string;
+                "Idempotency-Key": components["schemas"]["CreationIdempotencyKey"];
                 /** @description Required for Cookie Session writes; validated by the existing session authenticator. */
                 "X-CSRF-Token"?: string;
             };
@@ -8482,7 +8483,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "Idempotency-Key": string;
+                "Idempotency-Key": components["schemas"]["CreationIdempotencyKey"];
             };
             path?: never;
             cookie?: never;
@@ -8773,7 +8774,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "Idempotency-Key": string;
+                "Idempotency-Key": components["schemas"]["CreationIdempotencyKey"];
             };
             path: {
                 repositoryId: string;
@@ -10600,7 +10601,7 @@ export interface operations {
             };
             header: {
                 /** @description Scoped to the actor and selected template library. Retry an unknown result with the original key and body. Reusing a key with different normalized content returns 409 idempotency_conflict. */
-                "Idempotency-Key": string;
+                "Idempotency-Key": components["schemas"]["CreationIdempotencyKey"];
                 /** @description Required for Cookie Session writes; validated by the existing session authenticator. */
                 "X-CSRF-Token"?: string;
             };
@@ -10671,7 +10672,7 @@ export interface operations {
             };
             header: {
                 /** @description Scoped to actor, repository and this operation. Retry the original key and body after an unknown result. Same key with different normalized content returns idempotency_conflict (409). */
-                "Idempotency-Key": string;
+                "Idempotency-Key": components["schemas"]["CreationIdempotencyKey"];
                 /** @description Required for Cookie Session writes; validated by the existing session authenticator. */
                 "X-CSRF-Token"?: string;
             };
@@ -10739,7 +10740,7 @@ export interface operations {
             query?: never;
             header: {
                 /** @description Scoped to the actor’s personal template library. Retry an unknown result with the original key and body. Reusing a key with different normalized content returns 409 idempotency_conflict. */
-                "Idempotency-Key": string;
+                "Idempotency-Key": components["schemas"]["CreationIdempotencyKey"];
                 /** @description Required for Cookie Session writes; validated by the existing session authenticator. */
                 "X-CSRF-Token"?: string;
             };

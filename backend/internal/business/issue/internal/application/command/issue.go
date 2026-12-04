@@ -2,21 +2,19 @@ package command
 
 import (
 	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization"
+	"github.com/963sup/line-mini-app-bot/internal/business/internal/creationkey"
 	"github.com/963sup/line-mini-app-bot/internal/business/issue"
 	"github.com/963sup/line-mini-app-bot/internal/business/repository"
 )
 
 import (
 	"context"
-	"regexp"
 	"slices"
 	"time"
 
 	issueport "github.com/963sup/line-mini-app-bot/internal/business/issue/internal/application/port"
 	issueentity "github.com/963sup/line-mini-app-bot/internal/business/issue/internal/domain/entity"
 )
-
-var creationKey = regexp.MustCompile(`^[A-Za-z0-9_-]{16,128}$`)
 
 type Operations struct{ issueport.Access }
 
@@ -26,7 +24,7 @@ func (s *Operations) Create(ctx context.Context, actorID, repositoryID, idempote
 		return issue.Issue{}, err
 	}
 	content, err = issueentity.Normalize(content)
-	if err != nil || !creationKey.MatchString(idempotencyKey) {
+	if err != nil || !creationkey.Valid(idempotencyKey) {
 		return issue.Issue{}, issue.ErrInput
 	}
 	return s.Store.Create(ctx, repo, actorID, idempotencyKey, content)

@@ -3,19 +3,17 @@ package command
 import (
 	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization"
 	"github.com/963sup/line-mini-app-bot/internal/business/discussion"
+	"github.com/963sup/line-mini-app-bot/internal/business/internal/creationkey"
 	"github.com/963sup/line-mini-app-bot/internal/business/repository"
 )
 
 import (
 	"context"
-	"regexp"
 	"time"
 
 	discussionport "github.com/963sup/line-mini-app-bot/internal/business/discussion/internal/application/port"
 	discussionentity "github.com/963sup/line-mini-app-bot/internal/business/discussion/internal/domain/entity"
 )
-
-var creationKey = regexp.MustCompile(`^[A-Za-z0-9_-]{16,128}$`)
 
 type Service struct{ discussionport.Access }
 
@@ -25,7 +23,7 @@ func (s *Service) Create(ctx context.Context, actorID, repositoryID, idempotency
 		return discussion.Discussion{}, err
 	}
 	content, err = discussionentity.Normalize(content)
-	if err != nil || !creationKey.MatchString(idempotencyKey) {
+	if err != nil || !creationkey.Valid(idempotencyKey) {
 		return discussion.Discussion{}, discussion.ErrInput
 	}
 	return s.Store.Create(ctx, repo, actorID, idempotencyKey, content)
@@ -78,7 +76,7 @@ func (s *Service) CreateComment(ctx context.Context, actor, repositoryID, id, ke
 		return discussion.Comment{}, discussion.ErrNotFound
 	}
 	body, err = discussionentity.NormalizeComment(body)
-	if err != nil || !creationKey.MatchString(key) {
+	if err != nil || !creationkey.Valid(key) {
 		return discussion.Comment{}, discussion.ErrInput
 	}
 	return s.Store.CreateComment(ctx, r, actor, id, key, body)

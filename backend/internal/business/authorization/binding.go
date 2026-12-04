@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"regexp"
+
+	"github.com/963sup/line-mini-app-bot/internal/business/internal/resourceid"
 )
 
 var (
@@ -17,8 +19,6 @@ type Binding struct {
 	Group, Request, Actor, Kind, Target string
 }
 
-var repositoryID = regexp.MustCompile("^[a-f0-9]{32}$")
-
 func (b Binding) Valid(action string) bool {
 	if !ValidUUID(b.Actor) || !ValidUUID(b.Request) || (action != "request" && action != "approve") {
 		return false
@@ -27,7 +27,7 @@ func (b Binding) Valid(action string) bool {
 	case "team":
 		return ValidUUID(b.Target)
 	case "repository":
-		return repositoryID.MatchString(b.Target)
+		return resourceid.Valid(b.Target)
 	default:
 		return false
 	}

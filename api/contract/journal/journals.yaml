@@ -113,8 +113,7 @@
             "name": "Idempotency-Key",
             "in": "header",
             "schema": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9_-]{16,128}$"
+              "$ref": "../common/transport.yaml#/components/schemas/CreationIdempotencyKey"
             },
             "required": true
           }

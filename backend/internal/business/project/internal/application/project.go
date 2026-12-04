@@ -3,8 +3,8 @@ package application
 import (
 	"context"
 	"errors"
-	"regexp"
 
+	"github.com/963sup/line-mini-app-bot/internal/business/internal/creationkey"
 	projectcontract "github.com/963sup/line-mini-app-bot/internal/business/project"
 
 	authorizationapp "github.com/963sup/line-mini-app-bot/internal/business/authorization"
@@ -13,8 +13,6 @@ import (
 	projectApplicationPort "github.com/963sup/line-mini-app-bot/internal/business/project/internal/application/port"
 	projectDomainEntity "github.com/963sup/line-mini-app-bot/internal/business/project/internal/domain/entity"
 )
-
-var creationKey = regexp.MustCompile(`^[A-Za-z0-9_-]{16,128}$`)
 
 type Service struct {
 	ChangeAccess          func(context.Context, projectApplicationPort.Scope, string, projectDomainEntity.AccessChange) error
@@ -165,7 +163,7 @@ func (s *Service) Create(ctx context.Context, actor, ownerType, ownerID, key str
 	}
 	r.DefaultRepositoryID = c.DefaultRepositoryID
 	c, e = projectDomainEntity.Normalize(c)
-	if e != nil || !creationKey.MatchString(key) {
+	if e != nil || !creationkey.Valid(key) {
 		return projectDomainEntity.Project{}, projectDomainEntity.ErrInput
 	}
 	value, e := s.Store.Create(ctx, r, actor, key, c)

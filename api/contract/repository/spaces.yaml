@@ -91,8 +91,7 @@
             "name": "Idempotency-Key",
             "required": true,
             "schema": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9_-]{16,128}$"
+              "$ref": "../common/transport.yaml#/components/schemas/CreationIdempotencyKey"
             },
             "description": "Scoped to actor and repository within Object creation only. Reuse the original key after an unknown result; same key with different normalized content conflicts."
           },

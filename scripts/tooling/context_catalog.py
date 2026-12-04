@@ -1,7 +1,6 @@
 """Publish a commit-scoped context catalog. Resolve current once per query session."""
 import collections
 import fcntl
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -11,14 +10,13 @@ import subprocess
 import sys
 import tempfile
 
+from worktree_snapshot import digest
+
 ROOT = Path(__file__).resolve().parents[2]
 BASE = ROOT / ".cache/context"
 RUN = ROOT / "scripts/tooling/run"
 ARTIFACTS = ("graph.json", "snapshot.json", "gopls-stats.json", "references.txt", "context.sqlite")
 
-
-def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def reusable(directory, head, tree, versions):
@@ -31,14 +29,31 @@ def reusable(directory, head, tree, versions):
         return False
 
 
+def verify_turbo_inheritance(source, tracked, nodes, edges):
+    node_paths = {node[0]: node[2] for node in nodes}
+    inheritance = {(node_paths[src], node_paths[dst]) for src, dst, relation in edges
+                   if relation == "extends"}
+    for name in tracked:
+        config = Path(name)
+        if config.name != "turbo.json":
+            continue
+        if "//" not in json.loads((source / config).read_text()).get("extends", []):
+            continue
+        workspace = next(parent for parent in config.parents
+                         if (source / parent / "pnpm-workspace.yaml").is_file())
+        target = (workspace / "turbo.json").as_posix()
+        if (name, target) not in inheritance:
+            raise ValueError(f"Missing Turbo workspace inheritance: {name} -> {target}")
+
+
 def build(source, stage, head):
     def tool(*args, directory=source, output=None):
         subprocess.run([RUN, *args], cwd=directory, stdout=output, check=True)
 
     tool("repomix", "--style", "json", "--output", stage / "snapshot.json")
     # Graphify namespaces its content-addressed AST cache by extractor version.
-    ast = BASE / "graphify-ast"
-    ast.mkdir(exist_ok=True)
+    ast = BASE / "graphify-ast" / digest(ROOT / "scripts/tooling/graphify_update.py")
+    ast.mkdir(parents=True, exist_ok=True)
     cache = source / "graphify-out/cache"
     cache.mkdir(parents=True, exist_ok=True)
     (cache / "ast").symlink_to(ast, target_is_directory=True)
@@ -68,13 +83,16 @@ def build(source, stage, head):
     nodes = [tuple(n.get(k) for k in ("id", "label", "source_file", "source_location", "community"))
              for n in graph["nodes"]]
     edges = [(e["source"], e["target"], e.get("relation")) for e in graph["links"]]
+    verify_turbo_inheritance(source, tracked, nodes, edges)
     paths = {n[2] for n in nodes} - {None}
     db = sqlite3.connect(stage / "context.sqlite")
     with db:
         db.executescript("""
+            PRAGMA foreign_keys = ON;
             CREATE TABLE files(path text primary key, tracked int, graph int, snapshot text);
             CREATE TABLE nodes(id text primary key,label text,path text,location text,community int);
-            CREATE TABLE edges(source text,target text,relation text);
+            CREATE TABLE edges(source text NOT NULL REFERENCES nodes(id),
+                               target text NOT NULL REFERENCES nodes(id),relation text);
             CREATE TABLE go_references(symbol text,path text,location text);
         """)
         db.executemany("insert into files values(?,?,?,?)", (
@@ -84,6 +102,8 @@ def build(source, stage, head):
             db.executemany(f"insert into {table} values({placeholders})", rows)
             if collections.Counter(rows) != collections.Counter(db.execute(f"select * from {table}")):
                 raise ValueError(f"Catalog mismatch in {table}")
+        db.execute("CREATE INDEX edges_source ON edges(source)")
+        db.execute("CREATE INDEX edges_target ON edges(target)")
         if snapshot != dict(db.execute("select path,snapshot from files where snapshot is not null")):
             raise ValueError("Catalog snapshot mismatch")
     db.close()

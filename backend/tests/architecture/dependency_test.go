@@ -46,6 +46,7 @@ func TestDependencyBoundaries(t *testing.T) {
 		"business/project/internal/application":        {"business/authorization"},
 		// Organization owns transfers; Membership owns opaque member references.
 
+		"business/internal/creationkey":                    {},
 		"business/internal/resourceid":                     {},
 		"business/internal/number":                         {},
 		"platform/line/lineid":                             {},
@@ -282,5 +283,5 @@ func TestDependencyBoundaries(t *testing.T) {
 }
 
 func sharedBusinessValues(path string) bool {
-	return path == "business/internal/number" || path == "business/internal/resourceid"
+	return path == "business/internal/creationkey" || path == "business/internal/number" || path == "business/internal/resourceid"
 }

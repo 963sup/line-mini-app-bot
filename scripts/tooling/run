@@ -82,6 +82,10 @@ case "$tool" in
     export PYTHONDONTWRITEBYTECODE=1
     check_tool "$executable" 'bash scripts/setup/install_runtimes.sh && bash scripts/setup/install_graphify.sh --update' "graphify $graphify_version" --version
     case "${2:-}" in
+      update)
+        export PYTHONHASHSEED=0
+        exec "$cache/graphify/tools/graphifyy/bin/python" "$root/scripts/tooling/graphify_update.py" "${@:2}"
+        ;;
       query|path|explain)
         use_shared_graph=true
         for arg in "${@:3}"; do

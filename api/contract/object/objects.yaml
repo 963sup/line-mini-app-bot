@@ -100,8 +100,7 @@
             "name": "Idempotency-Key",
             "required": true,
             "schema": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9_-]{16,128}$"
+              "$ref": "../common/transport.yaml#/components/schemas/CreationIdempotencyKey"
             },
             "description": "Scoped to actor and repository within Object creation only. Reuse the original key after an unknown result; same key with different normalized content conflicts."
           },
@@ -498,8 +497,7 @@
             "name": "Idempotency-Key",
             "required": true,
             "schema": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9_-]{16,128}$"
+              "$ref": "../common/transport.yaml#/components/schemas/CreationIdempotencyKey"
             },
             "description": "Scoped to the actor and selected template library. Retry an unknown result with the original key and body. Reusing a key with different normalized content returns 409 idempotency_conflict."
           },
@@ -662,8 +660,7 @@
             "name": "Idempotency-Key",
             "required": true,
             "schema": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9_-]{16,128}$"
+              "$ref": "../common/transport.yaml#/components/schemas/CreationIdempotencyKey"
             },
             "description": "Scoped to actor, repository and this operation. Retry the original key and body after an unknown result. Same key with different normalized content returns idempotency_conflict (409)."
           },
@@ -803,8 +800,7 @@
             "name": "Idempotency-Key",
             "required": true,
             "schema": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9_-]{16,128}$"
+              "$ref": "../common/transport.yaml#/components/schemas/CreationIdempotencyKey"
             },
             "description": "Scoped to the actor’s personal template library. Retry an unknown result with the original key and body. Reusing a key with different normalized content returns 409 idempotency_conflict."
           },

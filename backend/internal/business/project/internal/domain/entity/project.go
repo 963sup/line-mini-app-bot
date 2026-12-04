@@ -3,12 +3,12 @@ package entity
 import (
 	"errors"
 	"reflect"
-	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/963sup/line-mini-app-bot/internal/business/identity"
+	"github.com/963sup/line-mini-app-bot/internal/business/internal/resourceid"
 	"github.com/963sup/line-mini-app-bot/internal/business/organization"
 )
 
@@ -153,6 +153,4 @@ type Source struct{ ID, OwnerType, OwnerID string }
 
 const MaxVersion int64 = 1<<53 - 1
 
-var idPattern = regexp.MustCompile(`^[a-f0-9]{32}$`)
-
-func ValidID(id string) bool { return idPattern.MatchString(id) }
+func ValidID(id string) bool { return resourceid.Valid(id) }

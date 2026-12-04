@@ -4,22 +4,18 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"regexp"
 	"time"
 
+	"github.com/963sup/line-mini-app-bot/internal/business/internal/creationkey"
 	objectport "github.com/963sup/line-mini-app-bot/internal/business/object/internal/application/port"
 	objectentity "github.com/963sup/line-mini-app-bot/internal/business/object/internal/domain/entity"
 	"github.com/963sup/line-mini-app-bot/internal/business/object/internal/domain/event"
 	"github.com/963sup/line-mini-app-bot/internal/business/repository"
 )
 
-var creationKey = regexp.MustCompile(`^[A-Za-z0-9_-]{16,128}$`)
-
-func ValidCreationKey(key string) bool { return creationKey.MatchString(key) }
-
 func Create(ctx context.Context, store objectport.Store, r repository.ContentScope, actor string, key string, c objectentity.Content) (objectentity.Object, error) {
 	c, e := objectentity.NormalizeCreation(c)
-	if e != nil || !creationKey.MatchString(key) {
+	if e != nil || !creationkey.Valid(key) {
 		return objectentity.Object{}, objectentity.ErrInput
 	}
 	return store.Create(ctx, r, actor, key, c)

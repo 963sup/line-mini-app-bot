@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 
+	"github.com/963sup/line-mini-app-bot/internal/business/internal/creationkey"
 	objectcommand "github.com/963sup/line-mini-app-bot/internal/business/object/internal/application/command"
 	objectdto "github.com/963sup/line-mini-app-bot/internal/business/object/internal/application/dto"
 	objectport "github.com/963sup/line-mini-app-bot/internal/business/object/internal/application/port"
@@ -20,7 +21,7 @@ func (s *Service) templateTarget(ctx context.Context, actor, rid, id, key, paren
 	if !objectentity.ValidID(id) {
 		return r, objectentity.ErrNotFound
 	}
-	if !objectcommand.ValidCreationKey(key) || (parentID != "" && !objectentity.ValidID(parentID)) {
+	if !creationkey.Valid(key) || (parentID != "" && !objectentity.ValidID(parentID)) {
 		return r, objectentity.ErrInput
 	}
 	return r, nil

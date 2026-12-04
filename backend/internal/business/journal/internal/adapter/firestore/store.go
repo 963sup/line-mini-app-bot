@@ -6,12 +6,13 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"regexp"
 	"strings"
 	"time"
 
 	"cloud.google.com/go/firestore"
+
 	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization"
+	"github.com/963sup/line-mini-app-bot/internal/business/internal/resourceid"
 	"github.com/963sup/line-mini-app-bot/internal/business/journal"
 	journalquery "github.com/963sup/line-mini-app-bot/internal/business/journal/internal/application/query"
 	journalpolicy "github.com/963sup/line-mini-app-bot/internal/business/journal/internal/domain/entity"
@@ -22,7 +23,6 @@ import (
 )
 
 // Journal references accept canonical document keys before delegating scoped reads.
-var referenceKey = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
 type Store struct {
 	CheckProject func(*firestore.Transaction, string, string, string, string) error
@@ -124,7 +124,7 @@ func (s *Store) snapshotWork(tx *firestore.Transaction, w *journal.Work) error {
 	rid := w.Reference.ID
 	var err error
 	if w.ObjectID != "" {
-		if !referenceKey.MatchString(w.ObjectID) {
+		if !resourceid.Valid(w.ObjectID) {
 			return journal.ErrInput
 		}
 		if s.ObjectName == nil {
@@ -138,7 +138,7 @@ func (s *Store) snapshotWork(tx *firestore.Transaction, w *journal.Work) error {
 	w.SpaceNames = nil
 	seen := map[string]bool{}
 	for _, id := range w.SpaceIDs {
-		if !referenceKey.MatchString(id) || seen[id] {
+		if !resourceid.Valid(id) || seen[id] {
 			return journal.ErrInput
 		}
 		seen[id] = true
@@ -155,7 +155,7 @@ func (s *Store) snapshotWork(tx *firestore.Transaction, w *journal.Work) error {
 }
 
 func (s *Store) Create(ctx context.Context, actorID, idempotencyKey string, d journal.Draft) (journal.Entry, error) {
-	if !referenceKey.MatchString(d.RepositoryID) {
+	if !resourceid.Valid(d.RepositoryID) {
 		return journal.Entry{}, journal.ErrInput
 	}
 	if s.AllowsRepository == nil {
@@ -289,7 +289,7 @@ func (s *Store) Get(ctx context.Context, actor, id string) (journal.Entry, error
 	if e = locator.DataTo(&r); e != nil {
 		return journal.Entry{}, e
 	}
-	if !referenceKey.MatchString(r.Repository) {
+	if !resourceid.Valid(r.Repository) {
 		return journal.Entry{}, journal.ErrNotFound
 	}
 	ownerType, owner, e := s.repositoryOwner(ctx, actor, r.Repository)
@@ -314,7 +314,7 @@ func (s *Store) Get(ctx context.Context, actor, id string) (journal.Entry, error
 
 func (s *Store) List(ctx context.Context, actor string, f journal.Filter) (journal.Page, error) {
 	const size = 20
-	if !referenceKey.MatchString(f.RepositoryID) {
+	if !resourceid.Valid(f.RepositoryID) {
 		return journal.Page{}, journal.ErrInput
 	}
 	ownerType, owner, err := s.repositoryOwner(ctx, actor, f.RepositoryID)

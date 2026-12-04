@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/963sup/line-mini-app-bot/internal/business/internal/creationkey"
 	objectdto "github.com/963sup/line-mini-app-bot/internal/business/object/internal/application/dto"
 	objectport "github.com/963sup/line-mini-app-bot/internal/business/object/internal/application/port"
 	objectentity "github.com/963sup/line-mini-app-bot/internal/business/object/internal/domain/entity"
@@ -25,7 +26,7 @@ func CreateTemplate(ctx context.Context, store objectport.TemplateStore, r repos
 	if store == nil {
 		return objectdto.Template{}, objectentity.ErrUnavailable
 	}
-	if !creationKey.MatchString(key) {
+	if !creationkey.Valid(key) {
 		return objectdto.Template{}, objectentity.ErrInput
 	}
 	in, e := NormalizeTemplate(in)
@@ -77,7 +78,7 @@ func InstantiatePersonalTemplate(ctx context.Context, store objectport.PersonalT
 }
 
 func CreatePersonalTemplate(ctx context.Context, store objectport.PersonalTemplateStore, actor string, key string, in objectdto.TemplateCreation) (objectdto.Template, error) {
-	if actor == "" || !creationKey.MatchString(key) || (in.TemplateID == "") != (in.BaseVersion == 0) || in.BaseVersion < 0 || (in.TemplateID != "" && !objectentity.ValidID(in.TemplateID)) {
+	if actor == "" || !creationkey.Valid(key) || (in.TemplateID == "") != (in.BaseVersion == 0) || in.BaseVersion < 0 || (in.TemplateID != "" && !objectentity.ValidID(in.TemplateID)) {
 		return objectdto.Template{}, objectentity.ErrInput
 	}
 	if store == nil {
