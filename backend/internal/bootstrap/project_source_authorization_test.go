@@ -203,7 +203,7 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 			})
 		}
 	})
-	t.Run("statistics distinguish initial and currently linked visible projects", func(t *testing.T) {
+	t.Run("statistics count currently linked visible projects", func(t *testing.T) {
 		source := strings.Repeat("3", 32)
 		if err := repos.CreateRepository(ctx, owner, source, "Metrics source", "ORGANIZATION", org, "metrics-source"); err != nil {
 			t.Fatal(err)
@@ -214,7 +214,7 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 		call(t, owner, http.MethodPost, privateBase, `{"title":"Personal","body":""}`, "metrics-personal-project", http.StatusOK, &personal)
 		personalPath := privateBase + "/" + personal.Id
 		call(t, owner, http.MethodPatch, personalPath, fmt.Sprintf(`{"title":"Personal","body":"","expectedVersion":1,"linkRepositoryId":%q}`, source), "", http.StatusOK, nil)
-		assertCounts := func(actor string, initial, linked int64) {
+		assertCounts := func(actor string, linked int64) {
 			t.Helper()
 			mux := http.NewServeMux()
 			repocomposition.Register(mux, repos.Repositories, repositoryTestActor(actor))
@@ -222,21 +222,21 @@ func TestProjectSourceAuthorizationMatrix(t *testing.T) {
 			w := httptest.NewRecorder()
 			mux.ServeHTTP(w, request)
 			var stats publicapi.RepositoryStatistics
-			if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &stats) != nil || stats.Projects != initial || stats.LinkedProjects != linked {
-				t.Fatalf("statistics for %s: %d %s, expected initial=%d linked=%d", actor, w.Code, w.Body, initial, linked)
+			if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &stats) != nil || stats.LinkedProjects != linked {
+				t.Fatalf("statistics for %s: %d %s, expected linked=%d", actor, w.Code, w.Body, linked)
 			}
 		}
-		assertCounts(owner, 1, 2)
+		assertCounts(owner, 2)
 		call(t, owner, http.MethodPatch, base+"/"+primary.Id, fmt.Sprintf(`{"title":"Primary","body":"","expectedVersion":1,"unlinkRepositoryId":%q}`, source), "", http.StatusOK, nil)
-		assertCounts(owner, 1, 1)
+		assertCounts(owner, 1)
 		if err := repocomposition.SeedTestCollaboration(t, ctx, db, root.ID, source, reader, "read"); err != nil {
 			t.Fatal(err)
 		}
-		assertCounts(reader, 0, 0)
+		assertCounts(reader, 0)
 		call(t, owner, http.MethodPut, personalPath+"/grants/user/"+reader, `{"role":"read","expectedVersion":2}`, "", http.StatusNoContent, nil)
-		assertCounts(reader, 0, 1)
+		assertCounts(reader, 1)
 		call(t, owner, http.MethodDelete, personalPath+"/grants/user/"+reader+"?expectedVersion=3", "", "", http.StatusNoContent, nil)
-		assertCounts(reader, 0, 0)
+		assertCounts(reader, 0)
 	})
 	t.Run("enterprise publishing policy and inherited team grant", func(t *testing.T) {
 		set := func(ref *firestore.DocumentRef, values map[string]any) {

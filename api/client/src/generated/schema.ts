@@ -2357,8 +2357,6 @@ export interface components {
             discussions: number;
             /** Format: int64 */
             milestones: number;
-            /** Format: int64 */
-            projects: number;
             /** Format: date-time */
             observedAt: string;
         };

@@ -241,7 +241,7 @@ func TestOrganizationProjectStorageAndAuthorization(t *testing.T) {
 	rec := httptest.NewRecorder()
 	repoMux.ServeHTTP(rec, req)
 	var counts publicapi.RepositoryStatistics
-	if err := json.Unmarshal(rec.Body.Bytes(), &counts); rec.Code != http.StatusOK || err != nil || counts.Projects != 1 {
+	if err := json.Unmarshal(rec.Body.Bytes(), &counts); rec.Code != http.StatusOK || err != nil || counts.LinkedProjects != 1 {
 		t.Fatalf("statistics must count new canonical project without legacy copy: %+v %v", counts, err)
 	}
 	// A replay returns the project created by the first request.

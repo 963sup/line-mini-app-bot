@@ -85,9 +85,7 @@ function Content({
     let launch = params.has("launch"),
       leave = params.has("leave"),
       correction = params.get("correction"),
-      attendance = params.has("attendance"),
-      repositories = params.has("repositories"),
-      repository = params.get("repository") || "";
+      attendance = params.has("attendance");
     const query = liffStateURL(params, location.origin)?.searchParams;
     if (query) {
       for (const key of ["enterprise", "organization"]) {
@@ -97,19 +95,13 @@ function Content({
           return;
         }
       }
-      repositories ||= query.has("repositories");
-      repository ||= query.get("repository") || "";
 
       launch ||= query.has("launch");
       leave ||= query.has("leave");
       correction ||= query.get("correction");
       attendance ||= query.has("attendance");
     }
-    if (repositories)
-      location.replace(
-        "/miniapp/repositories" + (repository ? "?" + new URLSearchParams({ id: repository }) : ""),
-      );
-    else if (correction)
+    if (correction)
       location.replace("/miniapp/missing-punch?" + new URLSearchParams({ group: correction }));
     else if (attendance) location.replace("/miniapp/attendance");
     else if (leave) {

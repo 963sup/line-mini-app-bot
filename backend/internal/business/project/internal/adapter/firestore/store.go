@@ -500,43 +500,17 @@ func (w projectUpdateWork) Save(actor string, previous, updated projectDomainEnt
 	return writeProjectChange(w.tx, w.ref, previous, updated, actor, "update")
 }
 
-func (s *Store) CountRepositoryProjects(tx *firestore.Transaction, actor, kind, ownerID, repositoryID string) (int64, int64, error) {
-	if !projectDomainEntity.ValidTypedOwner(kind, ownerID) {
-		return 0, 0, nil
-	}
-	scope := projectApplicationPort.Scope{OwnerType: kind, OwnerID: ownerID, Actor: actor}
-	initials, err := tx.Documents(s.ownerDoc(kind, ownerID).Collection("projects").Where("defaultRepositoryId", "==", repositoryID)).GetAll()
-	if err != nil {
-		return 0, 0, err
-	}
-	var initial int64
-	initialAccess := make(map[string]bool, len(initials))
-	for _, row := range initials {
-		_, err := s.readProject(tx, row, nil, scope)
-		if err != nil && !errors.Is(err, projectcontract.ErrNotFound) {
-			return 0, 0, err
-		}
-		initialAccess[row.Ref.Path] = err == nil
-		if err == nil {
-			initial++
-		}
-	}
+func (s *Store) CountRepositoryProjects(tx *firestore.Transaction, actor, repositoryID string) (int64, error) {
 	channel := s.channel()
 	q := s.Client.CollectionGroup("linkedRepositories").Where("repositoryKey", "==", firestorekey.Encode(s.ChannelID, repositoryID)).Select()
 	rows, err := tx.Documents(q).GetAll()
 	if err != nil {
-		return 0, 0, err
+		return 0, err
 	}
 	var count int64
 	for _, row := range rows {
 		project := row.Ref.Parent.Parent
 		if project == nil || project.Parent.ID != "projects" || row.Ref.ID != repositoryID {
-			continue
-		}
-		if allowed, checked := initialAccess[project.Path]; checked {
-			if allowed {
-				count++
-			}
 			continue
 		}
 		owner := project.Parent.Parent
@@ -558,9 +532,9 @@ func (s *Store) CountRepositoryProjects(tx *firestore.Transaction, actor, kind, 
 			continue
 		}
 		if err != nil {
-			return 0, 0, err
+			return 0, err
 		}
 		count++
 	}
-	return initial, count, nil
+	return count, nil
 }

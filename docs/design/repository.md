@@ -72,14 +72,14 @@ Repository 擁有工作庫身分、Owner、啟用狀態、聊天室綁定及庫�
 
 ## 業務規則、狀態與例外
 
-- **Business Rules**。群組觀察不建立工作庫，洞察只計入以該庫為初始來源的專案。
+- **Business Rules**。群組觀察不建立工作庫，洞察計入目前已連結且成員可讀取的專案。
 - **State**。庫啟用狀態與群組觀察、綁定狀態各自保存。
 - **Lifecycle**。工作庫依明確操作建立，後續可變更地址、庫內空間和聊天室關係。
 - **Exception**。非啟用、不符資格及過期版本依契約處理，統計查詢錯誤獨立呈現。
 
 ### 領域規則
 
-成員可讀取所屬儲存庫的事項狀態、討論、里程碑與相容專案數。此數量只計入以該庫為初始來源（`defaultRepositoryId`）的專案；後來才連結此庫的跨庫專案不計入。Project 由個人或組織擁有，這項統計不表示 Repository 擁有 Project。
+成員可讀取所屬儲存庫的事項狀態、討論、里程碑與連結專案數。此數量涵蓋當前可見且連結此庫的跨庫專案。Project 由個人或組織擁有，這項統計不表示 Repository 擁有 Project。
 
 只有明確的建庫指令會建立 Repository，並依已驗證的管理資格設定指定的 User 或 Organization 為 Owner。LINE 群組事件只提供聊天室觀察；資源與聊天室的連結由獨立的綁定操作提交。[資源關係](model/resource_model.md#資源關係圖) · [建庫與綁定交易](../../backend/internal/business/repository/internal/adapter/firestore/governance.go)
 
@@ -211,7 +211,7 @@ flowchart LR
 
 治理動作以伺服器時間、目前角色、企業政策及資源版本判定。移轉、封存、刪除與還原共用同一生命週期版本，任兩個互斥命令最多一個成功。內容領域在讀寫、事件重送與索引回應前均透過 Repository 查當前狀態。
 
-目標由具 ManageRepositoryAccess 的 Admin 管理組織庫個人或團隊角色，企業／組織政策可限制外部人員與高權委派；個人庫仍由本人管理。權限集合與正式 Owner 分離。角色治理可授 Admin，但不能用 grant 指定或移轉正式 Owner。Access 頁分列直接授予、父隊繼承及組織基礎權限；變更前持有的其他來源需在結果中可見。組織外部協作者清單只供該組織 Owner 查詢。統計舊欄位保留「以本庫為初始來源」的選擇條件，輸出時仍套用 Project 當下的可見範圍；不得為維持歷史數字而洩漏已撤權專案。
+目標由具 ManageRepositoryAccess 的 Admin 管理組織庫個人或團隊角色，企業／組織政策可限制外部人員與高權委派；個人庫仍由本人管理。權限集合與正式 Owner 分離。角色治理可授 Admin，但不能用 grant 指定或移轉正式 Owner。Access 頁分列直接授予、父隊繼承及組織基礎權限；變更前持有的其他來源需在結果中可見。組織外部協作者清單只供該組織 Owner 查詢。統計依 Project 當下的可見範圍計算連結專案數。
 
 ### D01
 
@@ -290,4 +290,4 @@ flowchart LR
 
 **合理調整。** GitHub Pulse 取自該庫的協作活動。本產品用工作事項、里程碑與專案計數，排除 commit／PR 與個人出勤。
 
-擴充既有 R/statistics，保留 openIssues、inProgressIssues 與 projects。[GitHub 產品參照](https://docs.github.com/en/repositories/viewing-activity-and-data-for-your-repository/using-pulse-to-view-a-summary-of-repository-activity)
+擴充既有 R/statistics，保留 openIssues、inProgressIssues 與 linkedProjects。[GitHub 產品參照](https://docs.github.com/en/repositories/viewing-activity-and-data-for-your-repository/using-pulse-to-view-a-summary-of-repository-activity)

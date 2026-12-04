@@ -97,5 +97,5 @@ func (s *statisticsServer) GetRepositoryStatistics(w http.ResponseWriter, r *htt
 		current.ObservedAt = v.ObservedAt
 		return current == v, err
 	})
-	httptransport.WriteJSON(guarded, 200, publicapi.RepositoryStatistics{LinkedProjects: v.LinkedProjects, OpenIssues: v.OpenIssues, ClosedIssues: v.ClosedIssues, Discussions: v.Discussions, Milestones: v.Milestones, Projects: v.Projects, ObservedAt: v.ObservedAt})
+	httptransport.WriteJSON(guarded, 200, publicapi.RepositoryStatistics{LinkedProjects: v.LinkedProjects, OpenIssues: v.OpenIssues, ClosedIssues: v.ClosedIssues, Discussions: v.Discussions, Milestones: v.Milestones, ObservedAt: v.ObservedAt})
 }

@@ -70,7 +70,6 @@
           "closedIssues",
           "discussions",
           "milestones",
-          "projects",
           "observedAt"
         ],
         "properties": {
@@ -100,12 +99,6 @@
             "maximum": 9007199254740991
           },
           "milestones": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 0,
-            "maximum": 9007199254740991
-          },
-          "projects": {
             "type": "integer",
             "format": "int64",
             "minimum": 0,

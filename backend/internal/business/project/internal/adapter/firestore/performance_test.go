@@ -189,7 +189,7 @@ func TestEmulatorPerformanceBaseline(t *testing.T) {
 				}
 				var s publicapi.RepositoryStatistics
 				err := json.Unmarshal(res.Body.Bytes(), &s)
-				if err == nil && (s.OpenIssues != 2 || s.ClosedIssues != int64(size-2) || s.Projects != 1) {
+				if err == nil && (s.OpenIssues != 2 || s.ClosedIssues != int64(size-2) || s.LinkedProjects != 1) {
 					return fmt.Errorf("wrong repository counts: %+v", s)
 				}
 				return err

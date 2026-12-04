@@ -64,7 +64,7 @@ func (p *Projects) CheckReference(tx *firestore.Transaction, actor, ownerType, o
 
 // RepositoryProjectCounter supplies the statistics query without constructing a Project service
 // or requiring any Repository operations. Visibility is checked in the caller's transaction.
-func RepositoryProjectCounter(db *firestore.Client, channel string, access AccessReaders) func(*firestore.Transaction, string, string, string, string) (int64, int64, error) {
+func RepositoryProjectCounter(db *firestore.Client, channel string, access AccessReaders) func(*firestore.Transaction, string, string) (int64, error) {
 	store := &projectdb.Store{Client: db, ChannelID: channel, Access: access}
 	return store.CountRepositoryProjects
 }

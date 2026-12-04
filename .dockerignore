@@ -9,9 +9,6 @@
 !frontend/**
 !api/
 !api/**
-!scripts/
-!scripts/generate/
-!scripts/generate/prepare_miniapp_assets.mts
 **/node_modules/**
 **/.next/**
 **/out/**

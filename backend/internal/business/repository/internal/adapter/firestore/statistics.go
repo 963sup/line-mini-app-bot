@@ -8,7 +8,6 @@ import (
 
 import (
 	"context"
-	"strings"
 	"time"
 
 	auth "github.com/963sup/line-mini-app-bot/internal/business/authorization"
@@ -53,7 +52,7 @@ func (s *Store) Statistics(ctx context.Context, actor, id string) (result statse
 		if err != nil {
 			return err
 		}
-		result.Projects, result.LinkedProjects, err = s.CountProjects(tx, actor, strings.ToLower(string(r.OwnerType)), r.OwnerID, r.ID)
+		result.LinkedProjects, err = s.CountProjects(tx, actor, r.ID)
 		if err != nil {
 			return err
 		}

@@ -1,7 +1,7 @@
 {
   "workspaces": {
     ".": {
-      "entry": ["scripts/test/*.test.mts", "scripts/generate/prepare_miniapp_assets.mts"],
+      "entry": ["scripts/test/*.test.mts"],
       "project": ["scripts/**/*.mts"],
       "ignoreBinaries": ["flock"],
       "ignoreDependencies": [

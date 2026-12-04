@@ -102,21 +102,21 @@ GitHub 基準選用 GitHub.com 與 Enterprise Cloud 的官方產品文件，固�
 
 ### P2
 
-| 編號與項目       | 責任與設計決策                                | 現行實作／缺口                                                                   | 前置項                  | 開發驗收條件                                                                               |
-| ---------------- | --------------------------------------------- | -------------------------------------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------ |
-| D39 全站搜尋     | [search 決策](../search.md#d39)               | 現行 Explore 只接 Repository 名稱來源。                                          | D03、D04、D24、D40、D41 | 同詞跨類游標拒絕；隱藏帳號不出現在名稱建議、數量或結果，來源失敗顯示重試。                 |
-| D40 儲存庫內搜尋 | [search 決策](../search.md#d40)               | 查詢骨架尚未提供同庫 Issue、Discussion 與 Wiki 內容。                            | D05、D13、D29、D38      | A 庫游標不能查 B；撤權後續頁無內容與片段；同號從結果開啟正確類型與庫。                     |
-| D41 主題         | [topic 決策](../topic.md#d41)                 | 待接上儲存、API 與使用者入口。                                                   | D04、D05                | 重送增加一次，移除只影響一庫；私人庫不出現在公開主題清單及數量，有讀權者可依主題搜尋該庫。 |
-| D42 探索         | [explore 決策](../explore.md#d42)             | 已有名稱分頁，缺主題瀏覽與撤回後整合驗證。                                       | D39、D41                | 兩庫同名仍可辨認 Owner；撤回後重新搜尋、主題、舊連結一致遮蔽；空頁有游標仍可繼續。         |
-| D43 資源時間軸   | [collaboration 決策](../collaboration.md#d43) | 來源有個別歷史及討論留言，缺資源時間軸。                                         | D29、D44                | 相同事件重送只列一次；同時間兩筆不漏頁；讀者只可見自己仍有權的另一端內容。                 |
-| D44 變更紀錄     | [change 決策](../change.md#d44)               | Issue 與 Wiki 差異 API 已通過本機 Emulator 與 Race 測試，完整驗收待完成。        | D13                     | 重開 Issue 顯示狀態及原因前後值；跨資源版本拒絕，已遮蔽的文字不從差異重現。                |
-| D45 跨資源引用   | [collaboration 決策](../collaboration.md#d45) | Project typed reference 已有，正文引用及反向查詢待接。                           | D13、D43                | 刪除引用文字後反向連結消失；私庫指向公開資源時，未授權讀者在公開端看不到來源。             |
-| D46 提及         | [collaboration 決策](../collaboration.md#d46) | 缺 handle、Team mention 解析與通知事實。                                         | D18、D24、D29           | 同人重複出現只觸發一次；未知名稱保留文字，撤權時不交付標題；團隊提及不能授權讀取。         |
-| D47 訂閱         | [notification 決策](../notification.md#d47)   | 已有特定渠道交付，尚無本人 Watch 偏好。                                          | D05、D13                | 取消 watching 不取消收藏；mute 後不生成該串通知，舊可讀權消失時也不投遞。                  |
-| D48 通知中心     | [notification 決策](../notification.md#d48)   | 缺跨資源收件匣及已讀狀態。                                                       | D46、D47                | 訂閱與被提及同時命中只一筆，跨帳號改已讀遭拒；渠道失敗不回滾收件匣或來源提交。             |
-| D49 活動動態     | [activity_feed 決策](../activity_feed.md#d49) | feed 頁有日誌工作牆，跨資源讀取仍為提案。                                        | D43、D47                | 兩人看同一期間得到各自可見集合；分頁中途撤權不顯示舊標題，讀動態不更改通知已讀。           |
-| D50 洞察         | [repository 決策](../repository.md#d50)       | 現有 statistics 與總覽，openIssues 與 inProgressIssues、初始來源專案屬現行欄位。 | D09、D10、D36           | 兩筆已開啟 Issue 合計二；同專案多筆引用只算一，隱藏專案不洩漏。                            |
-| D51 知識庫       | [wiki 決策](../wiki.md#d51)                   | 已有頁面、改名、修訂歷史與並發保護，缺還原命令。                                 | D05、D13、D22           | 還原版本 1 產生較新的修訂，版本 2 仍可讀；並發修改時提示衝突並保留草稿。                   |
+| 編號與項目       | 責任與設計決策                                | 現行實作／缺口                                                                 | 前置項                  | 開發驗收條件                                                                               |
+| ---------------- | --------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------- | ------------------------------------------------------------------------------------------ |
+| D39 全站搜尋     | [search 決策](../search.md#d39)               | 現行 Explore 只接 Repository 名稱來源。                                        | D03、D04、D24、D40、D41 | 同詞跨類游標拒絕；隱藏帳號不出現在名稱建議、數量或結果，來源失敗顯示重試。                 |
+| D40 儲存庫內搜尋 | [search 決策](../search.md#d40)               | 查詢骨架尚未提供同庫 Issue、Discussion 與 Wiki 內容。                          | D05、D13、D29、D38      | A 庫游標不能查 B；撤權後續頁無內容與片段；同號從結果開啟正確類型與庫。                     |
+| D41 主題         | [topic 決策](../topic.md#d41)                 | 待接上儲存、API 與使用者入口。                                                 | D04、D05                | 重送增加一次，移除只影響一庫；私人庫不出現在公開主題清單及數量，有讀權者可依主題搜尋該庫。 |
+| D42 探索         | [explore 決策](../explore.md#d42)             | 已有名稱分頁，缺主題瀏覽與撤回後整合驗證。                                     | D39、D41                | 兩庫同名仍可辨認 Owner；撤回後重新搜尋、主題、舊連結一致遮蔽；空頁有游標仍可繼續。         |
+| D43 資源時間軸   | [collaboration 決策](../collaboration.md#d43) | 來源有個別歷史及討論留言，缺資源時間軸。                                       | D29、D44                | 相同事件重送只列一次；同時間兩筆不漏頁；讀者只可見自己仍有權的另一端內容。                 |
+| D44 變更紀錄     | [change 決策](../change.md#d44)               | Issue 與 Wiki 差異 API 已通過本機 Emulator 與 Race 測試，完整驗收待完成。      | D13                     | 重開 Issue 顯示狀態及原因前後值；跨資源版本拒絕，已遮蔽的文字不從差異重現。                |
+| D45 跨資源引用   | [collaboration 決策](../collaboration.md#d45) | Project typed reference 已有，正文引用及反向查詢待接。                         | D13、D43                | 刪除引用文字後反向連結消失；私庫指向公開資源時，未授權讀者在公開端看不到來源。             |
+| D46 提及         | [collaboration 決策](../collaboration.md#d46) | 缺 handle、Team mention 解析與通知事實。                                       | D18、D24、D29           | 同人重複出現只觸發一次；未知名稱保留文字，撤權時不交付標題；團隊提及不能授權讀取。         |
+| D47 訂閱         | [notification 決策](../notification.md#d47)   | 已有特定渠道交付，尚無本人 Watch 偏好。                                        | D05、D13                | 取消 watching 不取消收藏；mute 後不生成該串通知，舊可讀權消失時也不投遞。                  |
+| D48 通知中心     | [notification 決策](../notification.md#d48)   | 缺跨資源收件匣及已讀狀態。                                                     | D46、D47                | 訂閱與被提及同時命中只一筆，跨帳號改已讀遭拒；渠道失敗不回滾收件匣或來源提交。             |
+| D49 活動動態     | [activity_feed 決策](../activity_feed.md#d49) | feed 頁有日誌工作牆，跨資源讀取仍為提案。                                      | D43、D47                | 兩人看同一期間得到各自可見集合；分頁中途撤權不顯示舊標題，讀動態不更改通知已讀。           |
+| D50 洞察         | [repository 決策](../repository.md#d50)       | 現有 statistics 與總覽，openIssues 與 inProgressIssues、連結專案數屬現行欄位。 | D09、D10、D36           | 兩筆已開啟 Issue 合計二；同專案多筆引用只算一，隱藏專案不洩漏。                            |
+| D51 知識庫       | [wiki 決策](../wiki.md#d51)                   | 已有頁面、改名、修訂歷史與並發保護，缺還原命令。                               | D05、D13、D22           | 還原版本 1 產生較新的修訂，版本 2 仍可讀；並發修改時提示衝突並保留草稿。                   |
 
 ### P3
 
@@ -243,7 +243,7 @@ D04 的 D24 署名受眾限登入者，須經作者同意並於交付前重驗�
 
 本地另在整合 D12 刪除還原、D09 專案交付前授權與 D50 所有開啟 Issue 及可見連結專案計數。整合中途 `pnpm verify` 發現能力清冊所列 D12 前端檔案尚未就緒，詳 `.artifacts/ci-1023-worktree-verify.log`。每次契約更新須重新生成與檢查。工作樹尚未通過全庫驗收，P4 待前置批次整合。
 
-D50 增加 totalOpenIssues 與 linkedProjects，分別由 Issue 狀態及 Project 的已連結且可見集合計算。既有 openIssues、inProgressIssues 與初始來源 projects 保留正式語意。統計送出前重驗憑證與來源計數。10／100 筆資料的 Emulator、HTTP 與 Race 驗證均通過，見 `.artifacts/d50-statistics-delivery.log`；交付前數量改變與 principal 重驗案例見 `.artifacts/d50-statistics-guard.log`，跨 Owner 授權計數見 `.artifacts/d09-statistics-matrix.log`。
+D50 增加 totalOpenIssues 與 linkedProjects，分別由 Issue 狀態及 Project 的已連結且可見集合計算。專案計數統一使用 linkedProjects。統計送出前重驗憑證與來源計數。10／100 筆資料的 Emulator、HTTP 與 Race 驗證均通過，見 `.artifacts/d50-statistics-delivery.log`；交付前數量改變與 principal 重驗案例見 `.artifacts/d50-statistics-guard.log`，跨 Owner 授權計數見 `.artifacts/d09-statistics-matrix.log`。
 
 D14 已通過新版 Chromium 的搜尋、進入及返回流程，見 `.artifacts/d14-chromium.log`。D12 新增刪除與還原交易、90 日邊界及事件投影，見 `.artifacts/d12-deletion-race.log`。D44 來源比較與 D16 組織建立仍在整合。D44 註冊修正後，11 項 dispatch 測試均通過。重新生成後 Go build 與 vet 通過；獨立的全庫 Emulator 回歸發現 Journal／Project 行為需修正，見 `.artifacts/ci-1023-go.jsonl`。後續驗收以當次工作樹為準。
 

@@ -48,7 +48,7 @@ type Dependencies struct {
 	CountIssues                func(*firestore.Transaction, *firestore.DocumentRef) (repository.IssueCounts, error)
 	CountDiscussions           func(*firestore.Transaction, *firestore.DocumentRef) (int64, error)
 	CountMilestones            func(*firestore.Transaction, *firestore.DocumentRef) (int64, error)
-	CountProjects              func(*firestore.Transaction, string, string, string, string) (int64, int64, error)
+	CountProjects              func(*firestore.Transaction, string, string) (int64, error)
 }
 
 type Repositories struct {

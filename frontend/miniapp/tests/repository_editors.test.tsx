@@ -1093,7 +1093,7 @@ test("published statistics remain readable when the server omits the linked proj
         closedIssues: 0,
         discussions: 0,
         milestones: 0,
-        projects: 3,
+
         observedAt: "2026-12-01T01:00:00Z",
       });
     },
@@ -1125,7 +1125,7 @@ for (const visible of [true, false]) {
               closedIssues: 0,
               discussions: 0,
               milestones: 0,
-              projects: 0,
+
               observedAt: "2026-12-01T01:00:00Z",
             })
           : Response.json(
