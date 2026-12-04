@@ -273,7 +273,6 @@ test("object list displays five labeled lines and omits source item metadata", a
       items: [
         resource({
           name,
-          type: "Engineering",
           sourceItemNo: "450",
           quantity: "9007199254740993.123456",
         }),
@@ -293,9 +292,9 @@ test("object list displays five labeled lines and omits source item metadata", a
     assert.deepEqual(lines, [
       `名稱：${name}`,
       "數量：9007199254740993.123456 SET",
-      "類型：Engineering（待確認）",
+      "類型：施作",
       "狀態：未開始",
-      "進度：待補／待確認",
+      "進度：0/9007199254740993.123456 SET",
     ]);
     assert.ok(!item.textContent!.includes("來源項次"));
   } finally {
@@ -346,12 +345,12 @@ test("work completion editing uses exact decimals and non-work omits completion 
   }
 });
 
-test("unmeasured custom type requires an explicit value and cannot silently reclassify", async () => {
+test("unclassified objects remain unclassified until explicitly converted to work", async () => {
   const patches: Record<string, unknown>[] = [];
   const old = resource({
-    type: "Engineering",
+    type: "",
     completedQuantity: undefined,
-    status: "in_progress",
+    status: undefined,
   });
   const f = await fixture(async (request) => {
     if (request.method === "PATCH") {
@@ -364,12 +363,9 @@ test("unmeasured custom type requires an explicit value and cannot silently recl
   });
   try {
     await f.click("測試物件");
-    assert.equal(
-      document.querySelector<HTMLSelectElement>("fieldset select")!.value,
-      "Engineering",
-    );
+    assert.equal(document.querySelector<HTMLSelectElement>("fieldset select")!.value, "");
     await f.click("儲存物件");
-    assert.equal(patches[0].type, "Engineering");
+    assert.equal(patches[0].type, "");
     assert.ok(!("completedQuantity" in patches[0]));
     await f.click("測試物件");
     await f.selectType("work");
@@ -499,7 +495,7 @@ test("object editor stays in its row, cancel preserves a draft until confirmed, 
 
 test("work conversion requires explicitly confirming the exact completed quantity", async () => {
   const old = resource({
-    type: "Engineering",
+    type: "",
     completedQuantity: undefined,
     status: undefined,
   });

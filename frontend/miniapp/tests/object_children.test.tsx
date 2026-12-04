@@ -279,7 +279,9 @@ test("repository members can create children under another creator; editing foll
     name: "別人的工序",
     creatorId: "B",
     canEdit: false,
-    type: "舊類型",
+    type: "non_work",
+    completedQuantity: undefined,
+    status: undefined,
   });
   const f = await fixture(async (request) => {
     const url = new URL(request.url);
@@ -311,7 +313,7 @@ test("repository members can create children under another creator; editing foll
     await f.click("別人的工序");
     assert.equal(
       document.querySelector<HTMLSelectElement>('[aria-label="子物件編輯"] select')?.value,
-      "舊類型",
+      "non_work",
     );
     assert.equal(
       document.querySelector<HTMLFieldSetElement>('[aria-label="子物件編輯"] fieldset')?.disabled,
