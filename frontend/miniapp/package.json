@@ -4,8 +4,7 @@
   "private": true,
   "scripts": {
     "rich-menu:generate": "tsx scripts/render_rich_menus.tsx",
-    "prepare-assets": "node ../../scripts/generate/prepare_miniapp_assets.mts",
-    "dev": "pnpm prepare-assets && next dev --port 3000",
+    "dev": "next dev --port 3000",
     "build": "bash scripts/static_export.sh build",
     "check": "tsc --noEmit",
     "test": "node --test scripts/test_evidence.test.mjs && tsx --tsconfig tsconfig.json --import ./tests/dom_setup.ts --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./scripts/test_evidence.mjs --test-reporter-destination=stderr tests/*.test.tsx"

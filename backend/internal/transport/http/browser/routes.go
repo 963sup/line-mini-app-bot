@@ -131,7 +131,6 @@ func Register(mux *http.ServeMux) error {
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		_, _ = w.Write(contents)
 	})
-	mux.Handle("GET /assets/", Assets())
 	mux.Handle("GET /_next/", Assets())
 	return nil
 }

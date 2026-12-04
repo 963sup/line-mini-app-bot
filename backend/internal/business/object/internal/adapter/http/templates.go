@@ -16,12 +16,12 @@ import (
 func templateView(t objectdto.Template) publicapi.ObjectTemplate {
 	nodes := make([]publicapi.ObjectTemplateNode, len(t.Nodes))
 	for i, n := range t.Nodes {
-		nodes[i] = publicapi.ObjectTemplateNode{Id: n.ID, Name: n.Name, ParentId: optional(n.ParentID), Description: optional(n.Description), Type: optional(n.Type), Quantity: optional(n.Quantity), Unit: optional(n.Unit)}
+		nodes[i] = publicapi.ObjectTemplateNode{Id: n.ID, Name: n.Name, ParentId: optional(n.ParentID), Description: optional(n.Description), Type: optional(publicapi.ObjectType(n.Type)), Quantity: optional(n.Quantity), Unit: optional(n.Unit)}
 	}
 	return publicapi.ObjectTemplate{Id: t.ID, RepositoryId: t.RepositoryID, Name: t.Name, CreatorId: t.CreatorID, Version: t.Version, Nodes: nodes, CreatedAt: t.CreatedAt}
 }
 
-func optional(s string) *string {
+func optional[T ~string](s T) *T {
 	if s == "" {
 		return nil
 	}

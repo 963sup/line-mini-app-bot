@@ -10,14 +10,11 @@ import { Item, ItemGroup, ItemContent, ItemTitle, ItemFooter } from "@/shared/ui
 
 type Resource = components["schemas"]["Object"];
 const states = { not_started: "未開始", in_progress: "進行中", completed: "已完成" };
-export const typeLabel = (type: string) =>
-  !type
-    ? "尚未分類"
-    : type === "work"
-      ? "施作"
-      : type === "non_work"
-        ? "非施作"
-        : `${type}（待確認）`;
+const typeLabels: Record<components["schemas"]["ObjectType"], string> = {
+  "": "尚未分類",
+  work: "施作",
+  non_work: "非施作",
+};
 export const statusLabel = (item: Resource) =>
   !item.type
     ? "尚未設定"
@@ -135,7 +132,7 @@ export function ObjectRows({
                       item.quantity && `${item.quantity} ${item.unit ?? ""}`.trim(),
                       "quantity",
                     ],
-                    ["類型", item.type && typeLabel(item.type), "type"],
+                    ["類型", item.type && typeLabels[item.type], "type"],
                     ["狀態", item.type && statusLabel(item), ""],
                     [
                       "進度",

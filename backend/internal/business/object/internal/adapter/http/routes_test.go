@@ -68,7 +68,7 @@ func (s *store) Update(_ context.Context, _ repository.ContentScope, _, _ string
 func TestHTTPBoundariesAndSourceOmission(t *testing.T) {
 	rid := strings.Repeat("a", 32)
 	path := "/api/v1/repositories/" + rid + "/objects"
-	base := `{"name":"項目","description":"說明","type":"工程","quantity":"11.00","unit":"SET"}`
+	base := `{"name":"項目","description":"說明","type":"work","quantity":"11.00","unit":"SET"}`
 	cases := []struct {
 		name, method, path, body string
 		status                   int
@@ -78,8 +78,9 @@ func TestHTTPBoundariesAndSourceOmission(t *testing.T) {
 		{name: "cross repository denied", method: "GET", path: path, status: 404, denied: true},
 		{name: "list", method: "GET", path: path, status: 200},
 		{name: "create", method: "POST", path: path, body: `{"name":"項目"}`, status: 200},
-		{name: "work initialized", method: "POST", path: path, body: strings.Replace(base, `"type":"工程"`, `"type":"work"`, 1), status: 200},
-		{name: "negative completed", method: "POST", path: path, body: strings.TrimSuffix(strings.Replace(base, `"type":"工程"`, `"type":"work"`, 1), "}") + `,"completedQuantity":"-1"}`, status: 400},
+		{name: "work initialized", method: "POST", path: path, body: base, status: 200},
+		{name: "retired free-form type", method: "POST", path: path, body: strings.Replace(base, `"type":"work"`, `"type":"工程"`, 1), status: 400},
+		{name: "negative completed", method: "POST", path: path, body: strings.TrimSuffix(base, "}") + `,"completedQuantity":"-1"}`, status: 400},
 		{name: "optional status", method: "PATCH", path: path + "/" + rid, body: strings.TrimSuffix(base, "}") + `,"completedQuantity":"0","expectedVersion":1}`, status: 409},
 		{name: "zero", method: "POST", path: path, body: strings.Replace(base, "11.00", "0", 1), status: 400},
 		{name: "unknown actor", method: "POST", path: path, body: strings.TrimSuffix(base, "}") + `,"creatorId":"B"}`, status: 400},

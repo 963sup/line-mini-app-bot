@@ -15,7 +15,7 @@ import (
 )
 
 func content() objectentity.Content {
-	return objectentity.Content{Name: "工項", Description: "完整說明", Type: "設備", Quantity: "11.000000", Unit: "SET", SourceDocument: "doc", SourceRevision: "v0", SourceItemNo: "10"}
+	return objectentity.Content{Name: "工項", Description: "完整說明", Type: objectentity.TypeNonWork, Quantity: "11.000000", Unit: "SET", SourceDocument: "doc", SourceRevision: "v0", SourceItemNo: "10"}
 }
 
 func TestQuantityAndContent(t *testing.T) {
@@ -27,6 +27,13 @@ func TestQuantityAndContent(t *testing.T) {
 	c, e := objectentity.Normalize(content())
 	if e != nil || c.Quantity != "11" {
 		t.Fatalf("canonical: %+v %v", c, e)
+	}
+	for _, kind := range []string{"Work", "設備", " work "} {
+		c := content()
+		c.Type = kind
+		if _, err := objectentity.Normalize(c); !errors.Is(err, objectentity.ErrInput) {
+			t.Errorf("accepted unknown Object type %q: %v", kind, err)
+		}
 	}
 	for _, v := range []string{"0", "0.000000", "-1", "01", "1e3", "1.0000001", "1000000000000000000", "NaN"} {
 		c := content()

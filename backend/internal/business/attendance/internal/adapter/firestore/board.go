@@ -68,7 +68,7 @@ func (s *Attendance) CurrentShift(ctx context.Context, group, user string) (*att
 
 func (s *Attendance) GroupBoard(ctx context.Context, group string, start, now time.Time) (_ attendancedto.Board, err error) {
 	defer func() { err = translateError(err, nil) }()
-	// Historical user parents may not exist: DocumentRefs includes these parents.
+	// Attendance writes can create child documents without a user document.
 	refs := s.Client.Collection("channels").Doc(s.ChannelID).Collection("users").DocumentRefs(ctx)
 	employees := make([]*firestore.DocumentRef, 0)
 	for {

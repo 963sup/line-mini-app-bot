@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState, type FormEvent } from 
 import { useRepositoryGuard } from "../repository/NavigationGuard";
 
 import { useDiscardChanges } from "@/shared/useDiscardChanges";
-import { typeLabel, statusLabel, progressLabel } from "./Children";
+import { statusLabel, progressLabel } from "./Children";
 import { useSpaces } from "../repository/useSpaces";
 import type { components } from "@repo/api-client";
 import { useSession } from "@/identity/Session";
@@ -491,18 +491,10 @@ export function useObjectEditor({ repositoryId, initialObjectId, canWriteContent
                     data-edit-field="type"
                     value={content.type}
                     onChange={(event) => {
-                      const type = event.target.value;
+                      const type = event.target.value as components["schemas"]["ObjectType"];
                       setContent((previous) => ({ ...previous, type }));
                     }}
                   >
-                    {selected &&
-                      selected.type &&
-                      selected.type !== "work" &&
-                      selected.type !== "non_work" && (
-                        <NativeSelectOption value={selected.type}>
-                          {typeLabel(selected.type)}
-                        </NativeSelectOption>
-                      )}
                     <NativeSelectOption value="">尚未分類</NativeSelectOption>
                     <NativeSelectOption value="work">施作</NativeSelectOption>
                     <NativeSelectOption value="non_work">非施作</NativeSelectOption>

@@ -59,7 +59,7 @@ func ScriptPolicy(html []byte) string {
 	return policy
 }
 
-// Assets exposes only regular build files under the registered assets/_next prefixes.
+// Assets exposes regular files under the registered Next build prefix.
 func Assets() http.Handler {
 	root := Root()
 	files := http.FileServer(http.Dir(root))
@@ -73,7 +73,7 @@ func Assets() http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		// Only immutable Next build assets are shared across navigations.
-		// HTML, public assets and manifests retain their existing policy.
+		// Other build assets retain their existing policy.
 		if strings.HasPrefix(name, "_next/static/chunks/") && (strings.HasSuffix(name, ".js") || strings.HasSuffix(name, ".css")) {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		} else {

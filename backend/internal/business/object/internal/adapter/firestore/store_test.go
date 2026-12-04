@@ -212,7 +212,7 @@ func TestRevokedObjectReadsRejectPriorScope(t *testing.T) {
 }
 
 func testContent() objectentity.Content {
-	return objectentity.Content{Name: "Test engineering item", Type: "Work", Quantity: "11", Unit: "SET", SourceDocument: "test-document", SourceRevision: "v0", SourceItemNo: "10"}
+	return objectentity.Content{Name: "Test engineering item", Type: objectentity.TypeNonWork, Quantity: "11", Unit: "SET", SourceDocument: "test-document", SourceRevision: "v0", SourceItemNo: "10"}
 }
 
 func collectionCount(t *testing.T, ctx context.Context, parent *firestore.DocumentRef, name string) int {

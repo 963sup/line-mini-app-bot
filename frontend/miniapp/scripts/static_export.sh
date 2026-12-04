@@ -30,7 +30,6 @@ case "${1:-}" in
     flock -x 9
     cd "$project"
     touch "$state/incomplete"
-    pnpm prepare-assets
     next build "$@"
     rm -f "$state/incomplete"
     if [[ -n ${MINIAPP_BUILD_SNAPSHOT:-} ]]; then snapshot "$MINIAPP_BUILD_SNAPSHOT"; fi

@@ -1749,8 +1749,8 @@
       },
       "ObjectType": {
         "type": "string",
-        "maxLength": 80,
-        "description": "Empty means unclassified; work or non_work when known. Historical free-form values remain supported."
+        "enum": ["", "work", "non_work"],
+        "description": "Empty means unclassified."
       },
       "ObjectDescription": {
         "type": "string",

@@ -23,7 +23,6 @@ class MiniAppExportTest(unittest.TestCase):
         binary = self.root / "bin"
         binary.mkdir()
         for name, content in {
-            "pnpm": 'test "$1" = prepare-assets',
             "next": """
 set -eu
 test "$1" = build

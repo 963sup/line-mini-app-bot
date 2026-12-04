@@ -625,7 +625,7 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 	if err := store.CreateRepository(ctx, owner, otherRepo, "private", "USER", owner, "fixture-"+otherRepo); err != nil {
 		t.Fatal(err)
 	}
-	foreignObject, err := objects.Create(ctx, owner, otherRepo, "foreign-object-key", objectcontract.Content{Name: "private object", Type: "Work"})
+	foreignObject, err := objects.Create(ctx, owner, otherRepo, "foreign-object-key", objectcontract.Content{Name: "private object", Type: objectcontract.TypeWork})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -681,7 +681,7 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			object, err := objects.Create(ctx, owner, rid, "create-object-seed", objectcontract.Content{Name: "Pump", Type: "Work", Quantity: "1", Unit: "SET"})
+			object, err := objects.Create(ctx, owner, rid, "create-object-seed", objectcontract.Content{Name: "Pump", Type: objectcontract.TypeWork, Quantity: "1", Unit: "SET"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -752,7 +752,7 @@ func TestRepositoryContentHTTPRoleMatrix(t *testing.T) {
 			call("GET", "objects/"+foreignObject.ID, "", false)
 			call("GET", "object-templates/"+foreignTemplate.ID, "", false)
 			if tc.read {
-				child, err := objects.Create(ctx, owner, rid, "child-object-key", objectcontract.Content{Name: "child", ParentID: object.ID, Type: "Work"})
+				child, err := objects.Create(ctx, owner, rid, "child-object-key", objectcontract.Content{Name: "child", ParentID: object.ID, Type: objectcontract.TypeWork})
 				if err != nil {
 					t.Fatal(err)
 				}

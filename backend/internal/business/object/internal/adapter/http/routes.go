@@ -113,7 +113,7 @@ func view(i objectentity.Object, canEdit bool) publicapi.Object {
 		s := publicapi.ObjectStatus(i.Status)
 		status = &s
 	}
-	return publicapi.Object{TemplateId: optional(i.TemplateID), TemplateVersion: templateVersion(i.TemplateVersion), TemplateNodeId: optional(i.TemplateNodeID), ParentId: parentID, RequiresProgressReset: objectentity.RequiresProgressReset(i), CanEdit: canEdit, SpaceId: spaceID, CompletedQuantity: completed, Id: i.ID, RepositoryId: i.RepositoryID, Name: i.Name, Description: i.Description, Type: i.Type, Quantity: i.Quantity, Unit: i.Unit, Status: status, SourceDocument: i.SourceDocument, SourceRevision: i.SourceRevision, SourceItemNo: i.SourceItemNo, SourcePages: i.SourcePages, MaterialCode: i.MaterialCode, CreatorId: i.CreatorID, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt}
+	return publicapi.Object{TemplateId: optional(i.TemplateID), TemplateVersion: templateVersion(i.TemplateVersion), TemplateNodeId: optional(i.TemplateNodeID), ParentId: parentID, RequiresProgressReset: objectentity.RequiresProgressReset(i), CanEdit: canEdit, SpaceId: spaceID, CompletedQuantity: completed, Id: i.ID, RepositoryId: i.RepositoryID, Name: i.Name, Description: i.Description, Type: publicapi.ObjectType(i.Type), Quantity: i.Quantity, Unit: i.Unit, Status: status, SourceDocument: i.SourceDocument, SourceRevision: i.SourceRevision, SourceItemNo: i.SourceItemNo, SourcePages: i.SourcePages, MaterialCode: i.MaterialCode, CreatorId: i.CreatorID, Version: i.Version, CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt}
 }
 
 func writeError(w http.ResponseWriter, e error) bool {
@@ -162,11 +162,11 @@ func (s *objectServer) GetObject(w http.ResponseWriter, r *http.Request, rid, id
 	}
 }
 
-func value(v *string) string {
+func value[T ~string](v *T) string {
 	if v == nil {
 		return ""
 	}
-	return *v
+	return string(*v)
 }
 
 func (s *objectServer) CreateObject(w http.ResponseWriter, r *http.Request, rid string, p publicapi.CreateObjectParams) {
@@ -186,7 +186,7 @@ func (s *objectServer) UpdateObject(w http.ResponseWriter, r *http.Request, rid,
 	if !httptransport.ReadJSON(w, r, &in, "物件資料無效。") {
 		return
 	}
-	u := objectentity.Update{SpaceID: in.SpaceId, Content: objectentity.Content{CompletedQuantity: value(in.CompletedQuantity), Name: in.Name, Description: in.Description, Type: in.Type, Quantity: in.Quantity, Unit: in.Unit, SourceDocument: value(in.SourceDocument), SourceRevision: value(in.SourceRevision), SourceItemNo: value(in.SourceItemNo), SourcePages: value(in.SourcePages), MaterialCode: value(in.MaterialCode)}, CompletedQuantity: in.CompletedQuantity, ExpectedVersion: in.ExpectedVersion, Sources: objectentity.SourceUpdate{SourceDocument: in.SourceDocument, SourceRevision: in.SourceRevision, SourceItemNo: in.SourceItemNo, SourcePages: in.SourcePages, MaterialCode: in.MaterialCode}}
+	u := objectentity.Update{SpaceID: in.SpaceId, Content: objectentity.Content{CompletedQuantity: value(in.CompletedQuantity), Name: in.Name, Description: in.Description, Type: string(in.Type), Quantity: in.Quantity, Unit: in.Unit, SourceDocument: value(in.SourceDocument), SourceRevision: value(in.SourceRevision), SourceItemNo: value(in.SourceItemNo), SourcePages: value(in.SourcePages), MaterialCode: value(in.MaterialCode)}, CompletedQuantity: in.CompletedQuantity, ExpectedVersion: in.ExpectedVersion, Sources: objectentity.SourceUpdate{SourceDocument: in.SourceDocument, SourceRevision: in.SourceRevision, SourceItemNo: in.SourceItemNo, SourcePages: in.SourcePages, MaterialCode: in.MaterialCode}}
 	actor, _ := authentication.FromContext(r.Context())
 	u.ActorDisplayName = actor.Name
 	i, e := s.service.Update(r.Context(), actor.ID, rid, id, u)

@@ -3,9 +3,6 @@
     "//"
   ],
   "tasks": {
-    "build": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/generate/prepare_miniapp_assets.mts"]
-    },
     "check": {
       "dependsOn": [
         "build"

@@ -83,7 +83,7 @@ func WorkStatus(total, done string) (string, error) {
 
 // NormalizeCreation supplies the initial completed quantity for new tracked work.
 func NormalizeCreation(c Content) (Content, error) {
-	if strings.TrimSpace(c.Type) == TypeWork && strings.TrimSpace(c.Quantity) != "" && c.CompletedQuantity == "" {
+	if c.Type == TypeWork && strings.TrimSpace(c.Quantity) != "" && c.CompletedQuantity == "" {
 		c.CompletedQuantity = "0"
 	}
 	return Normalize(c)
@@ -110,12 +110,17 @@ func Normalize(c Content) (Content, error) {
 		v        *string
 		limit    int
 		required bool
-	}{{&c.Name, 120, true}, {&c.Description, 8000, false}, {&c.Type, 80, false}, {&c.Unit, 32, false}, {&c.SourceDocument, 200, false}, {&c.SourceRevision, 80, false}, {&c.SourceItemNo, 80, false}, {&c.SourcePages, 80, false}, {&c.MaterialCode, 120, false}}
+	}{{&c.Name, 120, true}, {&c.Description, 8000, false}, {&c.Unit, 32, false}, {&c.SourceDocument, 200, false}, {&c.SourceRevision, 80, false}, {&c.SourceItemNo, 80, false}, {&c.SourcePages, 80, false}, {&c.MaterialCode, 120, false}}
 	for _, f := range fields {
 		*f.v = strings.TrimSpace(*f.v)
 		if !utf8.ValidString(*f.v) || utf8.RuneCountInString(*f.v) > f.limit || (f.required && *f.v == "") {
 			return Content{}, ErrInput
 		}
+	}
+	switch c.Type {
+	case "", TypeWork, TypeNonWork:
+	default:
+		return Content{}, ErrInput
 	}
 	c.Quantity = strings.TrimSpace(c.Quantity)
 	if c.Quantity != "" {

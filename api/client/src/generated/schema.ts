@@ -3270,8 +3270,11 @@ export interface components {
         ProjectItemStatus: "todo" | "in_progress" | "done";
         ObjectName: string;
         ObjectDescription: string;
-        /** @description Empty means unclassified; work or non_work when known. Historical free-form values remain supported. */
-        ObjectType: string;
+        /**
+         * @description Empty means unclassified.
+         * @enum {string}
+         */
+        ObjectType: "" | "work" | "non_work";
         ObjectUnit: string;
         /** @description Empty means not yet specified; otherwise a positive exact decimal. No fabricated quantity. */
         ObjectQuantity: string;
